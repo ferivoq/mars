@@ -1,5 +1,6 @@
 mod asks;
 mod icons;
+mod map_link;
 mod note;
 mod presses;
 mod replies;
@@ -151,6 +152,13 @@ impl Notifications {
     pub(crate) fn on_linked(&self, peer: PublicKey) {
         self.events.try_send(Event::Linked(peer)).ok();
     }
+}
+
+fn opens_here(link: &str) -> Option<String> {
+    if open_url::is_web_link(link) {
+        return Some(link.to_owned());
+    }
+    map_link::web_map(link)
 }
 
 fn only_on_device(label: Option<&str>, app: Option<&str>) -> String {
@@ -499,7 +507,7 @@ impl Mirror {
             return;
         }
         let link = body.get("url").and_then(Value::as_str);
-        if let Some(link) = link.filter(|link| open_url::is_web_link(link)) {
+        if let Some(link) = link.and_then(opens_here) {
             desktop_notice::open(link.into());
             return;
         }

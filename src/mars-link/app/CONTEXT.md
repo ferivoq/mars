@@ -258,8 +258,10 @@ its `mars.capabilities` answer lists `mars.notification` (`LaptopNotifications.l
 - A pressed `screens` button is read, never opened: its PendingIntent is sent with
   `MODE_BACKGROUND_ACTIVITY_START_DENIED` and an `OnFinished`, which Android hands the Intent
   that was sent, whoever the sender is (`PendingIntentRecord.sendInner`). An `ACTION_VIEW` of an
-  http or https address (`NotifyRules.webLink`, by `OpenLink.host`'s rule) goes back as
-  `.pressed {key, action, url}` and opens on the laptop; anything else goes back without `url`.
+  http or https address (by `OpenLink.host`'s rule) or of a `geo:` or `google.navigation:` link
+  (`NotifyRules.laptopLink`) goes back as `.pressed {key, action, url}`, as it was read: the
+  laptop opens the web address, and turns the map link into a web map of its choosing. Anything
+  else goes back without `url`.
   Tried on Android 16 (SM-X820) with a listener app in the background: 40 reads of 40 gave the
   whole link and no screen opened, also for links Chrome and Maps would have taken.
   - Sending with `MODE_BACKGROUND_ACTIVITY_START_ALLOWED` opens nothing either while this app is

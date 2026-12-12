@@ -23,9 +23,10 @@ Device → laptop:
   refused over 128 KiB, not a PNG, or not matching its hash.
 - `mars.notification.replied {key, error?}`: what became of a reply.
 - `mars.notification.pressed {key, action, url?}`: what a pressed `screens` button turned out to
-  be: `url` when it was a web link, none when its screen is inside the app. Taken only within 15 s
-  of a press this laptop sent for that key and action (`presses.rs`); otherwise a device could
-  open links here unasked and go around **Opens links**.
+  be: `url` when it was a web link or a map link (`geo:`, `google.navigation:`), none when its
+  screen is inside the app. Taken only within 15 s of a press this laptop sent for that key and
+  action (`presses.rs`); otherwise a device could open links here unasked and go around **Opens
+  links**.
 
 Laptop → device: `mars.notification.action {key, action, label}`, `.reply {key, action, label,
 text}` (text at most 4000 characters; `action` is the index, `label` its title so the device can
@@ -57,6 +58,12 @@ active notification again, silent, then `.active`).
   instead of opening it (the app's CONTEXT, "Notifications on the laptop"): a web link opens
   here with `xdg-open`, the same check as a link a device shares (`open_url`); anything else
   gets the notice "Continue on <device>", naming the button and the app.
+- A map link opens here as a Google Maps web address (`map_link.rs`), built from its parts and
+  never passed on as it came: `geo:` becomes a search for its `q` (a `lat,lng(label)` loses the
+  label), or for its point when there is no `q`; `google.navigation:` becomes directions to its
+  `q`, keeping `mode` and `avoid`. One that names no place (`geo:0,0`), or whose address would
+  pass 2048 characters, gets the notice instead. A `geo:` point with a `q` only steers the search
+  on a device; the web address has no place for it and it is dropped.
 - A button that runs the app's own code (a broadcast or a service) is pressed and nothing more
   is known: neither side hears whether that code went on to open a screen on the device. A
   vendor's own apps may (a calendar's "Directions" opened the map there); other apps are
