@@ -115,4 +115,4 @@ Where every file goes: [docs/INSTALL-LAYOUT.md](docs/INSTALL-LAYOUT.md)
 
 ## License
 
-GPL-3.0, see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md). The Olympus Mons wallpaper is from [mars-wallpapers](https://github.com/marsian83/mars-wallpapers), CC BY 4.0, made from NASA MOLA elevation data.
+GPL-3.0, see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md). The Olympus Mons wallpaper is from [mars-wallpapers](https://github.com/marsian83/mars-wallpapers), CC BY 4.0.
