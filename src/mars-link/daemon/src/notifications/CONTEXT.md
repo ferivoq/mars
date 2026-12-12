@@ -7,12 +7,13 @@ which notifications travel; the laptop shows what it is told through
 ## Packets
 
 Device → laptop:
-- `mars.notification {key, app, appName, title, text, icon?, actions: [{id, label}], reply?:
-  {id, label}, chat, silent, clearable, posted?}`: posted or updated. `key` is Android's notification key,
-  `app` the package, `icon` the 16-hex hash of the app's icon PNG (`hash::hash_of`). Read by
-  `note.rs`: title 300, text 4000, labels 60 characters, at most 3 actions; no key, a bad
-  package or no words drops it. `posted` (ms) tells a dismissed note from one posted again
-  with the same words.
+- `mars.notification {key, app, appName, title, text, icon?, actions: [{id, label}], screens?:
+  [{id, label}], reply?: {id, label}, chat, silent, clearable, posted?}`: posted or updated. `key`
+  is Android's notification key, `app` the package, `icon` the 16-hex hash of the app's icon PNG
+  (`hash::hash_of`). `screens` are the buttons that open a screen on the device; they take their
+  place among `actions` by id. Read by `note.rs`: title 300, text 4000, labels 60 characters, at
+  most 3 buttons of both kinds together; no key, a bad package or no words drops it. `posted`
+  (ms) tells a dismissed note from one posted again with the same words.
 - `mars.notification.removed {key}`: gone on the device (any reason).
 - `mars.notification.active {keys}`: sent after the batch a link opens with (or a `.resend`);
   every shown note of that device not listed is closed. A packet that finds the queue full
@@ -21,6 +22,10 @@ Device → laptop:
   can't serve it; the ask is dropped. Saved only when that device was asked for that icon;
   refused over 128 KiB, not a PNG, or not matching its hash.
 - `mars.notification.replied {key, error?}`: what became of a reply.
+- `mars.notification.pressed {key, action, url?}`: what a pressed `screens` button turned out to
+  be: `url` when it was a web link, none when its screen is inside the app. Taken only within 15 s
+  of a press this laptop sent for that key and action (`presses.rs`); otherwise a device could
+  open links here unasked and go around **Opens links**.
 
 Laptop → device: `mars.notification.action {key, action, label}`, `.reply {key, action, label,
 text}` (text at most 4000 characters; `action` is the index, `label` its title so the device can
@@ -47,6 +52,15 @@ active notification again, silent, then `.active`).
   without and is replaced, silently, when it arrives.
 - `resident`: an action press leaves the note; the device's own update or removal closes it.
   No `default` action, so a click only hides the toast.
+- A `screens` button can't be opened on the device from here: Android (tried on 16) lets no app
+  in the background open another app's screen, whoever asks. The device reads the button
+  instead of opening it (the app's CONTEXT, "Notifications on the laptop"): a web link opens
+  here with `xdg-open`, the same check as a link a device shares (`open_url`); anything else
+  gets the notice "Continue on <device>", naming the button and the app.
+- A button that runs the app's own code (a broadcast or a service) is pressed and nothing more
+  is known: neither side hears whether that code went on to open a screen on the device. A
+  vendor's own apps may (a calendar's "Directions" opened the map there); other apps are
+  refused by Android.
 - `silent` (the device wouldn't sound, or the link-open batch) → low urgency and
   `suppress-sound`. `chat` → category `im.received`.
 - A reply is the `inline-reply` action. `NotificationReplied` sends `.reply`; `.replied` without

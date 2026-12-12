@@ -21,11 +21,17 @@ const MOST_ACTIONS: usize = 3;
 pub(crate) struct NoteAction {
     pub(crate) id: String,
     pub(crate) label: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) opens_screen: bool,
 }
 
 impl NoteAction {
     fn is_whole(&self) -> bool {
         !self.id.is_empty() && self.id.len() <= LONGEST_ACTION_ID && !self.label.is_empty()
+    }
+
+    fn place(&self) -> u32 {
+        self.id.parse().unwrap_or(u32::MAX)
     }
 }
 
@@ -43,6 +49,8 @@ pub(crate) struct DeviceNote {
     pub(crate) icon: Option<String>,
     #[serde(default)]
     pub(crate) actions: Vec<NoteAction>,
+    #[serde(default, skip_serializing)]
+    screens: Vec<NoteAction>,
     #[serde(default)]
     pub(crate) reply: Option<NoteAction>,
     #[serde(default)]
@@ -67,6 +75,21 @@ pub(crate) struct LaptopNote {
     pub(crate) reply_error: Option<String>,
 }
 
+impl LaptopNote {
+    pub(crate) fn plain(summary: String, body: &str) -> Self {
+        Self {
+            replaces: 0,
+            summary,
+            body: escaped(body),
+            actions: Vec::new(),
+            silent: false,
+            chat: false,
+            picture: None,
+            reply_error: None,
+        }
+    }
+}
+
 impl DeviceNote {
     pub(crate) fn read(body: &Value) -> Option<Self> {
         let mut note = Self::deserialize(body).ok()?;
@@ -83,6 +106,7 @@ impl DeviceNote {
             return None;
         }
         note.icon = note.icon.filter(|icon| is_hash(icon));
+        note.take_in_screens();
         note.actions.truncate(MOST_ACTIONS);
         for action in note.actions.iter_mut().chain(note.reply.as_mut()) {
             action.label = clipped(&action.label, LONGEST_LABEL);
@@ -90,6 +114,17 @@ impl DeviceNote {
         note.actions.retain(NoteAction::is_whole);
         note.reply = note.reply.filter(NoteAction::is_whole);
         Some(note)
+    }
+
+    fn take_in_screens(&mut self) {
+        for action in &mut self.actions {
+            action.opens_screen = false;
+        }
+        for mut screen in std::mem::take(&mut self.screens) {
+            screen.opens_screen = true;
+            self.actions.push(screen);
+        }
+        self.actions.sort_by_key(NoteAction::place);
     }
 
     pub(crate) fn fingerprint(&self) -> String {
@@ -267,5 +302,51 @@ mod tests {
         let note = DeviceNote::read(&body).unwrap();
         assert_eq!(note.text.chars().count(), LONGEST_TEXT);
         assert_eq!(note.actions.len(), MOST_ACTIONS);
+    }
+
+    #[test]
+    fn buttons_that_open_a_screen_take_their_place_among_the_others() {
+        let mut body = told();
+        body["actions"] = json!([
+            {"id": "0", "label": "Archive", "opens_screen": true},
+            {"id": "3", "label": "Mute"},
+        ]);
+        body["screens"] = json!([
+            {"id": "1", "label": "Look ahead"},
+            {"id": "4", "label": "Open"},
+        ]);
+        let note = DeviceNote::read(&body).unwrap();
+        let read: Vec<(&str, bool)> = note
+            .actions
+            .iter()
+            .map(|action| (action.label.as_str(), action.opens_screen))
+            .collect();
+        assert_eq!(
+            read,
+            [("Archive", false), ("Look ahead", true), ("Mute", false)]
+        );
+        let shown = note.on_laptop("Tablet");
+        assert_eq!(shown.actions[2..4], ["device-action:1", "Look ahead"]);
+    }
+
+    #[test]
+    fn a_plain_note_escapes_its_body() {
+        let plain = LaptopNote::plain(
+            "Continue on Tablet".to_owned(),
+            "\u{201c}A & B\u{201d} opens there.",
+        );
+        assert_eq!(plain.body, "\u{201c}A &amp; B\u{201d} opens there.");
+        assert!(plain.actions.is_empty());
+    }
+
+    #[test]
+    fn a_button_starting_to_open_a_screen_changes_the_fingerprint() {
+        let quiet = DeviceNote::read(&told()).unwrap();
+        let mut body = told();
+        body["screens"] = body["actions"].clone();
+        body["actions"] = json!([]);
+        let screen = DeviceNote::read(&body).unwrap();
+        assert_eq!(screen.actions.len(), 1);
+        assert_ne!(screen.fingerprint(), quiet.fingerprint());
     }
 }

@@ -25,6 +25,10 @@ pub(crate) fn sent_url(peer: PublicKey, body: &Value) -> Option<String> {
     Some(url.to_owned())
 }
 
+pub(crate) fn is_web_link(url: &str) -> bool {
+    checked(url).is_ok()
+}
+
 fn checked(url: &str) -> Result<(), String> {
     if url.len() > LONGEST_URL {
         return Err(format!("a link over {LONGEST_URL} characters isn't sent"));

@@ -244,15 +244,30 @@ its `mars.capabilities` answer lists `mars.notification` (`LaptopNotifications.l
   one list. `VISIBILITY_SECRET` (the notification's or the channel's override) sends only the app
   and "New notification", no actions.
 - Actions: the first non-contextual action with a free-form `RemoteInput` is the reply; up to 3
-  others become buttons, never contextual (suggested) ones nor, from Android 12, ones whose
-  PendingIntent opens an activity. The action id is its index and travels with its label
-  (`NotifyRules.label`, cut as the laptop cuts it); when pressed, the live notification's action
+  others become buttons, never contextual (suggested) ones. One whose PendingIntent opens an
+  activity (known from Android 12) is left out on 12 and 13 and from 14 travels in `screens`,
+  apart from `actions`, so a laptop that doesn't know the list shows what it did before. The
+  action id is its index and travels with its label (`NotifyRules.label`, cut as the laptop
+  cuts it); when pressed, the live notification's action
   at that index is used if its label still matches, else the first with that label, else nothing
   (`NotifyRules.matching`). A reply fills the RemoteInput (source free-form) and sends the
   PendingIntent; the laptop hears `.replied` (with `error` when the send throws). Actions and
   replies are sent through one helper that, from Android 14, allows the PendingIntent to start
   its activity from the background. An update whose MessagingStyle ends with the user's own
   message (the reply echoed into the conversation) is remembered but not sent, nor with a resend.
+- A pressed `screens` button is read, never opened: its PendingIntent is sent with
+  `MODE_BACKGROUND_ACTIVITY_START_DENIED` and an `OnFinished`, which Android hands the Intent
+  that was sent, whoever the sender is (`PendingIntentRecord.sendInner`). An `ACTION_VIEW` of an
+  http or https address (`NotifyRules.webLink`, by `OpenLink.host`'s rule) goes back as
+  `.pressed {key, action, url}` and opens on the laptop; anything else goes back without `url`.
+  Tried on Android 16 (SM-X820) with a listener app in the background: 40 reads of 40 gave the
+  whole link and no screen opened, also for links Chrome and Maps would have taken.
+  - Sending with `MODE_BACKGROUND_ACTIVITY_START_ALLOWED` opens nothing either while this app is
+    in the background (`BAL_BLOCK`): a listener has no leave to open screens. So a screen inside
+    an app can't be opened from the laptop, and the laptop says to continue on the device.
+  - An app built for Android 13 or older that is on screen itself still opens the link on the
+    device as well: its own leave counts whatever the sender asks.
+  - A `FLAG_ONE_SHOT` PendingIntent is spent by the read; that button is dead on the device after.
 - `silent`: importance LOW, an update with `FLAG_ONLY_ALERT_ONCE`, or the batch a link opens
   with (also sent again when the laptop asks with `.resend`, after its notification server
   restarted). Each key's last content is remembered, so an unchanged repost sends nothing.

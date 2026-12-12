@@ -26,6 +26,7 @@ pub(crate) const NOTIFICATION_REMOVED: &str = "mars.notification.removed";
 pub(crate) const NOTIFICATION_ACTIVE: &str = "mars.notification.active";
 pub(crate) const NOTIFICATION_ICON: &str = "mars.notification.icon";
 pub(crate) const NOTIFICATION_REPLIED: &str = "mars.notification.replied";
+pub(crate) const NOTIFICATION_PRESSED: &str = "mars.notification.pressed";
 pub(crate) const NOTIFICATION_ACTION: &str = "mars.notification.action";
 pub(crate) const NOTIFICATION_REPLY: &str = "mars.notification.reply";
 pub(crate) const NOTIFICATION_DISMISS: &str = "mars.notification.dismiss";
@@ -71,6 +72,7 @@ pub(crate) const RECEIVED: &[&str] = &[
     NOTIFICATION_ACTIVE,
     NOTIFICATION_ICON,
     NOTIFICATION_REPLIED,
+    NOTIFICATION_PRESSED,
     DISPLAY_READY,
     DISPLAY_ACK,
     DISPLAY_ENDED,

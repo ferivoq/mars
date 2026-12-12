@@ -1,6 +1,7 @@
 mod asks;
 mod icons;
 mod note;
+mod presses;
 mod replies;
 mod server;
 mod shown;
@@ -25,20 +26,25 @@ use self::asks::IconAsks;
 use self::icons::IconName;
 use self::icons::Icons;
 use self::note::DeviceNote;
+use self::note::LaptopNote;
 use self::note::device_action;
+use self::presses::Presses;
 use self::replies::Replies;
 use self::server::Server;
 use self::shown::Book;
 use self::shown::ServerChange;
 use self::shown::Shown;
 use crate::Radios;
+use crate::desktop_notice;
 use crate::devices::Devices;
+use crate::open_url;
 use crate::packet::NOTIFICATION;
 use crate::packet::NOTIFICATION_ACTION;
 use crate::packet::NOTIFICATION_ACTIVE;
 use crate::packet::NOTIFICATION_DISMISS;
 use crate::packet::NOTIFICATION_ICON;
 use crate::packet::NOTIFICATION_ICON_ASK;
+use crate::packet::NOTIFICATION_PRESSED;
 use crate::packet::NOTIFICATION_REMOVED;
 use crate::packet::NOTIFICATION_REPLIED;
 use crate::packet::NOTIFICATION_REPLY;
@@ -62,6 +68,7 @@ enum Told {
     Active,
     Icon,
     Replied,
+    Pressed,
 }
 
 impl Told {
@@ -72,6 +79,7 @@ impl Told {
             NOTIFICATION_ACTIVE => Self::Active,
             NOTIFICATION_ICON => Self::Icon,
             NOTIFICATION_REPLIED => Self::Replied,
+            NOTIFICATION_PRESSED => Self::Pressed,
             _ => return None,
         })
     }
@@ -145,6 +153,14 @@ impl Notifications {
     }
 }
 
+fn only_on_device(label: Option<&str>, app: Option<&str>) -> String {
+    match (label, app) {
+        (Some(label), Some(app)) => format!("\u{201c}{label}\u{201d} opens in {app} there."),
+        (Some(label), None) => format!("\u{201c}{label}\u{201d} opens there."),
+        (None, _) => "That button opens there.".to_owned(),
+    }
+}
+
 fn kept_file(radios: Radios) -> Option<PathBuf> {
     radios.on().then(|| runtime_file(KEPT_FILE)).flatten()
 }
@@ -167,6 +183,7 @@ struct Mirror {
     icons: Icons,
     asks: IconAsks,
     replies: Replies,
+    presses: Presses,
     resend_owed: bool,
 }
 
@@ -192,6 +209,7 @@ impl Mirror {
             icons: parts.icons,
             asks: IconAsks::default(),
             replies: Replies::default(),
+            presses: Presses::default(),
             resend_owed: false,
         }
     }
@@ -275,6 +293,7 @@ impl Mirror {
                 Told::Active => self.active(peer, &body).await,
                 Told::Icon => self.icon_sent(peer, &body).await,
                 Told::Replied => self.replied_on_device(peer, &body).await,
+                Told::Pressed => self.pressed_on_device(peer, &body).await,
             },
             Event::Linked(peer) => self.asks.drop_device(&peer.to_string()),
             Event::Forgotten(device) => self.forget(&device).await,
@@ -439,7 +458,7 @@ impl Mirror {
         self.show(peer, note, replaces, Some(error)).await;
     }
 
-    async fn invoked(&self, id: u32, action: &str) {
+    async fn invoked(&mut self, id: u32, action: &str) {
         let Some(action) = device_action(action) else {
             return;
         };
@@ -449,18 +468,51 @@ impl Mirror {
         let Ok(peer) = owner.device.parse::<PublicKey>() else {
             return;
         };
-        let Some(label) = self
+        let Some(known) = self
             .book
             .shown(&owner.device, &owner.key)
             .and_then(|shown| shown.actions.iter().find(|known| known.id == action))
-            .map(|known| known.label.clone())
+            .cloned()
         else {
             return;
         };
-        let pressed = json!({ "key": owner.key, "action": action, "label": label });
+        let pressed = json!({ "key": owner.key, "action": action, "label": known.label });
         if !self.send(peer, NOTIFICATION_ACTION, pressed).await {
             log::debug!("{peer} is not linked, so a notification's action went nowhere");
+            return;
         }
+        if known.opens_screen {
+            self.presses.sent(&owner.device, &owner.key, action);
+        }
+    }
+
+    async fn pressed_on_device(&mut self, peer: PublicKey, body: &Value) {
+        let device = peer.to_string();
+        let (Some(key), Some(action)) = (
+            body.get("key").and_then(Value::as_str),
+            body.get("action").and_then(Value::as_str),
+        ) else {
+            return;
+        };
+        if !self.presses.answered(&device, key, action) {
+            log::debug!("{peer} answered a press nobody is waiting on");
+            return;
+        }
+        let link = body.get("url").and_then(Value::as_str);
+        if let Some(link) = link.filter(|link| open_url::is_web_link(link)) {
+            desktop_notice::open(link.into());
+            return;
+        }
+        let shown = self.book.shown(&device, key);
+        let label = shown
+            .and_then(|shown| shown.actions.iter().find(|known| known.id == action))
+            .map(|known| known.label.as_str());
+        let app = shown
+            .and_then(|shown| shown.note.as_ref())
+            .map(|note| note.app_name.as_str());
+        let name = self.device_name(&device).await;
+        let notice = LaptopNote::plain(format!("Continue on {name}"), &only_on_device(label, app));
+        self.server.show(&notice).await;
     }
 
     async fn replied_on_laptop(&mut self, id: u32, text: &str) {
