@@ -92,7 +92,7 @@ Outside `src/`: `hypr/` is the Hyprland config, written in Lua, `mars/` holds th
 
 ## Status
 
-Mars isn't released yet. The first release will be a live ISO with a graphical installer.
+Mars 1.0 Beta is out. Download the live ISO from [getmars.dev](https://getmars.dev): it needs a 64-bit PC with UEFI.
 
 ## Building
 
