@@ -80,7 +80,7 @@ This is the short list. Use Mars for a day and you'll keep running into small th
 | Project | What it is |
 |---|---|
 | `mars-inbox` | The chat accounts behind Inbox, one Rust process each |
-| `mars-link` | Phone link: a Rust daemon and an Android app sharing one core |
+| `mars-link` | Phone link: a Rust daemon and the [Android app](https://github.com/marsian83/mars-link), sharing one core |
 | `mars-camera` | `mars-camerad`, one loopback camera per real one, so every app sees the same camera and the light can't be bypassed |
 | `mars-dictate` | Hold-to-talk speech to text with an optional cleanup pass |
 | `mars-undo` | Snapshots before each upgrade, and rolls back if the new system won't start |
@@ -105,6 +105,13 @@ make install PREFIX=/usr DESTDIR="$pkgdir" PROJECTS=all
 Each project ships as its own pacman package, from the recipes in [mars-packages](https://github.com/marsian83/mars-packages).
 
 Where every file goes: [docs/INSTALL-LAYOUT.md](docs/INSTALL-LAYOUT.md)
+
+## Other repositories
+
+| Repository | What it holds |
+|---|---|
+| [mars-link](https://github.com/marsian83/mars-link) | The Android app for phones and tablets |
+| [mars-packages](https://github.com/marsian83/mars-packages) | The pacman repositories Mars installs from, and the recipes that build and sign them |
 
 ## License
 
