@@ -124,7 +124,7 @@ pub(crate) fn open(target: OsString) {
             .status()
             .await;
         if let Err(error) = opened {
-            log::warn!("couldn't open {}: {error}", target.display());
+            log::warn!("couldn't start {OPENER}: {error}");
         }
     });
 }

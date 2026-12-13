@@ -67,10 +67,19 @@ fn point_on_the_map(point: &str) -> Option<String> {
     let point = point.split(';').next().unwrap_or_default();
     let mut parts = point.split(',').map(str::trim);
     let (latitude, longitude) = (parts.next()?, parts.next()?);
-    let (north, east): (f64, f64) = (latitude.parse().ok()?, longitude.parse().ok()?);
+    let (north, east) = (degrees(latitude)?, degrees(longitude)?);
     let on_earth = (-90.0..=90.0).contains(&north) && (-180.0..=180.0).contains(&east);
     let nowhere = north == 0.0 && east == 0.0;
     (on_earth && !nowhere).then(|| format!("{latitude},{longitude}"))
+}
+
+fn degrees(written: &str) -> Option<f64> {
+    let plain = |byte: u8| byte.is_ascii_digit() || matches!(byte, b'.' | b'-' | b'+');
+    written
+        .bytes()
+        .all(plain)
+        .then(|| written.parse().ok())
+        .flatten()
 }
 
 fn param(asked: &str, name: &str) -> Option<String> {
@@ -89,6 +98,7 @@ fn decoded(value: &str) -> String {
         let escaped = (bytes[at] == b'%')
             .then(|| value.get(at + 1..at + 3))
             .flatten()
+            .filter(|hex| hex.bytes().all(|digit| digit.is_ascii_hexdigit()))
             .and_then(|hex| u8::from_str_radix(hex, 16).ok());
         match (bytes[at], escaped) {
             (_, Some(byte)) => {
@@ -215,6 +225,13 @@ mod tests {
     }
 
     #[test]
+    fn an_escape_that_is_not_two_hex_digits_is_kept_as_written() {
+        assert_eq!(map_of("geo:0,0?q=a%+Fb"), searched("a%25%20Fb"));
+        assert_eq!(map_of("geo:0,0?q=50%"), searched("50%25"));
+        assert_eq!(map_of("geo:0,0?q=5%é"), searched("5%25%C3%A9"));
+    }
+
+    #[test]
     fn a_link_that_names_no_place_gives_no_map() {
         for link in [
             "",
@@ -226,6 +243,8 @@ mod tests {
             "geo:91,10",
             "geo:10,181",
             "geo:north,east",
+            "geo:1e1,2e1",
+            "geo:inf,nan",
             "geo:12",
             "google.navigation:",
             "google.navigation:mode=d",
