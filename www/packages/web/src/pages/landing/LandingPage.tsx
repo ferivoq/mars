@@ -4,7 +4,6 @@ import { Closing } from "./sections/Closing";
 import { ShakeToFind } from "./sections/details/ShakeToFind";
 import { SmallThings } from "./sections/details/SmallThings";
 import { Film } from "./sections/Film";
-import { FirstLook } from "./sections/FirstLook";
 import { Facts } from "./sections/facts/Facts";
 import { Intro } from "./sections/Intro";
 import { Everything } from "./sections/index/Everything";
@@ -17,7 +16,6 @@ export function LandingPage() {
 			<main>
 				<Hero />
 				<Film />
-				<FirstLook />
 				<Intro />
 				<LiveMars />
 				<Things />
