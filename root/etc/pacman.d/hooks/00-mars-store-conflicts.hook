@@ -1,0 +1,15 @@
+# While the Store replaces a package (/usr/lib/mars/root/store-helper replace), pacman removes only
+# the packages the plan named as replaced (/usr/lib/mars/root/store-lock-check replacing).
+# Sorts before 00-mars-store-lock.hook and mars-undo's hooks, so a refusal stops pacman before
+# the job counts as changing or an undo point is made.
+[Trigger]
+Type = Package
+Operation = Remove
+Target = *
+
+[Action]
+Description = Checking the Store removes only what it replaces...
+When = PreTransaction
+Exec = /usr/lib/mars/root/store-lock-check replacing
+NeedsTargets
+AbortOnFail

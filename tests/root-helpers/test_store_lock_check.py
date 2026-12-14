@@ -9,7 +9,7 @@ import threading
 import unittest
 
 import support
-from fakes_store_vpn import FakeProc, TempRoot, namespace, os_proxy
+from fakes_store_vpn import FakeProc, Proxy, TempRoot, namespace, os_proxy
 from test_store_helper import StoreRig
 
 PACMAN = 31337
@@ -249,6 +249,140 @@ class CancelAgainstTheHook(unittest.TestCase):
         self.assertEqual(self.rig.kills, [])
         self.assertTrue(self.job.changing)
         self.assertFalse(self.job.canceled)
+
+
+class Replacing(unittest.TestCase):
+    def setUp(self):
+        root = TempRoot()
+        self.addCleanup(root.close)
+        self.base = root.path
+        self.hook = support.load("store-lock-check")
+        self.pid_file = self.base / "pacman.pid"
+        self.replacing = self.base / "replacing"
+        self.lock = self.base / "job.lock"
+        self.hook.PACMAN_PID = str(self.pid_file)
+        self.hook.REPLACING = str(self.replacing)
+        self.hook.JOB_LOCK = str(self.lock)
+        self.hook.CHANGING = str(self.base / "changing")
+        self.hook.os = os_proxy(getppid=lambda: PACMAN)
+        self.hook.parent_of = no_parent
+        self.clock = Clock()
+        self.hook.time = namespace(monotonic=self.clock.monotonic, sleep=self.clock.sleep)
+        self.hold_job_lock()
+
+    def hold_job_lock(self):
+        fd = os.open(self.lock, os.O_RDWR | os.O_CREAT, 0o600)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+
+    def run_hook(self, removals, args=("replacing",)):
+        self.hook.sys = Proxy(self.hook.sys, stdin=io.StringIO("".join(f"{n}\n" for n in removals)),
+                              stderr=io.StringIO())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = self.hook.main(list(args))
+        return code, out.getvalue()
+
+    def test_the_stores_replace_may_remove_exactly_what_it_names(self):
+        self.pid_file.write_text(f"{PACMAN}\n")
+        self.replacing.write_text("libfprint\n")
+        self.assertEqual(self.run_hook(["libfprint"]), (0, ""))
+        self.assertEqual(self.run_hook([]), (0, ""))
+
+    def test_a_conflict_the_plan_did_not_name_stops_pacman_and_says_which(self):
+        self.pid_file.write_text(f"{PACMAN}\n")
+        self.replacing.write_text("libfprint\n")
+        code, out = self.run_hook(["libfprint", "ufw", "alice"])
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "mars-store: not one the plan replaces: alice\n"
+                              "mars-store: not one the plan replaces: ufw\n")
+        self.assertFalse((self.base / "changing").exists())
+
+    def test_an_empty_list_lets_the_replace_remove_nothing(self):
+        self.replacing.write_text("")
+        self.assertEqual(self.run_hook(["libfprint"])[0], 1)
+
+    def test_names_are_whole_words_never_patterns_or_prefixes(self):
+        self.replacing.write_text("libfprint*\nlib\n")
+        for removal in ("libfprint", "libfprint-2", "lib32-glibc"):
+            self.assertEqual(self.run_hook([removal])[0], 1, removal)
+
+    def test_without_the_list_the_stores_other_jobs_remove_as_before(self):
+        self.pid_file.write_text(f"{PACMAN}\n")
+        self.assertEqual(self.run_hook(["alice", "bob"]), (0, ""))
+
+    def test_the_list_holds_before_the_helper_has_written_its_pacmans_pid(self):
+        self.replacing.write_text("libfprint\n")
+        self.assertEqual(self.run_hook(["alice"])[0], 1)
+        self.pid_file.write_text(f"{PACMAN + 1}\n")
+        self.assertEqual(self.run_hook(["alice"])[0], 1)
+
+    def test_a_list_left_by_a_job_that_has_ended_holds_nothing_back(self):
+        self.replacing.write_text("libfprint\n")
+        self.hook.JOB_LOCK = str(self.base / "no-job.lock")
+        self.assertEqual(self.run_hook(["alice"]), (0, ""))
+        unlocked = self.base / "unlocked.lock"
+        unlocked.write_text("")
+        self.hook.JOB_LOCK = str(unlocked)
+        self.assertEqual(self.run_hook(["alice"]), (0, ""))
+
+    def test_a_job_lock_whose_state_cannot_be_told_stops_the_replace(self):
+        self.pid_file.write_text(f"{PACMAN}\n")
+        self.replacing.write_text("alice\n")
+        target = self.base / "elsewhere.lock"
+        target.write_text("")
+        self.hook.JOB_LOCK = str(self.base / "linked.lock")
+        (self.base / "linked.lock").symlink_to(target)
+        code, out = self.run_hook(["alice"])
+        self.assertEqual(code, 1)
+        self.assertIn("mars-store: not one the plan replaces:", out)
+
+    def test_a_symlinked_list_is_not_followed_and_stops_the_replace(self):
+        self.pid_file.write_text(f"{PACMAN}\n")
+        target = self.base / "elsewhere"
+        target.write_text("alice\n")
+        self.replacing.symlink_to(target)
+        code, out = self.run_hook(["alice"])
+        self.assertEqual(code, 1)
+        self.assertIn("mars-store: not one the plan replaces:", out)
+
+    def test_another_pacman_removing_during_a_replace_gets_the_lock_refusal(self):
+        self.pid_file.write_text(f"{PACMAN + 1}\n")
+        self.replacing.write_text("libfprint\n")
+        self.assertEqual(self.run_hook(["alice"]), (1, self.hook.REFUSAL + "\n"))
+        self.assertEqual(self.run_hook(["libfprint"]), (0, ""))
+        self.assertGreater(self.clock.slept, 0)
+
+    def test_another_pacman_is_refused_the_same_when_the_list_cannot_be_read(self):
+        self.pid_file.write_text(f"{PACMAN + 1}\n")
+        target = self.base / "elsewhere"
+        target.write_text("alice\n")
+        self.replacing.symlink_to(target)
+        self.assertEqual(self.run_hook(["alice"]), (1, self.hook.REFUSAL + "\n"))
+
+    def test_the_stores_pacman_whose_pid_comes_late_still_hears_which_removal(self):
+        self.replacing.write_text("libfprint\n")
+        self.clock.on_sleep = lambda n: n == 3 and self.pid_file.write_text(f"{PACMAN}\n")
+        self.assertEqual(self.run_hook(["alice"]), (1, "mars-store: not one the plan replaces: alice\n"))
+
+    def test_the_probe_answers_with_its_own_code_and_reads_nothing(self):
+        self.replacing.write_text("")
+        self.assertEqual(self.run_hook(["alice"], ("replacing", "--probe")), (self.hook.PROBE_ANSWER, ""))
+        self.assertNotIn(self.hook.PROBE_ANSWER, (0, 1, 2))
+
+    def test_arguments_it_does_not_know_exit_2(self):
+        for args in (["replacing", "--probe", "x"], ["--probe"], ["Replacing"], ["replacing", "alice"],
+                     ["replacing", "--Probe"], [""]):
+            self.assertEqual(self.run_hook([], args), (2, ""), args)
+
+    def test_no_arguments_still_runs_the_lock_check(self):
+        self.hook.JOB_LOCK = str(self.base / "no-job.lock")
+        self.assertEqual(self.hook.main([]), 0)
+        self.assertEqual(self.hook.main(), 0)
+
+
+def no_parent(pid):
+    raise OSError(f"no /proc/{pid}")
 
 
 if __name__ == "__main__":

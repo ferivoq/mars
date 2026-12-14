@@ -10,6 +10,23 @@ stopped with a message while the lock is held. The Store's own pacman is marked 
 system: the pid in PACMAN_PID goes in CHANGING, under the flock the helper takes before it
 cancels, and MARKER goes to pacman's output. Anything unexpected lets pacman go on: this must
 never be why software can't be installed.
+
+store-lock-check replacing: the hook before it (00-mars-store-conflicts.hook, NeedsTargets on every
+removal), which reads the packages pacman would remove on stdin. While REPLACING exists and the
+Store's JOB_LOCK is held (store-helper replace, where pacman takes out what conflicts), every
+pacman's removals must each be named there, or pacman stops before anything changes. Which pacman
+is the Store's decides only the message, and is asked only once it stops: the Store's own says
+REMOVAL_REFUSAL and the name; any other (a `pacman -R` typed in a terminal meanwhile), which the
+lock check after this would stop anyway but never reaches, gets the lock check's REFUSAL, with the
+same wait for a PACMAN_PID written late. REPLACING that can't be read, or a JOB_LOCK whose state
+can't be told, stops pacman too. Without
+REPLACING, or with it left by a job that has ended, pacman goes on: its own refusal of a conflict
+holds there.
+
+store-lock-check replacing --probe exits PROBE_ANSWER and does nothing else: store-helper replaces
+only when the installed store-lock-check answers it, so a new hook beside an older store-lock-check
+(one that ignores its arguments) never lets a replace remove what it likes. Any other argument
+exits 2.
 """
 
 import contextlib
@@ -21,8 +38,11 @@ import time
 JOB_LOCK = "/run/mars-store/job.lock"
 PACMAN_PID = "/run/mars-store/pacman.pid"
 CHANGING = "/run/mars-store/changing"
+REPLACING = "/run/mars-store/replacing"
+REMOVAL_REFUSAL = "mars-store: not one the plan replaces:"
 MARKER = "mars-store: changing"
 REFUSAL = "The Store is installing software. Try again when it's done."
+PROBE_ANSWER = 3
 MAX_GENERATIONS = 16
 
 
@@ -72,18 +92,89 @@ def mark(pid: int) -> None:
         os.close(fd)
 
 
-def main() -> int:
+def allowed_removals() -> set[str]:
+    fd = os.open(REPLACING, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    with os.fdopen(fd) as f:
+        return set(f.read().split())
+
+
+def job_running() -> bool:
+    try:
+        fd = os.open(JOB_LOCK, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except FileNotFoundError:
+        return False
+    try:
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        return False
+    except BlockingIOError:
+        return True
+    finally:
+        os.close(fd)
+
+
+def replacing_now() -> bool:
+    try:
+        os.lstat(REPLACING)
+    except FileNotFoundError:
+        return False
+    return job_running()
+
+
+def stores(pacman: int) -> int | None:
+    """The Store's program pacman runs under, giving the helper a moment to write its pid."""
+    deadline = time.monotonic() + 2
+    while (store := ours(pacman)) is None and time.monotonic() <= deadline:
+        time.sleep(0.1)
+    return store
+
+
+def check_removals() -> int:
+    try:
+        removals = set(sys.stdin.read().split())
+    except Exception:
+        removals = None
+    try:
+        if not replacing_now():
+            return 0
+        allowed = allowed_removals()
+        if removals is None:
+            raise ValueError("pacman's removals couldn't be read")
+        refused = sorted(removals - allowed)
+    except Exception:
+        refused = None
+    if refused == []:
+        return 0
+    try:
+        theirs = stores(os.getppid()) is None
+    except Exception:
+        theirs = False
+    if theirs:
+        print(REFUSAL, flush=True)
+    elif refused is None:
+        print(f"{REMOVAL_REFUSAL} (couldn't read the list)", flush=True)
+    else:
+        for name in refused:
+            print(f"{REMOVAL_REFUSAL} {name}", flush=True)
+    return 1
+
+
+def main(args: list[str] | None = None) -> int:
+    if args == ["replacing"]:
+        return check_removals()
+    if args == ["replacing", "--probe"]:
+        return PROBE_ANSWER
+    if args:
+        print("usage: store-lock-check [replacing [--probe]]", file=sys.stderr)
+        return 2
     pacman = os.getppid()
     try:
         store = ours(pacman)
         if store is None and held():
             # the helper writes the pid just after its program starts: give it a moment
-            deadline = time.monotonic() + 2
-            while (store := ours(pacman)) is None:
-                if time.monotonic() > deadline:
-                    print(REFUSAL, flush=True)
-                    return 1
-                time.sleep(0.1)
+            store = stores(pacman)
+            if store is None:
+                print(REFUSAL, flush=True)
+                return 1
         if store is not None:
             mark(store)
             print(MARKER, flush=True)
@@ -93,4 +184,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

@@ -25,10 +25,12 @@ class StoreRig:
         helper.JOB_LOCK = helper.RUN / "job.lock"
         helper.PACMAN_PID = helper.RUN / "pacman.pid"
         helper.CHANGING = helper.RUN / "changing"
+        helper.REPLACING = helper.RUN / "replacing"
         helper.STATE = base / "state"
         helper.JOB = helper.STATE / "job"
         helper.REMOVED = helper.STATE / "removed"
         helper.HOOKS = (base / "packaged.hook", base / "checkout.hook")
+        helper.CONFLICT_HOOKS = (base / "packaged-conflicts.hook", base / "checkout-conflicts.hook")
         helper.DB_LOCK = base / "db.lck"
         helper.UNDO = base / "mars-undo"
         helper.CUT_OFF = base / "cut-off"
@@ -70,6 +72,7 @@ class PacmanHook:
         self.hook.JOB_LOCK = str(rig.helper.JOB_LOCK)
         self.hook.PACMAN_PID = str(rig.helper.PACMAN_PID)
         self.hook.CHANGING = str(rig.helper.CHANGING)
+        self.hook.REPLACING = str(rig.helper.REPLACING)
         self.writing = threading.Event()
         self.go_on = threading.Event()
         self.hook.os = os_proxy(getppid=lambda: pacman_pid, pwrite=self.pwrite)
@@ -1573,6 +1576,360 @@ class CancelBuilt(BuiltCase):
         self.assertFalse(self.jobs[-1].canceled)
         self.assertEqual(world.installed, {"bob": "explicit"})
         self.assertEqual(rig.said[-1], {"done": {"unchanged": False}})
+
+
+DRIVER = "libfprint-egismoc-sdcp"
+DRIVER_INFO = (f"Name            : {DRIVER}\nVersion         : 1.94.9-1\n"
+               "Description     : Name: a driver\n"
+               "Provides        : libfprint  libfprint-2.so=2-64\nConflicts With  : libfprint\n")
+STOCK_INFO = ("Name            : libfprint\nVersion         : 1.94.9-2\n"
+              "Provides        : libfprint-2.so=2-64\nConflicts With  : None\n")
+FPRINTD_INFO = ("Name            : fprintd\nVersion         : 1.94.4-1\nProvides        : None\n"
+                "Conflicts With  : None\n")
+
+
+class Replace(StoreCase):
+    ASKING = ("pacman", "-S", "--needed", "--noconfirm", "--ask=4", "--", DRIVER)
+    PROBE = ("/usr/lib/mars/root/store-lock-check", "replacing", "--probe")
+
+    def replace_rig(self, installed="libfprint\nfprintd\n", outputs=None, probe=3, **kwargs):
+        given = {("pacman", "-Qq"): installed, self.PROBE: Completed("", probe),
+                 ("pacman", "-Sp", "--needed", "--noconfirm", "--print-format", "%n", "--", DRIVER): f"{DRIVER}\n",
+                 ("pacman", "-Si", "--", DRIVER): DRIVER_INFO,
+                 ("pacman", "-Qi", "--", "libfprint"): STOCK_INFO,
+                 ("pacman", "-Qi", "--", "fprintd"): FPRINTD_INFO,
+                 ("pacman", "-Qi", "--", "libfprint", "fprintd"): STOCK_INFO + "\n" + FPRINTD_INFO}
+        given.update(outputs or {})
+        rig = self.rig(outputs=given, **kwargs)
+        rig.helper.HOOKS[0].write_text("")
+        rig.helper.CONFLICT_HOOKS[0].write_text("")
+        self.listed = []
+        self.records = []
+        run = rig.helper.Job.run
+        def noting(job, argv, *args, **kwargs):
+            if f"--ask={rig.helper.ASK_REMOVE_CONFLICTING}" in argv:
+                self.listed.append(rig.helper.REPLACING.read_text())
+            if argv[:2] in (["pacman", "-Sw"], ["pacman", "-S"]):
+                self.records.append((argv[1], json.loads(rig.helper.JOB.read_text()).get("replace")))
+            return run(job, argv, *args, **kwargs)
+        rig.helper.Job.run = noting
+        return rig
+
+    def asked(self, rig):
+        return [argv for argv in rig.pacman_calls() if argv == list(self.ASKING)]
+
+    def test_the_rig_keeps_every_run_path_in_its_own_folder(self):
+        rig = self.rig()
+        for path in (rig.helper.RUN, rig.helper.REPLACING, rig.helper.JOB, *rig.helper.CONFLICT_HOOKS):
+            self.assertTrue(str(path).startswith(str(rig.root.path)), path)
+
+    def test_parse_splits_the_packages_from_what_they_replace(self):
+        helper = self.rig().helper
+        self.assertEqual(helper.parse(["replace", "alice", "bob", "--replacing", "charlie"]),
+                         ("replace", ["alice", "bob"], [], ["charlie"], False, False))
+        self.assertEqual(helper.parse(["replace", "alice", "--replacing", "charlie", "--system-first"]),
+                         ("replace", ["alice"], [], ["charlie"], True, False))
+
+    def test_parse_refuses_a_replace_without_both_halves_or_with_bad_names(self):
+        helper = self.rig().helper
+        for args in (["replace", "alice"], ["replace", "--replacing", "bob"], ["replace", "alice", "--replacing"],
+                     ["replace", "alice", "--replacing", "bob", "--replacing", "charlie"],
+                     ["replace", "alice", "--replacing", "alice"], ["replace", "alice", "--replacing=bob"],
+                     ["install", "alice", "--replacing", "bob"], ["update", "alice", "--replacing", "bob"],
+                     ["replace", "alice", "--replacing", "--system-first"],
+                     ["replace", "alice", "--system-first", "--replacing", "bob"],
+                     ["replace", "alice", "--replacing", "bob", "--system-first", "--system-first"]):
+            self.assertIsNone(helper.parse(args), args)
+        for name in BAD_NAMES:
+            self.assertIsNone(helper.parse(["replace", "alice", "--replacing", name]), name)
+            self.assertIsNone(helper.parse(["replace", name, "--replacing", "bob"]), name)
+
+    def test_an_allowed_replace_upgrades_then_installs_with_only_conflicts_answered_yes(self):
+        rig = self.replace_rig()
+        self.assertEqual(job(rig, "replace", [DRIVER, "--replacing", "libfprint", "--system-first"]), 0)
+        self.assertEqual(rig.pacman_calls(), [
+            ["pacman", "-Sy", "--noconfirm"],
+            ["pacman", "-Swu", "--noconfirm"],
+            ["pacman", "-Su", "--needed", "--noconfirm"],
+            ["pacman", "-Sw", "--needed", "--noconfirm", "--", DRIVER],
+            list(self.ASKING)])
+        self.assertEqual(self.listed, ["libfprint\n"])
+        self.assertFalse(rig.helper.REPLACING.exists())
+        self.assertFalse(rig.helper.JOB.exists())
+        self.assertIn("freed", rig.said[-1]["done"])
+
+    def test_a_replace_on_a_current_system_runs_no_upgrade(self):
+        rig = self.replace_rig()
+        self.assertEqual(job(rig, "replace", [DRIVER, "--replacing", "libfprint"]), 0)
+        self.assertEqual(rig.pacman_calls(), [
+            ["pacman", "-Sw", "--needed", "--noconfirm", "--", DRIVER],
+            list(self.ASKING)])
+        self.assertEqual(self.listed, ["libfprint\n"])
+        self.assertEqual(rig.said[-1], {"done": {"unchanged": True}})
+
+    def test_the_job_names_the_replace_only_once_its_transaction_is_about_to_run(self):
+        rig = self.replace_rig()
+        self.assertEqual(job(rig, "replace", [DRIVER, "--replacing", "libfprint"]), 0)
+        self.assertEqual(self.records, [
+            ("-Sw", None), ("-S", {"names": [DRIVER], "replacing": ["libfprint"]})])
+
+    def test_an_upgrade_that_fails_before_the_replace_leaves_no_replace_for_repair(self):
+        broke = (["mars-store: changing", "(1/2) upgrading glibc", "error: something broke"], 1)
+        rig = self.replace_rig(popen={("pacman", "-Su", "--needed", "--noconfirm"): broke})
+        self.assertEqual(job(rig, "replace", [DRIVER, "--replacing", "libfprint", "--system-first"]), 1)
+        self.assertEqual(self.asked(rig), [])
+        self.assertTrue(rig.said[-1]["failed"]["msg"].endswith("Repair finishes the job."))
+        record = json.loads(rig.helper.JOB.read_text())
+        self.assertNotIn("replace", record)
+        rig.sub.popen_script.clear()
+        rig.helper.job_locked = lambda: True
+        self.assertIsNone(rig.helper.unfinished_replace())
+        self.assertEqual(job(rig, "repair", []), 0)
+        self.assertEqual(self.asked(rig), [])
+        self.assertFalse(any(a.startswith("--ask") for argv in rig.pacman_calls() for a in argv))
+
+    def test_a_replace_transaction_that_never_began_takes_its_record_back(self):
+        refusal = (["mars-store: not one the plan replaces: ufw"], 1)
+        rig = self.replace_rig(popen={self.ASKING: refusal})
+        rig.helper.STATE.mkdir()
+        rig.helper.RUN.mkdir(parents=True, exist_ok=True)
+        carried = {"names": [DRIVER], "replacing": ["libfprint"]}
+        rig.helper.JOB.write_text(json.dumps({"verb": "repair", "names": [], "replace": carried}))
+        job_ = rig.helper.Job()
+        job_.call = rig.helper.parse(["replace", DRIVER, "--replacing", "libfprint"])
+        with self.assertRaises(rig.helper.Failed):
+            rig.helper.replace_packages(job_, [DRIVER], ["libfprint"])
+        self.assertEqual(self.records[-1], ("-S", carried))
+        self.assertNotIn("replace", json.loads(rig.helper.JOB.read_text()))
+
+    def test_the_way_back_is_allowed_by_the_installed_driver_conflicting_with_the_stock_one(self):
+        back = ("pacman", "-S", "--needed", "--noconfirm", "--ask=4", "--", "libfprint")
+        rig = self.replace_rig(installed=f"{DRIVER}\nfprintd\n", outputs={
+            ("pacman", "-Sp", "--needed", "--noconfirm", "--print-format", "%n", "--", "libfprint"): "libfprint\n",
+            ("pacman", "-Si", "--", "libfprint"): STOCK_INFO,
+            ("pacman", "-Qi", "--", DRIVER): DRIVER_INFO})
+        self.assertEqual(job(rig, "replace", ["libfprint", "--replacing", DRIVER]), 0)
+        self.assertEqual(rig.pacman_calls()[-1], list(back))
+        self.assertEqual(self.listed, [f"{DRIVER}\n"])
+
+    def test_only_installed_packages_are_listed_for_the_hook(self):
+        rig = self.replace_rig(installed="fprintd\n")
+        job(rig, "replace", [DRIVER, "--replacing", "libfprint", "ufw"])
+        self.assertEqual(self.listed, [""])
+
+    def test_a_named_package_nothing_conflicts_with_refuses_the_replace(self):
+        rig = self.replace_rig()
+        self.assertEqual(job(rig, "replace", [DRIVER, "--replacing", "libfprint", "fprintd"]), 1)
+        self.assertEqual(self.asked(rig), [])
+        self.assertEqual(self.listed, [])
+        failed = rig.said[-1]["failed"]
+        self.assertEqual(failed["code"], "conflict")
+        self.assertIn("Couldn't replace fprintd", failed["msg"])
+        self.assertIn("Nothing was replaced.", failed["msg"])
+        self.assertNotIn("Repair", failed["msg"])
+
+    def test_a_conflict_outside_its_version_bound_is_no_conflict(self):
+        bounded = DRIVER_INFO.replace("Conflicts With  : libfprint", "Conflicts With  : libfprint<1.90")
+        rig = self.replace_rig(outputs={("pacman", "-Si", "--", DRIVER): bounded,
+                                        ("vercmp", "1.94.9-2", "1.90"): "1\n"})
+        self.assertEqual(job(rig, "replace", [DRIVER, "--replacing", "libfprint"]), 1)
+        self.assertEqual(self.asked(rig), [])
+
+    def test_a_package_the_replace_installs_is_never_one_it_replaces(self):
+        rig = self.replace_rig(outputs={
+            ("pacman", "-Sp", "--needed", "--noconfirm", "--print-format", "%n", "--", DRIVER): f"{DRIVER}\nlibfprint\n",
+            ("pacman", "-Si", "--", DRIVER, "libfprint"): DRIVER_INFO + "\n" + STOCK_INFO})
+        self.assertEqual(job(rig, "replace", [DRIVER, "--replacing", "libfprint"]), 1)
+        self.assertEqual(self.asked(rig), [])
+
+    def test_a_conflict_the_hook_refuses_fails_as_a_clash_and_leaves_no_list(self):
+        refusal = (["mars-store: not one the plan replaces: ufw",
+                    "error: command failed to execute correctly"], 1)
+        rig = self.replace_rig(popen={self.ASKING: refusal})
+        self.assertEqual(job(rig, "replace", [DRIVER, "--replacing", "libfprint"]), 1)
+        self.assertEqual(rig.said[-1]["failed"]["code"], "conflict")
+        self.assertTrue(rig.said[-1]["failed"]["unchanged"])
+        self.assertFalse(rig.helper.REPLACING.exists())
+
+    def test_a_refusal_after_an_upgrade_that_changed_says_nothing_was_replaced_and_leaves_no_job(self):
+        refusal = (["mars-store: not one the plan replaces: ufw"], 1)
+        upgraded = (["mars-store: changing", "(1/1) upgrading glibc"], 0)
+        rig = self.replace_rig(popen={self.ASKING: refusal,
+                                      ("pacman", "-Su", "--needed", "--noconfirm"): upgraded})
+        self.assertEqual(job(rig, "replace", [DRIVER, "--replacing", "libfprint", "--system-first"]), 1)
+        failed = rig.said[-1]["failed"]
+        self.assertFalse(failed["unchanged"])
+        self.assertEqual(failed["msg"], "This clashes with software that's already installed. Nothing was replaced.")
+        self.assertFalse(rig.helper.JOB.exists())
+
+    def test_a_replace_cut_off_once_begun_leaves_it_for_repair(self):
+        begun = (["mars-store: changing", "(1/2) removing libfprint", "error: something broke"], 1)
+        rig = self.replace_rig(popen={self.ASKING: begun})
+        self.assertEqual(job(rig, "replace", [DRIVER, "--replacing", "libfprint"]), 1)
+        self.assertTrue(rig.said[-1]["failed"]["msg"].endswith("Repair finishes the job."))
+        record = json.loads(rig.helper.JOB.read_text())
+        self.assertEqual(record["replace"], {"names": [DRIVER], "replacing": ["libfprint"]})
+
+    def test_repair_runs_a_cut_off_replace_again_under_the_same_list(self):
+        rig = self.replace_rig()
+        rig.helper.STATE.mkdir()
+        rig.helper.JOB.write_text(json.dumps({"verb": "replace", "names": [DRIVER], "started": 1,
+                                              "replace": {"names": [DRIVER], "replacing": ["libfprint"]}}))
+        self.assertEqual(job(rig, "repair", []), 0)
+        self.assertEqual(self.asked(rig), [list(self.ASKING)])
+        self.assertEqual(self.listed, ["libfprint\n"])
+        self.assertFalse(rig.helper.JOB.exists())
+
+    def test_repair_finishes_the_replace_before_its_upgrade(self):
+        rig = self.replace_rig(installed="fprintd\n")
+        rig.helper.STATE.mkdir()
+        rig.helper.JOB.write_text(json.dumps({"verb": "replace", "names": [DRIVER], "started": 1,
+                                              "replace": {"names": [DRIVER], "replacing": ["libfprint"]}}))
+        self.assertEqual(job(rig, "repair", []), 0)
+        calls = rig.pacman_calls()
+        self.assertLess(calls.index(list(self.ASKING)), calls.index(["pacman", "-Sy", "--noconfirm"]))
+
+    def test_an_upgrade_failing_after_the_replace_finished_carries_it_no_more(self):
+        rig = self.replace_rig(popen={("pacman", "-Sy", "--noconfirm"): (["error: failed to synchronize"], 1)})
+        rig.helper.STATE.mkdir()
+        carried = {"names": [DRIVER], "replacing": ["libfprint"]}
+        rig.helper.JOB.write_text(json.dumps({"verb": "replace", "names": [DRIVER], "replace": carried}))
+        rig.helper.Job.unchanged = lambda job: False
+        self.assertEqual(job(rig, "repair", []), 1)
+        self.assertEqual(self.asked(rig), [list(self.ASKING)])
+        self.assertEqual(rig.said[-1]["failed"]["code"], "download_failed")
+        self.assertNotIn("replace", json.loads(rig.helper.JOB.read_text()))
+
+    def test_a_repair_stopped_before_its_replace_still_carries_it(self):
+        rig = self.replace_rig()
+        rig.helper.UNDO.write_text("")
+        unlock = (str(rig.helper.UNDO), "unlock", "--noconfirm")
+        rig.sub.popen_script[unlock] = (["error: unable to lock database"], 1)
+        rig.helper.STATE.mkdir()
+        carried = {"names": [DRIVER], "replacing": ["libfprint"]}
+        rig.helper.JOB.write_text(json.dumps({"verb": "replace", "names": [DRIVER], "replace": carried}))
+        rig.helper.Job.unchanged = lambda job: False
+        self.assertEqual(job(rig, "repair", []), 1)
+        self.assertEqual(rig.said[-1]["failed"]["code"], "busy")
+        self.assertEqual(self.asked(rig), [])
+        self.assertEqual(json.loads(rig.helper.JOB.read_text())["replace"], carried)
+
+    def test_a_canceled_repair_replace_still_carries_it(self):
+        rig = self.replace_rig()
+        rig.helper.STATE.mkdir()
+        carried = {"names": [DRIVER], "replacing": ["libfprint"]}
+        rig.helper.JOB.write_text(json.dumps({"verb": "replace", "names": [DRIVER], "replace": carried}))
+        rig.helper.Job.unchanged = lambda job: False
+        run = rig.helper.Job.run
+        def canceling(job_, argv, *args, **kwargs):
+            if argv[:2] == ["pacman", "-Sw"]:
+                job_.canceled = True
+            return run(job_, argv, *args, **kwargs)
+        rig.helper.Job.run = canceling
+        self.assertEqual(job(rig, "repair", []), 1)
+        self.assertEqual(rig.said[-1]["failed"]["code"], "canceled")
+        self.assertEqual(json.loads(rig.helper.JOB.read_text())["replace"], carried)
+
+    def test_a_repair_that_cannot_replace_says_plainly_it_did_not_happen(self):
+        rig = self.replace_rig(installed="fprintd\n", probe=0)
+        rig.helper.STATE.mkdir()
+        rig.helper.JOB.write_text(json.dumps({"verb": "replace", "names": [DRIVER],
+                                              "replace": {"names": [DRIVER], "replacing": ["libfprint"]}}))
+        self.assertEqual(job(rig, "repair", []), 1)
+        self.assertEqual(self.asked(rig), [])
+        self.assertEqual(rig.said[-1]["failed"]["msg"],
+                         f"The replace didn't happen: {DRIVER} isn't installed, and libfprint is gone too. "
+                         f"Install {DRIVER}, or put libfprint back. Your system is unchanged.")
+        self.assertFalse(rig.helper.JOB.exists())
+
+    def test_the_cut_off_message_reads_right_for_one_name_and_several(self):
+        helper = self.rig().helper
+        self.assertEqual(helper.not_replaced(["alice"], []), "The replace didn't happen: alice isn't installed.")
+        self.assertEqual(helper.not_replaced(["alice", "bob"], ["charlie", "dave", "eve"]),
+                         "The replace didn't happen: alice and bob aren't installed, and charlie, dave "
+                         "and eve are gone too. Install alice and bob, or put charlie, dave and eve back.")
+
+    def test_only_the_first_repo_entry_of_a_name_counts(self):
+        plain = DRIVER_INFO.replace("Conflicts With  : libfprint", "Conflicts With  : None")
+        rig = self.replace_rig(outputs={("pacman", "-Si", "--", DRIVER): plain + "\n" + DRIVER_INFO})
+        self.assertEqual(job(rig, "replace", [DRIVER, "--replacing", "libfprint"]), 1)
+        self.assertEqual(self.asked(rig), [])
+        rig = self.replace_rig(outputs={("pacman", "-Si", "--", DRIVER): DRIVER_INFO + "\n" + plain})
+        self.assertEqual(job(rig, "replace", [DRIVER, "--replacing", "libfprint"]), 0)
+        self.assertEqual(rig.helper.package_info(["-Si", "--", DRIVER])[0]["conflicts"], ["libfprint"])
+        self.assertEqual(len(rig.helper.package_info(["-Si", "--", DRIVER])), 1)
+
+    def test_a_job_record_with_bad_names_carries_no_replace(self):
+        rig = self.replace_rig()
+        rig.helper.STATE.mkdir()
+        for replace in ({"names": ["-rf"], "replacing": ["libfprint"]}, {"names": [DRIVER], "replacing": []},
+                        {"names": [DRIVER], "replacing": [DRIVER]}, {"names": DRIVER, "replacing": "libfprint"},
+                        ["libfprint"], None):
+            rig.helper.JOB.write_text(json.dumps({"verb": "replace", "replace": replace}))
+            self.assertIsNone(rig.helper.unfinished_replace(), replace)
+        rig.helper.JOB.write_text("not json")
+        self.assertIsNone(rig.helper.unfinished_replace())
+
+    def test_without_the_conflicts_hook_nothing_runs(self):
+        rig = self.replace_rig()
+        rig.helper.CONFLICT_HOOKS[0].unlink()
+        self.assertEqual(job(rig, "replace", [DRIVER, "--replacing", "libfprint"]), 1)
+        self.assertEqual(rig.pacman_calls(), [])
+        self.assertEqual(rig.said[-1]["failed"]["code"], "conflict")
+
+    def test_without_the_lock_hook_nothing_runs_even_with_the_conflicts_hook(self):
+        rig = self.replace_rig()
+        rig.helper.HOOKS[0].unlink()
+        self.assertTrue(rig.helper.CONFLICT_HOOKS[0].is_file())
+        self.assertEqual(job(rig, "replace", [DRIVER, "--replacing", "libfprint"]), 1)
+        self.assertEqual(rig.pacman_calls(), [])
+        self.assertEqual(rig.said[-1]["failed"]["code"], "conflict")
+        self.assertTrue(rig.said[-1]["failed"]["unchanged"])
+        self.assertNotIn("Nothing was replaced", rig.said[-1]["failed"]["msg"])
+
+    def test_the_record_names_only_what_the_replace_may_take_out(self):
+        rig = self.replace_rig()
+        self.assertEqual(job(rig, "replace", [DRIVER, "--replacing", "libfprint", "ufw"]), 0)
+        self.assertEqual(self.records[-1], ("-S", {"names": [DRIVER], "replacing": ["libfprint"]}))
+
+    def test_other_verbs_are_refused_while_a_cut_off_replace_waits_for_repair(self):
+        carried = {"names": [DRIVER], "replacing": ["libfprint"]}
+        for verb, args in (("install", ["alice"]), ("remove", ["alice"]), ("update", []),
+                           ("replace", [DRIVER, "--replacing", "libfprint"])):
+            rig = self.replace_rig()
+            rig.helper.STATE.mkdir()
+            record = json.dumps({"verb": "replace", "names": [DRIVER], "started": 1, "replace": carried})
+            rig.helper.JOB.write_text(record)
+            self.assertEqual(job(rig, verb, args), 1, verb)
+            self.assertEqual(rig.pacman_calls(), [], verb)
+            failed = rig.said[-1]["failed"]
+            self.assertTrue(failed["unchanged"], verb)
+            self.assertIn("Repair the system first", failed["msg"], verb)
+            self.assertEqual(rig.helper.JOB.read_text(), record, verb)
+            rig.helper.job_locked = lambda: True
+            self.assertEqual(job(rig, "repair", []), 0, verb)
+            self.assertEqual(self.asked(rig), [list(self.ASKING)], verb)
+
+    def test_a_store_lock_check_that_does_not_answer_the_probe_stops_the_replace_before_acting(self):
+        for answer in (0, 1, 2):
+            rig = self.replace_rig(probe=answer)
+            self.assertEqual(job(rig, "replace", [DRIVER, "--replacing", "libfprint"]), 1)
+            self.assertEqual(rig.pacman_calls(), [], answer)
+            self.assertTrue(rig.said[-1]["failed"]["unchanged"])
+            self.assertIn(list(self.PROBE), rig.sub.runs)
+
+    def test_a_list_left_by_an_earlier_job_is_gone_before_any_pacman(self):
+        rig = self.rig()
+        rig.helper.RUN.mkdir()
+        rig.helper.REPLACING.write_text("ufw\n")
+        job(rig, "install", ["alice"])
+        self.assertFalse(rig.helper.REPLACING.exists())
+
+    def test_other_verbs_never_answer_a_conflict(self):
+        rig = self.rig()
+        for verb, args in (("install", ["alice"]), ("update", ["alice"]), ("remove", ["alice"])):
+            job(rig, verb, args)
+        self.assertFalse(any(argv for argv in rig.pacman_calls() if any(a.startswith("--ask") for a in argv)))
 
 
 if __name__ == "__main__":

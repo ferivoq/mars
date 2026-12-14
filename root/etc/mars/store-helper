@@ -8,8 +8,14 @@
                                 trim pacman's package cache
   store-helper update --anyway PKG...
                                 the same, with the hold on each PKG ended first ("Install Anyway")
-  store-helper repair           finish a half-done job: a stale lock, the upgrade, what an update
-                                cut off left unfinished, then packages with files missing
+  store-helper replace PKG... --replacing OLD... [--system-first]
+                                the upgrade (and cache trim) if --system-first, then install PKG...
+                                in a transaction of its own where pacman may take out a package
+                                that conflicts, but only an installed OLD that conflicts with it
+                                (a driver for the standard one, or back)
+  store-helper repair           finish a half-done job: a stale lock, a replace cut off, the
+                                upgrade, what an update cut off left unfinished, then packages
+                                with files missing
   store-helper install-built BASE@COMMIT/PKG[,PKG]... [--repo PKG...] --target PKG... [--system-first]
                                 the upgrade (and cache trim) if --system-first, the repo PKGs as
                                 dependencies, each AUR build in order (--target PKGs explicit, other
@@ -18,9 +24,10 @@
                                 that is also a --target (an app installed with an AUR one it comes
                                 with) is made explicit before the builds, so it stays if one fails
 
+replace's --replacing is required, comes once and names at least one OLD, none of them a PKG;
+--system-first, if given, comes last.
 Flags come in that order, once each; --target is required and names built PKGs, and may also name
---repo PKGs. update never builds, as its
-password is kept. Names are package names, commits 40 hex digits, at most 500 names and bases in
+--repo PKGs. update never builds, as its password is kept. Names are package names, commits 40 hex digits, at most 500 names and bases in
 all. Anything else exits 2 before acting.
 
 A build runs as a throwaway user in a unit of its own (BUILD_UNIT) that sees no home, writes
@@ -38,6 +45,32 @@ The job runs in a scope of its own (SCOPE-PID, so nothing in the session can end
 and shutdown held off, and holds a flock on JOB_LOCK until it ends: a second job is refused, and
 the pacman hook stops any other pacman while it is held. "cancel" on stdin stops it while nothing
 has changed yet; after that it's ignored, and stdin closing never cancels.
+
+replace runs pacman with --ask=4 (ALPM_QUESTION_CONFLICT_PKG: "X and Y are in conflict. Remove
+Y?" answered yes) and writes the OLDs it may take out to REPLACING for that transaction alone.
+Those are worked out here, after any upgrade, not taken from the caller: the packages the
+transaction would install (pacman -Sp: each PKG and its new dependencies) and the installed OLDs
+are read from pacman (-Si, -Qi), and an OLD goes in REPLACING only where one of them conflicts with
+the other (by name or a provide, versions compared with vercmp). An installed OLD that isn't such a
+conflict refuses the replace. pacman's answer can't name packages, so its PreTransaction hook
+(00-mars-store-conflicts.hook, store-lock-check replacing) gets every package the transaction would
+remove and stops it, before anything changes, unless each is in REPLACING: a conflict with
+anything else still fails. Without that hook or the lock hook (which tells when the transaction
+began), or with a store-lock-check that doesn't answer
+`replacing --probe` with PROBE_ANSWER (an older one would let every removal through), replace
+fails before acting. Its polkit action asks for the password every time: it takes software out;
+the polkit prompt can't name OLD, which the Store's sheet does ("Replaces OLD").
+
+A replace that fails before its transaction began (the hook's refusal, a cancel, a download) has
+replaced nothing, says so, and leaves nothing for repair. One cut off once it began (alpm removes
+OLD before it installs PKG) can leave neither: JOB keeps PKG and the OLDs in REPLACING ("replace"), written just
+before that transaction starts and taken out again when it ends without beginning, so repair
+never carries out a replace that didn't begin. Repair runs the same transaction again under the
+same checks, before its upgrade (with OLD gone and PKG not there, what needed OLD can't upgrade;
+the packages are still in the cache and the databases are the ones the replace was planned
+against), or, when that can't work, says the replace didn't happen and what is no longer
+installed, and stops carrying it. Until repair has done that, every other verb is refused before
+acting, JOB left as it was: its own record would drop the replace.
 
 Every upgrade brings Mars's repo packages (REPO_PACKAGES: its keyring, its mirror list and the
 Arch Archive day mars-snapshot names) first, in a transaction of their own, where any is installed
@@ -106,6 +139,7 @@ RUN = Path("/run/mars-store")
 JOB_LOCK = RUN / "job.lock"
 PACMAN_PID = RUN / "pacman.pid"
 CHANGING = RUN / "changing"
+REPLACING = RUN / "replacing"
 STATE = Path("/var/lib/mars-store")
 JOB = STATE / "job"
 REMOVED = STATE / "removed"
@@ -116,6 +150,15 @@ AUR = "https://aur.archlinux.org"
 # the packaged hook, then a checkout's copy (apply.sh puts root/ in /etc)
 HOOKS = (Path("/usr/share/libalpm/hooks/00-mars-store-lock.hook"),
          Path("/etc/pacman.d/hooks/00-mars-store-lock.hook"))
+CONFLICT_HOOKS = (Path("/usr/share/libalpm/hooks/00-mars-store-conflicts.hook"),
+                  Path("/etc/pacman.d/hooks/00-mars-store-conflicts.hook"))
+ASK_REMOVE_CONFLICTING = 4
+LOCK_CHECK = "/usr/lib/mars/root/store-lock-check"
+PROBE_ANSWER = 3
+INFO_FIELDS = {"Name": "name", "Version": "version", "Provides": "provides",
+               "Conflicts With": "conflicts"}
+RELATION = re.compile(r"(.+?)(?:(<=|>=|=|<|>)(.*))?")
+REPLACING_FLAG = "--replacing"
 DB_LOCK = Path("/var/lib/pacman/db.lck")
 UNDO = Path("/usr/lib/mars-undo/mars-undo")
 HW = "/usr/lib/mars/root/hw"
@@ -133,12 +176,13 @@ PKGFILE = re.compile(r"(.+)-([^-]+-[^-]+)-[^-]+\.pkg\.tar(?:\.\w+)?")
 KEEP = 2
 LINE_LIMIT = 65536
 WHY = {"install": "Installing apps", "remove": "Removing apps", "update": "Updating the system",
-       "repair": "Repairing the system", "install-built": "Installing apps"}
+       "repair": "Repairing the system", "install-built": "Installing apps",
+       "replace": "Replacing software"}
 FAILURES = [
     ("busy", ("unable to lock database", "another package manager is running")),
     ("no_space", ("not enough free disk space", "no space left on device", "too full")),
     ("conflict", ("conflicting files", "are in conflict", "conflicting dependencies",
-                  "unresolvable package conflicts")),
+                  "unresolvable package conflicts", "mars-store: not one the plan replaces")),
     ("download_failed", ("failed retrieving file", "failed to retrieve some files",
                          "failed to synchronize")),
 ]
@@ -150,6 +194,7 @@ MESSAGES = {
     "download_failed": "Couldn't download everything. Check the connection and try again.",
     "pacman_failed": "Something went wrong.",
 }
+REPLACE_CUT_OFF = "A replace was cut off before it finished. Repair the system first, then try again."
 BUILD_SCRIPT = """set -e
 cd "$CACHE_DIRECTORY"
 export HOME="$CACHE_DIRECTORY" PKGDEST="$CACHE_DIRECTORY/out"
@@ -222,6 +267,9 @@ class Job:
         self.quiet = False
         self.changing = False
         self.canceled = False
+        self.began = False
+        self.carried = None
+        self.call = None
         self.stage = None
         self.caches = [d for d in query_conf("CacheDir") if d.startswith("/")]
         self.before = installed()
@@ -295,7 +343,9 @@ class Job:
             self.transaction = transaction
             self.quiet = quiet
             self.unit = unit
+            self.began = False
             write_file(PACMAN_PID, f"{self.proc.pid}\n")
+        marked = False
         stop = threading.Event()
         if before is not None:
             threading.Thread(target=self.count_downloads, args=(stop, before), daemon=True).start()
@@ -305,6 +355,7 @@ class Job:
             if unit:
                 line = f"build: {line}"
             if line == MARKER:
+                marked = True
                 if not quiet:
                     with self.lock:
                         self.changing = True
@@ -318,6 +369,7 @@ class Job:
         stop.set()
         with self.lock:
             PACMAN_PID.unlink(missing_ok=True)
+            self.began = transaction and (marked or self.changed_by(self.proc.pid))
             if transaction and not self.changing and not quiet and self.changed_by(self.proc.pid):
                 self.changing = True
                 say(changing=True)
@@ -553,6 +605,156 @@ def update(job: Job, call: Call) -> dict:
     return {"freed": sweep_cache(job)}
 
 
+def conflicts_checked() -> bool:
+    if not any(hook.is_file() for hook in HOOKS):
+        say(log="store-helper: the hook that tells when a transaction begins isn't installed")
+        return False
+    if not any(hook.is_file() for hook in CONFLICT_HOOKS):
+        say(log="store-helper: the hook that checks what a replace removes isn't installed")
+        return False
+    probe = subprocess.run([LOCK_CHECK, "replacing", "--probe"], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if probe.returncode != PROBE_ANSWER:
+        say(log=f"store-helper: {LOCK_CHECK} can't check what a replace removes")
+        return False
+    return True
+
+
+def package_info(args: list[str]) -> list[dict]:
+    """Each name's first entry only: -Si prints one per repo that has it, and pacman, like the
+    Store's planner, takes the first."""
+    found = []
+    seen = set()
+    skipping = False
+    for line in query(args).splitlines():
+        key, colon, value = line.partition(":")
+        field = INFO_FIELDS.get(key.rstrip()) if colon and not key[:1].isspace() else None
+        words = value.split()
+        if field == "name":
+            name = words[0] if words else ""
+            skipping = name in seen
+            seen.add(name)
+            if not skipping:
+                found.append({"name": name, "version": "", "provides": [], "conflicts": []})
+        elif skipping:
+            continue
+        elif field == "version" and found:
+            found[-1]["version"] = words[0] if words else ""
+        elif field and found:
+            found[-1][field] = [] if words == ["None"] else words
+    return found
+
+
+def allows(op: str | None, wanted: str, version: str) -> bool:
+    if not op:
+        return True
+    order = vercmp(version, wanted)
+    return {"<": order < 0, "<=": order <= 0, "=": order == 0, ">=": order >= 0, ">": order > 0}[op]
+
+
+def satisfies(entry: str, package: dict) -> bool:
+    name, op, wanted = RELATION.fullmatch(entry).groups()
+    if package["name"] == name and allows(op, wanted, package["version"]):
+        return True
+    for provided in package["provides"]:
+        given, given_op, given_version = RELATION.fullmatch(provided).groups()
+        if given == name and (not op or given_op == "=" and allows(op, wanted, given_version)):
+            return True
+    return False
+
+
+def conflict(new: dict, old: dict) -> bool:
+    def against(a: dict, b: dict) -> bool:
+        return a["name"] != b["name"] and any(satisfies(c, b) for c in a["conflicts"])
+    return against(new, old) or against(old, new)
+
+
+def replaceable(names: list[str], replacing: list[str]) -> list[str]:
+    there = installed()
+    named = [n for n in replacing if n in there]
+    if not named:
+        return []
+    printed = query(["-Sp", "--needed", "--noconfirm", "--print-format", "%n", "--", *names]).split()
+    incoming = [n for n in printed if NAME.fullmatch(n)]
+    new = package_info(["-Si", "--", *incoming]) if incoming else []
+    old = {p["name"]: p for p in package_info(["-Qi", "--", *named])}
+    refused = [n for n in named if n in incoming or n not in old
+               or not any(conflict(p, old[n]) for p in new)]
+    if refused:
+        say(log=f"store-helper: nothing this installs conflicts with {' '.join(refused)}")
+        them = "it" if len(refused) == 1 else "them"
+        raise Failed("conflict", f"Couldn't replace {listed(refused)}: nothing this installs "
+                                 f"conflicts with {them}.")
+    return named
+
+
+def listed(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def replace_packages(job: Job, names: list[str], replacing: list[str]) -> None:
+    job.began = False
+    allowed = replaceable(names, replacing)
+    job.run(["pacman", "-Sw", "--needed", "--noconfirm", "--", *names], "download")
+    write_file(REPLACING, "".join(f"{n}\n" for n in allowed))
+    write_job(job.call.verb, job.call.names, {"names": names, "replacing": allowed})
+    try:
+        job.run(["pacman", "-S", "--needed", "--noconfirm", f"--ask={ASK_REMOVE_CONFLICTING}", "--",
+                 *names], "install", True)
+    finally:
+        REPLACING.unlink(missing_ok=True)
+        if not job.began:
+            write_job(job.call.verb, job.call.names, job.carried)
+
+
+def replace(job: Job, call: Call) -> dict:
+    if not conflicts_checked():
+        raise Failed("conflict")
+    if call.system_first:
+        upgrade(job, [])
+    try:
+        replace_packages(job, call.names, call.targets)
+    except Failed as e:
+        if job.began:
+            raise
+        JOB.unlink(missing_ok=True)
+        raise Failed(e.code, f"{e.msg or MESSAGES[e.code]} Nothing was replaced.", whole=True)
+    note_removed(call.names, False)
+    return {"freed": sweep_cache(job)} if call.system_first else {}
+
+
+def finish_replace(job: Job) -> Failed | None:
+    names, replacing = job.carried["names"], job.carried["replacing"]
+    code = None
+    try:
+        if not conflicts_checked():
+            raise Failed("conflict")
+        replace_packages(job, names, replacing)
+    except Failed as e:
+        if e.code == "canceled":
+            raise
+        code = e.code
+        say(log=f"store-helper: the replace that was cut off couldn't finish ({code})")
+    job.carried = None
+    write_job(job.call.verb, job.call.names)
+    there = installed()
+    missing = [n for n in names if n not in there]
+    if code is None or not missing:
+        return None
+    gone = [n for n in replacing if n not in there]
+    return Failed(code, not_replaced(missing, gone), whole=True)
+
+
+def not_replaced(missing: list[str], gone: list[str]) -> str:
+    isnt = "isn't" if len(missing) == 1 else "aren't"
+    text = f"The replace didn't happen: {listed(missing)} {isnt} installed"
+    if not gone:
+        return f"{text}."
+    were = "is" if len(gone) == 1 else "are"
+    return (f"{text}, and {listed(gone)} {were} gone too. Install {listed(missing)}, or put "
+            f"{listed(gone)} back.")
+
+
 def install_built(job: Job, call: Call) -> dict:
     if call.system_first:
         upgrade(job, [])
@@ -685,7 +887,13 @@ def repair(job: Job, call: Call) -> dict:
             say(log="mars-undo couldn't make ready the update that was cut off")
     else:
         remove_stale_lock()
-    upgrade(job, [])
+    replaced = finish_replace(job) if job.carried else None
+    try:
+        upgrade(job, [])
+    except Failed:
+        if replaced is None:
+            raise
+        raise replaced
     unfinished = None
     if undo and CUT_OFF.exists():
         try:
@@ -696,6 +904,7 @@ def repair(job: Job, call: Call) -> dict:
             say(log="the update that was cut off isn't finished")
             unfinished = e if e.code != "pacman_failed" else Failed(
                 e.code, "Couldn't finish the update that was cut off: the log says what's left.", whole=True)
+    unfinished = replaced or unfinished
     native = set(query(["-Qqn"]).split())
     broken = sorted({line.split()[0] for line in query(["-Qkq"]).splitlines() if line.strip()}
                     & native)
@@ -708,7 +917,7 @@ def repair(job: Job, call: Call) -> dict:
 
 
 VERBS = {"install": (install, 1), "remove": (remove, 1), "update": (update, 0), "repair": (repair, 0),
-         "install-built": (install_built, 0)}
+         "install-built": (install_built, 0), "replace": (replace, 1)}
 
 
 def parse(args: list[str]) -> Call | None:
@@ -719,6 +928,15 @@ def parse(args: list[str]) -> Call | None:
     if verb == "update" and names[:1] == ["--anyway"]:
         anyway, names = True, names[1:]
         if not names:
+            return None
+    if verb == "replace":
+        if names and names[-1] == "--system-first":
+            system_first, names = True, names[:-1]
+        if names.count(REPLACING_FLAG) != 1:
+            return None
+        at = names.index(REPLACING_FLAG)
+        names, targets = names[:at], names[at + 1:]
+        if not targets or not all(NAME.fullmatch(n) for n in targets) or set(names) & set(targets):
             return None
     if verb == "install-built":
         if names and names[-1] == "--system-first":
@@ -768,6 +986,26 @@ def job_locked() -> bool:
     return True
 
 
+def write_job(verb: str, names: list[str], replace: dict | None = None) -> None:
+    record = {"verb": verb, "names": names, "started": int(time.time())}
+    if replace:
+        record["replace"] = replace
+    write_file(JOB, json.dumps(record) + "\n")
+
+
+def unfinished_replace() -> dict | None:
+    try:
+        replace = json.loads(JOB.read_text()).get("replace")
+        names, replacing = replace["names"], replace["replacing"]
+    except (OSError, ValueError, AttributeError, KeyError, TypeError):
+        return None
+    if not (isinstance(names, list) and isinstance(replacing, list) and names and replacing) \
+            or not all(isinstance(n, str) and NAME.fullmatch(n) for n in (*names, *replacing)) \
+            or len(names) + len(replacing) > MAX_NAMES or set(names) & set(replacing):
+        return None
+    return {"names": list(names), "replacing": list(replacing)}
+
+
 def finish(job: Job, code: str, msg: str | None = None, whole: bool = False) -> int:
     unchanged = job.unchanged()
     if unchanged:
@@ -783,10 +1021,18 @@ def run_job(call: Call) -> int:
         say(failed={"code": "busy", "msg": MESSAGES["busy"] + " Your system is unchanged.", "unchanged": True})
         return 1
     STATE.mkdir(mode=0o755, exist_ok=True)
+    REPLACING.unlink(missing_ok=True)
+    carried = unfinished_replace()
+    if carried and call.verb != "repair":
+        say(failed={"code": "conflict", "msg": REPLACE_CUT_OFF + " Your system is unchanged.",
+                    "unchanged": True})
+        return 1
     job = Job()
+    job.call = call
+    job.carried = carried
     threading.Thread(target=job.listen, daemon=True).start()
     stop_unit("mars-store-download.service")
-    write_file(JOB, json.dumps({"verb": call.verb, "names": call.names, "started": int(time.time())}) + "\n")
+    write_job(call.verb, call.names, job.carried)
     try:
         extra = VERBS[call.verb][0](job, call)
     except Failed as e:
