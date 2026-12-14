@@ -12,6 +12,18 @@ Web fetching through curl, shared by the core daemon and the Store.
   `Broken`. `Replay` answers `Offline` ("not recorded signed in"): its recordings
   are keyed by URL alone, so it has no signed-in answer to give.
 
+## Posts and pinned TLS hellos
+
+- `Request::posting(body)` sends the body on curl's stdin (`--data-binary @-`), verbatim, like
+  a secret header: never in its arguments, where every local user could read it in
+  `/proc/*/cmdline`. Curl reads stdin once, so a request carries a secret header or a body, not
+  both (asking for both is a bug and panics).
+- `reply_async` gives the status with the body whatever the status, for a caller that needs to
+  say what a refusal said; `get_async` answers `HttpErr::Status` alone.
+- `with_tls12_hello` pins TLS 1.2, HTTP/1.1, ciphers, groups and signature algorithms, for a
+  server that refuses clients whose hello isn't its own app's (vpn's WARP sign-up). OpenSSL
+  still chooses the extensions, so the hello is close to the app's, not identical.
+
 ## Configured clients
 
 - `Curl::new(agent)` asks like `Request::new`: http and https (redirects too), 30 s, 8 MB, no

@@ -3208,7 +3208,7 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   `vpn.auto {on}`, `vpn.lan {on}`, `vpn.auto_place {place}` ("most-used", "last-used" or a place key: Auto-Connect's
   server), `vpn.trust|untrust {ssid?}`, `vpn.import {paths}` (paths from the ui's file
   dialog), `vpn.remove {names}`, `vpn.status` -> `{kind, text}`. `vpn.up|pick {place: "offer/warp"}`
-  signs up for Cloudflare WARP (`wgcf`, then `vpn-helper import`), then picks it. A dismissed
+  signs up for Cloudflare WARP (core asks Cloudflare, then `vpn-helper import`), then picks it. A dismissed
   password answers `cancelled`, other failures `failed`.
 - Files: `~/.local/state/mars/vpn.json`, `vpn-places.json` (same formats, atomic, the "unreadable
   file moved aside" rule). Root: the helpers, units, polkit rule and networkd drop-in are separate.

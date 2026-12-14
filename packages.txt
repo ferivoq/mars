@@ -209,6 +209,8 @@ gone: blueberry iwgtk emote
 # keyd: it grabbed every keyboard to turn the Copilot key into F24; Hyprland binds the
 # key's own chord (bindings/dictate.lua)
 gone: keyd
+# wgcf: mars-core signs up for WARP itself (vpn/warp_sign_up.rs)
+gone: wgcf
 # VS Code isn't part of Mars; the Store installs it (aur: visual-studio-code-bin), and once
 # it is, root/etc/mars/vscode-patch + mars-theme give it Mars's look
 # browser (its look, shared settings, mods and extensions: root/etc/mars/browser-hook + mars/.local/share/mars/browser,

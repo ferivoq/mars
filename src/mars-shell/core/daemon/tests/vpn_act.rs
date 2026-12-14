@@ -23,6 +23,8 @@ const NO_ACCESS: &str = "No permission: run setup.sh, which installs mars-vpn's 
 const LIST_KILLSWITCHES: &str =
     "systemctl list-units --plain --no-legend --state=active mars-vpn-killswitch@*.service";
 const WG_SAYS: &str = "RTNETLINK answers: Operation not supported";
+const CLOUDFLARE_SIGN_UP: &str = "https://api.cloudflareclient.com/v0a5641/reg";
+const WARP_ENDPOINT: &str = "engage.cloudflareclient.com:2408";
 
 struct World {
     root: PathBuf,
@@ -145,7 +147,6 @@ done"#,
   *) echo "rtt min/avg/max/mdev = 39.0/40.000/41.0/0.4 ms";;
 esac"#,
         );
-        logging_script(&bin, "curl", "exit 22");
         self.write_adding_fakes(&bin);
     }
 
@@ -161,23 +162,29 @@ cat {dir}/pkexec-says >&2; exit $(cat {dir}/pkexec-exit)",
                 index = self.root.join("var/lib/mars-vpn/profiles.json").display()
             ),
         );
+        let signed_up = json!({
+            "id": "00000000-0000-0000-0000-000000000000",
+            "config": {
+                "peers": [{"public_key": "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=",
+                           "endpoint": {"host": WARP_ENDPOINT, "v4": "162.159.192.1:0",
+                                        "v6": "[2606:4700:d0::a29f:c001]:0"}}],
+                "interface": {"addresses": {"v4": "172.16.0.2", "v6": "2606:4700:110:8a36::2"}}
+            },
+            "token": "made-up-token"
+        });
         logging_script(
             bin,
-            "wgcf",
+            "curl",
             &format!(
-                r#"case "$1" in
-  register)
-    if [ -e {refuses} ]; then
-      echo "2026/12/02 10:00:00 Using config file: account.toml" >&2
-      echo "2026/12/02 10:00:01 429 Too Many Requests" >&2
-      echo "(1) attached stack trace" >&2
-      exit 1
-    fi
-    echo 'private_key = "made here"' > account.toml;;
-  generate)
-    printf '[Interface]\nPrivateKey = made here\n[Peer]\nEndpoint = engage.cloudflareclient.com:2408\n' > warp.conf;;
+                r#"case "$*" in
+  *{CLOUDFLARE_SIGN_UP}*)
+    cat > {posted}
+    if [ -e {refuses} ]; then printf '{{"success":false}}429'; exit 0; fi
+    printf '%s200' '{signed_up}';;
+  *) exit 22;;
 esac"#,
-                refuses = bin.join("wgcf-refuses").display()
+                refuses = bin.join("cloudflare-refuses").display(),
+                posted = bin.join("curl-stdin").display()
             ),
         );
     }
@@ -559,15 +566,15 @@ fn auto_connect_keeps_its_own_server_while_places_are_picked_by_hand() {
 
 fn a_refused_sign_up_says_why_and_keeps_no_keys(world: &World, c: &mut Client) {
     let bin = world.bin();
-    fs::write(bin.join("wgcf-refuses"), "").unwrap();
+    fs::write(bin.join("cloudflare-refuses"), "").unwrap();
     assert_eq!(
         failure(c, "vpn.pick", json!({"place": "offer/warp"})),
         (
             "failed".to_string(),
-            "Cloudflare didn't sign this computer up: 429 Too Many Requests".to_string()
+            "Cloudflare didn't sign this computer up: HTTP 429".to_string()
         )
     );
-    fs::remove_file(bin.join("wgcf-refuses")).unwrap();
+    fs::remove_file(bin.join("cloudflare-refuses")).unwrap();
     let work = world.root.join("runtime/mars-vpn");
     assert_eq!(fs::read_dir(work).unwrap().count(), 0, "no keys left");
 }
@@ -580,31 +587,45 @@ fn the_helper_will_save_warp(world: &World) {
         .as_array_mut()
         .unwrap()
         .push(json!({"name": "warp", "provider": "Cloudflare",
-        "endpoints": ["engage.cloudflareclient.com:2408"], "full": true}));
+        "endpoints": [WARP_ENDPOINT], "full": true}));
     fs::write(bin.join("pkexec-index"), profiles.to_string()).unwrap();
     fs::write(bin.join("pkexec-exit"), "0").unwrap();
     fs::write(bin.join("pkexec-says"), "").unwrap();
 }
 
 fn signs_up_then_saves_through_the_helper(world: &World, seen: &[String]) {
-    let work = world.root.join("runtime/mars-vpn");
-    let account = format!("--config {}/warp-", work.display());
     assert!(
-        seen[0].starts_with("wgcf register --accept-tos ") && seen[0].contains(&account),
+        seen[0].starts_with("curl ")
+            && seen[0].contains("--data-binary @-")
+            && seen[0].ends_with(CLOUDFLARE_SIGN_UP),
         "{seen:?}"
     );
+    let posted = fs::read_to_string(world.bin().join("curl-stdin")).unwrap();
+    let posted: Value = serde_json::from_str(&posted).unwrap();
+    let public_key = posted["key"].as_str().unwrap();
+    assert_eq!(posted["tunnel_type"], "wireguard", "{posted}");
     assert!(
-        seen[1].starts_with("wgcf generate --profile warp.conf "),
-        "{seen:?}"
+        !seen[0].contains(public_key),
+        "the body goes on stdin, not in curl's arguments"
     );
     let helper = world.root.join("usr/lib/mars/root/vpn-helper");
-    assert_eq!(seen[2], format!("pkexec {} import warp", helper.display()));
+    assert_eq!(seen[1], format!("pkexec {} import warp", helper.display()));
     let sent = fs::read_to_string(world.bin().join("pkexec-stdin")).unwrap();
+    let private_key = sent
+        .lines()
+        .find_map(|line| line.strip_prefix("PrivateKey = "))
+        .unwrap();
     assert!(
-        sent.starts_with("[Interface]\nPrivateKey = made here\n"),
+        sent.starts_with("[Interface]\nPrivateKey = ")
+            && sent.contains(&format!("Endpoint = {WARP_ENDPOINT}\n")),
         "{sent:?}"
     );
-    assert_eq!(fs::read_dir(work).unwrap().count(), 0, "the keys are gone");
+    assert!(
+        !seen[0].contains(private_key) && !posted.to_string().contains(private_key),
+        "the private key stays in core"
+    );
+    let work = world.root.join("runtime/mars-vpn");
+    assert_eq!(fs::read_dir(work).unwrap().count(), 0, "no keys on disk");
 }
 
 #[test]
@@ -625,7 +646,7 @@ fn picking_warp_signs_up_once_then_connects() {
         !world
             .calls_since(again)
             .iter()
-            .any(|call| call.starts_with("wgcf")),
+            .any(|call| call.starts_with("curl")),
         "signed up once"
     );
     eventually(Duration::from_secs(3), || {

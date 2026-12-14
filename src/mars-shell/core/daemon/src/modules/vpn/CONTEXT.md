@@ -105,16 +105,45 @@ any active kill switch so it picks up the new mode at once. The panel's `lan` is
   place key counts while its servers exist; otherwise most-used is in effect and published as
   `auto_choice`. Most-used ties go to Last Used.
 - Cloudflare WARP is free and needs no account. WARP is the server whose provider is
-  Cloudflare, whatever its name. `up`/`pick` of `offer/warp` signs up when there is none:
-  `wgcf register --accept-tos` then `wgcf generate` in a tmpfs work dir, one per call (the
-  sign-up's key file never touches the disk and is deleted after; wgcf runs on the async side
-  and is killed after 30 s), then `vpn-helper import NAME` with the config on stdin, NAME
-  being `warp` or the first free `warp-N` (import replaces a config of the same name). Then it picks that server. The
+  Cloudflare, whatever its name. `up`/`pick` of `offer/warp` signs up when there is none
+  (warp_sign_up.rs): one POST through mars-fetch's curl, the profile built in memory from the
+  reply, then `vpn-helper import NAME` with it on stdin, NAME being `warp` or the first free
+  `warp-N` (import replaces a config of the same name). Then it picks that server. The
   sign-up and the password run before the action takes `OneChange`'s turn, so the keeper
   isn't held up. A dismissed password leaves the registration unused, like a removed WARP.
-- wgcf and not our own HTTP call: since 2026-09 Cloudflare answers 429 to sign-ups whose TLS
-  hello isn't the Android app's, and wgcf keeps up with that. wgcf has no way to delete a
-  device, so removing WARP only removes the config; the anonymous registration stays unused.
+- The sign-up is wgcf's (github.com/ViRb3/wgcf at de6bba7147dc, v2.3.1:
+  `cloudflare/api.go`, `cmd/register/register.go`, `cmd/generate/generate.go`,
+  `wireguard/profile.go`); diff against those when Cloudflare starts refusing. `POST
+  https://api.cloudflareclient.com/v0a5641/reg` as the Android app (User-Agent `1.1.1.1/6.38.9-5641
+  (Android 16.0.0)`, `CF-Client-Version: a-6.38.9-5641`, `Content-Type: application/json;
+  charset=UTF-8`, `Connection: Keep-Alive`, no Accept), body `{fcm_token: "", install_id: "",
+  key: PUBLIC_KEY, locale: "en_US", model: "PC", tos: RFC 3339 now, serial_number: "",
+  os_version: "16.0.0", key_type: "curve25519", tunnel_type: "wireguard"}`. The profile is
+  wgcf generate's: `config.interface.addresses` v4/32 and v6/128, Cloudflare's DNS, MTU 1280,
+  `config.peers[0].public_key`, AllowedIPs everything, Endpoint `endpoint.host` when it is a name with a port, else
+  (missing, empty, bracketed or anything else) the first of v4/v6 that is an address (port
+  dropped) on `ports[0]` or 2408. wgcf reads the config with a second,
+  signed-in GET of the device; the sign-up reply carries the same `config`, so core doesn't,
+  and keeps neither the token nor the device id: nothing later uses the account.
+- Since 2026-09 Cloudflare answers 429 to a sign-up whose TLS hello isn't the Android app's
+  (wgcf issue 626). wgcf builds that hello with uTLS: TLS 1.2 only, two ciphers
+  (ECDHE-ECDSA/RSA-AES256-GCM-SHA384), X25519/P-256/P-384, the app's signature algorithms,
+  ALPN http/1.1, plus status_request, padding and the renegotiation_info extension and no
+  session id. curl over OpenSSL is pinned to the same version, ciphers, groups, signature
+  algorithms and HTTP/1.1, but OpenSSL sends its own extension set (encrypt_then_mac, the
+  renegotiation SCSV, no padding or status_request), so the hello is close, not identical.
+  A refusal shows as "HTTP 429"; the next step then is a Rust TLS stack that can shape the
+  hello. Any status but 200 is logged (warn) with the first 512 bytes of Cloudflare's reply,
+  escaped onto one line, so a stale client version or hello shows what Cloudflare said; the
+  user sees only "HTTP N". A refusal carries no keys; a successful reply is never logged.
+- The reply is checked before it becomes a config root will run: the addresses parse as IPs,
+  the peer key is canonical 32-byte base64, the endpoint is a name or IP with a port, so no
+  field can add a line (a hook) to the profile. The private key never leaves core but on
+  the helper's stdin, and stays in `Zeroizing` memory (wiped on drop) from its base64 until
+  then; the profile is built at its exact size so no reallocation leaves a copy behind. The
+  posted body (only the public key) goes on curl's stdin, not its arguments.
+- Cloudflare's API can't be asked to delete an anonymous device without its token, so
+  removing WARP only removes the config; the registration stays unused.
 - The helper names a config "Cloudflare" by its endpoint (`engage.cloudflareclient.com`,
   162.159.192.0/22, 2606:4700:d0::/48). A Cloudflare server has no place: WARP exits near
   wherever you are, so the exit lookup's `seen` must not pin it to one country. Its title is

@@ -18,6 +18,7 @@ mod state_file;
 mod tunnel;
 mod view;
 mod warp;
+mod warp_sign_up;
 mod watches;
 mod work_dir;
 

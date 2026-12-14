@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::env;
 use std::fmt::Write;
 use std::fs;
@@ -55,6 +56,36 @@ const STALLED_BELOW_BYTES_PER_SECOND: u32 = 1024;
 const STATUS_FORMAT: &str = "%{http_code}";
 const STATUS_DIGITS: usize = 3;
 const OK: u16 = 200;
+const TLS_1_2: &str = "1.2";
+
+#[derive(Clone, Copy, Debug)]
+pub struct Tls12Hello {
+    pub ciphers: &'static str,
+    pub curves: &'static str,
+    pub signature_algorithms: &'static str,
+}
+
+#[derive(Debug)]
+pub struct Reply {
+    pub status: u16,
+    pub body: Vec<u8>,
+}
+
+#[derive(Clone, Copy)]
+enum OnStdin<'a> {
+    SecretHeader(&'a str),
+    Body(&'a str),
+}
+
+impl<'a> OnStdin<'a> {
+    #[must_use]
+    fn text(self) -> Cow<'a, str> {
+        match self {
+            OnStdin::SecretHeader(header) => Cow::Owned(format!("{header}\n")),
+            OnStdin::Body(body) => Cow::Borrowed(body),
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 pub struct Request<'a> {
@@ -64,9 +95,10 @@ pub struct Request<'a> {
     max_bytes: u64,
     protocols: &'a str,
     headers: &'a [&'a str],
-    secret_header: Option<&'a str>,
+    on_stdin: Option<OnStdin<'a>>,
     kept_copy: Option<&'a Path>,
     stall_time: Option<Duration>,
+    hello: Option<&'a Tls12Hello>,
 }
 
 impl<'a> Request<'a> {
@@ -79,9 +111,10 @@ impl<'a> Request<'a> {
             max_bytes: DEFAULT_MAX_BYTES,
             protocols: WEB_PROTOCOLS,
             headers: &[],
-            secret_header: None,
+            on_stdin: None,
             kept_copy: None,
             stall_time: None,
+            hello: None,
         }
     }
 
@@ -110,10 +143,7 @@ impl<'a> Request<'a> {
 
     #[must_use]
     pub fn with_secret_header(self, header: &'a str) -> Request<'a> {
-        Request {
-            secret_header: Some(header),
-            ..self
-        }
+        self.handing_over(OnStdin::SecretHeader(header))
     }
 
     #[must_use]
@@ -128,6 +158,31 @@ impl<'a> Request<'a> {
     pub fn given_up_when_stalled_for(self, stall_time: Duration) -> Request<'a> {
         Request {
             stall_time: Some(stall_time),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn posting(self, body: &'a str) -> Request<'a> {
+        self.handing_over(OnStdin::Body(body))
+    }
+
+    #[must_use]
+    fn handing_over(self, on_stdin: OnStdin<'a>) -> Request<'a> {
+        assert!(
+            self.on_stdin.is_none(),
+            "curl reads one thing from stdin: a secret header or a body"
+        );
+        Request {
+            on_stdin: Some(on_stdin),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_tls12_hello(self, hello: &'a Tls12Hello) -> Request<'a> {
+        Request {
+            hello: Some(hello),
             ..self
         }
     }
@@ -156,8 +211,21 @@ impl<'a> Request<'a> {
         for header in self.headers {
             command.args(["-H", header]);
         }
-        if self.secret_header.is_some() {
-            command.args(["-H", "@-"]);
+        match self.on_stdin {
+            Some(OnStdin::SecretHeader(_)) => {
+                command.args(["-H", "@-"]);
+            }
+            Some(OnStdin::Body(_)) => {
+                command.args(["--data-binary", "@-"]);
+            }
+            None => {}
+        }
+        if let Some(hello) = self.hello {
+            command
+                .args(["--http1.1", "--tlsv1.2", "--tls-max", TLS_1_2])
+                .args(["--ciphers", hello.ciphers])
+                .args(["--curves", hello.curves])
+                .args(["--sigalgs", hello.signature_algorithms]);
         }
         if let Some(kept_copy) = self.kept_copy {
             command.arg("--remote-time");
@@ -171,7 +239,7 @@ impl<'a> Request<'a> {
         }
         command
             .arg(self.url)
-            .stdin(if self.secret_header.is_some() {
+            .stdin(if self.on_stdin.is_some() {
                 Stdio::piped()
             } else {
                 Stdio::null()
@@ -194,14 +262,14 @@ impl<'a> Request<'a> {
     fn ran(&self, mut command: Command) -> Result<Output, HttpErr> {
         use std::io::Write as _;
         let mut child = command.spawn().map_err(|error| curl_unavailable(&error))?;
-        let handed_over = match (self.secret_header, child.stdin.take()) {
-            (Some(header), Some(mut stdin)) => stdin.write_all(secret_line(header).as_bytes()),
+        let handed_over = match (self.on_stdin, child.stdin.take()) {
+            (Some(on_stdin), Some(mut stdin)) => stdin.write_all(on_stdin.text().as_bytes()),
             _ => Ok(()),
         };
         let output = child
             .wait_with_output()
             .map_err(|error| curl_unavailable(&error))?;
-        handed_over.map_err(|error| secret_header_not_read(&output, &error))?;
+        handed_over.map_err(|error| stdin_not_read(&output, &error))?;
         Ok(output)
     }
 
@@ -211,23 +279,26 @@ impl<'a> Request<'a> {
             .kill_on_drop(true)
             .spawn()
             .map_err(|error| curl_unavailable(&error))?;
-        let handed_over = match (self.secret_header, child.stdin.take()) {
-            (Some(header), Some(mut stdin)) => {
-                stdin.write_all(secret_line(header).as_bytes()).await
-            }
+        let handed_over = match (self.on_stdin, child.stdin.take()) {
+            (Some(on_stdin), Some(mut stdin)) => stdin.write_all(on_stdin.text().as_bytes()).await,
             _ => Ok(()),
         };
         let output = child
             .wait_with_output()
             .await
             .map_err(|error| curl_unavailable(&error))?;
-        handed_over.map_err(|error| secret_header_not_read(&output, &error))?;
+        handed_over.map_err(|error| stdin_not_read(&output, &error))?;
         Ok(output)
     }
 
     pub async fn get_async(&self) -> Result<Vec<u8>, HttpErr> {
         let output = self.ran_async(self.command(Path::new(CURL), None)).await?;
         answer(output, self.max_bytes)
+    }
+
+    pub async fn reply_async(&self) -> Result<Reply, HttpErr> {
+        let output = self.ran_async(self.command(Path::new(CURL), None)).await?;
+        reply(output, self.max_bytes)
     }
 
     pub async fn save(&self, into: &Path) -> Result<(), HttpErr> {
@@ -243,24 +314,28 @@ impl<'a> Request<'a> {
 }
 
 #[must_use]
-fn secret_line(header: &str) -> String {
-    format!("{header}\n")
-}
-
-#[must_use]
 fn curl_unavailable(error: &io::Error) -> HttpErr {
     HttpErr::Offline(format!("curl: {error}"))
 }
 
 #[must_use]
-fn secret_header_not_read(output: &Output, error: &io::Error) -> HttpErr {
+fn stdin_not_read(output: &Output, error: &io::Error) -> HttpErr {
     HttpErr::Broken(format!(
-        "curl did not read the secret header ({error}): {}",
+        "curl did not read what was sent on its stdin ({error}): {}",
         String::from_utf8_lossy(&output.stderr).trim()
     ))
 }
 
 fn answer(output: Output, max_bytes: u64) -> Result<Vec<u8>, HttpErr> {
+    let Reply { status, body } = reply(output, max_bytes)?;
+    if status == OK {
+        Ok(body)
+    } else {
+        Err(HttpErr::Status(status))
+    }
+}
+
+fn reply(output: Output, max_bytes: u64) -> Result<Reply, HttpErr> {
     if output.status.code() == Some(MAX_FILE_BYTES_EXIT) {
         return Err(HttpErr::TooLarge(max_bytes));
     }
@@ -275,11 +350,7 @@ fn answer(output: Output, max_bytes: u64) -> Result<Vec<u8>, HttpErr> {
     let split = body.len().saturating_sub(STATUS_DIGITS);
     let status: u16 = String::from_utf8_lossy(&body[split..]).parse().unwrap_or(0);
     body.truncate(split);
-    if status == OK {
-        Ok(body)
-    } else {
-        Err(HttpErr::Status(status))
-    }
+    Ok(Reply { status, body })
 }
 
 pub struct Curl {
@@ -540,6 +611,41 @@ mod tests {
             "{args}"
         );
         assert!(!args.contains("--speed-time"), "{args}");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_post_sends_its_body_on_stdin_verbatim_in_the_hello_it_was_given() {
+        let _one_at_a_time = one_fake_curl_at_a_time();
+        let dir = env::temp_dir().join(format!("mars-curl-post-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let curl = fake_curl(&dir, "200");
+        let hello = Tls12Hello {
+            ciphers: "ECDHE-RSA-AES256-GCM-SHA384",
+            curves: "X25519",
+            signature_algorithms: "rsa_pkcs1_sha256",
+        };
+        let answer = Request::new("https://x.test/a", DEFAULT_AGENT)
+            .posting(r#"{"token":"@sekrit"}"#)
+            .with_tls12_hello(&hello)
+            .get_via(&curl.program);
+        assert_eq!(answer.unwrap(), b"body");
+        let args = fs::read_to_string(dir.join("args")).unwrap();
+        for part in [
+            "--data-binary @-",
+            "--http1.1 --tlsv1.2 --tls-max 1.2",
+            "--ciphers ECDHE-RSA-AES256-GCM-SHA384",
+            "--curves X25519",
+            "--sigalgs rsa_pkcs1_sha256",
+        ] {
+            assert!(args.contains(part), "{part} missing from {args}");
+        }
+        assert!(
+            !args.contains("sekrit") && !args.contains("-H @-"),
+            "{args}"
+        );
+        let stdin = fs::read_to_string(dir.join("stdin")).unwrap();
+        assert_eq!(stdin, r#"{"token":"@sekrit"}"#);
         fs::remove_dir_all(&dir).unwrap();
     }
 }
