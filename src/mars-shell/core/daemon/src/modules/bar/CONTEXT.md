@@ -26,10 +26,11 @@ in `hypr`: that module reads Hyprland, this one keeps saved choices (as `windows
 ## Shape and solidity (`shape.rs`)
 
 `[bar] shape` is "full", "floating" or "islands" (default "full"); `solid` is a bool (default
-true: today's opaque bar). `Look::in_effect` is the one place the old `background` is read: only
-while neither new key is saved, opaque is full + solid, glass is full + not solid, islands is
-islands + not solid (anything else, opaque). Once either new key is saved the old one is ignored
-and a missing new key takes its default. `bar.set {shape}` / `{solid: bool}` saves BOTH keys
+false). `Look::in_effect` is the one place the old `background` is read: while neither new key
+is saved, opaque is full + solid, glass is full + not solid, islands is islands + not solid
+(anything else, or nothing saved, the defaults). Once either new key is saved a missing `shape`
+takes its default, and a missing `solid` the old background's solidity (files from before `solid`
+hold `shape` beside an opaque or glass `background`). `bar.set {shape}` / `{solid: bool}` saves BOTH keys
 (the one not asked keeps its value in effect) and writes `background` as absent, so the first
 change moves the file to the new keys without turning a glass bar solid. The topic
 publishes `shape` and `solid`, never `background`.

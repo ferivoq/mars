@@ -2933,7 +2933,7 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
 ### 3.1y `bar`
 - How the shell's bar looks and what sits where, kept in settings.toml's `[bar]`: `shape`
   ("full", "floating" or "islands"; absent or anything else is "full"), `solid` (a bool; absent is
-  true: the bar is opaque, not glass), `numbering`
+  false: the bar is glass; true makes it opaque), `numbering`
   ("from_zero" or "from_one"; absent or anything else is "from_zero"), `zero_icon` (a key of
   `zero_icons`; absent or unlisted is "book"), `workspaces` (the place of the workspace strip:
   "left", "middle" or "right"; absent or anything else is "middle"), `logo` (the end the Mars

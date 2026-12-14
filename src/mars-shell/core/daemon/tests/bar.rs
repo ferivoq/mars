@@ -48,27 +48,27 @@ fn save_in(config_home: &Path, settings: &str) {
 }
 
 #[test]
-fn the_bar_is_a_solid_full_bar_until_one_is_saved_and_is_read_back_at_start() {
+fn the_bar_is_a_full_bar_not_solid_until_one_is_saved_and_is_read_back_at_start() {
     let home = config_home("saved");
     let mut core = core_in(&home);
     let state = snap(&core.socket(), "bar");
     assert_eq!(
         (&state["shape"], &state["solid"]),
-        (&json!("full"), &json!(true))
+        (&json!("full"), &json!(false))
     );
 
     let mut ui = core.client(Role::Ui);
-    ui.call("bar.set", json!({"shape": "floating", "solid": false}))
+    ui.call("bar.set", json!({"shape": "floating", "solid": true}))
         .unwrap()
         .unwrap();
     let state = snap(&core.socket(), "bar");
     assert_eq!(
         (&state["shape"], &state["solid"]),
-        (&json!("floating"), &json!(false))
+        (&json!("floating"), &json!(true))
     );
     let saved = saved_in(&home);
     assert!(
-        saved.contains("[bar]\nshape = \"floating\"\nsolid = false\n"),
+        saved.contains("[bar]\nshape = \"floating\"\nsolid = true\n"),
         "{saved}"
     );
 
@@ -76,7 +76,7 @@ fn the_bar_is_a_solid_full_bar_until_one_is_saved_and_is_read_back_at_start() {
     let state = snap(&core.socket(), "bar");
     assert_eq!(
         (&state["shape"], &state["solid"]),
-        (&json!("floating"), &json!(false))
+        (&json!("floating"), &json!(true))
     );
     common::remove_dir_if_present(&home);
 }
@@ -100,7 +100,7 @@ fn only_a_named_shape_and_a_boolean_solid_are_taken() {
     let state = snap(&core.socket(), "bar");
     assert_eq!(
         (&state["shape"], &state["solid"]),
-        (&json!("full"), &json!(true))
+        (&json!("full"), &json!(false))
     );
     assert_eq!(saved_in(&home), "");
     common::remove_dir_if_present(&home);
@@ -112,7 +112,7 @@ fn a_saved_legacy_background_is_read_as_a_shape_and_solidity() {
         ("opaque", "full", true),
         ("glass", "full", false),
         ("islands", "islands", false),
-        ("frosted", "full", true),
+        ("frosted", "full", false),
     ] {
         let home = config_home(&format!("legacy-{background}"));
         save_in(&home, &format!("[bar]\nbackground = \"{background}\"\n"));
@@ -133,7 +133,7 @@ fn a_saved_shape_wins_over_a_legacy_background() {
     let home = config_home("new-wins");
     save_in(
         &home,
-        "[bar]\nbackground = \"glass\"\nshape = \"floating\"\n",
+        "[bar]\nbackground = \"opaque\"\nshape = \"floating\"\n",
     );
     let core = core_in(&home);
     let state = snap(&core.socket(), "bar");

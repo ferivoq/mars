@@ -59,7 +59,7 @@ Item {
         anchors.fill: parent
         places: barTopic.data.places ?? ({})
         shape: barTopic.data.shape ?? ""
-        solid: barTopic.data.solid ?? true
+        solid: barTopic.data.solid ?? false
         blurred: face.blurred
         backdrop: face.backdrop
         backdropArea: face.backdropArea

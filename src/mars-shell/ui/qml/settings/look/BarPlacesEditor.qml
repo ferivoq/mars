@@ -176,7 +176,7 @@ Item {
                 width: barStage.width
                 places: placesEditor.places
                 shape: placesEditor.bar.shape ?? ""
-                solid: placesEditor.bar.solid ?? true
+                solid: placesEditor.bar.solid ?? false
                 backdrop: picture
                 backdropArea: Qt.rect(-picture.x, 0, barPlaces.width * placesEditor.fit, barPlaces.height * placesEditor.fit)
                 piece: BarPiece {

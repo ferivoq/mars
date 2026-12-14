@@ -8,9 +8,10 @@ use crate::modules::theme::settings_file::{BAR_BACKGROUND, BAR_SHAPE, BAR_SOLID}
 const FULL: &str = "full";
 const FLOATING: &str = "floating";
 const ISLANDS: &str = "islands";
+const LEGACY_OPAQUE: &str = "opaque";
 const LEGACY_GLASS: &str = "glass";
 const LEGACY_ISLANDS: &str = "islands";
-const DEFAULT_SOLID: bool = true;
+const DEFAULT_SOLID: bool = false;
 
 pub(super) const SHAPES: Choice = Choice {
     key: BAR_SHAPE,
@@ -27,17 +28,22 @@ pub(super) struct Look {
 impl Look {
     #[must_use]
     pub(super) fn in_effect(chosen: &BarSetting) -> Look {
+        let legacy = Look::of_legacy(chosen.background.as_deref());
         if chosen.shape.is_none() && chosen.solid.is_none() {
-            return Look::of_legacy(chosen.background.as_deref());
+            return legacy;
         }
         Look {
             shape: SHAPES.in_effect(chosen.shape.as_deref()),
-            solid: chosen.solid.unwrap_or(DEFAULT_SOLID),
+            solid: chosen.solid.unwrap_or(legacy.solid),
         }
     }
 
     fn of_legacy(background: Option<&str>) -> Look {
         match background {
+            Some(LEGACY_OPAQUE) => Look {
+                shape: FULL,
+                solid: true,
+            },
             Some(LEGACY_GLASS) => Look {
                 shape: FULL,
                 solid: false,
@@ -96,12 +102,12 @@ mod tests {
     }
 
     #[test]
-    fn nothing_saved_is_a_solid_full_bar() {
+    fn nothing_saved_is_a_full_bar_that_is_not_solid() {
         assert_eq!(
             Look::in_effect(&BarSetting::default()),
             Look {
                 shape: FULL,
-                solid: true
+                solid: false
             }
         );
     }
@@ -112,7 +118,7 @@ mod tests {
             ("opaque", FULL, true),
             ("glass", FULL, false),
             ("islands", ISLANDS, false),
-            ("frosted", FULL, true),
+            ("frosted", FULL, false),
         ] {
             assert_eq!(
                 Look::in_effect(&saved_background(background)),
@@ -132,7 +138,7 @@ mod tests {
             Look::in_effect(&shape),
             Look {
                 shape: FLOATING,
-                solid: true
+                solid: false
             }
         );
         let solid = BarSetting {
@@ -146,6 +152,26 @@ mod tests {
                 solid: false
             }
         );
+    }
+
+    #[test]
+    fn a_shape_saved_beside_a_legacy_background_keeps_its_solidity() {
+        let opaque = BarSetting {
+            shape: Some("floating".into()),
+            ..saved_background("opaque")
+        };
+        assert_eq!(
+            Look::in_effect(&opaque),
+            Look {
+                shape: FLOATING,
+                solid: true
+            }
+        );
+        let unknown = BarSetting {
+            shape: Some("floating".into()),
+            ..saved_background("frosted")
+        };
+        assert_eq!(Look::in_effect(&unknown).solid, DEFAULT_SOLID);
     }
 
     #[test]

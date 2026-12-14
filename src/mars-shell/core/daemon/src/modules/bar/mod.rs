@@ -255,7 +255,7 @@ mod tests {
             ),
             (
                 &json!("full"),
-                &json!(true),
+                &json!(false),
                 &json!("from_zero"),
                 &json!("book")
             )
