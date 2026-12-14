@@ -5,73 +5,21 @@ SettingsPage {
     id: page
 
     readonly property bool seen: OnScreen.shown
-    readonly property var drivers: driversTopic.data
-    readonly property var groups: drivers.groups ?? []
+    readonly property var drivers: driverChanges.drivers
+    readonly property var groups: driverChanges.groups
     readonly property var trial: drivers.trial ?? null
     readonly property var off: drivers.off ?? null
-    readonly property string offline: drivers.online === false ? "Connect to the internet to change drivers" : ""
-    readonly property var groupNames: ({ graphics: "Graphics", network: "Wi-Fi & Bluetooth", sound: "Sound", processor: "Processor" })
+    readonly property var groupNames: ({ graphics: "Graphics", network: "Wi-Fi & Bluetooth", sound: "Sound", fingerprint: "Fingerprint", camera: "Camera", processor: "Processor" })
     readonly property string darkScreenNote: "After the restart you'll be asked to keep it. If the screen stays dark, restart once more and Mars goes back to the built-in driver."
-    property bool changing: false
+    readonly property bool busy: driverChanges.busy
     property bool keeping: false
-    property string jobNotice
-    property string askedDevice
-    property string askedChoice
-    property var waitingAsk: null
 
-    readonly property list<string> choiceLabels: groups.flatMap(group => (group.devices ?? []).flatMap(device => (device.choices ?? []).map(choice => choice.label)))
-    readonly property bool jobRuns: flow.ourJobRuns
-    readonly property var jobChoice: jobRuns ? choiceTitled(flow.job.title, groups) : null
-    readonly property bool busy: changing || jobRuns
-    readonly property string busyDevice: changing ? askedDevice : jobChoice?.device ?? ""
-    readonly property string busyChoice: changing ? askedChoice : jobChoice?.choice ?? ""
-
-    function choiceTitled(title: string, listed: var): var {
-        for (const group of listed) {
-            for (const device of group.devices ?? []) {
-                const choice = (device.choices ?? []).find(choice => choice.label === title)
-                if (choice)
-                    return { device: device.id, choice: choice.id }
-            }
-        }
-        return null
-    }
-    function change(device: string, choice: var, graphics: bool): void {
-        showFailure("", "")
-        jobNotice = ""
-        changing = true
-        askedDevice = device
-        askedChoice = choice.id
-        const installs = choice.action === "install"
-        waitingAsk = { args: { device: device, choice: choice.id }, kind: installs ? "install" : "remove",
-                       note: installs && graphics ? darkScreenNote : "" }
-        askWhenFollowed()
-    }
-    function askWhenFollowed(): void {
-        if (waitingAsk === null || !flow.followed)
-            return
-        const ask = waitingAsk
-        waitingAsk = null
-        flow.askWith("drivers.plan", ask.args, ask.kind, ask.note)
-    }
     function goBack(): void {
-        change(trial.device, { id: "builtin", action: "remove" }, true)
+        driverChanges.change(trial.device, { id: "builtin", action: "remove" }, "")
     }
     function keep(): void {
         keeping = true
         run("drivers.keep", {}, () => page.keeping = false)
-    }
-    function finish(): void {
-        changing = false
-        askedDevice = ""
-        askedChoice = ""
-        waitingAsk = null
-    }
-    function jobEnded(problem: string, notice: string): void {
-        if (problem !== "")
-            showFailure("drivers.job", problem)
-        jobNotice = notice
-        finish()
     }
     function offWords(): string {
         switch (off?.why) {
@@ -83,27 +31,18 @@ SettingsPage {
         return ""
     }
 
-    Topic { id: driversTopic; name: page.seen ? "drivers" : "" }
-    Connections {
-        target: flow
-        function onFollowedChanged(): void {
-            page.askWhenFollowed()
-        }
-    }
-    aside: PlanFlow {
-        id: flow
-        follows: page.seen || page.changing
-        jobTitles: page.choiceLabels
-        changedWords: "The driver changed"
-        onDropped: page.finish()
-        onOurJobEnded: (ended, problem, notice) => page.jobEnded(problem, notice)
+    aside: DriverChanges {
+        id: driverChanges
+        shown: page.seen
+        onAsked: page.showFailure("", "")
+        onFailed: problem => page.showFailure("drivers.job", problem)
     }
 
-    listShown: driversTopic.ready
+    listShown: driverChanges.ready
 
     Gap {}
     PageNote { text: page.drivers.summary ?? "" }
-    PageNote { visible: page.jobNotice !== ""; text: page.jobNotice }
+    PageNote { visible: driverChanges.jobNotice !== ""; text: driverChanges.jobNotice }
 
     Header { text: "Trying a driver"; above: Tokens.groupGap; visible: page.trial !== null }
     SettingsGroup {
@@ -153,15 +92,10 @@ SettingsPage {
                     model: section.devices.length
                     DriverRow {
                         required property int index
-                        readonly property bool mine: page.busyDevice === (device.id ?? "")
                         device: section.devices[index] ?? ({})
                         accordion: rowAccordion
-                        changing: page.busy
-                        busyChoice: mine ? page.busyChoice : ""
-                        job: mine && page.jobRuns ? flow.job : ({})
-                        offline: page.offline
-                        onChangeAsked: choice => page.change(device.id, choice, section.group.kind === "graphics")
-                        onCancelAsked: Core.call("store.cancel", { job: flow.job.id }, Core.logged("drivers: cancel"))
+                        changes: driverChanges
+                        installNote: section.group.kind === "graphics" ? page.darkScreenNote : ""
                     }
                 }
             }

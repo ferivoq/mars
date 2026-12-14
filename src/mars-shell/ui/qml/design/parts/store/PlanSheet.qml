@@ -77,6 +77,10 @@ WindowDialog {
             parts.push(`frees ${Format.bytes(-plan.installedDelta)}`)
         return parts.join(" · ")
     }
+    function replacesWords(): string {
+        const replaced = plan?.replaces ?? []
+        return replaced.length === 0 ? "" : `Replaces ${Format.names(replaced, replaced.length)}`
+    }
     function spaceWords(): string {
         const needed = plan.download + Math.max(0, plan.installedDelta)
         return `There isn't enough free space. This needs ${Format.bytes(needed)} and ${Format.bytes(plan.free)} is free.`
@@ -91,6 +95,13 @@ WindowDialog {
         role: "sub"
         wrapMode: Text.Wrap
         text: sheet.summary()
+    }
+    Txt {
+        width: parent.width
+        visible: text !== ""
+        role: "sub"
+        wrapMode: Text.Wrap
+        text: sheet.replacesWords()
     }
     Txt {
         width: parent.width

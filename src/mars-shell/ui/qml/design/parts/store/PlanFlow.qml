@@ -11,6 +11,7 @@ Item {
     property list<string> jobTitles
     property string changedWords
     property string handledJob
+    property string startedJob
     property bool dismissing: false
 
     readonly property var job: jobTopic.data
@@ -22,7 +23,8 @@ Item {
                                                && (job.outcome?.pacnew ?? 0) === 0)
     readonly property bool ownsEveryJob: jobTitles.length === 0
     readonly property bool dismissNow: jobEnded && endSaysNothing && seeing && ownsEveryJob
-    readonly property bool jobIsOurs: jobTitles.includes(job.title ?? "") && (job.apps ?? []).length === 0
+    readonly property bool jobIsStarted: startedJob !== "" && job.id === startedJob
+    readonly property bool jobIsOurs: !ownsEveryJob && (jobIsStarted || (jobTitles.includes(job.title ?? "") && (job.apps ?? []).length === 0))
     readonly property bool ourJobRuns: jobIsOurs && !jobEnded
     readonly property bool ourJobAwaitsEnd: jobIsOurs && jobEnded && job.id !== handledJob
 
@@ -42,6 +44,7 @@ Item {
         if (jobEnded)
             handledJob = job.id
         dismissEndedJob()
+        startedJob = ""
         const mine = ++asked
         plan = null
         planSheet.note = note
@@ -66,12 +69,12 @@ Item {
             enoughSpace: given.enough_space !== false, restart: given.restart === true,
             systemFirst: first === null ? null : { count: first.count, download: first.download, restart: first.restart === true },
             firstAur: given.first_aur ?? [], news: given.news ?? [], newsChecked: given.news_checked !== false,
-            endsHolds: given.ends_holds === true, held: given.held ?? null
+            endsHolds: given.ends_holds === true, held: given.held ?? null, replaces: given.replaces ?? []
         }
     }
     function needsPlanSheet(): bool {
         return plan.kind === "update_all" || plan.kind === "repair" || plan.systemFirst !== null
-            || plan.news.length > 0 || !plan.enoughSpace
+            || plan.news.length > 0 || !plan.enoughSpace || plan.replaces.length > 0
     }
     function planned(): void {
         if (plan.endsHolds)
@@ -125,6 +128,8 @@ Item {
         planSheet.running = true
         aurSheet.running = true
         Core.call("store.run", { plan: plan.id }, (ok, reply) => {
+            if (ok && typeof reply.job === "string")
+                flow.startedJob = reply.job
             if (mine === flow.asked)
                 flow.ran(ok, Format.failure(reply))
         })

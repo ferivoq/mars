@@ -238,7 +238,13 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
   waiting on an administrator's password), as Firewall's do; with no print both show the stored
   value, disabled, except that a stored-on administrator switch can still be turned off. `admin_prompts_unavailable` disables it and is its sub line.
 - Reader states other than `ready` are one row ("Fingerprint reader") with core's state in
-  words; `no-driver` adds the maker and USB id under it, where a driver offer can hang later.
+  words; `no-driver` adds the maker and USB id under it.
+- A `no-driver` reader follows the `drivers` topic (through `DriverChanges`, as the Drivers page
+  does) and looks for the device `usb:<the topic's usb>` in its `fingerprint` group. A choice of
+  it with `install` is the offer: "A driver is available" with the same `DriverButton` as the
+  Drivers page, and a row that opens Settings > Drivers. `store.job` is followed only while an
+  offer shows or a change runs, so an unsupported reader with nothing to offer starts no Store
+  backend.
 
 ## Drivers
 
@@ -249,7 +255,17 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
 - A device row opens into its choices (`RowAccordion`, one open at a time) only when it has any.
   Tags are `Chip`s beside the title, one style: In use, Recommended, Restart to use or to
   finish, Part of Mars. Recommended is core's `waits_to_be_chosen` (recommended, not installed,
-  not unavailable); a closed row shows it or the restart its choices carry.
+  not unavailable), plus a recommended choice whose action is `use`: the standard driver once
+  stock supports a device a catalog driver was installed for (core's `PartOfMarsAgain`); a
+  closed row shows it or the restart its choices carry.
+- The topic, the change in flight and its `PlanFlow` are `DriverChanges`, and each choice's
+  button is `DriverButton`, so Fingerprint's driver offer runs the same flow. The topic stays
+  followed while a change runs, so a job's end is still matched to its choice by title. A job
+  this page started is also known by its id (`PlanFlow.startedJob`): with its device unplugged
+  mid-job its label leaves the topic, and the end is still handled, so `changing` ends and the
+  other buttons free up.
+- A choice's `link` (a catalog entry's page) is a "Project page" link under it, opened with
+  `spawn.open`.
 - Use, Install and Remove go through the Store's own flow (`PlanFlow` in design/parts/store, `askWith` on
   `drivers.plan`): its plan sheet (always for an install, which is `system_first`), the password,
   then `store.job` on the choice's `ProgressButton` with the Store's stage words

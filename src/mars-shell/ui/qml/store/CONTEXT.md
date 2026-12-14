@@ -116,7 +116,10 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   sheet is dismissed (settings/devices/CONTEXT.md).
 - A caller outside the Store names the `store.plan {kind: packages}` titles it asks for in
   `jobTitles`: a `store.job` with one of them and no `apps` is its job (`jobIsOurs`,
-  `ourJobRuns`), whenever it started, so a page made mid-job still shows it. Such a flow
+  `ourJobRuns`), whenever it started, so a page made mid-job still shows it. The job its own
+  `store.run` started (the reply's `job` id, `startedJob`) stays its job until the next ask even
+  when its title leaves `jobTitles` (a driver's device unplugged mid-job), so its end is still
+  handled and dismissed. Such a flow
   dismisses only its own jobs, never the Store's, the Welcome's or Game's (an ended job left
   there is replaced by the next `store.run` anyway). Its end is handled once per job id:
   `ourJobEnded(job, problem, notice)`, `problem` being the error (not for a cancel) or, for a

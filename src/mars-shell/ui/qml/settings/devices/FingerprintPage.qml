@@ -18,6 +18,10 @@ SettingsPage {
     readonly property var changing: fingerprint.changing ?? []
     readonly property bool swipes: fingerprint.scan === "swipe"
     readonly property Menu menu: pageMenu
+    readonly property DriverChanges drivers: driverChanges
+    readonly property string driverDevice: fingerprint.usb ? `usb:${fingerprint.usb}` : ""
+    readonly property var driverChoices: drivers.deviceOf("fingerprint", driverDevice)?.choices ?? []
+    readonly property var driverOffer: driverChoices.find(choice => choice.action === "install") ?? null
     property bool removingAll: false
     property string renamingSlot: ""
     property string enrolledSlot: ""
@@ -99,7 +103,16 @@ SettingsPage {
 
     InFlight { id: starting }
 
-    aside: Menu { id: pageMenu }
+    aside: [
+        Menu { id: pageMenu },
+        DriverChanges {
+            id: driverChanges
+            shown: fingerprintPage.seen && fingerprintPage.reader === "no-driver"
+            offered: fingerprintPage.driverOffer !== null
+            onAsked: fingerprintPage.showFailure("", "")
+            onFailed: problem => fingerprintPage.showFailure("drivers.job", problem)
+        }
+    ]
     listShown: fingerprintPage.known
 
     InlineEdit {

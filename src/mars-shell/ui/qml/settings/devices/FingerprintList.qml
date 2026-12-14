@@ -14,9 +14,12 @@ Column {
     readonly property bool adminUsable: hasPrints || adminOn
     readonly property bool switchesShown: ready || adminOn
     readonly property bool addable: !owner.full && !owner.removingAny && !owner.removingAll && !owner.startingEnrol
+    readonly property var offer: owner.driverOffer
     readonly property string owned: fingerprint.owner ? `, for ${fingerprint.owner} only` : ""
 
     function readerWords(): string {
+        if (owner.reader === "no-driver" && offer !== null)
+            return "The standard driver doesn’t support this reader."
         if (owner.reader === "no-driver")
             return "This reader has no Linux driver yet."
         if (owner.reader === "not-installed")
@@ -86,6 +89,37 @@ Column {
         visible: !list.ready && text !== ""
         topPadding: Tokens.pad
         text: list.readerNote()
+    }
+    PageNote {
+        visible: list.owner.drivers.jobNotice !== ""
+        topPadding: Tokens.pad
+        text: list.owner.drivers.jobNotice
+    }
+
+    Gap { visible: !list.ready && list.offer !== null }
+    SettingsGroup {
+        visible: !list.ready && list.offer !== null
+        SettingsRow {
+            id: offerRow
+            readonly property string stage: list.owner.drivers.stageOf(list.owner.driverDevice, list.offer?.id ?? "")
+            objectName: "fingerprint.driver"
+            title: "A driver is available"
+            sub: stage !== "" ? stage : list.offer?.label ?? ""
+            trail: Component {
+                DriverButton {
+                    changes: list.owner.drivers
+                    device: list.owner.driverDevice
+                    choice: list.offer ?? ({})
+                }
+            }
+        }
+        SettingsRow {
+            title: "Drivers"
+            lead: Tokens.glyphChip
+            chevron: true
+            clickable: true
+            onClicked: list.owner.run("settings.open", { page: "drivers" }, null)
+        }
     }
 
     EmptyState {
