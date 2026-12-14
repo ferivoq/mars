@@ -392,6 +392,40 @@ class Jobs(StoreCase):
         self.assertEqual(rig.pacman_calls(), [["pacman", "-Sy", "--noconfirm"], list(repos)])
         self.assertEqual(rig.said[-1]["failed"]["code"], "download_failed")
 
+    def test_a_packaged_system_gets_the_hardware_fixes_the_plan_names_after_the_upgrade(self):
+        plan = ("install mars-hw-alice\ninstall broadcom-wl-dkms\nremove mars-hw-bob\n"
+                "install --root=/tmp\nremove alice\ninstall mars-hw-../x\nadd mars-hw-charlie\n")
+        hw = "/usr/lib/mars/root/hw"
+        rig = self.rig(outputs={("pacman", "-Qq"): "mars-system\nalice\n", (hw, "plan"): plan})
+        self.assertEqual(job(rig, "update", []), 0)
+        self.assertEqual(rig.pacman_calls()[-2:], [
+            ["pacman", "-S", "--needed", "--noconfirm", "--", "mars-hw-alice"],
+            ["pacman", "-Rs", "--noconfirm", "--", "mars-hw-bob"]])
+        self.assertIn([hw, "plan"], rig.sub.runs)
+
+    def test_a_checkout_runs_no_hardware_plan(self):
+        rig = self.rig(outputs={("/usr/lib/mars/root/hw", "plan"): "install mars-hw-alice\n"})
+        self.assertEqual(job(rig, "update", []), 0)
+        self.assertNotIn(["/usr/lib/mars/root/hw", "plan"], rig.sub.runs)
+        self.assertEqual(rig.pacman_calls()[-1], ["pacman", "-Su", "--needed", "--noconfirm"])
+
+    def test_a_hardware_fix_that_fails_leaves_the_update_done_and_the_next_fix_installs(self):
+        fix = ("pacman", "-S", "--needed", "--noconfirm", "--", "mars-hw-alice")
+        rig = self.rig(outputs={("pacman", "-Qq"): "mars-system\n",
+                                ("/usr/lib/mars/root/hw", "plan"): "install mars-hw-alice\ninstall mars-hw-bob\n"},
+                       popen={fix: (["error: failed retrieving file"], 1)})
+        self.assertEqual(job(rig, "update", []), 0)
+        self.assertIn("done", rig.said[-1])
+        self.assertEqual(rig.pacman_calls()[-1], ["pacman", "-S", "--needed", "--noconfirm", "--", "mars-hw-bob"])
+        self.assertTrue(any("next update" in s.get("log", "") for s in rig.said))
+
+    def test_a_failed_hardware_plan_changes_nothing_more(self):
+        rig = self.rig(outputs={("pacman", "-Qq"): "mars-system\n",
+                                ("/usr/lib/mars/root/hw", "plan"): Completed("install mars-hw-alice\n", 1,
+                                                                              "hw: bad.toml")})
+        self.assertEqual(job(rig, "update", []), 0)
+        self.assertEqual(rig.pacman_calls()[-1], ["pacman", "-Su", "--needed", "--noconfirm"])
+
     def test_install_clears_the_name_from_removed(self):
         rig = self.rig()
         rig.helper.STATE.mkdir()

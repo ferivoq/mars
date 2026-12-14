@@ -33,9 +33,10 @@ def text_stdin(data: bytes):
 
 
 class Completed:
-    def __init__(self, stdout="", returncode=0):
+    def __init__(self, stdout="", returncode=0, stderr=""):
         self.stdout = stdout
         self.returncode = returncode
+        self.stderr = stderr
 
 
 class Lines:

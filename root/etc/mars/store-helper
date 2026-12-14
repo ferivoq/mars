@@ -4,7 +4,8 @@
   store-helper install PKG...   download, then install from the repos
   store-helper remove PKG...    remove, with the dependencies nothing else needs
   store-helper update [PKG...]  sync, Mars's repo packages and the keyring first, upgrade
-                                everything (and install PKG...), then trim pacman's package cache
+                                everything (and install PKG...), then the hardware fixes, then
+                                trim pacman's package cache
   store-helper update --anyway PKG...
                                 the same, with the hold on each PKG ended first ("Install Anyway")
   store-helper repair           finish a half-done job: a stale lock, the upgrade, what an update
@@ -46,6 +47,14 @@ dropped before, and again against the new day)
 upgrades only from the day the new mars-snapshot names, read by syncing again with -yy. When that
 first transaction changes anything, the undo point mars-undo makes before it covers the upgrade
 too: the updated system is unproven then, and its PreTransaction hook makes no point for the second.
+
+Once the upgrade is done, a system installed from packages (mars-system) gets the hardware fixes
+the upgraded match table names (hw plan, src/mars-hw): each mars-hw-ID package that fits and is
+missing installed, each one installed that no longer fits removed with what only it needed. Only
+mars-hw-ID names are taken from it; the fixes' own packages come as their dependencies. Each fix
+installs or goes in a transaction of its own, so one that can't holds back no other, and a cancel
+once the upgrade is done only skips the fixes left; one that doesn't
+install or remove is logged and left for the next update: the upgrade before it stands.
 
 Where mars-undo is installed, the packages an undone update brought stay out of every upgrade
 until the repositories offer a newer version: pacman skips them (mars-undo's IgnorePkg file, which
@@ -109,6 +118,8 @@ HOOKS = (Path("/usr/share/libalpm/hooks/00-mars-store-lock.hook"),
          Path("/etc/pacman.d/hooks/00-mars-store-lock.hook"))
 DB_LOCK = Path("/var/lib/pacman/db.lck")
 UNDO = Path("/usr/lib/mars-undo/mars-undo")
+HW = "/usr/lib/mars/root/hw"
+HW_PACKAGE = re.compile(r"mars-hw-[a-z0-9]+(?:-[a-z0-9]+)*")
 CUT_OFF = Path("/var/lib/mars-boot/cut-off")
 HELD = Path("/var/lib/mars-boot/held")
 REPO_PACKAGES = ("mars-keyring", "mars-mirrorlist", "mars-snapshot")
@@ -507,8 +518,37 @@ def remove(job: Job, call: Call) -> dict:
     return {}
 
 
+def hardware_fixes(job: Job) -> None:
+    if "mars-system" not in installed():
+        return
+    try:
+        out = subprocess.run([HW, "plan"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        say(log=f"hw plan didn't run: {e}")
+        return
+    if out.returncode != 0:
+        say(log=f"hw plan failed: {out.stderr.strip()}")
+        return
+    plan = {"install": [], "remove": []}
+    for line in out.stdout.splitlines():
+        verb, _, name = line.partition(" ")
+        if verb in plan and HW_PACKAGE.fullmatch(name):
+            plan[verb].append(name)
+    steps = [(["pacman", "-S", "--needed", "--noconfirm", "--", name], "install", name)
+             for name in plan["install"]]
+    steps += [(["pacman", "-Rs", "--noconfirm", "--", name], "remove", name) for name in plan["remove"]]
+    for argv, stage, name in steps:
+        try:
+            job.run(argv, stage, True)
+        except Failed as e:
+            say(log=f"{name} didn't {stage} ({e.code}); the next update tries again")
+            if e.code == "canceled":
+                return
+
+
 def update(job: Job, call: Call) -> dict:
     upgrade(job, call.names, call.anyway)
+    hardware_fixes(job)
     note_removed(call.names, False)
     return {"freed": sweep_cache(job)}
 
