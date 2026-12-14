@@ -10,9 +10,7 @@ export function Film() {
 			<Container>
 				<div className="flex max-w-[48rem] flex-col gap-6 pb-10 sm:pb-14">
 					<Kicker>The film</Kicker>
-					<Heading className="max-w-[18ch]">
-						A minute and a half of Mars.
-					</Heading>
+					<Heading className="max-w-[18ch]">A short intro to Mars.</Heading>
 				</div>
 				<video
 					controls
