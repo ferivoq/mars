@@ -1,30 +1,12 @@
 {
-    "workbench.iconTheme": "vscode-icons",
     "workbench.colorTheme": "Mars",
     "editor.fontFamily": "monospace",
     "workbench.activityBar.location": "bottom",
+    "workbench.sideBar.location": "right",
     "workbench.statusBar.visible": false,
     "workbench.experimental.modernUI": false,
-    "editor.copyWithSyntaxHighlighting": false,
+    "workbench.editor.empty.hint": "hidden",
     "editor.padding.top": 16,
-    "diffEditor.ignoreTrimWhitespace": false,
-    "workbench.editor.enablePreview": false,
-    "files.trimTrailingWhitespace": true,
-    "diffEditor.renderSideBySide": false,
-    "editor.snippetSuggestions": "top",
-    "editor.detectIndentation": false,
-    // renaming an HTML/JSX tag renames its closing tag too
-    "editor.linkedEditing": true,
-    "files.insertFinalNewline": true,
-    "files.trimFinalNewlines": true,
-    "editor.formatOnSave": true,
-    "editor.lineNumbers": "relative",
-    "editor.guides.indentation": false,
-    "editor.cursorSmoothCaretAnimation": "on",
-    "editor.smoothScrolling": true,
-    // lists too (Ctrl+P, the explorer, autocomplete): without it they jump rows per step
-    "workbench.list.smoothScrolling": true,
-    "editor.cursorBlinking": "smooth",
     // telemetry and the other things that phone home on their own
     "telemetry.telemetryLevel": "off",
     "telemetry.feedback.enabled": false,
@@ -34,53 +16,11 @@
     "update.mode": "none",
     "window.customTitleBarVisibility": "windowed",
     // the project and the active tab ("stow · panel.py"): the title bar shows this too,
-    // and mars-shell reads it from Hyprland (shared/apps.py vscode_title): the launcher
+    // and mars-core reads it from Hyprland (the claude module's jump.rs): the launcher
     // finds a project's open window by it, and the Claude panel which window shows a
     // chat (a chat's tab is its title), and whether you're looking at it
     "window.title": "${rootName}${separator}${activeEditorShort}",
     "window.titleSeparator": " · ",
     // no minimise/maximise/close (Electron draws them, out of CSS's reach): windows tile
-    "window.controlsStyle": "hidden",
-    "json.schemaDownload.trustedDomains": {
-        "https://schemastore.azurewebsites.net/": true,
-        "https://raw.githubusercontent.com/": true,
-        "https://www.schemastore.org/": true,
-        "https://json.schemastore.org/": true,
-        "https://json-schema.org/": true,
-        "https://biomejs.dev": true
-    },
-    "workbench.editor.empty.hint": "hidden",
-    // formatters: Biome (what the projects in ~/dev use) wherever it can, Prettier for HTML
-    "[javascript][javascriptreact][typescript][typescriptreact][json][jsonc][css]": {
-        "editor.defaultFormatter": "biomejs.biome"
-    },
-    // Jedi, not Pylance: about 30 MB against Pylance's 430, started only when a .py file opens
-    "python.languageServer": "Jedi",
-    // build output: VS Code's watcher ignores .gitignore, so a cargo build fires
-    // thousands of events per second into the editor
-    "files.watcherExclude": {
-        "**/target/**": true,
-        "**/build/**": true,
-        "**/.gradle/**": true
-    },
-    "claudeCode.preferredLocation": "panel",
-    "claudeCode.hideOnboarding": true,
-    "[html]": {
-        "editor.defaultFormatter": "esbenp.prettier-vscode"
-    },
-    "workbench.sideBar.location": "right",
-    "chat.disableAIFeatures": true,
-    "workbench.editorAssociations": {
-        "{git,gitlens,chat-editing-snapshot-text-model,copilot,git-graph,git-graph-3}:/**/*.qrc": "default",
-        "*.qrc": "qt-core.qrcEditor"
-    },
-    "qt-core.additionalQtPaths": [
-        {
-            "name": "Qt-5.15.19-linux-g++-x86_64_from_PATH",
-            "path": "/usr/bin/qmake"
-        }
-    ],
-    "qt-core.showWelcomePageOnActivation": false,
-    "extensions.ignoreRecommendations": true,
-    "go.toolsManagement.autoUpdate": true
+    "window.controlsStyle": "hidden"
 }

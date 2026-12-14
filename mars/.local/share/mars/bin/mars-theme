@@ -104,6 +104,10 @@ CODE_EXT_FILES = {
     "vscode-package.json": Path("package.json"),
     "vscode-theme.json": CODE_THEME,
 }
+# The planet mark workbench.css draws on an empty editor, in the theme's colour (a CSS mask):
+# beside the stylesheet, so its url is the file's name and nothing in the person's config is needed
+CODE_MARK = VSCODE_EXTS / CODE_EXT_ID / "mars-mark.svg"
+CODE_MARK_SRC = MARS_SHARE / "brand/mars-mark-mono.svg"
 # Templates render to OUT_DIR/<name> unless listed here or in CODE_EXT_FILES (apps that only
 # read from their own config dir).
 OUTPUT_OVERRIDES = {
@@ -433,6 +437,11 @@ def build() -> tuple[dict[Path, str], Path | None]:
         text = render(t.read_text(), shades, t.name)
         for dest in destinations(t.name):
             outputs[dest] = text
+    try:
+        outputs[CODE_MARK] = CODE_MARK_SRC.read_text()
+    except OSError as e:
+        print(f"mars-theme: can't read {CODE_MARK_SRC} ({e.strerror}); VS Code shows no mark",
+              file=sys.stderr)
     choice = chosen()
     if not choice["apps_follow"]:
         unknown = APP_LOOK - outputs.keys()

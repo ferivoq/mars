@@ -194,11 +194,6 @@ copy "$mars/btop/btop.conf" "$config/btop/btop.conf"
 copy "$mars/vscode/settings.json" "$config/Code/User/settings.json"
 copy "$mars/vscode/code-flags.conf" "$config/code-flags.conf"
 copy "$mars/electron/electron-flags.conf" "$config/electron-flags.conf"
-# The picture the theme's VS Code stylesheet finds beside its settings: a link, so an update follows
-picture=$config/Code/User/ethereum.png
-if [ -f "$mars/vscode/ethereum.png" ] && [ ! -e "$picture" ] && [ ! -L "$picture" ]; then
-  mkdir -p "${picture%/*}" && ln -sT "$mars/vscode/ethereum.png" "$picture"
-fi
 makepkg=$prefix/etc/makepkg.conf.d/mars.conf
 if [ "$prefix" != /usr ] && [ -f "$makepkg" ]; then
   printf '%s\n' "# Loads Mars's build settings from its dev prefix. Your own lines go below." \

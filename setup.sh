@@ -631,6 +631,12 @@ for pkg in zsh ghostty foot mars btop uwsm vscode electron; do
   done < <(find "$pkg" -type d -print0)
 done
 rmdir ~/.config/uwsm 2>/dev/null
+# VS Code's old watermark, which mars-first-login linked from the prefix: the theme's extension
+# carries the mark itself now
+vscode_picture=~/.config/Code/User/ethereum.png
+if [ -L "$vscode_picture" ] && [ "$(readlink "$vscode_picture")" = "$MARS_PREFIX/share/mars/vscode/ethereum.png" ]; then
+  rm "$vscode_picture"
+fi
 # An enable link is absolute, into this checkout when the unit file was stow's: dangling once
 # that file went. A unit now rendered from a template (dev-install wrote it into
 # ~/.config/systemd/user) is enabled again below on that file; a unit deleted upstream is

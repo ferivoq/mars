@@ -74,7 +74,7 @@ lines "packaged layout" "$(
   share/wireplumber/scripts/mars/bt-switch-on-connect.lua share/uwsm/env-hyprland.d/50-mars \
   share/mars/zsh/zshrc share/mars/zsh/setup.zsh share/mars/zsh/aliases.zsh share/mars/zsh/user-zshrc \
   share/mars/ghostty/config share/mars/foot/foot.ini share/mars/btop/btop.conf \
-  share/mars/vscode/settings.json share/mars/vscode/ethereum.png share/mars/vscode/code-flags.conf \
+  share/mars/vscode/settings.json share/mars/vscode/code-flags.conf \
   share/mars/electron/electron-flags.conf
   missing "$dest" etc/xdg/xdg-desktop-portal/hyprland-portals.conf etc/xdg/gtk-3.0/settings.ini \
     etc/xdg/gtk-4.0/settings.ini etc/makepkg.conf.d/mars.conf
@@ -264,7 +264,6 @@ copied=$(for pair in btop/btop.conf:.config/btop/btop.conf vscode/settings.json:
   cmp -s "$u/share/mars/${pair%%:*}" "$fl/${pair#*:}" && [ ! -L "$fl/${pair#*:}" ] || echo "${pair#*:}"
 done)
 lines "btop, VS Code and the flags get a copy of Mars's" "$copied"
-expect "VS Code's picture is a link to Mars's" test "$(readlink "$fl/.config/Code/User/ethereum.png")" = "$u/share/mars/vscode/ethereum.png"
 expect "no makepkg.conf over a package's /etc" test ! -e "$fl/.config/pacman/makepkg.conf"
 expect "dictation starts off" grep -qx 'off = \["dictation"\]' "$fl/.config/mars/settings.toml"
 fl_services=$fl/.local/share/dbus-1/services
@@ -397,7 +396,7 @@ fi
 # ── tools/move-defaults: stow's links to Mars's defaults become the account's own files ──
 mv_repo=$tmp/mv-checkout mv_home=$tmp/mv-home
 mv_files=(zsh/.zshrc zsh/.oh-my-zsh/custom/aliases.zsh ghostty/.config/ghostty/config foot/.config/foot/foot.ini
-  btop/.config/btop/btop.conf vscode/.config/Code/User/settings.json vscode/.config/Code/User/ethereum.png
+  btop/.config/btop/btop.conf vscode/.config/Code/User/settings.json
   vscode/.config/code-flags.conf electron/.config/electron-flags.conf mars/.config/pacman/makepkg.conf)
 for f in "${mv_files[@]}"; do
   mkdir -p "$mv_repo/${f%/*}"

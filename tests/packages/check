@@ -184,20 +184,19 @@ files() {
     [[ $f == ./.oh-my-zsh/* ]] && continue
     [ -f "$f" ] && [ ! -L "$f" ] && [ -x "$f" ] && echo "$f"
   done <<<"$new")"
-  # links into /usr: only the D-Bus activation files and VS Code's picture first login links, and
-  # mars-theme's link to the theme's own wallpaper
+  # links into /usr: only the D-Bus activation files first login links, and mars-theme's link to
+  # the theme's own wallpaper
   lines "no links into /usr but first login's" "$(cd "$home" && while IFS= read -r f; do
     [ -L "$f" ] || continue
     case $f:$(readlink "$f") in
       ./.local/share/dbus-1/services/*:/usr/share/mars/dbus/*) ;;
-      ./.config/Code/User/ethereum.png:/usr/share/mars/vscode/ethereum.png) ;;
       ./.config/mars/theme/wallpaper:/usr/share/mars/wallpapers/*) ;;
       *:/usr/*) echo "$f -> $(readlink "$f")" ;;
     esac
   done <<<"$new")"
   # copies of packaged files (by content; tiny files could match by chance), but first login's
   # copies of the files whose apps read only their own, and mars-theme's renders of a template
-  # that has nothing to fill in
+  # that has nothing to fill in and its copy of the mark beside VS Code's stylesheet
   local packaged copies
   packaged=$(pacman -Qlq "${pkgs[@]}" | while IFS= read -r f; do
     [ -f "$f" ] && [ ! -L "$f" ] && [ "$(stat -c %s "$f")" -ge 64 ] && [ "$(stat -c %s "$f")" -le 8000000 ] && echo "$f"
@@ -205,7 +204,7 @@ files() {
   copies=$(cd "$home" && while IFS= read -r f; do
     [ -f "$f" ] && [ ! -L "$f" ] && [ "$(stat -c %s "$f")" -ge 64 ] && sha256sum "$f"
   done <<<"$new" | sort | join -o 1.2,2.2 - <(echo "$packaged") 2>/dev/null |
-    grep -vE '^\./(\.zshrc|\.config/(btop/btop\.conf|Code/User/settings\.json|code-flags\.conf|electron-flags\.conf)) |^[^ ]+ /usr/share/mars/theme/templates/')
+    grep -vE '^\./(\.zshrc|\.config/(btop/btop\.conf|Code/User/settings\.json|code-flags\.conf|electron-flags\.conf)) |^[^ ]+ /usr/share/mars/theme/templates/|^\./\.vscode/extensions/local_mars\.mars-theme/mars-mark\.svg ')
   lines "no copies of packaged files in the home folder" "$copies"
 }
 

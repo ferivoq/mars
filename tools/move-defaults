@@ -116,8 +116,4 @@ for ((i = 0; i < ${#copies[@]}; i += 2)); do
   linked "$file" "$src" || continue
   write "$file" <"$file" && { ! edited "$src" || mars_again "$src"; }
 done
-
-# VS Code's picture: mars-first-login links it from the prefix
-picture=~/.config/Code/User/ethereum.png
-if linked "$picture" vscode/.config/Code/User/ethereum.png; then rm "$picture"; fi
 exit 0

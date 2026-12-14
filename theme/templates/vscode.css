@@ -200,7 +200,7 @@
     opacity: 0 !important;
 }
 
-/* ── Empty editor: the floating Ethereum logo ───────────────────────── */
+/* ── Empty editor: the floating Mars mark ────────────────────────────── */
 
 .editor-group-watermark {
     max-width: none !important;
@@ -210,25 +210,18 @@
     display: none;
 }
 
-/* ~/.config/Code/User/ethereum.png (mars-first-login links it from share/mars/vscode),
- * relative to this file in ~/.vscode/extensions/local_mars.mars-theme/. VS Code serves .png
- * from anywhere. */
+/* The planet mark (mars-mark.svg, which mars-theme puts beside this file) as a mask over the
+ * theme's link colour: the mark's half-strength top half stays half strength. */
 .letterpress {
-    background-image: url("../../../.config/Code/User/ethereum.png") !important;
-    scale: -1.5 1.5;
-    background-repeat: no-repeat no-repeat !important;
-    background-position: center center !important;
-    background-size: contain !important;
+    background-image: none !important;
+    background-color: var(--vscode-textLink-foreground) !important;
+    -webkit-mask: url("mars-mark.svg") center / contain no-repeat;
+    mask: url("mars-mark.svg") center / contain no-repeat;
+    scale: 1.5;
     max-width: 60% !important;
     max-height: 50% !important;
-    opacity: 30%;
-    filter: saturate(1.2) contrast(1.2);
+    opacity: 22%;
     animation: float 5s ease-in-out infinite;
-    transition: opacity 1000ms ease-in-out;
-}
-
-.letterpress:hover {
-    opacity: 50%;
 }
 
 /* ── Chat welcome text ────────────────────────────────────────────────── */
