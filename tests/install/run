@@ -83,7 +83,7 @@ expect "scripts stay executable" test -x "$u/lib/mars/bin/mars-theme" -a -x "$u/
 expect "data is not executable" test ! -x "$u/share/mars/features.toml"
 
 dev_found=$(
-  for f in lib/mars/bin/mars-hypr-plugins lib/mars/bin/mars-helper-git-date-commit \
+  for f in lib/mars/bin/mars-hypr-plugins \
     lib/mars/libexec/mars-plugins-repair lib/mars/libexec/mars-calculator-rebuild; do
     [ -e "$u/$f" ] && echo "$f"
   done
@@ -124,7 +124,7 @@ bin_links=$(cd "$u/bin" && for f in *; do
   [ "$(readlink "$f")" = "../lib/mars/bin/$f" ] && echo "$f"
 done | sort)
 lines "bin/ links exactly the learn: scripts and mars-app" \
-  "$(diff <({ learn_scripts; echo mars-app; } | grep -vx mars-helper-git-date-commit | sort -u) <(echo "$bin_links"))"
+  "$(diff <({ learn_scripts; echo mars-app; } | sort -u) <(echo "$bin_links"))"
 
 preset_missing=$(awk '$1 == "enable" && $2 ~ /^mars-/ { print $2 }' "$u/lib/systemd/user-preset/90-mars.preset" |
   while read -r unit; do [ -e "$u/lib/systemd/user/$unit" ] || echo "$unit"; done)

@@ -60,13 +60,13 @@ config=${XDG_CONFIG_HOME:-$HOME/.config}
 data_home=${XDG_DATA_HOME:-$HOME/.local/share}
 manifest=$P/share/mars/dev-installed
 
-# What only a checkout uses: rebuilding plugins and the Calculator's engine on this machine, a
-# git tool, the build queue's shims. A package ships none of it; a dev prefix has all of it.
+# What only a checkout uses: rebuilding plugins and the Calculator's engine on this machine, the
+# build queue's shims. A package ships none of it; a dev prefix has all of it.
 is_dev_only() { # is_dev_only PATH (under the prefix)
   case ${1#"$P"/} in
     lib/mars/shims/xdg-open) return 1 ;;
     lib/mars/shims/*) return 0 ;;
-    lib/mars/bin/mars-hypr-plugins | lib/mars/bin/mars-helper-git-date-commit) return 0 ;;
+    lib/mars/bin/mars-hypr-plugins) return 0 ;;
     lib/mars/libexec/mars-plugins-repair | lib/mars/libexec/mars-calculator-rebuild) return 0 ;;
     lib/systemd/user/mars-hypr-plugins.* | lib/systemd/user/mars-calculator-rebuild.*) return 0 ;;
   esac

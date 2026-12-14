@@ -8,6 +8,4 @@ alias update=mars-update
 
 alias gctm='mars-helper-git-date-commit'
 
-alias sql='lazysql'
-
 alias cat='bat'  # learn: Everyday: Show a file with colours and line numbers
