@@ -219,6 +219,22 @@ The kernel's broadcasts on netlink group 1 (open to any user; udev's copies are 
 `ACTION@DEVPATH`, then NUL-separated `KEY=VALUE`, at most 2 KiB plus the header (8 KiB read, as
 udev does; longer is dropped, or a hit for `event`). Every socket wakes for every subsystem, so the
 needle is matched on raw bytes (BPF can't find a field at a varying offset); ENOBUFS ends a read.
+`event_of_any` wakes for any of several needles (`USB`, `ACPI`, `PCI`, `BIND`, `UNBIND`: the
+last two match the `ACTION` field of any subsystem) on one socket, and returns as soon as the
+socket is drained, with no wait after it: a `select!` that drops it then loses no hit. `event`
+adds the settle wait and a second drain on top.
+
+## USB devices and fingerprint readers (usb.rs, fingerprint_readers.rs)
+
+`usb::plugged_in` lists `/sys/bus/usb/devices/*` with an `idVendor` and `idProduct` (interfaces
+have neither); a device's drivers are its interfaces' (`NAME:C.I` folders inside it, sorted), as
+the device itself is always bound to `usb`. `fingerprint_readers` is the one reader of the
+installed libfprint's own `60-autosuspend-libfprint-2.hwdb` (Fingerprint and Drivers both; not
+systemd's `60-autosuspend-fingerprint-reader.hwdb`, which follows systemd's release, not the
+installed libfprint): ids under "# Supported by" and "# Known unsupported devices", read again
+only when its mtime changes. `UsbId` (and `pci::PciId`) are `mars-hardware-ids`'s, re-exported,
+so sysfs ids and the driver catalog's ids are one type, and the kit never pulls in the catalog's
+parser.
 
 ## Downloads and caches (mars-fetch download.rs, recently_used.rs)
 
@@ -310,12 +326,15 @@ then reach its own picker, not the live shell's, and nothing depends on portals.
 ## Sysfs (sysfs.rs)
 
 `text` and `int` read a kernel file: the text stripped, the integer parsed like Python's `int`.
+`bound_driver` is the kernel driver bound to any device folder (PCI, USB interface, ACPI: the
+`driver` link's name); `sorted_entries` lists a folder such as `/sys/bus/*/devices` in name
+order.
 
 ## PCI devices (pci.rs) and installed packages (installed_package.rs)
 
 The one reader of PCI ids: a sysfs class's numbered devices (`GRAPHICS` is `/sys/class/drm/cardN`,
-not its `cardN-eDP-1` connectors), their vendor, device and class from the hex files, the kernel
-driver bound to one (the `driver` link's name), and names from hwdata's `pci.ids` (About,
+not its `cardN-eDP-1` connectors), their vendor and device (`id_of`) and class from the hex
+files, `FUNCTIONS` (`/sys/bus/pci/devices`), and names from hwdata's `pci.ids` (About,
 Activity, Drivers, Dictation). The one reader of pacman's local database (`var/lib/pacman/local`,
 a folder `NAME-VERSION-RELEASE` per package): `pacman_database` is where it is for every module
 (`MARS_STORE_PACMAN_DB` when set, as the Store's backend reads it, else under the system root),

@@ -9,10 +9,12 @@ boot unit) owns the trial and the way back; this file is the contract between th
 ```
 {ready: b, summary: s, online: b, restart: "none"|"to_use"|"to_finish",
  trial: trial|null, off: off|null,
- groups: [{kind: "graphics"|"network"|"sound"|"processor", devices: [device]}]}
-device = {id: "pci:0000:01:00.0"|"cpu", name: s, driver: s,   (the "now" line, in words)
-          note: s|null, choices: [choice]}
-choice = {id: "builtin"|"nvidia"|"wl"|"microcode", label: s, why: s, warn: s|null,
+ groups: [{kind: "graphics"|"network"|"sound"|"fingerprint"|"camera"|"processor",
+           devices: [device]}]}
+device = {id: "pci:0000:01:00.0"|"usb:1c7a:05a5"|"acpi:OVTI08F4"|"cpu", name: s,
+          driver: s, (the "now" line, in words) note: s|null, choices: [choice]}
+choice = {id: "builtin"|"nvidia"|"wl"|"microcode"|ENTRY_ID, label: s, why: s,
+          link: s|null (a catalog entry's page), warn: s|null,
           in_use: b, installed: b, recommended: b, part_of_mars: b,
           restart: "none"|"to_use"|"to_finish",
           action: "use"|"install"|"remove"|null, unavailable: s|null}
@@ -32,10 +34,102 @@ off   = {why: "unkept"|"session_failed"|"no_module"|"by_hand", kernel: s|null, a
   other than builtin; `use` on builtin while another choice is installed (the same plan as that
   choice's remove); null otherwise. An installed choice that isn't loaded yet needs a restart,
   not a button (`restart: to_use`).
-- Nothing is read or watched while no one follows. While followed, core reads again when
-  pacman's `db.lck` is deleted, when `trial` or `off` change, and when networkd's
-  `OnlineState` changes (`offline` is offline; networkd unreachable counts as online, so the
-  buttons never lock for want of a signal).
+- Nothing is read while no one follows. The uevent socket and the inotifies on the fetched
+  catalog's folder and on pacman's lock are always open (driver offers, below, share them);
+  networkd is watched only while followed. While followed, core reads again when
+  pacman's `db.lck` is deleted, when `trial` or `off` change, when the fetched catalog file
+  changes, after device changes have settled (any `usb`, `pci` or `acpi` uevent, since a PCI
+  function with no driver to bind sends only `add`, and `bind`/`unbind` of any subsystem,
+  since PCI and I2C drivers bind there: read
+  500 ms after the last one, and at most 3 s after the first, so a flapping device can't
+  postpone the read forever), and when networkd's `OnlineState` changes (`offline` is offline;
+  networkd unreachable counts as online, so the buttons never lock for want of a signal).
+- What is kept between reads (the libfprint list, the configured repos, the sync dbs' versions)
+  stays across page opens: each is stamped with its files' times, so a stale copy can't be
+  used, and opening the page doesn't decompress every sync db again.
+
+## Catalog (out-of-tree drivers as data)
+
+The driver catalog, read with `mars-driver-catalog` (its format, checks and copies:
+`drivercat/CONTEXT.md`) from the copy the Store fetches (`$XDG_STATE_HOME/mars/store/
+drivers-v1.toml`, none when no state folder can be named) and the one Mars ships
+(`$MARS_PREFIX/share/mars/store/drivers.toml`): the higher `serial` that parses wins
+(`newest_valid`); entries the lenient reader skips are logged. Read on every page read. Tests
+place both under `Places::under` with `fetched_file_in`/`shipped_file_in`.
+- Only `fingerprint` and `camera` entries are shown; entries of the other kinds are skipped.
+  The entry's `why` (its https page) is the choice's `link`; the choice's `why` is a fixed
+  sentence per kind.
+- Hardware: USB devices from `/sys/bus/usb/devices/*` (`idVendor`/`idProduct`; interfaces have
+  neither), PCI functions (`vendor`/`device`, every class), ACPI devices with a `hid` whose
+  `status` has bit 0 (present) set or no `status` (`/sys/bus/acpi/devices/*`), each as the
+  catalog's `Device` (ids are parsed by the crate only). Only read while the catalog has
+  entries, and only devices an entry names are kept. A PCI function already listed in its
+  class group (graphics, network, sound) takes no catalog offer: one row per `pci:ADDR`. A
+  device's drivers: every bound interface's for USB, its own `driver` link for PCI, for ACPI
+  its own else `physical_node/driver`. A device is in one entry at most (the crate's check).
+- Packages: an entry not installed is offered only when every package it would install is in a
+  configured repository's sync db (`pacman-conf --repo-list`, `sync/REPO.db`, first repo
+  wins; read with `mars-pacman`, only for the matched entries' `packages` and `replaces`,
+  kept while the db files' times and the wanted names stay the same). The repo list is kept
+  while pacman.conf and the files it includes keep their times (`mars_pacman::config_files`),
+  so `pacman-conf` runs only when they change; a failed run isn't kept. Never the AUR.
+- Stock covers a device not installed: `libfprint` = its USB id is under "# Supported by" in
+  the installed libfprint's own list, `/usr/lib/udev/hwdb.d/60-autosuspend-libfprint-2.hwdb`
+  (`util::fingerprint_readers`); `module` = the entry's stock `module` is bound (USB: to one of
+  the device's interfaces; `-` and `_` the same), any other module doesn't count. Covered and
+  not installed: not listed.
+- Not installed, and the repo's stock package has reached `stock_from` while the local one
+  hasn't: nothing is offered, since a system update brings the support. The device is listed
+  with no choices and the note "A system update adds support for this device." (the same
+  device `note` the page shows for an NVIDIA card with no usable driver). Once the local one
+  has reached it too, the device is not listed.
+- Installed (every package): the list then is the fork's, so it can't judge stock. **Retired**
+  only when the entry has `stock_from` and the repo's version of `Driver::stock_package` is
+  `vercmp` >= it: builtin recommended and `part_of_mars`, its `why` "The standard driver
+  supports this device now."; the entry is not recommended. Without `stock_from`: **in use**
+  (`remove`, builtin `use`) forever.
+- Builtin is `installed` when every one of `replaces` is (always, with none): an installed entry
+  conflicts with them, so a retired entry's builtin is recommended and not installed, and the
+  summary counts it as the one recommended driver.
+- `in_use`, as for nvidia and wl: module entries, builtin while the stock `module` is bound and
+  the entry while its `offered_module` is; libfprint entries, the entry while installed
+  (fprintd loads the library) and builtin never (a reader stock covers isn't listed).
+- Partly installed is not installed: `install` asks for the missing packages only.
+- `driver`: "NAME driver" while installed; else a camera on PCI or ACPI with another module
+  bound says "Built-in driver (MODULE)"; else "No driver". Builtin is "Standard driver"
+  (fingerprint) or "Built-in driver" (camera).
+- `restart`: libfprint entries `none` (fprintd's hook, below). Module entries
+  `Restart::of_module` as nvidia/wl, loaded meaning `offered_module` is bound: installed after
+  boot and not bound → `to_use`; not installed and still bound → `to_finish`.
+- Remove (and builtin `use`) installs `replaces` (`store.plan {install}`): the entry's packages
+  conflict with them, so pacman takes them out in the same transaction, which a plain remove
+  can't do while fprintd depends on `libfprint`. An entry with nothing to put back is a plain
+  remove. The Store's plan lists what an install takes out in `replaces` (its own reading of
+  pacman's conflicts, both for the driver and for the way back) and its job removes only those.
+  fprintd loading the new libfprint is the root side's: the pacman hook `mars-fprintd.hook`
+  runs `systemctl try-restart fprintd.service` after any change to `usr/lib/libfprint-2.so*`.
+
+## Driver offers (notifications, always)
+
+A catalog device whose offered choice is `install` and recommended (not retired, not installed,
+not a "system update adds support" note, not covered by stock) gets one notification, ever:
+"A driver is available for your NAME" (the entry's `name`), "Settings > Drivers can install it.",
+key `mars-drivers-offer-DEVICE_ID`, body click or Open → `drivers.note_answered` → Settings >
+Drivers. Once posted (notify answered the `notify.post` without an error) the device id goes
+into `$XDG_STATE_HOME/mars/drivers-offered`, one id per line, and is never offered again,
+whatever became of the note; an observing core posts nothing and records nothing. A post
+notify refused (restarting, queue full) or never answered is not recorded, and its device
+counts as unseen, so the next look reads everything again; the posts that did go through are
+recorded all the same. A record that exists but can't be read (anything but missing) means
+no posts and no write, logged once until a look reads it again.
+- Looked at once when core starts, when the fetched catalog changes, when pacman's `db.lck`
+  is deleted (every transaction ends so, a sync db refresh included: a driver removed, or its
+  package newly in a repo), and when device changes settle (the page's uevents and settling). Each look reads only the catalog and the attached
+  ids first; the page's full read (`Facts::read`, with the page's `Kept`, which it hands back)
+  runs only when a matched, never-offered device is there that the last look didn't see, or on
+  start, catalog and pacman changes. The attached ids skip PCI functions listed in a class
+  group, as the page does (`attached::catalog_matches`). Nothing stays in memory between looks
+  but those ids.
 
 ## Topic `drivers.trial` (state, always)
 
@@ -44,12 +138,14 @@ off   = {why: "unkept"|"session_failed"|"no_module"|"by_hand", kernel: s|null, a
 critical notice once per trial per core run (key `mars-drivers-trial`, so it stays until
 answered) and withdraws it when `trial` goes: "Trying NVIDIA's driver. Keep it?" with Keep and Go back, or, while the driver is
 not bound, "NVIDIA's driver didn't start." with Go back only. Answers come back as
-`drivers.note_answered {id, key}`: Keep runs `drivers.keep`, Go back opens Settings > Drivers.
+`drivers.note_answered {id, key}`: Keep runs `drivers.keep`, Go back (and a driver offer's
+`default` or `open`) opens Settings > Drivers.
 
 ## Commands
 
 - `drivers.plan {device, choice}` → `{plan}`: works out the packages (below) and asks the Store
-  `store.plan {kind: "packages", title, install: [names]}` or `{…, remove: [names]}`. The
+  `store.plan {kind: "packages", title, install: [names]}` or `{…, remove: [names]}` (never both:
+  the Store refuses that). The
   answer is the Store's plan, run with `store.run {plan}` and followed on `store.job`. Follow
   `store.job` before asking: following it is what keeps a Store backend without the window.
   Errors: `not_found` (no such device or choice), `refused` (the choice can't be used: its
@@ -131,7 +227,8 @@ at=1765000000
   `util::pci`, as About, Activity and Dictation read theirs), `modalias`, the `driver` link's
   name. Nothing else under the device is read: `power/` is never touched, so a
   sleeping NVIDIA card stays asleep. Groups by class: 0x0300/0x0302 graphics, 0x0280 network,
-  0x0401/0x0403 sound; Bluetooth (USB) isn't listed. Names from hwdata's `pci.ids`, the
+  0x0401/0x0403 sound; Bluetooth (USB) isn't listed. USB and ACPI devices only through the
+  catalog (above). Names from hwdata's `pci.ids`, the
   bracketed name as About shows it. A hybrid is a machine with more than one graphics function.
 - NVIDIA cut: device id >= 0x1e00 (Turing on) on a display-class function gets the NVIDIA
   choice; older ones get none and the note "NVIDIA no longer makes a driver Mars can use for

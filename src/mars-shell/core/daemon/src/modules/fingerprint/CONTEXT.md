@@ -83,8 +83,11 @@ shows is all there is. `/etc/pam.d` is watched only while the page follows.
 
 ## Reader listing
 
-`/usr/lib/udev/hwdb.d/60-autosuspend-fingerprint-reader.hwdb` is libfprint's list: ids under a
-"# Supported by" heading, then "# Known unsupported devices". A reader the list calls
+`/usr/lib/udev/hwdb.d/60-autosuspend-libfprint-2.hwdb` is the installed libfprint's own list
+(not systemd's copy, which can be newer than the libfprint it sits beside): ids under a
+"# Supported by" heading, then "# Known unsupported devices" (read by `util::fingerprint_readers`,
+which Drivers shares). With a catalog driver's libfprint build installed, the list is that
+build's, so its reader reads `supported`, which is true. A reader the list calls
 unsupported may still be served by a locally built libfprint: fprintd's GetDefaultDevice is
 asked once per detection (until the scan names another device or none), and if it serves one
 the reader is listed `supported`. A device the list doesn't name never reaches fprintd: guessing

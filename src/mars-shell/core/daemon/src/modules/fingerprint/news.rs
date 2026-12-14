@@ -7,11 +7,12 @@ use super::names::{NamesAsked, NamesTable};
 use super::owner::{EVENTS, Owner};
 use super::page::{Changing, PageFacts};
 use super::prints::Slot;
-use super::reader::{Confirming, Scan, UsbId};
+use super::reader::{Confirming, Scan};
 use super::refusals;
 use super::unlock::{Reading, UnlockState};
 use super::unlocking::Said;
 use crate::module::Ctx;
+use crate::util::usb::UsbId;
 
 impl Owner {
     pub(super) fn heard(&mut self, ctx: &Ctx, news: Heard) {

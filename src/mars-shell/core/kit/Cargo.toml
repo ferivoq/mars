@@ -7,6 +7,7 @@ publish.workspace = true
 
 [dependencies]
 mars-core-proto.workspace = true
+mars-hardware-ids.workspace = true
 mars-fetch.workspace = true
 serde.workspace = true
 serde_json.workspace = true

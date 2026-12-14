@@ -5,10 +5,11 @@ use super::enrol::EnrolNews;
 use super::lid::LidSwitch;
 use super::page::PageFacts;
 use super::prints::Slot;
-use super::reader::{Scan, UsbId};
+use super::reader::Scan;
 use super::unlock::Reading;
 use crate::mailbox::{CmdError, Reply};
 use crate::util::send_if_listening;
+use crate::util::usb::UsbId;
 
 pub(super) struct Done {
     pub(super) outcome: Result<(), CmdError>,

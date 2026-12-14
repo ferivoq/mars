@@ -11,6 +11,10 @@ const KERNEL_BROADCAST_GROUP: u32 = 1;
 const MESSAGE_MOST_BYTES: usize = 8192;
 const FIELD_SEPARATOR: u8 = 0;
 pub const USB: &[u8] = b"SUBSYSTEM=usb\0";
+pub const ACPI: &[u8] = b"SUBSYSTEM=acpi\0";
+pub const PCI: &[u8] = b"SUBSYSTEM=pci\0";
+pub const BIND: &[u8] = b"ACTION=bind\0";
+pub const UNBIND: &[u8] = b"ACTION=unbind\0";
 
 pub struct Uevents(AsyncFd<OwnedFd>);
 
@@ -57,14 +61,23 @@ impl Uevents {
         Ok(Uevents(super::readable_fd(fd)?))
     }
 
+    pub fn from_socket(fd: OwnedFd) -> io::Result<Uevents> {
+        Ok(Uevents(super::readable_fd(fd)?))
+    }
+
     pub async fn event(&self, needle: &[u8], settle: Duration) -> io::Result<()> {
+        self.event_of_any(&[needle]).await?;
+        time::sleep(settle).await;
+        drain_any_carrying(self.0.get_ref(), &[needle]);
+        Ok(())
+    }
+
+    pub async fn event_of_any(&self, needles: &[&[u8]]) -> io::Result<()> {
         loop {
             let mut guard = self.0.readable().await?;
-            let hit = drain_any_carrying(guard.get_inner(), needle);
+            let hit = drain_any_carrying(guard.get_inner(), needles);
             guard.clear_ready();
             if hit {
-                time::sleep(settle).await;
-                drain_any_carrying(self.0.get_ref(), needle);
                 return Ok(());
             }
         }
@@ -120,12 +133,14 @@ fn drained_carrying(fd: &OwnedFd, needle: &[u8]) -> Vec<Uevent> {
     }
 }
 
-fn drain_any_carrying(fd: &OwnedFd, needle: &[u8]) -> bool {
+fn drain_any_carrying(fd: &OwnedFd, needles: &[&[u8]]) -> bool {
     let mut buf = [0u8; MESSAGE_MOST_BYTES];
     let mut hit = false;
     loop {
         match received(fd, &mut buf) {
-            Received::Whole(message) => hit |= contains(message, needle),
+            Received::Whole(message) => {
+                hit |= needles.iter().any(|needle| contains(message, needle));
+            }
             Received::Cut => hit = true,
             Received::Drained => return hit,
             Received::Failed(_) => return true,
@@ -159,6 +174,8 @@ mod tests {
             USB
         ));
         assert!(!contains(b"ACTION=add\0SUBSYSTEM=usbmisc\0", USB));
+        assert!(contains(b"ACTION=unbind\0SUBSYSTEM=pci\0", UNBIND));
+        assert!(!contains(b"ACTION=unbind\0SUBSYSTEM=pci\0", BIND));
     }
 
     #[test]

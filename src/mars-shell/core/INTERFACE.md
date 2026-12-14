@@ -1714,10 +1714,21 @@ would run.
 
 The full contract (topic shapes, commands, the trial-state files the root side writes) is
 modules/drivers/CONTEXT.md. In short: state `drivers` (read and watched only while followed:
-devices by group, their choices, `trial`, `off`, `online`, `restart`, `summary`); state
-`drivers.trial {trial, off}` (always, one inotify); `drivers.plan {device, choice}` → the Store's
-`{plan}` for the packages of that choice (`store.plan {kind: packages}`), run with `store.run`;
-`drivers.keep {}` *acts*; `drivers.note_answered {id, key}` answers the trial notice.
+devices by group, their choices, `trial`, `off`, `online`, `restart`, `summary`; groups
+`fingerprint` and `camera` hold USB/PCI/ACPI devices a driver catalog entry matches, from the
+Store's fetched copy or Mars's shipped one, whichever valid one has the higher `serial`; offered
+only when its packages are in a configured repo and stock (the installed libfprint's list, or
+the entry's stock module bound) doesn't cover the device, and nothing but a note while only a
+system update brings stock's support; installed, retired only once the repo's stock package
+reaches `stock_from`; a choice's `link` is its entry's page; re-read on the fetched catalog
+changing, on pacman's lock going and on usb/pci/acpi uevents and any bind/unbind); state `drivers.trial {trial, off}` (always, one inotify);
+`drivers.plan {device, choice}` → the Store's `{plan}` for the packages of that choice
+(`store.plan {kind: packages}`), run with `store.run`; `drivers.keep {}` *acts*; `drivers.note_answered {id, key}` answers the trial notice
+and the driver offers. A driver offer: `notify.post` once ever per catalog device with an
+install offer ("A driver is available for your NAME", key `mars-drivers-offer-DEVICE_ID`, `default`
+and `open` open Settings > Drivers), looked for at start, on the fetched catalog changing, after
+each pacman transaction and after device changes settle; ids of posts notify answered kept in
+`$XDG_STATE_HOME/mars/drivers-offered`.
 
 ### 3.1o4 `fingerprint` (Settings > Fingerprint, the lock screen's touch)
 
@@ -2880,7 +2891,12 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   updates the system with them all, then ends their holds. `store.plan {kind: packages, title,
   install: [name] | remove: [name]}` plans named packages (Settings > Drivers, Dictation's GPU
   support): its plan's `kind`
-  is `install` or `remove`, and an install is always `system_first`.
+  is `install` or `remove`, and an install is always `system_first`. Every plan carries
+  `replaces: [name]`: installed packages its install takes out because a package in it conflicts
+  with them (worked out by the Store from pacman's databases, only for `kind: packages` and only
+  from the packages asked for and their new dependencies, else `[]`); its job may remove exactly
+  those that root also finds in conflict, and fails on any other conflict. A plan that would
+  replace beside AUR builds or ended holds fails `cant_replace`.
 - State `store.installed {count, updates: {count, apps, system, bytes, restart}, held: {apps,
   system}, summary}` (`updates`, the badge and Update all count only real updates; `held` counts
   the packages an undone update brought that a repo offers only at or below the undone version,

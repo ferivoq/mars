@@ -1,11 +1,9 @@
-use std::fs;
 use std::path::Path;
 
 use crate::util::pci;
 use crate::util::pci::PciId;
 use crate::util::sysfs;
 
-const DEVICES: &str = "/sys/bus/pci/devices";
 const ID_PREFIX: &str = "pci:";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,21 +41,15 @@ pub(super) fn id_of(address: &str) -> String {
 
 #[must_use]
 pub(super) fn grouped_functions(root: &Path) -> Vec<PciFunction> {
-    let devices = root.join(DEVICES.trim_start_matches('/'));
-    let Ok(entries) = fs::read_dir(&devices) else {
-        return Vec::new();
-    };
-    let mut functions: Vec<PciFunction> = entries
-        .filter_map(Result::ok)
-        .filter_map(|entry| function_at(&entry.path()))
-        .collect();
-    functions.sort_by(|one, other| one.address.cmp(&other.address));
-    functions
+    sysfs::sorted_entries(&root.join(pci::FUNCTIONS))
+        .iter()
+        .filter_map(|folder| function_at(folder))
+        .collect()
 }
 
 #[must_use]
 pub(super) fn driver_of(root: &Path, address: &str) -> Option<String> {
-    pci::bound_driver(&root.join(DEVICES.trim_start_matches('/')).join(address))
+    sysfs::bound_driver(&root.join(pci::FUNCTIONS).join(address))
 }
 
 fn function_at(folder: &Path) -> Option<PciFunction> {
@@ -65,8 +57,8 @@ fn function_at(folder: &Path) -> Option<PciFunction> {
     Some(PciFunction {
         address: folder.file_name()?.to_str()?.to_string(),
         group,
-        id: PciId::read(folder)?,
+        id: pci::id_of(folder)?,
         modalias: sysfs::text(&folder.join("modalias")).unwrap_or_default(),
-        driver: pci::bound_driver(folder),
+        driver: sysfs::bound_driver(folder),
     })
 }

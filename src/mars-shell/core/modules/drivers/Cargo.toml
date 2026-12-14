@@ -9,12 +9,20 @@ publish.workspace = true
 mars-core-kit.workspace = true
 mars-core-about.workspace = true
 mars-core-activity.workspace = true
+mars-driver-catalog.workspace = true
+mars-hardware-ids.workspace = true
+mars-pacman.workspace = true
 futures-util.workspace = true
 log.workspace = true
 mars-core-proto.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
 tokio.workspace = true
 zbus.workspace = true
+
+[dev-dependencies]
+mars-pacman = { workspace = true, features = ["test-fixtures"] }
+rustix.workspace = true
 
 [lints]
 workspace = true

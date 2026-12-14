@@ -12,7 +12,6 @@ use crate::util::battery;
 use crate::util::battery::Batteries;
 use crate::util::memory_info::MemoryBytes;
 use crate::util::pci;
-use crate::util::pci::PciId;
 use crate::util::sysfs;
 
 const BLOCK_DEVICES: &str = "/sys/dev/block";
@@ -87,7 +86,7 @@ pub(super) fn core_and_thread_counts(cpuinfo: &str) -> (usize, usize) {
 }
 
 fn pci_name(device: &Path, pci_names: &str) -> Option<String> {
-    PciId::read(device)?.name_in(pci_names)
+    pci::id_of(device)?.name_in(pci_names)
 }
 
 fn root_disk_model() -> Option<String> {

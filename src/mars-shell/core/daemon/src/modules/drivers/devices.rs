@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 
+use super::catalog_devices;
 use super::choice::{Action, Choice, PackageChange, Restart, Source};
 use super::facts::Facts;
 use super::kernel_packages::KernelPackages;
@@ -22,6 +23,8 @@ pub(super) enum Kind {
     Graphics,
     Network,
     Sound,
+    Fingerprint,
+    Camera,
     Processor,
 }
 
@@ -36,7 +39,14 @@ pub(super) struct Device {
 }
 
 impl Kind {
-    const IN_ORDER: [Kind; 4] = [Kind::Graphics, Kind::Network, Kind::Sound, Kind::Processor];
+    const IN_ORDER: [Kind; 6] = [
+        Kind::Graphics,
+        Kind::Network,
+        Kind::Sound,
+        Kind::Fingerprint,
+        Kind::Camera,
+        Kind::Processor,
+    ];
 
     fn of(group: Group) -> Kind {
         match group {
@@ -51,6 +61,8 @@ impl Kind {
             Kind::Graphics => "graphics",
             Kind::Network => "network",
             Kind::Sound => "sound",
+            Kind::Fingerprint => "fingerprint",
+            Kind::Camera => "camera",
             Kind::Processor => "processor",
         }
     }
@@ -76,6 +88,7 @@ pub(super) fn devices(facts: &Facts) -> Vec<Device> {
         .iter()
         .map(|function| pci_device(facts, function))
         .collect();
+    devices.extend(catalog_devices::devices(facts));
     devices.push(processor(facts));
     devices
 }
@@ -173,10 +186,12 @@ fn nvidia_choices(facts: &Facts, function: &PciFunction) -> Vec<Choice> {
     let module = ModuleState::of(facts, &nvidia::PACKAGES);
     let removal = PackageChange::Remove(nvidia::to_remove(&facts.installed));
     let built_in = Choice {
-        id: "builtin",
-        label: "Built-in driver",
+        id: "builtin".into(),
+        label: "Built-in driver".into(),
         why: "Part of the kernel (nouveau with NVK). Works with every kernel and lets the card \
-              sleep when nothing uses it.",
+              sleep when nothing uses it."
+            .into(),
+        link: None,
         warn: None,
         in_use: function.driver.as_deref() == Some(nvidia::BUILT_IN_MODULE),
         installed: true,
@@ -184,7 +199,7 @@ fn nvidia_choices(facts: &Facts, function: &PciFunction) -> Vec<Choice> {
         restart: Restart::None,
         action: module.installed().then_some(Action::Use),
         unavailable: None,
-        title: NVIDIA_TITLE,
+        title: NVIDIA_TITLE.into(),
         change: module.installed().then(|| removal.clone()),
     };
     let change = if module.installed() {
@@ -193,10 +208,12 @@ fn nvidia_choices(facts: &Facts, function: &PciFunction) -> Vec<Choice> {
         PackageChange::Install(nvidia::to_install(&facts.machine.kernels, &facts.installed))
     };
     let own = Choice {
-        id: "nvidia",
-        label: NVIDIA_TITLE,
+        id: "nvidia".into(),
+        label: NVIDIA_TITLE.into(),
         why: "NVIDIA's open kernel module: faster games, 3D and video. Built again for each \
-              kernel update.",
+              kernel update."
+            .into(),
+        link: None,
         warn: facts.machine.is_hybrid().then_some(HYBRID_BATTERY),
         in_use: function.driver.as_deref() == Some(nvidia::MODULE),
         installed: module.installed(),
@@ -208,7 +225,7 @@ fn nvidia_choices(facts: &Facts, function: &PciFunction) -> Vec<Choice> {
         ),
         action: Some(module.action()),
         unavailable: (facts.machine.signed_only && !module.installed()).then_some(SIGNED_ONLY),
-        title: NVIDIA_TITLE,
+        title: NVIDIA_TITLE.into(),
         change: Some(change),
     };
     vec![built_in, own]
@@ -234,10 +251,12 @@ fn wl_choice(facts: &Facts, function: &PciFunction) -> Choice {
         )
     };
     Choice {
-        id: "wl",
-        label: WL_TITLE,
+        id: "wl".into(),
+        label: WL_TITLE.into(),
         why: "Broadcom's own driver for this Wi-Fi chip, which the kernel has no working \
-              driver for.",
+              driver for."
+            .into(),
+        link: None,
         warn: None,
         in_use: function.driver.as_deref() == Some(out_of_tree::WL_MODULE),
         installed: module.installed(),
@@ -249,7 +268,7 @@ fn wl_choice(facts: &Facts, function: &PciFunction) -> Choice {
         ),
         action: Some(module.action()),
         unavailable: (facts.machine.signed_only && !module.installed()).then_some(SIGNED_ONLY),
-        title: WL_TITLE,
+        title: WL_TITLE.into(),
         change: Some(change),
     }
 }
@@ -264,10 +283,12 @@ fn processor(facts: &Facts) -> Device {
     };
     let choices = package
         .map(|name| Choice {
-            id: "microcode",
-            label: MICROCODE_TITLE,
+            id: "microcode".into(),
+            label: MICROCODE_TITLE.into(),
             why: "Fixes from the processor's maker for bugs and security holes, loaded at \
-                  every start.",
+                  every start."
+                .into(),
+            link: None,
             warn: None,
             in_use: installed
                 .is_some_and(|package| package.installed_at <= facts.machine.booted_at),
@@ -279,7 +300,7 @@ fn processor(facts: &Facts) -> Device {
             },
             action: installed.is_none().then_some(Action::Install),
             unavailable: None,
-            title: MICROCODE_TITLE,
+            title: MICROCODE_TITLE.into(),
             change: installed
                 .is_none()
                 .then(|| PackageChange::Install(vec![name.to_string()])),

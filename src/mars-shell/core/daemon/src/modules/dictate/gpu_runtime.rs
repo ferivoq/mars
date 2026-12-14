@@ -3,7 +3,7 @@ use std::path::Path;
 
 use crate::util::installed_package;
 use crate::util::pci;
-use crate::util::pci::PciId;
+use crate::util::sysfs;
 
 pub(super) const PACKAGES: [&str; 2] = ["intel-compute-runtime", "ocl-icd"];
 const INTEL: u16 = 0x8086;
@@ -107,10 +107,10 @@ fn has_gpu_it_serves(system_root: &Path) -> bool {
 }
 
 fn is_gen12_or_newer_intel(device: &Path) -> bool {
-    if pci::bound_driver(device).as_deref() == Some(NEWER_INTEL_DRIVER) {
+    if sysfs::bound_driver(device).as_deref() == Some(NEWER_INTEL_DRIVER) {
         return true;
     }
-    PciId::read(device).is_some_and(|id| id.vendor == INTEL && GEN12_OR_NEWER.contains(&id.device))
+    pci::id_of(device).is_some_and(|id| id.vendor == INTEL && GEN12_OR_NEWER.contains(&id.device))
 }
 
 #[cfg(test)]

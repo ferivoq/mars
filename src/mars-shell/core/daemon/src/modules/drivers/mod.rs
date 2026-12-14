@@ -1,6 +1,11 @@
+mod attached;
+mod catalog;
+mod catalog_devices;
 mod choice;
+mod configured_repos;
 mod devices;
 mod facts;
+mod file_stamp;
 mod firmware_gaps;
 mod installed;
 mod kernel_packages;
@@ -8,14 +13,18 @@ mod machine;
 mod microcode;
 mod notice;
 mod nvidia;
+mod offer_notes;
 mod online;
 mod out_of_tree;
 mod page;
 mod pci_function;
 mod places;
+mod repo_packages;
+mod settling;
 #[cfg(test)]
 mod tests;
 mod trial_file;
+mod watches;
 
 use std::collections::HashSet;
 use std::future;
@@ -29,14 +38,14 @@ use crate::args;
 use crate::mailbox::{Cmd, CmdError};
 use crate::module::{BoxFuture, Ctx, Module};
 use crate::util::jobs::StopOnDrop;
-use crate::util::state_file_watch::StateFileWatch;
-use facts::Facts;
+use facts::{Facts, Kept};
+use offer_notes::OfferNotes;
 use places::Places;
 use trial_file::TrialState;
+use watches::{Watched, Watches};
 
 const PAGE: &str = "drivers";
 const TRIAL_TOPIC: &str = "drivers.trial";
-const PACMAN_LOCK: &str = "db.lck";
 const KEEP_UNIT: &str = "mars-drivers-keep.service";
 const SETTINGS_PAGE: &str = "drivers";
 
@@ -57,8 +66,7 @@ impl Module for Drivers {
     fn run(&self, ctx: Ctx) -> BoxFuture {
         Box::pin(async move {
             let places = Places::from_env();
-            let mut trial_watch = StateFileWatch::new(places.state_folder(), trial_file::TRIAL)?;
-            let mut off_watch = StateFileWatch::new(places.state_folder(), trial_file::OFF)?;
+            let mut watches = Watches::open(&places)?;
             let mut followed = ctx
                 .hub
                 .subscribed(PAGE)
@@ -66,26 +74,21 @@ impl Module for Drivers {
             let mut trial = TrialNotice::default();
             trial.publish(&ctx, &places).await;
             let mut page_state = Page::default();
-            page_state.follow(&places, *followed.borrow_and_update());
+            page_state.follow(*followed.borrow_and_update());
+            let mut offer_notes = OfferNotes::default();
             loop {
                 tokio::select! {
                     changed = followed.changed() => {
                         changed?;
-                        page_state.follow(&places, *followed.borrow_and_update());
+                        page_state.follow(*followed.borrow_and_update());
                     }
-                    changed = trial_watch.changed() => {
-                        changed?;
-                        trial.publish(&ctx, &places).await;
+                    watched = watches.next() => {
+                        let watched = watched?;
+                        if watched == Watched::Trial {
+                            trial.publish(&ctx, &places).await;
+                        }
                         page_state.read_again();
-                    }
-                    changed = off_watch.changed() => {
-                        changed?;
-                        trial.publish(&ctx, &places).await;
-                        page_state.read_again();
-                    }
-                    changed = next_pacman_change(page_state.pacman.as_mut()) => {
-                        changed?;
-                        page_state.pacman_changed(&places);
+                        offer_notes.want_after(watched);
                     }
                     Some(online) = page_state.online_reports.recv() => {
                         page_state.online_now(online);
@@ -94,6 +97,14 @@ impl Module for Drivers {
                         page_state.start_reading(&places);
                     }
                     read = finished(page_state.reading.as_mut()) => page_state.read(&ctx, read),
+                    () = future::ready(()), if offer_notes.ready_to_look() => {
+                        offer_notes.start_looking(&ctx, &places, page_state.kept.clone());
+                    }
+                    looked = finished(offer_notes.looking.as_mut()) => {
+                        if let Some(kept) = offer_notes.looked(looked) {
+                            page_state.kept = kept;
+                        }
+                    }
                     cmd = ctx.cmd() => answer(&ctx, &places, cmd),
                 }
             }
@@ -103,7 +114,7 @@ impl Module for Drivers {
 
 struct Page {
     followed: bool,
-    pacman: Option<StateFileWatch>,
+    kept: Kept,
     online: bool,
     online_task: Option<StopOnDrop>,
     online_sender: mpsc::UnboundedSender<bool>,
@@ -118,7 +129,7 @@ impl Default for Page {
         let (online_sender, online_reports) = mpsc::unbounded_channel();
         Page {
             followed: false,
-            pacman: None,
+            kept: Kept::default(),
             online: true,
             online_task: None,
             online_sender,
@@ -131,18 +142,14 @@ impl Default for Page {
 }
 
 impl Page {
-    fn follow(&mut self, places: &Places, followed: bool) {
+    fn follow(&mut self, followed: bool) {
         self.followed = followed;
         self.online_task = None;
-        self.pacman = None;
         self.missing_firmware = None;
         self.due = followed;
         if !followed {
             return;
         }
-        self.pacman = StateFileWatch::new(places.pacman_db().to_path_buf(), PACMAN_LOCK)
-            .inspect_err(|error| log::info!("drivers: watching pacman's lock: {error}"))
-            .ok();
         let mut online_task = StopOnDrop::default();
         let reporting = tokio::spawn(online::report_online(self.online_sender.clone()));
         online_task.owns(reporting.abort_handle());
@@ -151,12 +158,6 @@ impl Page {
 
     fn read_again(&mut self) {
         self.due = self.followed;
-    }
-
-    fn pacman_changed(&mut self, places: &Places) {
-        if !places.pacman_db().join(PACMAN_LOCK).exists() {
-            self.read_again();
-        }
     }
 
     fn online_now(&mut self, online: bool) {
@@ -171,9 +172,10 @@ impl Page {
         let places = places.clone();
         let online = self.online;
         let firmware = self.missing_firmware.clone();
+        let kept = self.kept.clone();
         self.reading = Some(tokio::task::spawn_blocking(move || {
             let firmware = firmware.unwrap_or_else(firmware_gaps::devices_missing_firmware);
-            Facts::read(&places, online, firmware)
+            Facts::read(&places, online, firmware, kept)
         }));
     }
 
@@ -187,6 +189,7 @@ impl Page {
             return;
         }
         self.missing_firmware = Some(facts.missing_firmware.clone());
+        self.kept = facts.kept();
         ctx.state(PAGE, page::page(&facts));
     }
 }
@@ -251,7 +254,7 @@ fn plan(ctx: &Ctx, places: &Places, cmd: Cmd) {
     let hub = ctx.hub.clone();
     ctx.spawn(async move {
         let chosen = tokio::task::spawn_blocking(move || {
-            let facts = Facts::read(&places, true, HashSet::new());
+            let facts = Facts::read(&places, true, HashSet::new(), Kept::default());
             page::chosen(&facts, &wanted.device, &wanted.choice)
         })
         .await;
@@ -298,7 +301,7 @@ fn plan_request(choice: &choice::Choice) -> Result<Value, CmdError> {
             choice.label
         )));
     };
-    Ok(change.plan_request(choice.title))
+    Ok(change.plan_request(&choice.title))
 }
 
 fn keep(ctx: &Ctx, places: &Places, cmd: Cmd) {
@@ -339,21 +342,14 @@ async fn kept(places: Places) -> Result<Value, CmdError> {
 fn note_answered(ctx: &Ctx, places: &Places, cmd: Cmd) {
     match notice::answer(&cmd.args) {
         Some(notice::KEEP) => keep(ctx, places, cmd),
-        Some(notice::GO_BACK) => {
+        Some(notice::GO_BACK | notice::BODY_CLICK | notice::OPEN) => {
             ctx.hub
                 .tell("settings", "settings.open", json!({"page": SETTINGS_PAGE}));
             cmd.reply.send(Ok(json!({})));
         }
-        _ => cmd
-            .reply
-            .err(CmdError::bad_request("key: keep or back".to_string())),
-    }
-}
-
-async fn next_pacman_change(watch: Option<&mut StateFileWatch>) -> std::io::Result<()> {
-    match watch {
-        Some(watch) => watch.changed().await,
-        None => future::pending().await,
+        _ => cmd.reply.err(CmdError::bad_request(
+            "key: keep, back, default or open".to_string(),
+        )),
     }
 }
 

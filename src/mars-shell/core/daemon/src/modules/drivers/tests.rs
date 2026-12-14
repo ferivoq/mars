@@ -4,16 +4,23 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 use std::process;
+use std::time::Duration;
 
+use mars_pacman::fixtures;
 use serde_json::{Value, json};
+use tokio::time::Instant;
 
 use super::choice::PackageChange;
-use super::facts::Facts;
+use super::facts::{Facts, Kept};
 use super::firmware_gaps::addresses_missing_firmware;
 use super::out_of_tree::any_alias_matches;
 use super::page;
 use super::places::Places;
+use super::settling::Settling;
 use super::trial_file::{OffReason, Trial, TrialState};
+use crate::util::fingerprint_readers::KNOWN_READERS;
+
+mod offer_notes;
 
 const BOOTED_AT: i64 = 1_765_000_000;
 const DISPLAY: &str = "0x030000";
@@ -98,9 +105,13 @@ impl Machine {
     }
 
     fn package(&self, name: &str, installed_at: i64) {
+        self.package_at(name, "1.0-1", installed_at);
+    }
+
+    fn package_at(&self, name: &str, version: &str, installed_at: i64) {
         self.file(
-            &format!("var/lib/pacman/local/{name}-1.0-1/desc"),
-            &format!("%NAME%\n{name}\n\n%VERSION%\n1.0-1\n\n%INSTALLDATE%\n{installed_at}\n\n"),
+            &format!("var/lib/pacman/local/{name}-{version}/desc"),
+            &format!("%NAME%\n{name}\n\n%VERSION%\n{version}\n\n%INSTALLDATE%\n{installed_at}\n\n"),
         );
     }
 
@@ -109,7 +120,12 @@ impl Machine {
     }
 
     fn facts(&self) -> Facts {
-        Facts::read(&Places::under(self.root.clone()), true, HashSet::new())
+        Facts::read(
+            &Places::under(self.root.clone()),
+            true,
+            HashSet::new(),
+            Kept::default(),
+        )
     }
 
     fn page(&self) -> Value {
@@ -480,4 +496,568 @@ fn module_aliases_match_with_stars_and_question_marks() {
         "pci:v000014E4d000043A0sv0sd0bc02sc80i00"
     ));
     assert!(!any_alias_matches(aliases, ""));
+}
+
+const EGIS: &str = "usb:1c7a:05a5";
+const EGIS_PACKAGE: &str = "libfprint-egismoc-sdcp";
+const FETCHED_CATALOG: &str = "home/.local/state/mars/store/drivers-v1.toml";
+const SHIPPED_CATALOG: &str = "usr/share/mars/store/drivers.toml";
+const EXTRA_DB: &str = "var/lib/pacman/sync/extra.db";
+const MULTIMEDIA: &str = "0x048000";
+const IPU: &str = "0000:00:05.0";
+
+fn egis_entry(id: &str) -> String {
+    format!(
+        "[[driver]]\nid = \"{id}\"\nkind = \"fingerprint\"\nname = \"Egis fingerprint reader\"\n\
+         usb = [\"1c7a:05a5\"]\npackages = [\"{EGIS_PACKAGE}\"]\nreplaces = [\"libfprint\"]\n\
+         stock = \"libfprint\"\nwhy = \"https://example.com/egis\"\nfrom = \"mars\"\n"
+    )
+}
+
+fn egis_entry_from(id: &str, stock_from: &str) -> String {
+    format!("{}stock_from = \"{stock_from}\"\n", egis_entry(id))
+}
+
+fn camera_entry(id: &str, devices: &str, module: &str) -> String {
+    camera_entry_bringing(id, devices, module, "mars-camera")
+}
+
+fn camera_entry_bringing(id: &str, devices: &str, module: &str, offered: &str) -> String {
+    format!(
+        "[[driver]]\nid = \"{id}\"\nkind = \"camera\"\nname = \"Intel camera\"\n{devices}\n\
+         packages = [\"mars-camera\"]\nstock = \"module\"\nmodule = \"{module}\"\n\
+         offered_module = \"{offered}\"\nwhy = \"https://example.com/{id}\"\nfrom = \"mars\"\n"
+    )
+}
+
+impl Machine {
+    fn usb(&self, name: &str, vendor: &str, product: &str) {
+        self.file(
+            &format!("sys/bus/usb/devices/{name}/idVendor"),
+            &format!("{vendor}\n"),
+        );
+        self.file(
+            &format!("sys/bus/usb/devices/{name}/idProduct"),
+            &format!("{product}\n"),
+        );
+    }
+
+    fn usb_interface(&self, device: &str, interface: &str, driver: Option<&str>) {
+        let folder = format!("sys/bus/usb/devices/{device}/{device}:{interface}");
+        self.file(&format!("{folder}/bInterfaceClass"), "0e\n");
+        if let Some(driver) = driver {
+            let target = self.root.join("sys/bus/usb/drivers").join(driver);
+            fs::create_dir_all(&target).unwrap();
+            symlink(&target, self.root.join(&folder).join("driver")).unwrap();
+        }
+    }
+
+    fn acpi(&self, name: &str, hid: &str, status: &str) {
+        self.file(
+            &format!("sys/bus/acpi/devices/{name}/hid"),
+            &format!("{hid}\n"),
+        );
+        self.file(
+            &format!("sys/bus/acpi/devices/{name}/status"),
+            &format!("{status}\n"),
+        );
+    }
+
+    fn known_readers(&self, supported: bool) {
+        let heading = if supported {
+            "# Supported by libfprint driver egismoc"
+        } else {
+            "# Known unsupported devices"
+        };
+        self.file(
+            KNOWN_READERS,
+            &format!("{heading}\nusb:v1C7Ap05A5*\n ID_AUTOSUSPEND=1\n"),
+        );
+    }
+
+    fn catalog(&self, path: &str, serial: u64, drivers: &[String]) {
+        self.file(
+            path,
+            &format!("version = 1\nserial = {serial}\n{}", drivers.concat()),
+        );
+    }
+
+    fn repo(&self, packages: &[(&str, &str)]) {
+        let path = self.root.join(EXTRA_DB);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, fixtures::sync_db(packages)).unwrap();
+    }
+
+    fn change(&self, device: &str, choice: &str) -> Option<PackageChange> {
+        page::chosen(&self.facts(), device, choice).unwrap().change
+    }
+}
+
+fn reader_laptop(name: &str, supported: bool) -> Machine {
+    let machine = Machine::new(name);
+    machine.kernel("7.3.6-arch1-1", "linux");
+    machine.running("7.3.6-arch1-1", "");
+    machine.package("intel-ucode", BOOTED_AT - 100);
+    machine.usb("3-6", "1c7a", "05a5");
+    machine.usb_interface("3-6", "1.0", None);
+    machine.usb("1-1", "046d", "c52b");
+    machine.known_readers(supported);
+    machine.catalog(SHIPPED_CATALOG, 100, &[egis_entry("egis-sdcp")]);
+    machine.repo(&[(EGIS_PACKAGE, "1.94.100-1"), ("libfprint", "1.94.100-2")]);
+    machine
+}
+
+fn camera_machine(name: &str) -> Machine {
+    let machine = Machine::new(name);
+    machine.kernel("7.3.6-arch1-1", "linux");
+    machine.running("7.3.6-arch1-1", "");
+    machine.repo(&[("mars-camera", "1.0-1")]);
+    machine
+}
+
+fn kinds(page: &Value) -> Vec<String> {
+    page["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|group| group["kind"].as_str().unwrap().to_string())
+        .collect()
+}
+
+fn ids_of(page: &Value, id: &str) -> usize {
+    page["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|group| group["devices"].as_array().unwrap())
+        .filter(|device| device["id"] == json!(id))
+        .count()
+}
+
+#[test]
+fn a_reader_the_standard_driver_lacks_is_offered_the_catalogs_driver() {
+    let machine = reader_laptop("egis-needed", false);
+    let page = machine.page();
+    assert_eq!(kinds(&page), ["fingerprint", "processor"]);
+    let reader = device(&page, EGIS);
+    assert_eq!(reader["name"], json!("Egis fingerprint reader"));
+    assert_eq!(reader["driver"], json!("No driver"));
+    let offered = choice(&page, EGIS, "egis-sdcp");
+    assert_eq!(offered["action"], json!("install"));
+    assert_eq!(offered["recommended"], json!(true));
+    assert_eq!(offered["installed"], json!(false));
+    assert_eq!(offered["link"], json!("https://example.com/egis"));
+    assert_eq!(choice(&page, EGIS, "builtin")["action"], Value::Null);
+    assert_eq!(
+        page["summary"],
+        json!("One driver is recommended for this computer.")
+    );
+    assert_eq!(machine.install(EGIS, "egis-sdcp"), [EGIS_PACKAGE]);
+}
+
+#[test]
+fn a_reader_the_installed_libfprints_list_supports_is_not_offered() {
+    let machine = reader_laptop("egis-stock", true);
+    assert_eq!(kinds(&machine.page()), ["processor"]);
+}
+
+#[test]
+fn a_driver_whose_packages_are_not_in_a_repository_is_not_offered() {
+    let machine = reader_laptop("egis-not-in-repo", false);
+    machine.repo(&[("libfprint", "1.94.100-2")]);
+    assert_eq!(kinds(&machine.page()), ["processor"]);
+}
+
+#[test]
+fn an_installed_driver_is_in_use_and_going_back_installs_the_standard_one() {
+    let machine = reader_laptop("egis-in-use", false);
+    machine.package(EGIS_PACKAGE, BOOTED_AT - 60);
+    let page = machine.page();
+    assert_eq!(
+        device(&page, EGIS)["driver"],
+        json!("Egis fingerprint reader driver")
+    );
+    let ours = choice(&page, EGIS, "egis-sdcp");
+    assert_eq!(ours["in_use"], json!(true));
+    assert_eq!(ours["action"], json!("remove"));
+    assert_eq!(ours["restart"], json!("none"));
+    let builtin = choice(&page, EGIS, "builtin");
+    assert_eq!(builtin["action"], json!("use"));
+    assert_eq!(builtin["recommended"], json!(false));
+    let back = Some(PackageChange::Install(vec!["libfprint".to_string()]));
+    assert_eq!(machine.change(EGIS, "egis-sdcp"), back);
+    assert_eq!(machine.change(EGIS, "builtin"), back);
+}
+
+#[test]
+fn an_installed_driver_without_stock_from_is_never_retired_by_its_own_reader_list() {
+    let machine = reader_laptop("egis-own-list", true);
+    machine.package(EGIS_PACKAGE, BOOTED_AT - 60);
+    let page = machine.page();
+    assert_eq!(choice(&page, EGIS, "egis-sdcp")["recommended"], json!(true));
+    assert_eq!(choice(&page, EGIS, "builtin")["recommended"], json!(false));
+}
+
+#[test]
+fn an_installed_driver_is_retired_once_the_repos_stock_package_reaches_stock_from() {
+    let machine = reader_laptop("egis-retired", true);
+    machine.package(EGIS_PACKAGE, BOOTED_AT - 60);
+    machine.catalog(
+        SHIPPED_CATALOG,
+        100,
+        &[egis_entry_from("egis-sdcp", "1.96.0")],
+    );
+    let page = machine.page();
+    assert_eq!(choice(&page, EGIS, "builtin")["recommended"], json!(false));
+
+    machine.repo(&[(EGIS_PACKAGE, "1.94.100-1"), ("libfprint", "1.96.0-1")]);
+    let page = machine.page();
+    let builtin = choice(&page, EGIS, "builtin");
+    assert_eq!(builtin["recommended"], json!(true));
+    assert_eq!(builtin["part_of_mars"], json!(true));
+    assert_eq!(builtin["action"], json!("use"));
+    assert_eq!(
+        builtin["why"],
+        json!("The standard driver supports this device now.")
+    );
+    assert_eq!(builtin["installed"], json!(false));
+    let ours = choice(&page, EGIS, "egis-sdcp");
+    assert_eq!(ours["recommended"], json!(false));
+    assert_eq!(ours["action"], json!("remove"));
+    assert_eq!(
+        page["summary"],
+        json!("One driver is recommended for this computer.")
+    );
+}
+
+#[test]
+fn the_standard_driver_is_installed_only_when_everything_it_replaces_is() {
+    let machine = reader_laptop("egis-two-replaced", false);
+    let two = egis_entry("egis-sdcp").replace(
+        "replaces = [\"libfprint\"]",
+        "replaces = [\"libfprint\", \"libfprint-tools\"]",
+    );
+    machine.catalog(SHIPPED_CATALOG, 100, &[two]);
+    machine.package("libfprint", BOOTED_AT - 600);
+    assert_eq!(
+        choice(&machine.page(), EGIS, "builtin")["installed"],
+        json!(false)
+    );
+    machine.package("libfprint-tools", BOOTED_AT - 600);
+    assert_eq!(
+        choice(&machine.page(), EGIS, "builtin")["installed"],
+        json!(true)
+    );
+}
+
+#[test]
+fn a_reader_the_next_update_of_the_standard_driver_supports_is_offered_nothing() {
+    let machine = reader_laptop("egis-update-first", false);
+    machine.catalog(
+        SHIPPED_CATALOG,
+        100,
+        &[egis_entry_from("egis-sdcp", "1.96.0")],
+    );
+    machine.package_at("libfprint", "1.94.100-2", BOOTED_AT - 600);
+    machine.repo(&[(EGIS_PACKAGE, "1.94.100-1"), ("libfprint", "1.96.0-1")]);
+    let page = machine.page();
+    let reader = device(&page, EGIS);
+    assert_eq!(
+        reader["note"],
+        json!("A system update adds support for this device.")
+    );
+    assert_eq!(reader["choices"], json!([]));
+    assert!(page::chosen(&machine.facts(), EGIS, "egis-sdcp").is_none());
+
+    let updated = reader_laptop("egis-updated", false);
+    updated.catalog(
+        SHIPPED_CATALOG,
+        100,
+        &[egis_entry_from("egis-sdcp", "1.96.0")],
+    );
+    updated.package_at("libfprint", "1.96.0-1", BOOTED_AT - 600);
+    updated.repo(&[(EGIS_PACKAGE, "1.94.100-1"), ("libfprint", "1.96.0-1")]);
+    assert_eq!(kinds(&updated.page()), ["processor"]);
+}
+
+#[test]
+fn a_partly_installed_driver_offers_to_install_the_rest() {
+    let machine = reader_laptop("egis-partly", false);
+    let two = egis_entry("egis-two").replace(
+        &format!("packages = [\"{EGIS_PACKAGE}\"]"),
+        &format!("packages = [\"{EGIS_PACKAGE}\", \"egis-firmware\"]"),
+    );
+    machine.catalog(SHIPPED_CATALOG, 100, &[two]);
+    machine.repo(&[(EGIS_PACKAGE, "1.94.100-1"), ("egis-firmware", "1-1")]);
+    machine.package(EGIS_PACKAGE, BOOTED_AT - 60);
+    let page = machine.page();
+    let offered = choice(&page, EGIS, "egis-two");
+    assert_eq!(offered["installed"], json!(false));
+    assert_eq!(offered["in_use"], json!(false));
+    assert_eq!(offered["action"], json!("install"));
+    assert_eq!(device(&page, EGIS)["driver"], json!("No driver"));
+    assert_eq!(machine.install(EGIS, "egis-two"), ["egis-firmware"]);
+}
+
+#[test]
+fn a_catalog_entry_for_hardware_that_is_not_here_lists_nothing() {
+    let machine = Machine::new("egis-absent");
+    machine.kernel("7.3.6-arch1-1", "linux");
+    machine.running("7.3.6-arch1-1", "");
+    machine.usb("1-1", "046d", "c52b");
+    machine.known_readers(false);
+    machine.catalog(SHIPPED_CATALOG, 100, &[egis_entry("egis-sdcp")]);
+    machine.repo(&[(EGIS_PACKAGE, "1.94.100-1")]);
+    assert_eq!(kinds(&machine.page()), ["processor"]);
+}
+
+#[test]
+fn a_newer_catalog_that_does_not_pass_falls_back_to_the_other() {
+    let machine = reader_laptop("egis-bad", false);
+    machine.file(
+        FETCHED_CATALOG,
+        &format!("serial = 200\n{}", egis_entry("egis-refused")),
+    );
+    let page = machine.page();
+    choice(&page, EGIS, "egis-sdcp");
+    assert!(page::chosen(&machine.facts(), EGIS, "egis-refused").is_none());
+
+    machine.file(FETCHED_CATALOG, "[[driver]\n");
+    choice(&machine.page(), EGIS, "egis-sdcp");
+}
+
+#[test]
+fn an_entry_the_reader_can_not_use_is_skipped_and_the_rest_stand() {
+    let machine = reader_laptop("egis-skipped", false);
+    let toaster = egis_entry("toaster")
+        .replace("kind = \"fingerprint\"", "kind = \"toaster\"")
+        .replace("1c7a:05a5", "046d:c52b");
+    machine.catalog(FETCHED_CATALOG, 200, &[toaster, egis_entry("egis-fetched")]);
+    choice(&machine.page(), EGIS, "egis-fetched");
+}
+
+#[test]
+fn entries_of_kinds_the_page_does_not_list_are_skipped() {
+    let machine = reader_laptop("egis-other-kind", false);
+    let sound = "[[driver]]\nid = \"mouse-sound\"\nkind = \"sound\"\nname = \"Mouse\"\n\
+                 usb = [\"046d:c52b\"]\npackages = [\"mouse-sound\"]\nstock = \"module\"\n\
+                 module = \"snd-usb-audio\"\noffered_module = \"mouse-sound\"\n\
+                 why = \"https://example.com/mouse\"\n\
+                 from = \"mars\"\n";
+    machine.catalog(
+        SHIPPED_CATALOG,
+        100,
+        &[egis_entry("egis-sdcp"), sound.to_string()],
+    );
+    let page = machine.page();
+    assert_eq!(kinds(&page), ["fingerprint", "processor"]);
+    let ids: Vec<&Value> = device(&page, EGIS)["choices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|choice| &choice["id"])
+        .collect();
+    assert_eq!(ids, [&json!("builtin"), &json!("egis-sdcp")]);
+}
+
+#[test]
+fn the_catalog_with_the_higher_serial_wins() {
+    let machine = reader_laptop("egis-newest", false);
+    machine.catalog(FETCHED_CATALOG, 200, &[egis_entry("egis-fetched")]);
+    let page = machine.page();
+    choice(&page, EGIS, "egis-fetched");
+    assert!(page::chosen(&machine.facts(), EGIS, "egis-sdcp").is_none());
+
+    machine.catalog(SHIPPED_CATALOG, 300, &[egis_entry("egis-shipped")]);
+    let page = machine.page();
+    choice(&page, EGIS, "egis-shipped");
+    assert!(page::chosen(&machine.facts(), EGIS, "egis-fetched").is_none());
+}
+
+#[test]
+fn a_present_camera_sensor_without_a_driver_is_offered_one() {
+    let machine = camera_machine("camera");
+    machine.acpi("OVTI08F4:00", "OVTI08F4", "15");
+    machine.catalog(
+        SHIPPED_CATALOG,
+        100,
+        &[camera_entry("ipu7", "acpi = [\"OVTI08F4\"]", "ov08x40")],
+    );
+    let page = machine.page();
+    assert_eq!(kinds(&page), ["camera", "processor"]);
+    let ipu = choice(&page, "acpi:OVTI08F4", "ipu7");
+    assert_eq!(ipu["action"], json!("install"));
+    assert_eq!(ipu["link"], json!("https://example.com/ipu7"));
+    assert_eq!(ipu["why"], json!("A driver that makes this camera work."));
+    assert_eq!(ipu["restart"], json!("none"));
+    assert_eq!(
+        choice(&page, "acpi:OVTI08F4", "builtin")["label"],
+        json!("Built-in driver")
+    );
+    assert_eq!(device(&page, "acpi:OVTI08F4")["driver"], json!("No driver"));
+}
+
+#[test]
+fn an_acpi_device_whose_status_says_absent_is_not_listed() {
+    let machine = camera_machine("camera-absent");
+    machine.acpi("OVTI01A5:00", "OVTI01A5", "0");
+    machine.catalog(
+        SHIPPED_CATALOG,
+        100,
+        &[camera_entry(
+            "ipu7-other",
+            "acpi = [\"OVTI01A5\"]",
+            "ov01a10",
+        )],
+    );
+    let page = machine.page();
+    assert_eq!(kinds(&page), ["processor"]);
+    assert!(page::chosen(&machine.facts(), "acpi:OVTI01A5", "ipu7-other").is_none());
+}
+
+#[test]
+fn a_pci_function_the_catalog_names_is_offered_its_driver_until_the_stock_module_binds() {
+    let machine = camera_machine("camera-pci");
+    machine.pci(IPU, MULTIMEDIA, ("8086", "645d"), Some("intel-ipu6"));
+    machine.catalog(
+        SHIPPED_CATALOG,
+        100,
+        &[camera_entry("ipu7", "pci = [\"8086:645d\"]", "intel-ipu7")],
+    );
+    let id = format!("pci:{IPU}");
+    let page = machine.page();
+    assert_eq!(kinds(&page), ["camera", "processor"]);
+    assert_eq!(choice(&page, &id, "ipu7")["action"], json!("install"));
+    assert_eq!(
+        device(&page, &id)["driver"],
+        json!("Built-in driver (intel-ipu6)")
+    );
+
+    let bound = camera_machine("camera-pci-stock");
+    bound.pci(IPU, MULTIMEDIA, ("8086", "645d"), Some("intel_ipu7"));
+    bound.catalog(
+        SHIPPED_CATALOG,
+        100,
+        &[camera_entry("ipu7", "pci = [\"8086:645d\"]", "intel-ipu7")],
+    );
+    assert_eq!(kinds(&bound.page()), ["processor"]);
+}
+
+#[test]
+fn a_pci_function_already_in_a_group_is_not_listed_twice() {
+    let machine = camera_machine("camera-grouped");
+    machine.pci(
+        "0000:00:1f.3",
+        AUDIO,
+        ("8086", "a828"),
+        Some("sof-audio-pci-intel-lnl"),
+    );
+    machine.catalog(
+        SHIPPED_CATALOG,
+        100,
+        &[camera_entry("odd", "pci = [\"8086:a828\"]", "uvcvideo")],
+    );
+    let page = machine.page();
+    assert_eq!(kinds(&page), ["sound", "processor"]);
+    assert_eq!(ids_of(&page, "pci:0000:00:1f.3"), 1);
+}
+
+#[test]
+fn a_usb_camera_is_covered_only_when_the_stock_module_binds_one_of_its_interfaces() {
+    let entry = camera_entry("usb-cam", "usb = [\"04f2:b7b6\"]", "uvcvideo");
+    let other_module = camera_machine("usb-cam-audio");
+    other_module.usb("1-4", "04f2", "b7b6");
+    other_module.usb_interface("1-4", "1.0", Some("snd-usb-audio"));
+    other_module.usb_interface("1-4", "1.1", None);
+    other_module.catalog(SHIPPED_CATALOG, 100, std::slice::from_ref(&entry));
+    let page = other_module.page();
+    assert_eq!(
+        choice(&page, "usb:04f2:b7b6", "usb-cam")["action"],
+        json!("install")
+    );
+    assert_eq!(device(&page, "usb:04f2:b7b6")["driver"], json!("No driver"));
+
+    let stock = camera_machine("usb-cam-uvc");
+    stock.usb("1-4", "04f2", "b7b6");
+    stock.usb_interface("1-4", "1.0", Some("snd-usb-audio"));
+    stock.usb_interface("1-4", "1.1", Some("uvcvideo"));
+    stock.catalog(SHIPPED_CATALOG, 100, &[entry]);
+    assert_eq!(kinds(&stock.page()), ["processor"]);
+}
+
+#[test]
+fn a_usb_camera_driver_is_in_use_once_the_module_it_brings_binds() {
+    let entry = camera_entry_bringing("usb-cam", "usb = [\"04f2:b7b6\"]", "uvcvideo", "ipu-usb");
+    let waiting = camera_machine("usb-cam-waiting");
+    waiting.usb("1-4", "04f2", "b7b6");
+    waiting.usb_interface("1-4", "1.0", Some("snd-usb-audio"));
+    waiting.usb_interface("1-4", "1.1", None);
+    waiting.package("mars-camera", BOOTED_AT + 60);
+    waiting.catalog(SHIPPED_CATALOG, 100, std::slice::from_ref(&entry));
+    let page = waiting.page();
+    let ours = choice(&page, "usb:04f2:b7b6", "usb-cam");
+    assert_eq!(ours["restart"], json!("to_use"));
+    assert_eq!(ours["in_use"], json!(false));
+    assert_eq!(page["restart"], json!("to_use"));
+
+    let bound = camera_machine("usb-cam-bound");
+    bound.usb("1-4", "04f2", "b7b6");
+    bound.usb_interface("1-4", "1.0", Some("snd-usb-audio"));
+    bound.usb_interface("1-4", "1.1", Some("ipu_usb"));
+    bound.package("mars-camera", BOOTED_AT + 60);
+    bound.catalog(SHIPPED_CATALOG, 100, std::slice::from_ref(&entry));
+    let page = bound.page();
+    let ours = choice(&page, "usb:04f2:b7b6", "usb-cam");
+    assert_eq!(ours["restart"], json!("none"));
+    assert_eq!(ours["in_use"], json!(true));
+    assert_eq!(
+        choice(&page, "usb:04f2:b7b6", "builtin")["in_use"],
+        json!(false)
+    );
+
+    let removed = camera_machine("usb-cam-removed");
+    removed.usb("1-4", "04f2", "b7b6");
+    removed.usb_interface("1-4", "1.0", Some("snd-usb-audio"));
+    removed.usb_interface("1-4", "1.1", Some("ipu-usb"));
+    removed.catalog(SHIPPED_CATALOG, 100, &[entry]);
+    let page = removed.page();
+    let ours = choice(&page, "usb:04f2:b7b6", "usb-cam");
+    assert_eq!(ours["restart"], json!("to_finish"));
+    assert_eq!(ours["action"], json!("install"));
+}
+
+#[test]
+fn the_built_in_camera_driver_is_in_use_while_the_stock_module_is_bound() {
+    let machine = camera_machine("camera-stock-bound");
+    machine.pci(IPU, MULTIMEDIA, ("8086", "645d"), Some("intel-ipu6"));
+    machine.package("mars-camera", BOOTED_AT + 60);
+    machine.catalog(
+        SHIPPED_CATALOG,
+        100,
+        &[camera_entry_bringing(
+            "ipu7",
+            "pci = [\"8086:645d\"]",
+            "intel-ipu6",
+            "intel-ipu7",
+        )],
+    );
+    let id = format!("pci:{IPU}");
+    let page = machine.page();
+    assert_eq!(choice(&page, &id, "builtin")["in_use"], json!(true));
+    let ours = choice(&page, &id, "ipu7");
+    assert_eq!(ours["in_use"], json!(false));
+    assert_eq!(ours["restart"], json!("to_use"));
+}
+
+#[test]
+fn device_changes_settle_for_half_a_second_but_never_wait_past_three() {
+    let start = Instant::now();
+    let first = Settling::after_change(None, start);
+    assert_eq!(first.until, start + Duration::from_millis(500));
+    let mut settling = first;
+    for step in 1..=10 {
+        settling =
+            Settling::after_change(Some(settling), start + Duration::from_millis(400 * step));
+    }
+    assert_eq!(settling.until, start + Duration::from_secs(3));
 }

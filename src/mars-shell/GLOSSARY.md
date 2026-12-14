@@ -1373,6 +1373,16 @@ _Avoid_: test, preview, rollback
 The driver that comes with Mars's kernel, the way back from any other.
 _Avoid_: default driver, open-source driver
 
+**Driver catalog**:
+The data that maps hardware ids to the packages that make that hardware work where stock Arch
+doesn't (`drivers.toml`), shipped with Mars and refreshed daily from the Store's data repo.
+_Avoid_: driver database, hardware list, quirks (fixes for one machine are not drivers)
+
+**Driver offer**:
+The one notification per device, ever, saying a driver catalog entry can be installed for it
+("A driver is available for your ..."), which opens Settings > Drivers.
+_Avoid_: driver suggestion, driver alert, prompt
+
 ## Play
 
 **Game**:

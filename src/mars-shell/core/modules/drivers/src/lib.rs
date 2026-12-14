@@ -1,4 +1,6 @@
-use mars_core_kit::{args, mailbox, module, util};
+#[cfg(test)]
+use mars_core_kit::options;
+use mars_core_kit::{args, hub, mailbox, module, util};
 
 #[path = "../../../daemon/src/modules"]
 pub mod modules {

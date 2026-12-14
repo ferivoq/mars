@@ -1,5 +1,10 @@
 use std::env;
+use std::fs;
+use std::path::PathBuf;
 use std::process;
+
+use crate::util::fingerprint_readers::KNOWN_READERS;
+use crate::util::usb::{DEVICES as USB_DEVICES, PRODUCT_FILE, VENDOR_FILE};
 
 use super::*;
 
@@ -32,15 +37,6 @@ fn sysroot(case: &str, devices: &[(&str, &str, &str)]) -> PathBuf {
         fs::write(device.join(PRODUCT_FILE), format!("{product}\n")).unwrap();
     }
     root
-}
-
-#[test]
-fn both_sections_are_read_in_either_hex_case_and_lines_before_them_are_neither() {
-    let known = KnownReaders::parse(HWDB);
-    assert_eq!(known.kind_of(id(0x1c7a, 0x0582)), ReaderKind::Supported);
-    assert_eq!(known.kind_of(id(0x1c7a, 0x05a1)), ReaderKind::Supported);
-    assert_eq!(known.kind_of(id(0x1c7a, 0x05a5)), ReaderKind::Unsupported);
-    assert_eq!(known.kind_of(id(0x9999, 0x9999)), ReaderKind::None);
 }
 
 #[test]

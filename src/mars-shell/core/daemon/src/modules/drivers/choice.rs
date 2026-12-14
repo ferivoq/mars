@@ -17,7 +17,9 @@ pub(super) enum Action {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Source {
     PartOfMars,
+    PartOfMarsAgain,
     Recommended,
+    Offered,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,9 +30,10 @@ pub(super) enum PackageChange {
 
 #[derive(Clone, Debug)]
 pub(super) struct Choice {
-    pub(super) id: &'static str,
-    pub(super) label: &'static str,
-    pub(super) why: &'static str,
+    pub(super) id: String,
+    pub(super) label: String,
+    pub(super) why: String,
+    pub(super) link: Option<String>,
     pub(super) warn: Option<&'static str>,
     pub(super) in_use: bool,
     pub(super) installed: bool,
@@ -38,7 +41,7 @@ pub(super) struct Choice {
     pub(super) restart: Restart,
     pub(super) action: Option<Action>,
     pub(super) unavailable: Option<&'static str>,
-    pub(super) title: &'static str,
+    pub(super) title: String,
     pub(super) change: Option<PackageChange>,
 }
 
@@ -93,11 +96,12 @@ impl Choice {
             "id": self.id,
             "label": self.label,
             "why": self.why,
+            "link": self.link,
             "warn": self.warn,
             "in_use": self.in_use,
             "installed": self.installed,
-            "recommended": self.source == Source::Recommended,
-            "part_of_mars": self.source == Source::PartOfMars,
+            "recommended": self.recommended(),
+            "part_of_mars": matches!(self.source, Source::PartOfMars | Source::PartOfMarsAgain),
             "restart": self.restart.as_str(),
             "action": self.action.map(Action::as_str),
             "unavailable": self.unavailable,
@@ -106,6 +110,10 @@ impl Choice {
 
     #[must_use]
     pub(super) fn waits_to_be_chosen(&self) -> bool {
-        self.source == Source::Recommended && !self.installed && self.unavailable.is_none()
+        self.recommended() && !self.installed && self.unavailable.is_none()
+    }
+
+    fn recommended(&self) -> bool {
+        matches!(self.source, Source::Recommended | Source::PartOfMarsAgain)
     }
 }
