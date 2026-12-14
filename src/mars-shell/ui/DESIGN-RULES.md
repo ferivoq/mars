@@ -232,8 +232,8 @@ Where feels.json's `means` and a rule here disagree, `means` wins and this file 
   An item with one radius (a picture, a shadow, a focus ring) reads `Concentric.largest`. Never
   write `card - pad` by hand. Spacing is `pad`, `cardPad`, `gap`, `textIndent`, `leadIcon`. A
   new kind of space becomes a token.
-- Every floating surface is `Glass` (ground, hairline, shadow, blur). Nested cards use
-  `Concentric.minimum: Tokens.control` with `corner: Concentric.largest` and a nearly opaque
+- Every floating surface is `Glass` (ground, hairline, shadow, blur). Nested cards and blocks
+  (`Group`, `InsetCard`) use `Concentric.minimum: Tokens.block` with `corner: Concentric.largest` and a nearly opaque
   `ground`. Shadows only from `Tokens.shadow*`.
 - Text on glass stays at full role strength; never fade text below `tertiaryAlpha` to look
   quiet.

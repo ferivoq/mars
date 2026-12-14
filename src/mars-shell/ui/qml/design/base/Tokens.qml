@@ -72,6 +72,8 @@ QtObject {
     readonly property int footerAbove: 6
     readonly property real control: controlCorner(controlReference)
     readonly property real small: smallCorner(smallReference)
+    readonly property real block: Math.max(control, halfPixel(card * blockShare))
+    readonly property real blockShare: 0.64
     readonly property int pill: 999
     readonly property int controlReference: 30
     readonly property int smallReference: 24

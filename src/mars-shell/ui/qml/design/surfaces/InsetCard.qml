@@ -24,7 +24,7 @@ Item {
     readonly property real wordsPadX: 10
     readonly property real pageAlpha: 1
 
-    Concentric.minimum: Tokens.control
+    Concentric.minimum: Tokens.block
     Concentric.radius: Concentric.largest
     implicitWidth: inner.childrenRect.width + 2 * pad
     implicitHeight: inner.childrenRect.height + 2 * pad

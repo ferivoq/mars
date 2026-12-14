@@ -7,7 +7,7 @@ RoundedBox {
     property bool roomy: false
     implicitWidth: column.implicitWidth
     implicitHeight: column.implicitHeight
-    Concentric.minimum: Tokens.control
+    Concentric.minimum: Tokens.block
     Concentric.radius: Concentric.largest
     radius: Concentric.largest
     color: Theme.alpha(Theme.fg, Tokens.fill)

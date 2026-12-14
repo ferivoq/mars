@@ -86,7 +86,9 @@ in Settings (Sharp, Default, Rounder; INTERFACE 3.1v).
 - Containers declare `Concentric.radius` on the drawn card: Glass's `cardFace`, `GlassFace`, the
   Menu card (`Tokens.menuCorner`), a bar island piece (`BarLayout`), `RoundedLayer` and an
   AppWindow's content item (`window`, through a `Binding`). `Group`, `InsetCard`, `RoundedLayer`
-  nest too (`Concentric.minimum: Tokens.control`, `Concentric.radius: Concentric.largest`).
+  nest too (`Concentric.radius: Concentric.largest`). `Group` and `InsetCard` are blocks: their
+  floor is `Tokens.block` (`card` x `blockShare`, never under `control`), so a block that sits
+  away from its container's corners still reads as a card; `RoundedLayer` keeps `control`.
 - Nested items take `Concentric.minimum` and read `Concentric.largest`: floor `control` for cards
   in a window, tiles, row and cell tints, cornered buttons, pad keys, fields; floor `small` for
   pictures (`RoundImage`, `RecolouredPicture`, media shots, cover art) and menu rows. A corner
