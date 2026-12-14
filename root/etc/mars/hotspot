@@ -52,7 +52,8 @@ another user's STATE, and a run turned away because another user's run of the sa
 ap0 writes none (that folder is the other run's); its exit status says it was refused. The
 run folders are made at boot (/etc/tmpfiles.d/mars-hotspot.conf) and emptied, never removed,
 so a watch on one lasts. A run that gave up exits
-REFUSED (turned away for a reason the user can fix: no Wi-Fi adapter, ap0 in use; the units
+REFUSED (turned away for a reason the user can fix: no Wi-Fi adapter, ap0 in use, hostapd or
+dnsmasq not installed (packages.txt has them as optional, so the Store may remove them); the units
 count it as success, so nothing stays in `systemctl --failed`) or SET_UP_FAILED, and only then
 does clean (told by systemd's EXIT_CODE and EXIT_STATUS) keep its STATE; a stopped or crashed
 run leaves the folder empty. The hotspot's unit starts a crashed run again (Restart=on-failure),
@@ -135,6 +136,7 @@ CLAIM = Path("/run/mars-ap")   # "KIND USER" of whoever last had ap0, flocked wh
 REFUSED = 3                     # exit status of a run turned away: the units' SuccessExitStatus
 SET_UP_FAILED = 4               # exit status of a run that couldn't make ap0
 GAVE_UP = (REFUSED, SET_UP_FAILED)
+PROGRAMS = ("hostapd", "dnsmasq")  # every kind runs both (hostapd_cli comes with hostapd)
 
 
 class Kind(NamedTuple):
@@ -194,6 +196,10 @@ def sh(*cmd: str, check: bool = False) -> subprocess.CompletedProcess:
 
 
 # ── the station side: which interface, and where it is ──
+
+def missing_programs() -> list[str]:
+    return [name for name in PROGRAMS if shutil.which(name) is None]
+
 
 def station() -> tuple[str, str] | None:
     """(interface, phy) of the managed interface (iwd's)."""
@@ -929,6 +935,8 @@ class Hotspot:
     def run_owning_ap(self) -> int:
         RUN.mkdir(mode=0o755, exist_ok=True)
         os.chmod(RUN, 0o755)
+        if missing := missing_programs():
+            return self.give_up(f"Install {' and '.join(missing)} in the Store first", REFUSED)
         found = station()
         if not found:
             return self.give_up("No Wi-Fi adapter", REFUSED)

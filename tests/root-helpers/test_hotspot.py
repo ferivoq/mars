@@ -816,6 +816,7 @@ class Arguments(unittest.TestCase):
             self.addCleanup(signal.signal, sig, signal.getsignal(sig))
         self.stack.enter_context(mock.patch.object(os, "geteuid", lambda: 0))
         self.stack.enter_context(mock.patch.object(self.module, "CLAIM", top / "claim"))
+        self.stack.enter_context(mock.patch.object(self.module.shutil, "which", lambda name: f"/usr/bin/{name}"))
         self.stack.enter_context(mock.patch.dict(self.module.KINDS, {
             kind: k._replace(run=top / kind) for kind, k in self.module.KINDS.items()}))
         self.commands = self.stack.enter_context(
@@ -925,6 +926,22 @@ class Arguments(unittest.TestCase):
         self.assertEqual(self.commands.argvs[0], ["nft", "delete", "table", "inet", "mars_hotspot"])
         self.assertEqual(self.module.CLAIM.read_text(), "run alice\n")
         self.assertEqual((self.state("run")["detail"], self.state("run")["user"]), ("No Wi-Fi adapter", "alice"))
+
+    def test_a_run_without_hostapd_or_dnsmasq_says_which_to_install_and_runs_nothing(self):
+        self.as_alice()
+        for absent, shown in ((("dnsmasq",), "Install dnsmasq in the Store first"),
+                              (("hostapd", "dnsmasq"), "Install hostapd and dnsmasq in the Store first")):
+            for kind in ("run", "link", "setup"):
+                with self.subTest(kind=kind, absent=absent):
+                    self.module.own_paths(kind)
+                    self.module.CLAIM.write_text("")
+                    self.commands.argvs.clear()
+                    which = lambda name: None if name in absent else f"/usr/bin/{name}"  # noqa: E731
+                    with mock.patch.object(self.module.shutil, "which", which):
+                        self.assertEqual(self.main(kind, "alice")[0], self.module.REFUSED)
+                    self.assertEqual((self.state(kind)["state"], self.state(kind)["detail"]), ("failed", shown))
+                    self.assertEqual(self.commands.started, [])
+                    self.assertNotIn(["iw", "dev"], self.commands.argvs)
 
     def test_a_free_ap0_is_claimed_for_the_run(self):
         self.as_alice()

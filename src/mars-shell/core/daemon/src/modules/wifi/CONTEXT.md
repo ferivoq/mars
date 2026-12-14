@@ -162,7 +162,8 @@ meanwhile `running` and the subtitle follow the ask. A `"failed"` state is fresh
 since the last start core asked for, or since core started following (whoever started that run:
 core, mars-link, a terminal); an older one is an earlier run's. A fresh one's reason is the
 topic's `error` until the next run writes its own state, and a start ask answers `failed` with it
-("No Wi-Fi adapter") as soon as it shows. While another user's run holds the card, a start
+("No Wi-Fi adapter", or "Install hostapd and dnsmasq in the Store first": they are optional
+packages, and the helper checks for them before it touches the card) as soon as it shows. While another user's run holds the card, a start
 answers `failed` "In use by NAME's hotspot" at once: the helper turns it away (exit 3) without
 writing anything this user could read. Settings edits re-read
 `~/.config/mars/hotspot.json` first (the doorbell writes it too), made with the machine's

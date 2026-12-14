@@ -116,20 +116,24 @@ wireless-regdb
 # firmware for the built-in drivers: Wi-Fi, graphics, Bluetooth (linux-firmware pulls in every
 # maker's part) and Intel's and AMD's sound (SOF); Settings > Drivers shows them as part of Mars
 linux-firmware sof-firmware
-# Wi-Fi hotspot (mars-wifi's Hotspot page; root/etc/mars/hotspot runs them) and its QR code
-hostapd dnsmasq qrencode
+# Wi-Fi hotspot (mars-wifi's Hotspot page, and mars-link's direct group and setup network;
+# root/etc/mars/hotspot runs them, and says which to install when one is missing) and its QR code
+optional: hostapd dnsmasq
+qrencode
 # Bluetooth (mars-bluetooth talks to bluetoothd over D-Bus; blueberry is no longer used)
 bluez
 # VPN (mars-vpn): wg-quick profiles, the kill switch's firewall table, and the tunnel's DNS
 # through systemd-resolved (replaces openresolv: root/apply.sh swaps them)
-wireguard-tools nftables systemd-resolvconf wgcf
+wireguard-tools nftables systemd-resolvconf
 # the firewall: nothing comes in but what Mars allows (root/etc/mars/firewall, Settings > Firewall)
 ufw
-# building src/* (mars-press, mars-caret)
-base-devel pkgconf wayland wayland-protocols cmake ninja ccache hyprwayland-scanner
-# Rust builds (uwsm/env turns them on): sccache shares compiled crates between build
-# folders, mold links faster than the default linker (mars-ui too)
-sccache mold
+# building: base-devel stays on every machine, since the Store builds AUR packages with makepkg
+base-devel wayland
+# building src/* (mars-press, mars-caret) from a checkout
+dev: pkgconf wayland-protocols cmake ninja ccache hyprwayland-scanner
+# Rust builds (uwsm/env turns them on where they are installed): sccache shares compiled
+# crates between build folders, mold links faster than the default linker (mars-ui too)
+dev: sccache mold
 # the launcher (mars-shell's): qalc, for its unit and currency conversions; the sound a
 # timer rings with; SQLite, to read Zen's history and bookmarks
 libqalculate sound-theme-freedesktop sqlite
