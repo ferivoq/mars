@@ -34,7 +34,6 @@ function head() {
 			"Separate programs where they need to be: mars-link (the phone and tablet link, with an Android app), mars-inbox (WhatsApp, Telegram, Slack and Gmail), mars-dictate (speech to text on the laptop's graphics chip), and small root helpers that ask for your password through polkit",
 			"Packaged as Arch packages in Mars's own [mars] repository, installed under /usr. The ISO is an installed Mars built from that repository and a fixed day of the Arch archive",
 			"Your files stay yours: Mars's defaults live under /usr/share/mars, and an update never writes into a file in your home folder",
-			"Roughly 400,000 lines of Rust, 80,000 of QML and 60,000 of C++, all GPL-3.0, in one repository",
 		]),
 		"## Facts",
 		list([
