@@ -84,10 +84,16 @@ still fits once it works (broadcom-wl).
 
 ## Held
 
-- `intel-hybrid-cpu` (intel-lpmd + thermald): Arch's lpmd configs never enter low power and lpmd
-  follows power-profiles-daemon, which Mars doesn't run; measure on an Intel hybrid laptop first.
 - `hda-power-save`: snd_hda_intel is on nearly every machine, so this is a power policy, not a
   hardware fix: it belongs with mars-core's power mode (AC / battery), for HDA and SOF alike.
+
+## Dropped
+
+- `intel-hybrid-cpu` (intel-lpmd + thermald): measured on a Lunar Lake laptop on battery, lpmd
+  saved nothing (idle and light load within run-to-run drift) and slowed launches by ~5 ms; it
+  never changed Mars's EPP. Both depend on upower, which pulls in libimobiledevice and its
+  libraries (~7 MB) and one more resident daemon. thermald was not measured: firmware DPTF
+  already holds the limits it would.
 
 ## Adding a fix
 
