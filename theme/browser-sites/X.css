@@ -270,6 +270,28 @@
   }
   /* slots: end */
 
+  /* X writes white on its blue, and white became fg while the blue became the accent: in a
+   * dark scheme both are light. Text on a colour fill takes the ground instead, as it does in
+   * every other Mars app. The solid fills (a sent message, a brand button) set it again for
+   * whatever sits inside them, since a role resolved on the root reaches them already light.
+   * A chat with a theme of its own paints its messages in that theme's colour, so it keeps
+   * X's white. */
+  [data-theme="dark"],
+  .dark-theme {
+    --x-fg-on-color: var(--mars-bg) !important;
+    --x-fg-on-brand: var(--mars-bg) !important;
+  }
+  :is([data-theme="dark"], .dark-theme)
+    :is(.bg-brand, .bg-btn-brand, .bg-blue-200, .bg-blue-300, .bg-blue-400, .bg-blue-500, .bg-blue-600, .bg-blue-700,
+      .bg-chat-accent:not([data-chat-theme] *)) {
+    --x-white: var(--mars-bg) !important;
+    --x-fg-primary: var(--mars-bg) !important;
+    --x-fg-secondary: color-mix(in srgb, var(--mars-bg) 75%, var(--mars-accent)) !important;
+    --x-fg-on-color: var(--mars-bg) !important;
+    --x-fg-on-brand: var(--mars-bg) !important;
+    color: var(--mars-bg) !important;
+  }
+
   :root {
     color-scheme: dark !important;
     /* The root element's background is painted across the whole canvas, so it covers the page
