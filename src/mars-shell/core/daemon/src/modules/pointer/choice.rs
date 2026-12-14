@@ -18,7 +18,7 @@ pub(super) struct PointerSize(u32);
 impl PointerSize {
     pub(super) const SMALLEST: PointerSize = PointerSize(24);
     pub(super) const LARGEST: PointerSize = PointerSize(96);
-    pub(super) const DEFAULT: PointerSize = PointerSize::SMALLEST;
+    pub(super) const DEFAULT: PointerSize = PointerSize(32);
 
     #[must_use]
     pub(super) fn px(self) -> u32 {

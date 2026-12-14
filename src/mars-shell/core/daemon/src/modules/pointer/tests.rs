@@ -179,12 +179,12 @@ fn the_catalog_lists_themes_by_their_order() {
 }
 
 #[test]
-fn an_empty_setting_means_bibata_classic_at_24_px() {
+fn an_empty_setting_means_bibata_classic_at_32_px() {
     let choice = PointerChoice::from_setting(&PointerSetting::default());
     assert_eq!(choice.theme, "bibata-modern");
     assert_eq!(choice.colouring, Colouring::Listed("classic".into()));
     assert_eq!(choice.size, PointerSize::DEFAULT);
-    assert_eq!(choice.size.px(), 24);
+    assert_eq!(choice.size.px(), 32);
 }
 
 #[test]
@@ -198,7 +198,7 @@ fn a_setting_out_of_range_or_half_custom_falls_back_to_the_defaults() {
     });
     assert_eq!(choice.theme, "sample");
     assert_eq!(choice.colouring, Colouring::Listed("classic".into()));
-    assert_eq!(choice.size.px(), 24);
+    assert_eq!(choice.size.px(), 32);
 }
 
 #[test]

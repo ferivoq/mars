@@ -95,7 +95,7 @@ icon-theme folder; everything else here finds, downloads, applies and cleans up.
   never its target, and a real folder is written: writing through it would overwrite that
   theme's `index.theme`.
 - envs.lua reads the state file at each config load and sets `XCURSOR_*`/`HYPRCURSOR_*` for
-  the session (without a valid line: Xcursor Adwaita at 24, no hyprcursor theme); GTK's settings.ini names no cursor, so gsettings and the `default` theme decide.
+  the session (without a valid line: Xcursor Adwaita at 32, the default size, no hyprcursor theme); GTK's settings.ini names no cursor, so gsettings and the `default` theme decide.
   Programs started before a switch keep the environment they had: X11 apps keep the old pointer
   until restarted (accepted, no note in the page).
 - The choice in effect (trial file, else settings.toml) is applied at start (the default

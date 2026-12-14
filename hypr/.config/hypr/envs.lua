@@ -1,6 +1,6 @@
 -- Pointer theme: the one Settings > Pointer applied, kept by mars-core as one line "NAME SIZE".
--- Until it has applied one: Adwaita at 24 as Xcursor, and no hyprcursor theme.
-local pointer_theme, pointer_size = "Adwaita", "24"
+-- Until it has applied one: Adwaita at 32 (the default size) as Xcursor, and no hyprcursor theme.
+local pointer_theme, pointer_size = "Adwaita", "32"
 local state = os.getenv("XDG_STATE_HOME")
 if not state or state == "" then
     state = os.getenv("HOME") .. "/.local/state"
@@ -22,7 +22,7 @@ hl.env("HYPRCURSOR_SIZE", pointer_size)
 -- whole session has them, services included.
 hl.env("XDG_SESSION_TYPE", "wayland")
 
--- for support for screen sharing (Meet, Discord,vagaira)
+-- Screen sharing (Meet, Discord and the like) looks for these
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 
