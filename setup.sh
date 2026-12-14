@@ -710,8 +710,9 @@ feature_off clipboard || unit_takes_over mars-clipboard.service wl-paste 'cliphi
 systemctl --user enable --now hypridle.service mars-clamshell.service mars-caret.service
 feature_off nightlight || systemctl --user enable --now mars-nightlight.service
 feature_off clipboard || systemctl --user enable --now mars-clipboard.service
-# Ghostty runs as a service per window group: enable it, but don't start a window
-systemctl --user enable app-com.mitchellh.ghostty.service 2>/dev/null
+# Ghostty's service starts with the first terminal opened (core opens it over D-Bus, and its
+# D-Bus file names the service) and stays for the next ones, so it isn't started at login
+systemctl --user disable app-com.mitchellh.ghostty.service 2>/dev/null
 # hypridle reads its config at start
 changed hypridle hypr/.config/hypr/hypridle.conf ~/.config/systemd/user/hypridle.service.d && try_restart hypridle.service
 # mars-dictate.service waits for its install (src/mars-dictate/install.sh, a unit so that
