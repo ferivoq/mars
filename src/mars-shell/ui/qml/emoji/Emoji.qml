@@ -41,9 +41,6 @@ Popover {
         { key: "kitchen", glyph: "🧪", tip: "Emoji Kitchen: mix two emoji into a sticker" }]
     readonly property string shownTab: query === "" || tab === "kaomoji" || tab === "kitchen" ? tab : ""
 
-    keyboard: primer.priming ? LayerSurface.KeyboardNone : LayerSurface.KeyboardExclusive
-    inputTransparent: primer.priming
-
     property string tab: "all"
     property string query: ""
     property string base: ""
@@ -183,7 +180,6 @@ Popover {
     onGone: {
         const then = afterClose
         afterClose = null
-        primer.priming = false
         tray = []
         stripFor = -1
         base = ""
@@ -220,21 +216,7 @@ Popover {
 
     onKeyPressed: event => keys.handle(event)
 
-    onKeepWindowChanged: if (keepWindow) primer.arm()
-    onAgain: {
-        if (primer.priming) {
-            primer.priming = false
-            beginOpen()
-            search.focusField()
-        }
-    }
-    EmojiPrimer { id: primer; panel: picker }
-
-    onOpening: {
-        if (!primer.opening)
-            primer.priming = false
-        beginOpen()
-    }
+    onOpening: beginOpen()
 
     function beginOpen(): void {
         tab = "all"
@@ -306,8 +288,6 @@ Popover {
 
     PanelCard {
         id: card
-        opacity: primer.priming ? primer.cardOpacity : 1
-        blurred: !primer.priming
         cardWidth: picker.cardWidth
         height: picker.cardHeight
 

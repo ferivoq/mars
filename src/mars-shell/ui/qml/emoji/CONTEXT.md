@@ -14,12 +14,10 @@
   asks `emoji.sticker {id}` once per opening.
 - The picker goes on the monitor `emoji.place` names, except in a dev
   ui pinned to its own output.
-- The slot is warm and keeps its window. Once the window is kept, the picker opens itself once, nearly
-  transparent, without the keyboard or clicks (`EmojiPrimer.priming`), so the glyph cache is filled, then closes.
-  It stays primed until it has gone: dropping it before the close played the whole picker's leave
-  on screen at every shell start.
-  Its compositor blur stays off meanwhile: the blur ignores the card's opacity and would flash the
-  panel's shape on every shell start.
+- The slot is warm and keeps its window, from the first open on. Nothing opens it at login: a
+  primed window (opened once unseen to fill the glyph cache) held about 30 MB from login in a
+  session that never picks an emoji, for a faster first open only. The first open of a session
+  pays the window and the glyph cache; every later one is warm.
 - While `EmojiAsk.asking` (a button in the ui asked), a picked emoji is handed back after the
   picker has gone instead of typed; kaomoji and stickers end the ask with nothing, and so does
   any close.

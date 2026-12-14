@@ -7,15 +7,15 @@ Part of the design system notes; the index is CONTEXT.md.
 Main.qml puts every panel in a `PanelSlot { name; [warm]; [keepsWindow]; Panel {} }`; the slot is
 what `main.panels[name]` holds.
 
-- Cold panels (sound, calendar, bluetooth, emoji, power): items are made on the first open
+- Cold panels (sound, calendar, bluetooth, power): items are made on the first open
   (1-7 ms) and let go once the panel has been closed for `Tokens.releaseMs` (60 s). What only a
   panel's items knew (a page, a field's text) starts fresh. A cold open costs 3-15 ms more
   than a warm one and each release saves 1-9 MB. 60 s keeps a burst of use warm; longer saves
   nothing worth having, shorter only churns.
 - Warm panels (`warm: true`: osd, notifications, launcher) are made `Tokens.warmAfterMs` (1.5 s)
   after start and kept for life: the first two must hear core's events, the launcher is typed
-  into right after its key. Emoji stays cold: 15 ms slower open for 5-9 MB kept.
-- Kept windows (`keepsWindow: true`: launcher, osd): the window (GL context, render thread, scene
+  into right after its key. Emoji is warm too (its grid is built once).
+- Kept windows (`keepsWindow: true`: launcher, osd, emoji): the window (GL context, render thread, scene
   graph) stays while closed, the surface goes. Window creation is most of an open's time: ~5 ms to
   mapped instead of ~25, for ~9.5 MB. The notification center keeps its items but not its window.
   Keeping every cold panel's window too would open each ~20 ms sooner for ~4.7 MB each; not chosen.
