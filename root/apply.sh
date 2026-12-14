@@ -1172,8 +1172,8 @@ if [ $hibernate = 1 ] && [ -e $swapfile ]; then
   systemctl is-enabled -q swapfile.swap || systemctl enable swapfile.swap
   systemctl is-active -q swapfile.swap || systemctl start swapfile.swap || pkg_failed=1
 fi
-# memory (root/etc/sysctl.d/90-mars-memory.conf, /usr/lib/mars/root/memory): reclaim ahead of the
-# apps, zswap in front of the swap file. Both apply live; dropping zram waits for a boot
+# memory (root/etc/sysctl.d/90-mars-memory.conf, /usr/lib/mars/root/memory): reclaim settings and
+# zswap in front of the swap file. Both apply live; dropping zram waits for a boot
 # (turning it off now would decompress everything in it back into RAM at once).
 for src in root/etc/sysctl.d/*.conf; do
   changed "$src" && install -Dm644 "$src" "/${src#root/}" && own_kernel && sysctl -q -p "/${src#root/}"
