@@ -19,6 +19,9 @@ mod identity;
 mod in_effect_tests;
 mod layout;
 mod layout_file;
+mod lid;
+#[cfg(test)]
+mod lid_tests;
 mod machine;
 mod monitors_lua;
 mod observed;

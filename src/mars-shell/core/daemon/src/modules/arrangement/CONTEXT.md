@@ -25,17 +25,12 @@ commands; its drag uses its own copy of `snap` (geometry.rs), and both copies ar
   hold anything.
 - `~/.config/hypr/monitors.lua` is rewritten after every saved change, in the shape
   nwg-displays wrote (one `hl.monitor({...})` per connector, one plain `key = value` per field),
-  because Hyprland reads it at login and `mars-clamshell` parses it with a regex on every lid
-  and hotplug event. It is a stow link into the repo (untracked there), so the write goes
+  because Hyprland reads it at login and at every `reload`. It is a stow link into the repo (untracked there), so the write goes
   where the link points; replacing the link with a file would make the next `stow -R` fail.
   Its workspace rules keep their handles in the Lua global `mars_arrangement_workspaces`, so
   each apply turns the previous ones off first (`pcall`: a reload may have expired them).
-- `[choices] lid` (`"keep"` or `"sleep"`) is for `mars-clamshell` (Python, `tomllib`): what a
-  shut lid does with another screen connected. Core does nothing with it.
-- `$XDG_RUNTIME_DIR/mars-shell/arrangement-trying` (a test or dev core: `<core
-  dir>/mars-shell/`, as the claude module's flags) exists while a trial waits, for
-  mars-clamshell: it re-applies monitors.lua after hotplug, which would undo the tried change.
-  Made when a trial starts, removed when it ends however it ends, and at every start.
+- `[choices] lid` (`"keep"` or `"sleep"`): what a shut lid does with another screen connected
+  ("The lid").
 - `<core dir>/arrangement-smooth`: the Hyprland instance signature, then `on|off<TAB>ID` for
   each screen whose `vrr` Hyprland has not taken yet (see below). A new login starts it empty.
 
@@ -44,11 +39,15 @@ commands; its drag uses its own copy of `snap` (geometry.rs), and both copies ar
 - Rules go through `eval` as one batch of `hl.monitor` calls, in order: the main screen, the
   other lit ones, mirrors, then the ones turned off. A mirror needs its source lit, and a
   screen that mirrors the panel must be told it stands alone before the panel goes dark
-  (mars-clamshell learnt both). Nothing ever leaves no screen lit: a layout always has a main.
-- A rule from `eval` applies on the next frame Hyprland draws. Nothing applies while no screen
-  is lit; a `reload` would, but it re-reads monitors.lua. So core refuses (`last_screen`) any
-  batch in which no rule shows a picture, the lid counted: under a shut lid the external
-  screens are all there is. Going back from a trial is refused the same way and waits.
+  Nothing ever leaves no screen lit: a layout always has a main.
+- A rule from `eval` applies on the next frame Hyprland draws, and a screen that is off draws
+  none: a rule lighting it can wait for good, even beside a lit screen that has nothing new to
+  draw (2026-12-15: the panel stayed dark after the lid opened beside a lit external screen). A
+  `reload` applies it, by re-reading monitors.lua, which never has the panel off. So every
+  screen a batch lights from off is followed for 1 s, then reloaded if any is still dark. A change asked for in
+  Settings is refused (`last_screen`) when no rule shows a picture, the lid counted: under a
+  shut lid the external screens are all there is. Going back from a trial is refused the same
+  way and waits.
 - `eval` gets 8 s (a modeset can take seconds), not the 500 ms of a query. When it fails or
   times out, core reads `j/monitors all` again and publishes what Hyprland shows, through
   the wanted layout (`observed.rs`); if that differs from the saved layout, or the change was
@@ -93,17 +92,34 @@ commands; its drag uses its own copy of `snap` (geometry.rs), and both copies ar
   window, which costs self refresh for nothing. mpv says "video"; browsers say nothing, so
   their fullscreen video stays at the fixed rate.
 
-## The lid boundary
+## The lid
 
-`mars-clamshell` still owns the lid: it turns the panel off under a shut lid with another
-screen connected, and back on when the lid opens. So while `/proc/acpi/button/lid/*/state`
-says closed, core never sends a rule for the built-in panel, a screen mirroring it is sent as
-a screen of its own (so `mirroring` is false: it comes from the rules in force), and the
-panel's saved `use` is published as it is. monitors.lua never
-turns the built-in panel off (a login without the other screens would have nothing lit); a
-panel turned off on purpose is turned off by core when it applies the layout at start.
-With no other screen, a shut lid does what `[idle] lid` in settings.toml says (Settings > Lock
-& Sleep, idle/CONTEXT.md); with one, this module's "a shut lid sleeps" choice decides.
+- Hyprland's two lid switch binds (bindings/media.lua) send `lid` to the front door
+  (`arrangement.front`); both edges send the same word, and the state is read from
+  `/proc/acpi/button/lid/*/state` 200 ms later (the ACPI state lags the input event). Core
+  can't follow the switch itself: its evdev node is root's and the input group's, and Hyprland
+  opens it through logind. autostart.lua holds logind's handle-lid-switch inhibitor, so logind
+  leaves the lid to this. A dev or test core never hears the live binds, and it never locks or
+  sleeps (`reaches_the_session`): the fake Hyprland can't stand in for loginctl or mars-sleep.
+- Under a shut lid with `[choices] lid = "keep"`, the rules are worked out for a shut lid
+  (`Lid::Shut`): the panel goes dark when any other screen is lit in the layout, after a screen
+  mirroring it was sent as a screen of its own (so `mirroring` is false); with no other screen
+  lit it stays lit unseen (`UnderTheLid`: lit, but no picture for `last_screen`), so a wake
+  finds a screen. With `"sleep"` the rules are an open lid's. The panel's saved `use` is
+  published as it is either way. monitors.lua never turns the built-in panel off (a login
+  without the other screens would have nothing lit); a panel turned off on purpose is turned
+  off by core when it applies the layout at start.
+- What a shut lid does (`lid.rs`), at the lid event and when a screen is unplugged while it is
+  shut: with another screen lit and "keep", nothing more; else, kept awake (the Claude panel's
+  lid toggle, `lid-awake`, and a session at work, `claude-busy`) locks, turns the screens off
+  and leaves `sleep-due` for the claude module, which sleeps once Claude is done; else another
+  screen and "sleep" sleeps; else `[idle] lid` in settings.toml (Settings > Lock & Sleep,
+  idle/CONTEXT.md, read from the `idle` topic): sleep, lock and screens off, or screens off.
+  Sleeping is `mars-sleep` (hypridle locks before sleep).
+- An opened lid removes `lid-awake` and `sleep-due` and turns the screens on when the toggle
+  was armed; else it turns them on unless `[idle] lid` is sleep (the screens were only turned
+  off). Then the layout is applied for an open lid: the panel comes back unless it was turned
+  off in Settings.
 
 ## Trials
 
@@ -123,7 +139,7 @@ size, left out past 2.5 m (TVs report nonsense).
 
 ## Sizes
 
-`best` is mars-clamshell's density rule: ppi / 150 for the built-in panel, ppi / 110 for
+`best` is the density rule: ppi / 150 for the built-in panel, ppi / 110 for
 others, 1.5 for a 4K screen without a believable size (else 1), clamped to 1..3, then the
 nearest of the scales in twentieths that give whole logical pixels. `sizes` are the five such
 scales around `best`; a scale in use that is not among them takes the place of the one

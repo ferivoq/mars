@@ -61,6 +61,7 @@ fn quoted(text: &str) -> String {
 enum Look {
     Dark,
     Picture(Picture),
+    UnderTheLid(Picture),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -141,6 +142,11 @@ impl MonitorRule {
 
     #[must_use]
     pub(super) fn shows_a_picture(&self) -> bool {
+        matches!(self.look, Look::Picture(_))
+    }
+
+    #[must_use]
+    pub(super) fn lights(&self) -> bool {
         self.look != Look::Dark
     }
 
@@ -156,7 +162,7 @@ impl MonitorRule {
         };
         match &self.look {
             Look::Dark => output.disabled,
-            Look::Picture(picture) => picture.shown_by(output, all),
+            Look::Picture(picture) | Look::UnderTheLid(picture) => picture.shown_by(output, all),
         }
     }
 
@@ -246,6 +252,14 @@ fn mirroring(screen: &Screen, of: &str) -> MonitorRule {
     }
 }
 
+fn under_the_lid(screen: &Screen) -> MonitorRule {
+    MonitorRule {
+        output: screen.connector.clone(),
+        fields: lit_rule(screen),
+        look: Look::UnderTheLid(picture_of(screen, None)),
+    }
+}
+
 fn dark(screen: &Screen) -> MonitorRule {
     MonitorRule {
         output: screen.connector.clone(),
@@ -259,14 +273,19 @@ enum Shown {
     Lit,
     Mirroring,
     Dark,
-    LeftToTheLid,
+    UnderTheLid,
 }
 
-fn shown(screen: &Screen, main: Option<&Screen>, purpose: Purpose) -> Shown {
+fn shown(screen: &Screen, layout: &Layout, purpose: Purpose) -> Shown {
     let lid_shut = purpose == Purpose::Now(Lid::Shut);
     if lid_shut && screen.internal() {
-        return Shown::LeftToTheLid;
+        return if layout.lights_a_screen_besides_the_panel() {
+            Shown::Dark
+        } else {
+            Shown::UnderTheLid
+        };
     }
+    let main = layout.main().map(|(_, main)| main);
     match screen.use_as {
         Use::Main | Use::Extend => Shown::Lit,
         Use::Mirror if lid_shut && main.is_some_and(Screen::internal) => Shown::Lit,
@@ -278,19 +297,21 @@ fn shown(screen: &Screen, main: Option<&Screen>, purpose: Purpose) -> Shown {
 
 #[must_use]
 pub(super) fn rules_for(layout: &Layout, purpose: Purpose) -> Rules {
-    let main = layout.main().map(|(_, main)| main);
-    let main_connector = main.map(|main| main.connector.as_str()).unwrap_or_default();
+    let main_connector = layout
+        .main()
+        .map(|(_, main)| main.connector.as_str())
+        .unwrap_or_default();
     let ordered = layout.ordered();
     let mut lit_rules = Vec::new();
     let mut mirror_rules = Vec::new();
     let mut dark_rules = Vec::new();
     for (_, screen) in &ordered {
-        match shown(screen, main, purpose) {
+        match shown(screen, layout, purpose) {
             Shown::Lit if screen.use_as == Use::Main => lit_rules.insert(0, lit(screen)),
             Shown::Lit => lit_rules.push(lit(screen)),
+            Shown::UnderTheLid => lit_rules.push(under_the_lid(screen)),
             Shown::Mirroring => mirror_rules.push(mirroring(screen, main_connector)),
             Shown::Dark => dark_rules.push(dark(screen)),
-            Shown::LeftToTheLid => {}
         }
     }
     let workspaces = workspace_owners(layout, purpose);
@@ -303,12 +324,17 @@ pub(super) fn rules_for(layout: &Layout, purpose: Purpose) -> Rules {
 }
 
 fn workspace_owners(layout: &Layout, purpose: Purpose) -> WorkspaceOwners {
-    let main = layout.main().map(|(_, main)| main);
     let showing: Vec<&Screen> = layout
         .ordered()
         .into_iter()
         .map(|(_, screen)| screen)
-        .filter(|screen| screen.use_as.arranged() && shown(screen, main, purpose) == Shown::Lit)
+        .filter(|screen| {
+            screen.use_as.arranged()
+                && matches!(
+                    shown(screen, layout, purpose),
+                    Shown::Lit | Shown::UnderTheLid
+                )
+        })
         .collect();
     let mut owners: Vec<(u8, String)> = showing
         .iter()
@@ -358,6 +384,25 @@ impl Rules {
     #[must_use]
     pub(super) fn shows_a_picture(&self) -> bool {
         self.monitors.iter().any(MonitorRule::shows_a_picture)
+    }
+
+    #[must_use]
+    pub(super) fn lights_a_screen(&self) -> bool {
+        self.monitors.iter().any(MonitorRule::lights)
+    }
+
+    #[must_use]
+    pub(super) fn lit_from_dark(&self, in_effect: &[Output]) -> Vec<String> {
+        self.monitors
+            .iter()
+            .filter(|rule| rule.lights())
+            .filter(|rule| {
+                in_effect
+                    .iter()
+                    .any(|output| output.name == rule.output && output.disabled)
+            })
+            .map(|rule| rule.output.clone())
+            .collect()
     }
 
     #[must_use]

@@ -363,7 +363,7 @@ fn a_known_set_comes_back_as_it_was_and_a_new_screen_follows_the_choice() {
 }
 
 #[test]
-fn a_shut_lid_keeps_the_panel_out_of_what_core_applies() {
+fn a_shut_lid_turns_the_panel_off_once_another_screen_stands_alone() {
     let screens = Screens::new("lid", "laptop.json");
     screens.set_lid("closed");
     let core = screens.core("arrangement", &[], &[]);
@@ -379,7 +379,27 @@ fn a_shut_lid_keeps_the_panel_out_of_what_core_applies() {
             .last()
             .is_some_and(|code| code.contains("DP-1"))
     });
-    assert!(screens.evals().iter().all(|code| !code.contains("eDP-1")));
+    let code = screens.evals().last().unwrap().clone();
+    let external = code.find("\"DP-1\"").unwrap();
+    let panel = code.find("\"eDP-1\"").unwrap();
+    assert!(external < panel);
+    assert!(code[panel..].contains("disabled = true"));
+}
+
+#[test]
+fn an_opened_lid_lights_the_panel_beside_a_screen_that_stayed_lit() {
+    let screens = Screens::new("lid-opened", "laptop.json");
+    screens.set_lid("closed");
+    let core = screens.core("arrangement", &[], &[]);
+    wait_for_things(&core, 1);
+    let mut desk = fixture("desk.json");
+    desk[1]["x"] = json!(4000);
+    screens.connect_these(desk);
+    wait_for_things(&core, 2);
+    eventually(SOON, || !screens.lit("eDP-1"));
+    screens.lid_moved(&core, "open");
+    eventually(SOON, || screens.lit("eDP-1"));
+    assert!(screens.lit("DP-1"));
 }
 
 #[test]

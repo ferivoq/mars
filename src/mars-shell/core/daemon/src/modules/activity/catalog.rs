@@ -208,7 +208,7 @@ core_modules = ["focus"]
 id = "laptop"
 name = "Laptop support"
 switch = false
-start = ["mars-clamshell watch", "mars-caret"]
+start = ["mars-caret"]
 "#;
 
     fn catalog() -> Vec<Feature> {
@@ -262,7 +262,6 @@ start = ["mars-clamshell watch", "mars-caret"]
         assert!(!clipboard.starts_program("store"));
         let laptop = &catalog()[3];
         assert!(laptop.starts_program("mars-caret"));
-        assert!(!laptop.starts_program("watch"));
     }
 
     #[test]

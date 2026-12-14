@@ -9,7 +9,6 @@ use tokio::sync::mpsc::UnboundedSender;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
-use super::awake;
 use super::awake::Awake;
 use super::files;
 use super::paths::Paths;
@@ -28,6 +27,7 @@ use crate::util::desktop;
 use crate::util::inotify::Event;
 use crate::util::inotify::Inotify;
 use crate::util::inotify::dir_changes;
+use crate::util::kept_awake;
 
 const RESCAN_SETTLE: Duration = Duration::from_millis(40);
 const STEP_SETTLE: Duration = Duration::from_millis(400);
@@ -203,7 +203,7 @@ impl Watcher {
             if Some(event.wd) == self.awake_watch
                 && matches!(
                     name,
-                    Some(awake::SLEEP_DUE_FILE_NAME | awake::LID_AWAKE_FILE_NAME)
+                    Some(kept_awake::SLEEP_DUE | kept_awake::LID_AWAKE)
                 )
             {
                 awake_changed = true;

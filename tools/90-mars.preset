@@ -8,7 +8,6 @@ enable mars-store-check.timer
 enable xdg-user-dirs.service
 enable gnome-keyring-daemon.socket
 enable hypridle.service
-enable mars-clamshell.service
 enable mars-caret.service
 enable mars-kbd-backlight-hotkey.service
 enable mars-fn-keys.service

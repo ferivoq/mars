@@ -63,10 +63,10 @@ key("media.pause", "XF86AudioPause", "Pause", "media-play", "mars-osd player pla
 key("media.play", "XF86AudioPlay", "Play", "media-play", "mars-osd player play-pause", { locked = true })
 key("media.previous", "XF86AudioPrev", "Previous track", "media-previous", "mars-osd player previous", { locked = true })
 
--- Lid: suspend, or clamshell mode when an external monitor is connected.
--- mars-clamshell reads the real lid state, so both edges run the same thing.
-hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("mars-clamshell lid"), { locked = true })
-hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd("mars-clamshell lid"), { locked = true })
+-- Lid: suspend, or keep working on another screen. mars-core reads the real lid state, so
+-- both edges send the same thing (arrangement/CONTEXT.md, "The lid").
+hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("mars-shell lid"), { locked = true })
+hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd("mars-shell lid"), { locked = true })
 
 -- Power key -> suspend (hypridle locks before sleep). logind would power off by
 -- default; autostart.lua holds a handle-power-key inhibitor so it ignores the key.

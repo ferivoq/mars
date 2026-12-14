@@ -196,14 +196,31 @@ fn a_mirror_follows_the_main_screen_and_comes_after_it() {
 }
 
 #[test]
-fn under_a_shut_lid_the_panel_is_left_alone_and_its_mirror_stands_alone() {
+fn under_a_shut_lid_the_panel_goes_dark_after_its_mirror_stands_alone() {
     let layout = changed(&desk_layout(), dell(), What::Use(Use::Mirror));
     let code = rules_for(&layout, Purpose::Now(Lid::Shut))
         .eval_code(&[], &[])
         .unwrap();
-    assert!(!code.contains("eDP-1"), "{code}");
-    assert!(code.contains(r#"output = "DP-1""#), "{code}");
+    let lines: Vec<&str> = code.lines().collect();
+    assert!(lines[0].contains(r#"output = "DP-1""#), "{code}");
     assert!(!code.contains("mirror ="), "{code}");
+    assert_eq!(
+        lines[1], r#"hl.monitor({ output = "eDP-1", disabled = true })"#,
+        "{code}"
+    );
+}
+
+#[test]
+fn under_a_shut_lid_with_no_other_screen_the_panel_stays_lit_unseen() {
+    let layout = changed(&desk_layout(), dell(), What::Use(Use::Off));
+    let rules = rules_for(&layout, Purpose::Now(Lid::Shut));
+    let code = rules.eval_code(&[], &[]).unwrap();
+    assert!(
+        code.contains(r#"hl.monitor({ output = "eDP-1", mode"#),
+        "{code}"
+    );
+    assert!(rules.lights_a_screen());
+    assert!(!rules.shows_a_picture());
 }
 
 #[test]

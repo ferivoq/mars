@@ -90,16 +90,17 @@ dir), scripts read them:
 
 - `claude-busy`: one line while a session on this machine works (a Remote-SSH one doesn't keep
   this laptop up), the text `claude.summary.busy_text` has for that count; gone when none does.
-  The lock screen shows it under the clock; mars-idle-sleep and mars-clamshell test for it. Written
-  at start too, so a stale file is corrected at once.
-- `sleep-due`: left by mars-idle-sleep (hypridle's last step) or mars-clamshell instead of
-  sleeping while Claude works. Watched: once due and nothing works here, sleep 60 s later unless
+  The lock screen shows it under the clock; mars-idle-sleep and the arrangement module's lid
+  test for it. Written at start too, so a stale file is corrected at once. The names are
+  `util::kept_awake`'s, which arrangement reads too.
+- `sleep-due`: left by mars-idle-sleep (hypridle's last step) or by a shut lid (arrangement)
+  instead of sleeping while Claude works. Watched: once due and nothing works here, sleep 60 s later unless
   you came back (hypridle's on-resume removes the file). While due and working, every 30 s: a
   battery at or under Settings > Lock & Sleep's "Warn at" (`idle::starting_battery_levels`, off the runtime: the topic, or settings.toml before it is up; 20% by default) discharging, 3 h held (the file's mtime), or with the lid shut the CPU
   package at 90 °C three checks running, sleeps anyway. Sleeping removes the file and starts
   `mars-sleep`; an observing core only logs it.
 - `lid-awake`: the lid toggle (`claude.lid_awake {on}`, shown as `claude.summary.lid_awake`).
-  mars-clamshell reads it and removes it when the lid opens.
+  The arrangement module's lid reads it and removes it when the lid opens.
 
 mars-idle-sleep trusts `claude-busy` only while `mars-core.pid` names a live process.
 

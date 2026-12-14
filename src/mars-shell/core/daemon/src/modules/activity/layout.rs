@@ -529,7 +529,7 @@ mod tests {
                 ..feature("vpn", Some("app-mars\\x2dvpn.slice"), &[])
             },
             Feature {
-                start: vec!["mars-clamshell watch".into(), "mars-caret".into()],
+                start: vec!["mars-caret".into()],
                 ..feature("laptop", Some("app-mars\\x2dlaptop.slice"), &[])
             },
             Feature {

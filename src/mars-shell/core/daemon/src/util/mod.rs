@@ -32,6 +32,7 @@ pub mod idle_inhibitor;
 pub mod inotify;
 pub mod installed_package;
 pub mod jobs;
+pub mod kept_awake;
 pub mod kept_lines;
 pub mod libarchive;
 pub mod libinput;

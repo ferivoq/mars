@@ -64,7 +64,7 @@ impl SmoothAtLogin {
                 self.in_effect.remove(&id);
                 continue;
             };
-            if !rule.shows_a_picture() || rule.differs_beyond_vrr(earlier) {
+            if !rule.lights() || rule.differs_beyond_vrr(earlier) {
                 self.in_effect.remove(&id);
                 continue;
             }

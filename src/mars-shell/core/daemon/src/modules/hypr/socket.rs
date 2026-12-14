@@ -14,6 +14,7 @@ const QUERY_TIMEOUT: Duration = Duration::from_millis(500);
 const SET_CURSOR_TIMEOUT: Duration = Duration::from_secs(3);
 const RUN_AGAIN_TIMEOUT: Duration = Duration::from_secs(1);
 const RAN: &str = "ok";
+const RELOAD: &str = "reload";
 const RUN_AGAIN_FUNCTION: &str = "mars_run_again";
 const QUERY_SOCKET: &str = ".socket.sock";
 const EVENT_SOCKET: &str = ".socket2.sock";
@@ -102,6 +103,11 @@ pub async fn set_cursor(theme: &str, size: u32) -> io::Result<String> {
 
 pub async fn eval_within(code: &str, limit: Duration) -> io::Result<String> {
     let answer = request_within(&format!("{} {code}", LuaVerb::Eval.as_str()), limit).await?;
+    Ok(String::from_utf8_lossy(&answer).trim().to_string())
+}
+
+pub async fn reload() -> io::Result<String> {
+    let answer = request(RELOAD).await?;
     Ok(String::from_utf8_lossy(&answer).trim().to_string())
 }
 

@@ -56,9 +56,10 @@ and sleeps, and what a shut lid does with no other screen.
 - The listeners keep the commands the hand-written file had: the keyboard dims 3 s after the
   screen; lock and screen off skip while a player plays; sleep is `mars-idle-sleep`, which waits
   for the music and for a Claude session at work.
-- The lid is `mars-clamshell`'s (arrangement/CONTEXT.md, "The lid boundary"; autostart.lua holds
-  logind's handle-lid-switch inhibitor). Core only keeps `lid`; the script reads settings.toml at
-  each lid event. With another screen connected, Settings > Arrangement's own lid choice decides.
+- The lid is the arrangement module's (arrangement/CONTEXT.md, "The lid"; autostart.lua holds
+  logind's handle-lid-switch inhibitor). This module only keeps `lid`; arrangement asks
+  `shut_alone` at each lid event. With another screen connected, Settings > Arrangement's own
+  lid choice decides.
 - Battery levels live in `[battery]`, not `[idle]`, and publish only where `charge::has_battery`
   (read once at start), with `choices` (`charge::WARN_AT_CHOICES`, `SAVER_BELOW_CHOICES`), the
   lists Settings offers. `starting_battery_levels` reads the topic, else settings.toml by the

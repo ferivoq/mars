@@ -22,7 +22,7 @@ hl.on("hyprland.start", function()
 
     -- Held for as long as this Hyprland runs: logind leaves the keys to its own bindings
     hl.exec_cmd('systemd-inhibit --what=handle-power-key --who=Hyprland --why="Power key bound in bindings/media.lua" sleep infinity')
-    hl.exec_cmd('systemd-inhibit --what=handle-lid-switch --who=Hyprland --why="Lid handled by mars-clamshell" sleep infinity')
+    hl.exec_cmd('systemd-inhibit --what=handle-lid-switch --who=Hyprland --why="Lid bound in bindings/media.lua" sleep infinity')
 
     -- With the clipboard history off, mars-clipboard.service doesn't run (and so can't clear
     -- what an earlier session stored): clear it here, once per login

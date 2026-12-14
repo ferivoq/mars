@@ -118,8 +118,8 @@ with `set`) and what the cameras are doing, from the service's control socket.
 ## arrangement (arrangement/, its own CONTEXT.md, INTERFACE 3.1h)
 
 Where the screens sit and how each is used (Settings > Arrangement): arrangement.toml, the
-monitors.lua it keeps written for login and mars-clamshell, applying through Hyprland's
-`eval`, trials, hotplug. `notify` follows its `mirroring`.
+monitors.lua it keeps written for login, applying through Hyprland's `eval`, trials, hotplug,
+and the lid (the front door's `lid`). `notify` follows its `mirroring`.
 
 ## link (link/, its own CONTEXT.md, INTERFACE 3.1j)
 

@@ -35,6 +35,13 @@ impl Layout {
             .find(|(_, screen)| screen.use_as == Use::Main)
     }
 
+    #[must_use]
+    pub(super) fn lights_a_screen_besides_the_panel(&self) -> bool {
+        self.screens
+            .values()
+            .any(|screen| !screen.internal() && screen.use_as != Use::Off)
+    }
+
     pub(super) fn screen_mut(&mut self, id: &ScreenId) -> Result<&mut Screen, LayoutError> {
         self.screens.get_mut(id).ok_or(LayoutError::UnknownThing)
     }

@@ -82,6 +82,15 @@ impl Connected {
     }
 
     #[must_use]
+    pub(super) fn unplugged_since(&self, earlier: &Connected) -> bool {
+        earlier
+            .screens
+            .iter()
+            .filter(|(_, output)| !output.internal())
+            .any(|(_, gone)| !self.screens.iter().any(|(_, now)| now.name == gone.name))
+    }
+
+    #[must_use]
     pub(super) fn set_key(&self) -> SetKey {
         let mut ids: Vec<&str> = self.screens.iter().map(|(id, _)| id.0.as_str()).collect();
         ids.sort_unstable();

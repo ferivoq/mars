@@ -6,11 +6,9 @@
 pub mod common;
 
 use std::fs;
-use std::path::PathBuf;
 use std::thread;
 use std::time::Duration;
 
-use common::Core;
 use common::eventually;
 use common::screens::DELL;
 use common::screens::PANEL;
@@ -28,10 +26,6 @@ use serde_json::json;
 
 const QUIET_FOR: Duration = Duration::from_millis(1500);
 const GOING_BACK_AGAIN: Duration = Duration::from_secs(4);
-
-fn trying_marker(core: &Core) -> PathBuf {
-    core.dir.join("mars-shell/arrangement-trying")
-}
 
 #[test]
 fn under_a_shut_lid_the_last_lit_screen_cannot_go_dark() {
@@ -99,11 +93,9 @@ fn a_refused_risky_change_still_goes_back_and_shows_what_hyprland_has() {
     let state = arrangement(&core);
     assert_eq!(state["trying"]["left"], 10);
     assert_eq!(thing(&state, DELL)["rate"], 60.0, "Hyprland kept 60 Hz");
-    assert!(trying_marker(&core).exists());
     screens.refuse_lines_with(None);
     ask(&mut ui, "arrangement.revert", json!({})).unwrap();
     assert!(arrangement(&core).get("trying").is_none());
-    assert!(!trying_marker(&core).exists());
 }
 
 #[test]
@@ -155,35 +147,15 @@ fn a_restart_sends_nothing_hyprland_already_has_and_mends_what_differs() {
     )
     .unwrap();
     drop(ui);
-    assert!(trying_marker(&core).exists());
     core.restart();
     wait_for_things(&core, 2);
     eventually(SOON, || screens.monitors()[1]["disabled"] == false);
-    assert!(!trying_marker(&core).exists(), "no trial outlives core");
     let last = screens.evals().last().unwrap().clone();
     assert!(last.contains(r#"output = "DP-1""#), "{last}");
     assert!(
         last.contains(r#"position = "0x315""#),
         "the panel moved back too: {last}"
     );
-}
-
-#[test]
-fn the_trying_marker_lives_as_long_as_the_trial() {
-    let screens = Screens::new("marker", "desk.json");
-    let core = screens.core("arrangement", &[], &[]);
-    wait_for_things(&core, 2);
-    let mut ui = core.client(Role::Ui);
-    assert!(!trying_marker(&core).exists());
-    ask(
-        &mut ui,
-        "arrangement.use",
-        json!({"id": DELL, "use": "mirror"}),
-    )
-    .unwrap();
-    assert!(trying_marker(&core).exists());
-    ask(&mut ui, "arrangement.keep", json!({})).unwrap();
-    assert!(!trying_marker(&core).exists());
 }
 
 #[test]

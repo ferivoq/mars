@@ -637,10 +637,10 @@ vscode_picture=~/.config/Code/User/ethereum.png
 if [ -L "$vscode_picture" ] && [ "$(readlink "$vscode_picture")" = "$MARS_PREFIX/share/mars/vscode/ethereum.png" ]; then
   rm "$vscode_picture"
 fi
-# An enable link is absolute, into this checkout when the unit file was stow's: dangling once
-# that file went. A unit now rendered from a template (dev-install wrote it into
-# ~/.config/systemd/user) is enabled again below on that file; a unit deleted upstream is
-# stopped. Either way the link goes.
+# An enable link is absolute, into this checkout when the unit file was stow's, into
+# ~/.config/systemd/user when dev-install rendered it from a template: dangling once that file
+# went. A unit now rendered from a template is enabled again below on that file; a unit deleted
+# upstream is stopped. Either way the link goes.
 reenable=()
 while IFS= read -r -d '' l; do
   unit=${l##*/}
@@ -654,7 +654,7 @@ while IFS= read -r -d '' l; do
     systemctl --user stop "$unit" 2>/dev/null
   fi
   rm "$l"
-done < <(find ~/.config/systemd/user -xtype l -lname "$PWD/*" -print0)
+done < <(find ~/.config/systemd/user -xtype l \( -lname "$PWD/*" -o -lname "$HOME/.config/systemd/user/*" \) -print0)
 # mars-portal (gone: mars-core's portal module serves its name now) was started by D-Bus, not
 # enabled, so the loop above doesn't see it: stop one still holding the name
 systemctl --user -q is-active mars-portal.service && systemctl --user stop mars-portal.service
@@ -702,12 +702,11 @@ unit_takes_over() { # unit_takes_over UNIT PROCESS-NAME [ARGUMENT]: stop a copy 
   done
 }
 unit_takes_over hypridle.service hypridle
-unit_takes_over mars-clamshell.service python3 'mars-clamshell watch'
 unit_takes_over mars-caret.service mars-caret
 feature_off nightlight || unit_takes_over mars-nightlight.service mars-nightlight '--daemon'
 feature_off clipboard || unit_takes_over mars-clipboard.service wl-paste 'cliphist store'
 # hypridle's unit is the package's (/usr/lib/systemd/user); the rest are in this repo
-systemctl --user enable --now hypridle.service mars-clamshell.service mars-caret.service
+systemctl --user enable --now hypridle.service mars-caret.service
 feature_off nightlight || systemctl --user enable --now mars-nightlight.service
 feature_off clipboard || systemctl --user enable --now mars-clipboard.service
 # Ghostty's service starts with the first terminal opened (core opens it over D-Bus, and its
@@ -765,7 +764,6 @@ moved_to_slice microphone mars-microphone.service mars-microphone.service
 moved_to_slice sounds mars-sound-chain@.service 'mars-sound-chain@*.service'
 moved_to_slice laptop mars-fn-keys.service mars-fn-keys.service
 moved_to_slice laptop mars-kbd-backlight-hotkey.service mars-kbd-backlight-hotkey.service
-moved_to_slice laptop mars-clamshell.service mars-clamshell.service
 moved_to_slice laptop mars-caret.service mars-caret.service
 moved_to_slice nightlight mars-nightlight.service mars-nightlight.service
 moved_to_slice clipboard mars-clipboard.service mars-clipboard.service
@@ -915,8 +913,6 @@ changed mars-nightlight "$MARS_PREFIX/bin/mars-nightlight" && ! feature_off nigh
 systemctl --user reset-failed mars-caret.service mars-nightlight.service 2>/dev/null
 systemctl --user start mars-caret.service
 feature_off nightlight || systemctl --user start mars-nightlight.service
-changed mars-clamshell mars/.local/share/mars/bin/mars-clamshell &&
-  try_restart mars-clamshell.service
 
 # Right after an update the session still runs the old Hyprland (the notification above
 # says to log out): don't hand it a config written for the new one.

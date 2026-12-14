@@ -8,6 +8,7 @@ use serde_json::json;
 use tokio::io::BufReader;
 use tokio::net::UnixStream;
 use tokio::task;
+use tokio::time;
 use tokio::time::Instant;
 
 use super::arrival;
@@ -15,7 +16,7 @@ use super::device_places::DeviceKey;
 use super::files;
 use super::identity::{self, Connected, ScreenId};
 use super::layout::Layout;
-use super::layout_file::{self, Remembered};
+use super::layout_file::{self, Choices, Lid as ShutWithOthers, Remembered};
 use super::machine;
 use super::monitors_lua;
 use super::observed::observed;
@@ -34,9 +35,10 @@ use crate::util::system_root;
 const SETTLE: Duration = Duration::from_secs(1);
 const RECONNECT_AFTER: Duration = Duration::from_secs(2);
 const EVAL_TIMEOUT: Duration = Duration::from_secs(8);
+const LIT_CHECKS: u32 = 10;
+const LIT_CHECK_EVERY: Duration = Duration::from_millis(100);
 const EVENT_BUFFER_BYTES: usize = 16 * 1024;
 const SMOOTH_FILE: &str = "arrangement-smooth";
-const TRYING_MARKER: &str = "arrangement-trying";
 const BROKEN_SUFFIX: &str = "broken";
 const EXTEND_ANSWER: &str = "extend:";
 pub(super) const MIRROR_ANSWER: &str = "mirror:";
@@ -49,6 +51,18 @@ const MONITOR_EVENTS: [&str; 5] = [
 ];
 
 pub(super) type Events = BufReader<UnixStream>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Arranged {
+    AsBefore,
+    Anew,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Lighting {
+    Seen,
+    UnderTheLidWillDo,
+}
 
 pub(super) enum NotApplied {
     WouldGoDark,
@@ -70,14 +84,13 @@ pub(super) struct Arranging {
     pub ctx: Ctx,
     root: PathBuf,
     smooth_file: PathBuf,
-    trying_marker: PathBuf,
     monitors_lua_unreadable: bool,
     pub remembered: Option<Remembered>,
     pub connected: Connected,
     pub saved: Layout,
     pub trial: Option<Trial>,
     pub smooth: SmoothAtLogin,
-    lid: Lid,
+    pub lid: Lid,
     workspaces_in_effect: Option<WorkspaceOwners>,
     pub settle_at: Option<Instant>,
     pub reconnect_at: Option<Instant>,
@@ -136,23 +149,12 @@ fn login() -> String {
     env::var("HYPRLAND_INSTANCE_SIGNATURE").unwrap_or_default()
 }
 
-fn removed_if_present(path: &Path) -> io::Result<()> {
-    match fs::remove_file(path) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-        Ok(()) | Err(_) => Ok(()),
-    }
-}
-
 impl Arranging {
     pub(super) async fn start(ctx: Ctx, place_rows: PlaceRows) -> anyhow::Result<Arranging> {
         let acting = ctx.acting().is_ok();
         let smooth_file = ctx.opts.dir.join(SMOOTH_FILE);
-        let trying_marker = ctx.opts.shell_runtime_dir().join(TRYING_MARKER);
-        let (smooth_at, marker) = (smooth_file.clone(), trying_marker.clone());
+        let smooth_at = smooth_file.clone();
         let (remembered, smooth) = task::spawn_blocking(move || {
-            if acting && let Err(error) = removed_if_present(&marker) {
-                log::warn!("arrangement: {}: {error}", marker.display());
-            }
             let smooth_text = fs::read_to_string(smooth_at).unwrap_or_default();
             (
                 read_remembered(acting),
@@ -164,7 +166,6 @@ impl Arranging {
             ctx,
             root: system_root(),
             smooth_file,
-            trying_marker,
             monitors_lua_unreadable: false,
             remembered,
             connected: Connected::default(),
@@ -197,18 +198,29 @@ impl Arranging {
         self.ctx.acting().is_ok()
     }
 
-    pub(super) fn publish(&self) {
-        let placed = self.placed_devices();
-        let choices = self
-            .remembered
+    #[must_use]
+    pub(super) fn choices(&self) -> Choices {
+        self.remembered
             .as_ref()
             .map(|remembered| remembered.choices)
-            .unwrap_or_default();
+            .unwrap_or_default()
+    }
+
+    #[must_use]
+    pub(super) fn lid_in_effect(&self) -> Lid {
+        match (self.lid, self.choices().lid) {
+            (Lid::Shut, ShutWithOthers::Keep) => Lid::Shut,
+            (Lid::Shut, ShutWithOthers::Sleep) | (Lid::Open, _) => Lid::Open,
+        }
+    }
+
+    pub(super) fn publish(&self) {
+        let placed = self.placed_devices();
         let shown = Shown {
             layout: self.in_effect(),
             connected: &self.connected,
-            choices,
-            mirroring: rules_for(self.in_effect(), Purpose::Now(self.lid)).mirroring(),
+            choices: self.choices(),
+            mirroring: rules_for(self.in_effect(), Purpose::Now(self.lid_in_effect())).mirroring(),
             seconds_left: self.trial.as_ref().map(|trial| trial.seconds_left),
             smooth: &self.smooth,
             devices: self.devices_json(&placed),
@@ -244,7 +256,7 @@ impl Arranging {
         }
     }
 
-    async fn read_screens(&mut self) -> Option<Connected> {
+    pub(super) async fn read_screens(&mut self) -> Option<Connected> {
         let answer = match socket::query("monitors all").await {
             Ok(answer) => answer,
             Err(error) => {
@@ -277,13 +289,23 @@ impl Arranging {
         let Some(connected) = self.read_screens().await else {
             return;
         };
+        let unplugged = connected.unplugged_since(&self.connected);
+        self.arrived_with(connected).await;
+        self.publish();
+        if unplugged && self.lid == Lid::Shut {
+            self.lid_shut().await;
+        }
+    }
+
+    pub(super) async fn arrived_with(&mut self, connected: Connected) -> Arranged {
         let arrived = self.remembered.is_none() || connected.ports() != self.connected.ports();
         self.connected = connected;
-        if arrived {
-            self.arrived().await;
-            self.devices_seen().await;
+        if !arrived {
+            return Arranged::AsBefore;
         }
-        self.publish();
+        self.arrived().await;
+        self.devices_seen().await;
+        Arranged::Anew
     }
 
     async fn arrived(&mut self) {
@@ -303,13 +325,16 @@ impl Arranging {
             before
         };
         self.remembered = Some(remembered);
-        self.trial_ended();
+        self.trial = None;
         self.saved = arrival.layout;
         if !self.acting() {
             return;
         }
         let after = self.saved.clone();
-        match self.applied(&before, &after).await {
+        match self
+            .applied(&before, &after, Lighting::UnderTheLidWillDo)
+            .await
+        {
             Ok(()) => {}
             Err(NotApplied::WouldGoDark) => {
                 log::info!("arrangement: these screens would leave nothing lit; left as they are");
@@ -370,16 +395,22 @@ impl Arranging {
         &mut self,
         before: &Layout,
         after: &Layout,
+        lighting: Lighting,
     ) -> Result<(), NotApplied> {
         let outputs = self.shown_now().await;
-        let purpose = Purpose::Now(self.lid);
+        let purpose = Purpose::Now(self.lid_in_effect());
         let rules = rules_for(after, purpose);
-        if !rules.shows_a_picture() {
+        let enough = match lighting {
+            Lighting::Seen => rules.shows_a_picture(),
+            Lighting::UnderTheLidWillDo => rules.lights_a_screen(),
+        };
+        if !enough {
             return Err(NotApplied::WouldGoDark);
         }
         let owners_in_effect = self
             .workspaces_in_effect
             .get_or_insert_with(|| rules_for(before, purpose).workspaces);
+        let lit_from_dark = rules.lit_from_dark(&outputs);
         if let Some(code) = rules.eval_code(&outputs, owners_in_effect) {
             let answer = socket::eval_within(&code, EVAL_TIMEOUT)
                 .await
@@ -388,6 +419,9 @@ impl Arranging {
                 return Err(NotApplied::Failed(answer));
             }
             self.workspaces_in_effect = Some(rules.workspaces);
+            if !lit_from_dark.is_empty() {
+                self.lit_or_reloaded(&lit_from_dark).await;
+            }
         }
         self.smooth.applied(before, after, purpose);
         let path = self.smooth_file.clone();
@@ -398,37 +432,36 @@ impl Arranging {
         Ok(())
     }
 
+    async fn lit_or_reloaded(&mut self, lighting: &[String]) {
+        for _ in 0..LIT_CHECKS {
+            time::sleep(LIT_CHECK_EVERY).await;
+            let shown = self.shown_now().await;
+            let all_lit = lighting.iter().all(|name| {
+                shown
+                    .iter()
+                    .any(|output| &output.name == name && !output.disabled)
+            });
+            if all_lit {
+                return;
+            }
+        }
+        match socket::reload().await {
+            Ok(answer) if answer == "ok" => {}
+            Ok(answer) => log::warn!("arrangement: reloading to light a screen: {answer}"),
+            Err(error) => log::warn!("arrangement: reloading to light a screen: {error}"),
+        }
+    }
+
     pub(super) async fn shown_after_a_failure(&mut self, wanted: &Layout, tried: bool) {
         self.workspaces_in_effect = None;
         if let Some(connected) = self.read_screens().await {
             self.connected = connected;
         }
-        let shown = observed(wanted, &self.connected, self.lid);
+        let shown = observed(wanted, &self.connected, self.lid_in_effect());
         if let Some(trial) = self.trial.as_mut() {
             trial.tried = shown;
         } else if tried || shown != self.saved {
-            self.trial_began(shown);
-        }
-    }
-
-    pub(super) fn trial_began(&mut self, tried: Layout) {
-        self.trial = Some(Trial::started(tried));
-        let marker = self.trying_marker.clone();
-        let made = marker
-            .parent()
-            .map_or(Ok(()), fs::create_dir_all)
-            .and_then(|()| fs::write(&marker, ""));
-        if let Err(error) = made {
-            log::warn!("arrangement: {}: {error}", marker.display());
-        }
-    }
-
-    pub(super) fn trial_ended(&mut self) {
-        if self.trial.take().is_none() {
-            return;
-        }
-        if let Err(error) = removed_if_present(&self.trying_marker) {
-            log::warn!("arrangement: {}: {error}", self.trying_marker.display());
+            self.trial = Some(Trial::started(shown));
         }
     }
 

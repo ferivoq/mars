@@ -352,6 +352,7 @@ bindings, setup.sh and mars-dictate send to.
 | `send dictate state\|level\|live\|learned\|done\|hide …` | core `dictate` | state kept; the pill shows if a ui connects while it is still live |
 | `send setup step\|pause\|done\|problems EPOCH [TEXT]` | core `setup` | state kept; the ending becomes a notification if no ui showed it |
 | `send sounds play EVENT` | core `sounds` | plays |
+| `lid` | core `arrangement` (`arrangement.front`; Hyprland's lid switch binds) | acts |
 | `open setup` | core clears `setup.dismissed`, then ui | as `open` |
 | `toggle\|open\|close settings` | core `settings` (starts, raises or closes the Settings process) | same |
 | `toggle\|open\|close welcome` | core `welcome` (`welcome.toggle\|open\|close`, which sends the ui `ui.open\|ui.close {panel: "welcome"}`) | as `open` |
@@ -886,15 +887,21 @@ Glyphs are sent as Nerd Font code points.
   - `place`: `x` and `y` within 100000 of the origin, else `bad_request`.
 - Files: `~/.config/mars/arrangement.toml` (one layout per set of connected screens, the
   choices, rules waiting for a connector), `~/.config/hypr/monitors.lua` rewritten after every
-  saved change in nwg-displays' shape plus workspace rules, `<core dir>/arrangement-smooth`,
-  and `$XDG_RUNTIME_DIR/mars-shell/arrangement-trying` (empty, present while a trial waits;
-  for mars-clamshell). First run imports monitors.lua. A file that can't be read is never
+  saved change in nwg-displays' shape plus workspace rules, and `<core dir>/arrangement-smooth`.
+  First run imports monitors.lua. A file that can't be read is never
   overwritten (arrangement.toml is kept as `.broken`).
 - Applies through Hyprland's `eval` at start, after each command and when the connected
   screens or their ports change (monitor events, 1 s settle), sending only rules Hyprland
   doesn't already show. A known set gets its remembered layout; a new
-  screen follows `new_screen` (`ask` extends and posts a note with Extend and Mirror). Under a
-  shut lid the built-in panel is left to mars-clamshell.
+  screen follows `new_screen` (`ask` extends and posts a note with Extend and Mirror).
+- The lid: the front door's `lid` (Hyprland's lid switch binds) reads the lid and applies the
+  layout for it. Under a shut lid with `choices.lid` `keep`, the built-in panel goes dark while
+  another screen is lit, and a screen mirroring it stands alone; then, unless another screen
+  carries on, a shut lid (or a screen unplugged under it) locks and darkens the screens and
+  leaves `sleep-due` when the Claude panel keeps the laptop awake, else sleeps (`choices.lid`
+  `sleep`, or `idle`'s `lid` `sleep`), locks and darkens (`lock`) or darkens (`nothing`). An
+  opened lid ends the keep-awake toggle and lights the screens. Only a live core locks or
+  sleeps.
 - Followers: `notify` holds new notes, as for game mode's `holds_notifications` (3.1e), while
   `mirroring` and `choices.quiet_while_mirroring` are both true.
 - Devices: `devices: [Device]` beside `things`, every device mars-link (3.1j's
@@ -3197,8 +3204,8 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   try-restarts `hypridle.service`; core does the same once at start when the file doesn't
   match the settings (setup.sh writes a new one with the default steps, from
   `mars-core --print-idle-steps`). `lid` is read by
-  `mars-clamshell` at each lid event (a shut lid with no other screen: sleep, lock and screen
-  off, or screen off only). `battery` off the lists, or on a machine without one, is
+  the arrangement module at each lid event (a shut lid with no other screen: sleep, lock and
+  screen off, or screen off only). `battery` off the lists, or on a machine without one, is
   `bad_request`. power, claude, bluetooth and link read `[battery]` from settings.toml until the
   topic is up, then follow it at once: `power.battery`'s `low` is at or under `warn_at`, its watch
   warns there and turns the saver on at or under `saver_below`; claude's keep-awake guard and
@@ -4271,7 +4278,7 @@ When unsure: core. Moving code from core to the ui later is cheaper than keeping
 | root helpers (`vpn-helper`, `vpn-killswitch`, `hotspot`, `galaxybook`, `sleep-hook`, `wifi-power-save`, udev rules) | keep as they are | They are the privilege boundary, already small, already reviewed, run as root with `python3 -I`. Porting them adds risk and no benefit to the shell. Core talks to them through systemctl via polkit rules, pkexec, files in `/run` and `/var/lib` |
 | `mars-inbox@SERVICE` (Rust) | keep separate; core bridges | They carry unofficial client libraries, network sessions, `MemoryMax=256M`, exit codes 3/4 and one process per account; a panic there must not touch notifications or the polkit agent. Folding them in loses that. "Same protocol" would mean rewriting a working interface now; it can come later (each daemon could connect to core as a provider). The bridge keeps the ui on one protocol |
 | `mars-dictate` (Python ML) | stays; core is its shell-side peer | By decision. Its datagrams to `mars-shell.sock` reach core unchanged; core answers its `hear` protocol for lyric auto-sync |
-| mars-caret, mars-clamshell | stay outside | Not part of core; mars-caret is C and core uses its socket and plugin; mars-clamshell could become part of `display` later, but it works and has no UI |
+| mars-caret | stays outside | Not part of core; it is C and core uses its socket and plugin. (The lid and hotplug watcher that sat beside it is the arrangement module's now.) |
 
 ---------------------------------------------------------------------------------------------------
 

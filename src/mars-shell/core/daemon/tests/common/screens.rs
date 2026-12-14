@@ -3,6 +3,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::io::Read;
 use std::io::Write;
+use std::os::unix::net::UnixDatagram;
 use std::os::unix::net::UnixListener;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
@@ -103,6 +104,7 @@ pub struct Screens {
     pub bus: Bus,
     monitors: Shared<Value>,
     refused: Shared<Option<String>>,
+    until_reload: Shared<Vec<String>>,
     requests: Shared<Vec<String>>,
     events: mpsc::Sender<String>,
     listening: Arc<AtomicBool>,
@@ -157,37 +159,69 @@ fn events_served(socket: &Path, someone_listens: &Arc<AtomicBool>) -> mpsc::Send
     events
 }
 
-fn applied(monitors: &mut Value, code: &str, refused: Option<&str>) -> String {
+fn fields_of(line: &str) -> Vec<(String, String)> {
     let field = Regex::new(r#"(\w+) = ("([^"]*)"|[^,}]+)"#).unwrap();
+    field
+        .captures_iter(line)
+        .map(|found| {
+            let value = found
+                .get(3)
+                .map_or(found[2].trim(), |quoted| quoted.as_str());
+            (found[1].to_string(), value.to_string())
+        })
+        .collect()
+}
+
+enum DarkScreens<'held> {
+    WaitForReload(&'held mut Vec<String>),
+    Light,
+}
+
+fn ruled(monitors: &mut Value, line: &str, dark_screens: &mut DarkScreens) {
+    let fields = fields_of(line);
+    let value_of = |key: &str| {
+        fields
+            .iter()
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value.clone())
+    };
+    let output = value_of("output").unwrap();
+    let Some(shown) = monitors
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|shown| shown["name"] == output.as_str())
+    else {
+        return;
+    };
+    let lights_a_dark_screen =
+        shown["disabled"] == true && value_of("disabled").as_deref() != Some("true");
+    if let (true, DarkScreens::WaitForReload(held)) = (lights_a_dark_screen, dark_screens) {
+        held.push(line.to_string());
+        return;
+    }
+    shown_as_ruled(shown, &value_of);
+}
+
+fn applied(
+    monitors: &mut Value,
+    code: &str,
+    refused: Option<&str>,
+    until_reload: &mut Vec<String>,
+) -> String {
+    let mut dark_screens = DarkScreens::WaitForReload(until_reload);
     for line in code.lines().filter(|line| line.starts_with("hl.monitor(")) {
         if refused.is_some_and(|words| line.contains(words)) {
             return "error: the fake refuses this rule".into();
         }
-        let fields: Vec<(String, String)> = field
-            .captures_iter(line)
-            .map(|found| {
-                let value = found
-                    .get(3)
-                    .map_or(found[2].trim(), |quoted| quoted.as_str());
-                (found[1].to_string(), value.to_string())
-            })
-            .collect();
-        let value_of = |key: &str| {
-            fields
-                .iter()
-                .find(|(name, _)| name == key)
-                .map(|(_, value)| value.clone())
-        };
-        let output = value_of("output").unwrap();
-        let Some(shown) = monitors
-            .as_array_mut()
-            .unwrap()
-            .iter_mut()
-            .find(|shown| shown["name"] == output.as_str())
-        else {
-            continue;
-        };
-        shown_as_ruled(shown, &value_of);
+        ruled(monitors, line, &mut dark_screens);
+    }
+    "ok".into()
+}
+
+fn reloaded(monitors: &mut Value, until_reload: &mut Vec<String>) -> String {
+    for line in until_reload.drain(..) {
+        ruled(monitors, &line, &mut DarkScreens::Light);
     }
     "ok".into()
 }
@@ -238,6 +272,7 @@ impl Screens {
         let screens = Screens {
             monitors: Arc::new(Mutex::new(fixture(connected))),
             refused: Arc::default(),
+            until_reload: Arc::default(),
             requests: Arc::default(),
             events: events_served(&hypr.join(".socket2.sock"), &listening),
             listening,
@@ -253,6 +288,7 @@ impl Screens {
         let asked = UnixListener::bind(socket).unwrap();
         let monitors = Arc::clone(&self.monitors);
         let refused = Arc::clone(&self.refused);
+        let until_reload = Arc::clone(&self.until_reload);
         let requests = Arc::clone(&self.requests);
         thread::spawn(move || {
             for mut stream in asked.incoming().flatten() {
@@ -260,10 +296,19 @@ impl Screens {
                 let answer = match request.as_str() {
                     "j/monitors all" => monitors.lock().unwrap().to_string(),
                     other if other.starts_with("j/") => "[]".to_string(),
+                    "reload" => reloaded(
+                        &mut monitors.lock().unwrap(),
+                        &mut until_reload.lock().unwrap(),
+                    ),
                     other => {
                         let code = other.strip_prefix("eval ").unwrap_or_default();
                         let refused = refused.lock().unwrap().clone();
-                        applied(&mut monitors.lock().unwrap(), code, refused.as_deref())
+                        applied(
+                            &mut monitors.lock().unwrap(),
+                            code,
+                            refused.as_deref(),
+                            &mut until_reload.lock().unwrap(),
+                        )
                     }
                 };
                 stream.write_all(answer.as_bytes()).ok();
@@ -308,6 +353,23 @@ impl Screens {
             format!("state:      {state}\n"),
         )
         .unwrap();
+    }
+
+    pub fn lid_moved(&self, core: &Core, state: &str) {
+        self.set_lid(state);
+        UnixDatagram::unbound()
+            .unwrap()
+            .send_to(b"lid", core.front())
+            .unwrap();
+    }
+
+    #[must_use]
+    pub fn lit(&self, connector: &str) -> bool {
+        self.monitors()
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|shown| shown["name"] == connector && shown["disabled"] == false)
     }
 
     pub fn refuse_lines_with(&self, words: Option<&str>) {

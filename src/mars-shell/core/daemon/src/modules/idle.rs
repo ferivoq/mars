@@ -275,6 +275,26 @@ fn chosen_battery_levels(hub: &Hub, core_dir: &Path) -> Levels {
     battery_levels(hub.get(TOPIC).as_ref()).unwrap_or_else(|| saved_battery_levels(core_dir))
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShutAlone {
+    Sleep,
+    Lock,
+    Nothing,
+}
+
+#[must_use]
+pub fn shut_alone(hub: &Hub, core_dir: &Path) -> ShutAlone {
+    let published = hub
+        .get(TOPIC)
+        .and_then(|idle| idle.get(IDLE_LID)?.as_str().map(String::from));
+    let saved = published.or_else(|| SettingsFiles::of(core_dir).in_effect_or_default().idle.lid);
+    match LIDS.in_effect(saved.as_deref()) {
+        "lock" => ShutAlone::Lock,
+        "nothing" => ShutAlone::Nothing,
+        _ => ShutAlone::Sleep,
+    }
+}
+
 pub async fn starting_battery_levels(ctx: &Ctx) -> Levels {
     let (hub, dir) = (ctx.hub.clone(), ctx.opts.dir.clone());
     tokio::task::spawn_blocking(move || chosen_battery_levels(&hub, &dir))

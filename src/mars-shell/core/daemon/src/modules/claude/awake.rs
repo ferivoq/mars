@@ -14,13 +14,11 @@ use crate::util::battery;
 use crate::util::battery::Batteries;
 use crate::util::charge::Levels;
 use crate::util::cpu_sensor::cpu_celsius;
+use crate::util::kept_awake;
 use crate::util::lid;
 use crate::util::remove_if_present;
 use crate::util::spawn_detached;
 
-pub(super) const SLEEP_DUE_FILE_NAME: &str = "sleep-due";
-pub(super) const LID_AWAKE_FILE_NAME: &str = "lid-awake";
-const BUSY_FILE_NAME: &str = "claude-busy";
 const SLEEP_PROGRAM: &str = "mars-sleep";
 const GRACE: Duration = Duration::from_mins(1);
 const CHECK_EVERY: Duration = Duration::from_secs(30);
@@ -57,15 +55,15 @@ impl Awake {
     }
 
     fn sleep_due(&self) -> PathBuf {
-        self.dir.join(SLEEP_DUE_FILE_NAME)
+        self.dir.join(kept_awake::SLEEP_DUE)
     }
 
     pub(super) fn lid_awake(&self) -> bool {
-        self.dir.join(LID_AWAKE_FILE_NAME).exists()
+        self.dir.join(kept_awake::LID_AWAKE).exists()
     }
 
     pub(super) fn set_lid_awake(&self, on: bool) -> io::Result<()> {
-        let armed = self.dir.join(LID_AWAKE_FILE_NAME);
+        let armed = self.dir.join(kept_awake::LID_AWAKE);
         if on {
             fs::create_dir_all(&self.dir)?;
             fs::write(armed, b"")
@@ -98,7 +96,7 @@ impl Awake {
         if self.busy_file == wanted {
             return;
         }
-        let path = self.dir.join(BUSY_FILE_NAME);
+        let path = self.dir.join(kept_awake::CLAUDE_BUSY);
         let result = match &wanted {
             BusyFile::Says(text) => replace_file(&path, &format!("{text}\n")),
             BusyFile::Absent | BusyFile::NotWrittenYet => remove_if_present(&path),
@@ -144,7 +142,7 @@ impl Awake {
             return;
         }
         if let Err(error) = remove_if_present(&self.sleep_due()) {
-            log::warn!("{SLEEP_DUE_FILE_NAME}: {error}");
+            log::warn!("{}: {error}", kept_awake::SLEEP_DUE);
         }
         if let Err(error) = spawn_detached(Command::new(SLEEP_PROGRAM)) {
             log::warn!("starting {SLEEP_PROGRAM}: {error}");

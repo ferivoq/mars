@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::anchoring::{self, Placed};
-use super::arranging::{Arranging, MIRROR_ANSWER, NotApplied};
+use super::arranging::{Arranging, Lighting, MIRROR_ANSWER, NotApplied};
 use super::chains;
 use super::change::{Change, ChangeError, What};
 use super::device_places::{DeviceKey, DevicePlace};
@@ -13,7 +13,7 @@ use super::identity::ScreenId;
 use super::layout::LayoutError;
 use super::pointers;
 use super::screen::Use;
-use super::trial::Tick;
+use super::trial::{Tick, Trial};
 use crate::hub::Hub;
 use crate::mailbox::{Cmd, CmdError};
 use crate::util::file_chooser::{self, Ask, AskingApp, Filter};
@@ -93,9 +93,26 @@ impl Arranging {
             "arrangement.pair_bluetooth" => self.bluetooth_paired(&cmd.args).await,
             "arrangement.answered" => self.answered(&cmd.args).await,
             "arrangement.profile.choose" => return self.choose_profile(cmd, chooser),
+            "arrangement.front" => {
+                self.front(&cmd.args).await;
+                Ok(())
+            }
             verb => Err(CmdError::unknown(format!("no command {verb}"))),
         };
         cmd.reply.send(answer.map(|()| json!({})));
+    }
+
+    async fn front(&mut self, args: &Value) {
+        let words: Vec<&str> = args["words"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        match words.as_slice() {
+            ["lid"] => self.lid_moved().await,
+            _ => log::info!("arrangement: unknown front door words {words:?}"),
+        }
     }
 
     async fn changed(&mut self, change: &Change, asked: Asked) -> Result<(), CmdError> {
@@ -110,7 +127,7 @@ impl Arranging {
         let after = change
             .applied(&before, &self.connected)
             .map_err(change_error)?;
-        if let Err(not_applied) = self.applied(&before, &after).await {
+        if let Err(not_applied) = self.applied(&before, &after, Lighting::Seen).await {
             if matches!(not_applied, NotApplied::Failed(_)) {
                 let wanted = if tried { &after } else { &before };
                 self.shown_after_a_failure(wanted, tried).await;
@@ -119,7 +136,7 @@ impl Arranging {
             return Err(not_applied.into());
         }
         if tried {
-            self.trial_began(after);
+            self.trial = Some(Trial::started(after));
         } else if let Some(trial) = self.trial.as_mut() {
             trial.tried = after;
         } else {
@@ -266,7 +283,7 @@ impl Arranging {
             return Ok(());
         };
         self.saved = trial.tried.clone();
-        self.trial_ended();
+        self.trial = None;
         let written = self.written().await;
         self.publish();
         written
@@ -278,9 +295,9 @@ impl Arranging {
         };
         let tried = trial.tried.clone();
         let saved = self.saved.clone();
-        let applied = self.applied(&tried, &saved).await;
+        let applied = self.applied(&tried, &saved, Lighting::Seen).await;
         match &applied {
-            Ok(()) => self.trial_ended(),
+            Ok(()) => self.trial = None,
             Err(NotApplied::WouldGoDark) => self.going_back_waits(),
             Err(NotApplied::Failed(_)) => {
                 self.shown_after_a_failure(&saved, true).await;
