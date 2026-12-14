@@ -4,6 +4,7 @@ import overviewUrl from "../assets/images/screens/overview.webp";
 import settingsUrl from "../assets/images/screens/settings.webp";
 import storeUrl from "../assets/images/screens/store.webp";
 import { introText, site } from "../lib/about";
+import { film } from "../lib/film";
 import { release } from "../lib/release";
 import { everything } from "../pages/landing/sections/index/everything";
 
@@ -59,6 +60,19 @@ export function structuredData() {
 				].map(at),
 				featureList: everything.flatMap((group) => group.items),
 				sameAs: [release.repoUrl],
+				publisher: project,
+			},
+			{
+				"@type": "VideoObject",
+				"@id": at("/#film"),
+				name: film.name,
+				description: film.description,
+				thumbnailUrl: at(film.poster),
+				uploadDate: film.uploaded,
+				duration: film.duration,
+				contentUrl: at(film.mp4),
+				width: film.width,
+				height: film.height,
 				publisher: project,
 			},
 		],
