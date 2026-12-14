@@ -8,6 +8,7 @@ use tokio::net::UnixStream;
 use tokio::net::unix::OwnedWriteHalf;
 
 use crate::hub::{self, ClientId, Hub, Outbox};
+use crate::role_check::RoleCheck;
 use crate::stall;
 use crate::util::lines::read_line;
 
@@ -19,14 +20,16 @@ enum After {
     Bye,
 }
 
-pub(super) async fn serve(hub: Hub, stream: UnixStream) {
-    if let Err(error) = serve_client(hub, stream).await {
+pub(super) async fn serve(hub: Hub, stream: UnixStream, role_check: RoleCheck) {
+    if let Err(error) = serve_client(hub, stream, role_check).await {
         log::debug!("connection: {error}");
     }
 }
 
-async fn serve_client(hub: Hub, stream: UnixStream) -> io::Result<()> {
-    let uid = stream.peer_cred()?.uid();
+async fn serve_client(hub: Hub, stream: UnixStream, role_check: RoleCheck) -> io::Result<()> {
+    let peer = stream.peer_cred()?;
+    let uid = peer.uid();
+    let peer_pid = peer.pid().and_then(|pid| u32::try_from(pid).ok());
     if uid != rustix::process::getuid().as_raw() {
         log::warn!("refused a connection from uid {uid}");
         return Ok(());
@@ -40,6 +43,15 @@ async fn serve_client(hub: Hub, stream: UnixStream) -> io::Result<()> {
     let Some(role) = hello_role(&line, &mut writer).await? else {
         return Ok(());
     };
+    if !role_check.allows(role, peer_pid).await {
+        log::warn!(
+            "refused the {} role to pid {}: it isn't mars-ui.service",
+            role.as_str(),
+            peer_pid.unwrap_or(0)
+        );
+        writer.write_all(&bye("role", None)).await?;
+        return Ok(());
+    }
     line.clear();
     let (id, out) = hub.add_client(role);
     let writing = stall::spawn(

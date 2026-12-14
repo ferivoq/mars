@@ -52,6 +52,13 @@ in `modules/`; this folder is the host around it. The hub has its own `hub/CONTE
 - The first line must be `hello`: a wrong `proto` gets `bye why=proto` with core's number, an
   unknown role `bye why=role`, anything else `bye why=hello`. A client built differently from
   core is only logged.
+- A role is a claim any process of the user can make, so a live core checks the shell's
+  (`role_check.rs`): `ui` and `locker` only for the peer whose pid (SO_PEERCRED, taken at
+  connect) is `mars-ui.service`'s MainPID. Otherwise a program could replace the shell, answer
+  its prompts, or open Lens and read the screen through core's own capture, which the privacy
+  indicator doesn't show. The pid can't be another process's while mars-ui lives, and a mars-ui
+  started by hand outside the unit is refused. Dev and test cores keep the claim: their shells
+  and test clients are no unit's.
 - The reader never waits for a command to finish (modules answer through the client's outbox),
   so one slow command doesn't hold up the next.
 - The pidfile allows one core per directory: a pidfile naming a live `mars-core` other than

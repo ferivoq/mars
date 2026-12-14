@@ -129,6 +129,8 @@ Details:
   maximal invalid run, exactly as core's `to_string_lossy` does for `name`.
 - Roles: `ui` (one at a time; a new one replaces the old: `bye why=replaced`), `locker` (one),
   `ctl` (any number: ctl, scripts, tests). Only `ui` may answer prompts. Only `ui` gets `ui.*` events.
+  A live core gives `ui` and `locker` only to `mars-ui.service`'s main process (the peer's pid);
+  anyone else gets `bye why=role`. Dev and test cores take the role as claimed.
 
 ### 2.2 Handshake and version check
 

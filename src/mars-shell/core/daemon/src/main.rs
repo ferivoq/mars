@@ -2,6 +2,7 @@ mod conn;
 mod front;
 mod listen;
 mod modules;
+mod role_check;
 mod supervisor;
 mod systemd;
 
@@ -19,6 +20,7 @@ use tokio::signal::unix::{SignalKind, signal};
 
 use crate::module::Host;
 use crate::options::Options;
+use crate::role_check::RoleCheck;
 use crate::systemd::Systemd;
 
 const PRIVATE_DIR_MODE: u32 = 0o700;
@@ -126,7 +128,8 @@ async fn run(opts: Options, systemd: Systemd) -> anyhow::Result<()> {
         supervisor::start(module, Arc::clone(&host));
     }
     stall::spawn("front", front::serve(front, hub.clone()));
-    stall::spawn("listen", listen::serve(listener, hub.clone()));
+    let role_check = RoleCheck::for_profile(opts.profile);
+    stall::spawn("listen", listen::serve(listener, hub.clone(), role_check));
     systemd.ready_and_watchdog();
     log::info!(
         "{} profile, socket {}{}",

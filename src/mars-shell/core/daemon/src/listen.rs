@@ -12,6 +12,7 @@ use tokio::net::UnixListener;
 
 use crate::conn;
 use crate::hub::Hub;
+use crate::role_check::RoleCheck;
 use crate::stall;
 
 pub(super) const PRIVATE_SOCKET_MODE: u32 = 0o600;
@@ -70,11 +71,11 @@ pub(super) fn bind(path: &Path, activated: Option<OwnedFd>) -> anyhow::Result<Un
     Ok(listener)
 }
 
-pub(super) async fn serve(listener: UnixListener, hub: Hub) {
+pub(super) async fn serve(listener: UnixListener, hub: Hub, role_check: RoleCheck) {
     loop {
         match listener.accept().await {
             Ok((stream, _)) => {
-                stall::spawn("clients", conn::serve(hub.clone(), stream));
+                stall::spawn("clients", conn::serve(hub.clone(), stream, role_check));
             }
             Err(error) => {
                 log::warn!("accept: {error}");
