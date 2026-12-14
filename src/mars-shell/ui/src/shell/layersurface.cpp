@@ -8,6 +8,7 @@
 
 #include "backgroundeffect.h"
 #include "framepacer.h"
+#include "sparebuffers.h"
 #include "frametiming.h"
 #include "shell.h"
 #include "spring.h"
@@ -237,6 +238,7 @@ bool LayerSurface::eventFilter(QObject *watched, QEvent *event)
 
 void LayerSurface::hideWindow()
 {
+    SpareBuffers::releaseBeforeHiding(m_window);
     m_window->setVisible(false);
     m_background->release();
     Shell::instance()->scheduleTrim();
@@ -380,6 +382,7 @@ void LayerSurface::createWindow()
     FrameClock::attach(m_window);
     FramePacer::attachIf(m_window,
                          m_lowLatency ? FramePacer::Latency::Low : FramePacer::Latency::Usual);
+    SpareBuffers::attach(m_window);
 
     m_window->create();
     m_background = std::make_unique<BackgroundEffect>(m_window);

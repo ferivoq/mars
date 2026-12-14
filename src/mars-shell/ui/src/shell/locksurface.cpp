@@ -4,6 +4,7 @@
 #include <QScreen>
 
 #include "framepacer.h"
+#include "sparebuffers.h"
 #include "frametiming.h"
 #include "sessionlock.h"
 #include "shell.h"
@@ -119,6 +120,7 @@ void LockSurface::createWindow()
     FrameTiming::attach(m_window, m_window->objectName());
     FrameClock::attach(m_window);
     FramePacer::attachIf(m_window, FramePacer::Latency::Usual);
+    SpareBuffers::attach(m_window);
 
     m_window->create();
     if (!SessionLock::instance()->placeOnLock(m_window)) {

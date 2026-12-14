@@ -7,12 +7,28 @@ Windows, layer surfaces, frame pacing and measuring: what QML can't do itself.
 - `LayerSurface` (wlr-layer-shell through LayerShellQt) and `AppSurface` (an xdg toplevel, for the Inbox and Dictation) hold their items for their whole
   life. Their QQuickWindow (GL context, render thread, scene graph) exists only while `shown`,
   unless `keepWindow` (PanelSlot sets it on warm key-driven panels: an open ~20 ms sooner for
-  ~4.7 MB). A kept window is made again when it opens while another screen has focus: a layer
-  surface's output is fixed when it is made.
+  ~4.7 MB of CPU memory). Qt's hide only detaches the surface's role: the wl_surface and its EGL
+  surface stay, and Mesa with them keeps every buffer (three 23 MB GPU buffers for a full-screen
+  window on 2880x1800). So `SpareBuffers::releaseBeforeHiding` posts a job that the render thread
+  runs before it handles the hide: it unbinds the context (Qt's GL backend leaves the window's
+  surface current between frames, and a current surface is only destroyed once unbound) and
+  destroys the EGL surface; Qt makes a new one at the next makeCurrent, when the window shows.
+  Measured on a headless output, 2026-12-13: hidden 3 buffers -> 1, first frame after a show
+  1.7-2.7 ms either way.
+- A kept window is made again when it opens while another screen has focus: a layer surface's
+  output is fixed when it is made.
 - `Shell::scheduleTrim`: 500 ms after the last window closes, `malloc_trim(0)` gives back the
   heap a destroyed window left. Deleting a
   QQuickWindow waits for its render thread, so nothing of it is in use by then; every close
   restarts the timer, so a burst trims once.
+- `SpareBuffers`: Mesa's Wayland EGL (26.3, `platform_wayland.c`) takes a third colour buffer
+  while the compositor still holds two, and frees an idle one only during a later swap, once it
+  has gone unused for 20 swaps (`BUFFER_TRIM_AGE_HYSTERESIS`). A window that stops after an
+  animation keeps the third for good: 23 MB of GPU memory (system RAM on an integrated GPU)
+  for a 2880x1800 wallpaper. So once a window has been still for 200 ms after three frames or
+  more, it draws 24 unchanged frames 40 ms apart. Spaced past a refresh, Hyprland hands each
+  buffer back before the next one is needed, so two suffice and the third ages out. Measured on
+  a headless output, 2026-12-13: 30 frames at 25 Hz freed it every time; 30 at full rate never did.
 - A window is never destroyed from inside a frame (springs settle in afterAnimating): the
   threaded loop would still commit that frame after the layer surface is gone, a protocol
   error on the next show. Hiding is done on the next turn of the event loop, and so is the new
