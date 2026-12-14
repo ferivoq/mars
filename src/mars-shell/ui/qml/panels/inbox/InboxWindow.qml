@@ -33,6 +33,7 @@ AppWindow {
     property var chosen: null
     property string page: "nothing"
     property bool placed: false
+    readonly property bool topicsReady: servicesTopic.ready && overviewTopic.ready
     readonly property var drafts: pane.thread.drafts
     property string found: ""
     property var newMail: ({ service: "", chat: "" })
@@ -52,18 +53,13 @@ AppWindow {
         if (chosen && !named.has(chosen.service))
             showAccounts()
     }
-    onServicesChanged: {
-        followServices()
-        placeFirstPage()
-    }
+    onServicesChanged: followServices()
     function followViews(): void {
         if (overviewTopic.ready && view !== "all" && !(overview.views ?? []).some(line => line !== null && line.view === view))
             switchTo("all")
     }
-    onOverviewChanged: {
-        followViews()
-        placeFirstPage()
-    }
+    onOverviewChanged: followViews()
+    onTopicsReadyChanged: placeFirstPage()
 
     function open(words: var): void {
         const asked = words ? Array.from(words) : []
@@ -89,7 +85,7 @@ AppWindow {
             side.focusSearch()
     }
     function placeFirstPage(): void {
-        if (placed || !servicesTopic.ready || !overviewTopic.ready)
+        if (placed || !topicsReady)
             return
         placed = true
         if (page !== "thread")
