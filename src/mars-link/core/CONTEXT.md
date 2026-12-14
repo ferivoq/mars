@@ -217,7 +217,9 @@ Two halves, one per role; both end in the same `add_pair` (store, beacon ports, 
 
 - **Laptop** (`hub/pairing.rs`): `start_pairing` opens a TCP listener for 5 minutes and returns
   the pairing code text (the QR code's content): this machine's key, a one-time secret, every
-  local address with that port, and the direct group (so a device on a network that can't reach
+  local address with that port except those on a host-only bridge (a bridge with no port that
+  has a device behind it: Docker's, libvirt's, Waydroid's; no phone can be on one, and anything
+  in a container still finds the laptop by beacon), and the direct group (so a device on a network that can't reach
   the laptop joins the group first and pairs over it). The first message sealed with the secret raises
   `PairingRequest`; strangers and wrong secrets are dropped silently and the window stays open.
   `answer_pairing(true)` stores the pair, with the address it came from as the first place to

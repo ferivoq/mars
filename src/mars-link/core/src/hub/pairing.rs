@@ -15,6 +15,7 @@ use super::PairingUnavailable;
 use crate::beacon_sockets::Sweeping;
 use crate::carrier::Route;
 use crate::connections::Initiation;
+use crate::networks::on_a_host_only_bridge;
 use crate::pairing_window::JoinAttempt;
 use crate::pairing_window::Offer;
 use crate::pairing_window::PairingWindow;
@@ -96,6 +97,7 @@ impl Hub {
             addresses: self
                 .networks
                 .iter()
+                .filter(|network| !on_a_host_only_bridge(network.address))
                 .map(|network| SocketAddr::new(network.address.into(), port))
                 .collect(),
             group: self.direct_group.clone(),
