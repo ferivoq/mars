@@ -28,6 +28,7 @@ const WALLPAPER_TABLE: &str = "wallpaper";
 const FAVOURITES_TABLE: &str = "wallpaper.favourites";
 const PICTURE_KEYS: [&str; 5] = ["file", "original", "origin", "strength", "made_for"];
 const RETIRED_KEYS: [&str; 1] = ["recolour"];
+const PICKED_PICTURE_KEYS: [&str; 3] = ["url", "path", "strength"];
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 const JPEG_SIGNATURE: &[u8] = b"\xff\xd8\xff";
 const SIGNATURE_BYTES: u64 = 8;
@@ -55,7 +56,7 @@ pub(super) fn strength_of(value: Option<&Value>) -> Result<Option<f64>, CmdError
 }
 
 impl Request {
-    pub(super) fn from_args(args: &Value) -> Result<Request, CmdError> {
+    fn from_args(args: &Value) -> Result<Request, CmdError> {
         let text = |key: &str| args.get(key).and_then(Value::as_str);
         let source = match (text("url"), text("path")) {
             (Some(url), None) if url.starts_with(WEB) => Source::Web(url.to_string()),
@@ -78,6 +79,31 @@ impl Request {
         match &self.source {
             Source::Web(url) => origin_of_url(url),
             Source::Local(path) => file_origin(path),
+        }
+    }
+}
+
+pub(super) enum Pick {
+    Picture(Request),
+    Shipped,
+}
+
+impl Pick {
+    pub(super) fn from_args(args: &Value) -> Result<Pick, CmdError> {
+        match args.get("shipped") {
+            None | Some(Value::Null | Value::Bool(false)) => {
+                Request::from_args(args).map(Pick::Picture)
+            }
+            Some(Value::Bool(true))
+                if PICKED_PICTURE_KEYS
+                    .iter()
+                    .all(|key| args.get(key).is_none()) =>
+            {
+                Ok(Pick::Shipped)
+            }
+            Some(_) => Err(CmdError::bad_request(
+                "shipped: true, without url, path or strength".into(),
+            )),
         }
     }
 }
@@ -270,7 +296,18 @@ pub(super) enum Picked {
 }
 
 impl Change<'_> {
-    pub(super) async fn picture_set(
+    pub(super) async fn picked(
+        &self,
+        pick: Pick,
+        scheme_collections: &SchemeCollections,
+    ) -> Result<(), CmdError> {
+        match pick {
+            Pick::Picture(request) => self.picture_set(request, scheme_collections).await,
+            Pick::Shipped => self.shipped_set().await,
+        }
+    }
+
+    async fn picture_set(
         &self,
         request: Request,
         scheme_collections: &SchemeCollections,
@@ -285,6 +322,24 @@ impl Change<'_> {
         let replaced = self
             .picture_placed(request, now.settings, collections)
             .await?;
+        self.applied_then_removed(replaced).await
+    }
+
+    async fn shipped_set(&self) -> Result<(), CmdError> {
+        let source = self.the_source()?;
+        let now = in_effect_with_scheme(Some(&source), self.files).await?;
+        let scheme = now.scheme.unwrap_or_default();
+        let shipped = self
+            .shipped_by(&scheme)
+            .await?
+            .ok_or_else(|| CmdError::not_found(format!("{scheme} ships no wallpaper")))?;
+        match self.shipped_placed(&shipped, now.settings).await? {
+            Picked::Changed { replaced } => self.applied_then_removed(replaced).await,
+            Picked::Kept => Ok(()),
+        }
+    }
+
+    async fn applied_then_removed(&self, replaced: Vec<PathBuf>) -> Result<(), CmdError> {
         let applied = self.ctx.hub.ask("theme.apply", json!({})).await;
         applied.map_err(|_| CmdError::unavailable("the theme is restarting".into()))??;
         for old in replaced {
@@ -348,7 +403,7 @@ impl Change<'_> {
         shipped: &Shipped,
         in_effect: Settings,
     ) -> Result<Picked, CmdError> {
-        if Shipped::is_shown_by(&in_effect.wallpaper) {
+        if shipped.picture_shown_by(&in_effect.wallpaper) {
             return Ok(Picked::Kept);
         }
         let entries = if Fit::MadeForScheme.recoloured(&in_effect) {

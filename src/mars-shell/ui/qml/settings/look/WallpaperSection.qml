@@ -15,17 +15,20 @@ SettingsGroup {
 
     readonly property list<string> schemeCollections: scheme ? (scheme.wallpapers ?? []) : []
     readonly property string schemeId: scheme ? scheme.id : ""
+    readonly property var shipped: wallpaper.shipped?.scheme === schemeId ? wallpaper.shipped : null
+    readonly property bool madeFor: schemeCollections.length > 0 || shipped !== null
+    readonly property bool shippedShown: tab === "made" && shipped !== null
     property var favouriteOverrides: ({})
     property var favouredRows: ({})
     readonly property var savedFavouriteRows: (wallpaper.favourites ?? {})[schemeId] ?? []
     readonly property list<string> savedFavourites: savedFavouriteRows.map(favourite => favourite.url)
     readonly property list<string> favourites: favouriteOverrides[schemeId] ?? savedFavourites
     property string pickedTab
-    readonly property string tab: (pickedTab === "fav" && favourites.length) || pickedTab === "mine" || pickedTab === "any" || (pickedTab === "made" && schemeCollections.length) ? pickedTab
-        : favourites.length ? "fav" : schemeCollections.length ? "made" : "any"
+    readonly property string tab: (pickedTab === "fav" && favourites.length) || pickedTab === "mine" || pickedTab === "any" || (pickedTab === "made" && madeFor) ? pickedTab
+        : favourites.length ? "fav" : madeFor ? "made" : "any"
     readonly property list<string> collections: tab === "made" ? schemeCollections : tab === "any" ? recolourCollections : []
     readonly property var tabs: (favourites.length ? [{ key: "fav", name: "Favourites" }] : [])
-        .concat(schemeCollections.length ? [{ key: "made", name: scheme ? `Made for ${scheme.name}` : "Made for" }] : [])
+        .concat(madeFor ? [{ key: "made", name: scheme ? `Made for ${scheme.name}` : "Made for" }] : [])
         .concat([{ key: "any", name: "Recoloured" }, { key: "mine", name: "Yours" }])
     property int shownCount: Tokens.wallpaperPage
     property string editing
@@ -96,8 +99,11 @@ SettingsGroup {
         id: grid
         x: Tokens.settingsCardPad
         width: section.width - 2 * Tokens.settingsCardPad
-        visible: section.tab !== "mine" && section.pictures.length > 0
+        visible: section.tab !== "mine" && (section.pictures.length > 0 || section.shippedShown)
         pictures: section.pictures
+        shippedScheme: section.shippedShown ? section.schemeId : ""
+        shippedChosen: section.shipped?.shown === true
+        shippedRecoloured: section.shipped !== null && section.recolours(section.shipped)
         shownCount: section.shownCount
         colours: section.colours
         recolours: section.recolours
@@ -107,12 +113,14 @@ SettingsGroup {
         pictureTry: section.pictureTry
         box: section.box
         onPicked: picture => section.choose(picture)
+        onShippedPicked: section.chosen({ shipped: true })
         onFavourited: (picture, on) => section.favour(picture, on)
     }
 
     Column {
         width: section.width
         visible: section.tab !== "mine" && section.tab !== "fav" && section.pictures.length === 0
+            && (!section.shippedShown || section.loading || section.fetchError !== "")
         topPadding: Tokens.settingsCardPad
         bottomPadding: Tokens.settingsCardPad
         spacing: Tokens.fieldGap

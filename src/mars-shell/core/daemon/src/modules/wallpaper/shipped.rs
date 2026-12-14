@@ -34,6 +34,14 @@ impl Shipped {
     }
 
     #[must_use]
+    pub(super) fn picture_shown_by(&self, setting: &WallpaperSetting) -> bool {
+        match &setting.original {
+            Some(original) => *original == self.picture,
+            None => setting.file.is_none(),
+        }
+    }
+
+    #[must_use]
     pub(super) fn shown_by(settings: &Settings) -> Option<Shipped> {
         let setting = &settings.wallpaper;
         if !Shipped::is_shown_by(setting) {

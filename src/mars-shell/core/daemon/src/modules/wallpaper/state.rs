@@ -15,6 +15,7 @@ use super::shipped::Shipped;
 use crate::module::Ctx;
 use crate::modules::depth::{self, ModelState};
 use crate::modules::theme::rendering::theme_dir;
+use crate::modules::theme::schemes;
 use crate::modules::theme::settings_file::{self, Settings, WallpaperSetting};
 use crate::modules::theme::trial::SettingsFiles;
 use crate::util::xdg;
@@ -96,6 +97,22 @@ fn state_of(
     })
 }
 
+fn shipped_offered(settings: &Settings) -> Value {
+    let Some(source) = schemes::source_dir() else {
+        return Value::Null;
+    };
+    let scheme = schemes::chosen_scheme(Some(&source), &settings.theme);
+    let Some(shipped) = Shipped::of_scheme(&source, &scheme) else {
+        return Value::Null;
+    };
+    json!({
+        "scheme": &scheme,
+        "origin": shipped.origin,
+        "made_for": [&scheme],
+        "shown": shipped.picture_shown_by(&settings.wallpaper),
+    })
+}
+
 fn favourites_of(setting: &WallpaperSetting, scheme_collections: &SchemeCollections) -> Value {
     let schemes: serde_json::Map<String, Value> = setting
         .favourites
@@ -158,7 +175,9 @@ impl Publisher {
                 failed_for,
                 scheme_collections,
             };
-            let mut state = shown.state_of(&files.in_effect_or_default(), busy);
+            let in_effect = files.in_effect_or_default();
+            let mut state = shown.state_of(&in_effect, busy);
+            state["shipped"] = shipped_offered(&in_effect);
             state["saved"] = if files.trying() {
                 shown.state_of(
                     &settings_file::settings_or_default(&files.saved),

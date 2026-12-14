@@ -156,6 +156,11 @@ Topics:
   (`wallpaper.set`/`try`, or the scheme's own pick) is recoloured, for one made for the scheme
   in effect and for any other; Settings shows its tiles by it. The rule is the wallpaper
   module's (its CONTEXT.md, "Recolour or not").
+  `"shipped": {"scheme": id, "origin": s, "made_for": [id], "shown": b}|null`: the picture the
+  scheme in effect ships (null when it ships none or its file is missing); `shown` is
+  `Shipped::picture_shown_by`, true while no picture is picked or this scheme's own shipped
+  picture is shown recoloured; another scheme's shipped picture left in effect is not it.
+  Not in `saved`.
 
 Trying and saving:
 - settings.toml holds only the saved choice. While Settings tries something, core keeps the
@@ -222,6 +227,10 @@ Commands (every one replies once; errors use the usual codes):
   a path never being made for a scheme) once the
   new wallpaper is showing (mars-theme ran). Only .jpg/.jpeg/.png (checked by content too).
   A second set while one runs waits its turn. Acting. Timeout 180 s.
+  `{"shipped": true}` (with no `url`, `path` or `strength`, else `bad_request`) places the
+  scheme in effect's own picture as a scheme pick does: `[wallpaper]` loses its picture, or the
+  shipped picture is recoloured at the default strength when the rule says so; nothing when it
+  is already shown; `not_found` when the scheme ships none. `wallpaper.try` takes it too.
 - `wallpaper.follow {"on": b}` → `{}`. Acting. Turning it on applies (recolours to the current
   scheme if needed); turning it off applies only when that stops a recolour (a picture made
   for the scheme, recoloured for an accent, goes back to its original).
@@ -246,6 +255,9 @@ Commands (every one replies once; errors use the usual codes):
   bounded by mars-cleanup (wallpaper/CONTEXT.md "Thumbnails"). Eight downloads at a time, the
   rest wait in order; asks for the same picture share one download. Not acting (a dev core
   makes them in its scratch cache). Timeout 120 s.
+  `wallpaper.thumb {"scheme": id}` → the same, for the picture that scheme ships, shrunk from
+  the install's copy (nothing downloaded), kept as `shipped-<sha1 of origin, size and mtime>.jpg`
+  so a picture changed by an update gets a new thumb. A scheme that ships none → `not_found`.
 - Core-internal: `theme.apply {}` (the wallpaper asks it;
   clients get `denied`) and `wallpaper.reread {}` (republishes `wallpaper`).
 - `syntax` keys are the TOML's long names, not `kw`/`fn`/...

@@ -521,7 +521,9 @@ Glyphs are sent as Nerd Font code points.
 
 ### 3.1a `wallpaper` and `settings` (Settings app)
 - State `wallpaper {origin, name, recolour, follow, strength, default_strength, busy, bytes, depth,
-  favourites, recolours: {made_for_scheme, other}, saved}`. `strength` is the shown picture's; `default_strength` is what a pick that sends none is placed at. `saved` is the same shape (without `saved`, `busy`
+  favourites, recolours: {made_for_scheme, other}, shipped, saved}`. `shipped` is the picture the scheme in
+  effect ships, `{scheme, origin, made_for: [scheme], shown}` (`shown`: it is what is in effect, none
+  picked), or null when that scheme ships none; `saved` has none. `strength` is the shown picture's; `default_strength` is what a pick that sends none is placed at. `saved` is the same shape (without `saved`, `busy`
   false) for the saved choice while one is tried, else null. `recolours` says whether a picture picked now is
   recoloured: one made for the scheme in effect (inside one of its collections), or any other. `recolour` says whether the picture shown is a recolour (what is on screen, not the rule:
   the next apply brings it in line with the rule where the rule can be asked). `depth` is
@@ -537,8 +539,9 @@ Glyphs are sent as Nerd Font code points.
   Commands `wallpaper.catalog
   {repo}` (`owner/repo` or `owner/repo/folder`) → `{pictures: [{name, url, bytes, origin,
   made_for: [scheme id]}]}` (GitHub, one listing per repo cached an hour), `wallpaper.set
-  {url|path, strength?}` (core decides the recolour, as `recolours` says; without `strength` the picture is placed at `default_strength`), `wallpaper.follow {on}`, `wallpaper.choose {}` → `{path}` (portal),
-  `wallpaper.thumb {url}` → `{path}` (a small JPEG, kept in core's cache), `wallpaper.strength {value}`, `wallpaper.favourite {scheme, url, on}` (references only).
+  {url|path, strength?}` (core decides the recolour, as `recolours` says; without `strength` the picture is placed at `default_strength`)
+  or `{shipped: true}` (alone: back to no picture picked, the scheme in effect's own; `not_found` when it ships none), `wallpaper.follow {on}`, `wallpaper.choose {}` → `{path}` (portal),
+  `wallpaper.thumb {url}|{scheme}` → `{path}` (a small JPEG, kept in core's cache; `scheme` names that scheme's shipped picture, shrunk from disk), `wallpaper.strength {value}`, `wallpaper.favourite {scheme, url, on}` (references only).
   Recolouring runs in the child `mars-recolour`. Exact shapes: modules/theme/CONTEXT.md, "Wire shapes".
 - `settings.open|close|toggle {}` and the front door's `open|close|toggle settings`: core starts
   `mars-ui --app settings` (it says hello as `ctl`) or sends it `settings.raise` /

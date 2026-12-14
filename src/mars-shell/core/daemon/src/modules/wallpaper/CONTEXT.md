@@ -73,6 +73,15 @@ that default, so Settings draws a tile and starts the Yours slider at what a pic
 keeps no number of its own for it.
 Every write of `[wallpaper]` also drops `recolour`, a key callers used to send and core
 stored, so a stale one goes the next time the table is written.
+Settings gets the shipped picture back through `wallpaper.set|try {shipped: true}`, which
+writes what a scheme pick of a shipping scheme writes (`Change::shipped_placed`), never a copy
+in the wallpaper folder: a copy would be "a picture picked", lose the follow rules above and
+outlive an update of the shipped file. The topic's `shipped` names it for the scheme in effect,
+so the Default tile shows from disk while the catalogs load or fail. Its `shown`, and whether
+`shipped_placed` keeps what is there, ask about that scheme's own picture
+(`Shipped::picture_shown_by`); another scheme's shipped picture still in effect is not it.
+Following and the fit ask about any shipped picture (`Shipped::is_shown_by`), so an apply
+works it out again from the scheme in effect and swaps it.
 
 ## Files
 
@@ -189,7 +198,9 @@ the listing gives now. Picture URLs name the branch `HEAD`, so a name of the URL
 outlive an upstream change; a name of the sha alone would claim content the file may not have:
 the fallback downloads `HEAD`, which can be past the listing (an hour old when browsed), and that picture
 would then pass as the old blob, for every URL with it. Named by both, a thumb is made again
-whenever the listing changes. Without a sha it is `<sha1 of url>.jpg`; a favourite asked
+whenever the listing changes. A shipped picture (`wallpaper.thumb {scheme}`) is shrunk from
+the install's copy, never fetched, and named `shipped-<sha1 of origin, size, mtime>.jpg`, so an
+update that changes the file makes a new one. Without a sha it is `<sha1 of url>.jpg`; a favourite asked
 before its repo was ever listed gets one of these, and the other once the repo is listed.
 Asks for the same name share one download. Asking again touches the file's
 mtime, which mars-cleanup's job `wallpaper-thumbnails` reads to bound the folder (7 days, 10 MB,

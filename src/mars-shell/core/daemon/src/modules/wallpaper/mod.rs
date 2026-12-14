@@ -38,7 +38,7 @@ use crate::util::inotify::{Event, Inotify, dir_changes};
 use depth_maps::DepthMaps;
 use repo_listings::RepoListings;
 use scheme_collections::SchemeCollections;
-use setting::{Change, Picked, Request};
+use setting::{Change, Pick, Picked};
 use state::{Busy, Publisher};
 use thumbs::Thumbs;
 
@@ -234,9 +234,9 @@ impl Changes {
                         Picked::Kept => json!({"wallpaper": "kept"}),
                     })
             } else {
-                match Request::from_args(&cmd.args) {
-                    Ok(request) => change
-                        .picture_set(request, &scheme_collections)
+                match Pick::from_args(&cmd.args) {
+                    Ok(pick) => change
+                        .picked(pick, &scheme_collections)
                         .await
                         .map(|()| json!({})),
                     Err(error) => Err(error),
@@ -289,7 +289,7 @@ async fn routed(
             return Routed::Answered;
         }
         "wallpaper.thumb" => {
-            answering.thumbs.ask(cmd, answering.listings);
+            answering.thumbs.ask(cmd, answering.listings, source);
             return Routed::Answered;
         }
         "wallpaper.follow" => {
@@ -322,7 +322,7 @@ fn queued(ctx: &Ctx, cmd: Cmd) -> Routed {
         return Routed::Answered;
     }
     if cmd.verb != "wallpaper.for_scheme"
-        && let Err(error) = Request::from_args(&cmd.args)
+        && let Err(error) = Pick::from_args(&cmd.args)
     {
         cmd.reply.err(error);
         return Routed::Answered;

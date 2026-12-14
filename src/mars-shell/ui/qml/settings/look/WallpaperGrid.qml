@@ -5,6 +5,9 @@ Grid {
     id: grid
 
     required property var pictures
+    required property string shippedScheme
+    required property bool shippedChosen
+    required property bool shippedRecoloured
     required property int shownCount
     required property list<string> colours
     required property var recolours
@@ -14,6 +17,7 @@ Grid {
     required property InFlight pictureTry
     required property ScrollBox box
     signal picked(var picture)
+    signal shippedPicked()
     signal favourited(var picture, bool on)
 
     columns: Math.max(1, Math.floor((width + Tokens.wallpaperGap) / (Tokens.wallpaperThumbMin + Tokens.wallpaperGap)))
@@ -37,6 +41,34 @@ Grid {
 
     ListModel { id: shown }
     CoreReplies { id: thumbs; verb: "wallpaper.thumb" }
+
+    Loader {
+        active: grid.shippedScheme !== ""
+        visible: active
+        width: grid.tileWidth
+        height: grid.tileHeight
+        sourceComponent: WallpaperTile {
+            id: shippedTile
+            AskWhenNear {
+                id: shippedThumb
+                box: grid.box
+                item: shippedTile
+                ahead: Tokens.wallpaperSeenAhead
+                from: thumbs
+                args: ({ scheme: grid.shippedScheme })
+            }
+            onLostChanged: if (lost) shippedThumb.lost()
+            onReadyChanged: if (ready) shippedThumb.loaded()
+            source: shippedThumb.reply ? "file://" + shippedThumb.reply.path : ""
+            colours: grid.colours
+            recolour: grid.shippedRecoloured
+            strength: grid.defaultStrength
+            name: "Default"
+            chosen: grid.shippedChosen
+            busy: grid.pictureTry.runsFor("shipped")
+            onPicked: grid.shippedPicked()
+        }
+    }
 
     Repeater {
         model: shown

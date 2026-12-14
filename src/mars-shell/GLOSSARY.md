@@ -473,6 +473,12 @@ A picture inside one of that scheme's collections. It keeps its own colours when
 the wallpaper follows a chosen accent; every other picture is recoloured.
 _Avoid_: native, matching
 
+**Default wallpaper** (of a scheme):
+The picture a scheme ships inside Mars (code: shipped), with its depth map, shown while no
+picture is picked. It counts as made for its scheme. Settings offers it as the "Default" tile,
+first under "Made for"; picking it clears the pick rather than copying the file.
+_Avoid_: stock, built-in, fallback wallpaper
+
 **Depth map**:
 The stored picture beside a wallpaper that says how near each point of it is: bright is near.
 Worked out once per wallpaper by a small model, on the machine.

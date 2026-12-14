@@ -844,6 +844,105 @@ fn a_shipped_picture_follows_a_chosen_accent_and_the_scheme() {
 }
 
 #[test]
+fn picking_the_shipped_picture_clears_the_pick_so_the_wallpaper_follows_the_theme_again() {
+    let home = Home::new("pick-default");
+    shipping_scheme_added(&home);
+    let core = home.core("theme,wallpaper");
+    let mut client = core.client(Role::Ctl);
+    let mut call = |verb: &str, args: Value| client.call(verb, args).unwrap();
+    let wallpaper = || snap(&core.socket(), "wallpaper");
+    let shipped = json!(home.path("prefix/share/mars/wallpapers/alice/walls/sky.jpg"));
+    let offered = |shown: bool| {
+        json!({
+            "scheme": "shipping",
+            "origin": "alice/walls/sky.jpg",
+            "made_for": ["shipping"],
+            "shown": shown,
+        })
+    };
+    eventually(LONG_WAIT, || wallpaper()["busy"] == false);
+    assert_eq!(wallpaper()["shipped"], Value::Null, "mars ships none");
+    call("theme.set", json!({"scheme": "shipping"})).unwrap();
+    eventually(LONG_WAIT, || wallpaper()["shipped"] == offered(true));
+
+    assert_eq!(
+        call("wallpaper.set", json!({"url": PICTURE_URL})).unwrap(),
+        json!({})
+    );
+    assert_eq!(wallpaper()["shipped"], offered(false));
+    assert_eq!(wallpaper_files(&core).len(), 2);
+
+    assert_eq!(
+        call("wallpaper.set", json!({"shipped": true})).unwrap(),
+        json!({})
+    );
+    let state = wallpaper();
+    assert_eq!(state["shipped"], offered(true));
+    assert_eq!(state["file"], shipped);
+    assert_eq!(state["origin"], "alice/walls/sky.jpg");
+    assert!(!home.settings().contains("origin ="), "{}", home.settings());
+    eventually(LONG_WAIT, || wallpaper_files(&core).is_empty());
+
+    let applied = home.calls_of("mars-theme");
+    assert_eq!(
+        call("wallpaper.set", json!({"shipped": true})).unwrap(),
+        json!({})
+    );
+    assert_eq!(home.calls_of("mars-theme"), applied, "already shown: kept");
+    let mixed = call(
+        "wallpaper.set",
+        json!({"shipped": true, "url": PICTURE_URL}),
+    );
+    assert_eq!(mixed.unwrap_err().code, "bad_request");
+
+    call("theme.set", json!({"scheme": "mars"})).unwrap();
+    eventually(LONG_WAIT, || wallpaper()["shipped"] == Value::Null);
+    let none = call("wallpaper.set", json!({"shipped": true}));
+    assert_eq!(none.unwrap_err().code, "not_found");
+}
+
+#[test]
+fn the_default_tile_is_shown_only_for_the_picture_its_own_scheme_ships() {
+    let home = Home::new("shipped-own");
+    shipping_scheme_added(&home);
+    scheme_shipping(&home, "coast", "sea.jpg");
+    let walls = home.path("prefix/share/mars/wallpapers/alice/walls");
+    let settings_with = |picture: &str| {
+        format!(
+            "[theme]\nscheme = \"shipping\"\naccent = \"green\"\n\n[wallpaper]\nfile = \"{0}/recoloured.jpg\"\noriginal = \"{0}/{picture}\"\norigin = \"alice/walls/{picture}\"\nmade_for = \"#00ff00@0.85\"\n",
+            walls.display()
+        )
+    };
+    let shown_with = |picture: &str| {
+        fs::write(
+            home.path(".config/mars/settings.toml"),
+            settings_with(picture),
+        )
+        .unwrap();
+        let path = format!("{}:/usr/bin:/bin", home.path("bin").display());
+        let core = Core::start_with(
+            &["--modules", "theme,wallpaper", "--observe"],
+            &[
+                ("MARS_PREFIX", home.path("prefix").to_str().unwrap()),
+                ("XDG_CONFIG_HOME", home.path(".config").to_str().unwrap()),
+                ("XDG_DATA_HOME", home.path("data").to_str().unwrap()),
+                ("HOME", home.root.to_str().unwrap()),
+                ("PATH", path.as_str()),
+            ],
+        );
+        let mut shipped = Value::Null;
+        eventually(LONG_WAIT, || {
+            shipped = snap(&core.socket(), "wallpaper")["shipped"].clone();
+            !shipped.is_null()
+        });
+        assert_eq!(shipped["origin"], "alice/walls/sky.jpg");
+        shipped["shown"].clone()
+    };
+    assert_eq!(shown_with("sky.jpg"), true, "its own, recoloured");
+    assert_eq!(shown_with("sea.jpg"), false, "coast's, not shipping's");
+}
+
+#[test]
 fn with_a_chosen_accent_a_picked_scheme_recolours_its_own_picture() {
     let home = Home::new("pick-accent");
     recorded(&home, NORDIC_TREES_URL, TREES);
@@ -1655,6 +1754,35 @@ fn without_a_listing_a_thumbnail_is_shrunk_from_the_whole_picture_once_and_kept(
         .call("wallpaper.thumb", json!({"url": "file:///etc/passwd"}))
         .unwrap();
     assert_eq!(bad.unwrap_err().code, "bad_request");
+}
+
+#[test]
+fn a_shipped_picture_is_shrunk_from_disk_for_its_thumbnail_once() {
+    let home = Home::new("shipped-thumb");
+    shipping_scheme_added(&home);
+    let core = thumbnails_core(&home);
+    let mut client = core.client(Role::Ctl);
+    let path = thumb_of(&mut client, json!({"scheme": "shipping"}));
+    assert!(path.is_file());
+    assert!(fetched_urls(&home).is_empty(), "nothing downloaded");
+    let covering = covering_calls(&home);
+    assert_eq!(covering.len(), 1, "{covering:?}");
+    assert!(
+        covering[0].contains("alice/walls/sky.jpg"),
+        "{}",
+        covering[0]
+    );
+    assert!(covering[0].ends_with("--cover 480x300"), "{}", covering[0]);
+    assert_eq!(thumb_of(&mut client, json!({"scheme": "shipping"})), path);
+    assert_eq!(covering_calls(&home).len(), 1);
+    let none = client
+        .call("wallpaper.thumb", json!({"scheme": "mars"}))
+        .unwrap();
+    assert_eq!(none.unwrap_err().code, "not_found");
+    let outside = client
+        .call("wallpaper.thumb", json!({"scheme": "../mars"}))
+        .unwrap();
+    assert_eq!(outside.unwrap_err().code, "bad_request");
 }
 
 #[test]

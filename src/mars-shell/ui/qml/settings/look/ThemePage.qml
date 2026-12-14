@@ -31,7 +31,7 @@ SettingsPage {
         accentPick.choose(role, (accent, done) => page.run("theme.try", { accent: accent }, done))
     }
     function tryPicture(picture: var): void {
-        const key = picture.url ?? picture.path ?? ""
+        const key = picture.url ?? picture.path ?? (picture.shipped ? "shipped" : "")
         tryingPicture.run(key, done => page.run("wallpaper.try", picture, done))
     }
 

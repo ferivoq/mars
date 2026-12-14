@@ -1,6 +1,8 @@
 use std::collections::{HashMap, VecDeque};
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::UNIX_EPOCH;
 
 use serde_json::{Value, json};
 use sha1::{Digest, Sha1};
@@ -12,7 +14,9 @@ use super::names;
 use super::recolouring;
 use super::repo_listings::RepoListings;
 use super::scheme_collections::SchemeCollections;
+use super::shipped::Shipped;
 use crate::mailbox::{Cmd, CmdError, Reply};
+use crate::modules::theme::schemes;
 use crate::util::recently_used;
 use crate::util::xdg;
 use mars_fetch::download as plain_download;
@@ -23,21 +27,40 @@ const DOWNLOADS_AT_ONCE: usize = 8;
 const SHRINKS_AT_ONCE: usize = 2;
 const WEB: &str = "https://";
 const MADE_AHEAD_MAX_BYTES: u64 = 512 * 1024;
+const SHIPPED_PREFIX: &str = "shipped-";
 
-pub(super) struct Named {
-    asked: Asked,
-    blob_sha: Result<Option<BlobSha>, CmdError>,
+pub(super) enum Named {
+    Listed {
+        asked: Asked,
+        blob_sha: Result<Option<BlobSha>, CmdError>,
+    },
+    Shipped {
+        reply: Reply,
+        thumb: Result<ShippedThumb, CmdError>,
+    },
 }
 
-struct Asked {
+pub(super) struct Asked {
     url: String,
     reply: Reply,
 }
 
-struct Wanted {
-    url: String,
+pub(super) struct ShippedThumb {
+    picture: PathBuf,
     name: String,
-    made_ahead: Option<MadeAhead>,
+}
+
+enum Picture {
+    Web {
+        url: String,
+        made_ahead: Option<MadeAhead>,
+    },
+    OnDisk(PathBuf),
+}
+
+struct Wanted {
+    picture: Picture,
+    name: String,
 }
 
 pub(super) struct Thumbs {
@@ -81,8 +104,44 @@ impl Default for Thumbs {
     }
 }
 
+fn shipped_thumb(source: Option<&Path>, scheme: &str) -> Result<ShippedThumb, CmdError> {
+    let source =
+        source.ok_or_else(|| CmdError::unavailable("the theme folder isn't there".into()))?;
+    let shipped = Shipped::of_scheme(source, scheme)
+        .ok_or_else(|| CmdError::not_found(format!("{scheme} ships no wallpaper")))?;
+    let meta = fs::metadata(&shipped.picture)
+        .map_err(|error| CmdError::new("failed", format!("{}: {error}", shipped.origin)))?;
+    let changed_at = meta
+        .modified()
+        .ok()
+        .and_then(|modified| modified.duration_since(UNIX_EPOCH).ok())
+        .unwrap_or_default();
+    let version = format!(
+        "{}\n{}\n{}",
+        shipped.origin,
+        meta.len(),
+        changed_at.as_nanos()
+    );
+    let name = format!(
+        "{SHIPPED_PREFIX}{}",
+        http::hex(&Sha1::digest(version.as_bytes()))
+    );
+    Ok(ShippedThumb {
+        picture: shipped.picture,
+        name,
+    })
+}
+
 impl Thumbs {
-    pub(super) fn ask(&mut self, cmd: Cmd, listings: &Arc<RepoListings>) {
+    pub(super) fn ask(
+        &mut self,
+        cmd: Cmd,
+        listings: &Arc<RepoListings>,
+        source: Option<&Arc<Path>>,
+    ) {
+        if let Some(scheme) = cmd.args.get("scheme") {
+            return self.shipped_asked(scheme, cmd.reply, source);
+        }
         let Some(url) = cmd
             .args
             .get("url")
@@ -101,7 +160,26 @@ impl Thumbs {
         let listings = Arc::clone(listings);
         self.naming.spawn(async move {
             let blob_sha = listings.sha_of(&asked.url).await;
-            Named { asked, blob_sha }
+            Named::Listed { asked, blob_sha }
+        });
+    }
+
+    fn shipped_asked(&mut self, scheme: &Value, reply: Reply, source: Option<&Arc<Path>>) {
+        let Some(scheme) = scheme
+            .as_str()
+            .filter(|scheme| schemes::is_scheme_id(scheme))
+            .map(str::to_owned)
+        else {
+            return reply.err(CmdError::bad_request("scheme: a scheme id".into()));
+        };
+        let source = source.map(Arc::clone);
+        self.naming.spawn(async move {
+            let found =
+                tokio::task::spawn_blocking(move || shipped_thumb(source.as_deref(), &scheme))
+                    .await;
+            let thumb =
+                found.unwrap_or_else(|error| Err(CmdError::new("internal", error.to_string())));
+            Named::Shipped { reply, thumb }
         });
     }
 
@@ -117,36 +195,60 @@ impl Thumbs {
                 return;
             }
         };
-        match named.blob_sha {
-            Ok(blob_sha) => self.wanted(named.asked, blob_sha, scheme_collections),
-            Err(error) => named.asked.reply.err(error),
+        match named {
+            Named::Listed {
+                asked,
+                blob_sha: Ok(blob_sha),
+            } => self.listed_wanted(asked, blob_sha, scheme_collections),
+            Named::Shipped {
+                reply,
+                thumb: Ok(thumb),
+            } => self.wanted(
+                reply,
+                Wanted {
+                    picture: Picture::OnDisk(thumb.picture),
+                    name: thumb.name,
+                },
+            ),
+            Named::Listed {
+                asked,
+                blob_sha: Err(error),
+            } => asked.reply.err(error),
+            Named::Shipped {
+                reply,
+                thumb: Err(error),
+            } => reply.err(error),
         }
     }
 
-    fn wanted(
+    fn listed_wanted(
         &mut self,
         asked: Asked,
         blob_sha: Option<BlobSha>,
         scheme_collections: &SchemeCollections,
     ) {
         let name = thumb_name(&asked.url, blob_sha.as_ref());
-        let kept = thumbs_dir().join(format!("{name}.{THUMB_EXTENSION}"));
-        if recently_used::touched(&kept) {
-            return asked.reply.ok(path_answer(&kept));
-        }
-        if let Some(waiting) = self.asked.get_mut(&name) {
-            waiting.push(asked.reply);
-            return;
-        }
         let made_ahead = blob_sha
             .filter(|_| scheme_collections.offers_by_default(&names::origin_of_url(&asked.url)))
             .map(MadeAhead::for_blob);
-        self.asked.insert(name.clone(), vec![asked.reply]);
-        self.queue.push_back(Wanted {
+        let picture = Picture::Web {
             url: asked.url,
-            name,
             made_ahead,
-        });
+        };
+        self.wanted(asked.reply, Wanted { picture, name });
+    }
+
+    fn wanted(&mut self, reply: Reply, wanted: Wanted) {
+        let kept = thumbs_dir().join(format!("{}.{THUMB_EXTENSION}", wanted.name));
+        if recently_used::touched(&kept) {
+            return reply.ok(path_answer(&kept));
+        }
+        if let Some(waiting) = self.asked.get_mut(&wanted.name) {
+            waiting.push(reply);
+            return;
+        }
+        self.asked.insert(wanted.name.clone(), vec![reply]);
+        self.queue.push_back(wanted);
         self.start_more();
     }
 
@@ -193,6 +295,16 @@ async fn fetched_made_ahead(made_ahead: Option<&MadeAhead>, into: &Path) -> bool
         .is_ok()
 }
 
+async fn covering_shrunk(
+    picture: &Path,
+    into: PathBuf,
+    shrink_turns: &Semaphore,
+) -> Result<PathBuf, CmdError> {
+    let cover = format!("{THUMB_WIDTH}x{THUMB_HEIGHT}");
+    let _shrink_turn = shrink_turns.acquire().await;
+    recolouring::shrunk(picture, into, &cover).await
+}
+
 async fn shrunk_here(
     url: &str,
     download: &Path,
@@ -201,11 +313,7 @@ async fn shrunk_here(
 ) -> Result<PathBuf, CmdError> {
     let fetched = download::downloaded(url, download).await;
     let shrunk = match fetched {
-        Ok(()) => {
-            let cover = format!("{THUMB_WIDTH}x{THUMB_HEIGHT}");
-            let _shrink_turn = shrink_turns.acquire().await;
-            recolouring::shrunk(download, into, &cover).await
-        }
+        Ok(()) => covering_shrunk(download, into, shrink_turns).await,
         Err(error) => Err(error),
     };
     if let Err(error) = tokio::fs::remove_file(download).await {
@@ -223,10 +331,15 @@ async fn made(wanted: &Wanted, shrink_turns: &Semaphore) -> Result<PathBuf, CmdE
     let download = folder.join(format!("{name}.download"));
     let shrinking = folder.join(format!("{name}.shrinking"));
     let kept = folder.join(format!("{name}.{THUMB_EXTENSION}"));
-    let shrunk = if fetched_made_ahead(wanted.made_ahead.as_ref(), &shrinking).await {
-        shrinking
-    } else {
-        shrunk_here(&wanted.url, &download, shrinking, shrink_turns).await?
+    let shrunk = match &wanted.picture {
+        Picture::Web { url, made_ahead } => {
+            if fetched_made_ahead(made_ahead.as_ref(), &shrinking).await {
+                shrinking
+            } else {
+                shrunk_here(url, &download, shrinking, shrink_turns).await?
+            }
+        }
+        Picture::OnDisk(picture) => covering_shrunk(picture, shrinking, shrink_turns).await?,
     };
     tokio::fs::rename(&shrunk, &kept)
         .await
