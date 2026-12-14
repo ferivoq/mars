@@ -4,6 +4,7 @@ enable mars-first-login.service
 enable mars-core.service
 enable mars-ui.service
 enable mars-cleanup.timer
+enable mars-store-check.timer
 enable xdg-user-dirs.service
 enable gnome-keyring-daemon.socket
 enable hypridle.service

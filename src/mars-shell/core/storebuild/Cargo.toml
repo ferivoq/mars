@@ -1,6 +1,6 @@
 [package]
 name = "mars-store-build"
-description = "Builds the Store's daily catalog from Flathub, the Arch AppStream catalog, the repos, the AUR and the curated file"
+description = "Builds the Store's daily catalog from Flathub, the Arch AppStream catalog, the repos, the AUR and the curated file, and checks the driver catalog"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
@@ -11,6 +11,7 @@ env_logger.workspace = true
 flate2.workspace = true
 jxl-oxide.workspace = true
 log.workspace = true
+mars-driver-catalog.workspace = true
 mars-fetch.workspace = true
 mars-textmatch.workspace = true
 mars-store-catalog.workspace = true

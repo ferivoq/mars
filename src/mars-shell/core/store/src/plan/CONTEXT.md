@@ -24,6 +24,22 @@ worked out before the password prompt (STORE-BUILD.plan.md contract §4).
   app's, so the job and the sheet need nothing new. Its install is always behind the mirrors
   (`-Sup --needed -- NAMES`, helper `update NAMES`, `system_first` even with 0 updates): a
   driver package can depend on a bare `linux`, which `-Sp` never shows as an update.
+- Replaces (`kind: packages` installs only): pacman's print mode skips the conflict check
+  (`-p` sets `NOCONFLICTS`), so `-Sup` neither fails on a conflict nor lists what it would take
+  out. The planner works that out itself (`planner/replaced.rs`, alpm's outer conflicts): an
+  installed package outside the printed list is replaced when the sync `%CONFLICTS%` of a
+  requested package or a new dependency (a printed row that is a target or not installed; the
+  system-first upgrades run without `--ask`, so they never count) matches it, or its own local
+  `%CONFLICTS%` matches one of those, by name or `%PROVIDES%`, with versions compared as pacman
+  does (a versioned conflict matches a provide only through `=VERSION`; one parser for
+  `NAME[OP VERSION]`, `mars_pacman::Relation`). They go in the plan's `replaces` (sorted names, `[]` when none; the caller
+  names none itself), their installed size comes off `installed_delta`, and the sheet says
+  "Replaces NAME". The way back from a driver is the same: drivers asks for an install of the
+  stock package, which the driver's own `%CONFLICTS%` makes replace it. A plan with `replaces`
+  runs as `store-helper replace` (job/CONTEXT.md); root works out again which of these it may
+  take out, and its hook, not this list, is what pacman is held to. A plan with `replaces` and
+  AUR builds or `ends_holds` is refused (`cant_replace`): `install-built` and `update --anyway`
+  answer no conflict.
 - `kind: install_anyway` (Install Anyway on a skipped app) plans like a packages install: always
   behind (`-Sup --needed -- PKG HELD...`), its plan's `kind` is `install`, and only it says
   `ends_holds: true`, which the job turns into `update --anyway`. HELD are the held packages

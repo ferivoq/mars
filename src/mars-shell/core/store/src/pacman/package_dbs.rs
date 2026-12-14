@@ -1,13 +1,14 @@
 use std::cmp::Ordering;
 use std::path::Path;
 
-use mars_store_catalog::package_name_of;
+use mars_pacman::Relation;
+use mars_pacman::SYNC_FOLDER;
+use mars_pacman::vercmp;
 use thiserror::Error;
 
 use super::held::HeldPackages;
 use super::local_db::{LOCAL_FOLDER, LocalDb, LocalDbError, LocalPackage};
-use super::sync_db::{self, SYNC_FOLDER, SyncDb, SyncDbError, SyncPackage};
-use super::vercmp::vercmp;
+use super::sync_db::{self, SyncDb, SyncDbError, SyncPackage};
 
 pub(crate) const PACMAN_DB_FOLDER: &str = "/var/lib/pacman";
 
@@ -77,7 +78,7 @@ impl PackageDbs {
                 package
                     .provides
                     .lines()
-                    .any(|entry| package_name_of(entry) == name)
+                    .any(|entry| Relation::of(entry).name == name)
             })
     }
 

@@ -36,6 +36,16 @@ pub(crate) enum PlanError {
     Space(rustix::io::Errno),
     #[error(transparent)]
     Aur(#[from] AurPlanError),
+    #[error(transparent)]
+    Replace(#[from] ReplaceError),
+}
+
+#[derive(Debug, Error, PartialEq, Eq)]
+pub(crate) enum ReplaceError {
+    #[error("a plan that replaces installed packages can't also build from the AUR")]
+    WithBuilds,
+    #[error("a plan that replaces installed packages can't also end holds")]
+    EndingHolds,
 }
 
 impl AskError {
@@ -62,6 +72,7 @@ impl PlanError {
             PlanError::Aur(AurPlanError::NotInAur(_) | AurPlanError::Unresolvable { .. }) => {
                 "not_found"
             }
+            PlanError::Replace(_) => "cant_replace",
             PlanError::Pacman(_) | PlanError::Dbs(_) | PlanError::Space(_) | PlanError::Aur(_) => {
                 "failed"
             }

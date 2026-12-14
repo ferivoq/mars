@@ -31,6 +31,8 @@ pub(crate) struct LocalPackage<'db> {
     pub(crate) version: &'db str,
     pub(crate) installed_size: u64,
     pub(crate) reason: InstallReason,
+    pub(crate) provides: &'db str,
+    pub(crate) conflicts: &'db str,
 }
 
 struct LocalRecord {
@@ -38,6 +40,8 @@ struct LocalRecord {
     version: Span,
     installed_size: u64,
     reason: InstallReason,
+    provides: Span,
+    conflicts: Span,
 }
 
 #[derive(Debug, Error)]
@@ -128,6 +132,8 @@ impl LocalDb {
             version: self.text.text(record.version),
             installed_size: record.installed_size,
             reason: record.reason,
+            provides: self.text.text(record.provides),
+            conflicts: self.text.text(record.conflicts),
         }
     }
 }
@@ -137,6 +143,8 @@ fn local_record(desc: &str, text: &mut TextPool) -> Result<LocalRecord, DamagedD
     let mut version = None;
     let mut installed_size = 0;
     let mut reason = InstallReason::Explicit;
+    let mut provides = Span::default();
+    let mut conflicts = Span::default();
     for section in desc::sections(desc) {
         match section.key {
             "NAME" => name = Some(text.keep(section.value)),
@@ -145,6 +153,8 @@ fn local_record(desc: &str, text: &mut TextPool) -> Result<LocalRecord, DamagedD
             "REASON" if section.number()? == DEPENDENCY_REASON => {
                 reason = InstallReason::Dependency;
             }
+            "PROVIDES" => provides = text.keep(section.value),
+            "CONFLICTS" => conflicts = text.keep(section.value),
             _ => {}
         }
     }
@@ -153,6 +163,8 @@ fn local_record(desc: &str, text: &mut TextPool) -> Result<LocalRecord, DamagedD
         version: version.ok_or_else(|| desc::missing("VERSION"))?,
         installed_size,
         reason,
+        provides,
+        conflicts,
     })
 }
 

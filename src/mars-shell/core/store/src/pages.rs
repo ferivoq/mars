@@ -4,6 +4,7 @@ use std::time::SystemTime;
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
+use mars_pacman::vercmp;
 use mars_store_catalog::App;
 use mars_store_catalog::AppIndex;
 use mars_store_catalog::AurBuild;
@@ -33,7 +34,6 @@ use crate::aur::offered;
 use crate::cached_icons::CachedIcons;
 use crate::live::Live;
 use crate::pacman::PackageState;
-use crate::pacman::vercmp;
 
 pub(crate) const PACKAGE_ID_PREFIX: &str = "pkg:";
 const TODAY_RECENT_ROWS: usize = 6;

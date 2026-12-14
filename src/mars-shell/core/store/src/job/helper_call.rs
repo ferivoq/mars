@@ -12,6 +12,7 @@ const REPO_FLAG: &str = "--repo";
 const TARGET_FLAG: &str = "--target";
 const SYSTEM_FIRST_FLAG: &str = "--system-first";
 const ANYWAY_FLAG: &str = "--anyway";
+const REPLACING_FLAG: &str = "--replacing";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Verb {
@@ -19,6 +20,7 @@ pub(crate) enum Verb {
     Remove,
     Update,
     InstallBuilt,
+    Replace,
     Repair,
 }
 
@@ -36,11 +38,16 @@ pub(crate) enum CallError {
     NoTarget,
     #[error("the plan's AUR build {0} has no base or commit")]
     UnreadableBuild(String),
+    #[error("a plan that replaces installed packages can't also build from the AUR")]
+    ReplaceWithBuilds,
+    #[error("a plan that replaces installed packages can't also end holds")]
+    ReplaceEndingHolds,
 }
 
 struct PlanRows<'plan> {
     packages: &'plan [Value],
     builds: Vec<String>,
+    replaces: Vec<String>,
     behind: bool,
 }
 
@@ -57,6 +64,7 @@ impl Verb {
             Verb::Remove => "remove",
             Verb::Update => "update",
             Verb::InstallBuilt => "install-built",
+            Verb::Replace => "replace",
             Verb::Repair => "repair",
         }
     }
@@ -64,7 +72,9 @@ impl Verb {
     #[must_use]
     pub(crate) fn waits_for_pacman(self) -> bool {
         match self {
-            Verb::Install | Verb::Remove | Verb::Update | Verb::InstallBuilt => true,
+            Verb::Install | Verb::Remove | Verb::Update | Verb::InstallBuilt | Verb::Replace => {
+                true
+            }
             Verb::Repair => false,
         }
     }
@@ -75,6 +85,9 @@ impl HelperCall {
         let rows = PlanRows::of(plan)?;
         let ends_holds = plan.get("ends_holds").and_then(Value::as_bool) == Some(true);
         match plan.get("kind").and_then(Value::as_str) {
+            Some("install") if ends_holds && !rows.replaces.is_empty() => {
+                Err(CallError::ReplaceEndingHolds)
+            }
             Some("install") if ends_holds => rows.install_anyway(),
             Some("install") => rows.install(),
             Some("remove") => Ok(HelperCall {
@@ -111,16 +124,34 @@ impl<'plan> PlanRows<'plan> {
         Ok(PlanRows {
             packages: listed("packages"),
             builds: built_arguments(listed("aur"))?,
+            replaces: listed("replaces")
+                .iter()
+                .filter_map(Value::as_str)
+                .map(String::from)
+                .collect(),
             behind: plan.get("system_first").is_some_and(Value::is_object),
         })
     }
 
     fn install(self) -> Result<HelperCall, CallError> {
         if !self.builds.is_empty() {
+            if !self.replaces.is_empty() {
+                return Err(CallError::ReplaceWithBuilds);
+            }
             let repo = self.names_from(REPO_SOURCE, &[TARGET, DEPENDENCY, BUILD_TOOL]);
             return Ok(self.install_built(repo));
         }
-        let targets = self.targets()?;
+        let mut targets = self.targets()?;
+        if !self.replaces.is_empty() {
+            push_flagged(&mut targets, REPLACING_FLAG, self.replaces);
+            if self.behind {
+                targets.push(SYSTEM_FIRST_FLAG.to_string());
+            }
+            return Ok(HelperCall {
+                verb: Verb::Replace,
+                arguments: targets,
+            });
+        }
         let verb = if self.behind {
             Verb::Update
         } else {
@@ -296,6 +327,70 @@ mod tests {
             "system_first": {"count": 1, "download": 10, "restart": true},
         });
         assert_eq!(argv_of(&plan), ["update", "gimp"]);
+    }
+
+    #[test]
+    fn an_install_that_replaces_names_them_under_replace_and_the_system_first_when_behind() {
+        let plan = json!({
+            "kind": "install",
+            "packages": [
+                row("libfprint-egismoc-sdcp", "repo", "target"),
+                row("glibc", "repo", "update"),
+            ],
+            "replaces": ["libfprint"],
+            "aur": [],
+            "system_first": {"count": 1, "download": 10, "restart": false},
+        });
+        assert_eq!(
+            argv_of(&plan),
+            [
+                "replace",
+                "libfprint-egismoc-sdcp",
+                "--replacing",
+                "libfprint",
+                "--system-first"
+            ]
+        );
+        let mut current = plan;
+        current["system_first"] = Value::Null;
+        assert_eq!(
+            argv_of(&current),
+            [
+                "replace",
+                "libfprint-egismoc-sdcp",
+                "--replacing",
+                "libfprint"
+            ]
+        );
+        let replacing_nothing = json!({
+            "kind": "install",
+            "packages": [row("libfprint", "repo", "target")],
+            "replaces": [],
+            "system_first": {"count": 0, "download": 0, "restart": false},
+        });
+        assert_eq!(argv_of(&replacing_nothing), ["update", "libfprint"]);
+    }
+
+    #[test]
+    fn a_replace_is_refused_beside_aur_builds_or_ended_holds_instead_of_dropped() {
+        let mut built = aur_install(&Value::Null);
+        built["replaces"] = json!(["libfprint"]);
+        assert_eq!(
+            HelperCall::for_plan(&built),
+            Err(CallError::ReplaceWithBuilds)
+        );
+        let anyway = json!({
+            "kind": "install",
+            "ends_holds": true,
+            "packages": [row("firefox", "repo", "target")],
+            "replaces": ["libfprint"],
+            "aur": [],
+            "system_first": {"count": 0, "download": 0, "restart": false},
+        });
+        assert_eq!(
+            HelperCall::for_plan(&anyway),
+            Err(CallError::ReplaceEndingHolds)
+        );
     }
 
     #[test]

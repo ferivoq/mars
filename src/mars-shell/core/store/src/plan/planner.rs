@@ -5,6 +5,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::mpsc::Sender;
 use std::thread;
 
+use mars_pacman::Relation;
 use mars_store_catalog::Source;
 use serde_json::Value;
 use serde_json::json;
@@ -24,6 +25,8 @@ use crate::pacman::shown_version;
 use crate::restart_rule::RestartRule;
 use errors::PlanError;
 use errors::SYSTEM_ROOT;
+use replaced::Builds;
+use replaced::Replaced;
 use rows::AurParts;
 use rows::PackageRow;
 use rows::Reason;
@@ -34,6 +37,7 @@ mod change;
 mod companions;
 mod errors;
 mod kept_plans;
+mod replaced;
 mod rows;
 #[cfg(test)]
 mod tests;
@@ -126,8 +130,10 @@ impl Planning {
             .map(|printed| package_row(printed, change, &changes, &dbs))
             .collect();
         rows.extend(aur_rows(&changes.aur, change, &dbs));
+        let replaced = Replaced::by(change, &changes.printed, &dbs);
+        replaced.runs_with(change, changes.builds())?;
         let download: u64 = rows.iter().map(|row| row.download).sum();
-        let installed_delta: i64 = rows.iter().map(|row| row.installed_delta).sum();
+        let installed_delta = replaced.taken_from(rows.iter().map(|row| row.installed_delta).sum());
         let free = free_bytes()?;
         let needed = download.saturating_add(installed_delta.max(0).unsigned_abs());
         let restart = !change.removes() && self.any_needs_restart(rows.iter());
@@ -150,6 +156,7 @@ impl Planning {
             "title": change.title(),
             "apps": change.apps(),
             "packages": rows.iter().map(PackageRow::to_json).collect::<Vec<Value>>(),
+            "replaces": replaced.names,
             "download": download,
             "installed_delta": installed_delta,
             "free": free,
@@ -252,7 +259,7 @@ impl Planning {
         if record
             .provides
             .iter()
-            .any(|provided| dbs.installed(provided_name(provided)).is_some())
+            .any(|provided| dbs.installed(Relation::of(provided).name).is_some())
         {
             return Ok(None);
         }
@@ -368,6 +375,14 @@ fn named_past_holds(
 }
 
 impl RepoChanges {
+    fn builds(&self) -> Builds {
+        if self.aur.builds.is_empty() {
+            Builds::Nothing
+        } else {
+            Builds::FromAur
+        }
+    }
+
     fn is_target(&self, change: &Change, package: &str) -> bool {
         change.is_target(package) || self.named_past_holds.iter().any(|name| name == package)
     }
@@ -395,10 +410,6 @@ impl RepoChanges {
             .and_then(|target| self.shown_version_of(target));
         json!({"version": version, "also": also})
     }
-}
-
-fn provided_name(provided: &str) -> &str {
-    provided.split(['=', '<', '>']).next().unwrap_or(provided)
 }
 
 fn is_behind(printed: &[Printed], is_installed: impl Fn(&str) -> bool) -> bool {

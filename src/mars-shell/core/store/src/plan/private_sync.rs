@@ -9,17 +9,16 @@ use std::time::Instant;
 
 use mars_fetch::http::HttpErr;
 use mars_fetch::http::Request;
+use mars_pacman::SYNC_FOLDER;
 use thiserror::Error;
 
 use crate::pacman::PACMAN_DB_FOLDER;
-use crate::pacman::configured_repos;
 
 const MIRRORLIST: &str = "/etc/pacman.d/mirrorlist";
 const SERVER_KEY: &str = "Server";
 const REPO_VARIABLE: &str = "$repo";
 const ARCH_VARIABLE: &str = "$arch";
 const DB_FOLDER: &str = "mars/store";
-const SYNC_FOLDER: &str = "sync";
 const LOCAL_FOLDER: &str = "local";
 const DB_SUFFIX: &str = ".db";
 const PART_EXTENSION: &str = "db.part";
@@ -88,14 +87,14 @@ impl PrivateSync {
         fs::create_dir_all(&sync).map_err(failed("making", &sync))?;
         let mirrorlist = read(Path::new(MIRRORLIST))?;
         let server = first_server(&mirrorlist).ok_or(SyncError::NoMirror)?;
-        let repos = configured_repos().map_err(SyncError::Repos)?;
+        let repos = mars_pacman::configured_repos().map_err(SyncError::Repos)?;
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .map_err(failed("starting downloads into", &sync))?;
         for repo in &repos {
             let url = repo_db_url(server, repo);
-            let copy = sync.join(format!("{repo}{DB_SUFFIX}"));
+            let copy = mars_pacman::db_file(&sync, repo);
             runtime.block_on(downloaded_if_changed(repo, &url, &copy))?;
         }
         self.refreshed_at = Some(Instant::now());

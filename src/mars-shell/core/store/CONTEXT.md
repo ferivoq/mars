@@ -1,7 +1,23 @@
 # mars-store
 
 `mars-store serve` answers mars-core's `store` module over the child wire (contract:
-`INTERFACE.md` §3.1w).
+`INTERFACE.md` §3.1w). `mars-store check` is the background half, run by
+`mars-store-check.timer` (a few minutes after login, then every 6 hours) with no window and no
+core.
+
+## Driver catalog (`check`)
+
+- `check` downloads the driver catalog (`../drivercat/CONTEXT.md`) when
+  `$XDG_STATE_HOME/mars/store/drivers-v1.toml` is missing, over a day old or dated in the future
+  (clock skew): a few KB, at most 1 MiB, checked by the lenient reader core uses before it
+  replaces the copy (a `.part` file renamed over it, removed when that fails). Identical bytes
+  are not rewritten, only re-stamped. A refused or failed download keeps the old copy, and so
+  does one whose `serial` is below that copy's, or the same with other bytes (when the copy
+  reads at all: a changed catalog always carries a new serial); offline is not a failure of the
+  unit. The download goes through `mars_fetch::http::Http`, so tests
+  hand it a fake.
+- It is the only thing that downloads it: Settings > Drivers reads whichever copy is there and
+  never starts a download. It does not write `updates.json` yet.
 
 ## Catalog data and live data
 
@@ -13,6 +29,12 @@
   part-of-mars list and the running kernel's package. Every row's `state`, `version` and `to`,
   the app page's `installed`, `removable` and `part_of_mars`, the Installed page and the repo
   half of search's "Other packages" come from it.
+- What any part of Mars reads of pacman the same way comes from `mars-pacman`: `vercmp`,
+  `Relation` (`NAME[OP VERSION]`), `configured_repos`, the sync folder and db paths, and the
+  sync db's archive (plain, gzip, zstd or xz, walked desc by desc with `for_each_desc`).
+  A repo whose db is missing is left out quietly; one whose db does not read (damaged, empty, or
+  compressed some other way) is left out with a warning, so one bad repo never hides the others.
+  `pacman/sync_db.rs` keeps only what the Store takes from each desc and how it holds it.
 - Pages publish only once both are there, so a button never shows Install and then flips to
   Open a moment later.
 - The catalog is refreshed (downloaded when stale) only after core's `catalog` call, which core

@@ -5,7 +5,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use super::vercmp::vercmp;
+use mars_pacman::vercmp;
 
 const HELD_FILE: &str = "/var/lib/mars-boot/held";
 const HELD_FILE_OVERRIDE: &str = "MARS_STORE_HELD";

@@ -54,6 +54,15 @@ answered 404/410). CACHE_DIR is kept between runs by the job (actions/cache):
 Flathub URL), `today.tsv` (App of the Day history), `aur/NAME` (shallow AUR clones). Each run
 rewrites the tables with only what it used, so the cache never grows past one catalog.
 
+`mars-store-build drivers DRIVERS_TOML OUT_DIR [PUBLISHED_TOML]` checks the driver catalog
+(`mars/.local/share/mars/store/drivers.toml`, rules in `../drivercat/CONTEXT.md`) with the strict
+reader and writes the same bytes to `OUT_DIR/drivers-v1.toml`; a broken file fails the run with
+the entry and field. Given the published asset, it also fails when the bytes changed but
+`serial` did not go up. A published copy with no `serial` key lets any serial follow it; any
+other that doesn't read (not TOML, another format version, a serial that isn't a number) fails
+the run. It fetches nothing (the job downloads the published asset first), so
+the job runs it before the catalog and publishes it on its own.
+
 ## Content
 
 - Text: Flathub's component first, then the Arch catalog's, then (AUR-only apps) the clone's

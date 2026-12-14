@@ -3,6 +3,7 @@ mod aur_clone;
 mod blurhash;
 mod content;
 mod curated;
+mod drivers;
 mod linking;
 mod logo_colour;
 mod media;
@@ -47,6 +48,9 @@ const ARCH_ICON_SUFFIXES: [&str; 2] = [".jxl", ".png"];
 const TODAY_STATE: &str = "today.tsv";
 const INPUT_MAX_BYTES: u64 = 128 * 1024 * 1024;
 const INPUT_MAX_TIME: Duration = Duration::from_mins(5);
+const DRIVERS_MODE: &str = "drivers";
+const USAGE: &str = "usage: mars-store-build CURATED_TOML OUT_DIR CACHE_DIR\n       \
+                     mars-store-build drivers DRIVERS_TOML OUT_DIR [PUBLISHED_TOML]";
 
 pub(crate) struct Inputs {
     pub(crate) flathub: Vec<Component>,
@@ -180,21 +184,29 @@ fn arch_icons(repo: &[RepoPackage]) -> anyhow::Result<BTreeMap<String, Vec<u8>>>
 
 fn main() -> anyhow::Result<()> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
-    let mut arguments = env::args_os().skip(1).map(PathBuf::from);
-    let (Some(curated_path), Some(out), Some(cache)) =
-        (arguments.next(), arguments.next(), arguments.next())
-    else {
-        anyhow::bail!("usage: mars-store-build CURATED_TOML OUT_DIR CACHE_DIR");
-    };
+    let arguments: Vec<PathBuf> = env::args_os().skip(1).map(PathBuf::from).collect();
+    match arguments.as_slice() {
+        [mode, source, out] if mode.as_os_str() == DRIVERS_MODE => {
+            drivers::published(source, out, None)
+        }
+        [mode, source, out, published] if mode.as_os_str() == DRIVERS_MODE => {
+            drivers::published(source, out, Some(published.as_path()))
+        }
+        [curated_path, out, cache] => catalog_built(curated_path, out, cache),
+        _ => anyhow::bail!(USAGE),
+    }
+}
+
+fn catalog_built(curated_path: &Path, out: &Path, cache: &Path) -> anyhow::Result<()> {
     let now = SystemTime::now();
-    let inputs = Inputs::fetched(&curated_path)?;
+    let inputs = Inputs::fetched(curated_path)?;
     let popularity = popularity::pkgstats()?;
     let arch_icons = arch_icons(&inputs.repo)?;
     let linked = linking::linked_apps(&inputs, now);
     report(&linked);
     let Linked { apps, broken } = linked;
-    fs::create_dir_all(&cache).with_context(|| format!("creating {}", cache.display()))?;
-    let snapshots = aur_clone::snapshots(&cache, &apps);
+    fs::create_dir_all(cache).with_context(|| format!("creating {}", cache.display()))?;
+    let snapshots = aur_clone::snapshots(cache, &apps);
     let sources = Sources {
         snapshots: &snapshots,
         popularity: &popularity,
@@ -204,7 +216,7 @@ fn main() -> anyhow::Result<()> {
         .filter_map(|app| content::drafted(app, &sources))
         .collect();
     output::sort_by_id(&mut drafts);
-    let mut media = Media::load(&cache);
+    let mut media = Media::load(cache);
     let gone = media.fill(&mut drafts, &arch_icons)?;
     media.save(&drafts)?;
     let state = cache.join(TODAY_STATE);
@@ -216,10 +228,10 @@ fn main() -> anyhow::Result<()> {
         inputs: &inputs,
         popularity: &popularity,
         now,
-        out: &out,
+        out,
     };
     output::catalog_written(&run, &drafts, &mut history)?;
-    media.publish(&drafts, &out)?;
+    media.publish(&drafts, out)?;
     output::report_written(&run, &broken, &gone, &drafts)?;
     fs::write(&state, history.to_string())
         .with_context(|| format!("writing {}", state.display()))?;

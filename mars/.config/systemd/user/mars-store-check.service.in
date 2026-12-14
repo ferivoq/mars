@@ -1,0 +1,11 @@
+[Unit]
+Description=Store check: downloads the driver catalog when the copy here is a day old (src/mars-shell/core/store)
+ConditionFileIsExecutable=@MARS_PREFIX@/bin/mars-store
+
+[Service]
+Environment=MARS_PREFIX=@MARS_PREFIX@
+Type=oneshot
+ExecStart=@MARS_PREFIX@/bin/mars-store check
+Slice=background.slice
+Nice=19
+IOSchedulingClass=idle

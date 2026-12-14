@@ -42,7 +42,6 @@ const DAY: Duration = Duration::from_hours(24);
 const FIREFIX: usize = 0;
 const GIMP: usize = 1;
 const FIREFOX: usize = 2;
-const TAR_BLOCK_BYTES: usize = 512;
 const INSTALLED_PACKAGES: &[(&str, &str)] = &[
     (
         "firefox-145.0-1",
@@ -195,50 +194,17 @@ fn catalog_bytes() -> Vec<u8> {
     mars_store_catalog::write(&contents).unwrap()
 }
 
-fn first_configured_repo() -> String {
-    let output = Command::new("pacman-conf")
-        .arg("--repo-list")
-        .output()
-        .unwrap();
-    String::from_utf8(output.stdout)
-        .unwrap()
-        .lines()
-        .next()
-        .unwrap()
-        .to_string()
-}
-
-fn tar_header(name: &str, size: usize) -> [u8; TAR_BLOCK_BYTES] {
-    let mut header = [0; TAR_BLOCK_BYTES];
-    header[..name.len()].copy_from_slice(name.as_bytes());
-    header[124..135].copy_from_slice(format!("{size:011o}").as_bytes());
-    header[156] = b'0';
-    header[257..265].copy_from_slice(b"ustar\x0000");
-    header
-}
-
-fn sync_db(descs: &[(&str, &str)]) -> Vec<u8> {
-    let mut tar = Vec::new();
-    for (folder, desc) in descs {
-        tar.extend_from_slice(&tar_header(&format!("{folder}/desc"), desc.len()));
-        tar.extend_from_slice(desc.as_bytes());
-        tar.resize(tar.len().next_multiple_of(TAR_BLOCK_BYTES), 0);
-    }
-    tar.resize(tar.len() + 2 * TAR_BLOCK_BYTES, 0);
-    tar
-}
-
 fn write_packages(pacman: &Path) {
     for (folder, desc) in INSTALLED_PACKAGES {
         let entry = pacman.join("local").join(folder);
         fs::create_dir_all(&entry).unwrap();
         fs::write(entry.join("desc"), desc).unwrap();
     }
-    fs::create_dir_all(pacman.join("sync")).unwrap();
-    let repo_db = pacman
-        .join("sync")
-        .join(format!("{}.db", first_configured_repo()));
-    fs::write(repo_db, sync_db(REPO_PACKAGES)).unwrap();
+    let sync_folder = pacman.join(mars_pacman::SYNC_FOLDER);
+    fs::create_dir_all(&sync_folder).unwrap();
+    let first_repo = mars_pacman::configured_repos().unwrap().remove(0);
+    let repo_db = mars_pacman::db_file(&sync_folder, &first_repo);
+    fs::write(repo_db, mars_pacman::fixtures::desc_tar(REPO_PACKAGES)).unwrap();
 }
 
 struct Store {

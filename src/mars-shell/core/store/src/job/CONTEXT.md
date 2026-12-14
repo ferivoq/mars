@@ -8,7 +8,10 @@ dotfiles); its line protocol is the contract this folder follows.
   shown in the sheet are exactly the ones handed to the helper.
 - Plan → helper verb: repo install `install TARGET`, or `update TARGET` when the plan has
   `system_first` (behind the mirrors); an install with `ends_holds` (Install Anyway)
-  `update --anyway TARGET...` (the app and the held packages it needs); remove `remove TARGET`;
+  `update --anyway TARGET...` (the app and the held packages it needs); an install with
+  `replaces` (a driver package or the stock one it took out, plan/CONTEXT.md)
+  `replace TARGET... --replacing NAME... [--system-first]` (`--system-first` when behind the
+  mirrors, as for `install-built`); remove `remove TARGET`;
   Update all `update`; repair `repair`. `--anyway` stays under `update`'s polkit action on
   purpose: `update TARGET` already installs a held TARGET (pacman takes a named package past
   IgnorePkg under `--noconfirm`), so the flag only ends the holds, once the upgrade has
@@ -18,6 +21,23 @@ dotfiles); its line protocol is the contract this folder follows.
   reason `target` (repo ones first, also under `--repo`: an app installed with an AUR companion), `--system-first` when behind the mirrors. A build never runs under `update`:
   its polkit action keeps the password for minutes, while `install-built` asks every time, and
   a PKGBUILD runs as root. Update all never rebuilds AUR apps: the planner gives it no builds.
+- `replace` has a polkit action of its own that asks every time (it takes software out). The
+  helper upgrades first only under `--system-first`, then runs `pacman -S --needed --ask=4 -- TARGET...`: 4 is
+  `ALPM_QUESTION_CONFLICT_PKG` (alpm.h), whose default No `--ask` turns to yes, and nothing else.
+  That answer can't name packages, so for that transaction the helper writes to
+  `/run/mars-store/replacing` the `--replacing` names that are installed and that it finds, from
+  pacman itself (`-Sp`, `-Si`, `-Qi`), in conflict with what the transaction installs; a name that
+  isn't refuses the job. pacman's first PreTransaction hook (`00-mars-store-conflicts.hook`,
+  `store-lock-check replacing`, NeedsTargets on every removal) stops any pacman, while that file
+  and the job lock are there, before anything changes, when it would remove a package not listed
+  (and on anything it can't read). Any other conflict fails as before (code `conflict`). Without
+  the hook, or a `store-lock-check` that answers `replacing --probe`, `replace` fails before
+  acting. A replace that fails before its transaction began says "Nothing was replaced." and
+  leaves no repair; one cut off after it began is finished by `repair`, before its upgrade,
+  which runs the same transaction again (the helper's job record keeps the names from just
+  before that transaction starts) or says the replace didn't happen.
+- A plan with `replaces` beside AUR builds or `ends_holds` is refused (`CallError`), never run
+  with the names dropped.
 - Install reason is the helper's: a `--target` is explicit, another built package new to the
   system a dependency, one already installed keeps its reason. So the split siblings an app
   needs go with it when it is removed.

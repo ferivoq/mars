@@ -457,7 +457,7 @@ shell_src=(src/mars-shell/Makefile src/mars-shell/core/Cargo.toml src/mars-shell
   src/mars-shell/core/picture src/mars-shell/core/recolour src/mars-shell/core/depth
   src/mars-shell/core/cleanup src/mars-shell/core/pinentry
   src/mars-shell/core/store
-  src/mars-shell/core/storecat src/mars-shell/core/fetch src/mars-shell/core/textmatch
+  src/mars-shell/core/storecat src/mars-shell/core/drivercat src/mars-shell/core/fetch src/mars-shell/core/textmatch
   src/mars-shell/core/collections
   src/mars-shell/ui/CMakeLists.txt src/mars-shell/ui/feels.json src/mars-shell/ui/src src/mars-shell/ui/calculator
   src/mars-shell/ui/qml src/mars-shell/ui/shaders)
@@ -668,6 +668,7 @@ systemctl --user enable mars-first-login.service
 systemctl --user reset-failed mars-core.service mars-ui.service 2>/dev/null
 systemctl --user enable mars-core.service mars-ui.service
 systemctl --user enable --now mars-cleanup.timer
+systemctl --user enable --now mars-store-check.timer
 systemctl --user enable --now xdg-user-dirs.service
 systemctl --user enable --now gnome-keyring-daemon.socket
 # A Hyprland update without setup.sh (mars-hyprland.hook): plugins rebuilt before the next login
