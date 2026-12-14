@@ -87,6 +87,9 @@ members = [
     "textmatch",
     "fetch",
     "storecat",
+    "hwids",
+    "drivercat",
+    "pacman",
     "storebuild",
     "store",
     "collections",
@@ -179,6 +182,9 @@ mars-core-windows = { path = "modules/windows" }
 mars-textmatch = { path = "textmatch" }
 mars-fetch = { path = "fetch" }
 mars-store-catalog = { path = "storecat" }
+mars-hardware-ids = { path = "hwids" }
+mars-driver-catalog = { path = "drivercat" }
+mars-pacman = { path = "pacman" }
 mars-picture = { path = "picture" }
 mars-wallpaper-collections = { path = "collections" }
 serde = { version = "1.0.229", features = ["derive"] }
@@ -216,6 +222,8 @@ toml_edit = { version = "0.25.19", default-features = false, features = ["parse"
 jiff = { version = "0.2.43", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 rusqlite = { version = "0.42.0", default-features = false }
 flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
+ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
+liblzma = { version = "0.4.4", default-features = false }
 quick-xml = { version = "0.37.5", default-features = false }
 resvg = { version = "0.50.0", default-features = false }
 harfrust = { version = "0.16.2", default-features = false, features = ["std"] }
