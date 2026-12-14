@@ -951,14 +951,15 @@ Glyphs are sent as Nerd Font code points.
   `glass` ("solid", "frosted", "clear" or "custom"; absent or anything else is "frosted"),
   `glass_focused` 50-100 and `glass_others` 40-100 (window opacity, %), `glass_blur` 0-100,
   `glass_darken` 0-60, `glass_bend` 0-100, `glass_rim` (bool), and `solid_apps` (window classes
-  separated by spaces, absent = "mpv imv vlc org.kde.kdenlive com.obsproject.Studio steam",
-  "" = none). Solid is 100/100/0/0/0/false, Frosted (today's look) 93/84/90/0/0/false, Clear
+  separated by spaces, absent = the classes in `$MARS_PREFIX/share/mars/hypr/solid-apps`, one
+  per line, "" = none). Solid is 100/100/0/0/0/false, Frosted (today's look) 93/84/90/0/0/false, Clear
   78/70/50/55/100/true; a missing number reads as Frosted's, one out of range at its nearest end.
 - Panel glass keys in `[windows]` (Settings > Bar & Panels), likewise the values in effect:
   `panel_glass` ("follow", "solid", "frosted", "clear" or "custom"; absent or anything else is
-  "follow"), `panel_ground` 10-100 (the shell's glass ground, %),
+  "clear"), `panel_ground` 10-100 (the shell's glass ground, %),
   `panel_darken` 0-60, `panel_bend` 0-100, `panel_rim` (bool). Solid is 100/0/0/false, Frosted
-  85/0/0/false, Clear 10/50/100/true. Panels have no blur of their own: they use the windows'.
+  85/0/0/false, Clear 10/50/100/true; a missing number reads as Clear's (the windows' while
+  following). Panels have no blur of their own: they use the windows'.
   Following, the numbers are the windows': darken, bend and rim as they are, the ground from `glass_focused`
   (clamp(85 + (focused - 93) * 3.6, floor, 100), rounded); core writes them whenever they change.
   The floor is 10 with the mars-glass plugin and 45 without; any panel ground under it reads at it.

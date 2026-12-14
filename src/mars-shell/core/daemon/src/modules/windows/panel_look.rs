@@ -3,6 +3,7 @@ use std::ops::RangeInclusive;
 use serde_json::{Map, Value, json};
 
 use super::glass::{self, BEND_RANGE, CUSTOM, DARKEN_RANGE, Look, MOST_GROUND};
+use super::glass_presets::GlassPresets;
 use crate::mailbox::CmdError;
 use crate::modules::theme::choice::Choice;
 use crate::modules::theme::settings_file::{
@@ -11,12 +12,13 @@ use crate::modules::theme::settings_file::{
 };
 
 const FOLLOW: &str = "follow";
+const CLEAR_CHOICE: &str = "clear";
 const GROUND_RANGE: RangeInclusive<i64> = 10..=MOST_GROUND;
 
 pub(super) const PANEL_GLASSES: Choice = Choice {
     key: PANEL_GLASS,
-    names: &[FOLLOW, "solid", "frosted", "clear", CUSTOM],
-    default: FOLLOW,
+    names: &[FOLLOW, "solid", "frosted", CLEAR_CHOICE, CUSTOM],
+    default: CLEAR_CHOICE,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,36 +29,10 @@ pub(super) struct PanelLook {
     pub rim: bool,
 }
 
-const SOLID: PanelLook = PanelLook {
-    ground: 100,
-    darken: 0,
-    bend: 0,
-    rim: false,
-};
-const FROSTED: PanelLook = PanelLook {
-    ground: 85,
-    darken: 0,
-    bend: 0,
-    rim: false,
-};
-const CLEAR: PanelLook = PanelLook {
-    ground: 10,
-    darken: 50,
-    bend: 100,
-    rim: true,
-};
-
-const PRESETS: [(&str, PanelLook); 3] = [("solid", SOLID), ("frosted", FROSTED), ("clear", CLEAR)];
-
-fn preset(name: &str) -> Option<PanelLook> {
-    PRESETS
-        .iter()
-        .find(|(preset_name, _)| *preset_name == name)
-        .map(|(_, look)| *look)
-}
-
-fn presets(bend_installed: bool) -> Value {
-    let numbers: Map<String, Value> = PRESETS
+fn published_presets(presets: &GlassPresets, bend_installed: bool) -> Value {
+    let numbers: Map<String, Value> = presets
+        .panels
+        .all()
         .iter()
         .map(|(name, look)| ((*name).to_string(), look.floored(bend_installed).numbers()))
         .collect();
@@ -68,41 +44,51 @@ fn choice_in_effect(saved: &WindowsSetting) -> &str {
 }
 
 impl PanelLook {
-    fn following(windows: Look, bend_installed: bool) -> PanelLook {
+    fn following(windows: Look, presets: &GlassPresets, bend_installed: bool) -> PanelLook {
         PanelLook {
-            ground: glass::ground(windows.focused, bend_installed),
+            ground: glass::ground(presets, windows.focused, bend_installed),
             darken: windows.darken,
             bend: windows.bend,
             rim: windows.rim,
         }
     }
 
-    fn named(name: &str, windows: Look, bend_installed: bool) -> Option<PanelLook> {
+    fn named(name: &str, windows: &WindowsGlass) -> Option<PanelLook> {
         if name == FOLLOW {
-            return Some(PanelLook::following(windows, bend_installed));
+            return Some(PanelLook::following(
+                windows.look,
+                &windows.presets,
+                windows.bend_installed,
+            ));
         }
-        preset(name)
+        windows.presets.panels.named(name)
     }
 
-    fn saved(saved: &WindowsSetting) -> PanelLook {
+    fn saved(saved: &WindowsSetting, missing: PanelLook) -> PanelLook {
         let number = |value: Option<i64>, fallback: i64, range: RangeInclusive<i64>| {
             value
                 .unwrap_or(fallback)
                 .clamp(*range.start(), *range.end())
         };
         PanelLook {
-            ground: number(saved.panel_ground, FROSTED.ground, GROUND_RANGE),
-            darken: number(saved.panel_darken, FROSTED.darken, DARKEN_RANGE),
-            bend: number(saved.panel_bend, FROSTED.bend, BEND_RANGE),
-            rim: saved.panel_rim.unwrap_or(FROSTED.rim),
+            ground: number(saved.panel_ground, missing.ground, GROUND_RANGE),
+            darken: number(saved.panel_darken, missing.darken, DARKEN_RANGE),
+            bend: number(saved.panel_bend, missing.bend, BEND_RANGE),
+            rim: saved.panel_rim.unwrap_or(missing.rim),
         }
     }
 
-    pub(super) fn in_effect(saved: &WindowsSetting, bend_installed: bool) -> PanelLook {
-        let look = if choice_in_effect(saved) == FOLLOW {
-            PanelLook::following(Look::in_effect(saved), bend_installed)
+    pub(super) fn in_effect(
+        saved: &WindowsSetting,
+        presets: &GlassPresets,
+        bend_installed: bool,
+    ) -> PanelLook {
+        let choice = choice_in_effect(saved);
+        let look = if choice == FOLLOW {
+            PanelLook::following(Look::in_effect(saved, presets), presets, bend_installed)
         } else {
-            PanelLook::saved(saved)
+            let missing = presets.panels.named(choice).unwrap_or(presets.panels.clear);
+            PanelLook::saved(saved, missing)
         };
         look.floored(bend_installed)
     }
@@ -114,11 +100,16 @@ impl PanelLook {
         }
     }
 
-    pub(super) fn published(self, saved: &WindowsSetting, bend_installed: bool) -> Value {
+    pub(super) fn published(
+        self,
+        saved: &WindowsSetting,
+        presets: &GlassPresets,
+        bend_installed: bool,
+    ) -> Value {
         let mut shown = self.numbers();
         shown["choice"] = json!(choice_in_effect(saved));
         shown["least_ground"] = json!(glass::least_ground(bend_installed));
-        shown["presets"] = presets(bend_installed);
+        shown["presets"] = published_presets(presets, bend_installed);
         shown
     }
 
@@ -131,10 +122,10 @@ impl PanelLook {
         })
     }
 
-    fn entries(self) -> [(&'static str, Entry); 5] {
+    fn entries(self, presets: &GlassPresets) -> [(&'static str, Entry); 5] {
         [
             (PANEL_GROUND, Entry::Integer(self.ground)),
-            edge_entry(glass::panel_edge(self.ground)),
+            edge_entry(glass::panel_edge(presets, self.ground)),
             (PANEL_DARKEN, Entry::Integer(self.darken)),
             (PANEL_BEND, Entry::Integer(self.bend)),
             (PANEL_RIM, Entry::Flag(self.rim)),
@@ -142,8 +133,13 @@ impl PanelLook {
     }
 }
 
-pub(super) fn edge_out_of_step(saved: &WindowsSetting, bend_installed: bool) -> Option<i64> {
-    let edge = glass::panel_edge(PanelLook::in_effect(saved, bend_installed).ground);
+pub(super) fn edge_out_of_step(
+    saved: &WindowsSetting,
+    presets: &GlassPresets,
+    bend_installed: bool,
+) -> Option<i64> {
+    let ground = PanelLook::in_effect(saved, presets, bend_installed).ground;
+    let edge = glass::panel_edge(presets, ground);
     (saved.panel_edge.unwrap_or(glass::FULL_EDGE) != edge).then_some(edge)
 }
 
@@ -153,6 +149,7 @@ pub(super) fn edge_entry(edge: i64) -> (&'static str, Entry) {
 
 pub(super) struct WindowsGlass {
     pub look: Look,
+    pub presets: GlassPresets,
     pub bend_installed: bool,
 }
 
@@ -171,18 +168,18 @@ pub(super) fn entries(
     };
     let choice = asked_name.unwrap_or_else(|| choice_in_effect(saved));
     let follows = choice == FOLLOW;
-    let mut look = PanelLook::named(choice, windows.look, windows.bend_installed)
-        .unwrap_or_else(|| PanelLook::in_effect(saved, windows.bend_installed));
+    let mut look = PanelLook::named(choice, windows)
+        .unwrap_or_else(|| PanelLook::in_effect(saved, &windows.presets, windows.bend_installed));
     let changed_by_number = numbers_asked(args, &mut look)?;
     let mut entries = Vec::new();
     if changed_by_number {
         entries.push((PANEL_GLASS, Entry::Text(CUSTOM.into())));
-        entries.extend(look.entries());
+        entries.extend(look.entries(&windows.presets));
     } else if let Some(asked_choice) = asked {
         entries.push((PANEL_GLASS, asked_choice));
-        entries.extend(look.entries());
-    } else if follows && look != PanelLook::saved(saved) {
-        entries.extend(look.entries());
+        entries.extend(look.entries(&windows.presets));
+    } else if follows && look != PanelLook::saved(saved, look) {
+        entries.extend(look.entries(&windows.presets));
     }
     Ok(entries)
 }

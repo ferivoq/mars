@@ -2351,10 +2351,12 @@ dependencies = [
  "mars-core-kit",
  "mars-core-proto",
  "mars-core-theme-settings",
+ "mars-prefix",
  "rustix",
  "serde",
  "serde_json",
  "tokio",
+ "toml_edit",
 ]
 
 [[package]]

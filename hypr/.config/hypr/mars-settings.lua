@@ -1,9 +1,10 @@
 -- Reads one table of ~/.config/mars/settings.toml (per machine, written by mars-core for the
--- Settings app). Only flat `key = value` lines: booleans, numbers and "strings".
-return function(table_name)
+-- Settings app), or of another TOML file given as path, such as the glass presets Mars ships.
+-- Only flat `key = value` lines: booleans, numbers and "strings".
+return function(table_name, path)
     local config = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")
     local values = {}
-    local file = io.open(config .. "/mars/settings.toml")
+    local file = io.open(path or (config .. "/mars/settings.toml"))
     if not file then
         return values
     end

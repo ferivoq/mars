@@ -1,6 +1,7 @@
 -- Settings > Windows. mars-core runs this file again (hyprctl eval dofile) after each change,
 -- so a choice applies at once; at load it keeps them across reloads and logins.
-local chosen = dofile(mars_hypr_dir .. "mars-settings.lua")("windows")
+local read_table = dofile(mars_hypr_dir .. "mars-settings.lua")
+local chosen = read_table("windows")
 
 local spacings = {
     none = { inner = 0, outer = 0 },
@@ -90,7 +91,16 @@ if loaded["mars-fling2snap"] then
 end
 
 -- Settings > Windows > Glass. The numbers are the values in effect (core writes a preset's
--- numbers with its choice); a missing key reads as Frosted, as core reads it.
+-- numbers with its choice); a missing key reads as the chosen preset's, Frosted's for Custom, as
+-- core reads it. The presets' numbers are in glass-presets.toml beside this file, which mars-core
+-- reads too.
+local presets_file = mars_hypr_dir .. "glass-presets.toml"
+local frosted = read_table("windows.frosted", presets_file)
+local window_preset = read_table("windows." .. tostring(chosen.glass), presets_file)
+if next(window_preset) == nil then
+    window_preset = frosted
+end
+
 local function glass_number(key, fallback, low, high)
     local value = chosen[key]
     if type(value) ~= "number" then
@@ -99,21 +109,37 @@ local function glass_number(key, fallback, low, high)
     return math.floor(math.min(math.max(value, low), high))
 end
 
-local focused = glass_number("glass_focused", 93, 50, 100)
-local others = glass_number("glass_others", 84, 40, 100)
-local blur = glass_number("glass_blur", 90, 0, 100)
-local darken = glass_number("glass_darken", 0, 0, 60)
-local bend = glass_number("glass_bend", 0, 0, 100)
-local rim = chosen.glass_rim == true
+local function glass_flag(key, fallback)
+    if type(chosen[key]) == "boolean" then
+        return chosen[key]
+    end
+    return fallback
+end
+
+local focused = glass_number("glass_focused", window_preset.focused, 50, 100)
+local others = glass_number("glass_others", window_preset.others, 40, 100)
+local blur = glass_number("glass_blur", window_preset.blur, 0, 100)
+local darken = glass_number("glass_darken", window_preset.darken, 0, 60)
+local bend = glass_number("glass_bend", window_preset.bend, 0, 100)
+local rim = glass_flag("glass_rim", window_preset.rim)
+
+-- Settings > Bar & Panels > Glass. Core writes the numbers in effect with each choice; a missing
+-- key reads as the chosen preset's, Clear's (the default) for Custom, or, while the panels
+-- follow the windows, as the windows' number, as core reads it.
+local panels_follow = chosen.panel_glass == "follow"
+local panel_preset = read_table("panels." .. tostring(chosen.panel_glass), presets_file)
+if next(panel_preset) == nil then
+    panel_preset = read_table("panels.clear", presets_file)
+end
+local function panel_number(key, windows, low, high)
+    return glass_number("panel_" .. key, panels_follow and windows or panel_preset[key], low, high)
+end
 
 -- Hyprland's blur is one setting for windows and panels: panels that show glass over solid
 -- windows keep it on at Frosted strength, which the opaque windows never show
-local panels_glass = focused < 100
-if type(chosen.panel_ground) == "number" then
-    panels_glass = chosen.panel_ground < 100
-end
+local panels_glass = panel_number("ground", focused, 10, 100) < 100
 if blur == 0 and panels_glass then
-    blur = 90
+    blur = frosted.blur
 end
 
 local blur_passes = 1
@@ -143,20 +169,19 @@ hl.config({
     },
 })
 
--- Settings > Bar & Panels > Glass. Core writes the numbers in effect, those of the windows'
--- glass while the panels follow it; a missing key reads as the windows' number.
 if glass then
     hl.config({ plugin = { mars_glass = { bend = bend, rim = rim, darken = darken } } })
-    local panel_rim = rim
-    if type(chosen.panel_rim) == "boolean" then
-        panel_rim = chosen.panel_rim
+    local preset_rim = panel_preset.rim
+    if panels_follow then
+        preset_rim = rim
     end
+    local panel_rim = glass_flag("panel_rim", preset_rim)
     hl.config({
         plugin = {
             mars_glass = {
-                panel_bend = glass_number("panel_bend", bend, 0, 100),
+                panel_bend = panel_number("bend", bend, 0, 100),
                 panel_rim = panel_rim,
-                panel_darken = glass_number("panel_darken", darken, 0, 60),
+                panel_darken = panel_number("darken", darken, 0, 60),
             },
         },
     })
@@ -167,10 +192,21 @@ end
 
 -- Always solid: windows.lua declares this rule once with its effect. A named rule declared
 -- again keeps its place and takes the new match, but Hyprland adds its effects again each
--- time, so only the name, the match and enabled go here.
-local default_solid_apps = "mpv imv vlc org.kde.kdenlive com.obsproject.Studio steam"
+-- time, so only the name, the match and enabled go here. Without a saved list, Mars's own:
+-- the solid-apps file beside this one, which mars-core reads too.
+local function shipped_solid_apps()
+    local file = io.open(mars_hypr_dir .. "solid-apps", "r")
+    if not file then
+        return ""
+    end
+    local classes = file:read("*a")
+    file:close()
+    return classes
+end
+
+local solid_apps = type(chosen.solid_apps) == "string" and chosen.solid_apps or shipped_solid_apps()
 local solid_classes = {}
-for class in (type(chosen.solid_apps) == "string" and chosen.solid_apps or default_solid_apps):gmatch("%S+") do
+for class in solid_apps:gmatch("%S+") do
     table.insert(solid_classes, (class:gsub("%.", "\\.")))
 end
 

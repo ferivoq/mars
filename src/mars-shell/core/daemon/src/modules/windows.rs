@@ -1,4 +1,5 @@
 mod glass;
+mod glass_presets;
 mod layout;
 mod named_app;
 mod panel_look;
@@ -26,6 +27,7 @@ use crate::modules::theme::trial::{Mode, SettingsFiles};
 use crate::util::desktop;
 use crate::util::xdg;
 use glass::Look;
+use glass_presets::GlassPresets;
 use named_app::NamedApp;
 use panel_look::{PanelLook, WindowsGlass};
 
@@ -71,12 +73,21 @@ impl Module for Windows {
         Box::pin(async move {
             let files = SettingsFiles::of(&ctx.opts.dir);
             let saved = files.clone();
-            let chosen =
-                tokio::task::spawn_blocking(move || saved.in_effect_or_default().windows).await?;
+            let (chosen, shipped_solid_apps, glass_presets) =
+                tokio::task::spawn_blocking(move || {
+                    (
+                        saved.in_effect_or_default().windows,
+                        glass::shipped_solid_apps(),
+                        GlassPresets::shipped(),
+                    )
+                })
+                .await?;
             let mut plugin_changes = ctx.hub.follow(&[plugins::TOPIC]);
             let mut windows = Choices {
                 files,
                 chosen,
+                shipped_solid_apps,
+                glass_presets,
                 plugins: None,
             };
             if ctx.acting().is_ok() {
@@ -96,6 +107,8 @@ impl Module for Windows {
 struct Choices {
     files: SettingsFiles,
     chosen: WindowsSetting,
+    shipped_solid_apps: String,
+    glass_presets: GlassPresets,
     plugins: Option<Value>,
 }
 
@@ -154,6 +167,7 @@ impl Choices {
             self.solid_apps()
         );
         let bend_installed = self.bend_installed();
+        let presets = &self.glass_presets;
         ctx.state(
             TOPIC,
             json!({
@@ -178,9 +192,10 @@ impl Choices {
                     "inner": inner,
                     "outer": outer,
                 },
-                "glass": Look::in_effect(&self.chosen).published(&self.chosen, bend_installed),
-                "panel_glass": PanelLook::in_effect(&self.chosen, bend_installed)
-                    .published(&self.chosen, bend_installed),
+                "glass": Look::in_effect(&self.chosen, presets)
+                    .published(&self.chosen, presets, bend_installed),
+                "panel_glass": PanelLook::in_effect(&self.chosen, presets, bend_installed)
+                    .published(&self.chosen, presets, bend_installed),
                 "lens_draws": self.lens_draws(),
                 "solid_apps": solid_apps,
             }),
@@ -188,7 +203,7 @@ impl Choices {
     }
 
     async fn solid_apps(&self) -> Vec<NamedApp> {
-        let classes = glass::solid_apps_in_effect(&self.chosen);
+        let classes = glass::solid_apps_in_effect(&self.chosen, &self.shipped_solid_apps);
         tokio::task::spawn_blocking(move || {
             named_app::named_apps(&classes, &desktop::installed_apps())
         })
@@ -200,7 +215,7 @@ impl Choices {
     }
 
     async fn open_apps(&self) -> Result<Value, CmdError> {
-        let solid = glass::solid_apps_in_effect(&self.chosen);
+        let solid = glass::solid_apps_in_effect(&self.chosen, &self.shipped_solid_apps);
         if solid.len() >= glass::MAX_SOLID_APPS {
             return Ok(json!({ "apps": [], "full": true }));
         }
@@ -228,9 +243,10 @@ impl Choices {
         ctx.acting()?;
         let shake = shake_asked(args)?;
         let mut entries = entries(args)?;
-        let glass_entries = glass::entries(args, &self.chosen)?;
+        let glass_entries = glass::entries(args, &self.chosen, &self.glass_presets)?;
         let windows_glass = WindowsGlass {
-            look: Look::after(&self.chosen, &glass_entries),
+            look: Look::after(&self.chosen, &self.glass_presets, &glass_entries),
+            presets: self.glass_presets,
             bend_installed: self.bend_installed(),
         };
         entries.extend(glass_entries);
@@ -263,20 +279,28 @@ impl Choices {
     }
 
     async fn terminal_follows(&self) {
-        if let Err(error) = terminal_glass::ghostty_follows(&self.chosen).await {
+        if let Err(error) = terminal_glass::ghostty_follows(
+            &self.chosen,
+            &self.shipped_solid_apps,
+            &self.glass_presets,
+        )
+        .await
+        {
             log::warn!("windows: writing the terminal's glass: {error}");
         }
     }
 
     async fn edge_caught_up(&mut self) {
         let bend_installed = self.bend_installed();
-        let Some(edge) = panel_look::edge_out_of_step(&self.chosen, bend_installed) else {
+        let presets = self.glass_presets;
+        let Some(edge) = panel_look::edge_out_of_step(&self.chosen, &presets, bend_installed)
+        else {
             return;
         };
         let files = self.files.clone();
         let written = tokio::task::spawn_blocking(move || {
             files.written_in_effect_if(WINDOWS, &[panel_look::edge_entry(edge)], |now| {
-                panel_look::edge_out_of_step(&now.windows, bend_installed) == Some(edge)
+                panel_look::edge_out_of_step(&now.windows, &presets, bend_installed) == Some(edge)
             })
         })
         .await;

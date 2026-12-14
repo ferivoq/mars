@@ -1,7 +1,9 @@
+use std::fs;
 use std::ops::RangeInclusive;
 
 use serde_json::{Map, Value, json};
 
+use super::glass_presets::GlassPresets;
 use crate::mailbox::CmdError;
 use crate::modules::theme::choice::Choice;
 use crate::modules::theme::settings_file::{
@@ -16,14 +18,13 @@ pub(super) const BLUR_RANGE: RangeInclusive<i64> = 0..=100;
 pub(super) const DARKEN_RANGE: RangeInclusive<i64> = 0..=60;
 pub(super) const BEND_RANGE: RangeInclusive<i64> = 0..=100;
 pub(super) const MOST_GROUND: i64 = 100;
-const FROSTED_GROUND: i64 = 85;
 const GROUND_TENTHS_PER_OPACITY: i64 = 36;
 const TENTHS: i64 = 10;
 const LEAST_GROUND_WITH_BEND: i64 = 10;
 const LEAST_GROUND_BLUR_ONLY: i64 = 45;
 pub(super) const FULL_EDGE: i64 = 100;
 pub(super) const MAX_SOLID_APPS: usize = 32;
-const DEFAULT_SOLID_APPS: &str = "mpv imv vlc org.kde.kdenlive com.obsproject.Studio steam";
+const SHIPPED_SOLID_APPS_FILE: &str = "hypr/solid-apps";
 
 pub(super) const GLASSES: Choice = Choice {
     key: GLASS,
@@ -41,44 +42,12 @@ pub(super) struct Look {
     pub rim: bool,
 }
 
-const SOLID: Look = Look {
-    focused: 100,
-    others: 100,
-    blur: 0,
-    darken: 0,
-    bend: 0,
-    rim: false,
-};
-const FROSTED: Look = Look {
-    focused: 93,
-    others: 84,
-    blur: 90,
-    darken: 0,
-    bend: 0,
-    rim: false,
-};
-const CLEAR: Look = Look {
-    focused: 78,
-    others: 70,
-    blur: 50,
-    darken: 55,
-    bend: 100,
-    rim: true,
-};
-
-const PRESETS: [(&str, Look); 3] = [("solid", SOLID), ("frosted", FROSTED), ("clear", CLEAR)];
-
-fn preset(name: &str) -> Option<Look> {
-    PRESETS
+fn published_presets(presets: &GlassPresets, bend_installed: bool) -> Value {
+    let numbers: Map<String, Value> = presets
+        .windows
+        .all()
         .iter()
-        .find(|(preset_name, _)| *preset_name == name)
-        .map(|(_, look)| *look)
-}
-
-fn presets(bend_installed: bool) -> Value {
-    let numbers: Map<String, Value> = PRESETS
-        .iter()
-        .map(|(name, look)| ((*name).to_string(), look.shown(bend_installed)))
+        .map(|(name, look)| ((*name).to_string(), look.shown(presets, bend_installed)))
         .collect();
     Value::Object(numbers)
 }
@@ -93,39 +62,49 @@ pub(super) fn least_ground(bend_installed: bool) -> i64 {
 }
 
 #[must_use]
-pub(super) fn ground(opacity: i64, bend_installed: bool) -> i64 {
-    let tenths = FROSTED_GROUND * TENTHS + (opacity - FROSTED.focused) * GROUND_TENTHS_PER_OPACITY;
+pub(super) fn ground(presets: &GlassPresets, opacity: i64, bend_installed: bool) -> i64 {
+    let frosted_ground = presets.panels.frosted.ground;
+    let from_frosted = opacity - presets.windows.frosted.focused;
+    let tenths = frosted_ground * TENTHS + from_frosted * GROUND_TENTHS_PER_OPACITY;
     (tenths + TENTHS / 2)
         .div_euclid(TENTHS)
         .clamp(least_ground(bend_installed), MOST_GROUND)
 }
 
 #[must_use]
-pub(super) fn panel_edge(panel_ground: i64) -> i64 {
-    let clear_window_shows = MOST_GROUND - CLEAR.focused;
+pub(super) fn panel_edge(presets: &GlassPresets, panel_ground: i64) -> i64 {
+    let clear_window_shows = MOST_GROUND - presets.windows.clear.focused;
     let panel_shows = (MOST_GROUND - panel_ground).max(clear_window_shows);
     (FULL_EDGE * clear_window_shows + panel_shows / 2).div_euclid(panel_shows)
 }
 
 impl Look {
-    pub(super) fn in_effect(saved: &WindowsSetting) -> Look {
+    pub(super) fn in_effect(saved: &WindowsSetting, presets: &GlassPresets) -> Look {
         let number = |value: Option<i64>, fallback: i64, range: RangeInclusive<i64>| {
             value
                 .unwrap_or(fallback)
                 .clamp(*range.start(), *range.end())
         };
+        let missing = presets
+            .windows
+            .named(GLASSES.in_effect(saved.glass.as_deref()))
+            .unwrap_or(presets.windows.frosted);
         Look {
-            focused: number(saved.glass_focused, FROSTED.focused, FOCUSED_RANGE),
-            others: number(saved.glass_others, FROSTED.others, OTHERS_RANGE),
-            blur: number(saved.glass_blur, FROSTED.blur, BLUR_RANGE),
-            darken: number(saved.glass_darken, FROSTED.darken, DARKEN_RANGE),
-            bend: number(saved.glass_bend, FROSTED.bend, BEND_RANGE),
-            rim: saved.glass_rim.unwrap_or(FROSTED.rim),
+            focused: number(saved.glass_focused, missing.focused, FOCUSED_RANGE),
+            others: number(saved.glass_others, missing.others, OTHERS_RANGE),
+            blur: number(saved.glass_blur, missing.blur, BLUR_RANGE),
+            darken: number(saved.glass_darken, missing.darken, DARKEN_RANGE),
+            bend: number(saved.glass_bend, missing.bend, BEND_RANGE),
+            rim: saved.glass_rim.unwrap_or(missing.rim),
         }
     }
 
-    pub(super) fn after(saved: &WindowsSetting, entries: &[(&str, Entry)]) -> Look {
-        let mut look = Look::in_effect(saved);
+    pub(super) fn after(
+        saved: &WindowsSetting,
+        presets: &GlassPresets,
+        entries: &[(&str, Entry)],
+    ) -> Look {
+        let mut look = Look::in_effect(saved, presets);
         for (key, entry) in entries {
             match (*key, entry) {
                 (GLASS_FOCUSED, Entry::Integer(number)) => look.focused = *number,
@@ -140,20 +119,25 @@ impl Look {
         look
     }
 
-    pub(super) fn published(self, saved: &WindowsSetting, bend_installed: bool) -> Value {
-        let mut glass = self.shown(bend_installed);
+    pub(super) fn published(
+        self,
+        saved: &WindowsSetting,
+        presets: &GlassPresets,
+        bend_installed: bool,
+    ) -> Value {
+        let mut glass = self.shown(presets, bend_installed);
         glass["choice"] = json!(GLASSES.in_effect(saved.glass.as_deref()));
         glass["bend_installed"] = json!(bend_installed);
-        glass["presets"] = presets(bend_installed);
+        glass["presets"] = published_presets(presets, bend_installed);
         glass
     }
 
-    fn shown(self, bend_installed: bool) -> Value {
+    fn shown(self, presets: &GlassPresets, bend_installed: bool) -> Value {
         json!({
             "focused": self.focused,
             "others": self.others,
-            "ground": ground(self.focused, bend_installed),
-            "others_ground": ground(self.others, bend_installed),
+            "ground": ground(presets, self.focused, bend_installed),
+            "others_ground": ground(presets, self.others, bend_installed),
             "blur": self.blur,
             "darken": self.darken,
             "bend": self.bend,
@@ -173,11 +157,23 @@ impl Look {
     }
 }
 
-pub(super) fn solid_apps_in_effect(saved: &WindowsSetting) -> Vec<String> {
+#[must_use]
+pub(super) fn shipped_solid_apps() -> String {
+    let path = mars_prefix::share().join(SHIPPED_SOLID_APPS_FILE);
+    fs::read_to_string(&path).unwrap_or_else(|error| {
+        log::warn!(
+            "windows: no shipped always-solid apps in {}: {error}",
+            path.display()
+        );
+        String::new()
+    })
+}
+
+pub(super) fn solid_apps_in_effect(saved: &WindowsSetting, shipped: &str) -> Vec<String> {
     saved
         .solid_apps
         .as_deref()
-        .unwrap_or(DEFAULT_SOLID_APPS)
+        .unwrap_or(shipped)
         .split_whitespace()
         .map(String::from)
         .collect()
@@ -186,6 +182,7 @@ pub(super) fn solid_apps_in_effect(saved: &WindowsSetting) -> Vec<String> {
 pub(super) fn entries(
     args: &Value,
     saved: &WindowsSetting,
+    presets: &GlassPresets,
 ) -> Result<Vec<(&'static str, Entry)>, CmdError> {
     let mut entries = Vec::new();
     let asked = args
@@ -193,10 +190,10 @@ pub(super) fn entries(
         .map(|name| GLASSES.entry(name))
         .transpose()?;
     let named_preset = match &asked {
-        Some(Entry::Text(name)) => preset(name),
+        Some(Entry::Text(name)) => presets.windows.named(name),
         _ => None,
     };
-    let mut look = named_preset.unwrap_or_else(|| Look::in_effect(saved));
+    let mut look = named_preset.unwrap_or_else(|| Look::in_effect(saved, presets));
     let mut changed_by_number = false;
     for (key, range, slot) in [
         (GLASS_FOCUSED, FOCUSED_RANGE, &mut look.focused),

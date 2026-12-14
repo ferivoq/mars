@@ -10,10 +10,23 @@ option's name; core knows the choice names, and reads the gaps and the carry bac
 for the state.
 
 Glass (glass.rs): the numeric keys hold the values in effect, not only a Custom's, so
-Custom opens on the numbers of the choice it came from and the Lua never needs the presets; core
-owns the preset numbers (published as `glass.presets` for the UI's samples), the Lua owns what
-each number does to Hyprland. App names and icons for classes (`solid_apps`, `windows.open_apps`)
-come from `desktop::installed_apps().app_for`, as Activity's do. The always-solid apps are
+Custom opens on the numbers of the choice it came from. The presets' numbers, windows' and
+panels', live once in `hypr/.config/hypr/glass-presets.toml` (installed as
+`$MARS_PREFIX/share/mars/hypr/glass-presets.toml`). Core reads the installed file once at start,
+not a copy built in, because core and the hypr files ship in different packages and update apart;
+it publishes them as `glass.presets` and `panel_glass.presets` for the UI's samples. A missing or
+broken file is logged and every preset reads as Frosted (a copy in glass_presets.rs that a test
+holds to the repo's file): the windows keep Mars's usual look and every setting still works, where
+refusing glass changes would leave the published numbers with nothing to stand on.
+window-choices.lua reads the file beside itself (mars-settings.lua's reader, given the path) only
+for a missing key, since Hyprland loads before core at login. The Lua owns what each number does
+to Hyprland. App names and icons for classes (`solid_apps`, `windows.open_apps`)
+come from `desktop::installed_apps().app_for`, as Activity's do. Without a saved `solid_apps`,
+the list is Mars's own, in `hypr/.config/hypr/solid-apps` (installed as
+`$MARS_PREFIX/share/mars/hypr/solid-apps`): window-choices.lua reads it beside itself and core
+reads it once at start, so the two never disagree and an update's new list reaches everyone who
+never edited theirs (core writing the list into settings.toml would freeze it, and Hyprland loads
+before core at login). The always-solid apps are
 one named window rule: windows.lua declares "mars-always-solid" once with its opacity effect, and
 window-choices.lua re-declares it with only name, match and `enabled`. Hyprland 0.57 appends the
 effects of a named rule on every re-declaration (position and object are kept, `enabled` toggles
@@ -25,10 +38,13 @@ Ghostty keeps its text solid (terminal_glass.rs): core writes the focused number
 it is always solid) into `theme/ghostty-glass` and sends SIGUSR2 when the text changes, before the
 Lua runs, and window-choices.lua fades only an unfocused Ghostty, by others/focused, in
 `mars-terminal-glass` (an opacity effect added again wins over the earlier ones).
-Panel glass (panel_look.rs, Settings > Bar & Panels): `panel_glass` follows the windows'
-by default. Core writes the numbers in effect to the `panel_*` keys whenever a `windows.set` leaves
-them different from what following gives, so window-choices.lua only reads them (a missing key
-reads as the windows' own number there). Panels have no blur of their own: they use the windows'. The shell's glass ground (`ground`, `others_ground`,
+Panel glass (panel_look.rs, Settings > Bar & Panels): `panel_glass` is "clear" by default. Core
+writes the numbers in effect to the `panel_*` keys with each choice, and while following whenever a
+`windows.set` leaves them different from what following gives, so window-choices.lua only reads
+them. A missing key reads as the chosen preset's number (Clear's for Custom or an unknown
+choice), or as the windows' own while `panel_glass` is "follow", in both core and the Lua; a
+missing windows' key reads as the chosen `glass` preset's (Frosted's for Custom or an unknown
+choice). Panels have no blur of their own: they use the windows'. The shell's glass ground (`ground`, `others_ground`,
 `panel_glass.ground`) is derived here once, from the opacity, never in QML: below Frosted it falls
 fast to a floor of 10 with the mars-glass lens (it darkens what is behind) and 45 without it,
 where a light ground over little blur can't be read; a panel ground under the floor reads at it.
