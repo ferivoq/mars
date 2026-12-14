@@ -50,7 +50,8 @@ impl Default for WallpaperSetting {
     }
 }
 
-pub(super) const DEFAULT_SOUND_VOLUME: f64 = 0.7;
+pub(super) const DEFAULT_NOTIFICATIONS_VOLUME: f64 = 0.7;
+pub(super) const DEFAULT_SYSTEM_VOLUME: f64 = 0.3;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SoundsSetting {
@@ -64,8 +65,8 @@ impl Default for SoundsSetting {
     fn default() -> SoundsSetting {
         SoundsSetting {
             theme: None,
-            notifications_volume: DEFAULT_SOUND_VOLUME,
-            system_volume: DEFAULT_SOUND_VOLUME,
+            notifications_volume: DEFAULT_NOTIFICATIONS_VOLUME,
+            system_volume: DEFAULT_SYSTEM_VOLUME,
             picks: BTreeMap::new(),
         }
     }
@@ -314,11 +315,18 @@ impl Default for ClockSetting {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct IdleSetting {
+    pub both: IdleTimes,
+    pub on_battery: IdleTimes,
+    pub on_charger: IdleTimes,
+    pub lid: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct IdleTimes {
     pub dim: Option<i64>,
     pub lock: Option<i64>,
     pub screen_off: Option<i64>,
     pub sleep: Option<i64>,
-    pub lid: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

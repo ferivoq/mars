@@ -14,7 +14,8 @@ Every event belongs to one of two groups, a column of the event table: Notificat
 preview of its events; a note's own file (`{file}`) plays at the Notifications volume, and clicks
 is told the System volume. In settings.toml `[sounds] volume` is the Notifications volume (the one
 volume before the split) and
-`system_volume` the System one; a file without `system_volume` starts System from `volume`.
+`system_volume` the System one. Missing, they are 0.7 and 0.3: a file without `system_volume`
+plays System at 0.3, whatever `volume` says.
 
 ## Variants of key and click packs
 

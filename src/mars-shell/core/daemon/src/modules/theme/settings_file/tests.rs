@@ -83,8 +83,8 @@ fn the_sounds_table_and_its_picks_round_trip_beside_the_others() {
     .unwrap();
     let before_system_volume = read_settings(&path).unwrap().sounds;
     assert!(
-        (before_system_volume.system_volume - 0.4).abs() < f64::EPSILON,
-        "a file from before the system volume starts it from the one volume it had"
+        (before_system_volume.system_volume - 0.3).abs() < f64::EPSILON,
+        "a missing system volume is the default, whatever the notifications volume"
     );
     update_table(&path, SOUNDS, &[(SYSTEM_VOLUME, Entry::Number(0.25))]).unwrap();
     let settings = update_table(

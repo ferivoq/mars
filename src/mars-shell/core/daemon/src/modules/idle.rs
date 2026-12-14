@@ -20,7 +20,7 @@ use crate::util::charge::{self, Levels, SAVER_BELOW_CHOICES, WARN_AT_CHOICES};
 use crate::util::user_manager::UserManager;
 use crate::util::xdg;
 use machine::Machine;
-use steps::Steps;
+use steps::{PoweredBy, StepSets, Supplies};
 
 pub const TOPIC: &str = "idle";
 pub const PRINT_DEFAULT_STEPS: &str = "--print-idle-steps";
@@ -89,6 +89,11 @@ impl Module for Idle {
     }
 }
 
+struct StepsChange {
+    table: &'static str,
+    entries: Vec<(&'static str, Entry)>,
+}
+
 struct Choices {
     files: SettingsFiles,
     chosen: IdleSetting,
@@ -98,8 +103,16 @@ struct Choices {
 }
 
 impl Choices {
+    fn step_sets(&self) -> StepSets {
+        StepSets::in_effect(
+            &self.chosen,
+            self.machine,
+            Supplies::of_machine(self.has_battery),
+        )
+    }
+
     fn publish(&self, ctx: &Ctx) {
-        let mut published = Steps::in_effect(&self.chosen, self.machine).published();
+        let mut published = self.step_sets().published();
         published[IDLE_LID] = LIDS.in_effect(self.chosen.lid.as_deref()).into();
         published[VIRTUAL_MACHINE] = (self.machine == Machine::Virtual).into();
         if self.has_battery {
@@ -124,28 +137,25 @@ impl Choices {
 
     async fn applied(&mut self, ctx: &Ctx, args: &Value) -> Result<(), CmdError> {
         ctx.acting()?;
-        let steps_asked = Steps::asked(args);
-        let mut entries = if steps_asked {
-            let before = Steps::in_effect(&self.chosen, self.machine);
-            before.changed_by(args)?.entries_changed_from(before)
-        } else {
-            Vec::new()
-        };
-        let lid = args.get(IDLE_LID);
-        if let Some(lid) = lid {
-            entries.push((IDLE_LID, LIDS.entry(lid)?));
-        }
+        let steps = self.steps_changed(args)?;
+        let lid = args.get(IDLE_LID).map(|lid| LIDS.entry(lid)).transpose()?;
         let battery = args
             .get(BATTERY)
             .map(|asked| self.battery_entries(asked))
             .transpose()?;
-        if !steps_asked && lid.is_none() && battery.is_none() {
+        if steps.is_empty() && lid.is_none() && battery.is_none() {
             return Err(CmdError::bad_request(
-                "dim, lock, screen_off, sleep, lid or battery".into(),
+                "on_battery, on_charger, lid or battery".into(),
             ));
         }
-        if !entries.is_empty() {
-            self.written(IDLE, entries).await?;
+        let steps_asked = !steps.is_empty();
+        for change in steps {
+            if !change.entries.is_empty() {
+                self.written(change.table, change.entries).await?;
+            }
+        }
+        if let Some(lid) = lid {
+            self.written(IDLE, vec![(IDLE_LID, lid)]).await?;
         }
         if let Some(battery) = battery {
             self.written(BATTERY, battery).await?;
@@ -154,6 +164,24 @@ impl Choices {
             self.hypridle_follows().await?;
         }
         Ok(())
+    }
+
+    fn steps_changed(&self, args: &Value) -> Result<Vec<StepsChange>, CmdError> {
+        let sets = self.step_sets();
+        let mut changes = Vec::new();
+        for powered_by in PoweredBy::EACH {
+            let Some(asked) = args.get(powered_by.key()) else {
+                continue;
+            };
+            let Some(before) = sets.of(powered_by) else {
+                return Err(CmdError::bad_request("this machine has no battery".into()));
+            };
+            changes.push(StepsChange {
+                table: powered_by.table(),
+                entries: before.changed_by(asked)?.entries_changed_from(before),
+            });
+        }
+        Ok(changes)
     }
 
     fn battery_entries(&self, asked: &Value) -> Result<Vec<(&'static str, Entry)>, CmdError> {
@@ -202,7 +230,7 @@ impl Choices {
     }
 
     async fn hypridle_follows(&self) -> Result<(), CmdError> {
-        let text = Steps::in_effect(&self.chosen, self.machine).hypridle_text();
+        let text = self.step_sets().hypridle_text();
         let path = listeners_path();
         let written_to = path.clone();
         let written = tokio::task::spawn_blocking(move || written_if_changed(&written_to, &text))
@@ -221,7 +249,12 @@ impl Choices {
 
 #[must_use]
 pub fn default_steps_text() -> String {
-    Steps::in_effect(&IdleSetting::default(), Machine::detected()).hypridle_text()
+    StepSets::in_effect(
+        &IdleSetting::default(),
+        Machine::detected(),
+        Supplies::of_machine(charge::has_battery()),
+    )
+    .hypridle_text()
 }
 
 fn listeners_path() -> PathBuf {

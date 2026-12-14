@@ -1202,6 +1202,11 @@ The waits Settings > Lock & Sleep sets before the screen dims, locks, turns off 
 computer sleeps.
 _Avoid_: timeouts, screensaver
 
+**On battery** / **On charger**:
+The two sets of idle steps, one for each power source; a machine without a battery has only
+the charger set.
+_Avoid_: on AC, plugged in, mains (in UI text)
+
 **Session sheet**:
 The sheet CTRL+ALT+DELETE opens: Lock, Sleep, Log out, Restart, Shut down, and Activity. Lock
 comes first so an Enter pressed at once does no harm. The shortcut list calls its binding

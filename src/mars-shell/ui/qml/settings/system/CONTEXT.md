@@ -28,8 +28,11 @@ About and Play are in `../CONTEXT.md`, About's Update History below.
   order (dim, lock, screen off, sleep; never doesn't count). A step's list offers only times no
   sooner than the steps before it, and a pick sends the later steps along, raised to it, so
   raising the dim past the lock moves the lock too. A time saved outside the list (the defaults
-  3 min 30 s and 4 min 10 s) is offered as well, so the row always names it. The Battery
-  section shows only when the topic has `battery`; its lists hold only levels core takes.
+  5 min 30 s and 10 min 30 s) is offered as well, so the row always names it. The steps come in
+  two sets, `on_battery` and `on_charger`; a "Times for" `Segmented` above them picks the set
+  the rows show and set (On battery first), and shows only when the topic has `on_battery` (a
+  machine with a battery). Without one the rows are the charger set. The Battery section shows
+  only when the topic has `battery`; its lists hold only levels core takes.
 - Date & Language (`system/RegionPage.qml`, core `region`, INTERFACE 3.25b): `region.read` when
   the page is made (and on reconnect) fills network time, which the topic doesn't carry until
   then. Time zone, Language and Formats each open into a search over a catalog fetched on first

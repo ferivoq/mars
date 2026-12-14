@@ -5,6 +5,11 @@ SettingsPage {
     id: page
 
     readonly property var idle: idleTopic.data
+    readonly property bool hasBattery: !!page.idle.on_battery
+    readonly property var sources: [{ key: "on_battery", name: "On battery" }, { key: "on_charger", name: "On charger" }]
+    property string sourceShown: "on_battery"
+    readonly property string source: hasBattery ? sourceShown : "on_charger"
+    readonly property var times: page.idle[page.source] ?? ({})
     readonly property list<string> steps: ["dim", "lock", "screen_off", "sleep"]
     readonly property list<int> durations: [60, 120, 180, 300, 600, 900, 1800, 3600]
 
@@ -23,7 +28,7 @@ SettingsPage {
         return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`
     }
     function earliest(step: string): int {
-        const before = steps.slice(0, steps.indexOf(step)).map(earlier => page.idle[earlier] ?? 0)
+        const before = steps.slice(0, steps.indexOf(step)).map(earlier => page.times[earlier] ?? 0)
         return Math.max(0, ...before)
     }
     function offered(step: string, chosen: int): var {
@@ -35,15 +40,15 @@ SettingsPage {
         return times.map(seconds => [spoken(seconds), seconds]).concat([["Never", 0]])
     }
     function changeFor(step: string, seconds: int): var {
-        const change = {}
-        change[step] = seconds
-        if (seconds === 0)
-            return change
+        const asked = {}
+        asked[step] = seconds
         for (const later of steps.slice(steps.indexOf(step) + 1)) {
-            const after = page.idle[later] ?? 0
-            if (after > 0 && after < seconds)
-                change[later] = seconds
+            const after = page.times[later] ?? 0
+            if (seconds > 0 && after > 0 && after < seconds)
+                asked[later] = seconds
         }
+        const change = {}
+        change[page.source] = asked
         return change
     }
 
@@ -53,7 +58,7 @@ SettingsPage {
     component StepRow: SettingsRow {
         id: stepRow
         required property string key
-        readonly property HeldPick stepPick: HeldPick { inEffect: page.idle[stepRow.key] }
+        readonly property HeldPick stepPick: HeldPick { inEffect: page.times[stepRow.key] }
         pickMenu: menu
         pickOptions: page.offered(stepRow.key, stepRow.stepPick.shown ?? 0)
         pickChosen: stepRow.stepPick.shown
@@ -75,6 +80,18 @@ SettingsPage {
     }
 
     SettingsGroup {
+        SettingsRow {
+            visible: page.hasBattery
+            title: "Times for"
+            trail: Component {
+                Segmented {
+                    objectName: "settings.lock.source"
+                    choices: page.sources
+                    chosen: page.sourceShown
+                    onPicked: key => { page.sourceShown = key }
+                }
+            }
+        }
         StepRow {
             key: "dim"
             title: "Turn screen dim after"
@@ -93,7 +110,7 @@ SettingsPage {
         StepRow {
             key: "sleep"
             title: "Sleep after"
-            sub: page.idle.virtual_machine && page.idle.sleep === 0 ? "Never by default in a virtual machine" : "No sooner than the screen turns off"
+            sub: page.idle.virtual_machine && page.times.sleep === 0 ? "Never by default in a virtual machine" : "No sooner than the screen turns off"
         }
     }
 

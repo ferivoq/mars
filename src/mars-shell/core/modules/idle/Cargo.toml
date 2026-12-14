@@ -10,6 +10,7 @@ mars-core-kit.workspace = true
 mars-core-theme-settings.workspace = true
 log.workspace = true
 mars-core-proto.workspace = true
+mars-prefix.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 zbus.workspace = true

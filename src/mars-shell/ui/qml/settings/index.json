@@ -143,6 +143,7 @@
   {"page": "game", "title": "Upscale", "words": ["fsr", "upscaling", "render scale"]},
   {"page": "game", "title": "Performance overlay", "words": ["fps counter", "mangohud", "frame rate"]},
   {"page": "lock", "title": "Lock & Sleep", "words": ["lock screen", "sleep", "suspend", "idle", "screen timeout"]},
+  {"page": "lock", "title": "Times for", "words": ["on battery", "on charger", "plugged in", "power source", "ac power"]},
   {"page": "lock", "title": "Turn screen dim after", "words": ["dim", "screen dim", "idle dim"]},
   {"page": "lock", "title": "Lock after", "words": ["auto lock", "lock timeout", "screen lock"]},
   {"page": "lock", "title": "Turn screen off after", "words": ["display off", "screen timeout", "blank screen"]},

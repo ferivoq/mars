@@ -6,13 +6,15 @@ use serde_json::{Value, json};
 use super::machine::Machine;
 use crate::mailbox::CmdError;
 use crate::modules::theme::settings_file::{
-    Entry, IDLE_DIM, IDLE_LOCK, IDLE_SCREEN_OFF, IDLE_SLEEP, IdleSetting,
+    Entry, IDLE_BATTERY_TIMES, IDLE_CHARGER_TIMES, IDLE_DIM, IDLE_LOCK, IDLE_ON_BATTERY,
+    IDLE_ON_CHARGER, IDLE_SCREEN_OFF, IDLE_SLEEP, IdleSetting, IdleTimes,
 };
 
 const LONGEST: Duration = Duration::from_hours(24);
 const KEYBOARD_DIM_LAG: Duration = Duration::from_secs(3);
 const FILE_HEAD: &str =
     "# Per machine, not in git. mars-core rewrites this from Settings > Lock & Sleep.\n";
+const POWERED_BY: &str = "mars-powered-by";
 const DIM_SCREEN: &str = "mars-idle-dim dim screen";
 const DIM_KEYBOARD: &str = "mars-idle-dim dim keyboard";
 const UNDIM: &str = "mars-idle-dim undim";
@@ -24,6 +26,70 @@ const SCREEN_BACK_ON: &str =
     "hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })' && mars-idle-dim undim";
 const SLEEP_UNLESS_BUSY: &str = "mars-idle-sleep";
 const SLEEP_NO_LONGER_DUE: &str = "rm -f \"$XDG_RUNTIME_DIR/mars-shell/sleep-due\"";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PoweredBy {
+    Battery,
+    Charger,
+}
+
+impl PoweredBy {
+    pub(super) const EACH: [PoweredBy; 2] = [PoweredBy::Battery, PoweredBy::Charger];
+
+    pub(super) fn key(self) -> &'static str {
+        match self {
+            PoweredBy::Battery => IDLE_BATTERY_TIMES,
+            PoweredBy::Charger => IDLE_CHARGER_TIMES,
+        }
+    }
+
+    pub(super) fn table(self) -> &'static str {
+        match self {
+            PoweredBy::Battery => IDLE_ON_BATTERY,
+            PoweredBy::Charger => IDLE_ON_CHARGER,
+        }
+    }
+
+    fn checked_as(self) -> &'static str {
+        match self {
+            PoweredBy::Battery => "battery",
+            PoweredBy::Charger => "charger",
+        }
+    }
+
+    #[must_use]
+    fn check(self) -> String {
+        format!(
+            "{} {}",
+            mars_prefix::libexec().join(POWERED_BY).display(),
+            self.checked_as()
+        )
+    }
+
+    fn saved(self, setting: &IdleSetting) -> &IdleTimes {
+        match self {
+            PoweredBy::Battery => &setting.on_battery,
+            PoweredBy::Charger => &setting.on_charger,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Supplies {
+    ChargerOnly,
+    BatteryAndCharger,
+}
+
+impl Supplies {
+    #[must_use]
+    pub(super) fn of_machine(has_battery: bool) -> Supplies {
+        if has_battery {
+            Supplies::BatteryAndCharger
+        } else {
+            Supplies::ChargerOnly
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
@@ -45,31 +111,73 @@ impl Step {
         }
     }
 
-    fn default_after(self, machine: Machine) -> Option<Duration> {
+    fn default_after(self, machine: Machine, powered_by: PoweredBy) -> Option<Duration> {
+        if self == Step::Sleep && machine == Machine::Virtual {
+            return None;
+        }
+        let [dim, lock, screen_off, sleep] = match powered_by {
+            PoweredBy::Battery => [120, 300, 330, 900],
+            PoweredBy::Charger => [300, 600, 630, 1800],
+        };
         let seconds = match self {
-            Step::Dim => 120,
-            Step::Lock => 210,
-            Step::ScreenOff => 250,
-            Step::Sleep if machine == Machine::Virtual => return None,
-            Step::Sleep => 300,
+            Step::Dim => dim,
+            Step::Lock => lock,
+            Step::ScreenOff => screen_off,
+            Step::Sleep => sleep,
         };
         Some(Duration::from_secs(seconds))
     }
 
-    fn saved(self, setting: &IdleSetting) -> Option<i64> {
+    fn saved(self, times: &IdleTimes) -> Option<i64> {
         match self {
-            Step::Dim => setting.dim,
-            Step::Lock => setting.lock,
-            Step::ScreenOff => setting.screen_off,
-            Step::Sleep => setting.sleep,
+            Step::Dim => times.dim,
+            Step::Lock => times.lock,
+            Step::ScreenOff => times.screen_off,
+            Step::Sleep => times.sleep,
+        }
+    }
+
+    fn listeners(self, after: Duration, only_on: Option<PoweredBy>) -> Vec<Listener> {
+        let listener = |at, on_timeout, on_resume| Listener {
+            after: at,
+            only_on,
+            on_timeout,
+            on_resume,
+        };
+        match self {
+            Step::Dim => vec![
+                listener(after, DIM_SCREEN, Some(UNDIM)),
+                listener(after + KEYBOARD_DIM_LAG, DIM_KEYBOARD, Some(UNDIM)),
+            ],
+            Step::Lock => vec![listener(after, LOCK_UNLESS_PLAYING, None)],
+            Step::ScreenOff => vec![listener(
+                after,
+                SCREEN_OFF_UNLESS_PLAYING,
+                Some(SCREEN_BACK_ON),
+            )],
+            Step::Sleep => vec![listener(
+                after,
+                SLEEP_UNLESS_BUSY,
+                Some(SLEEP_NO_LONGER_DUE),
+            )],
         }
     }
 }
 
 struct Listener {
     after: Duration,
+    only_on: Option<PoweredBy>,
     on_timeout: &'static str,
     on_resume: Option<&'static str>,
+}
+
+impl Listener {
+    fn on_timeout(&self) -> String {
+        match self.only_on {
+            Some(powered_by) => format!("{} && ({})", powered_by.check(), self.on_timeout),
+            None => self.on_timeout.to_string(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,27 +187,29 @@ pub(super) struct Steps {
 
 impl Steps {
     #[must_use]
-    pub(super) fn in_effect(setting: &IdleSetting, machine: Machine) -> Steps {
+    fn in_effect(setting: &IdleSetting, machine: Machine, powered_by: PoweredBy) -> Steps {
+        let own = powered_by.saved(setting);
         Steps {
-            after: Step::IN_ORDER.map(|step| match step.saved(setting) {
-                Some(0) => None,
-                Some(seconds) => u64::try_from(seconds)
-                    .ok()
-                    .map(Duration::from_secs)
-                    .filter(|after| *after <= LONGEST)
-                    .or(step.default_after(machine)),
-                None => step.default_after(machine),
+            after: Step::IN_ORDER.map(|step| {
+                Saved::of(step.saved(own))
+                    .or_else(|| Saved::of(step.saved(&setting.both)))
+                    .map_or_else(|| step.default_after(machine, powered_by), Saved::after)
             }),
         }
     }
 
-    pub(super) fn asked(args: &Value) -> bool {
+    fn asked(args: &Value) -> bool {
         Step::IN_ORDER
             .iter()
             .any(|step| args.get(step.key()).is_some())
     }
 
     pub(super) fn changed_by(self, args: &Value) -> Result<Steps, CmdError> {
+        if !Steps::asked(args) {
+            return Err(CmdError::bad_request(
+                "a set of steps: {dim?, lock?, screen_off?, sleep?}".into(),
+            ));
+        }
         let mut changed = self;
         for (slot, step) in changed.after.iter_mut().zip(Step::IN_ORDER) {
             let Some(asked) = args.get(step.key()) else {
@@ -132,48 +242,82 @@ impl Steps {
     }
 
     #[must_use]
-    pub(super) fn published(&self) -> Value {
+    fn published(&self) -> Value {
         let mut published = json!({});
         for (step, after) in Step::IN_ORDER.iter().zip(self.after) {
             published[step.key()] = seconds(after).into();
         }
         published
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct StepSets {
+    on_battery: Option<Steps>,
+    on_charger: Steps,
+}
+
+impl StepSets {
+    #[must_use]
+    pub(super) fn in_effect(
+        setting: &IdleSetting,
+        machine: Machine,
+        supplies: Supplies,
+    ) -> StepSets {
+        StepSets {
+            on_battery: (supplies == Supplies::BatteryAndCharger)
+                .then(|| Steps::in_effect(setting, machine, PoweredBy::Battery)),
+            on_charger: Steps::in_effect(setting, machine, PoweredBy::Charger),
+        }
+    }
+
+    #[must_use]
+    pub(super) fn of(&self, powered_by: PoweredBy) -> Option<Steps> {
+        match powered_by {
+            PoweredBy::Battery => self.on_battery,
+            PoweredBy::Charger => Some(self.on_charger),
+        }
+    }
+
+    fn each(&self) -> Vec<(PoweredBy, Steps)> {
+        PoweredBy::EACH
+            .into_iter()
+            .filter_map(|powered_by| Some((powered_by, self.of(powered_by)?)))
+            .collect()
+    }
+
+    #[must_use]
+    pub(super) fn published(&self) -> Value {
+        let mut published = json!({});
+        for (powered_by, steps) in self.each() {
+            published[powered_by.key()] = steps.published();
+        }
+        published
+    }
 
     fn listeners(&self) -> Vec<Listener> {
+        let sets = self.each();
         let mut listeners = Vec::new();
-        for (step, after) in Step::IN_ORDER.into_iter().zip(self.after) {
-            let Some(after) = after else {
-                continue;
-            };
-            match step {
-                Step::Dim => {
-                    listeners.push(Listener {
-                        after,
-                        on_timeout: DIM_SCREEN,
-                        on_resume: Some(UNDIM),
-                    });
-                    listeners.push(Listener {
-                        after: after + KEYBOARD_DIM_LAG,
-                        on_timeout: DIM_KEYBOARD,
-                        on_resume: Some(UNDIM),
-                    });
-                }
-                Step::Lock => listeners.push(Listener {
-                    after,
-                    on_timeout: LOCK_UNLESS_PLAYING,
-                    on_resume: None,
-                }),
-                Step::ScreenOff => listeners.push(Listener {
-                    after,
-                    on_timeout: SCREEN_OFF_UNLESS_PLAYING,
-                    on_resume: Some(SCREEN_BACK_ON),
-                }),
-                Step::Sleep => listeners.push(Listener {
-                    after,
-                    on_timeout: SLEEP_UNLESS_BUSY,
-                    on_resume: Some(SLEEP_NO_LONGER_DUE),
-                }),
+        for (index, step) in Step::IN_ORDER.into_iter().enumerate() {
+            let afters: Vec<(PoweredBy, Duration)> = sets
+                .iter()
+                .filter_map(|(powered_by, steps)| Some((*powered_by, steps.after[index]?)))
+                .collect();
+            let mut times: Vec<Duration> = afters.iter().map(|(_, after)| *after).collect();
+            times.sort_unstable();
+            times.dedup();
+            for after in times {
+                let due: Vec<PoweredBy> = afters
+                    .iter()
+                    .filter(|(_, due_after)| *due_after <= after)
+                    .map(|(powered_by, _)| *powered_by)
+                    .collect();
+                let only_on = if due.len() == sets.len() {
+                    None
+                } else {
+                    due.first().copied()
+                };
+                listeners.extend(step.listeners(after, only_on));
             }
         }
         listeners
@@ -187,7 +331,7 @@ impl Steps {
                 text,
                 "\nlistener {{\n    timeout = {}\n    on-timeout = {}\n",
                 listener.after.as_secs(),
-                listener.on_timeout
+                listener.on_timeout()
             )
             .expect("writing to a String never fails");
             if let Some(on_resume) = listener.on_resume {
@@ -197,6 +341,29 @@ impl Steps {
             text.push_str("}\n");
         }
         text
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Saved {
+    Off,
+    After(Duration),
+}
+
+impl Saved {
+    fn of(seconds: Option<i64>) -> Option<Saved> {
+        let after = Duration::from_secs(u64::try_from(seconds?).ok()?);
+        if after.is_zero() {
+            return Some(Saved::Off);
+        }
+        (after <= LONGEST).then_some(Saved::After(after))
+    }
+
+    fn after(self) -> Option<Duration> {
+        match self {
+            Saved::Off => None,
+            Saved::After(after) => Some(after),
+        }
     }
 }
 
@@ -222,176 +389,4 @@ fn seconds(after: Option<Duration>) -> i64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const TODAYS_FILE: &str = "# Per machine, not in git. mars-core rewrites this from Settings > Lock & Sleep.
-
-listener {
-    timeout = 120
-    on-timeout = mars-idle-dim dim screen
-    on-resume = mars-idle-dim undim
-}
-
-listener {
-    timeout = 123
-    on-timeout = mars-idle-dim dim keyboard
-    on-resume = mars-idle-dim undim
-}
-
-listener {
-    timeout = 210
-    on-timeout = playerctl -a status 2>/dev/null | grep -q Playing || loginctl lock-session
-}
-
-listener {
-    timeout = 250
-    on-timeout = playerctl -a status 2>/dev/null | grep -q Playing || hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'
-    on-resume = hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })' && mars-idle-dim undim
-}
-
-listener {
-    timeout = 300
-    on-timeout = mars-idle-sleep
-    on-resume = rm -f \"$XDG_RUNTIME_DIR/mars-shell/sleep-due\"
-}
-";
-
-    #[test]
-    fn nothing_saved_gives_todays_steps() {
-        let steps = Steps::in_effect(&IdleSetting::default(), Machine::Physical);
-        assert_eq!(
-            steps.published(),
-            json!({"dim": 120, "lock": 210, "screen_off": 250, "sleep": 300})
-        );
-        assert_eq!(steps.hypridle_text(), TODAYS_FILE);
-    }
-
-    #[test]
-    fn a_step_set_to_never_has_no_listener() {
-        let steps = Steps::in_effect(
-            &IdleSetting {
-                dim: Some(0),
-                sleep: Some(0),
-                ..IdleSetting::default()
-            },
-            Machine::Physical,
-        );
-        let text = steps.hypridle_text();
-        assert!(!text.contains("mars-idle-dim dim"));
-        assert!(!text.contains("mars-idle-sleep"));
-        assert!(text.contains("timeout = 210"));
-        assert_eq!(steps.published()["dim"], 0);
-    }
-
-    #[test]
-    fn a_later_step_cannot_come_before_an_earlier_one() {
-        let today = Steps::in_effect(&IdleSetting::default(), Machine::Physical);
-        assert_eq!(
-            today.changed_by(&json!({"lock": 60})).unwrap_err().code,
-            "bad_request"
-        );
-        let raised = today
-            .changed_by(&json!({"dim": 600, "lock": 600, "screen_off": 900, "sleep": 0}))
-            .unwrap();
-        assert_eq!(
-            raised.published(),
-            json!({"dim": 600, "lock": 600, "screen_off": 900, "sleep": 0})
-        );
-        let without_dim = today.changed_by(&json!({"dim": 0, "lock": 60})).unwrap();
-        assert_eq!(without_dim.published()["lock"], 60);
-    }
-
-    #[test]
-    fn only_the_steps_that_move_are_written() {
-        let today = Steps::in_effect(&IdleSetting::default(), Machine::Physical);
-        let keys = |args: Value| -> Vec<&'static str> {
-            today
-                .changed_by(&args)
-                .unwrap()
-                .entries_changed_from(today)
-                .into_iter()
-                .map(|(key, _)| key)
-                .collect()
-        };
-        assert_eq!(
-            keys(json!({"dim": 600, "lock": 600, "screen_off": 600, "sleep": 600})),
-            ["dim", "lock", "screen_off", "sleep"]
-        );
-        assert_eq!(keys(json!({"dim": 120, "sleep": 0})), ["sleep"]);
-        assert!(keys(json!({"lock": 210})).is_empty());
-    }
-
-    #[test]
-    fn a_step_takes_whole_seconds_up_to_a_day() {
-        let today = Steps::in_effect(&IdleSetting::default(), Machine::Physical);
-        for wrong in [
-            json!({"sleep": -1}),
-            json!({"sleep": 1.5}),
-            json!({"sleep": "5m"}),
-            json!({"sleep": 86_401}),
-        ] {
-            assert_eq!(
-                today.changed_by(&wrong).unwrap_err().code,
-                "bad_request",
-                "{wrong}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_saved_value_out_of_range_falls_back_to_its_default() {
-        let steps = Steps::in_effect(
-            &IdleSetting {
-                lock: Some(-5),
-                screen_off: Some(999_999),
-                ..IdleSetting::default()
-            },
-            Machine::Physical,
-        );
-        assert_eq!(steps.published()["lock"], 210);
-        assert_eq!(steps.published()["screen_off"], 250);
-    }
-
-    #[test]
-    fn a_virtual_machine_never_sleeps_until_a_time_is_saved() {
-        let unsaved = Steps::in_effect(&IdleSetting::default(), Machine::Virtual);
-        assert_eq!(
-            unsaved.published(),
-            json!({"dim": 120, "lock": 210, "screen_off": 250, "sleep": 0})
-        );
-        assert!(!unsaved.hypridle_text().contains("mars-idle-sleep"));
-        let saved = Steps::in_effect(
-            &IdleSetting {
-                sleep: Some(600),
-                ..IdleSetting::default()
-            },
-            Machine::Virtual,
-        );
-        assert_eq!(saved.published()["sleep"], 600);
-        assert!(saved.hypridle_text().contains("mars-idle-sleep"));
-    }
-
-    #[test]
-    fn a_sleep_time_out_of_range_on_a_virtual_machine_is_never() {
-        let steps = Steps::in_effect(
-            &IdleSetting {
-                sleep: Some(999_999),
-                ..IdleSetting::default()
-            },
-            Machine::Virtual,
-        );
-        assert_eq!(steps.published()["sleep"], 0);
-    }
-
-    #[test]
-    fn turning_sleep_on_in_a_virtual_machine_is_written() {
-        let unsaved = Steps::in_effect(&IdleSetting::default(), Machine::Virtual);
-        let entries = unsaved
-            .changed_by(&json!({"sleep": 300}))
-            .unwrap()
-            .entries_changed_from(unsaved);
-        assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].0, "sleep");
-    }
-}
+mod tests;

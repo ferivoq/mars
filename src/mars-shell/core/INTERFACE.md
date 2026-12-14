@@ -3150,25 +3150,32 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   then answer `{}` or `failed` with the panel's words.
 
 ### 3.14a `idle` (Settings > Lock & Sleep)
-- Kept in settings.toml's `[idle]`: `dim`, `lock`, `screen_off`, `sleep` (whole seconds, 0 for
-  never; missing or out of range is the default 120, 210, 250, 300; in a virtual machine the
-  default of `sleep` is never) and `lid` ("sleep", "lock" or "nothing"; default "sleep").
+- Kept in settings.toml's `[idle.on_battery]` and `[idle.on_charger]`: `dim`, `lock`,
+  `screen_off`, `sleep` (whole seconds, 0 for never). Missing or out of range is `[idle]`'s own
+  key of that name (saved before the two sets, counting for both), else the default: on battery
+  120, 300, 330, 900, on charger 300, 600, 630, 1800; in a virtual machine the default of
+  `sleep` is never. A machine without a battery uses only the charger set. `[idle]` also keeps
+  `lid` ("sleep", "lock" or "nothing"; default "sleep").
 - Kept in settings.toml's `[battery]`: `warn_at` (15, 20, 25 or 30; default 20) and `saver_below`
   (0 for off, 20 or 30; default 20). Critical stays at 10 %, so the warning and the saver are
   always above it.
-- State `idle {dim: i, lock: i, screen_off: i, sleep: i, lid: s, virtual_machine: b, battery?:
+- State `idle {on_battery?: {dim: i, lock: i, screen_off: i, sleep: i}, on_charger: {…the
+  same}, lid: s, virtual_machine: b, battery?:
   {warn_at: i, saver_below: i, choices: {warn_at: [i], saver_below: [i]}}}`, the values in effect
   and the levels each may take (Settings offers these); `virtual_machine` is what
   `systemd-detect-virt --vm` said at core's start (the page says why sleep is never there);
-  `battery` only on a machine with one (a power supply of type Battery that is the machine's own).
-- Command `idle.set {dim?: i, lock?: i, screen_off?: i, sleep?: i, lid?: s, battery?: {warn_at?: i,
-  saver_below?: i}}` → `{}` (acting;
-  refused on the dev core). Seconds run 0 to 86400; the steps that aren't never must keep the
-  order dim ≤ lock ≤ screen_off ≤ sleep after the change, else `bad_request` (the page sends the
-  later steps along, raised to the new time); only the steps whose time changes are written. A
+  `on_battery` and `battery` only on a machine with one (a power supply of type Battery that is
+  the machine's own).
+- Command `idle.set {on_battery?: {dim?: i, lock?: i, screen_off?: i, sleep?: i}, on_charger?:
+  {…the same}, lid?: s, battery?: {warn_at?: i, saver_below?: i}}` → `{}` (acting;
+  refused on the dev core). Seconds run 0 to 86400; within a set the steps that aren't never must
+  keep the order dim ≤ lock ≤ screen_off ≤ sleep after the change, else `bad_request` (the page
+  sends the later steps along, raised to the new time); a set with no step, or `on_battery` on a
+  machine without a battery, is `bad_request`; only the steps whose time changes are written. A
   change of the steps rewrites
-  `~/.config/hypr/idle-steps.conf` (hypridle's listeners, sourced by the tracked hypridle.conf)
-  and try-restarts `hypridle.service`; core does the same once at start when the file doesn't
+  `~/.config/hypr/idle-steps.conf` (hypridle's listeners for both sets: a time that comes sooner
+  on one source runs behind `mars-powered-by battery|charger`, idle/CONTEXT.md) and
+  try-restarts `hypridle.service`; core does the same once at start when the file doesn't
   match the settings (setup.sh writes a new one with the default steps, from
   `mars-core --print-idle-steps`). `lid` is read by
   `mars-clamshell` at each lid event (a shut lid with no other screen: sleep, lock and screen

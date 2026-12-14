@@ -1,0 +1,22 @@
+#!/bin/sh
+# mars-powered-by battery|charger: true while the machine runs on that. hypridle's steps
+# (~/.config/hypr/idle-steps.conf, written by mars-core, which names this by its path in
+# lib/mars/libexec) ask it before a step that comes sooner on one than on the other, and
+# mars-idle-sleep before "low battery sleeps anyway". On charger is a supply of type Mains that
+# is online, the rule mars-core's power module uses.
+on_charger() {
+    for supply in /sys/class/power_supply/*; do
+        [ "$(cat "$supply/type" 2>/dev/null)" = Mains ] &&
+            [ "$(cat "$supply/online" 2>/dev/null)" = 1 ] && return 0
+    done
+    return 1
+}
+
+case "$1" in
+charger) on_charger ;;
+battery) ! on_charger ;;
+*)
+    echo "usage: mars-powered-by battery|charger" >&2
+    exit 2
+    ;;
+esac

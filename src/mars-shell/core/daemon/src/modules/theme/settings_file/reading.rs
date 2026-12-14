@@ -12,14 +12,14 @@ use super::keys::{
     FILE_MANAGER, FILES, FINGERPRINT, FINGERPRINT_NAMES, FINGERPRINT_UNLOCK, FLOATING_SNAP,
     FOCUS_FOLLOWS_POINTER, FOLLOW_THEME, FONT_FAMILY, FONT_ID, FONT_SIZE, FONTS, GAME_MODE, GLASS,
     GLASS_BEND, GLASS_BLUR, GLASS_DARKEN, GLASS_FOCUSED, GLASS_OTHERS, GLASS_RIM,
-    HOLD_NOTIFICATIONS, ICON_COLOR, IDLE, IDLE_DIM, IDLE_LID, IDLE_LOCK, IDLE_SCREEN_OFF,
-    IDLE_SLEEP, KEEP_AWAKE, LAYOUT, MUTE_CLICKS, NIGHTLIGHT, NIGHTLIGHT_FROM, NIGHTLIGHT_LATITUDE,
-    NIGHTLIGHT_LONGITUDE, NIGHTLIGHT_SCHEDULE, NIGHTLIGHT_TO, NIGHTLIGHT_WARMTH,
-    NOTIFICATIONS_VOLUME, OVERLAY, PANEL_BEND, PANEL_DARKEN, PANEL_EDGE, PANEL_GLASS, PANEL_GROUND,
-    PANEL_RIM, PERFORMANCE_ON_BATTERY, POINTER, POINTER_COLOUR, POINTER_FILL, POINTER_OUTLINE,
-    POINTER_SIZE, POINTER_THEME, PRESS, PROMPT, RENDER_SCALE, SCROLLING_FOCUS, SITE, SITES,
-    SOLID_APPS, SOUNDS, SPACING, SYSTEM_VOLUME, TERMINAL, TEXT_FONT, THEME, THROW, THROW_CARRY,
-    TILING_NEW_WINDOW, TRANSLUCENT, UPSCALE, WALLPAPER, WINDOWS,
+    HOLD_NOTIFICATIONS, ICON_COLOR, IDLE, IDLE_BATTERY_TIMES, IDLE_CHARGER_TIMES, IDLE_DIM,
+    IDLE_LID, IDLE_LOCK, IDLE_SCREEN_OFF, IDLE_SLEEP, KEEP_AWAKE, LAYOUT, MUTE_CLICKS, NIGHTLIGHT,
+    NIGHTLIGHT_FROM, NIGHTLIGHT_LATITUDE, NIGHTLIGHT_LONGITUDE, NIGHTLIGHT_SCHEDULE, NIGHTLIGHT_TO,
+    NIGHTLIGHT_WARMTH, NOTIFICATIONS_VOLUME, OVERLAY, PANEL_BEND, PANEL_DARKEN, PANEL_EDGE,
+    PANEL_GLASS, PANEL_GROUND, PANEL_RIM, PERFORMANCE_ON_BATTERY, POINTER, POINTER_COLOUR,
+    POINTER_FILL, POINTER_OUTLINE, POINTER_SIZE, POINTER_THEME, PRESS, PROMPT, RENDER_SCALE,
+    SCROLLING_FOCUS, SITE, SITES, SOLID_APPS, SOUNDS, SPACING, SYSTEM_VOLUME, TERMINAL, TEXT_FONT,
+    THEME, THROW, THROW_CARRY, TILING_NEW_WINDOW, TRANSLUCENT, UPSCALE, WALLPAPER, WINDOWS,
 };
 use super::table_values::{
     favourites_in, flag_in, flags_of, flags_under, integer_in, integers_in, number_in, picks_in,
@@ -28,10 +28,10 @@ use super::table_values::{
 use super::text_size::TextSize;
 use super::types::{
     AppsSetting, BarSetting, BatterySetting, BrowserSetting, CameraChoice, CameraSetting,
-    ClockSetting, CornersSetting, DEFAULT_SOUND_VOLUME, FilesSetting, FingerprintSetting,
-    FontChoice, FontsSetting, GameModeSetting, IconColor, IdleSetting, NightlightSetting,
-    PointerSetting, Settings, SettingsError, SoundsSetting, TerminalSetting, ThemeChoice,
-    WallpaperSetting, WindowsSetting,
+    ClockSetting, CornersSetting, DEFAULT_NOTIFICATIONS_VOLUME, DEFAULT_SYSTEM_VOLUME,
+    FilesSetting, FingerprintSetting, FontChoice, FontsSetting, GameModeSetting, IconColor,
+    IdleSetting, IdleTimes, NightlightSetting, PointerSetting, Settings, SettingsError,
+    SoundsSetting, TerminalSetting, ThemeChoice, WallpaperSetting, WindowsSetting,
 };
 
 pub fn read_settings(path: &Path) -> Result<Settings, SettingsError> {
@@ -46,8 +46,6 @@ pub(super) fn settings_in(document: &DocumentMut) -> Settings {
     let game_mode = document.get(GAME_MODE).and_then(Item::as_table);
     let defaults = WallpaperSetting::default();
     let browser_defaults = BrowserSetting::default();
-    let notifications_volume =
-        number_in(sounds, NOTIFICATIONS_VOLUME).unwrap_or(DEFAULT_SOUND_VOLUME);
     Settings {
         theme: ThemeChoice {
             scheme: text_in(theme, "scheme"),
@@ -64,8 +62,9 @@ pub(super) fn settings_in(document: &DocumentMut) -> Settings {
         },
         sounds: SoundsSetting {
             theme: text_in(sounds, "theme"),
-            notifications_volume,
-            system_volume: number_in(sounds, SYSTEM_VOLUME).unwrap_or(notifications_volume),
+            notifications_volume: number_in(sounds, NOTIFICATIONS_VOLUME)
+                .unwrap_or(DEFAULT_NOTIFICATIONS_VOLUME),
+            system_volume: number_in(sounds, SYSTEM_VOLUME).unwrap_or(DEFAULT_SYSTEM_VOLUME),
             picks: picks_in(sounds),
         },
         apps: apps_in(document.get(APPS).and_then(Item::as_table)),
@@ -138,12 +137,21 @@ pub(super) fn nightlight_in(table: Option<&Table>) -> NightlightSetting {
 }
 
 pub(super) fn idle_in(table: Option<&Table>) -> IdleSetting {
+    let times_under = |key: &str| idle_times_in(table.and_then(|idle| idle.get(key)?.as_table()));
     IdleSetting {
+        both: idle_times_in(table),
+        on_battery: times_under(IDLE_BATTERY_TIMES),
+        on_charger: times_under(IDLE_CHARGER_TIMES),
+        lid: text_in(table, IDLE_LID),
+    }
+}
+
+fn idle_times_in(table: Option<&Table>) -> IdleTimes {
+    IdleTimes {
         dim: integer_in(table, IDLE_DIM),
         lock: integer_in(table, IDLE_LOCK),
         screen_off: integer_in(table, IDLE_SCREEN_OFF),
         sleep: integer_in(table, IDLE_SLEEP),
-        lid: text_in(table, IDLE_LID),
     }
 }
 

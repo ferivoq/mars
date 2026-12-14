@@ -4,7 +4,7 @@ Settings > Lock & Sleep: how long the desktop waits before it dims, locks, turns
 and sleeps, and what a shut lid does with no other screen.
 
 - hypridle does the waiting. The tracked hypr/.config/hypr/hypridle.conf keeps `general {}` and
-  `source = ~/.config/hypr/idle-steps.conf`; core writes that file's listeners from `[idle]`.
+  `source = ~/.config/hypr/idle-steps.conf`; core writes that file's listeners from the steps.
   hypridle 0.1.8 registers its own `source` handler (src/config/ConfigManager.cpp: glob with
   `~`, relative to the including file, nested parsing); hyprlang alone has none. A sourced file
   that is missing is a config error, and a file with no listener never locks (a dev or observing
@@ -12,8 +12,8 @@ and sleeps, and what a shut lid does with no other screen.
   default steps, handled in main.rs before the options); before the first build installs
   mars-core it writes a stand-in line and swaps it for the steps once the build is done. Core
   still rewrites the file from the settings at its start. The default steps live only in
-  `Step::default_after` (the test `nothing_saved_gives_todays_steps` pins the file they give
-  on a physical machine).
+  `Step::default_after` (the test `a_desktop_has_only_the_charger_steps` pins the file they
+  give on a desktop).
 - In a virtual machine the default of sleep is never (`Machine`, machine.rs): a suspended
   guest is a frozen window that most hypervisors don't wake on a key or a click, and the host
   does its own power saving. It is the default only: a saved time is kept, and the page offers
@@ -24,6 +24,30 @@ and sleeps, and what a shut lid does with no other screen.
 - The file is per machine like monitors.lua: gitignored in the repo, linked into ~/.config/hypr by
   stow, written through the link (`util::atomic_file::written_if_changed`, which says whether it
   wrote: only a write restarts hypridle).
+- Two sets of steps, On battery and On charger (settings.toml `[idle.on_battery]`,
+  `[idle.on_charger]`; protocol keys `on_battery`, `on_charger`, since `battery` already names
+  the levels). A machine with no battery (`charge::has_battery`) has only the charger set: its
+  file is one listener per step, as before the sets. `[idle]`'s own `dim`, `lock`,
+  `screen_off`, `sleep` are what a core before the sets saved: they count for both sets
+  (`IdleSetting::both`) until a set has its own, so a time someone picked stays on either
+  source; core never writes them again. `lid` stays one value in `[idle]`.
+- How the set in effect reaches hypridle: the file holds both, and the source is asked at each
+  timeout, not followed. For each step, a listener at each set's time; one at a time when the
+  step is due by then on only one source runs its command behind `mars-powered-by battery|
+  charger &&` (an internal script, named by its full path `mars_prefix::libexec()`, so the
+  file depends on no PATH; sysfs Mains `online`, the power module's rule), one due on both
+  runs it plainly. The enum is idle's own `PoweredBy`, not the power module's: the power crate
+  depends on this one (`ChosenLevel`), so idle can't name power's type without a cycle. So the sooner time acts only on its own source and the later on
+  either: plugging in while dimmed leaves the dim (input undoes it, as always) and locks at
+  the charger's time; unplugging after the battery's lock time locks at the charger's time at
+  the latest. A step may run twice (the battery's then the later one); every command is
+  idempotent (dim keeps its first level, the locker returns when locked). Beat: rewriting
+  the file and restarting hypridle on each change of source (a restart forgets the steps
+  already taken, so a dimmed or dark screen gets no on-resume, and turning screens back on
+  from core would light a shut lid's), core following the source (a wake on every
+  `power.battery` publish for nothing hypridle can't ask itself), and core driving
+  ext-idle-notify (its timeouts are fixed per notification too, and it would have to take over
+  hypridle's inhibitors and sleep lock).
 - `idle.set` writes only the steps whose time changes (the page sends the later steps it
   raised), so a step left on its default keeps following the default.
 - hypridle reads its config only at start, so a change try-restarts `hypridle.service`, which
@@ -45,5 +69,5 @@ and sleeps, and what a shut lid does with no other screen.
   re-publish on a `warn_at` change only when a device with a battery is held. "Save power below" is 0 (off), 20 or 30: 10 is
   critical's level. mars-idle-sleep's "low
   battery sleeps anyway" is the same rule as claude's, so it reads `warn_at` from settings.toml
-  itself; it keeps no list (core writes only listed levels), taking any whole 1-100, else 20. Critical stays `charge::CRITICAL_AT`; the warning's list starts
+  itself and asks `mars-powered-by battery` for the source; it keeps no list (core writes only listed levels), taking any whole 1-100, else 20. Critical stays `charge::CRITICAL_AT`; the warning's list starts
   above it. Devices use only `warn_at`, never the saver: one level, no setting of their own.
