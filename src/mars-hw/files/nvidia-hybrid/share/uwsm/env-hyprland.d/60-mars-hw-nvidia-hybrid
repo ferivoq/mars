@@ -1,0 +1,21 @@
+# Hyprland draws on the integrated card, so the NVIDIA chip can sleep: AQ_DRM_DEVICES lists it
+# first, and Hyprland renders on the first card it names. Only where the laptop's own panel is
+# wired to the integrated card (a laptop with its switch set to the NVIDIA chip alone has the
+# panel there, and Hyprland without that card would show nothing). The NVIDIA card comes second
+# when it has outputs of its own, so a screen on its ports still lights. A value set earlier
+# (environment.d, the person's own) is kept. The names are 70-mars-hw-nvidia-hybrid.rules'.
+if [ -z "${AQ_DRM_DEVICES:-}" ] && [ -e /dev/dri/mars-igpu ] && [ -e /dev/dri/mars-dgpu ]; then
+  mars_igpu=$(readlink -f /dev/dri/mars-igpu)
+  mars_dgpu=$(readlink -f /dev/dri/mars-dgpu)
+  mars_igpu=${mars_igpu##*/} mars_dgpu=${mars_dgpu##*/}
+  for mars_out in /sys/class/drm/"$mars_igpu"-eDP-* /sys/class/drm/"$mars_igpu"-LVDS-* /sys/class/drm/"$mars_igpu"-DSI-*; do
+    [ -e "$mars_out" ] || continue
+    AQ_DRM_DEVICES=/dev/dri/mars-igpu
+    for mars_out in /sys/class/drm/"$mars_dgpu"-*; do
+      [ -e "$mars_out" ] && AQ_DRM_DEVICES=/dev/dri/mars-igpu:/dev/dri/mars-dgpu && break
+    done
+    export AQ_DRM_DEVICES
+    break
+  done
+  unset mars_igpu mars_dgpu mars_out
+fi

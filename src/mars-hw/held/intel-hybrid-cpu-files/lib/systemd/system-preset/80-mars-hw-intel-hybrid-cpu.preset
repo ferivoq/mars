@@ -1,0 +1,2 @@
+enable intel_lpmd.service
+enable thermald.service

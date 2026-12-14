@@ -14,7 +14,6 @@ enable mars-tripwire-scan.service
 enable mars-tmp.service
 enable mars-tmp-old.timer
 enable mars-drivers-boot.service
-enable mars-galaxybook.service
 enable mars-memory.service
 enable swapfile.swap
 enable systemd-oomd.service

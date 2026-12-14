@@ -126,9 +126,6 @@ session_at_boot() { [ ! -e $session_kept ] && [ "$owner" != root ] && ! has_disp
 # lowering ext4's root reserve (5%, for servers) to 1% if that's what makes room. Elsewhere
 # mars-sleep just suspends.
 swapfile=/swapfile
-# the first after-sleep repair for the Galaxy Book: systemd-sleep only runs hooks from
-# /usr/lib, so this one never ran. mars-galaxybook.service replaced it.
-old_sleep_hook=/etc/systemd/system-sleep/mars-galaxybook
 # Nothing runs the Wi-Fi helper through pkexec any more, so its rule goes
 old_wifi_rule=root/etc/polkit-1/rules.d/50-mars-wifi.rules
 # The Wi-Fi helper's name before it served mars-wifi-network.socket as /usr/lib/mars/root/wifi-network
@@ -574,9 +571,11 @@ if [ "$mode" = check ]; then
     [ -e "$f" ] && pending+=("remove $f (root/etc/modprobe.d/mars-camera.conf and modules-load.d/mars-camera-loopback.conf replace it)")
   done
   [ -n "$(old_camera_build)" ] && pending+=("remove the old camera relay and its libcamera build")
-  mapfile -t -O ${#pending[@]} pending < <(root/etc/mars/galaxybook check)
-  systemctl is-enabled -q mars-galaxybook.service 2>/dev/null || pending+=("enable mars-galaxybook (after every sleep)")
-  [ -e $old_sleep_hook ] && pending+=("remove $old_sleep_hook (systemd never ran it)")
+  if hw_pending=$(src/mars-hw/apply check); then
+    [ -n "$hw_pending" ] && mapfile -t -O ${#pending[@]} pending <<<"$hw_pending"
+  else
+    pending+=("the hardware fixes (their check failed; apply says why)")
+  fi
   for f in "${old_oomd_files[@]}"; do
     [ -e "$f" ] && pending+=("remove $f (root/etc/systemd/oomd.conf.d and the slices replace it)")
   done
@@ -901,7 +900,7 @@ if camera_kernel_pending; then
   fi
 fi
 
-# hwdb: the Galaxy Book's Fn+F5 as F21, one code for its touchpad toggle (root/etc/udev/hwdb.d)
+# hwdb (root/etc/udev/hwdb.d); a hardware fix's own come with it (src/mars-hw)
 hwdb=0
 for src in root/etc/udev/hwdb.d/*.hwdb; do
   changed "$src" && install -Dm644 "$src" "/${src#root/}" && hwdb=1
@@ -1121,16 +1120,15 @@ done
 for src in root/etc/systemd/sleep.conf.d/*.conf; do
   changed "$src" && install -Dm644 "$src" "/${src#root/}"
 done
-# A hibernate leaves the Galaxy Book's firmware interface dead (/usr/lib/mars/root/galaxybook):
-# mars-galaxybook.service re-probes the driver after each sleep, and this does the same
-# now, for a hibernate that happened before the service was there
-rm -f $old_sleep_hook
-systemctl is-enabled -q mars-galaxybook.service || systemctl enable mars-galaxybook.service
-own_kernel && { /usr/lib/mars/root/galaxybook fix || pkg_failed=1; }
+# The hardware fixes whose match fits this machine (src/mars-hw), as their packages lay them out;
+# it says when the boot image or the menu needs making again for a fix's module option or kernel
+# parameter, done once below with Mars's own
+hw_needs=$(src/mars-hw/apply apply) || pkg_failed=1
 ln -sfn /usr/lib/mars/root/sleep-hook $sleep_hook
 # the boot image leaves out the graphics driver where that is safe (root/etc/mkinitcpio.conf.d/mars.conf);
 # before GRUB below, whose config looks at the image's hooks
 initcpio=0
+[[ $hw_needs == *initcpio* ]] && initcpio=1
 for src in root/etc/mkinitcpio.conf.d/*.conf; do
   not_here "$src" && continue
   changed "$src" && install -Dm644 "$src" "/${src#root/}" && initcpio=1
@@ -1144,6 +1142,7 @@ no_time_zone && { ln -s /usr/share/zoneinfo/UTC /etc/localtime || pkg_failed=1; 
 # config before it replaces the old one
 if grub_here; then
   grub=$initcpio
+  [[ $hw_needs == *grub* ]] && grub=1
   for src in root/etc/default/grub.d/*.cfg; do
     changed "$src" && install -Dm644 "$src" "/${src#root/}" && grub=1
   done

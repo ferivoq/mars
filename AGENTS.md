@@ -28,6 +28,9 @@ Every machine that runs this repo gets each change by **`git pull` + SUPER+SHIFT
   struct gives each `.cpp` its own copy). Code several plugins share lives header-only in
   `src/hypr/plugins/shared/`, in `namespace mars_hypr` under hidden visibility, so each plugin
   keeps its own copy and unloading one never leaves another calling into it.
+- **Change only some hardware needs** (a module option, a kernel parameter, a unit for one
+  vendor, model or chip) → a hardware fix in `src/mars-hw` (its CONTEXT.md), never in `root/`:
+  only machines its match fits get it.
 - **New stow package** → add `stow -R <pkg>` to `setup.sh`. `-R` prunes links to files
   deleted upstream.
 - **New user service** → `systemctl --user enable --now` it in `setup.sh`. Deleted

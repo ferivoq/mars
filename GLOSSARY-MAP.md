@@ -20,6 +20,8 @@
   the check, cut-off updates.
 - [mars-iso](src/mars-iso/GLOSSARY.md): building the ISO: build root, bundle, pack and the live
   session.
+- [mars-hw](src/mars-hw/GLOSSARY.md): hardware fixes, the packages only matching machines get,
+  and their matches.
 - [mars-plymouth](src/mars-plymouth/GLOSSARY.md): the start-up screens before the disk opens:
   the splash, the mark, the horizon, the disk passphrase, the recovery key and the resolve.
 
