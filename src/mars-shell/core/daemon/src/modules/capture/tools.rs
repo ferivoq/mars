@@ -1,3 +1,6 @@
+use std::env;
+use std::ffi::OsString;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 use serde_json::Value;
@@ -12,6 +15,18 @@ const RECORD: &str = "mars-toggle-screen-record";
 const COLOR_PICKER: &str = "hyprpicker";
 const PICK_AND_COPY: &str = "-a";
 const TO_CLIPBOARD: &str = "--clipboard";
+const DEFAULT_PREFIX: &str = "/usr";
+const MARS_SCRIPTS: &str = "lib/mars/bin";
+const SYSTEM_PROGRAMS: &str = "/usr/bin";
+
+pub(super) fn installed_programs_path() -> Result<OsString, CmdError> {
+    let prefix = env::var_os("MARS_PREFIX")
+        .filter(|prefix| !prefix.is_empty())
+        .map_or_else(|| PathBuf::from(DEFAULT_PREFIX), PathBuf::from);
+    env::join_paths([prefix.join(MARS_SCRIPTS), PathBuf::from(SYSTEM_PROGRAMS)]).map_err(|error| {
+        CmdError::unavailable(format!("MARS_PREFIX {}: {error}", prefix.display()))
+    })
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Area {
@@ -115,6 +130,7 @@ pub(super) async fn start(tool: Tool) -> Result<tokio::process::Child, CmdError>
     let argv = tool.argv();
     let mut command = Command::new(argv[0]);
     command
+        .env("PATH", installed_programs_path()?)
         .args(&argv[1..])
         .stdin(Stdio::null())
         .stdout(Stdio::null())

@@ -247,7 +247,12 @@ impl Watcher {
                 "capture.shot needs {output, path}".into(),
             ));
         };
+        let path_for_grim = match tools::installed_programs_path() {
+            Ok(path_for_grim) => path_for_grim,
+            Err(error) => return cmd.reply.err(error),
+        };
         let grim = Command::new("grim")
+            .env("PATH", path_for_grim)
             .args(["-o", output, "-t", "ppm"])
             .arg(PathBuf::from(path))
             .env_remove("LD_PRELOAD")

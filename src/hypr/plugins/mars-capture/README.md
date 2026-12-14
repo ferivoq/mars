@@ -15,10 +15,12 @@ has announced.
 
 What it can't see, as it is:
 - Code already running unsandboxed as the user can drive Hyprland's control socket (unload this
-  plugin, run Lua), ask Mars's core for a screenshot (which then shows Mars's own notification),
-  pick its own unit name (and so the name it shows under), or rewrite the user's own files,
-  Mars's included. A sandboxed app (flatpak, mars-box) reaches none of them. What it can't do is
-  hide by name: only the processes core started, and mars-ui's own, capture unseen.
+  plugin, run Lua), ask Mars's core for a screenshot (which then shows Mars's own notice and
+  sound), pick its own unit name (and so the name it shows under), or rewrite the user's own
+  files, Mars's included. A sandboxed app (flatpak, mars-box) reaches none of them. What it can't
+  do is hide by name: only the processes core started, and mars-ui's own, capture unseen. Core
+  runs its capture tools from the installed folders, never through the user's PATH, and opens
+  Lens (a capture with no notice) only for mars-ui.
 - X11 apps under XWayland can read other X11 windows without the compositor.
 - Root, and DRM master with CAP_SYS_ADMIN (kmsgrab), read the framebuffer directly.
 - Unloaded or broken, the shell still lights the indicator from Hyprland's own `screencastv2`

@@ -43,8 +43,13 @@ PipeWire can and cannot say is here; the guarantee and its limits are in
     outlives a core restart; then its parent is gone and it shows as an app, never the other
     way round. mars-toggle-screen-record waits on wf-recorder so the recorder stays its child.
   - mars-ui: the pid is `mars-ui.service`'s MainPID (the user manager's word, not a name).
-  Anything that asks core for a screenshot is seen anyway: the frozen screen, Lens itself, the
-  "Screenshot saved" notice and its sound, or the recording pill.
+  Anything that asks core for a screenshot is seen anyway: the frozen screen, the "Screenshot
+  saved" notice and its sound, or the recording pill. Lens shows nothing to a caller that isn't
+  the shell, so only the shell may open it (`lens/CONTEXT.md`).
+  - Core's own children are found through a PATH of their own, `$MARS_PREFIX/lib/mars/bin` then
+    `/usr/bin` (`tools::installed_programs_path`), never the user's: a `grim` an npm, bun or
+    cargo package puts in `~/.local/bin` would otherwise be run by core and capture unseen. The
+    scripts' own calls (grim, slurp, hyprpicker) inherit it.
 - The portal is the process owning `org.freedesktop.impl.portal.desktop.hyprland` on the session
   bus. Its readers are only ever named, never hidden: a reader's `application.process.id` is the
   app's own word (any pid it likes), so it may name wrongly but can't make a share vanish, and
