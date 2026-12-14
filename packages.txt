@@ -4,9 +4,13 @@
 # root/apply.sh installs the result in the same password prompt.
 # "optional: <pkg>" (or "optional: aur: <pkg>") lines are apps the Store may remove: once it
 # has, setup.sh leaves them out. The Store shows the rest as part of Mars.
+# "dev: <pkg>" (or "dev: aur: <pkg>") lines are what only a checkout needs: the tools that
+# build Mars from source. setup.sh and root/apply.sh install them like the rest, and the mars
+# meta package an installed machine gets leaves them out (its depends are this file's lines
+# less these: `root/packages dev` lists them). A "dev:" line is never "optional:" too.
 # "gpu-intel: <pkg>", "gpu-amd: <pkg>", "gpu-nvidia: <pkg>" lines are for machines with a
 # graphics chip of that maker only. The mark comes first on its line, before "optional:",
-# "aur:" or "gone:". root/packages reads this file for setup.sh and root/apply.sh, and
+# "dev:", "aur:" or "gone:". root/packages reads this file for setup.sh and root/apply.sh, and
 # refuses a mark it doesn't know.
 
 # session (hypr/ is Lua config, which Hyprland reads from 0.57 on: an older one gets upgraded)
@@ -148,17 +152,20 @@ python-icalendar python-recurring-ical-events
 # dictation (src/mars-dictate): wtype for typing where the input method can't (the
 # clipboard and emoji panels use it too)
 wtype
-# the inbox (src/mars-inbox): Rust to build its daemons (cmake, above, builds the
-# call codec into them); alsa-lib for a call's microphone and speakers; ffmpeg records
+# the inbox (src/mars-inbox): Rust to build its daemons from a checkout (cmake, above, builds
+# the call codec into them); alsa-lib for a call's microphone and speakers; ffmpeg records
 # a voice message (Opus in Ogg, as WhatsApp plays it) and makes link previews' pictures;
 # a call's echo canceller is PipeWire's (pactl loads it); video calls: the camera through
 # PipeWire, H.264 by OpenH264 (gst-plugins-bad), decoded on the GPU in the shell
-rust alsa-lib ffmpeg libpulse gstreamer gst-plugin-pipewire gst-plugins-bad gst-plugin-va gst-plugins-base gst-plugins-good
+dev: rust
+alsa-lib ffmpeg libpulse gstreamer gst-plugin-pipewire gst-plugins-bad gst-plugin-va gst-plugins-base gst-plugins-good
 # the camera (src/mars-camera): its two drivers build with DKMS (root/apply.sh adds the
 # running kernel's headers), v4l2loopback makes the cameras apps open (one per camera, on every
-# machine), jsoncpp builds Intel's camera HAL (intel.sh), libcamera is the stream's fallback
+# machine), jsoncpp builds Intel's camera HAL from a checkout (intel.sh; the packaged HAL
+# depends on it itself), libcamera is the stream's fallback
 # where Intel's driver can't load; a webcam's stream is gst-plugins-good's (v4l2src, jpegdec)
-dkms v4l2loopback-dkms jsoncpp gst-plugin-libcamera
+dkms v4l2loopback-dkms gst-plugin-libcamera
+dev: jsoncpp
 # the shell (src/mars-shell): mars-core is Rust (above); mars-ui is Qt Quick (its CMake asks
 # for Qt 6.12), its bar and panels layer-shell-qt surfaces, theme icons SVG, stickers and
 # clipboard pictures WebP, and the Inbox's viewer plays video

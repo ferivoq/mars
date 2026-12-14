@@ -112,6 +112,13 @@ prefix's `share/uwsm`). SUPER+SHIFT+R runs `lib/mars/libexec/mars-refresh`: with
 (`share/mars/dev-checkout`) that checkout's `setup.sh`; installed from packages, it reloads
 Hyprland (swapping the plugins pacman replaced) and restarts the shell.
 
+The Arch packages come from `packages.txt` (read only through `root/packages`): a checkout
+installs every line (setup.sh and `root/apply.sh`), an installed machine gets them as the `mars`
+meta package's depends, built in the packages repo. Its `dev:` lines (`root/packages dev`) are
+the tools only a checkout builds with (cmake, ninja, rust, sccache, mold, ...): the meta package
+leaves them out, and nothing an installed machine runs may call them. base-devel is not one:
+the Store builds AUR packages with makepkg.
+
 A machine set up before the prefix moves on its next run. Before dev-install, each copy setup.sh
 used to install in home (`~/.local/bin`, `~/.local/share/mars/{libexec,plugins}`,
 `~/.local/lib/mars/qml`) is copied into the prefix where it has none, so units and keys that name
