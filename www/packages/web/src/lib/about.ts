@@ -7,9 +7,9 @@ export const site = {
 };
 
 export const intro = {
-	what: "Mars is Arch Linux with the desktop already made.",
-	how: "The bar, the launcher, Settings, the Store, your messages and your phone were built to work as one thing, so there is nothing to set up.",
-	open: "And none of it is locked.",
+	what: "Mars is a free and open source Linux distribution based on Arch Linux, with its own desktop on Hyprland.",
+	how: "The bar, launcher, Settings, app Store, file manager, messages and phone link were written together for Mars, in Rust and Qt Quick, so they work after install with nothing to set up.",
+	open: "Underneath it stays Arch: pacman, the Arch repositories and the AUR.",
 };
 
 export const introText = `${intro.what} ${intro.how} ${intro.open}`;

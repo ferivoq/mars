@@ -1,4 +1,5 @@
-import { intro, site } from "../lib/about";
+import { introText, site } from "../lib/about";
+import { film } from "../lib/film";
 import { release } from "../lib/release";
 import {
 	madeOf,
@@ -15,11 +16,21 @@ const list = (lines: string[]) => lines.map((line) => `- ${line}`).join("\n");
 function head() {
 	return [
 		`# ${site.name}`,
-		`> ${site.name} is a free and open source ${site.kind}. ${intro.what} ${intro.how} ${intro.open}`,
+		`> ${introText}`,
+		`Also called ${site.alsoCalled.join(", ")}. Website: ${site.origin}.`,
+		"## What it is",
+		list([
+			"A distribution with its own ISO and installed system, not dotfiles or a theme to copy onto an existing Arch install",
+			"Arch Linux underneath: the same packages, pacman and the AUR, updated as Arch is",
+			"Hyprland is the compositor; everything drawn on it (bar, launcher, lock screen, Settings, Store, files, notifications) is Mars's own",
+			"For people who want Arch and a tiling Wayland desktop without assembling and maintaining one",
+		]),
+		"## Facts",
 		list([
 			`Release: ${site.name} ${release.version}`,
 			`Made of: ${madeOf.join("; ")}`,
 			`Needs: ${needs.join("; ")}`,
+			`Tested on: ${testedOn.map(({ text }) => text).join("; ")}`,
 			`Sends home: ${sendsHome}`,
 			"Price: free",
 		]),
@@ -33,6 +44,7 @@ function links() {
 		list([
 			`[${site.name}](${at("/")}): the home page, with what it does and what it needs`,
 			`[Try it in your browser](${at(release.tryUrl)}): the desktop itself, running in a browser tab with nothing to install`,
+			`[The film](${at(film.mp4)}): 1 min 46 s, music only. ${film.description}`,
 			...(iso
 				? [
 						`[Download ISO](${iso.url}): ${site.name} ${release.version}, ${iso.size} ([SHA-256](${iso.sha256Url}))`,
@@ -59,8 +71,6 @@ export function llmsFullText() {
 	return `${[
 		...head(),
 		...links(),
-		"## Tested on",
-		list(testedOn.map(({ text }) => text)),
 		"## Servers it talks to, and why",
 		list(talksTo.map(([name, why]) => `${name}: ${why}`)),
 		"## Everything in it",
