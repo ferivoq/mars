@@ -38,6 +38,11 @@ language}`, `lens.translate_screen {language?}` (none: off), `lens.language {cod
 are never merged (`latest_key` is none): a select and the copy right after it must both run, in
 order; the ui keeps at most one `lens.pick` waiting instead.
 
+`lens.open` is the `ui` role's alone (`denied` for anyone else). Its grim is core's own, which
+the privacy indicator never shows, and the answer and `lens.words` hand the screen to whoever
+asked: from the shell that is the frozen screen on view, from any other client a capture
+nobody sees. A live core gives `ui` only to mars-ui (`daemon/src/CONTEXT.md`, Connections).
+
 ## What runs at once
 
 - On open: the screen's OCR, its code scan and the tap finder's picture work, each its own task.

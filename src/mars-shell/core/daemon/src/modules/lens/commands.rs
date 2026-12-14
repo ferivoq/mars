@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use mars_core_proto::Role;
 use serde_json::{Value, json};
 use tokio::fs;
 
@@ -56,6 +57,9 @@ async fn cropped(shot: Arc<shot::Shot>, area: Area) -> Result<Picture, CmdError>
 impl Lens {
     pub(super) async fn command(&mut self, cmd: Cmd) {
         let answer = match cmd.verb.as_str() {
+            "lens.open" if cmd.from.role != Some(Role::Ui) => Err(CmdError::denied(
+                "only the shell opens lens: its picture is shown, never handed out".into(),
+            )),
             "lens.open" => self.open().await,
             "lens.close" => {
                 self.close().await;
