@@ -13,8 +13,6 @@ local function feature_off(id)
 end
 
 hl.on("hyprland.start", function()
-    hl.exec_cmd("zsh")
-
     -- After a crash (mars-hyprland restarted this Hyprland): the services get the new instance
     hl.exec_cmd(mars_libexec_dir .. "mars-desktop-recover")
 
