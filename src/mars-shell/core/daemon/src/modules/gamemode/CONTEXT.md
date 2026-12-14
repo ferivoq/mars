@@ -74,6 +74,10 @@ sees `db.lck` go. Steam is the
 package named exactly `steam`: a folder `steam-<pkgver>-<pkgrel>` in pacman's local database
 (`steam-native-runtime` is another package). Without the watch (no inotify), they follow focus changes only.
 
+MangoHud is not part of Mars (packages.txt): Settings > Play installs it through the Store when
+the overlay is first turned on, and `overlay_installed` follows it in after that transaction.
+`gamemode.set` takes `overlay: true` without it; `mars-game` then starts the game as it is.
+
 ## Offering GE-Proton
 
 - With Steam installed and GE-Proton not, one notification offers it and points at Settings >

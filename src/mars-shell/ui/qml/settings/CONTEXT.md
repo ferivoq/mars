@@ -271,9 +271,19 @@ Its notes are in `system/activity/CONTEXT.md`.
 
 - Every switch saves and applies at once (`gamemode.set`), as Apps' do; the
   switch follows the `gamemode` topic, and a refused call shows in the error line.
-- Upscale and Performance overlay are disabled, with their sub text swapped for the missing tool's
-  name, when the topic's `upscaler_installed` / `overlay_installed` is false. Render scale is a
-  nested row of three pills (0.5, 0.67, 0.77) shown only while Upscale is on.
+- Upscale is disabled, its sub text naming GE-Proton, while the topic's `upscaler_installed` is
+  false (the GE-Proton row above gets it). Render scale is a nested row of three pills (0.5,
+  0.67, 0.77) shown only while Upscale is on.
+- MangoHud isn't part of Mars: Performance overlay shows on only with `overlay_installed` and the
+  choice both true, and turning it on without MangoHud installs `pkg:mangohud` through the page's
+  `PlanFlow` (the Store's one password prompt) and saves nothing yet. The switch holds on, only on
+  screen, with the row's spinner and the job's stage as its sub text, until the job ends: done
+  saves it on and lets it land once the topic sees MangoHud; failed, canceled or the plan dropped
+  springs it back with nothing saved, a failure's message staying in the sub text as an error.
+  Turning it off meanwhile cancels the job. A page closed mid-install saves nothing, so MangoHud
+  landing later never turns the overlay on; reopened, it follows the Store job (spinner and
+  stage, switch off), and turning it on then waits for that job instead of asking for another.
+  Off never removes MangoHud; the Store does.
 - Upscale and the overlay only reach games whose Steam launch options are `mars-game %command%`;
   "Use for every game" sets that for all installed games (`gamemode.launch_options`), hidden when
   the topic's `steam` is null. Steam must close for it, so the switch asks first in a

@@ -20,8 +20,16 @@ SettingsPage {
     readonly property string geProtonFailure: geProtonJob && flow.job.stage === "failed" && flow.job.error?.code !== "canceled"
                                               ? flow.job.error?.msg ?? "" : ""
     property bool gettingGeProton: false
+    readonly property string mangoHudId: "pkg:mangohud"
+    readonly property bool overlayJob: (flow.job.apps ?? []).includes(mangoHudId)
+    readonly property bool overlayJobRuns: overlayJob && !flow.jobEnded
+    readonly property string overlayFailure: overlayJob && flow.job.stage === "failed" && flow.job.error?.code !== "canceled"
+                                             ? flow.job.error?.msg ?? "" : ""
+    property var overlayWaits: null
+    readonly property bool gettingOverlay: overlayWaits !== null
 
     onGeProtonJobRunsChanged: if (!geProtonJobRuns) gettingGeProton = false
+    onOverlayJobRunsChanged: if (!overlayJobRuns && gettingOverlay) overlayInstallEnded(flow.job.stage === "done" || overlayInstalled)
 
     function set(change: var, then: var): void {
         run("gamemode.set", change, then)
@@ -39,6 +47,36 @@ SettingsPage {
     function getGeProton(): void {
         gettingGeProton = true
         flow.ask("install", geProtonId)
+    }
+    function setOverlay(on: bool, done: var): void {
+        if (on && !overlayInstalled) {
+            overlayWaits = done
+            if (!overlayJobRuns)
+                flow.ask("install", mangoHudId)
+            return
+        }
+        if (!on && gettingOverlay) {
+            overlayWaits = null
+            if (overlayJobRuns && flow.job.cancellable === true)
+                Core.call("store.cancel", { job: flow.job.id }, Core.logged("gamemode: cancel MangoHud"))
+        }
+        set({ overlay: on }, done)
+    }
+    function overlayInstallEnded(installed: bool): void {
+        const done = overlayWaits
+        overlayWaits = null
+        if (installed)
+            set({ overlay: true }, done)
+        else
+            done(false, null)
+    }
+    function overlayWords(): string {
+        if (overlayJobRuns)
+            return Format.storeStage(flow.job)
+        if (overlayFailure !== "")
+            return overlayFailure
+        return "Frame rate, frame times, load and watts. Right Shift + F12 hides it."
+               + (overlayInstalled ? "" : " Turning it on installs MangoHud.")
     }
     function geProtonWords(): string {
         if (geProtonJobRuns)
@@ -153,11 +191,17 @@ SettingsPage {
                 }
             }
         }
-        ChoiceSwitch {
-            key: "overlay"
+        SettingsRow {
             title: "Performance overlay"
-            sub: page.overlayInstalled ? "Frame rate, frame times, load and watts. Right Shift + F12 hides it." : "MangoHud isn't installed"
-            enabled: page.overlayInstalled
+            sub: page.overlayWords()
+            subError: page.overlayFailure !== "" && !page.overlayJobRuns
+            busy: page.gettingOverlay || page.overlayJobRuns
+            trail: Component {
+                Switch {
+                    checked: !!page.choices.overlay && page.overlayInstalled
+                    act: (on, done) => page.setOverlay(on, done)
+                }
+            }
         }
     }
     Pending { id: geProtonPlanning; active: StorePlanning.id === page.geProtonId }
@@ -165,9 +209,13 @@ SettingsPage {
         ConfirmDialog { id: confirmDialog },
         PlanFlow {
             id: flow
-            follows: page.seen || page.gettingGeProton
+            follows: page.seen || page.gettingGeProton || page.gettingOverlay
             seeing: page.seen
-            onDropped: page.gettingGeProton = false
+            onDropped: {
+                page.gettingGeProton = false
+                if (page.gettingOverlay)
+                    page.overlayInstallEnded(false)
+            }
         }
     ]
 }
