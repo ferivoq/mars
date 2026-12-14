@@ -19,6 +19,10 @@ const AUTO_LISTED_ON_PARTITION: &str = "/EFI/Linux";
 pub const SYSTEMD_BOOT: &str = "/usr/lib/systemd/boot/efi/systemd-bootx64.efi";
 pub const SYSTEMD_BOOT_SIGNED: &str = "/usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed";
 pub const KERNEL_CMDLINE: &str = "/etc/kernel/cmdline";
+pub const CMDLINE_DROP_INS: &str = "/etc/cmdline.d";
+pub const HARDWARE_FIX_CMDLINES: &str = "/usr/lib/mars/hw/cmdline.d";
+const HARDWARE_FIX_LINK_PREFIX: &str = "mars-hw-";
+const CMDLINE_DROP_IN_SUFFIX: &str = ".conf";
 pub const CRYPTTAB_INITRAMFS: &str = "/etc/crypttab.initramfs";
 pub const MKINITCPIO_DROP_IN: &str = "/etc/mkinitcpio.conf.d/10-mars-install.conf";
 pub const SBCTL_CONF: &str = "/etc/sbctl/sbctl.conf";
@@ -254,9 +258,120 @@ pub fn sbctl_home_is_boot_state(sbctl_conf: &str, boot_state: &str) -> Option<St
     keydir
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CmdlineDropIn<'name> {
+    HardwareFix(&'name str),
+    Unknown,
+    Ignored,
+}
+
+#[must_use]
+pub fn cmdline_drop_in(name: &str) -> CmdlineDropIn<'_> {
+    let Some(stem) = name.strip_suffix(CMDLINE_DROP_IN_SUFFIX) else {
+        return CmdlineDropIn::Ignored;
+    };
+    match stem.strip_prefix(HARDWARE_FIX_LINK_PREFIX) {
+        Some(id) if is_fix_id(id) => CmdlineDropIn::HardwareFix(id),
+        _ => CmdlineDropIn::Unknown,
+    }
+}
+
+fn is_fix_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.split('-').all(|part| {
+            !part.is_empty()
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        })
+}
+
+#[must_use]
+pub fn hardware_fix_cmdline(id: &str) -> String {
+    format!("{HARDWARE_FIX_CMDLINES}/{id}{CMDLINE_DROP_IN_SUFFIX}")
+}
+
+#[must_use]
+pub fn cmdline_words(text: &str) -> Vec<&str> {
+    text.lines()
+        .filter(|line| !line.starts_with('#'))
+        .flat_map(str::split_whitespace)
+        .collect()
+}
+
+#[must_use]
+pub fn is_planned_with_fixes(cmdline: &str, planned: &str, fix_words: &[&str]) -> bool {
+    let carried: Vec<&str> = cmdline.split_whitespace().collect();
+    let planned: Vec<&str> = planned.split_whitespace().collect();
+    let Some(rest) = carried.strip_prefix(planned.as_slice()) else {
+        return false;
+    };
+    let mut rest = rest.to_vec();
+    let mut wanted = fix_words.to_vec();
+    rest.sort_unstable();
+    wanted.sort_unstable();
+    rest == wanted
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fix_link_names_its_fix_and_other_drop_ins_do_not() {
+        assert_eq!(
+            cmdline_drop_in("mars-hw-asus-fa506ncg-backlight.conf"),
+            CmdlineDropIn::HardwareFix("asus-fa506ncg-backlight")
+        );
+        for name in [
+            "mars-hw-.conf",
+            "mars-hw-../x.conf",
+            "mars-hw-A.conf",
+            "quiet.conf",
+        ] {
+            assert_eq!(cmdline_drop_in(name), CmdlineDropIn::Unknown, "{name}");
+        }
+        assert_eq!(cmdline_drop_in("README"), CmdlineDropIn::Ignored);
+    }
+
+    #[test]
+    fn comments_are_not_words() {
+        assert_eq!(
+            cmdline_words("# why\nacpi_backlight=native\n\n  a=1 b\n"),
+            vec!["acpi_backlight=native", "a=1", "b"]
+        );
+    }
+
+    #[test]
+    fn the_planned_line_comes_first_then_exactly_the_fixes_words() {
+        let planned = "root=PARTUUID=x rw quiet";
+        let fix = ["iommu.passthrough=1"];
+        assert!(is_planned_with_fixes(
+            "root=PARTUUID=x rw quiet",
+            planned,
+            &[]
+        ));
+        assert!(is_planned_with_fixes(
+            "root=PARTUUID=x rw quiet iommu.passthrough=1",
+            planned,
+            &fix
+        ));
+        assert!(!is_planned_with_fixes(
+            "root=PARTUUID=x rw quiet",
+            planned,
+            &fix
+        ));
+        assert!(!is_planned_with_fixes(
+            "iommu.passthrough=1 root=PARTUUID=x rw quiet",
+            planned,
+            &fix
+        ));
+        assert!(!is_planned_with_fixes(
+            "root=PARTUUID=x rw quiet iommu.passthrough=1 init=/bin/sh",
+            planned,
+            &fix
+        ));
+    }
 
     const MARS_SBCTL_CONF: &str = "landlock: true\nkeydir: /var/lib/mars-boot/sbctl/keys\nguid: /var/lib/mars-boot/sbctl/GUID\nfiles_db: /var/lib/mars-boot/sbctl/files.json\nbundles_db: /var/lib/mars-boot/sbctl/bundles.json\n";
 

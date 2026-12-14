@@ -243,7 +243,10 @@ set and `rustfmt.toml` here are copies of that workspace's.
 - S13 reads only. Its checks, in order: LUKS header UUID and `isLuks`, the key slots, the table
   against the plan, the subvolume set, fstab (text, then `findmnt --verify` in the chroot), the
   boot image's config (command line, hooks drop-in, no crypttab), the splash, the UKI (PE
-  sections via `object`, a certificate table, `.cmdline`, `.uname` present in `/usr/lib/modules`,
+  sections via `object`, a certificate table, `.cmdline` (the planned line, then exactly the
+  words of each hardware fix's `/etc/cmdline.d/mars-hw-ID.conf`, read from its
+  `/usr/lib/mars/hw/cmdline.d/ID.conf` since target reads follow no link), `.uname` present in
+  `/usr/lib/modules`,
   `.osrel` ID `mars`, `etc/vconsole.conf` and the keymap in `.initrd` via `lsinitcpio`), the
   loader (both copies, loader.conf, exactly `mars.conf` in `loader/entries`, nothing in
   `EFI/Linux`, `bootctl list --json=short` naming `mars.conf` as its only and default boot
@@ -369,6 +372,9 @@ set and `rustfmt.toml` here are copies of that workspace's.
   calibration is logged and the default cost used. Keys use the calibrated Argon2id cost when there
   is one; machine packages fail closed without the hardware list. The release key is
   `release.pub`, built in.
+- B3's hardware list (`hardware/machine_needs.rs`) is each graphics maker's `gpu-MAKER:` lines of
+  packages.txt plus what `/usr/lib/mars/root/hw packages` prints: every hardware fix whose match
+  fits (`src/mars-hw`), as mars-hw-ID and the packages it needs. The helper failing fails the probe.
 - S8 writes the sealed image onto the open root, reads it back, then `btrfstune -f -u`: the live
   root is the same image with the same fsid, and the kernel refuses a second filesystem with a
   mounted one's fsid, so nothing mounts the new one before it has its own. `-f` because

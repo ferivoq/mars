@@ -70,7 +70,8 @@ _Avoid_: overlay (the live root is the system image with a device in memory adde
 
 **Package store**:
 The pacman repository on the ISO beside the system image: the packages only some machines need
-(graphics, by maker), with Arch's signatures, from which the installer adds a machine's own.
+(graphics, by maker; every hardware fix), with their signatures, from which the installer adds a
+machine's own.
 _Avoid_: offline mirror, cache, repo
 
 **State seed**:

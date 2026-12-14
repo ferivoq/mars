@@ -124,6 +124,15 @@ for pkg in "${gpu_packages[@]}"; do
   [[ $pkg =~ ^[a-z0-9@._+-]+([<>=]+[A-Za-z0-9.:_+~-]+)?$ ]] || die "odd package name: $pkg"
 done
 rm -rf "$sysfs"
+# Every hardware fix's package and the packages it needs (src/mars-hw), matching this machine or
+# not: the installer adds the ones whose match fits (docs/adr/0003)
+fix_list=$(unprivileged python3 -I "$src/root/etc/mars/hw" --fixes "$src/src/mars-hw/fixes" store) ||
+  die "the hardware fixes don't read"
+mapfile -t fix_packages < <(grep . <<<"$fix_list" || true)
+for pkg in "${fix_packages[@]}"; do
+  [[ $pkg =~ ^[a-z0-9@._+-]+$ ]] || die "odd package name: $pkg"
+done
+gpu_packages+=("${fix_packages[@]}")
 # The builder's pacman on the root's database, through the build's pacman.conf: signatures are
 # checked, nothing is installed and no script runs
 root_pacman=(pacman --root "$root" --dbpath "$root/var/lib/pacman" --config "$conf" --logfile /dev/null

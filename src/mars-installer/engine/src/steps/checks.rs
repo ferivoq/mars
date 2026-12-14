@@ -287,7 +287,22 @@ impl<R: Runner, D: Devices> Checks<'_, R, D> {
         if !parsed.carries_signature {
             return Err(fail(Check::BootImage, "it carries no signature".to_owned()));
         }
-        if parsed.cmdline != self.disk.kernel_cmdline() {
+        let fix_texts = self
+            .hardware_fix_cmdlines()
+            .await
+            .map_err(|error| CheckFailed {
+                check: Check::BootImageCmdline,
+                error,
+            })?;
+        let fix_words: Vec<&str> = fix_texts
+            .iter()
+            .flat_map(|text| boot_files::cmdline_words(text))
+            .collect();
+        if !boot_files::is_planned_with_fixes(
+            &parsed.cmdline,
+            &self.disk.kernel_cmdline(),
+            &fix_words,
+        ) {
             return Err(fail(
                 Check::BootImageCmdline,
                 format!("its command line is {:?}", parsed.cmdline),
@@ -308,6 +323,37 @@ impl<R: Runner, D: Devices> Checks<'_, R, D> {
             named(Check::StartupKeymap, self.startup_keymap(parsed.initrd)).await?;
         }
         Ok(())
+    }
+
+    async fn hardware_fix_cmdlines(&self) -> Result<Vec<String>, StepError> {
+        if self
+            .files
+            .status(boot_files::CMDLINE_DROP_INS)
+            .await?
+            .is_none()
+        {
+            return Ok(Vec::new());
+        }
+        let mut texts = Vec::new();
+        for name in self.files.names_in(boot_files::CMDLINE_DROP_INS).await? {
+            match boot_files::cmdline_drop_in(&name) {
+                boot_files::CmdlineDropIn::HardwareFix(id) => {
+                    let text = self
+                        .files
+                        .read_text(&boot_files::hardware_fix_cmdline(id))
+                        .await?;
+                    texts.push(text);
+                }
+                boot_files::CmdlineDropIn::Unknown => {
+                    return Err(self.wrong(
+                        "read the boot image's command line drop-ins",
+                        &format!("{name} is no hardware fix's"),
+                    ));
+                }
+                boot_files::CmdlineDropIn::Ignored => {}
+            }
+        }
+        Ok(texts)
     }
 
     async fn kernel_present(&self, version: &str) -> Result<(), StepError> {

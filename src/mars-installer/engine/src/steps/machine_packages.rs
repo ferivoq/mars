@@ -33,9 +33,11 @@ const STORE_IN_TARGET: &str = "/mnt";
 const SYNC_DATABASES: &str = "/var/lib/pacman/sync";
 const HOOKS_FOLDER: &str = "hooks";
 const CONFIG_FILE: &str = "pacman.conf";
-const MASKED_HOOKS: [&str; 6] = [
+const MASKED_HOOKS: [&str; 8] = [
     "60-mkinitcpio-remove.hook",
     "90-mkinitcpio-install.hook",
+    "91-mars-hw-boot-image.hook",
+    "92-mars-hw-boot-menu.hook",
     "00-mars-undo-prepare.hook",
     "00-mars-undo-note-removals.hook",
     "zzz-mars-undo-arm.hook",

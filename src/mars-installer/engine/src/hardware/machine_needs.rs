@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::Path;
+use std::process::Command;
 
 use anyhow::Context;
 use serde::Deserialize;
@@ -18,6 +19,8 @@ const INSTALLED_PACKAGES: &str = "/var/lib/pacman/local";
 const PACKAGE_SUFFIX: &str = ".pkg.tar.zst";
 const PACKAGE_FILE_FIELDS: usize = 4;
 const INSTALLED_FIELDS: usize = 3;
+const PYTHON: &str = "/usr/bin/python3";
+const HW_HELPER: &str = "/usr/lib/mars/root/hw";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MachineNeeds {
@@ -32,7 +35,8 @@ pub fn probe(store_dir: &Path, out_dir: &Path) -> anyhow::Result<()> {
         .with_context(|| format!("reading the package store {}", store_dir.display()))?;
     let installed = names_in(Path::new(INSTALLED_PACKAGES), "", INSTALLED_FIELDS)
         .context("reading the installed packages")?;
-    let needs = MachineNeeds::of(&makers, &in_store, &installed);
+    let fixes = hardware_fixes().context("finding this machine's hardware fixes")?;
+    let needs = MachineNeeds::of(&makers, &fixes, &in_store, &installed);
     result_file::write_result(out_dir, RESULT_FILE, &needs)
         .with_context(|| format!("writing the result in {}", out_dir.display()))
 }
@@ -44,6 +48,7 @@ pub(crate) async fn read_result(out_dir: &Path) -> Result<Option<MachineNeeds>, 
 impl MachineNeeds {
     fn of(
         makers: &BTreeSet<GpuMaker>,
+        fixes: &[String],
         in_store: &BTreeSet<String>,
         installed: &BTreeSet<String>,
     ) -> Self {
@@ -51,6 +56,7 @@ impl MachineNeeds {
             .into_iter()
             .filter(|(maker, _)| makers.contains(maker))
             .flat_map(|(_, names)| names)
+            .chain(fixes.iter().cloned())
             .collect();
         Self {
             makers: makers.iter().copied().collect(),
@@ -62,6 +68,24 @@ impl MachineNeeds {
                 .collect(),
         }
     }
+}
+
+fn hardware_fixes() -> anyhow::Result<Vec<String>> {
+    let out = Command::new(PYTHON)
+        .args(["-I", HW_HELPER, "packages"])
+        .env_clear()
+        .output()
+        .with_context(|| format!("running {HW_HELPER}"))?;
+    anyhow::ensure!(
+        out.status.success(),
+        "{HW_HELPER} packages: {}",
+        String::from_utf8_lossy(&out.stderr).trim()
+    );
+    Ok(String::from_utf8(out.stdout)
+        .context("reading what the hw helper printed")?
+        .lines()
+        .map(str::to_owned)
+        .collect())
 }
 
 fn names_in(dir: &Path, suffix: &str, fields: usize) -> io::Result<BTreeSet<String>> {
@@ -112,6 +136,19 @@ mod tests {
     }
 
     #[test]
+    fn a_hardware_fix_and_its_packages_are_wanted_beside_the_graphics() {
+        let fixes = ["mars-hw-asus".to_owned(), "asusctl".to_owned()];
+        let needs = MachineNeeds::of(
+            &BTreeSet::new(),
+            &fixes,
+            &set(&["mars-hw-asus"]),
+            &BTreeSet::new(),
+        );
+        assert_eq!(needs.install, ["mars-hw-asus"]);
+        assert_eq!(needs.missing, ["asusctl"]);
+    }
+
+    #[test]
     fn a_driver_neither_stored_nor_installed_is_missing() {
         let wanted: BTreeSet<String> = gpu_packages()[&GpuMaker::Intel].iter().cloned().collect();
         let mut names = wanted.iter();
@@ -119,6 +156,7 @@ mod tests {
         let installed = names.next().unwrap().clone();
         let needs = MachineNeeds::of(
             &BTreeSet::from([GpuMaker::Intel]),
+            &[],
             &BTreeSet::from([stored.clone()]),
             &BTreeSet::from([installed.clone()]),
         );
