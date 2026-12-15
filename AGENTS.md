@@ -70,7 +70,9 @@ Hyprland (0.57+) is configured in Lua: `hypr/.config/hypr/hyprland.lua` and the 
 (the old `dispatch <name> <args>` and `keyword` are gone). hypridle still uses a hyprlang
 `.conf` file.
 
-Other machines get a change only once it is committed and pushed.
+Work is committed and pushed on `dev`. `main` is what users get (packages, the ISO, the website):
+never commit to it or push it unless the user asks to ship. Branches, versions and how a release
+is made: `docs/RELEASES.md`. Other machines get a change only once the branch they follow has it.
 
 `www/` is the website. No machine installs it, and nothing in `setup.sh`, `packages.txt` or
 `tools/install` touches it. Read `www/AGENTS.md` before working there.
