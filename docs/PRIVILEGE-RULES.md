@@ -50,7 +50,11 @@ for one device, or a root helper that hands over only the events needed):
   config, a systemd unit and a pacman hook can all run commands as root.
 - What weakens the machine for everyone (kill switch off, a port opened) needs an admin
   (wheel at the seat may do it without a password); what only adds protection need not.
-- `.policy` files: `allow_active` is never `yes`. `auth_admin_keep` lets every process of the
+- `.policy` files: `allow_active` is `yes` only for an action that just adds protection (the
+  firewall on, incoming blocked) or only reads settings with no secret in them (a saved Wi-Fi
+  network's, never its password). `allow_any` and `allow_inactive` are never `yes`. Each `yes`
+  and each `auth_admin_keep` is listed in `tests/root-helpers/test_policies.py`, which fails on
+  a new one. `auth_admin_keep` lets every process of the
   session repeat that action for five minutes, so it is only for actions that take no path or
   command and can't weaken the machine. Installing a signed repo package by name is fine;
   removing one (a firewall, the locker) is not: `remove` takes `auth_admin`.
@@ -96,7 +100,7 @@ without the password prompt in between.
 ```sh
 grep -rn 'NOPASSWD\|SETENV\|sudo -E' root/ setup.sh
 grep -n 'gpasswd\|usermod -[aG]\|groupadd' root/apply.sh setup.sh
-grep -rn 'allow_active>yes\|auth_admin_keep' root/   # keep: no path, can't weaken?
+grep -rn 'allow_active>yes\|auth_admin_keep' root/   # yes: protects or reads? keep: no path, can't weaken?
 grep -rnE 'MODE:?="0?6[67]6|chmod [0-7]*[2367]\b|chmod [ao]\+w' root/etc/udev
 grep -rn 'SocketMode=0666' root/etc/systemd   # each: rate-limited, returns only what it must?
 grep -rn 'Result.YES' root/etc/polkit-1   # each one: exact unit, seat-only?
