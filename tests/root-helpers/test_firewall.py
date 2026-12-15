@@ -624,6 +624,14 @@ class Allowances(FirewallCase):
             self.assertEqual(self.run_main("apply")[0], 1)
         self.assertEqual(self.commands.argvs, [])
 
+    def test_the_first_apply_turns_ufw_on_where_run_has_no_lock_folder_yet(self):
+        self.turned_on.unlink()
+        empty_run = self.turned_on.parent.parent / "run/lock/mars-firewall"
+        with mock.patch.object(firewall, "LOCK", str(empty_run)):
+            self.assertEqual(firewall.main(["apply"]), 0)
+        self.assertTrue(empty_run.exists())
+        self.assertTrue(self.turned_on.exists())
+
     def test_a_failing_ufw_is_reported_and_apply_fails(self):
         self.keep(LINK)
         self.commands.answers[("ufw", "allow")] = (1, "")

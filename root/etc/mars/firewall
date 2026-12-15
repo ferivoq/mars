@@ -624,7 +624,9 @@ def answer(request: str, caller: Callable[[], Caller]) -> str:
 @contextlib.contextmanager
 def locked(mode: int = fcntl.LOCK_EX):
     """One ufw change at a time, from the socket, root/apply.sh and the pacman hook alike;
-    LOCK_SH for a read, which ufw's rewrite of its rules files mid-change would garble."""
+    LOCK_SH for a read, which ufw's rewrite of its rules files mid-change would garble. Its
+    folder is made when missing: while pacstrap builds an image, /run is empty."""
+    os.makedirs(os.path.dirname(LOCK), mode=0o755, exist_ok=True)
     with open(LOCK, "w", encoding="ascii") as held:
         fcntl.flock(held, mode)
         yield
