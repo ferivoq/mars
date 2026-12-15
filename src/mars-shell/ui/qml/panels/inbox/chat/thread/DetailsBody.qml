@@ -19,10 +19,21 @@ Column {
         topPadding: Tokens.messageGap
         bottomPadding: Tokens.pad
         Avatar {
+            id: face
+            objectName: "inbox.details.face"
             anchors.horizontalCenter: parent.horizontalCenter
             size: Tokens.faceXXL
             name: body.info.name ?? ""
             picture: body.info.picture ?? ""
+            HoverHandler {
+                enabled: face.picture !== ""
+                cursorShape: Qt.PointingHandCursor
+            }
+            TapHandler {
+                enabled: face.picture !== ""
+                gesturePolicy: TapHandler.ReleaseWithinBounds
+                onTapped: body.details.viewFace()
+            }
         }
         Txt {
             width: parent.width

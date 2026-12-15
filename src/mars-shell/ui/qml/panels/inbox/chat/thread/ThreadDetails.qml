@@ -47,6 +47,7 @@ Item {
                 panel.failed = `Couldn't get the details: ${answer.msg ?? ""}`
         })
     }
+    function viewFace(): void { faceViewer.open() }
     function change(verb: string, extra: var): void { chatView.act(verb, extra, () => panel.load(), null) }
     function copyLink(): void {
         linkSaid = "Asking for it…"
@@ -59,6 +60,13 @@ Item {
 
     Timer { id: linkReset; interval: Tokens.copiedMs; onTriggered: panel.linkSaid = "Copy it, to share" }
     Menu { id: detailsMenu }
+    FaceViewer {
+        id: faceViewer
+        covered: panel.chatView.viewerHost ?? panel.chatView
+        name: panel.known.name ?? ""
+        picture: panel.known.picture ?? ""
+        thumb: panel.chatView.chat.picture ?? ""
+    }
 
     SidePane {
         id: pane

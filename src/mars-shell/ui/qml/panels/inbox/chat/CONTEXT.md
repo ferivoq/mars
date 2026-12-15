@@ -82,6 +82,9 @@ An empty `chatId` shows nothing and follows no topic.
 - `ViewerPicture` maps a message onto the shared `ZoomablePicture` (its still as the file, a `.gif`
   file as animated) and adds the looping clip. The strip is the shared `MediaStrip`, given each
   message's still (`MessageMedia.stillOf`).
+- The face in the details opens `FaceViewer` over the same `viewerHost`. `inbox.chat_info` fetches
+  the full-size picture for WhatsApp and Telegram; Slack's is the 72 px one its lists use. Until it
+  is in, the list's small one stands in.
 - The viewer's strip keeps the shown picture always in its middle, the strip one
   motion with the pages (it sits at `at + towardNext` while they move, so under the fingers it
   moves exactly with them), and the wheel or two fingers on it look along it until the next step.
