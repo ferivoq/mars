@@ -39,7 +39,7 @@ Item {
             width: line.width
             kind: line.notice ? "notice" : line.type
             text: line.row.text ?? ""
-            maxWidth: line.chatView.wordsWidth
+            maxWidth: line.chatView.room.wordsWidth
         }
     }
     Component {

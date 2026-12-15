@@ -223,11 +223,13 @@ Item {
             id: footer
             x: Tokens.inboxSideX + Tokens.inboxSideInset
             width: foot.width - 2 * x
+            readonly property real besideArchived: (width - archived.width) / 2
             Button {
                 id: accounts
                 objectName: "inbox.accounts"
                 glyph: Tokens.glyphAccounts
                 text: "Accounts"
+                most: footer.besideArchived
                 onClicked: side.host.showAccounts()
             }
             Item { width: footer.width - accounts.width - archived.width - starred.width; height: 1 }
@@ -243,6 +245,7 @@ Item {
                 objectName: "inbox.starred"
                 glyph: Tokens.glyphStarred
                 text: "Starred"
+                most: footer.besideArchived
                 onClicked: side.host.showStarred()
             }
         }

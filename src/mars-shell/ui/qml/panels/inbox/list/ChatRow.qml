@@ -45,10 +45,11 @@ ListRow {
 
     Item {
         id: face
-        width: Tokens.faceL
-        height: Tokens.faceL
+        readonly property int size: Math.round(Tokens.faceL * TextZoom.factor)
+        width: size
+        height: size
         Avatar {
-            size: Tokens.faceL
+            size: face.size
             name: chatRow.chat.name ?? ""
             picture: chatRow.chat.picture ?? ""
             mark: chatRow.chat.mark ?? ""

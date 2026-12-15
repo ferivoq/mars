@@ -64,7 +64,7 @@ Flow {
     readonly property real wordsAlpha: 0.85
     readonly property real mineAlpha: 0.22
     readonly property real mineEdgeAlpha: 0.55
-    readonly property int customEmoji: 16
+    readonly property int customEmoji: Math.round(16 * TextZoom.factor)
     readonly property int countGap: 3
 
     spacing: Tokens.chatMarkGap

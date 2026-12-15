@@ -10,7 +10,7 @@ InsetCard {
     readonly property var people: (message.contacts ?? []).length > 0 ? message.contacts : [{ name: message.title ?? "" }]
 
     mine: !!message.me
-    implicitWidth: Math.min(chatView.wordsWidth, column.implicitWidth + 2 * pad)
+    implicitWidth: Math.min(chatView.room.wordsWidth, column.implicitWidth + 2 * pad)
     implicitHeight: column.implicitHeight + 2 * pad
 
     Column {
@@ -26,7 +26,7 @@ InsetCard {
                 topPadding: Tokens.chatMarkGap
                 bottomPadding: Tokens.chatMarkGap
                 Avatar {
-                    size: Tokens.faceM
+                    size: card.chatView.room.zoomed(Tokens.faceM)
                     name: person.modelData.name || person.modelData.number || ""
                 }
                 Column {

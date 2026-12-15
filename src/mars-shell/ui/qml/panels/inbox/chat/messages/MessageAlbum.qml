@@ -9,14 +9,16 @@ Item {
 
     readonly property var photos: [message].concat(message.grid ?? [])
 
-    implicitWidth: album.chatView.pictureWidth
+    readonly property real across: Math.min(chatView.room.pictureWidth, chatView.room.pictureTallest)
+
+    implicitWidth: across
     implicitHeight: grid.implicitHeight
 
     AlbumGrid {
         id: grid
         x: -reach
         count: album.photos.length
-        across: album.chatView.pictureWidth + 2 * reach
+        across: album.across + 2 * reach
     }
     Repeater {
         model: album.photos.slice(0, grid.shownMost)

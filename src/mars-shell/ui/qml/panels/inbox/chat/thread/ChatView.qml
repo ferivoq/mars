@@ -36,8 +36,13 @@ FocusScope {
     readonly property bool readOnly: !!chatState.readonly
     readonly property bool writable: !listedElsewhere && appFooter === null && !readOnly
     readonly property var pins: inReplies ? [] : chatState.pins ?? []
-    readonly property real wordsWidth: compact ? Tokens.messageWordsNarrow : Tokens.messageWords
-    readonly property real pictureWidth: compact ? Tokens.messagePictureNarrow : Tokens.messagePicture
+    readonly property MessageRoom room: MessageRoom {
+        chatView: conversation
+        across: threadList.view.width - 2 * Tokens.messageListSide
+        tall: conversation.height
+        compact: conversation.compact
+        faces: conversation.group
+    }
     readonly property bool attended: visible && Window.active
     readonly property bool moving: attended && !viewer.shown && !camera.shown
     readonly property rect sight: Qt.rect(0, threadList.view.contentY, threadList.view.width, threadList.view.height)
@@ -304,7 +309,6 @@ FocusScope {
     function kindGlyph(kind: string): string { return glyphs.kinds[kind] ?? "" }
     function documentGlyph(kind: string): string { return glyphs.documents[kind] ?? glyphs.documents.file }
     function fetchable(kind: string): bool { return ["image", "sticker", "video", "voice", "audio", "document"].includes(kind) }
-    function pictureSize(message: var): size { return places.of(message, pictureWidth) }
     function halfInSight(item: Item, seen: rect): bool {
         const top = item.mapToItem(threadList.view.contentItem, 0, 0).y
         const shown = Math.min(top + item.height, seen.y + seen.height) - Math.max(top, seen.y)
@@ -380,7 +384,6 @@ FocusScope {
     Timer { id: doneFade; interval: Tokens.doneNoteMs; onTriggered: conversation.doneId = "" }
     MessageGlyphs { id: glyphs }
     MessageCarry { id: messageCarry; chatView: conversation }
-    PicturePlace { id: places }
     VoicePlayer { id: voice; chatView: conversation }
     ThreadSeeker { id: seeker; chatView: conversation; thread: threadList; rowsTopic: rowsSource }
     MessageMenu { id: messageMenu; chatView: conversation }

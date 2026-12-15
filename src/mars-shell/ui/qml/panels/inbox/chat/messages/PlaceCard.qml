@@ -7,7 +7,7 @@ InsetCard {
     required property var message
     required property ChatView chatView
 
-    readonly property real across: chatView.pictureWidth
+    readonly property real across: chatView.room.pictureWidth
     readonly property bool thumbed: (message.thumb ?? "") !== ""
 
     mine: !!message.me
@@ -41,7 +41,7 @@ InsetCard {
         spacing: Tokens.controlGap
         Glyph {
             text: card.chatView.kindGlyph("location")
-            font.pixelSize: Tokens.title
+            font.pixelSize: card.chatView.room.zoomed(Tokens.title)
             color: Theme.alpha(Theme.fg, Tokens.glyphAlpha)
         }
         CardWords {

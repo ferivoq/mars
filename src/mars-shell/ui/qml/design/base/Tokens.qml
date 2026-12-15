@@ -609,6 +609,12 @@ QtObject {
     readonly property int messageWordsNarrow: 250
     readonly property int messagePicture: 300
     readonly property int messagePictureNarrow: 240
+    readonly property int messageWordsLeast: 240
+    readonly property int messagePictureLeast: 240
+    readonly property real messageWidestShare: 0.85
+    readonly property real messageTallestShare: 0.65
+    readonly property int messagePadSide: 10
+    readonly property int messageActsRoom: 3 * iconButton + 8
     readonly property int messageFaceGap: 8
     readonly property int messageGap: 6
     readonly property int messageRunGap: 2

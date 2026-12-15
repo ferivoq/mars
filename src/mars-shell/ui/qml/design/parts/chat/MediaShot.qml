@@ -22,9 +22,9 @@ Item {
     signal clicked()
     signal stopAsked()
 
-    readonly property real reach: 6
-    readonly property real above: 2
-    readonly property real below: 4
+    readonly property real reach: 6 * TextZoom.factor
+    readonly property real above: 2 * TextZoom.factor
+    readonly property real below: 4 * TextZoom.factor
     readonly property real groundAlpha: 0.06
     readonly property real thumbShare: 0.25
     readonly property real badgeMargin: 6

@@ -8,7 +8,7 @@ Item {
     required property ChatView chatView
 
     readonly property string kind: message.kind ?? ""
-    readonly property size place: chatView.pictureSize(message)
+    readonly property size place: chatView.room.pictureSize(message)
 
     implicitWidth: place.width
     implicitHeight: place.height + shot.above + shot.below

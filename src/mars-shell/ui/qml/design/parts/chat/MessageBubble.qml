@@ -13,10 +13,10 @@ Item {
     property real contentWidth: column.implicitWidth
     default property alias content: column.data
 
-    readonly property real padTop: roomy ? Tokens.mailPad : 6
-    readonly property real padSide: roomy ? Tokens.mailPad : 10
-    readonly property real padBottom: roomy ? Tokens.mailPad : 5
-    readonly property real bareSide: 2
+    readonly property real padTop: roomy ? Tokens.mailPad : 6 * TextZoom.factor
+    readonly property real padSide: roomy ? Tokens.mailPad : Tokens.messagePadSide * TextZoom.factor
+    readonly property real padBottom: roomy ? Tokens.mailPad : 5 * TextZoom.factor
+    readonly property real bareSide: 2 * TextZoom.factor
     readonly property real mineAlpha: 0.30
     readonly property real ringWidth: 2
     readonly property real ringAlpha: 0.8

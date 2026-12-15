@@ -7,7 +7,7 @@ Item {
     property int count: 0
     property real across: 0
     readonly property real gap: 2
-    readonly property real reach: 6
+    readonly property real reach: 6 * TextZoom.factor
     readonly property real tallShare: 1.3
     readonly property int shownMost: 4
     readonly property int shown: Math.min(count, shownMost)

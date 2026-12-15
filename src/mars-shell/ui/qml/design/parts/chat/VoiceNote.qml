@@ -8,9 +8,9 @@ Row {
     property real played: 0
     signal toggled()
 
-    readonly property real button: 28
+    readonly property real button: 28 * TextZoom.factor
     readonly property real buttonGap: 8
-    readonly property real lineWidth: 120
+    readonly property real lineWidth: 120 * TextZoom.factor
     readonly property real lineHeight: 3
     readonly property real lineGap: 10
 

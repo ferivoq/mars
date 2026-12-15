@@ -32,12 +32,12 @@ MessageBubble {
                 w += pills.children[i].implicitWidth + pills.spacing
         return pills.visible ? Math.max(0, w) : 0
     }
-    readonly property real maxWidth: shownWide ? middle.implicitWidth : chatView.wordsWidth
+    readonly property real maxWidth: shownWide ? middle.implicitWidth : chatView.room.wordsWidth
 
     mine: !!message.me
     bare: big || sticker
     contentWidth: Math.min(maxWidth, Math.max(lead.implicitWidth, middle.implicitWidth, words.implicitWidth,
-                                              code.implicitWidth, pillsRowWidth, transcript.visible ? Tokens.messageWordsNarrow : 0))
+                                              code.implicitWidth, pillsRowWidth, transcript.visible ? chatView.room.zoomed(Tokens.messageWordsNarrow) : 0))
 
     function linkUnder(from: Item, x: real, y: real): string {
         const onCard = link && middle.contains(middle.mapFromItem(from, x, y))

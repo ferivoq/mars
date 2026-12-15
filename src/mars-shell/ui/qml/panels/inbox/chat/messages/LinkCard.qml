@@ -10,7 +10,7 @@ InsetCard {
 
     readonly property MessageMedia media: MessageMedia { message: card.message }
     readonly property string url: message.href ?? ""
-    readonly property real across: chatView.pictureWidth
+    readonly property real across: chatView.room.pictureWidth
     readonly property real sentWidth: message.width ?? 0
     readonly property real sentHeight: message.height ?? 0
 
@@ -19,7 +19,7 @@ InsetCard {
     clickable: url !== ""
     tip: url
     onClicked: chatView.openLink(message, url)
-    implicitWidth: wide ? across : Math.min(chatView.wordsWidth, row.implicitWidth + 2 * pad)
+    implicitWidth: wide ? across : Math.min(chatView.room.wordsWidth, row.implicitWidth + 2 * pad)
     implicitHeight: (wide ? picture.height + words.implicitHeight + 2 * wordsPadY : row.implicitHeight + 2 * pad)
 
     RoundImage {
@@ -38,7 +38,7 @@ InsetCard {
         RoundImage {
             id: thumb
             visible: !card.wide && card.media.still !== ""
-            width: visible ? Tokens.messageLinkThumb : 0
+            width: visible ? card.chatView.room.zoomed(Tokens.messageLinkThumb) : 0
             height: width
             source: visible ? "file://" + card.media.still : ""
         }

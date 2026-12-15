@@ -130,7 +130,8 @@ sign-in asks and the accounts page, `call/` the call card, `status/` stories.
 - The window opens on All, not For you. All's filter (the button
   beside the title) hides accounts from All only: core keeps the set (`inbox.show_in_all`) and
   marks each switcher line `in_all`.
-- Ctrl+= / Ctrl+- / Ctrl+0 zoom the window's text (`TextZoomKeys`, design: 0.8 to 1.6), until it closes; off while the status composer or viewer is open.
+- Ctrl+= / Ctrl+- / Ctrl+0 zoom the window (`TextZoomKeys`, design: 0.8 to 1.6), until it closes; off while the status composer or viewer is open.
+  Text, a conversation's bubbles, pictures and faces, and the list's faces grow (chat/CONTEXT.md, "Sizes"); the side's width, heads, buttons and corners don't.
 
 ## Gmail in the window
 

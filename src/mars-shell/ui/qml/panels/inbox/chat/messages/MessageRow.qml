@@ -9,6 +9,9 @@ Item {
     property bool lit: false
     property bool held: false
 
+    readonly property MessageRoom room: chatView.room
+    readonly property real faceRoom: face ? room.zoomed(Tokens.faceS) + room.zoomed(Tokens.messageFaceGap) : 0
+    readonly property real above: room.zoomed(run ? Tokens.messageRunGap : Tokens.messageGap)
     readonly property bool mine: !!message.me
     readonly property bool run: !!message.run
     readonly property bool face: chatView.group && !mine
@@ -23,9 +26,9 @@ Item {
     readonly property real leadRoom: selecting ? checkSize + Tokens.messageFaceGap : 0
     readonly property string inChatLine: chatView.inReplies || listed ? "" : message.in_chat_rich || message.in_chat_line || ""
     readonly property var repliesSummary: chatView.inReplies ? null : message.replies ?? null
-    readonly property real sideRoom: width - leadRoom - (face ? Tokens.faceS + Tokens.messageFaceGap : 0)
+    readonly property real sideRoom: width - leadRoom - faceRoom
 
-    implicitHeight: (run ? Tokens.messageRunGap : Tokens.messageGap) + body.height
+    implicitHeight: above + body.height
 
     function openMenu(at: Item, x: real, y: real, link: string): void {
         chatView.messageMenu.openAt(message, messageRow, at, x, y, link)
@@ -53,18 +56,18 @@ Item {
 
     Row {
         id: body
-        y: messageRow.run ? Tokens.messageRunGap : Tokens.messageGap
+        y: messageRow.above
         x: messageRow.leadRoom + (messageRow.mine ? messageRow.width - messageRow.leadRoom - width : 0)
         layoutDirection: messageRow.mine ? Qt.RightToLeft : Qt.LeftToRight
 
         Item {
             visible: messageRow.face
-            width: Tokens.faceS + Tokens.messageFaceGap
-            height: Tokens.faceS
+            width: messageRow.faceRoom
+            height: messageRow.room.zoomed(Tokens.faceS)
             Avatar {
                 id: avatar
                 visible: !messageRow.run
-                size: Tokens.faceS
+                size: messageRow.room.zoomed(Tokens.faceS)
                 name: messageRow.message.who ?? messageRow.message.name ?? ""
                 picture: messageRow.message.avatar ?? ""
                 ink: messageRow.chatView.inkOf(messageRow.message)

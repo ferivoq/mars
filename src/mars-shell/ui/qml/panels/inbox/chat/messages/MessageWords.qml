@@ -30,7 +30,7 @@ Item {
             visible: words.kindGlyph
             rightPadding: Tokens.controlGap
             text: words.chatView.kindGlyph(words.kind)
-            font.pixelSize: Tokens.title
+            font.pixelSize: words.chatView.room.zoomed(Tokens.title)
             color: Theme.alpha(Theme.fg, Tokens.glyphAlpha)
             HoverHandler { enabled: words.chatView.fetchable(words.kind); cursorShape: Qt.PointingHandCursor }
             TapHandler {

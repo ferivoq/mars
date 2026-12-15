@@ -34,7 +34,7 @@ Item {
             visible: note.glyph !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: note.glyph
-            font.pixelSize: Tokens.caption
+            font.pixelSize: Tokens.zoomedText(Tokens.caption, TextZoom.factor)
             color: Theme.alpha(Theme.fg, note.wordsAlpha)
         }
         Txt {

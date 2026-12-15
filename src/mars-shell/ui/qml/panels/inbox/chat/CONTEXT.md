@@ -42,6 +42,12 @@ An empty `chatId` shows nothing and follows no topic.
 
 - A mouse drag selects a message's words (`ReadText`) and never scrolls the thread; the wheel,
   touchpad and touchscreen do.
+- Sizes (`MessageRoom`, as `ChatView.room`): words widen by Text size x zoom, so a line keeps about
+  as many characters; pictures and faces by zoom alone, since Text size leaves pictures be. Growth
+  stops where a row's Reply, React and More no longer fit beside the bubble, and nothing is ever
+  wider than 85% of the thread. A tall picture shrinks both ways rather than crop.
+- A zoom keeps the top message in view (or the end, when stuck to it) in place within the same
+  frame, as older messages arriving do.
 - Scrolling: stuck to the end while at it (within `messageNearBottom`). Only a scroll on purpose
   (the touchpad, the wheel, a drag, the glide down) decides that: the ListView moves `contentY`
   itself whenever rows above change height, and those moves must not unstick it. Sending sticks

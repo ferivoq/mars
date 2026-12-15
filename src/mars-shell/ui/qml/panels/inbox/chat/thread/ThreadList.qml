@@ -8,6 +8,7 @@ Elastic {
     required property Topic rowsTopic
     readonly property alias view: listView
     readonly property real fromEnd: lastY() - listView.contentY
+    readonly property real zoom: TextZoom.factor
     readonly property bool far: fromEnd > listView.height * Tokens.messageAwayScreens
     property bool stuck: true
     readonly property bool scrolledOnPurpose: scrolling || listView.moving || glide.running
@@ -18,6 +19,7 @@ Elastic {
     property string lastSeenId: ""
     property string heldRow: ""
     property real heldY: 0
+    property bool endHeld: false
 
     flickable: listView
     reach: height * Tokens.messageMoreScreens
@@ -124,6 +126,12 @@ Elastic {
         heldRow = row.rowId
         heldY = row.y
     }
+    function keepEnd(): void {
+        endHeld = false
+        glide.stop()
+        listView.forceLayout()
+        moveTo(lastY())
+    }
     function keepTopRow(): void {
         const index = rowsTopic.rows.indexOf(heldRow)
         heldRow = ""
@@ -142,6 +150,10 @@ Elastic {
         moving = false
     }
 
+    onZoomChanged: {
+        holdTopRow()
+        endHeld = landed && stuck
+    }
     onStuckChanged: if (stuck) unseen = 0
     onStartReached: if (landed) olderWanted()
 
@@ -195,8 +207,13 @@ Elastic {
     }
     Connections {
         target: listView.Window.window
-        enabled: thread.heldRow !== ""
-        function onAfterAnimating(): void { thread.keepTopRow() }
+        enabled: thread.heldRow !== "" || thread.endHeld
+        function onAfterAnimating(): void {
+            if (thread.endHeld)
+                thread.keepEnd()
+            if (thread.heldRow !== "")
+                thread.keepTopRow()
+        }
     }
 
     ScrollIndicator { flickable: listView }

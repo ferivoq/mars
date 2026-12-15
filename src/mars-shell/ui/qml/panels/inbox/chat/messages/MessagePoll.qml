@@ -15,7 +15,7 @@ Item {
     property bool warned: false
     readonly property int most: Math.max(0, ...shownVotes)
 
-    implicitWidth: Tokens.pollWidth
+    implicitWidth: Math.min(chatView.room.wordsWidth, chatView.room.zoomed(Tokens.textSized(Tokens.pollWidth)))
     implicitHeight: column.implicitHeight
 
     onMessageChanged: {

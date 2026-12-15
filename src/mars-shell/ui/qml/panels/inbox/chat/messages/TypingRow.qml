@@ -6,17 +6,18 @@ Item {
 
     required property var typist
     required property ChatView chatView
+    readonly property MessageRoom room: chatView.room
 
-    implicitHeight: Tokens.messageGap + body.implicitHeight
+    implicitHeight: typing.room.zoomed(Tokens.messageGap) + body.implicitHeight
 
     Row {
         id: body
-        y: Tokens.messageGap
-        spacing: Tokens.messageFaceGap
+        y: typing.room.zoomed(Tokens.messageGap)
+        spacing: typing.room.zoomed(Tokens.messageFaceGap)
         Avatar {
             visible: typing.chatView.group
             anchors.verticalCenter: parent.verticalCenter
-            size: Tokens.faceS
+            size: typing.room.zoomed(Tokens.faceS)
             name: typing.typist.who ?? ""
             picture: typing.typist.avatar ?? ""
             ink: typing.chatView.inkOf(typing.typist)

@@ -7,6 +7,7 @@ InsetCard {
     required property var message
     required property ChatView chatView
 
+    readonly property int pageSize: chatView.room.zoomed(Tokens.documentPage)
     readonly property bool paged: (message.thumb ?? "") !== ""
     readonly property real progress: message.progress ?? -1
 
@@ -16,7 +17,7 @@ InsetCard {
        : progress >= 0 ? "Open it once it's downloaded"
        : "Fetch and open it"
     onClicked: chatView.fetch(message)
-    implicitWidth: Math.max(Tokens.documentWidth, Math.min(chatView.wordsWidth, row.implicitWidth + 2 * pad))
+    implicitWidth: Math.min(chatView.room.wordsWidth, Math.max(chatView.room.zoomed(Tokens.documentWidth), row.implicitWidth + 2 * pad))
     implicitHeight: row.implicitHeight + 2 * pad
 
     Row {
@@ -27,8 +28,8 @@ InsetCard {
             id: page
             visible: card.paged
             anchors.verticalCenter: parent.verticalCenter
-            width: visible ? Tokens.documentPage : 0
-            height: visible ? Math.min(Tokens.documentPageMax, Math.round(width * implicitHeight / Math.max(1, implicitWidth))) : 0
+            width: visible ? card.pageSize : 0
+            height: visible ? Math.min(card.chatView.room.zoomed(Tokens.documentPageMax), Math.round(width * implicitHeight / Math.max(1, implicitWidth))) : 0
             source: card.paged ? "file://" + card.message.thumb : ""
             fillMode: Image.PreserveAspectCrop
         }
@@ -36,13 +37,13 @@ InsetCard {
             id: glyphSlot
             visible: !card.paged
             anchors.verticalCenter: parent.verticalCenter
-            width: Tokens.documentPage
-            height: Tokens.documentPage
+            width: card.pageSize
+            height: card.pageSize
             Glyph {
                 anchors.centerIn: parent
                 visible: !fetchMark.stoppable
                 text: card.chatView.documentGlyph(card.message.doc_kind ?? "")
-                font.pixelSize: Tokens.messageDocGlyph
+                font.pixelSize: card.chatView.room.zoomed(Tokens.messageDocGlyph)
                 color: Theme.alpha(Theme.fg, Tokens.glyphAlpha)
             }
         }
@@ -58,7 +59,7 @@ InsetCard {
         id: fetchMark
         readonly property Item lead: card.paged ? page : glyphSlot
         visible: fetchMark.stoppable
-        width: Tokens.documentPage
+        width: card.pageSize
         height: width
         x: fetchMark.lead.x + (fetchMark.lead.width - fetchMark.width) / 2
         anchors.verticalCenter: row.verticalCenter

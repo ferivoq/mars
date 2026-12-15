@@ -7,15 +7,15 @@ RoundedBox {
     property real progress: -1
     signal stopAsked()
 
-    readonly property real glyphSize: 22
+    readonly property real glyphSize: 22 * TextZoom.factor
     readonly property real wordsSize: Tokens.body
     readonly property real groundAlpha: 0.45
     readonly property real ringInset: 3
     readonly property bool stoppable: progress >= 0
     readonly property bool showsStop: stoppable && hover.hovered
 
-    implicitWidth: 46
-    implicitHeight: 46
+    implicitWidth: 46 * TextZoom.factor
+    implicitHeight: 46 * TextZoom.factor
     radius: width / 2
     color: Qt.rgba(0, 0, 0, groundAlpha)
 
