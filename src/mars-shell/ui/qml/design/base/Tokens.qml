@@ -496,6 +496,7 @@ QtObject {
     readonly property real textZoomStep: 0.1
     readonly property int textZoomStepsDown: 2
     readonly property int textZoomStepsUp: 6
+    readonly property int textLeast: 10
     readonly property int inboxMoreReach: 200
     readonly property int inboxPage: 80
     readonly property int inboxPeekPage: 20
@@ -1330,6 +1331,10 @@ QtObject {
 
     function textSized(base: real): int {
         return Math.round(base * textScale)
+    }
+
+    function zoomedText(size: real, zoom: real): int {
+        return Math.round(Math.max(size * zoom, Math.min(size, textLeast)))
     }
 
     function barSized(base: real): int {

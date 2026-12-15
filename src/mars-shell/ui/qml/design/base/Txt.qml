@@ -24,7 +24,7 @@ Text {
          : role === "body" ? Theme.alpha(Theme.fg, bodyAlpha)
          : Theme.fg
     font.family: role === "minor" || mono ? Tokens.fontMono : role === "emoji" ? Tokens.fontEmoji : Tokens.fontText
-    font.pixelSize: Math.round(size * TextZoom.factor)
+    font.pixelSize: Tokens.zoomedText(size, TextZoom.factor)
     font.weight: role === "figure" ? Font.Light
                : role === "display" || role === "nameUnread" ? Font.Bold : _bold ? Font.DemiBold : role === "name" ? Font.Medium : Tokens.weight
     font.features: num ? { "tnum": 1 } : {}

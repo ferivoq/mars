@@ -41,7 +41,7 @@ WholeTextEdit {
     selectionColor: Tokens.selection
     selectedTextColor: Theme.fg
     font.family: mono ? Tokens.fontMono : Tokens.fontText
-    font.pixelSize: Math.round(size * TextZoom.factor)
+    font.pixelSize: Tokens.zoomedText(size, TextZoom.factor)
     font.weight: Tokens.weight
     renderType: Text.NativeRendering
 

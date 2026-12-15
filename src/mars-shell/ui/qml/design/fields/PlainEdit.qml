@@ -28,7 +28,7 @@ FocusScope {
         selectedTextColor: plain.color
         selectByMouse: true
         font.family: Tokens.fontText
-        font.pixelSize: Math.round(Tokens.body * TextZoom.factor)
+        font.pixelSize: Tokens.zoomedText(Tokens.body, TextZoom.factor)
         renderType: Text.NativeRendering
         cursorDelegate: Item {}
         Keys.onPressed: event => plain.keyPressed(event)

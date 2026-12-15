@@ -109,7 +109,7 @@ FocusScope {
             selectionColor: Tokens.selection
             selectedTextColor: Theme.fg
             font.family: field.mono ? Tokens.fontMono : Tokens.fontText
-            font.pixelSize: Math.round(field.textSize * TextZoom.factor)
+            font.pixelSize: Tokens.zoomedText(field.textSize, TextZoom.factor)
             font.weight: Tokens.weight
             renderType: Text.NativeRendering
             Accessible.name: field.accessibleName
