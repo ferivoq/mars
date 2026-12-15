@@ -6,6 +6,9 @@ use crate::hash::hash_of;
 use crate::hash::is_hash;
 
 pub(crate) const REPLY_ACTION: &str = "inline-reply";
+const TAP_ACTION: &str = "default";
+const TAP_LABEL: &str = "Open";
+const TAP_ID: &str = "tap";
 const ACTION_PREFIX: &str = "device-action:";
 const APP_SEPARATOR: char = '\u{2063}';
 const LONGEST_KEY: usize = 512;
@@ -26,6 +29,18 @@ pub(crate) struct NoteAction {
 }
 
 impl NoteAction {
+    pub(crate) fn tap() -> Self {
+        Self {
+            id: TAP_ID.to_owned(),
+            label: String::new(),
+            opens_screen: true,
+        }
+    }
+
+    pub(crate) fn is_tap(&self) -> bool {
+        self.id == TAP_ID
+    }
+
     fn is_whole(&self) -> bool {
         !self.id.is_empty() && self.id.len() <= LONGEST_ACTION_ID && !self.label.is_empty()
     }
@@ -37,6 +52,10 @@ impl NoteAction {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the packet's own independent yes/no fields"
+)]
 pub(crate) struct DeviceNote {
     pub(crate) key: String,
     pub(crate) app: String,
@@ -53,6 +72,8 @@ pub(crate) struct DeviceNote {
     screens: Vec<NoteAction>,
     #[serde(default)]
     pub(crate) reply: Option<NoteAction>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) opens: bool,
     #[serde(default)]
     pub(crate) chat: bool,
     #[serde(default, skip_serializing)]
@@ -138,6 +159,10 @@ impl DeviceNote {
             (self.title.as_str(), self.text.as_str())
         };
         let mut actions = Vec::new();
+        if self.opens {
+            actions.push(TAP_ACTION.to_owned());
+            actions.push(TAP_LABEL.to_owned());
+        }
         for action in &self.actions {
             actions.push(format!("{ACTION_PREFIX}{}", action.id));
             actions.push(action.label.clone());
@@ -160,6 +185,9 @@ impl DeviceNote {
 }
 
 pub(crate) fn device_action(laptop_action: &str) -> Option<&str> {
+    if laptop_action == TAP_ACTION {
+        return Some(TAP_ID);
+    }
     laptop_action.strip_prefix(ACTION_PREFIX)
 }
 
@@ -255,7 +283,19 @@ mod tests {
             ["device-action:0", "Mark as read", "inline-reply", "Reply"]
         );
         assert_eq!(device_action(&shown.actions[0]), Some("0"));
-        assert_eq!(device_action("default"), None);
+        assert_eq!(device_action("inline-reply"), None);
+    }
+
+    #[test]
+    fn a_note_that_opens_something_takes_a_click() {
+        let quiet = DeviceNote::read(&told()).unwrap();
+        let mut body = told();
+        body["opens"] = json!(true);
+        let opens = DeviceNote::read(&body).unwrap();
+        let shown = opens.on_laptop("Tablet");
+        assert_eq!(shown.actions[..2], ["default", "Open"]);
+        assert_eq!(device_action("default"), Some("tap"));
+        assert_ne!(opens.fingerprint(), quiet.fingerprint());
     }
 
     #[test]

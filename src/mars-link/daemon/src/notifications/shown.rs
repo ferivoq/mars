@@ -22,6 +22,8 @@ pub(crate) struct Shown {
     pub(crate) actions: Vec<NoteAction>,
     #[serde(default)]
     pub(crate) reply: Option<NoteAction>,
+    #[serde(default)]
+    pub(crate) opens: bool,
     #[serde(skip)]
     pub(crate) note: Option<DeviceNote>,
 }
@@ -35,8 +37,17 @@ impl Shown {
             posted: note.posted,
             actions: note.actions.clone(),
             reply: note.reply.clone(),
+            opens: note.opens,
             note: Some(note.clone()),
         }
+    }
+
+    pub(crate) fn action(&self, id: &str) -> Option<NoteAction> {
+        let tap = NoteAction::tap();
+        if id == tap.id {
+            return self.opens.then_some(tap);
+        }
+        self.actions.iter().find(|known| known.id == id).cloned()
     }
 }
 

@@ -8,12 +8,12 @@ which notifications travel; the laptop shows what it is told through
 
 Device → laptop:
 - `mars.notification {key, app, appName, title, text, icon?, actions: [{id, label}], screens?:
-  [{id, label}], reply?: {id, label}, chat, silent, clearable, posted?}`: posted or updated. `key`
+  [{id, label}], reply?: {id, label}, opens?, chat, silent, clearable, posted?}`: posted or updated. `key`
   is Android's notification key, `app` the package, `icon` the 16-hex hash of the app's icon PNG
   (`hash::hash_of`). `screens` are the buttons that open a screen on the device; they take their
   place among `actions` by id. Read by `note.rs`: title 300, text 4000, labels 60 characters, at
-  most 3 buttons of both kinds together; no key, a bad package or no words drops it. `posted`
-  (ms) tells a dismissed note from one posted again with the same words.
+  most 3 buttons of both kinds together; no key, a bad package or no words drops it. `opens` is true
+  when a tap on the notification opens a screen the device can read. `posted` (ms) tells a dismissed note from one posted again with the same words.
 - `mars.notification.removed {key}`: gone on the device (any reason).
 - `mars.notification.active {keys}`: sent after the batch a link opens with (or a `.resend`);
   every shown note of that device not listed is closed. A packet that finds the queue full
@@ -30,7 +30,7 @@ Device → laptop:
 
 Laptop → device: `mars.notification.action {key, action, label}`, `.reply {key, action, label,
 text}` (text at most 4000 characters; `action` is the index, `label` its title so the device can
-find it if the index moved), `.dismiss {key}`, `.icon.ask {app, icon}`, `.resend {}` (send every
+find it if the index moved; a click on the note itself is the action `tap` with no label), `.dismiss {key}`, `.icon.ask {app, icon}`, `.resend {}` (send every
 active notification again, silent, then `.active`).
 
 ## Icons (`icons.rs`, `asks.rs`)
@@ -52,7 +52,11 @@ active notification again, silent, then `.active`).
 - The app's icon is the note's picture (`image-path`); a note whose icon isn't saved yet shows
   without and is replaced, silently, when it arrives.
 - `resident`: an action press leaves the note; the device's own update or removal closes it.
-  No `default` action, so a click only hides the toast.
+  A press answers within 15 s or the notice "<device> didn't answer" shows (`presses.rs`).
+- A click on the note itself is the `default` action, given only to a note that came with
+  `opens`; it is sent as the action `tap` and answered like a `screens` button, below. Without
+  `opens` (an older app, Android before 14, a tap that runs the app's own code) a click only
+  hides the toast.
 - A `screens` button can't be opened on the device from here: Android (tried on 16) lets no app
   in the background open another app's screen, whoever asks. The device reads the button
   instead of opening it (the app's CONTEXT, "Notifications on the laptop"): a web link opens
@@ -95,7 +99,10 @@ active notification again, silent, then `.active`).
   by a link opening is dismissed again, not shown. Expiry and our own closes only drop the id.
 - At most 40 notes a device; the oldest is closed here, not on the device.
 - A link dropping leaves the notes: they are still true on the device, and a Wi-Fi blip would
-  otherwise close and re-toast all of them. The next link's `active` tidies up. Actions while
-  unlinked go nowhere. `Forget` closes every note of the device.
+  otherwise close and re-toast all of them. The next link's `active` tidies up. An action
+  pressed while unlinked gets the notice "<device> isn't connected", naming the button; it isn't
+  kept for the next link, where it could run long after the press. A link that is already dead but
+  not yet noticed still takes the press: for a click or a `screens` button the missing answer
+  shows, for any other button nothing says it was lost. `Forget` closes every note of the device.
 
 Contents are never logged.

@@ -1,15 +1,16 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use tokio::time;
 use tokio::time::Instant;
 
 const ANSWER_LIMIT: Duration = Duration::from_secs(15);
 
-#[derive(PartialEq, Eq, Hash)]
-struct Press {
-    device: String,
-    key: String,
-    action: String,
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct Press {
+    pub(crate) device: String,
+    pub(crate) key: String,
+    pub(crate) action: String,
 }
 
 impl Press {
@@ -29,10 +30,10 @@ pub(crate) struct Presses {
 
 impl Presses {
     pub(crate) fn sent(&mut self, device: &str, key: &str, action: &str) {
-        let now = Instant::now();
-        self.unanswered.retain(|_, due| *due > now);
-        self.unanswered
-            .insert(Press::of(device, key, action), now + ANSWER_LIMIT);
+        self.unanswered.insert(
+            Press::of(device, key, action),
+            Instant::now() + ANSWER_LIMIT,
+        );
     }
 
     pub(crate) fn answered(&mut self, device: &str, key: &str, action: &str) -> bool {
@@ -40,12 +41,24 @@ impl Presses {
             .remove(&Press::of(device, key, action))
             .is_some_and(|due| due > Instant::now())
     }
+
+    pub(crate) async fn next_overdue(&mut self) -> Press {
+        let next = self
+            .unanswered
+            .iter()
+            .min_by_key(|(_, due)| **due)
+            .map(|(press, due)| (press.clone(), *due));
+        let Some((press, due)) = next else {
+            return std::future::pending().await;
+        };
+        time::sleep_until(due).await;
+        self.unanswered.remove(&press);
+        press
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use tokio::time;
-
     use super::*;
 
     #[tokio::test(start_paused = true)]
@@ -63,11 +76,16 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn presses_nobody_answered_are_let_go() {
+    async fn only_a_press_left_unanswered_comes_due() {
         let mut presses = Presses::default();
-        presses.sent("tablet", "old", "1");
-        time::advance(ANSWER_LIMIT).await;
-        presses.sent("tablet", "new", "1");
-        assert_eq!(presses.unanswered.len(), 1);
+        presses.sent("tablet", "answered", "1");
+        presses.sent("tablet", "lost", "1");
+        assert!(presses.answered("tablet", "answered", "1"));
+        assert_eq!(
+            presses.next_overdue().await,
+            Press::of("tablet", "lost", "1")
+        );
+        let quiet = time::timeout(ANSWER_LIMIT * 2, presses.next_overdue()).await;
+        assert!(quiet.is_err());
     }
 }

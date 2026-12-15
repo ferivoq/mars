@@ -10,7 +10,10 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use mars_link_proto::Opener;
 use mars_link_proto::PairingCode;
+use mars_link_proto::RecordReader;
+use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio::time;
 use zbus::Connection;
@@ -25,6 +28,7 @@ use common::announce_and_be_dialled;
 use common::identity_dialled_by;
 use common::link_proxy;
 use common::pair;
+use common::read_record;
 use common::send_packet;
 use common::wait_until_linked;
 
@@ -135,9 +139,9 @@ impl FakeNotices {
         self.shown.recv().await.unwrap()
     }
 
-    async fn press_open(&self, id: u32) {
+    async fn press(&self, id: u32, action: &str) {
         let emitter = SignalEmitter::new(&self.connection, NOTIFICATIONS_PATH).unwrap();
-        NoticeServer::action_invoked(&emitter, id, OPEN_ACTION)
+        NoticeServer::action_invoked(&emitter, id, action)
             .await
             .unwrap();
     }
@@ -197,7 +201,7 @@ async fn a_link_shared_on_the_device_opens_on_the_laptop_unless_turned_off_and_b
         "with links turned off for the device, nothing opens before Open"
     );
 
-    notices.press_open(id).await;
+    notices.press(id, OPEN_ACTION).await;
     time::timeout(WAIT, async {
         while opener.opened().len() < 2 {
             time::sleep(Duration::from_millis(50)).await;
@@ -206,4 +210,139 @@ async fn a_link_shared_on_the_device_opens_on_the_laptop_unless_turned_off_and_b
     .await
     .unwrap();
     assert_eq!(opener.opened(), [SHARED_LINK, ASKED_LINK]);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_button_pressed_while_its_device_is_away_says_so() {
+    let name = format!("mars-link-press-while-away-test-{}", std::process::id());
+    let (_running, address) = common::spawn(&name, |daemon, state| {
+        daemon.arg("--state").arg(state);
+    });
+    let mut notices = FakeNotices::serve(&address).await;
+    let proxy = link_proxy(&address).await;
+    let code: String = proxy.call("StartPairing", &()).await.unwrap();
+    let laptop = code.parse::<PairingCode>().unwrap().laptop;
+    let _: () = proxy.call("CancelPairing", &()).await.unwrap();
+    let device = identity_dialled_by(&laptop);
+    let (code, paired) = pair(&proxy, &device).await;
+    let (mut stream, records, mut session) = announce_and_be_dialled(&device, &code, &paired).await;
+    wait_until_linked(&proxy).await;
+
+    let body = serde_json::json!({
+        "key": "0|com.example.video|1|null|10001",
+        "app": "com.example.video",
+        "appName": "Video",
+        "title": "A new video",
+        "text": "From a channel",
+        "actions": [{ "id": "0", "label": "Play" }],
+        "chat": false,
+        "silent": false,
+        "clearable": true,
+    });
+    send_packet(&mut stream, &mut session.sealer, "mars.notification", body).await;
+    let (id, shown) = time::timeout(WAIT, notices.next_shown()).await.unwrap();
+    assert_eq!(shown, "From a channel");
+
+    drop((stream, records));
+    time::timeout(WAIT, async {
+        loop {
+            let devices: Vec<(String, String, String, String, bool)> =
+                proxy.call("Devices", &()).await.unwrap();
+            if devices[0].2.is_empty() {
+                break;
+            }
+            time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .unwrap();
+
+    notices.press(id, "device-action:0").await;
+    let (_, shown) = time::timeout(WAIT, notices.next_shown()).await.unwrap();
+    assert_eq!(
+        shown,
+        "\u{201c}Play\u{201d} wasn't pressed. Try again once it's connected."
+    );
+}
+
+async fn next_press(
+    stream: &mut TcpStream,
+    records: &mut RecordReader,
+    opener: &mut Opener,
+) -> serde_json::Value {
+    loop {
+        let record = read_record(stream, records).await;
+        let Some(message) = opener.open(&record).unwrap() else {
+            continue;
+        };
+        let packet: serde_json::Value = serde_json::from_slice(&message).unwrap();
+        if packet["type"] == "mars.notification.action" {
+            return packet["body"].clone();
+        }
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_click_on_a_note_opens_the_link_the_device_reads_from_it() {
+    let name = format!("mars-link-click-on-note-test-{}", std::process::id());
+    let opener = FakeOpener::install(&format!("{name}-bin"));
+    let (_running, address) = common::spawn(&name, |daemon, state| {
+        daemon
+            .arg("--state")
+            .arg(state)
+            .env("PATH", opener.path_with_it_first());
+    });
+    let mut notices = FakeNotices::serve(&address).await;
+    let proxy = link_proxy(&address).await;
+    let code: String = proxy.call("StartPairing", &()).await.unwrap();
+    let laptop = code.parse::<PairingCode>().unwrap().laptop;
+    let _: () = proxy.call("CancelPairing", &()).await.unwrap();
+    let device = identity_dialled_by(&laptop);
+    let (code, paired) = pair(&proxy, &device).await;
+    let (mut stream, mut records, mut session) =
+        announce_and_be_dialled(&device, &code, &paired).await;
+    wait_until_linked(&proxy).await;
+
+    let key = "0|com.example.video|1|null|10001";
+    let body = serde_json::json!({
+        "key": key,
+        "app": "com.example.video",
+        "appName": "Video",
+        "title": "A new video",
+        "text": "From a channel",
+        "opens": true,
+        "clearable": true,
+    });
+    send_packet(&mut stream, &mut session.sealer, "mars.notification", body).await;
+    let (id, _) = time::timeout(WAIT, notices.next_shown()).await.unwrap();
+
+    for url in [Some(SHARED_LINK), None] {
+        notices.press(id, OPEN_ACTION).await;
+        let pressed = next_press(&mut stream, &mut records, &mut session.opener).await;
+        assert_eq!(
+            pressed,
+            serde_json::json!({ "key": key, "action": "tap", "label": "" })
+        );
+        let mut answer = serde_json::json!({ "key": key, "action": "tap" });
+        if let Some(url) = url {
+            answer["url"] = url.into();
+        }
+        send_packet(
+            &mut stream,
+            &mut session.sealer,
+            "mars.notification.pressed",
+            answer,
+        )
+        .await;
+        time::timeout(WAIT, async {
+            while opener.opened().is_empty() {
+                time::sleep(Duration::from_millis(50)).await;
+            }
+        })
+        .await
+        .unwrap();
+    }
+    let (_, shown) = time::timeout(WAIT, notices.next_shown()).await.unwrap();
+    assert_eq!(shown, "This notification opens in Video there.");
+    assert_eq!(opener.opened(), [SHARED_LINK]);
 }

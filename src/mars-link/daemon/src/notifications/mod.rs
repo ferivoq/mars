@@ -6,6 +6,7 @@ mod presses;
 mod replies;
 mod server;
 mod shown;
+mod words;
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -28,7 +29,9 @@ use self::icons::IconName;
 use self::icons::Icons;
 use self::note::DeviceNote;
 use self::note::LaptopNote;
+use self::note::NoteAction;
 use self::note::device_action;
+use self::presses::Press;
 use self::presses::Presses;
 use self::replies::Replies;
 use self::server::Server;
@@ -161,14 +164,6 @@ fn opens_here(link: &str) -> Option<String> {
     map_link::web_map(link)
 }
 
-fn only_on_device(label: Option<&str>, app: Option<&str>) -> String {
-    match (label, app) {
-        (Some(label), Some(app)) => format!("\u{201c}{label}\u{201d} opens in {app} there."),
-        (Some(label), None) => format!("\u{201c}{label}\u{201d} opens there."),
-        (None, _) => "That button opens there.".to_owned(),
-    }
-}
-
 fn kept_file(radios: Radios) -> Option<PathBuf> {
     radios.on().then(|| runtime_file(KEPT_FILE)).flatten()
 }
@@ -259,6 +254,7 @@ impl Mirror {
                 (device, key) = self.replies.next_overdue() => {
                     self.reply_overdue(&device, &key).await;
                 }
+                press = self.presses.next_overdue() => self.press_overdue(&press).await,
                 Some(owner) = owners.next() => {
                     let owner = owner.as_ref().map_or_else(String::new, ToString::to_string);
                     self.served_by(&owner).await;
@@ -479,19 +475,37 @@ impl Mirror {
         let Some(known) = self
             .book
             .shown(&owner.device, &owner.key)
-            .and_then(|shown| shown.actions.iter().find(|known| known.id == action))
-            .cloned()
+            .and_then(|shown| shown.action(action))
         else {
             return;
         };
         let pressed = json!({ "key": owner.key, "action": action, "label": known.label });
         if !self.send(peer, NOTIFICATION_ACTION, pressed).await {
-            log::debug!("{peer} is not linked, so a notification's action went nowhere");
+            self.press_went_nowhere(&owner.device, &known).await;
             return;
         }
         if known.opens_screen {
             self.presses.sent(&owner.device, &owner.key, action);
         }
+    }
+
+    async fn press_went_nowhere(&self, device: &str, action: &NoteAction) {
+        let name = self.device_name(device).await;
+        let notice = LaptopNote::plain(words::not_connected(&name), &words::not_pressed(action));
+        self.server.show(&notice).await;
+    }
+
+    async fn press_overdue(&self, press: &Press) {
+        let Some(action) = self
+            .book
+            .shown(&press.device, &press.key)
+            .and_then(|shown| shown.action(&press.action))
+        else {
+            return;
+        };
+        let name = self.device_name(&press.device).await;
+        let notice = LaptopNote::plain(words::no_answer(&name), &words::maybe_not_pressed(&action));
+        self.server.show(&notice).await;
     }
 
     async fn pressed_on_device(&mut self, peer: PublicKey, body: &Value) {
@@ -511,15 +525,16 @@ impl Mirror {
             desktop_notice::open(link.into());
             return;
         }
-        let shown = self.book.shown(&device, key);
-        let label = shown
-            .and_then(|shown| shown.actions.iter().find(|known| known.id == action))
-            .map(|known| known.label.as_str());
-        let app = shown
-            .and_then(|shown| shown.note.as_ref())
-            .map(|note| note.app_name.as_str());
+        let Some(shown) = self.book.shown(&device, key) else {
+            return;
+        };
+        let Some(known) = shown.action(action) else {
+            return;
+        };
+        let app = shown.note.as_ref().map(|note| note.app_name.as_str());
+        let body = words::only_on_device(&known, app);
         let name = self.device_name(&device).await;
-        let notice = LaptopNote::plain(format!("Continue on {name}"), &only_on_device(label, app));
+        let notice = LaptopNote::plain(format!("Continue on {name}"), &body);
         self.server.show(&notice).await;
     }
 
@@ -552,7 +567,7 @@ impl Mirror {
             return;
         }
         let name = self.device_name(&owner.device).await;
-        let error = format!("{name} isn't connected");
+        let error = words::not_connected(&name);
         self.reshow_with_error(peer, &owner.key, error).await;
     }
 
@@ -561,7 +576,7 @@ impl Mirror {
             return;
         };
         let name = self.device_name(device).await;
-        let error = format!("{name} didn't answer");
+        let error = words::no_answer(&name);
         self.reshow_with_error(peer, key, error).await;
     }
 
