@@ -38,6 +38,7 @@ const CHAT: &str = "inbox.chat/Demo/alice@demo";
 const STATUS_LOAD_SETTLE: Duration = Duration::from_millis(300);
 const FETCH_WOULD_HAVE_COME: Duration = Duration::from_millis(500);
 const PEEK_OF_TWO: &str = "inbox.chats/peek/2";
+const SEARCH: &str = "inbox.chats/all/80/search/al";
 const PEEK_ORDER: [&str; 4] = [
     "Demo/alice@demo",
     "Demo/trek@demo",
@@ -85,15 +86,10 @@ fn check_peek_says_when_more_exist(ui: &mut Follow) {
 
 fn check_search_and_archive(ui: &mut Follow) {
     ui.client
-        .sub(&[
-            "inbox.chats/all/80/search/al",
-            "inbox.chats/you/80/archived",
-        ])
+        .sub(&[SEARCH, "inbox.chats/you/80/archived"])
         .unwrap()
         .unwrap();
-    ui.until(5, "search", |f| {
-        f.ids("inbox.chats/all/80/search/al") == ["Demo/alice@demo"]
-    });
+    ui.until(5, "search", |f| f.ids(SEARCH) == ["Demo/alice@demo"]);
     ui.until(5, "archived", |f| {
         f.ids("inbox.chats/you/80/archived") == ["#vacancy"]
     });
@@ -146,6 +142,10 @@ fn check_demo_signals(ui: &mut Follow, setup: &Setup) {
     });
     ui.until(5, "peek count", |f| {
         f.row("inbox.chats/peek", "Demo/alice@demo")["count"] == "3"
+    });
+    ui.until(5, "the found chat's newest message", |f| {
+        let found = f.row(SEARCH, "Demo/alice@demo");
+        found["line"] == "And bring the good coffee ☕" && found["count"] == "3"
     });
     setup.demo_does("typing");
     ui.until(5, "typing", |f| {

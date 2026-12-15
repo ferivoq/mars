@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 const THREAD: &str = "inbox.thread/Demo/alice@demo";
 const CHAT: &str = "inbox.chat/Demo/alice@demo";
 const PEEK: &str = "inbox.chats/peek";
+const SEARCH: &str = "inbox.chats/all/80/search/e";
 
 fn alice(more: &Value) -> Value {
     let mut args = json!({"service": "Demo", "chat": "alice@demo"});
@@ -80,6 +81,43 @@ fn a_reaction_and_mark_read_reach_the_daemon(ui: &mut Follow) {
     });
 }
 
+fn set_pinned(ui: &mut Follow, chat: &str, pinned: bool) {
+    ui.client
+        .call(
+            "inbox.pin",
+            json!({"service": "Demo", "chat": chat, "pinned": pinned}),
+        )
+        .unwrap()
+        .unwrap();
+}
+
+fn found_chats_follow_pins_and_messages_and_no_other_chat_joins(ui: &mut Follow) {
+    ui.client.sub(&[SEARCH]).unwrap().unwrap();
+    ui.until(5, "found", |f| !f.ids(SEARCH).is_empty());
+    let found = ui.ids(SEARCH);
+    assert_eq!(found, ["Demo/alice@demo", "Demo/trek@demo"]);
+    set_pinned(ui, "trek@demo", true);
+    ui.until(5, "the pinned chat first", |f| {
+        f.ids(SEARCH) == ["Demo/trek@demo", "Demo/alice@demo"]
+    });
+    set_pinned(ui, "trek@demo", false);
+    ui.until(5, "back by time", |f| f.ids(SEARCH) == found);
+    for (chat, text) in [("bo@demo", "Not searched for"), ("trek@demo", "Packed")] {
+        ui.client
+            .call(
+                "inbox.send",
+                json!({"service": "Demo", "chat": chat, "text": text}),
+            )
+            .unwrap()
+            .unwrap();
+    }
+    ui.until(5, "the sent message's chat on top", |f| {
+        f.ids(SEARCH) == ["Demo/trek@demo", "Demo/alice@demo"]
+            && f.row(SEARCH, "Demo/trek@demo")["line"] == "You: Packed"
+    });
+    ui.client.unsub(&[SEARCH]).unwrap();
+}
+
 fn status_is_viewed_and_muted(ui: &mut Follow, setup: &Setup) -> zbus::Connection {
     ui.client
         .call("ui.shown", json!({"surfaces": ["messages"]}))
@@ -143,6 +181,7 @@ fn the_demo_daemon_is_acted_on() {
     opening_reads_fetches_and_says_it_is_viewed(&mut ui);
     a_sent_message_shows_at_once_and_becomes_the_daemons(&mut ui);
     a_reaction_and_mark_read_reach_the_daemon(&mut ui);
+    found_chats_follow_pins_and_messages_and_no_other_chat_joins(&mut ui);
     let _whatsapp = status_is_viewed_and_muted(&mut ui, &setup);
     closing_the_chat_says_nothing_is_viewed(&mut ui, &setup);
     let calls = setup.calls();

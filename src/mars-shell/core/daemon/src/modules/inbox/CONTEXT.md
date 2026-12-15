@@ -239,6 +239,9 @@ after a minute. A dev core only looks on disk. Every place of a loaded page asks
 - While a list waits for answers, ChatChanged also updates the rows already gathered, so the
   slowest service's answer can't put back what the others' older answers said.
 - A list that couldn't be had counts as empty: the other services still show.
+- A search lists what the daemons answered, archived chats included, so it follows ChatChanged as
+  a find does (Mail above): the chats found stay current and no other chat joins. A found chat
+  pinned or unpinned asks the search again.
 - For you reloads 0.4 s after a change it takes; a folder does too,
   since its rules may take a chat in or out.
 - `Service::shown_name`: an unknown app never has twins. Twins show as "WhatsApp · <account>" in the

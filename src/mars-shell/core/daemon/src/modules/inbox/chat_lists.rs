@@ -358,13 +358,17 @@ impl Reader {
             return;
         };
         if kept_as_answered(filter, &k.service) {
-            if v.list.has(k) && v.list.update(chat) {
+            if !v.list.has(k) {
+                return;
+            }
+            if v.list.update(chat) {
                 self.publish_view(topic);
+            } else {
+                self.load(topic);
             }
             return;
         }
         let archived = py::truthy_opt(chat.get("archived"));
-        let searching = matches!(filter, WindowFilter::Search(_));
         if archived != (*filter == WindowFilter::Archived) {
             if v.list.has(k) {
                 self.load(topic);
@@ -374,7 +378,7 @@ impl Reader {
         if !chats::view_includes(view, &k.service, &self.hidden_in_all) {
             return;
         }
-        if view == chats::YOU && !searching {
+        if view == chats::YOU {
             if v.list.has(k) || look::for_you(&chat) {
                 v.list.update(chat);
                 v.reload_soon();
@@ -382,16 +386,14 @@ impl Reader {
             }
             return;
         }
-        if !searching && !v.list.update(chat) {
+        if !v.list.update(chat) {
             self.load(topic);
             return;
         }
         if matches!(filter, WindowFilter::Folder(_)) {
             v.reload_soon();
         }
-        if !searching {
-            self.publish_view(topic);
-        }
+        self.publish_view(topic);
     }
 }
 
@@ -416,9 +418,9 @@ fn is_account(view: &str) -> bool {
 
 fn kept_as_answered(filter: &WindowFilter, service: &str) -> bool {
     match filter {
-        WindowFilter::Find(_) => true,
+        WindowFilter::Search(_) | WindowFilter::Find(_) => true,
         WindowFilter::Folder(_) => look::app_of(service).is_mail(),
-        WindowFilter::Everything | WindowFilter::Archived | WindowFilter::Search(_) => false,
+        WindowFilter::Everything | WindowFilter::Archived => false,
     }
 }
 
