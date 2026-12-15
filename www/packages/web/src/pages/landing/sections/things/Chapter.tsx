@@ -3,7 +3,6 @@ import { cn } from "../../../../utils/cn";
 
 export function Chapter({
 	id,
-	number,
 	verb,
 	title,
 	body,
@@ -11,7 +10,6 @@ export function Chapter({
 	stage,
 }: {
 	id?: string;
-	number: string;
 	verb: string;
 	title: string;
 	body: ReactNode;
@@ -25,7 +23,7 @@ export function Chapter({
 		>
 			<div className="flex flex-col gap-5 lg:col-span-4 lg:pt-2">
 				<p className="font-mono text-[0.75rem] tracking-[0.08em] text-dust-3 uppercase">
-					<span className="text-sky">{number}</span> · {verb}
+					{verb}
 				</p>
 				<h3 className="font-display text-[clamp(1.875rem,3vw,2.625rem)] leading-[1.04] font-[640] tracking-[-0.032em] text-balance text-dust">
 					{title}

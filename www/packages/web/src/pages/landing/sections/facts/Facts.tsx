@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useId, useState } from "react";
+import { Icon } from "../../../../ui/Icon";
 import { Container, Heading, Kicker } from "../../../../ui/Section";
 import { madeOf, needs, sendsHome, talksTo, testedOn } from "./facts";
 
@@ -22,6 +23,9 @@ function Lines({ children }: { children: ReactNode }) {
 }
 
 export function Facts() {
+	const [serversShown, setServersShown] = useState(false);
+	const servers = useId();
+
 	return (
 		<section
 			id="facts"
@@ -32,53 +36,65 @@ export function Facts() {
 					<Kicker>Plain facts</Kicker>
 					<Heading className="max-w-[18ch]">Before you install it.</Heading>
 				</div>
-				<div className="grid gap-12 lg:grid-cols-12">
-					<div className="grid gap-12 sm:grid-cols-2 lg:col-span-6">
-						<Column title="It needs">
-							<Lines>
-								{needs.map((line) => (
-									<li key={line}>{line}</li>
-								))}
-							</Lines>
-						</Column>
-						<Column title="Tested on">
-							<Lines>
-								{testedOn.map(({ text, notYet }) => (
-									<li key={text} className={notYet ? "text-dust-3" : undefined}>
-										{text}
-									</li>
-								))}
-							</Lines>
-						</Column>
-						<Column title="Made of">
-							<Lines>
-								{madeOf.map((line) => (
-									<li key={line}>{line}</li>
-								))}
-							</Lines>
-						</Column>
-						<Column title="Sends home">
-							<p className="text-[0.9375rem] leading-6 text-dust-2">
-								{sendsHome}
-							</p>
-						</Column>
-					</div>
-					<div className="lg:col-span-6">
-						<Column title="Servers it talks to, and why">
-							<dl className="flex flex-col">
-								{talksTo.map(([name, why]) => (
-									<div
-										key={name}
-										className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 border-b border-hairline py-2.5 text-[0.9375rem] leading-6 last:border-b-0"
-									>
-										<dt className="text-dust">{name}</dt>
-										<dd className="text-dust-2">{why}</dd>
-									</div>
-								))}
-							</dl>
-						</Column>
-					</div>
+				<div className="grid gap-12 sm:grid-cols-2 lg:grid-cols-4">
+					<Column title="It needs">
+						<Lines>
+							{needs.map((line) => (
+								<li key={line}>{line}</li>
+							))}
+						</Lines>
+					</Column>
+					<Column title="Tested on">
+						<Lines>
+							{testedOn.map(({ text, notYet }) => (
+								<li key={text} className={notYet ? "text-dust-3" : undefined}>
+									{text}
+								</li>
+							))}
+						</Lines>
+					</Column>
+					<Column title="Made of">
+						<Lines>
+							{madeOf.map((line) => (
+								<li key={line}>{line}</li>
+							))}
+						</Lines>
+					</Column>
+					<Column title="Sends home">
+						<p className="text-[0.9375rem] leading-6 text-dust-2">
+							{sendsHome}
+						</p>
+						<button
+							type="button"
+							aria-expanded={serversShown}
+							aria-controls={servers}
+							onClick={() => setServersShown((shown) => !shown)}
+							className="flex items-center gap-1.5 self-start text-[0.9375rem] leading-6 text-sky transition-colors hover:text-sky-light"
+						>
+							The servers it does talk to, and why
+							<Icon
+								name="arrowRight"
+								size={16}
+								className={serversShown ? "rotate-90" : undefined}
+							/>
+						</button>
+					</Column>
 				</div>
+				<dl
+					id={servers}
+					hidden={!serversShown}
+					className="mt-14 gap-x-12 border-t border-hairline pt-8 sm:columns-2 lg:columns-3"
+				>
+					{talksTo.map(([name, why]) => (
+						<div
+							key={name}
+							className="mb-5 break-inside-avoid text-[0.9375rem] leading-6"
+						>
+							<dt className="text-dust">{name}</dt>
+							<dd className="text-dust-2">{why}</dd>
+						</div>
+					))}
+				</dl>
 			</Container>
 		</section>
 	);

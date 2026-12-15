@@ -73,7 +73,6 @@ export function Things() {
 				</div>
 
 				<Chapter
-					number="01"
 					verb="Move"
 					title="It follows your fingers."
 					body="Swipe between workspaces and the desktop moves with your hand, not after it. Let go and it carries on at your speed. Behind it, the near ground slides against the far ridge, then rests."
@@ -81,7 +80,6 @@ export function Things() {
 					stage={<WorkspaceSwipe />}
 				/>
 				<Chapter
-					number="02"
 					verb="Ask"
 					title="Say it the way you'd say it."
 					body="The launcher reads times the way people write them. It says back when it will ring before it sets anything."
@@ -89,7 +87,6 @@ export function Things() {
 					stage={<LauncherAsk />}
 				/>
 				<Chapter
-					number="03"
 					verb="Connect"
 					title="Your phone is one more screen."
 					body="Push the pointer past the edge of the laptop and it carries on onto the phone. The phone's camera can be the laptop's webcam, and its speaker one more speaker."
@@ -98,7 +95,6 @@ export function Things() {
 				/>
 				<Chapter
 					id="schemes"
-					number="04"
 					verb="Change"
 					title="Everything can still be changed."
 					body="One colour scheme reaches the bar, your apps, the terminal, the editor and the browser at once. Wallpapers that weren't made for it are recoloured to match. Pick one: this page follows it too."
@@ -109,7 +105,7 @@ export function Things() {
 				<div className="grid gap-10 border-t border-hairline py-16 sm:py-24 lg:grid-cols-12 lg:gap-12">
 					<div className="flex flex-col gap-5 lg:col-span-4">
 						<p className="font-mono text-[0.75rem] tracking-[0.08em] text-dust-3 uppercase">
-							<span className="text-sky">05</span> · Already there
+							Already there
 						</p>
 						<h3 className="font-display text-[clamp(1.875rem,3vw,2.625rem)] leading-[1.04] font-[640] tracking-[-0.032em] text-balance text-dust">
 							Nothing to add on day one.

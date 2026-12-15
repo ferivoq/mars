@@ -5,6 +5,7 @@ import { actionVariants } from "../../../../ui/action";
 import { Icon } from "../../../../ui/Icon";
 import { Container, Heading, Kicker, Lede } from "../../../../ui/Section";
 import { cn } from "../../../../utils/cn";
+import { useWindowAspect } from "../../../../utils/useWindowAspect";
 
 const keys: [string, string][] = [
 	["Alt Space", "Find anything"],
@@ -16,6 +17,7 @@ const keys: [string, string][] = [
 export function LiveMars() {
 	const [running, setRunning] = useState(false);
 	const frame = useRef<HTMLIFrameElement>(null);
+	const aspect = useWindowAspect(16 / 10);
 
 	return (
 		<section
@@ -36,7 +38,10 @@ export function LiveMars() {
 					</Lede>
 				</div>
 
-				<div className="squircle relative h-[max(24rem,min(62vw,72svh))] w-full overflow-hidden rounded-card bg-space-2 shadow-[0_40px_120px_-30px_rgb(0_0_0/0.8)]">
+				<div
+					style={{ aspectRatio: aspect }}
+					className="squircle relative mx-auto w-full max-w-[80rem] overflow-hidden rounded-card bg-space-2 shadow-[0_40px_120px_-30px_rgb(0_0_0/0.8)]"
+				>
 					<img
 						src={desktopUrl}
 						alt="The Mars desktop: a thin bar along the top, over a dark orange view of Olympus Mons"
@@ -77,7 +82,7 @@ export function LiveMars() {
 					<div className="squircle pointer-events-none absolute inset-0 rounded-card ring-1 ring-hairline ring-inset" />
 				</div>
 
-				<div className="flex min-h-9 flex-wrap items-center gap-x-7 gap-y-3 pt-5 pb-4 text-[0.875rem] text-dust-2 pointer-coarse:hidden">
+				<div className="mx-auto flex min-h-9 max-w-[80rem] flex-wrap items-center gap-x-7 gap-y-3 pt-5 pb-4 text-[0.875rem] text-dust-2 pointer-coarse:hidden">
 					{keys.map(([key, what]) => (
 						<p key={key} className="flex items-center gap-2">
 							<kbd className="rounded-small bg-dust/[0.06] px-2 py-0.5 font-mono text-[0.75rem] text-dust ring-1 ring-hairline ring-inset">

@@ -34,8 +34,11 @@ export function Hero({ only }: { only?: AudienceId }) {
 				</p>
 				<HeroActions align="center" className="mt-9" />
 			</div>
-			<p className="pointer-events-none absolute right-5 bottom-6 hidden font-mono text-[0.6875rem] tracking-[0.04em] text-dust-3/70 sm:right-10 md:block">
-				Olympus Mons · 18.65° N 226.20° E
+			<p className="pointer-events-none absolute right-5 bottom-6 hidden text-right font-mono text-[0.6875rem] tracking-[0.04em] text-dust/90 sm:right-10 md:block">
+				<span className="block">Olympus Mons, Mars · 18.65° N 226.20° E</span>
+				<span className="mt-1 block text-dust-2/80">
+					The tallest volcano in the Solar System
+				</span>
 			</p>
 		</section>
 	);
