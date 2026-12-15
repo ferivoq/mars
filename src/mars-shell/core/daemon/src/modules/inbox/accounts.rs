@@ -24,6 +24,7 @@ pub(super) struct KnownApp {
     pub add_first: &'static str,
     pub add_another: &'static str,
     pub signs_in: SignIn,
+    pub caution: &'static str,
 }
 
 const LINK_FIRST: &str = "Link it with the app on your phone";
@@ -41,6 +42,7 @@ pub(super) const KNOWN: [KnownApp; 4] = [
         add_first: LINK_FIRST,
         add_another: LINK_ANOTHER,
         signs_in: SignIn::Phone,
+        caution: "WhatsApp here is experimental: best not on your main number yet",
     },
     KnownApp {
         name: "Telegram",
@@ -53,6 +55,7 @@ pub(super) const KNOWN: [KnownApp; 4] = [
         add_first: LINK_FIRST,
         add_another: LINK_ANOTHER,
         signs_in: SignIn::Phone,
+        caution: "",
     },
     KnownApp {
         name: "Gmail",
@@ -64,6 +67,7 @@ pub(super) const KNOWN: [KnownApp; 4] = [
         add_first: "Sign in with an app password",
         add_another: "Sign in to another account with an app password",
         signs_in: SignIn::AppPassword,
+        caution: "",
     },
     KnownApp {
         name: "Slack",
@@ -74,6 +78,7 @@ pub(super) const KNOWN: [KnownApp; 4] = [
         add_first: "Sign in with your Slack in Zen",
         add_another: "Add another workspace",
         signs_in: SignIn::Workspace,
+        caution: "",
     },
 ];
 

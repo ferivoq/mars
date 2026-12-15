@@ -38,6 +38,13 @@ ScrollBox {
     }
 
     function command(verb: string, args: var): void { Core.call(verb, args, Core.logged(`inbox: ${verb}`)) }
+    function add(row: Item, app: var): void {
+        const go = () => command("inbox.account_add", { unit: app.unit })
+        if ((app.caution ?? "") !== "")
+            menu.confirm(row, "Add Anyway", app.caution, go)
+        else
+            go()
+    }
     function followLinking(): void {
         if (linking.some(name => page.connectedNames.indexOf(name) >= 0))
             linked()
@@ -131,7 +138,7 @@ ScrollBox {
                     subLead: modelData.adding ? spinner : null
                     clickable: !modelData.adding
                     extra: modelData.adding ? null : addWord
-                    onClicked: page.command("inbox.account_add", { unit: addRow.modelData.unit })
+                    onClicked: page.add(addRow, addRow.modelData)
                     Component { id: spinner; Spinner { spinning: true } }
                     Component { id: addWord; Txt { role: "strong"; color: Theme.accent; text: "Add" } }
                 }

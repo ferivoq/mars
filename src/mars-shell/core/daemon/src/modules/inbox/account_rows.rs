@@ -177,7 +177,7 @@ impl Reader {
             (false, None) => known.add_first,
         };
         json!({"unit": unit, "name": name, "glyph": app.glyph, "tint": app.tint, "sub": sub,
-               "adding": adding, "error": !adding && why.is_some()})
+               "caution": known.caution, "adding": adding, "error": !adding && why.is_some()})
     }
 
     fn account_row(&self, service: &Service) -> Value {
