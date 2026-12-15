@@ -381,6 +381,8 @@ impl Center {
         }
         if !resident {
             out.extend(self.dismiss(id));
+        } else if key == DEFAULT_ACTION {
+            self.toasts.remove(id);
         }
         Some(out)
     }

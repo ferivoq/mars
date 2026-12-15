@@ -69,6 +69,8 @@ is what lets `tests.rs` drive the timing with made-up instants.
 
 - A toast whose time is up goes to the center without a signal; a transient one is closed
   with reason 2 (dismissed).
+- A click on a resident note's body puts its toast away and keeps the note; a button of its
+  leaves the toast up.
 - At most 3 toasts; beyond that the oldest goes to the center.
 - While the pointer is on the toasts they wait; once it leaves, each gets max(1.5 s, half its
   whole timeout), not half of what was left.

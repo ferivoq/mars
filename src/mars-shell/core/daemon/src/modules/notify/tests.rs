@@ -421,6 +421,13 @@ fn a_click_sends_the_token_first_then_the_action_and_dismisses() {
         }],
         "resident: it stays"
     );
+    assert!(toast_ids(&c).contains(&r));
+    assert!(!c.invoke(r, "default", None).unwrap().is_empty());
+    assert!(
+        !toast_ids(&c).contains(&r),
+        "resident: a click puts the toast away"
+    );
+    assert!(c.invoke(r, "default", None).is_some(), "and keeps the note");
     let (plain, _) = arrive(&mut c, note(0, NORMAL), 0, None, t0);
     assert!(c.invoke(plain, "default", None).unwrap().is_empty());
     assert!(
