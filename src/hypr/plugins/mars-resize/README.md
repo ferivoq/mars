@@ -17,7 +17,8 @@ With this plugin:
   height (an empty editor area, say), that band alone is narrowed or widened and the rest
   stays sharp. Anything else is scaled.
 
-Left alone: windows opening, dragging with the mouse, X11 apps, windows on hidden workspaces,
+Left alone: windows opening, resizing with the mouse (the dragged window and its neighbours
+follow the pointer), a window being moved by hand, X11 apps, windows on hidden workspaces,
 rotated monitors, and any window whose animation is off.
 
 ## How it works

@@ -38,15 +38,19 @@ namespace mars_resize {
 
     CFunctionHook* g_setBoxHook = nullptr;
 
-    bool draggedByHand(const PHLWINDOW& w) {
+    // A resize drag snaps every tile to the pointer, the dragged window's neighbours too, so all
+    // of them are left alone. A move drag leaves only its own window: the tiles it displaces reflow.
+    bool followsPointer(const PHLWINDOW& w) {
         const auto& DRAG = g_layoutManager->dragController();
-        return DRAG && DRAG->target() && DRAG->target() == w->layoutTarget();
+        if (!DRAG || !DRAG->target())
+            return false;
+        return DRAG->mode() != MBIND_MOVE || DRAG->target() == w->layoutTarget();
     }
 
     bool eligible(const PHLWINDOW& w) {
         const auto M = w->m_monitor.lock();
         return M && M->m_transform == WL_OUTPUT_TRANSFORM_NORMAL && w->mapped() && !w->isHidden() && !w->backend().isX11() && !w->presentation().animatingIn() &&
-            !draggedByHand(w) && g_pHyprRenderer->shouldRenderWindow(w) && w->wlSurface() && animates(w->sizeAnimation());
+            !followsPointer(w) && g_pHyprRenderer->shouldRenderWindow(w) && w->wlSurface() && animates(w->sizeAnimation());
     }
 
     using SetBoxFn = void (*)(void*, const CBox&);
