@@ -18,6 +18,7 @@ FocusScope {
     readonly property MessageMedia media: MessageMedia { message: viewer.current }
     readonly property bool film: media.film && !current.gif
     readonly property string file: current.media ?? ""
+    readonly property bool covering: cover.covering
 
     parent: covered.parent
     x: covered.x

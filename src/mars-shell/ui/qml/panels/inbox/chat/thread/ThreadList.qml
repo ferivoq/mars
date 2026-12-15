@@ -13,6 +13,7 @@ Elastic {
     property bool stuck: true
     readonly property bool scrolledOnPurpose: scrolling || listView.moving || glide.running
     property bool landed: false
+    property bool rowsHeld: false
     property bool moving: false
     property string lit: ""
     property int unseen: 0
@@ -165,7 +166,7 @@ Elastic {
         id: listView
         width: thread.width
         height: thread.height
-        model: thread.rowsTopic.rows
+        model: thread.rowsHeld ? null : thread.rowsTopic.rows
         cacheBuffer: thread.chatView.mail ? Tokens.mailKeepRows : Math.max(0, height * 2)
         clip: true
         opacity: thread.landed ? 1 : 0

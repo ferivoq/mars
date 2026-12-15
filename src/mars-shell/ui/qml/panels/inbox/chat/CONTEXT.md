@@ -18,6 +18,10 @@ An empty `chatId` shows nothing and follows no topic.
   Null: the ChatView itself. The viewer is laid over it as its sibling
   (so it can be drawn blurred behind the viewer: `BlurredCover.behind`) and
   hidden under it once the viewer is in (the window is see-through).
+- `listHeld: bool` (false): the message list stays unbuilt until the viewer covers or closes,
+  then ChatView sets it back. The window sets it before switching to a chat it opens straight
+  onto a photo: the list's rows and the viewer are built on the one UI thread, and together they
+  froze the peek's close for ~300 ms; the list is hidden under the viewer anyway.
 - `appBar`, `appFooter: Component` (null): what an app puts over the messages (a forum's topics)
   and in the composer's place (a channel you can't write in: its Mute). A forum topic's messages alone are core's to give (a topic of the thread topic).
 - `about: string` (read only): the line under the chat's name in the head ("typing…", "online",

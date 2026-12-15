@@ -13,6 +13,7 @@ FocusScope {
     property Item viewerHost: null
     property Component appBar: null
     property Component appFooter: null
+    property bool listHeld: false
     readonly property string about: inReplies ? "" : chatState.about ?? ""
     readonly property alias drafts: composer.drafts
     readonly property alias carry: messageCarry
@@ -418,6 +419,7 @@ FocusScope {
                 anchors.fill: parent
                 chatView: conversation
                 rowsTopic: rowsSource
+                rowsHeld: conversation.listHeld
             }
             ThreadCorner {
                 anchors.right: parent.right
@@ -494,6 +496,8 @@ FocusScope {
         covered: conversation.viewerHost ?? conversation
         chatView: conversation
         rowsTopic: rowsSource
+        onCoveringChanged: if (covering) conversation.listHeld = false
+        onShownChanged: if (!shown) conversation.listHeld = false
     }
     ComposeCamera {
         id: camera

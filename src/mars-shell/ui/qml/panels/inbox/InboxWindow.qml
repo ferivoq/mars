@@ -67,10 +67,13 @@ AppWindow {
             raise()
         shown = true
         Shell.setShown(name, true)
-        if (asked.length >= 2)
-            pick({ service: asked[0], chat: asked[1] })
         const third = asked[2] ?? ""
         const repliesTo = asked[3] ?? ""
+        const photo = asked.length >= 2 && third !== "" && third !== "replies"
+        if (photo && !(chosen && chosen.service === asked[0] && chosen.chat === asked[1]))
+            pane.thread.listHeld = true
+        if (asked.length >= 2)
+            pick({ service: asked[0], chat: asked[1] })
         if (third === "replies" && repliesTo !== "")
             pane.thread.openRepliesIn(asked[1], repliesTo)
         else if (third !== "" && third !== "replies")
