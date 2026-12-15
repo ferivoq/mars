@@ -28,7 +28,7 @@ Item {
     RoundedBox {
         anchors.fill: parent
         radius: width / 2
-        visible: photo.status !== Image.Ready
+        visible: !photo.showing
         color: Theme.alpha(avatar.ink, Tokens.badgeAlpha)
         Text {
             anchors.centerIn: parent

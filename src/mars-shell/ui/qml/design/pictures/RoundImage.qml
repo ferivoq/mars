@@ -12,6 +12,10 @@ Item {
     property bool asynchronous: true
     property size sourceSize: round.natural ? Qt.size(0, 0) : Qt.size(Math.ceil(round.width * Shell.devicePixelRatio(round)), Math.ceil(round.height * Shell.devicePixelRatio(round)))
     readonly property int status: animated ? moving.status : image.status
+    property url lastReady
+    readonly property bool resizing: status === Image.Loading && lastReady === source
+    readonly property bool showing: status === Image.Ready || resizing
+    onStatusChanged: if (status === Image.Ready) lastReady = source
 
     Concentric.minimum: Tokens.small
     implicitWidth: natural && image.status === Image.Ready ? image.implicitWidth : 0
@@ -26,6 +30,7 @@ Item {
         smooth: true
         mipmap: true
         asynchronous: round.asynchronous
+        retainWhileLoading: true
     }
     AnimatedImage {
         id: moving
@@ -45,7 +50,7 @@ Item {
     }
     ShaderEffect {
         anchors.fill: parent
-        visible: round.status === Image.Ready
+        visible: round.showing
         property var source: drawn
         property size size: Qt.size(round.width, round.height)
         property real radius: round.radius
