@@ -2,7 +2,8 @@
 """The Store's root half: mars-store runs it through pkexec, and the verb picks the polkit action.
 
   store-helper install PKG...   download, then install from the repos
-  store-helper remove PKG...    remove, with the dependencies nothing else needs
+  store-helper remove PKG...    remove, with the dependencies nothing else needs; refused when a
+                                PKG is in KEPT
   store-helper update [PKG...]  sync, Mars's repo packages and the keyring first, upgrade
                                 everything (and install PKG...), then the hardware fixes, then
                                 trim pacman's package cache
@@ -166,6 +167,11 @@ HW_PACKAGE = re.compile(r"mars-hw-[a-z0-9]+(?:-[a-z0-9]+)*")
 CUT_OFF = Path("/var/lib/mars-boot/cut-off")
 HELD = Path("/var/lib/mars-boot/held")
 REPO_PACKAGES = ("mars-keyring", "mars-mirrorlist", "mars-snapshot")
+# What remove never takes: the mars package, whose dependencies are the desktop (pacman itself
+# refuses each of them while mars is there), and what starting an installed machine needs that
+# mars doesn't depend on
+KEPT = frozenset(("mars", "base", "linux-zen", "linux-zen-headers", "linux-firmware", "amd-ucode",
+                  "intel-ucode", "btrfs-progs", "dosfstools", "efibootmgr", "sbctl"))
 MARKER = "mars-store: changing"
 NAME = re.compile(r"[a-z0-9@._+][a-z0-9@._+-]{0,127}")
 MAX_NAMES = 500
@@ -565,6 +571,10 @@ def install(job: Job, call: Call) -> dict:
 
 
 def remove(job: Job, call: Call) -> dict:
+    kept = sorted(KEPT & set(call.names))
+    if kept:
+        raise Failed("pacman_failed", f"Couldn't remove {listed(kept)}: Mars needs "
+                                      f"{'it' if len(kept) == 1 else 'them'}.")
     job.run(["pacman", "-Rs", "--noconfirm", "--", *call.names], "remove", True)
     note_removed(call.names, True)
     return {}

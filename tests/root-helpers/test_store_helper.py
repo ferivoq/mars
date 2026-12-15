@@ -332,6 +332,18 @@ class Jobs(StoreCase):
         self.assertEqual(rig.pacman_calls(), [["pacman", "-Rs", "--noconfirm", "--", "bob", "alice"]])
         self.assertEqual(rig.helper.REMOVED.read_text(), "alice\nbob\n")
 
+    def test_remove_never_takes_mars_or_what_starts_the_machine(self):
+        for names in (["mars"], ["linux-zen"], ["alice", "mars"], ["base", "alice", "sbctl"]):
+            with self.subTest(names=names):
+                rig = self.rig()
+                self.assertEqual(job(rig, "remove", names), 1)
+                self.assertEqual(rig.pacman_calls(), [])
+                self.assertFalse(rig.helper.REMOVED.exists())
+                self.assertFalse(rig.helper.JOB.exists())
+                failed = rig.said[-1]["failed"]
+                self.assertTrue(failed["unchanged"])
+                self.assertIn("Mars needs", failed["msg"])
+
     def test_update_with_no_names_upgrades_everything(self):
         rig = self.rig()
         self.assertEqual(job(rig, "update", []), 0)
