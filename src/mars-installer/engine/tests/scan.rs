@@ -345,6 +345,23 @@ fn a_filesystem_on_the_raw_disk_is_named() {
 }
 
 #[test]
+fn a_disk_that_reports_no_model_still_has_a_name() {
+    let named = |kname: &str, tran: &str, model: Value| {
+        let mut rig = Rig::new();
+        rig.lsblk(&fixture_with(|tree| {
+            let disk = node(tree, &[1]);
+            disk["kname"] = Value::from(kname);
+            disk["tran"] = Value::from(tran);
+            disk["model"] = model.clone();
+        }));
+        disk(&rig.scanned(), "/dev/nvme0n1").model
+    };
+    assert_eq!(named("vda", "virtio", Value::Null), "Virtual disk");
+    assert_eq!(named("sdb", "sata", Value::from("  ")), "Unnamed disk");
+    assert_eq!(named("sdb", "sata", Value::from("Example HDD ")), "Example HDD");
+}
+
+#[test]
 fn a_read_only_disk_is_refused() {
     let mut rig = Rig::new();
     rig.lsblk(&fixture_with(|tree| {

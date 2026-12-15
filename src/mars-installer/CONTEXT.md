@@ -27,6 +27,8 @@ set and `rustfmt.toml` here are copies of that workspace's.
   last the kernel's own answer, an `O_EXCL` open (`devices::Devices`), which fails with `EBUSY`
   for a mount or holder in any mount namespace and is checked to be the scanned device. A disk's
   own check covers only what sits on the raw disk; each partition is checked and named by itself.
+- `Disk.model` is never empty, since both front ends put it in sentences ("Erase the …?"): a disk
+  that reports no model (virtio disks never do) is "Virtual disk" or "Unnamed disk".
 - `Disk.whole` keeps one refusal, the first found, so beside plans never read it. `scan_for_beside`
   also returns a `BesideView`: per disk the refusals that are not about one partition being in use
   (a size under the whole-disk minimum is ignored), and every partition's own in-use refusal

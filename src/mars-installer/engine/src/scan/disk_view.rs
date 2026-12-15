@@ -15,6 +15,9 @@ use super::judge::DiskFacts;
 use super::lsblk::BlockNode;
 use crate::devices::Devices;
 
+const VIRTUAL_DISK: &str = "Virtual disk";
+const UNNAMED_DISK: &str = "Unnamed disk";
+
 pub(super) fn scanned_disk<D: Devices>(facts: &DiskFacts<'_, D>) -> ScannedDisk {
     let node = facts.node;
     let transport = transport_of(node);
@@ -22,12 +25,7 @@ pub(super) fn scanned_disk<D: Devices>(facts: &DiskFacts<'_, D>) -> ScannedDisk 
         beside: Vec::new(),
         id: id_of(node),
         path: node.path.clone(),
-        model: node
-            .model
-            .as_deref()
-            .map(str::trim)
-            .unwrap_or_default()
-            .to_owned(),
+        model: model_of(node, transport).to_owned(),
         size_bytes: node.size,
         logical_sector_bytes: node.logical_sector,
         physical_sector_bytes: node.physical_sector,
@@ -94,6 +92,14 @@ fn id_of(node: &BlockNode) -> DiskId {
         (None, None) => format!("name-{}", node.kname),
     };
     DiskId(stable)
+}
+
+fn model_of(node: &BlockNode, transport: Transport) -> &str {
+    match node.model.as_deref().map(str::trim) {
+        Some(model) if !model.is_empty() => model,
+        _ if transport == Transport::Virtio => VIRTUAL_DISK,
+        _ => UNNAMED_DISK,
+    }
 }
 
 fn transport_of(node: &BlockNode) -> Transport {
