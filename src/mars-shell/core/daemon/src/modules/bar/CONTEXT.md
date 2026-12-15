@@ -23,6 +23,9 @@ in `hypr`: that module reads Hyprland, this one keeps saved choices (as `windows
   globe, shield), logos, and Octicons that changed drawing or place in 3.0 (paintcan became
   paintbrush at U+F48F; device-desktop moved).
 
+`shortcuts` (a bool, default true) is the Notifications panel's row of shortcut buttons. It is
+kept here because Settings shows it on the Bar & Panels page, which this module's topic feeds.
+
 ## Shape and solidity (`shape.rs`)
 
 `[bar] shape` is "full", "floating" or "islands" (default "full"); `solid` is a bool (default

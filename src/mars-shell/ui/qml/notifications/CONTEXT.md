@@ -39,3 +39,10 @@
   user asked for quiet); "Not now" is the other pill, the toast's words, since "Leave"
   beside a workspace's name reads as leaving it. Done answers them all at once.
 
+- The center ends with a row of shortcuts (`Shortcuts`): night light, screenshot, recording,
+  clipboard history and Settings, for people who don't know the keys. The `bar` topic's
+  `shortcuts` turns the row off (Settings > Bar & Panels). Each tip shows the action's own
+  binding, read with `hypr.bindings` when the center opens, so a rebound key is the one shown.
+  Screenshot, a new recording, the clipboard and Settings close the center first and act on
+  `gone` (`closeThen`): the screenshot freezes the screen at once, and a center still fading
+  out would be in the picture. Night light and stopping a recording keep it open.

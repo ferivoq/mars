@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use super::{BarSetting, Entry};
+use super::{BarSetting, Entry, flag_asked};
 use crate::mailbox::CmdError;
 use crate::modules::theme::choice::Choice;
 use crate::modules::theme::settings_file::{BAR_BACKGROUND, BAR_SHAPE, BAR_SOLID};
@@ -68,7 +68,10 @@ pub(super) fn entries(
         .get(BAR_SHAPE)
         .map(|asked| SHAPES.entry(asked))
         .transpose()?;
-    let solid = args.get(BAR_SOLID).map(solid_asked).transpose()?;
+    let solid = args
+        .get(BAR_SOLID)
+        .map(|asked| flag_asked(BAR_SOLID, asked))
+        .transpose()?;
     if shape.is_none() && solid.is_none() {
         return Ok(Vec::new());
     }
@@ -80,12 +83,6 @@ pub(super) fn entries(
         (BAR_SOLID, Entry::Flag(solid.unwrap_or(current.solid))),
         (BAR_BACKGROUND, Entry::Absent),
     ])
-}
-
-fn solid_asked(asked: &Value) -> Result<bool, CmdError> {
-    asked
-        .as_bool()
-        .ok_or_else(|| CmdError::bad_request(format!("{BAR_SOLID}: true or false")))
 }
 
 #[cfg(test)]

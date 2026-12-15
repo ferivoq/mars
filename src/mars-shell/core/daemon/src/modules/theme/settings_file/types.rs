@@ -294,6 +294,7 @@ pub struct BarSetting {
     pub background: Option<String>,
     pub shape: Option<String>,
     pub solid: Option<bool>,
+    pub shortcuts: Option<bool>,
     pub numbering: Option<String>,
     pub zero_icon: Option<String>,
     pub workspaces: Option<String>,

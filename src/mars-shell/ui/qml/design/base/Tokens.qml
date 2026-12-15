@@ -712,6 +712,8 @@ QtObject {
     readonly property int mediaToggleGlyph: 18
     readonly property real mediaToggleGlyphAlpha: 0.7
     readonly property int mediaTabsAbove: 8
+    readonly property int shortcutButton: textSized(44)
+    readonly property int shortcutGlyph: textSized(20)
     readonly property int mediaSeekStep: 5
     readonly property int mediaSeekSettleMs: 150
     readonly property int mediaSeekHoldMs: 1000
@@ -1140,6 +1142,8 @@ QtObject {
     readonly property string glyphSkipNext: "\u{F04AD}"
     readonly property string glyphSkipPrevious: "\u{F04AE}"
     readonly property string glyphClipboard: "\u{F0A38}"
+    readonly property string glyphNightLight: "\u{F059A}"
+    readonly property string glyphScreenshot: "\u{F0E51}"
     readonly property string glyphFolder: "\u{F024B}"
     readonly property string glyphTrackPrevious: "\u{F045F}"
     readonly property string glyphTrackNext: "\u{F0211}"

@@ -11,6 +11,8 @@ Popover {
     readonly property bool dnd: !!state.data.dnd
     readonly property real dndUntil: state.data.dnd_until ?? 0
     property var groups: []
+    property var afterGone: null
+    readonly property bool shortcutsShown: barTopic.data.shortcuts ?? true
     readonly property var surfaces: [toasts]
 
     function regroup(): void {
@@ -52,6 +54,22 @@ Popover {
         Core.call("notify.dnd", asked, logged("dnd"))
     }
 
+    function closeThen(act: var): void {
+        afterGone = act
+        close()
+    }
+    onOpening: {
+        afterGone = null
+        if (shortcutsShown)
+            shortcuts.readKeys()
+    }
+    onGone: {
+        const act = afterGone
+        afterGone = null
+        if (act)
+            act()
+    }
+
     onKeyPressed: event => {
         if (event.key === Qt.Key_Delete && (event.modifiers & Qt.ControlModifier)) {
             center.clear(null)
@@ -61,6 +79,7 @@ Popover {
 
     Topic { id: state; name: "notify" }
     Topic { id: historyTopic; name: "notify.list" }
+    Topic { id: barTopic; name: "bar" }
     Connections {
         target: historyTopic
         function onListChanged() { center.regroup() }
@@ -169,6 +188,13 @@ Popover {
             visible: center.groups.length === 0
             glyph: Tokens.glyphBell
             text: "No notifications"
+        }
+
+        Shortcuts {
+            id: shortcuts
+            width: parent.width
+            visible: center.shortcutsShown
+            closeThen: act => center.closeThen(act)
         }
     }
 }

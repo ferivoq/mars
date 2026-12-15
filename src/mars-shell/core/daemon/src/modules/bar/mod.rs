@@ -14,8 +14,8 @@ use crate::module::{BoxFuture, Ctx, Module};
 use crate::modules::hypr::socket;
 use crate::modules::theme::choice::Choice;
 use crate::modules::theme::settings_file::{
-    BAR, BAR_END, BAR_LOGO, BAR_NUMBERING, BAR_SOLID, BAR_START, BAR_WORKSPACES, BAR_ZERO_ICON,
-    BarSetting, Entry,
+    BAR, BAR_END, BAR_LOGO, BAR_NUMBERING, BAR_SHORTCUTS, BAR_SOLID, BAR_START, BAR_WORKSPACES,
+    BAR_ZERO_ICON, BarSetting, Entry,
 };
 use crate::modules::theme::trial::{Mode, SettingsFiles};
 
@@ -36,6 +36,7 @@ const CHOICES: [Choice; 3] = [NUMBERINGS, WORKSPACES_PLACES, LOGO_ENDS];
 const PLACE_KEYS: [&str; 4] = [BAR_WORKSPACES, BAR_LOGO, BAR_START, BAR_END];
 const BIND_WORKSPACE_KEYS: &str = "mars_bind_workspace_keys()";
 const EVAL_TIMEOUT: Duration = Duration::from_secs(1);
+const DEFAULT_SHORTCUTS: bool = true;
 
 pub struct Bar;
 
@@ -83,6 +84,7 @@ fn shown(chosen: &BarSetting) -> Value {
     json!({
         "shape": look.shape,
         "solid": look.solid,
+        "shortcuts": chosen.shortcuts.unwrap_or(DEFAULT_SHORTCUTS),
         "numbering": NUMBERINGS.in_effect(chosen.numbering.as_deref()),
         "zero_icon": ZeroIcon::in_effect(chosen.zero_icon.as_deref()).key,
         "zero_icons": ZeroIcon::listed(),
@@ -143,13 +145,25 @@ fn entries(args: &Value, current: &Look) -> Result<Vec<(&'static str, Entry)>, C
     if let Some(asked) = args.get(ITEMS) {
         entries.extend(ItemRuns::entries(asked)?);
     }
+    if let Some(asked) = args.get(BAR_SHORTCUTS) {
+        entries.push((
+            BAR_SHORTCUTS,
+            Entry::Flag(flag_asked(BAR_SHORTCUTS, asked)?),
+        ));
+    }
     if entries.is_empty() {
-        let mut keys = vec![SHAPES.key, BAR_SOLID];
+        let mut keys = vec![SHAPES.key, BAR_SOLID, BAR_SHORTCUTS];
         keys.extend(CHOICES.iter().map(|choice| choice.key));
         keys.extend([BAR_ZERO_ICON, ITEMS]);
         return Err(CmdError::bad_request(format!("any of {}", keys.join(", "))));
     }
     Ok(entries)
+}
+
+fn flag_asked(key: &str, asked: &Value) -> Result<bool, CmdError> {
+    asked
+        .as_bool()
+        .ok_or_else(|| CmdError::bad_request(format!("{key}: true or false")))
 }
 
 async fn published(
@@ -223,6 +237,7 @@ mod tests {
             json!({"workspaces": "left", "logo": "top"}),
             json!({"items": {"start": [], "end": []}}),
             json!({"shape": "floating", "items": {"start": ["claude"]}}),
+            json!({"shortcuts": "off"}),
         ] {
             assert_eq!(
                 entries(&wrong, &SOLID_FULL_BAR).unwrap_err().code,
@@ -230,6 +245,18 @@ mod tests {
                 "{wrong}"
             );
         }
+    }
+
+    #[test]
+    fn the_notification_shortcuts_are_on_until_turned_off() {
+        assert_eq!(shown(&BarSetting::default())["shortcuts"], json!(true));
+        let asked = entries(&json!({"shortcuts": false}), &SOLID_FULL_BAR).unwrap();
+        assert_eq!(asked, [(BAR_SHORTCUTS, Entry::Flag(false))]);
+        let chosen = BarSetting {
+            shortcuts: Some(false),
+            ..BarSetting::default()
+        };
+        assert_eq!(shown(&chosen)["shortcuts"], json!(false));
     }
 
     #[test]

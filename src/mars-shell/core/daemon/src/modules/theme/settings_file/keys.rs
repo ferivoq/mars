@@ -76,6 +76,7 @@ pub const BAR: &str = "bar";
 pub const BAR_BACKGROUND: &str = "background";
 pub const BAR_SHAPE: &str = "shape";
 pub const BAR_SOLID: &str = "solid";
+pub const BAR_SHORTCUTS: &str = "shortcuts";
 pub const BAR_NUMBERING: &str = "numbering";
 pub const BAR_ZERO_ICON: &str = "zero_icon";
 pub const BAR_WORKSPACES: &str = "workspaces";

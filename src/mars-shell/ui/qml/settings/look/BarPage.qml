@@ -181,4 +181,17 @@ SettingsPage {
             }
         }
     }
+    Gap {}
+    SettingsGroup {
+        SettingsRow {
+            title: "Shortcuts in Notifications"
+            sub: "Night light, screenshot, recording, clipboard and Settings, under your notifications."
+            trail: Component {
+                Switch {
+                    checked: page.bar.shortcuts ?? true
+                    act: (on, done) => page.runFor("bar.shortcuts", "bar.set", { shortcuts: on }, done)
+                }
+            }
+        }
+    }
 }
