@@ -22,7 +22,7 @@ SettingsPage {
 
     readonly property var windowGlass: windowsTopic.data.glass ?? ({})
     readonly property var glass: windowsTopic.data.panel_glass ?? ({})
-    readonly property string glassChoice: glass.choice ?? "follow"
+    readonly property string glassChoice: glass.choice ?? "clear"
     readonly property bool customShown: glassChoice === "custom"
     readonly property var panelLook: Object.assign({ blur: page.windowGlass.blur ?? 0 }, page.glass)
 
