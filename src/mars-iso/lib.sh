@@ -6,10 +6,13 @@
 #   MARS_ISO_OUT    where build-iso writes the ISO (/var/lib/mars-iso/out)
 #   MARS_ISO_CACHE  downloads kept between builds, each checked against its pin at every build
 #                   (/var/lib/mars-iso/cache)
+#   MARS_ISO_TEST   1 for build-root: a test build, of any commit and any Mars packages. Its ISO
+#                   is named mars-test-... and is never published
 # Inside WORK:
 #   src/            the bundle's commit, checked out once by build-root: live/, release.pub,
 #                   image-packages, the installer's programs and the seal tool all come from
 #                   here, never from the checkout these scripts run from, so one ISO is one commit
+#   release         the release this build is (2026.12.16), or "test", written by build-root
 #   x86_64/airootfs the build root (mkarchiso's name for it)
 
 work=${MARS_ISO_WORK:-/var/lib/mars-iso/work}
@@ -41,6 +44,35 @@ build_hash() {
   local packages
   packages=$(pacman -Q --root "$root") || die "no package database in $root"
   printf '%s\n%s\n' "$commit" "$packages" | sha256sum | cut -c1-64
+}
+
+# tagged_release DIR: the release DIR's commit is tagged as (docs/RELEASES.md): 2026.12.16 for
+# the tag v2026.12.16. Fails when it has no such tag, or several
+tagged_release() {
+  local releases
+  releases=$(git -C "$1" tag --points-at HEAD | sed -nE 's/^v([0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?)$/\1/p')
+  [ -n "$releases" ] && [ "$(wc -l <<<"$releases")" = 1 ] || return 1
+  echo "$releases"
+}
+
+# other_releases RELEASE: of the "NAME VERSION" lines on stdin, the packages built from the Mars
+# source whose version is not RELEASE's. The keyring, the mirrorlist and the snapshot have
+# versions of their own
+other_releases() {
+  awk -v release="$1" '$1 ~ /^mars(-|$)/ && $1 !~ /^mars-(keyring|mirrorlist|snapshot)$/ {
+    version = $2; sub(/-[^-]*$/, "", version); if (version != release) print }'
+}
+
+# build_record: what this build is made of, as text: the release, the commit, the build's hash,
+# the Arch Archive day, and every package of the image with its version
+build_record() {
+  local hash day packages
+  hash=$(build_hash)
+  day=$(sed -nE 's|^Server = .*/repos/([0-9]{4}/[0-9]{2}/[0-9]{2})/.*|\1|p' "$root/etc/pacman.d/mars-snapshot")
+  [ -n "$day" ] || die "the root's mars-snapshot names no day"
+  packages=$(pacman -Q --root "$root") || die "no package database in $root"
+  printf '%s\n' 'mars-build 1' "release $(cat "$work/release")" "commit $commit" "build $hash" "arch $day"
+  sed 's/^/package /' <<<"$packages"
 }
 
 # derived_id WHAT: 64 hex digits, the same for the same build and WHAT

@@ -52,10 +52,22 @@ packages is read from there: `image-packages`, `live/`, the installer's programs
 and the seal tool (built by build-image with `--release`), `release.pub`. The scripts themselves
 only drive.
 
+That commit is a release: build-root refuses one without a single tag like `v2026.12.16`, which
+the bundle carries beside main (`git bundle create X.bundle main v2026.12.16`), and refuses Mars
+packages, in the root or the store, of any other version. `MARS_ISO_TEST=1` on build-root skips
+both for a test build, whose ISO is named `mars-test-DATE-HASH-x86_64.iso`.
+
+`mars/build.txt` on the medium says what the build is made of: the release, the commit, the
+build's hash, the Arch Archive day and every package of the image with its version. The signed
+manifest covers it, and build-iso puts a copy beside the ISO (`NAME.iso.build.txt`). mars-packages'
+`tools/upload-iso` publishes that copy with the ISO, after checking the tag on GitHub names the
+commit and `[mars]` serves the same Mars packages. The hash in an ISO's name is not a commit:
+build.txt leads from one to the other. Tests of these checks: `tests/iso/run`.
+
 The commit also fixes what the build would otherwise take from the clock or make up (`lib.sh`):
 `SOURCE_DATE_EPOCH` is its time (mkarchiso's dates, label and ISO UUID, xorriso, mksquashfs, the
 image's file times). The image's Btrfs UUID, its dm-verity salt and UUID, and the ISO's name
-(`mars-DATE-HASH-x86_64.iso`) come from the build's hash: the commit and `pacman -Q` of the root
+(`mars-RELEASE-HASH-x86_64.iso`) come from the build's hash: the commit and `pacman -Q` of the root
 (`build_hash`), so a build of the same commit with other package versions ([mars] moved, or
 mars-snapshot moved to another Arch Archive day) gets other ids and never writes over an
 earlier ISO. Not claimed to be byte for byte: the Rust toolchain the builder has, Btrfs's own

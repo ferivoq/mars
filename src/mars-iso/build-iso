@@ -53,10 +53,12 @@ for file in "$shim/shimx64.efi" "$shim/mmx64.efi" "$grub_dir/kernel.img" "$grub_
 done
 roothash=$(cat "$work/roothash")
 kernel=$(kernel_version)
-# The ISO's name: the commit's date and the build's hash (lib.sh), so a different build never
-# writes over an earlier one's ISO
+# The ISO's name: the release (a test build: the commit's date) and the build's hash (lib.sh), so
+# a different build never writes over an earlier one's ISO. Its record goes beside it
 build=$(build_hash)
-version=$(date --utc --date="@$SOURCE_DATE_EPOCH" +%Y.%m.%d)-${build:0:12}
+release=$(cat "$work/release")
+[ "$release" != test ] || release=test-$(date --utc --date="@$SOURCE_DATE_EPOCH" +%Y.%m.%d)
+version=$release-${build:0:12}
 iso=$out/mars-$version-x86_64.iso
 patterns=$(no_extract)
 
@@ -441,4 +443,5 @@ for pair in EFI/BOOT/BOOTX64.EFI:"$shim/shimx64.efi" EFI/BOOT/mmx64.efi:"$shim/m
   cmp -s "$check/esp/${pair%%:*}" "${pair#*:}" || die "the EFI partition's ${pair%%:*} is not the signed one"
   cmp -s "$check/iso/${pair%%:*}" "${pair#*:}" || die "the ISO 9660 side's ${pair%%:*} is not the signed one"
 done
+install -m 0644 "$check/iso/$install_dir/build.txt" "$iso.build.txt"
 echo "build-iso: done, $iso"

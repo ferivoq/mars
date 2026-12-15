@@ -193,12 +193,15 @@ roothash=$(veritysetup format --data-block-size=4096 --hash-block-size=4096 --da
 [[ $roothash =~ ^[0-9a-f]{64}$ ]] || die "veritysetup gave no root hash"
 echo "$roothash" >"$work/roothash"
 
-# mars-image/manifest and its signature cover the image, its hash tree and every file in store/
-# and state-seed/.
+# What this build is made of (lib.sh), on the medium and beside the ISO (build-iso)
+build_record >"$medium/build.txt"
+
+# mars-image/manifest and its signature cover the image, its hash tree, build.txt and every file
+# in store/ and state-seed/.
 # The signature is checked against the public key the installer is built with, so a key that
 # doesn't match it stops the build here, not the install
 "$seal" manifest --secret-key "$key" --public-key "$installer/release.pub" "$medium" \
-  x86_64/airootfs.sfs x86_64/airootfs.verity store state-seed
+  x86_64/airootfs.sfs x86_64/airootfs.verity build.txt store state-seed
 for file in x86_64/airootfs.sfs x86_64/airootfs.verity mars-image/manifest mars-image/manifest.minisig; do
   [ -f "$medium/$file" ] || die "the seal left no $file"
 done

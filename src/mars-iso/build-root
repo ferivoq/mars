@@ -4,7 +4,9 @@
 # are built against, then the live user, and the package stores the ISO carries beside it.
 #   build-root BUNDLE     as root, on an Arch machine with arch-install-scripts, mars-keyring
 #                         and mars-mirrorlist (WORK: lib.sh)
-# BUNDLE is a git bundle holding the main branch to build (git bundle create X.bundle main):
+# BUNDLE is a git bundle holding the main branch to build and its release's tag (git bundle create
+# X.bundle main v2026.12.16). The commit must carry that tag and [mars] must serve that release's
+# packages, so a published ISO leads back to one commit; MARS_ISO_TEST=1 builds anything (lib.sh):
 # what isn't packaged (the live layer, the installer) comes from its commit.
 # The package cache is the host's.
 set -euo pipefail
@@ -28,6 +30,13 @@ install -d -m 0755 "$root"
 # The bundle's commit, checked out once: what the ISO is made of beyond the packages is read
 # from here from now on
 git clone -q -b main "$bundle" "$src"
+if [ "${MARS_ISO_TEST:-}" = 1 ]; then
+  release=test
+else
+  release=$(tagged_release "$src") ||
+    die "the bundle's commit has no single release tag such as v2026.12.16 (docs/RELEASES.md); MARS_ISO_TEST=1 makes a test build of it"
+fi
+echo "$release" >"$work/release"
 
 # The Arch snapshot Mars's packages are built against: its day is in the current mars-snapshot
 # package of [mars], read with a database of its own (the builder's stays untouched) and its
@@ -82,6 +91,15 @@ mapfile -t optional_packages < <(awk '$2 == "optional" { print $1 }' <<<"$option
 [ ${#optional_packages[@]} -gt 0 ] || die "packages.txt names no optional package"
 pacstrap -C "$conf" -c -K -M "$root" base linux-zen linux-zen-headers linux-firmware amd-ucode intel-ucode mars \
   "${optional_packages[@]}" "${image_packages[@]}"
+
+# need_release WHERE: the packages on stdin ("NAME VERSION" lines) are this release's
+need_release() {
+  local others
+  [ "$release" != test ] || return 0
+  others=$(other_releases "$release")
+  [ -z "$others" ] || die "$1 has Mars packages that are not $release's: $(paste -sd ' ' <<<"$others")"
+}
+pacman -Q --root "$root" | need_release "the root"
 
 # What the packages' install scripts do, checked here, where a miss would otherwise show only on
 # an installed machine: mars-system's repos step gives the root [mars] and the snapshot (the day
@@ -152,6 +170,7 @@ root_pacman=(pacman --root "$root" --dbpath "$root/var/lib/pacman" --config "$co
 install -d "$work/store" "$work/live-packages"
 if [ "${#gpu_packages[@]}" -gt 0 ]; then
   "${root_pacman[@]}" -Sw --needed --cachedir "$work/store" -- "${gpu_packages[@]}"
+  pacman -Qp "$work"/store/*.pkg.tar.zst | need_release "the package store"
 fi
 # sway, the installer session's compositor, with what it needs that the root lacks (pacman -Sw
 # fetches only those): build-iso puts their files in the live layer

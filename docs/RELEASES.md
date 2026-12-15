@@ -40,5 +40,16 @@ same files are then published to `[mars]`, which every machine updates from. `[m
 a step of the release, not a channel people choose. The ISO is built from the packages in
 `[mars]` (`src/mars-iso/CONTEXT.md`).
 
+A release's packages, its ISO and its tag all name one commit, in this order:
+
+1. Move `main`, then tag that commit and push the tag:
+   `git tag -a v2026.12.16 -m 2026.12.16 main && git push origin v2026.12.16`. A pushed tag is never moved.
+2. In mars-packages: `tools/bump v2026.12.16 2026.12.16`, build, `[mars-testing]`, `[mars]`.
+3. Build the ISO from a bundle of `main` and the tag. The build stops when the tag is missing or
+   `[mars]` serves another release's packages.
+4. `tools/upload-iso` publishes the ISO, its checksum and its `build.txt` (the release, the
+   commit, and every package with its version), after checking them against the tag on GitHub
+   and `[mars]`.
+
 Each of these steps is run by hand today. The plan is a job that runs them every night `main`
 has changed, and publishes nothing when a test fails.
