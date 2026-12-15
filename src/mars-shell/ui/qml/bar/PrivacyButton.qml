@@ -23,7 +23,9 @@ BarModule {
     objectName: "privacy.button"
     status: false
     icon: Component {
-        PrivacyGlyphs {
+        InUsePill {
+            glyphSize: Tokens.barInUseGlyph
+            side: Tokens.barInUseSide
             camera: button.shown.cameraShown
             microphone: button.shown.microphoneShown
             screen: button.shown.screenShown

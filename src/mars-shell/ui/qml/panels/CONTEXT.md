@@ -71,9 +71,11 @@ Microphone switch that mutes the default microphone and every one an app reads:
 the screen's (core's `capture`: icon, name or "An app", what it does with
 which share, Stop while `stoppable`), then "Recently", every kind by time. The words are
 `Format.inUse*`, `Format.cameraDoing` and `Format.microphoneDoing`, shared with the bar item's tooltip. The bar item
-(`bar/PrivacyModule`) shows only while any of the three topics has an app, with a glyph per kind
-(camera, microphone, screen), each its own colour (`Tokens.inUseCamera`, `inUseMicrophone`,
-`inUseScreen`). Which glyphs show is held by `InUseShown`, shared with the lock's `LockPrivacy`:
+(`bar/PrivacyModule`) shows only while any of the three topics has an app, as one `InUsePill`
+(design/status, shared with the lock's notice): white glyphs, one per kind in use (camera,
+microphone, screen), on a fixed green (`Tokens.inUseGround`), not a theme colour, so it reads on
+any wallpaper or bar. One kind is a circle; more widen it into a capsule (`pillCorner`, so Sharp
+squares it). Which glyphs show is held by `InUseShown`, shared with the lock's `LockPrivacy`:
 it follows the kinds in use and keeps the last ones while the item leaves, so a closing item
 doesn't empty first. The same button (`bar/PrivacyButton`) is
 `bar/PrivacyCorner`, an overlay in the top right corner for when the bar is hidden or something

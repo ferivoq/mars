@@ -18,9 +18,6 @@ Lift {
     signal cameraTurnedOff()
     signal microphoneMuteAsked()
 
-    component Kind: Glyph {
-        anchors.verticalCenter: parent.verticalCenter
-    }
     component Ask: Button {
         anchors.verticalCenter: parent.verticalCenter
         activeFocusOnTab: false
@@ -36,20 +33,11 @@ Lift {
     Row {
         id: line
         spacing: Tokens.controlGap
-        Kind {
-            visible: notice.shown.cameraShown
-            text: Tokens.glyphCamera
-            color: Tokens.inUseCamera
-        }
-        Kind {
-            visible: notice.shown.microphoneShown
-            text: Tokens.glyphMic
-            color: Tokens.inUseMicrophone
-        }
-        Kind {
-            visible: notice.shown.screenShown
-            text: Tokens.glyphShareScreen
-            color: Tokens.inUseScreen
+        InUsePill {
+            anchors.verticalCenter: parent.verticalCenter
+            camera: notice.shown.cameraShown
+            microphone: notice.shown.microphoneShown
+            screen: notice.shown.screenShown
         }
         Txt {
             anchors.verticalCenter: parent.verticalCenter

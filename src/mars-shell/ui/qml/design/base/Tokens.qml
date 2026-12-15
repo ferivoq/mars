@@ -192,6 +192,8 @@ QtObject {
     readonly property int barCorner: window > 0 ? window + hyprBorder : 0
     readonly property int barModuleHeight: barSized(22)
     readonly property int barTextInset: 6
+    readonly property int barInUseSide: barSized(16)
+    readonly property int barInUseGlyph: barSized(11)
     readonly property int barSide: 15
     readonly property int barIslandHeight: barSized(24)
     readonly property int barText: barSized(12)
@@ -337,9 +339,10 @@ QtObject {
     readonly property int workingMark: 18
     readonly property int subLeadGap: 4
     readonly property color clawdColour: "#D97757"
-    readonly property color inUseScreen: Theme.purple
-    readonly property color inUseCamera: Theme.green
-    readonly property color inUseMicrophone: Theme.orange
+    readonly property color inUseGround: "#4FBE60"
+    readonly property color inUseInk: "white"
+    readonly property int inUseInset: 4
+    readonly property int inUseGap: 4
     readonly property int heroAbove: 4
     readonly property int heroBelow: 12
     readonly property int heroCompactAbove: 2
