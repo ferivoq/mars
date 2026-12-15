@@ -10,6 +10,7 @@ import { useWindowAspect } from "../../../../utils/useWindowAspect";
 const keys: [string, string][] = [
 	["Alt Space", "Find anything"],
 	["Alt Enter", "Open a terminal"],
+	["Alt W", "Close a window"],
 	["Alt 0–4", "Change workspace"],
 	["Esc", "Get your pointer back"],
 ];

@@ -20,6 +20,8 @@ aren't yours.
   - `build.sh` builds it with Qt 6.12.1 for wasm and emsdk. `TC` is the folder that holds
     `emsdk/` and `Qt/6.12.1` (default `~/.cache/mars/wasm-tc`).
   - `package.sh` writes the result to `packages/web/public/try` (gitignored).
+  - `publish.sh` uploads that folder as `try.tar.zst` to the `web-demo` release, where the
+    website's CI takes it from. Run it after every `package.sh` whose result should go live.
   - `vm/` is the terminal's Buildroot machine (`BR`).
   - `demo/` builds the demo's data files.
 - `tools/terrain`: turns MOLA elevation data into `public/terrain`. `tools/lettering`: the
@@ -28,10 +30,12 @@ aren't yours.
 ## Commands
 
 From `packages/`: `bun install`, `bun run web:dev`, `bun run typecheck`, `bun run fmt-lint`
-(Biome) and `bun run web:build`. Deploy only when asked: run `bunx wrangler deploy` in
-`packages/web` after a build. `fmt-lint` rewrites every file under `packages/`, the packaged
-demo in `public/try` included: to check your own work, run `bunx biome check --write PATH...`
-on your files.
+(Biome) and `bun run web:build`. A push to `main` that touches `packages/` deploys the site
+(`.github/workflows/website.yml`: lint, typecheck, build with the demo from the `web-demo`
+release, then `wrangler deploy`); pull requests get the checks only. To deploy by hand, only
+when asked, run `bunx wrangler deploy` in `packages/web` after a build. `fmt-lint` rewrites
+every file under `packages/`, the packaged demo in `public/try` included: to check your own
+work, run `bunx biome check --write PATH...` on your files.
 
 ## What search engines and language models read
 
