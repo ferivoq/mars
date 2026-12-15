@@ -1,15 +1,14 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-DragHandler {
+FileLift {
     id: lift
 
     required property var message
     required property ChatView chatView
     readonly property bool downloaded: (message.media ?? "") !== ""
 
-    target: null
-    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+    fingers: false
     enabled: !chatView.selecting
     onActiveChanged: {
         if (active && downloaded)

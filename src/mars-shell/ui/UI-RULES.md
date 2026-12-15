@@ -60,6 +60,8 @@ comment check.
   accepts every button and hover. A stage on a `Movable` card leaves its presses to the card
   (`takesPresses: false`): the mover under it is that area. Whatever closes an overlay on a press closes it after the
   press (`Qt.callLater`): an item hidden mid-press drops its grab and the press goes on.
+  That area stops hover but not a `DragHandler` underneath, which still steals the grab: what drags
+  out of a row or bubble is lifted by `FileLift`, never by a bare `DragHandler`.
 - A `ShaderEffectSource` is a child of an item, named by the effect's `source`, never written as
   the property's own value: a parentless one leaves its source item holding the window, and the
   process crashes when the window closes.

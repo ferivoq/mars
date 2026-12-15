@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-Item {
+FileDrag {
     id: carry
 
     required property ChatView chatView
@@ -28,13 +28,16 @@ Item {
             liftedFrom = ""
     }
 
-    Drag.dragType: Drag.Automatic
+    lifted: path !== ""
+    paths: lifted ? [path] : []
+    files: lifted ? [({
+        path: path,
+        name: Format.baseName(path),
+        image: media.photo,
+        thumb: media.film ? media.still : "",
+        kind: media.film ? "video" : documentKinds[message.doc_kind] ?? message.doc_kind ?? ""
+    })] : []
     Drag.supportedActions: Qt.CopyAction
-    Drag.proposedAction: Qt.CopyAction
-    Drag.mimeData: ({ "text/uri-list": Shell.fileUrl(path).toString() })
-    Drag.imageSource: picture.url
-    Drag.hotSpot: picture.hotSpot
-    Drag.active: path !== "" && picture.ready
     Drag.onDragStarted: flying = true
     Drag.onDragFinished: {
         flying = false
@@ -42,15 +45,4 @@ Item {
     }
 
     MessageMedia { id: media; message: carry.message ?? ({}) }
-    CarriedPicture {
-        id: picture
-        wanted: carry.path !== ""
-        files: carry.path === "" ? [] : [({
-            path: carry.path,
-            name: Format.baseName(carry.path),
-            image: media.photo,
-            thumb: media.film ? media.still : "",
-            kind: media.film ? "video" : carry.documentKinds[carry.message.doc_kind] ?? carry.message.doc_kind ?? ""
-        })]
-    }
 }

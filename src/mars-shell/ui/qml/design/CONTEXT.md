@@ -407,6 +407,12 @@ the keys, under the row's middle.
   naming the target, and "Drop to send to NAME" (or its `offer`) while the drag is over it.
   `shownOnlyUnderDrag` keeps it unseen until then, for a target that is always live.
   A bar icon that takes drags through a shelf sets `BarModule.dropReady`.
+- A file drags out through `FileDrag` (the system drag: `paths`, `files` for its picture, `lifted`)
+  and is picked up by `FileLift`, which fills its parent. They are two because an Inbox drag outlives
+  the bubble it was lifted from. Qt offers a press to a `DragHandler` even under an item that took
+  it, so `FileLift` starts a mouse drag only from a press made while hovered: a pane, menu or dialog
+  over it stops hover. The press is remembered, as a quick drag leaves a thin row before it starts.
+  Touch has no hover, so a finger is not held back; `fingers: false` leaves touch out.
 - `CarriedPicture` is what a file drag shows above the pointer: up to three of the carried
   `files` fanned as a see-through stack, an accent badge counting them ("4 files", "folders",
   "items" when mixed) and the first name in a pill. Without a `Drag.imageSource` the Wayland

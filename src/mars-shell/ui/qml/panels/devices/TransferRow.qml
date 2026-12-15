@@ -29,22 +29,13 @@ SettingsRow {
     clickable: saved !== ""
     onClicked: openAsked()
 
-    Drag.dragType: Drag.Automatic
-    Drag.supportedActions: Qt.CopyAction | Qt.MoveAction | Qt.LinkAction
-    Drag.proposedAction: Qt.CopyAction
-    Drag.mimeData: ({ "text/uri-list": Shell.fileUrl(saved).toString() })
-    Drag.imageSource: picture.url
-    Drag.hotSpot: picture.hotSpot
-    Drag.active: lift.active && picture.ready
-
-    DragHandler {
+    FileLift {
         id: lift
-        target: null
         enabled: row.saved !== ""
     }
-    CarriedPicture {
-        id: picture
-        wanted: lift.active
+    FileDrag {
+        lifted: lift.active
+        paths: [row.saved]
         files: [({ path: row.saved, name: row.modelData.name })]
     }
 
