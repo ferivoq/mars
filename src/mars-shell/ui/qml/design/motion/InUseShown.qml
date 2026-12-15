@@ -13,7 +13,7 @@ QtObject {
     property bool screenShown: false
 
     function follow(): void {
-        if (!any)
+        if (!camera && !microphone && !screen)
             return
         cameraShown = camera
         microphoneShown = microphone
@@ -21,7 +21,7 @@ QtObject {
     }
 
     function forget(): void {
-        if (any)
+        if (camera || microphone || screen)
             return
         cameraShown = false
         microphoneShown = false
