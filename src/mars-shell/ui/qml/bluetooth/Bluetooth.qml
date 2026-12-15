@@ -153,7 +153,7 @@ Popover {
                             size: "tall"
                             title: "Bluetooth"
                             titleStrong: true
-                            lead: bt.adapter.glyph ?? Tokens.glyphBlock
+                            lead: bt.adapter.glyph ?? Tokens.glyphBluetoothOff
                             leadClass: bt.on ? "badge on" : "badge"
                             sub: bt.adapter.sub ?? ""
                             trail: Component {
