@@ -152,12 +152,40 @@
       this.fresh = true;
       this.term = new Terminal({ cols, rows, scrollback: 2000, allowProposedApi: true, convertEol: false });
       this.term.parser.registerOscHandler(7701, hookCall);
-      this.term.onData((data) => send('D', this.mux, data));
+      this.term.onData((data) => this.input(data));
       this.term.onWriteParsed(() => this.schedule());
       byMux.set(this.mux, this);
       this.term.write('\x1b[2m Starting Linux…\x1b[0m');
     }
+    input(data) {
+      if (globalThis.marsVmBoot) this.pty?.write(data);
+      else send('D', this.mux, data);
+    }
+    sized(cols, rows) {
+      if (globalThis.marsVmBoot) this.pty?.resize(cols, rows);
+      else send('R', this.mux, `${cols} ${rows}`);
+    }
+    hangup() {
+      if (globalThis.marsVmBoot) this.pty?.close();
+      else send('K', this.mux, '');
+    }
+    async startVm() {
+      const vm = await globalThis.marsVmBoot;
+      if (!sessions.has(this.id)) return;
+      this.pty = await vm.spawn(undefined, [], { cols: this.term.cols, rows: this.term.rows, user: 'user' });
+      const reader = this.pty.output.getReader();
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        this.write(value);
+      }
+      if (sessions.has(this.id)) this.end();
+    }
     start() {
+      if (globalThis.marsVmBoot) {
+        this.startVm().catch((e) => { this.write(`\r\n${e.message}\r\n`); });
+        return;
+      }
       const schemes = host?.schemes?.() ?? { ids: [], current: '' };
       writeFile('/run/mars/schemes', schemes.ids.join('\n') + '\n');
       writeFile('/run/mars/scheme', schemes.current + '\n');
@@ -232,7 +260,7 @@
     attach(api) { host = api; },
     prefetch() {
       terminalLib().catch(() => {});
-      boot();
+      if (!globalThis.marsVmBoot) boot();
     },
     async open(id, cols, rows) {
       sizes.set(id, sizes.get(id) ?? [cols, rows]);
@@ -242,14 +270,14 @@
       const session = new Session(id, wantCols, wantRows, Lib);
       sessions.set(id, session);
       session.render();
-      boot();
+      if (!globalThis.marsVmBoot) boot();
       session.start();
     },
     close(id) {
       sizes.delete(id);
       const session = sessions.get(id);
       if (!session) return;
-      send('K', session.mux, '');
+      session.hangup();
       byMux.delete(session.mux);
       sessions.delete(id);
       session.term.dispose();
@@ -260,7 +288,7 @@
       if (!session || (session.term.cols === cols && session.term.rows === rows)) return;
       session.term.resize(cols, rows);
       session.cache = [];
-      send('R', session.mux, `${cols} ${rows}`);
+      session.sized(cols, rows);
       session.render();
     },
     key(id, name, mods, text) {
@@ -269,14 +297,14 @@
       const data = name ? sequence(session, name, mods) : text;
       if (!data) return;
       session.term.scrollToBottom();
-      send('D', session.mux, data);
+      session.input(data);
     },
     wheel(id, steps) {
       const session = sessions.get(id);
       if (!session) return;
       if (session.term.buffer.active.type === 'alternate') {
         const arrow = sequence(session, steps < 0 ? 'Up' : 'Down', 0);
-        send('D', session.mux, arrow.repeat(Math.min(Math.abs(steps), 10)));
+        session.input(arrow.repeat(Math.min(Math.abs(steps), 10)));
         return;
       }
       session.term.scrollLines(steps);
@@ -288,7 +316,7 @@
         if (!session || !text) return;
         let data = text.replace(/\r?\n/g, '\r');
         if (session.term.modes.bracketedPasteMode) data = `\x1b[200~${data}\x1b[201~`;
-        send('D', session.mux, data);
+        session.input(data);
       }).catch(() => {});
     },
   };

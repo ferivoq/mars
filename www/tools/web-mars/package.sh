@@ -6,7 +6,7 @@ BUILD=${BUILD:-$W/build}
 OUT=${OUT:-$W/../../packages/web/public/try}
 
 mkdir -p "$OUT/fonts" "$OUT/fs/demo"
-cp "$PAGE/index.html" "$PAGE/demo-core.js" "$PAGE/vm-term.js" "$PAGE/pictures-worker.js" "$PAGE/demo-data.json" "$PAGE/demo-store.json" "$PAGE/demo-walls.json" "$PAGE/preload.json" "$OUT/"
+cp "$PAGE/index.html" "$PAGE/demo-core.js" "$PAGE/vm-term.js" "$PAGE/linux.js" "$PAGE/hypr-web.js" "$PAGE/fs-sw.js" "$PAGE/pictures-worker.js" "$PAGE/demo-data.json" "$PAGE/demo-store.json" "$PAGE/demo-walls.json" "$PAGE/preload.json" "$OUT/"
 cp "$BUILD/mars-ui.js" "$BUILD/qtloader.js" "$OUT/"
 split -n 2 -d -a 1 --additional-suffix=.wasm "$BUILD/mars-ui.wasm" "$OUT/mars-ui."
 cp "$PAGE/fonts/"*.otf "$OUT/fonts/"

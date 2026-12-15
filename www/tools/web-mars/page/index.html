@@ -52,9 +52,35 @@
 <script src="mars-ui.js"></script>
 <script src="demo-core.js"></script>
 <script src="vm-term.js"></script>
+<script src="hypr-web.js"></script>
+<script src="linux.js"></script>
 <script>
   const params = new URLSearchParams(location.search);
   const live = params.has('live');
+  const inVm = params.has('vm');
+  const vmBoot = inVm ? marsLinux.boot(params, {
+    windows: () => instance?.marsWindows?.(),
+    workspace: (n) => instance?.marsWorkspace?.(n),
+    focusWindow: (address) => instance?.marsFocusWindow?.(address),
+    moveWindow: (address, n) => instance?.marsMoveWindow?.(address, n),
+    layout: (name) => ready.then((ui) => ui.marsLayout?.(name)),
+    gaps: (inner, outer) => ready.then((ui) => ui.marsGaps?.(inner, outer)),
+    strip: (shift) => instance?.marsStrip?.(shift),
+    swipe: (shift) => instance?.marsSwipe?.(shift),
+  }) : null;
+  vmBoot?.catch((e) => console.error('[linux]', e));
+  globalThis.marsVmBoot = vmBoot;
+  navigator.serviceWorker?.addEventListener('message', async ({ data, ports }) => {
+    if (data?.t !== 'fs') return;
+    if (!vmBoot) return ports[0].postMessage({ miss: true });
+    try {
+      const bytes = await marsLinux.readFile(await vmBoot, data.path);
+      if (!bytes) return ports[0].postMessage({ miss: true });
+      ports[0].postMessage({ bytes }, [bytes.buffer]);
+    } catch {
+      ports[0].postMessage({});
+    }
+  });
   const statusEl = document.getElementById('status');
   const barEl = document.getElementById('bar');
   const screenEl = document.getElementById('screen');
@@ -123,12 +149,20 @@
     else ready.then((i) => write(i.FS));
     written.set(path, ready.then(() => {}));
   }
+  async function machineFile(path) {
+    const bytes = await marsLinux.readFile(await vmBoot, path);
+    if (!bytes) throw new Error(`${path}: not in the machine`);
+    return bytes;
+  }
+  async function servedFile(path) {
+    const response = await fetch('fs' + path);
+    if (!response.ok) throw new Error(`${path}: ${response.status}`);
+    return new Uint8Array(await response.arrayBuffer());
+  }
   function ensureFile(path) {
     if (!written.has(path)) {
       written.set(path, (async () => {
-        const response = await fetch('fs' + path);
-        if (!response.ok) throw new Error(`${path}: ${response.status}`);
-        const bytes = new Uint8Array(await response.arrayBuffer());
+        const bytes = vmBoot ? await machineFile(path) : await servedFile(path);
         const { FS } = await ready;
         FS.mkdirTree(path.slice(0, path.lastIndexOf('/')) || '/');
         FS.writeFile(path, bytes);
@@ -568,7 +602,7 @@
     again.onclick = () => location.reload();
   }
 
-  const demo = live ? null : fetch('demo-data.json').then((r) => r.json()).then((data) => {
+  const demo = (live || inVm) ? null : fetch('demo-data.json').then((r) => r.json()).then((data) => {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (zone) Object.assign(data.topics.region.data, { time_zone: zone, time_zone_city: zone.split('/').pop().replace(/_/g, ' ') });
     return createDemoCore(data, {
@@ -598,11 +632,26 @@
       sleep: () => powerOff('Mars is asleep'),
     });
   });
+  const desktop = demo ?? vmBoot?.then(() => globalThis.marsHypr);
 
   const sockets = new Map();
   const coreUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/core`;
   globalThis.marsLink = {
     open(id) {
+      if (vmBoot) {
+        vmBoot.then((vm) => marsLinux.connectCore(vm, {
+          opened: async (link) => {
+            sockets.set(id, link);
+            (await ready).marsLinkOpened(id);
+          },
+          data: (text) => instance?.marsLinkData(id, text),
+          closed: () => {
+            sockets.delete(id);
+            instance?.marsLinkClosed(id);
+          },
+        })).catch((e) => console.error('[linux] core link', e));
+        return;
+      }
       if (demo) {
         demo.then(async (core) => {
           const link = core.connect(async (line) => (await ready).marsLinkData(id, line + '\n'));
@@ -644,7 +693,7 @@
     swallow(e);
     if (e.repeat || !instance) return;
     if (digit) {
-      demo?.then((core) => {
+      desktop?.then((core) => {
         const d = Number(digit[1]);
         const num = core.numbering() === 'from_one' ? (d === 0 ? 10 : d) : d + 1;
         if (num >= 1 && num <= core.workspaces) core.focusWorkspace(num);
@@ -667,7 +716,7 @@
     const recent = g.riseSamples.filter((s) => last.t - s.t < 140);
     const speed = recent.length > 1 ? (last.travel - recent[0].travel) / ((last.t - recent[0].t) / 1000 || 1) : g.rise * 10;
     const travel = g.rise;
-    demo?.then((core) => core.rise('end', travel, speed));
+    desktop?.then((core) => core.rise('end', travel, speed));
     g.rising = false;
     g.rise = 0;
     g.riseSamples = [];
@@ -679,7 +728,7 @@
     const recent = last ? g.samples.filter((s) => last.t - s.t < 120) : [];
     const speed = recent.length > 1 ? (last.shift - recent[0].shift) / ((last.t - recent[0].t) / 1000 || 1) : 0;
     const shift = g.shift;
-    demo?.then((core) => core.swipeEnd(shift, speed));
+    desktop?.then((core) => core.swipeEnd(shift, speed));
     g.active = false;
     g.shift = 0;
     g.samples = [];
@@ -701,7 +750,7 @@
       const t = performance.now();
       g.riseSamples.push({ t, travel: g.rise });
       if (g.riseSamples.length > 12) g.riseSamples.shift();
-      demo?.then((core) => core.rise('move', g.rise, 0));
+      desktop?.then((core) => core.rise('move', g.rise, 0));
       return;
     }
     const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.2;
@@ -718,7 +767,7 @@
     g.active = true;
     g.samples.push({ t: performance.now(), shift: g.shift });
     if (g.samples.length > 12) g.samples.shift();
-    demo?.then((core) => core.swipe(g.shift));
+    desktop?.then((core) => core.swipe(g.shift));
     clearTimeout(g.timer);
     clearTimeout(g.after);
     g.timer = settleThen(endSwipe, 140);
@@ -781,6 +830,7 @@
     const hint = document.getElementById('hint');
     setTimeout(() => hint.classList.add('shown'), 900);
     setTimeout(() => hint.classList.remove('shown'), 10000);
+    if (vmBoot) marsTerm.attach({ qt: instance, call: () => {}, schemes: () => ({ ids: [], current: '' }) });
     demo?.then((core) => {
       setTimeout(() => core.notify('Mars', 'Welcome to Mars', 'This is the real Mars shell, compiled to WebAssembly. Press Alt+Space to find things, or Alt+Enter for a terminal.'), 1800);
       setTimeout(() => (window.requestIdleCallback ?? setTimeout)(() => core.loadStore(), { timeout: 3000 }), 4000);
