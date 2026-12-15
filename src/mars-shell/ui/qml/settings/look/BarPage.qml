@@ -15,9 +15,10 @@ SettingsPage {
         islands: "The bar's items sit on glass pills, with the wallpaper between them.",
         floating: "One rounded bar, set in from the screen's edges."
     })
+    readonly property string modifier: Shell.inBrowser ? "Alt" : "Super"
     readonly property var numberingSubs: ({
-        from_zero: "Super+0 goes to the first workspace. The bar shows it as an icon.",
-        from_one: "Super+1 goes to the first workspace, and Super+0 to the tenth."
+        from_zero: `${modifier}+0 goes to the first workspace. The bar shows it as an icon.`,
+        from_one: `${modifier}+1 goes to the first workspace, and ${modifier}+0 to the tenth.`
     })
 
     readonly property var windowGlass: windowsTopic.data.glass ?? ({})

@@ -80,3 +80,10 @@ deploys need no fontTools; rerun the script and commit both when an icon changes
 - `font.families: [marsIcons, nerdFont]` would have been the obvious fallback, but QML refuses
   to load a component that sets it (Qt 6.12.1), so the family is chosen per label.
 - Source SVGs must use a 0 0 256 256 viewBox and fill every path with `currentColor`.
+
+## Browser build
+
+The same sources also build for WebAssembly, for the website's demo: `if(EMSCRIPTEN)` in
+`CMakeLists.txt`, `www/tools/web-mars/build.sh` to run it. Browser-only code lives in
+`src/browser/`; see `src/browser/CONTEXT.md` for what it replaces and how the core link works.
+A shell change must keep that build compiling.

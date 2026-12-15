@@ -1,11 +1,13 @@
 #pragma once
 
-#include <QFileSystemWatcher>
 #include <QLatin1StringView>
-#include <QMutex>
 #include <QObject>
 #include <QSize>
 #include <QString>
+
+#if !defined(Q_OS_WASM)
+#include <QFileSystemWatcher>
+#include <QMutex>
 #include <QTimer>
 #include <atomic>
 
@@ -13,6 +15,7 @@
 #include <gst/gst.h>
 
 #include "camerawant.h"
+#endif
 
 class VideoStream : public QObject
 {
@@ -21,6 +24,13 @@ public:
     enum class Direction { Upright, TurnedLeft, UpsideDown, TurnedRight, Mirrored };
     static constexpr QLatin1StringView kCameraSource{"camera:"};
 
+#if defined(Q_OS_WASM)
+    explicit VideoStream(QObject *parent = nullptr) : QObject(parent) {}
+    void play(const QString &) {}
+    void stop() {}
+    void setPaused(bool) {}
+    void setDirection(Direction) {}
+#else
     explicit VideoStream(QObject *parent = nullptr);
     ~VideoStream() override;
 
@@ -30,10 +40,12 @@ public:
     void setDirection(Direction direction);
     GstSample *takeNewest();
     quint64 generation() const { return m_generation; }
+#endif
 
 Q_SIGNALS:
     void frameArrived(QSize size);
 
+#if !defined(Q_OS_WASM)
 private:
     void open();
     bool openPipe();
@@ -66,4 +78,5 @@ private:
     QMutex m_newestLock;
     GstSample *m_newest = nullptr;
     bool m_told = false;
+#endif
 };

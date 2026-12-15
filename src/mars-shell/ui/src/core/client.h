@@ -1,7 +1,6 @@
 #pragma once
 
 #include <QHash>
-#include <QLocalSocket>
 #include <QObject>
 #include <QPointer>
 #include <QSet>
@@ -12,6 +11,7 @@
 #include <functional>
 #include <optional>
 
+#include "linesocket.h"
 #include "rowmodel.h"
 
 class TopicData : public QObject
@@ -92,7 +92,7 @@ private:
     void reply(const QString &id, bool ok, const QVariant &data);
     TopicData::Kind catalogKind(const QString &topic) const;
 
-    QLocalSocket m_socket;
+    LineSocket m_socket;
     QString m_path, m_role;
     QTimer m_retry, m_staleTimer, m_subscribeTimer;
     std::chrono::milliseconds m_retryAfter;

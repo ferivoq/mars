@@ -37,9 +37,17 @@ AppSurface {
         visible: !app.cardOnly
         width: app.width
         height: app.height
-        radius: 0
+        radius: Shell.inBrowser ? Tokens.window : 0
         edgeAlpha: 0
         ground: app._opaque ? 1 : Tokens.windowGlassAlpha
         rim: Theme.dark ? Tokens.windowGlassRimDark : Tokens.windowGlassRimLight
+    }
+
+    Loader {
+        z: 1000
+        Component.onCompleted: {
+            if (Shell.inBrowser && !app.cardOnly)
+                setSource("../../browser/WebWindowFinish.qml", { app: app })
+        }
     }
 }

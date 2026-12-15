@@ -13,8 +13,10 @@ constexpr int kCornerSteps = 14;
 
 QColor blend(const QColor &a, const QColor &b, qreal t)
 {
-    return QColor::fromRgbF(float(a.redF() + (b.redF() - a.redF()) * t), float(a.greenF() + (b.greenF() - a.greenF()) * t),
-                            float(a.blueF() + (b.blueF() - a.blueF()) * t), float(a.alphaF() + (b.alphaF() - a.alphaF()) * t));
+    return QColor::fromRgbF(float(a.redF() + (b.redF() - a.redF()) * t),
+                            float(a.greenF() + (b.greenF() - a.greenF()) * t),
+                            float(a.blueF() + (b.blueF() - a.blueF()) * t),
+                            float(a.alphaF() + (b.alphaF() - a.alphaF()) * t));
 }
 
 QPainterPath squircle(const QRectF &box, qreal radius)
@@ -48,7 +50,8 @@ QPainterPath squircle(const QRectF &box, qreal radius)
 
 }
 
-WindowRim::WindowRim(QQuickItem *parent) : QQuickPaintedItem(parent)
+WindowRim::WindowRim(QQuickItem *parent)
+    : QQuickPaintedItem(parent)
 {
     setAntialiasing(true);
     connect(this, &QQuickItem::widthChanged, this, [this] { update(); });
@@ -61,12 +64,48 @@ void WindowRim::changed()
     Q_EMIT lookChanged();
 }
 
-void WindowRim::setFrom(const QColor &colour) { if (colour != m_from) { m_from = colour; changed(); } }
-void WindowRim::setTo(const QColor &colour) { if (colour != m_to) { m_to = colour; changed(); } }
-void WindowRim::setIdle(const QColor &colour) { if (colour != m_idle) { m_idle = colour; changed(); } }
-void WindowRim::setLit(qreal lit) { if (!qFuzzyCompare(lit, m_lit)) { m_lit = lit; changed(); } }
-void WindowRim::setRadius(qreal radius) { if (!qFuzzyCompare(radius, m_radius)) { m_radius = radius; changed(); } }
-void WindowRim::setThickness(qreal thickness) { if (!qFuzzyCompare(thickness, m_thickness)) { m_thickness = thickness; changed(); } }
+void WindowRim::setFrom(const QColor &colour)
+{
+    if (colour != m_from) {
+        m_from = colour;
+        changed();
+    }
+}
+void WindowRim::setTo(const QColor &colour)
+{
+    if (colour != m_to) {
+        m_to = colour;
+        changed();
+    }
+}
+void WindowRim::setIdle(const QColor &colour)
+{
+    if (colour != m_idle) {
+        m_idle = colour;
+        changed();
+    }
+}
+void WindowRim::setLit(qreal lit)
+{
+    if (!qFuzzyCompare(lit, m_lit)) {
+        m_lit = lit;
+        changed();
+    }
+}
+void WindowRim::setRadius(qreal radius)
+{
+    if (!qFuzzyCompare(radius, m_radius)) {
+        m_radius = radius;
+        changed();
+    }
+}
+void WindowRim::setThickness(qreal thickness)
+{
+    if (!qFuzzyCompare(thickness, m_thickness)) {
+        m_thickness = thickness;
+        changed();
+    }
+}
 
 void WindowRim::paint(QPainter *painter)
 {

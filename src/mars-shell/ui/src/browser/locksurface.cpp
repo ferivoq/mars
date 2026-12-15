@@ -3,9 +3,9 @@
 #include <QGuiApplication>
 #include <QScreen>
 
+#include "browser/webdesktop.h"
 #include "sessionlock.h"
 #include "shell.h"
-#include "webdesktop.h"
 
 LockSurface::LockSurface(QObject *parent) : SurfaceItems(parent)
 {

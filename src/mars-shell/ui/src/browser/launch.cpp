@@ -4,7 +4,6 @@
 #include <QWindow>
 
 #include "corehandle.h"
-#include "webdesktop.h"
 
 void activateWindow(QWindow *, const QString &) {}
 

@@ -1,18 +1,22 @@
-#include <QPropertyAnimation>
+#include "webdesktop.h"
+#include <QDebug>
 #include <QParallelAnimationGroup>
+#include <QPropertyAnimation>
 #include <QQmlComponent>
 #include <QQmlEngine>
-#include <QDebug>
-#include "webdesktop.h"
 
 #include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QQuickWindow>
 #include <QScreen>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
+
+#include <algorithm>
+
+#include <emscripten.h>
 
 #include "shell.h"
 #include "spring.h"
@@ -20,6 +24,9 @@
 namespace {
 
 constexpr int kAnchorTop = 1, kAnchorBottom = 2, kAnchorLeft = 4, kAnchorRight = 8;
+constexpr qreal kColumnShare = 0.5;
+constexpr qreal kFloatWidthShare = 0.62, kFloatHeightShare = 0.7;
+constexpr int kFloatCascade = 28, kFloatCascadeSteps = 6;
 
 QEasingCurve bezier(qreal x1, qreal y1, qreal x2, qreal y2)
 {
@@ -31,11 +38,13 @@ QEasingCurve bezier(qreal x1, qreal y1, qreal x2, qreal y2)
 const QEasingCurve kEaseOutQuint = bezier(0.23, 1, 0.32, 1);
 const QEasingCurve kEaseInCubic = bezier(0.32, 0, 0.67, 0);
 const QEasingCurve kAlmostLinear = bezier(0.5, 0.5, 0.75, 1);
-constexpr int kWindowsMs = 379, kWindowsInMs = 410, kWindowsOutMs = 160, kFadeInMs = 173, kFadeOutMs = 146;
+constexpr int kWindowsMs = 379, kWindowsInMs = 410, kWindowsOutMs = 160, kFadeInMs = 173,
+              kFadeOutMs = 146;
 constexpr int kWorkspacesMs = 260;
 constexpr qreal kPopin = 0.87, kSlideFade = 0.15;
 
-QPropertyAnimation *animate(QObject *target, const char *property, QVariant from, QVariant to, int ms, const QEasingCurve &curve, QObject *parent)
+QPropertyAnimation *animate(QObject *target, const char *property, QVariant from, QVariant to,
+                            int ms, const QEasingCurve &curve, QObject *parent)
 {
     auto *animation = new QPropertyAnimation(target, property, parent);
     animation->setDuration(ms);
@@ -46,7 +55,8 @@ QPropertyAnimation *animate(QObject *target, const char *property, QVariant from
     return animation;
 }
 
-struct Bind {
+struct Bind
+{
     int key;
     bool shift;
     const char *verb;
@@ -68,7 +78,9 @@ WebDesktop *WebDesktop::instance()
     return desktop;
 }
 
-WebDesktop::WebDesktop(QObject *parent) : QObject(parent), m_window(new QQuickWindow)
+WebDesktop::WebDesktop(QObject *parent)
+    : QObject(parent)
+    , m_window(new QQuickWindow)
 {
     m_window->setObjectName(QStringLiteral("mars-desktop"));
     m_window->setColor(Qt::black);
@@ -84,6 +96,7 @@ WebDesktop::WebDesktop(QObject *parent) : QObject(parent), m_window(new QQuickWi
     }
     m_window->installEventFilter(this);
     connect(m_window, &QQuickWindow::activeFocusItemChanged, this, &WebDesktop::focusMoved);
+    connect(this, &WebDesktop::activeAppChanged, this, &WebDesktop::changed);
     FrameClock::attach(m_window);
     connect(m_window, &QWindow::widthChanged, this, &WebDesktop::resized);
     connect(m_window, &QWindow::heightChanged, this, &WebDesktop::resized);
@@ -117,7 +130,8 @@ QRect WebDesktop::usable() const
         const int a = z.anchors;
         const bool horizontal = (a & kAnchorLeft) && (a & kAnchorRight);
         const bool vertical = (a & kAnchorTop) && (a & kAnchorBottom);
-        if ((a & kAnchorTop) && !(a & kAnchorBottom) && (horizontal || !(a & (kAnchorLeft | kAnchorRight))))
+        if ((a & kAnchorTop) && !(a & kAnchorBottom) &&
+            (horizontal || !(a & (kAnchorLeft | kAnchorRight))))
             taken.setTop(std::max(taken.top(), z.zone));
         else if ((a & kAnchorBottom) && !(a & kAnchorTop))
             taken.setBottom(std::max(taken.bottom(), z.zone));
@@ -154,7 +168,8 @@ void WebDesktop::addApp(QQuickItem *frame, QObject *app)
     raiseApp(frame);
     if (!frame->property("_webDecor").value<QObject *>()) {
         if (QQmlEngine *engine = qmlEngine(app)) {
-            QQmlComponent component(engine, QStringLiteral("Mars"), QStringLiteral("WebWindowDecor"));
+            QQmlComponent component(engine, QStringLiteral("Mars"),
+                                    QStringLiteral("WebWindowDecor"));
             QObject *decor = component.createWithInitialProperties(
                 {{QStringLiteral("frame"), QVariant::fromValue(frame)},
                  {QStringLiteral("backdrop"), QVariant::fromValue(m_layers[Background])}});
@@ -169,16 +184,120 @@ void WebDesktop::addApp(QQuickItem *frame, QObject *app)
     if (!floats(frame)) {
         const int space = spaceOf(frame);
         tile(frame, space);
-        relayout(space, true, frame);
+        if (m_layout == Layout::Floating) {
+            placeFloating(frame);
+        } else {
+            scrollIntoView(frame);
+            relayout(space, true, frame);
+        }
     }
+    changed();
     frame->setTransformOrigin(QQuickItem::Center);
-    animate(frame, "opacity", 0.0, 1.0, kFadeInMs, kAlmostLinear, frame)->start(QAbstractAnimation::DeleteWhenStopped);
-    animate(frame, "scale", kPopin, 1.0, kWindowsInMs, kEaseOutQuint, frame)->start(QAbstractAnimation::DeleteWhenStopped);
+    animate(frame, "opacity", 0.0, 1.0, kFadeInMs, kAlmostLinear, frame)
+        ->start(QAbstractAnimation::DeleteWhenStopped);
+    animate(frame, "scale", kPopin, 1.0, kWindowsInMs, kEaseOutQuint, frame)
+        ->start(QAbstractAnimation::DeleteWhenStopped);
 }
 
 bool WebDesktop::floats(const QQuickItem *frame)
 {
     return frame->property("_webName").toString() == QStringLiteral("settings");
+}
+
+bool WebDesktop::floating(const QQuickItem *frame) const
+{
+    return floats(frame) || m_layout == Layout::Floating;
+}
+
+void WebDesktop::placeFloating(QQuickItem *frame)
+{
+    const QRectF area = usable();
+    const QSizeF size(area.width() * kFloatWidthShare, area.height() * kFloatHeightShare);
+    const qreal step = kFloatCascade * (m_floatsPlaced++ % kFloatCascadeSteps);
+    const QPointF at(area.x() + (area.width() - size.width()) / 2 + step,
+                     area.y() + (area.height() - size.height()) / 2 + step);
+    moveTo(frame, QRectF(at, size), false);
+}
+
+void WebDesktop::leavesOf(Tile *tile, QList<Tile *> &leaves)
+{
+    if (!tile)
+        return;
+    if (!tile->a) {
+        leaves << tile;
+        return;
+    }
+    leavesOf(tile->a, leaves);
+    leavesOf(tile->b, leaves);
+}
+
+qreal WebDesktop::columnWidth(int count) const
+{
+    const qreal whole = usable().width();
+    return count > 1 ? whole * kColumnShare : whole;
+}
+
+void WebDesktop::scrollIntoView(QQuickItem *frame)
+{
+    const int space = spaceOf(frame);
+    if (m_layout != Layout::Scrolling || !space)
+        return;
+    QList<Tile *> leaves;
+    leavesOf(m_tiles[space], leaves);
+    int index = -1;
+    for (int i = 0; i < leaves.size(); ++i)
+        if (leaves[i]->frame == frame)
+            index = i;
+    if (index < 0)
+        return;
+    const QRectF area = usable();
+    const qreal column = columnWidth(leaves.size());
+    const qreal left = area.x() + m_strip[space] + index * column;
+    if (left < area.x())
+        m_strip[space] += area.x() - left;
+    else if (left + column > area.x() + area.width())
+        m_strip[space] -= left + column - area.x() - area.width();
+}
+
+void WebDesktop::scrollStrip(qreal shift)
+{
+    if (m_layout != Layout::Scrolling)
+        return;
+    m_strip[m_space] += shift;
+    relayout(m_space, true);
+}
+
+void WebDesktop::setLayout(const QString &name)
+{
+    const Layout next = name == QStringLiteral("scrolling") ? Layout::Scrolling
+                        : name == QStringLiteral("floating") ? Layout::Floating
+                                                             : Layout::Tiling;
+    if (next == m_layout)
+        return;
+    m_layout = next;
+    for (qreal &shift : m_strip)
+        shift = 0;
+    if (m_layout == Layout::Floating) {
+        changed();
+        return;
+    }
+    if (m_active)
+        scrollIntoView(m_active);
+    relayoutAll(true);
+}
+
+void WebDesktop::changed()
+{
+    if (m_changePending)
+        return;
+    m_changePending = true;
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+            m_changePending = false;
+            EM_ASM({ globalThis.marsDesktopChanged && globalThis.marsDesktopChanged(); });
+        },
+        Qt::QueuedConnection);
 }
 
 WebDesktop::Tile *WebDesktop::leafOf(Tile *tile, const QQuickItem *frame)
@@ -284,33 +403,53 @@ QRectF WebDesktop::placed(const QRectF &box) const
 void WebDesktop::relayout(int space, bool animate, QQuickItem *arriving)
 {
     Tile *root = space >= 1 && space <= kSpaces ? m_tiles[space] : nullptr;
-    if (!root)
+    if (!root || m_layout == Layout::Floating) {
+        changed();
         return;
-    split(root, usable());
-    QList<Tile *> leaves{root};
-    for (int i = 0; i < leaves.size(); ++i)
-        if (leaves[i]->a)
-            leaves << leaves[i]->a << leaves[i]->b;
-    for (Tile *leaf : std::as_const(leaves)) {
-        QQuickItem *frame = leaf->frame;
-        if (leaf->a || !frame || frame == m_dragging)
-            continue;
-        const QRectF to = placed(leaf->box);
-        for (QParallelAnimationGroup *running : frame->findChildren<QParallelAnimationGroup *>(QStringLiteral("_tileMove"), Qt::FindDirectChildrenOnly))
-            running->stop();
-        if (!animate || frame == arriving || !frame->isVisible() || !m_spaces[space]->isVisible()) {
-            frame->setPosition(to.topLeft());
-            frame->setSize(to.size());
-            continue;
-        }
-        auto *group = new QParallelAnimationGroup(frame);
-        group->setObjectName(QStringLiteral("_tileMove"));
-        group->addAnimation(::animate(frame, "x", frame->x(), to.x(), kWindowsMs, kEaseOutQuint, group));
-        group->addAnimation(::animate(frame, "y", frame->y(), to.y(), kWindowsMs, kEaseOutQuint, group));
-        group->addAnimation(::animate(frame, "width", frame->width(), to.width(), kWindowsMs, kEaseOutQuint, group));
-        group->addAnimation(::animate(frame, "height", frame->height(), to.height(), kWindowsMs, kEaseOutQuint, group));
-        group->start(QAbstractAnimation::DeleteWhenStopped);
     }
+    const QRectF area = usable();
+    split(root, area);
+    QList<Tile *> leaves;
+    leavesOf(root, leaves);
+    const qreal column = columnWidth(leaves.size());
+    if (m_layout == Layout::Scrolling) {
+        const qreal overflow = std::max<qreal>(0, column * leaves.size() - area.width());
+        m_strip[space] = std::clamp<qreal>(m_strip[space], -overflow, 0);
+    }
+    const bool shown = m_spaces[space]->isVisible();
+    for (int i = 0; i < leaves.size(); ++i) {
+        QQuickItem *frame = leaves[i]->frame;
+        if (!frame || frame == m_dragging)
+            continue;
+        const QRectF box = m_layout == Layout::Scrolling
+                               ? QRectF(area.x() + m_strip[space] + i * column, area.y(), column,
+                                        area.height())
+                               : leaves[i]->box;
+        moveTo(frame, placed(box), animate && frame != arriving && frame->isVisible() && shown);
+    }
+    changed();
+}
+
+void WebDesktop::moveTo(QQuickItem *frame, const QRectF &to, bool animate)
+{
+    frame->setProperty("_webTarget", to);
+    for (QParallelAnimationGroup *running : frame->findChildren<QParallelAnimationGroup *>(
+             QStringLiteral("_tileMove"), Qt::FindDirectChildrenOnly))
+        running->stop();
+    if (!animate) {
+        frame->setPosition(to.topLeft());
+        frame->setSize(to.size());
+        return;
+    }
+    auto *group = new QParallelAnimationGroup(frame);
+    group->setObjectName(QStringLiteral("_tileMove"));
+    group->addAnimation(::animate(frame, "x", frame->x(), to.x(), kWindowsMs, kEaseOutQuint, group));
+    group->addAnimation(::animate(frame, "y", frame->y(), to.y(), kWindowsMs, kEaseOutQuint, group));
+    group->addAnimation(
+        ::animate(frame, "width", frame->width(), to.width(), kWindowsMs, kEaseOutQuint, group));
+    group->addAnimation(
+        ::animate(frame, "height", frame->height(), to.height(), kWindowsMs, kEaseOutQuint, group));
+    group->start(QAbstractAnimation::DeleteWhenStopped);
 }
 
 void WebDesktop::relayoutAll(bool animate)
@@ -355,8 +494,10 @@ void WebDesktop::requestClose(QQuickItem *frame)
         return;
     frame->setProperty("_closing", true);
     auto *group = new QParallelAnimationGroup(frame);
-    group->addAnimation(animate(frame, "opacity", QVariant(), 0.0, kFadeOutMs, kAlmostLinear, group));
-    group->addAnimation(animate(frame, "scale", QVariant(), kPopin, kWindowsOutMs, kEaseInCubic, group));
+    group->addAnimation(
+        animate(frame, "opacity", QVariant(), 0.0, kFadeOutMs, kAlmostLinear, group));
+    group->addAnimation(
+        animate(frame, "scale", QVariant(), kPopin, kWindowsOutMs, kEaseInCubic, group));
     QPointer<QQuickItem> guard(frame);
     connect(group, &QAbstractAnimation::finished, this, [this, guard] {
         if (!guard)
@@ -370,7 +511,8 @@ void WebDesktop::requestClose(QQuickItem *frame)
 void WebDesktop::stopSliding()
 {
     for (int i = 1; i <= kSpaces; ++i) {
-        const auto running = m_spaces[i]->findChildren<QPropertyAnimation *>(Qt::FindDirectChildrenOnly);
+        const auto running =
+            m_spaces[i]->findChildren<QPropertyAnimation *>(Qt::FindDirectChildrenOnly);
         for (QPropertyAnimation *animation : running)
             animation->stop();
         m_spaces[i]->setOpacity(1);
@@ -413,7 +555,10 @@ void WebDesktop::setWorkspace(int number)
         move->setEndValue(to);
         move->setEasingCurve(QEasingCurve::OutQuint);
         if (hideAfter)
-            QObject::connect(move, &QAbstractAnimation::finished, space, [space] { space->setVisible(false); space->setX(0); });
+            QObject::connect(move, &QAbstractAnimation::finished, space, [space] {
+                space->setVisible(false);
+                space->setX(0);
+            });
         move->start(QAbstractAnimation::DeleteWhenStopped);
     };
     if (number == m_space) {
@@ -443,12 +588,21 @@ void WebDesktop::setWorkspace(int number)
     } else {
         const qreal shift = kSlideFade * width;
         arriving->setVisible(true);
-        animate(leaving, "x", leaving->x(), -direction * shift, kWorkspacesMs, kEaseOutQuint, leaving)->start(QAbstractAnimation::DeleteWhenStopped);
-        auto *out = animate(leaving, "opacity", leaving->opacity(), 0.0, kWorkspacesMs, kEaseOutQuint, leaving);
-        QObject::connect(out, &QAbstractAnimation::finished, leaving, [leaving] { leaving->setVisible(false); leaving->setX(0); leaving->setOpacity(1); });
+        animate(leaving, "x", leaving->x(), -direction * shift, kWorkspacesMs, kEaseOutQuint,
+                leaving)
+            ->start(QAbstractAnimation::DeleteWhenStopped);
+        auto *out = animate(leaving, "opacity", leaving->opacity(), 0.0, kWorkspacesMs,
+                            kEaseOutQuint, leaving);
+        QObject::connect(out, &QAbstractAnimation::finished, leaving, [leaving] {
+            leaving->setVisible(false);
+            leaving->setX(0);
+            leaving->setOpacity(1);
+        });
         out->start(QAbstractAnimation::DeleteWhenStopped);
-        animate(arriving, "x", direction * shift, 0.0, kWorkspacesMs, kEaseOutQuint, arriving)->start(QAbstractAnimation::DeleteWhenStopped);
-        animate(arriving, "opacity", 0.0, 1.0, kWorkspacesMs, kEaseOutQuint, arriving)->start(QAbstractAnimation::DeleteWhenStopped);
+        animate(arriving, "x", direction * shift, 0.0, kWorkspacesMs, kEaseOutQuint, arriving)
+            ->start(QAbstractAnimation::DeleteWhenStopped);
+        animate(arriving, "opacity", 0.0, 1.0, kWorkspacesMs, kEaseOutQuint, arriving)
+            ->start(QAbstractAnimation::DeleteWhenStopped);
     }
     QQuickItem *top = nullptr;
     for (const QPointer<QQuickItem> &frame : m_apps)
@@ -483,6 +637,10 @@ void WebDesktop::raiseApp(QQuickItem *frame)
     if (m_active != frame) {
         m_active = frame;
         Q_EMIT activeAppChanged();
+        if (m_layout == Layout::Scrolling && leafOf(m_tiles[spaceOf(frame)], frame)) {
+            scrollIntoView(frame);
+            relayout(spaceOf(frame), true);
+        }
     }
     frame->forceActiveFocus();
 }
@@ -501,8 +659,8 @@ QQuickItem *WebDesktop::appAt(QPointF at) const
 {
     for (auto it = m_apps.crbegin(); it != m_apps.crend(); ++it) {
         QQuickItem *frame = *it;
-        if (frame && frame->isVisible() && frame->parentItem() == appHost()
-            && QRectF(frame->position(), frame->size()).contains(at))
+        if (frame && frame->isVisible() && frame->parentItem() == appHost() &&
+            QRectF(frame->position(), frame->size()).contains(at))
             return frame;
     }
     return nullptr;
@@ -559,10 +717,10 @@ bool WebDesktop::eventFilter(QObject *watched, QEvent *event)
         QQuickItem *frame = appAt(mouse->scenePosition());
         if (frame && frame != m_active)
             raiseApp(frame);
-        if (frame && mouse->button() == Qt::LeftButton
-            && (mouse->modifiers() & Qt::AltModifier)) {
+        if (frame && mouse->button() == Qt::LeftButton && (mouse->modifiers() & Qt::AltModifier)) {
             m_dragging = frame;
-            for (QParallelAnimationGroup *running : frame->findChildren<QParallelAnimationGroup *>(QStringLiteral("_tileMove"), Qt::FindDirectChildrenOnly))
+            for (QParallelAnimationGroup *running : frame->findChildren<QParallelAnimationGroup *>(
+                     QStringLiteral("_tileMove"), Qt::FindDirectChildrenOnly))
                 running->stop();
             m_dragFrom = mouse->scenePosition();
             m_frameFrom = frame->position();
@@ -579,10 +737,14 @@ bool WebDesktop::eventFilter(QObject *watched, QEvent *event)
         break;
     case QEvent::MouseButtonRelease:
         if (m_dragging) {
-            if (floats(m_dragging))
+            if (floating(m_dragging)) {
+                m_dragging->setProperty("_webTarget",
+                                        QRectF(m_dragging->position(), m_dragging->size()));
                 m_dragging = nullptr;
-            else
+                changed();
+            } else {
                 dropDragged(static_cast<QMouseEvent *>(event)->scenePosition());
+            }
             return true;
         }
         break;
@@ -596,11 +758,14 @@ void WebDesktop::focusMoved()
 {
     QQuickItem *item = m_window->activeFocusItem();
     if (!item || item == m_window->contentItem()) {
-        QMetaObject::invokeMethod(this, [this] {
-            QQuickItem *now = m_window->activeFocusItem();
-            if ((!now || now == m_window->contentItem()) && m_active && m_active->isVisible())
-                m_active->forceActiveFocus();
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            this,
+            [this] {
+                QQuickItem *now = m_window->activeFocusItem();
+                if ((!now || now == m_window->contentItem()) && m_active && m_active->isVisible())
+                    m_active->forceActiveFocus();
+            },
+            Qt::QueuedConnection);
         return;
     }
     for (QQuickItem *at = item; at; at = at->parentItem()) {
@@ -611,10 +776,16 @@ void WebDesktop::focusMoved()
         if (!onLayer)
             continue;
         const QVariant keys = at->property("marsKeys");
-        if (keys.isValid() && !keys.toBool() && m_lastFocus && m_lastFocus != item && m_lastFocus->window() == m_window
-            && m_lastFocus->isVisible()) {
+        if (keys.isValid() && !keys.toBool() && m_lastFocus && m_lastFocus != item &&
+            m_lastFocus->window() == m_window && m_lastFocus->isVisible()) {
             QPointer<QQuickItem> back = m_lastFocus;
-            QMetaObject::invokeMethod(this, [back] { if (back) back->forceActiveFocus(); }, Qt::QueuedConnection);
+            QMetaObject::invokeMethod(
+                this,
+                [back] {
+                    if (back)
+                        back->forceActiveFocus();
+                },
+                Qt::QueuedConnection);
             return;
         }
         break;
@@ -657,27 +828,42 @@ QString WebDesktop::windowsJson() const
             continue;
         const QString id = QString::number(frame->property("_webId").toInt());
         const QString name = frame->property("_webName").toString();
+        const QVariant target = frame->property("_webTarget");
+        const QRectF box = target.isValid() && frame != m_dragging
+                               ? target.toRectF()
+                               : QRectF(frame->position(), frame->size());
         windows.append(QJsonObject{
             {QStringLiteral("address"), QStringLiteral("0x") + id},
             {QStringLiteral("stable_id"), QStringLiteral("w") + id},
             {QStringLiteral("title"), titles.value(name, name)},
             {QStringLiteral("class"), name},
             {QStringLiteral("ws"), spaceOf(frame)},
-            {QStringLiteral("x"), frame->x()},
-            {QStringLiteral("y"), frame->y()},
-            {QStringLiteral("w"), frame->width()},
-            {QStringLiteral("h"), frame->height()},
+            {QStringLiteral("x"), box.x()},
+            {QStringLiteral("y"), box.y()},
+            {QStringLiteral("w"), box.width()},
+            {QStringLiteral("h"), box.height()},
             {QStringLiteral("focused"), frame == m_active.data()},
+            {QStringLiteral("floating"), floating(frame)},
         });
     }
+    static const char *const layouts[] = {"tiling", "scrolling", "floating"};
     const QRect area = usable();
     const QSize whole = size();
-    return QString::fromUtf8(QJsonDocument(QJsonObject{
-        {QStringLiteral("width"), whole.width()},
-        {QStringLiteral("height"), whole.height()},
-        {QStringLiteral("reserved"), QJsonArray{area.left(), area.top(), whole.width() - area.right() - 1, whole.height() - area.bottom() - 1}},
-        {QStringLiteral("windows"), windows},
-    }).toJson(QJsonDocument::Compact));
+    QScreen *screen = QGuiApplication::primaryScreen();
+    return QString::fromUtf8(
+        QJsonDocument(QJsonObject{
+                          {QStringLiteral("width"), whole.width()},
+                          {QStringLiteral("height"), whole.height()},
+                          {QStringLiteral("reserved"),
+                           QJsonArray{area.left(), area.top(), whole.width() - area.right() - 1,
+                                      whole.height() - area.bottom() - 1}},
+                          {QStringLiteral("space"), m_space},
+                          {QStringLiteral("screen"), screen ? screen->name() : QString()},
+                          {QStringLiteral("layout"),
+                           QString::fromLatin1(layouts[static_cast<int>(m_layout)])},
+                          {QStringLiteral("windows"), windows},
+                      })
+            .toJson(QJsonDocument::Compact));
 }
 
 void WebDesktop::focusWindow(const QString &address)

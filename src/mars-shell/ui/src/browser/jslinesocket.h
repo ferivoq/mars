@@ -2,18 +2,20 @@
 
 #include <QByteArray>
 #include <QIODevice>
+#include <QString>
 
-class MarsLineSocket : public QIODevice
+class JsLineSocket : public QIODevice
 {
     Q_OBJECT
 public:
     enum LocalSocketState { UnconnectedState, ConnectingState, ConnectedState, ClosingState };
     Q_ENUM(LocalSocketState)
 
-    explicit MarsLineSocket(QObject *parent = nullptr);
-    ~MarsLineSocket() override;
+    explicit JsLineSocket(QObject *parent = nullptr);
+    ~JsLineSocket() override;
 
     void connectToServer(const QString &name);
+    void disconnectFromServer();
     void abort();
     LocalSocketState state() const { return m_state; }
     void setReadBufferSize(qint64) {}
@@ -29,7 +31,8 @@ public:
 Q_SIGNALS:
     void connected();
     void disconnected();
-    void stateChanged(MarsLineSocket::LocalSocketState state);
+    void errorOccurred();
+    void stateChanged(JsLineSocket::LocalSocketState state);
 
 protected:
     qint64 readData(char *data, qint64 maxSize) override;
@@ -37,10 +40,10 @@ protected:
     qint64 writeData(const char *data, qint64 size) override;
 
 private:
+    void failed();
     void setState(LocalSocketState state);
 
     int m_id;
     LocalSocketState m_state = UnconnectedState;
     QByteArray m_in;
 };
-using QLocalSocket = MarsLineSocket;

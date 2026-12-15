@@ -9,14 +9,16 @@ for dp,dn,fn in os.walk(q):
 tok=re.compile(r'[A-Z][A-Za-z0-9_]+')
 def toks(p): return set(tok.findall(open(p,errors='ignore').read()))
 seeds=set()
+skip=(os.path.join(root,'src','installer'),os.path.join(root,'src','pdf'),os.path.join(root,'src','main.cpp'))
 for p in glob.glob(root+'/src/**/*.cpp',recursive=True)+glob.glob(root+'/src/**/*.h',recursive=True):
-    seeds|=toks(p)
+    if not p.startswith(skip):
+        seeds|=toks(p)
 seeds|={'Main','SettingsApp','StoreApp','WebTerminal'}
 for n,ps in files.items():
     for p in ps:
         if 'pragma Singleton' in open(p,errors='ignore').read(): seeds.add(n)
 for p in sys.argv[2:]: seeds|=toks(p)
-# js imports by relative path
+desktop_only={'DesktopParts'}
 reach=set(); todo=[n for n in seeds if n in files]
 while todo:
     n=todo.pop()
@@ -25,7 +27,7 @@ while todo:
     for p in files[n]:
         txt=open(p,errors='ignore').read()
         for t in tok.findall(txt):
-            if t in files and t not in reach: todo.append(t)
+            if t in files and t not in reach and t not in desktop_only: todo.append(t)
         for m in re.findall(r'import\s+"([^"]+)"',txt):
             b=os.path.basename(m).rsplit('.',1)[0]
             if b in files and b not in reach: todo.append(b)

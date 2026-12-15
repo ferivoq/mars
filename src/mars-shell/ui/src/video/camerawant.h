@@ -2,11 +2,12 @@
 
 #include <QByteArray>
 #include <QFileSystemWatcher>
-#include <QLocalSocket>
 #include <QObject>
 #include <QString>
 #include <QTimer>
 #include <chrono>
+
+#include "linesocket.h"
 
 class CameraWant : public QObject
 {
@@ -30,7 +31,7 @@ private:
     void watchService();
 
     QString m_camera;
-    QLocalSocket m_link;
+    LineSocket m_link;
     QFileSystemWatcher m_folderWatch;
     QTimer m_retry;
     std::chrono::milliseconds m_retryAfter;

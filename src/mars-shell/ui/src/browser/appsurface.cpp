@@ -5,8 +5,8 @@
 #include <QQuickWindow>
 
 #include "backgroundeffect.h"
+#include "browser/webdesktop.h"
 #include "shell.h"
-#include "webdesktop.h"
 
 namespace {
 

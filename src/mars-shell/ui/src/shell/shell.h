@@ -24,6 +24,7 @@ class Shell : public QObject
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(bool dev READ dev CONSTANT)
+    Q_PROPERTY(bool inBrowser READ inBrowser CONSTANT)
     Q_PROPERTY(QString profile READ profile CONSTANT)
     Q_PROPERTY(QString pinnedOutput READ pinnedOutput CONSTANT)
     Q_PROPERTY(QString barOf READ barOf CONSTANT)
@@ -47,6 +48,14 @@ public:
     void configure(const Options &options);
 
     bool dev() const { return m_options.profile == u"dev"; }
+    static constexpr bool inBrowser()
+    {
+#if defined(Q_OS_WASM)
+        return true;
+#else
+        return false;
+#endif
+    }
     QString profile() const { return m_options.profile; }
     QString pinnedOutput() const { return m_options.output; }
     QString barOf() const { return m_options.barOf; }

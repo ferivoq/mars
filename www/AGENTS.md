@@ -14,11 +14,11 @@ aren't yours.
   `getmars.dev` and `www.getmars.dev`.
 - `tools/web-mars`: the "try it" demo. It compiles the real shell UI (`src/mars-shell/ui`) to
   WebAssembly, so it changes whenever the shell does:
-  - `stage.sh` copies the UI, `theme/corners.toml` and the shared plugin headers from the
-    repo root, then lays `over/` (web stand-ins for windows, the bar and the terminal), `shim/`
-    and `qmlstubs/` on top.
-  - `build.sh` builds it with Qt 6.12.1 for wasm and emsdk. `TC` is the folder that holds
-    `emsdk/` and `Qt/6.12.1` (default `~/.cache/mars/wasm-tc`).
+  - `build.sh` configures `src/mars-shell/ui` itself (an `if(EMSCRIPTEN)` target, see
+    `src/mars-shell/ui/src/browser/CONTEXT.md`) with Qt 6.12.1 for wasm and emsdk into
+    `~/.cache/mars/web-build` (`BUILD`). `TC` is the folder that holds `emsdk/` and `Qt/6.12.1`
+    (default `~/.cache/mars/wasm-tc`). `reach.py` lists the QML files the demo leaves out;
+    `fonts/`, `icons/` and `qmlstubs/` are the browser's assets.
   - `package.sh` writes the result to `packages/web/public/try` (gitignored).
   - `publish.sh` uploads that folder as `try.tar.zst` to the `web-demo` release, where the
     website's CI takes it from. Run it after every `package.sh` whose result should go live.

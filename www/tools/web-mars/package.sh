@@ -2,7 +2,7 @@
 set -e
 W=$(cd "$(dirname "$0")" && pwd)
 PAGE=${PAGE:-$W/page}
-BUILD=${BUILD:-$W/build}
+BUILD=${BUILD:-${XDG_CACHE_HOME:-$HOME/.cache}/mars/web-build}
 OUT=${OUT:-$W/../../packages/web/public/try}
 
 mkdir -p "$OUT/fonts" "$OUT/fs/demo"

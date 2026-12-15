@@ -2,11 +2,20 @@
 
 #include <QPointer>
 #include <QQuickItem>
-#include <QQuickWindow>
 #include <QRect>
 #include <QtQml/qqmlregistration.h>
 
+#if defined(Q_OS_WASM)
+#include "surfaceitems.h"
+#else
+#include <QQuickWindow>
+#endif
+
+#if defined(Q_OS_WASM)
+class TipWindow : public SurfaceItems
+#else
 class TipWindow : public QQuickWindow
+#endif
 {
     Q_OBJECT
     QML_ELEMENT
@@ -15,8 +24,20 @@ class TipWindow : public QQuickWindow
     Q_PROPERTY(QQuickItem *owner READ owner WRITE setOwner NOTIFY ownerChanged)
     Q_PROPERTY(bool ownerShown READ ownerShown NOTIFY ownerShownChanged)
     Q_PROPERTY(bool shown READ shown WRITE setShown NOTIFY shownChanged)
+#if defined(Q_OS_WASM)
+    Q_PROPERTY(int width READ width WRITE setWidth NOTIFY sizeChanged)
+    Q_PROPERTY(int height READ height WRITE setHeight NOTIFY sizeChanged)
+#endif
 public:
+#if defined(Q_OS_WASM)
+    explicit TipWindow(QObject *parent = nullptr);
+    int width() const { return m_size.width(); }
+    int height() const { return m_size.height(); }
+    void setWidth(int w);
+    void setHeight(int h);
+#else
     explicit TipWindow(QWindow *parent = nullptr);
+#endif
 
     QRect anchorRect() const { return m_anchorRect; }
     int shift() const { return m_shift; }
@@ -33,16 +54,25 @@ Q_SIGNALS:
     void ownerChanged();
     void ownerShownChanged();
     void shownChanged();
+#if defined(Q_OS_WASM)
+    void sizeChanged();
+#endif
 
 private:
     void place();
+#if !defined(Q_OS_WASM)
     void followOwnerWindow();
+#endif
     void updateOwnerShown();
 
     QRect m_anchorRect;
     int m_shift = 0;
     QPointer<QQuickItem> m_owner;
+#if defined(Q_OS_WASM)
+    QSize m_size;
+#else
     QPointer<QQuickWindow> m_ownerWindow;
+#endif
     bool m_ownerShown = false;
     bool m_shown = false;
 };

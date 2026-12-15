@@ -5,8 +5,8 @@
 #include <QScreen>
 
 #include "backgroundeffect.h"
+#include "browser/webdesktop.h"
 #include "shell.h"
-#include "webdesktop.h"
 
 namespace {
 
@@ -66,6 +66,23 @@ void LayerSurface::setKeyboard(Keyboard k)
         m_takingKeyboard = false;
     contentItem()->setProperty("marsKeys", k != KeyboardNone);
     setConfig(m_keyboard, k);
+}
+
+void LayerSurface::setLeaving(bool leaving)
+{
+    if (leaving == m_leaving)
+        return;
+    m_leaving = leaving;
+    Q_EMIT leavingChanged();
+}
+
+void LayerSurface::releaseKeyboardIfLeaving() {}
+
+void LayerSurface::updateHoldsKeyboardWhileLeaving() {}
+
+bool LayerSurface::eventFilter(QObject *watched, QEvent *event)
+{
+    return SurfaceItems::eventFilter(watched, event);
 }
 
 void LayerSurface::takeKeyboard()

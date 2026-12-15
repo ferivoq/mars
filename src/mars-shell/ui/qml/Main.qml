@@ -51,14 +51,6 @@ QtObject {
                 output: modelData
             }
         },
-        Dock { id: dockPart },
-        Instantiator {
-            model: Shell.outputs
-            delegate: PrivacyCorner {
-                required property string modelData
-                output: modelData
-            }
-        },
         Topic {
             name: "ui"
             onEvent: (name, data) => {
@@ -97,83 +89,23 @@ QtObject {
         PanelSlot { name: "sound"; Sound {} },
         PanelSlot { name: "calendar"; Calendar {} },
         PanelSlot { name: "bluetooth"; Bluetooth {} },
-        PanelSlot { name: "emoji"; warm: true; keepsWindow: true; Emoji {} },
         PanelSlot { name: "power"; Power {} },
         PanelSlot { name: "wifi"; Wifi {} },
         PanelSlot { name: "vpn"; Vpn {} },
         PanelSlot { name: "devices"; Devices {} },
         PanelSlot { name: "fileops"; FileJobs {} },
-        PanelSlot { name: "privacy"; Privacy {} },
         ShelfWhileDragging {},
-        PanelSlot { name: "claude"; Claude {} },
-        PanelSlot { name: "claude-popup"; warm: true; ClaudePopup {} },
-        PanelSlot { name: "dictate"; warm: true; DictatePill {} },
-        PanelSlot { name: "dictation"; Dictation {} },
         PanelSlot { name: "media"; Media {} },
-        PanelSlot { name: "inbox"; InboxPeek {} },
-        PanelSlot { name: "messages"; InboxWindow {} },
-        PanelSlot { name: "inbox-call"; warm: true; CallCard {} },
         PanelSlot { name: "clipboard"; Clipboard {} },
-        PanelSlot { name: "lens"; Lens {} },
         PanelSlot { name: "overview"; warm: true; Overview {} },
         PanelSlot { name: "session"; Session {} },
-        PanelSlot { id: setupSlot; name: "setup"; Setup {} },
-        PanelSlot { name: "welcome"; Welcome {} },
-        PanelSlot { id: polkitSlot; name: "polkit"; Polkit {} },
-        PanelSlot { id: tripwireSlot; name: "tripwire"; Tripwire {} },
-        PanelSlot { id: openWithSlot; name: "openwith"; OpenWith {} },
-        PanelSlot { id: pickerSlot; name: "picker"; releaseMs: 0; onReleased: prompts.pickNext(); Picker {} },
-        Topic {
-            name: "setup"
-            property bool wasUp: false
-            onChanged: {
-                const up = !!data.sheet
-                if (up === wasUp)
-                    return
-                wasUp = up
-                if (up)
-                    setupSlot.open([])
-                else
-                    setupSlot.close()
-            }
-        },
         Topic {
             name: "hypr.monitors"
             onListChanged: Shell.focusedOutput = list.find(monitor => monitor.focused)?.id ?? ""
         },
         LockScreen {},
-        Topic {
-            id: prompts
-            name: "prompts"
-            function pickNext(): void {
-                const pick = list.find(p => p.kind === "files.pick")
-                if (pick && !pickerSlot.made)
-                    pickerSlot.open([pick])
-            }
-            onListChanged: {
-                if (list.some(p => p.kind === "auth"))
-                    polkitSlot.open([])
-                if (list.some(p => p.kind === "group.added"))
-                    tripwireSlot.open([])
-                if (list.some(p => p.kind === "open.install"))
-                    openWithSlot.open([])
-                pickNext()
-            }
-        },
-        Instantiator {
-            model: Shell.dev ? 1 : 0
-            delegate: Drive { main: main }
-            onObjectAdded: (index, object) => main.register("hands", object)
-        },
-        Instantiator {
-            model: Shell.dev ? 1 : 0
-            delegate: DockStandIn { dock: dockPart }
-            onObjectAdded: (index, object) => main.register("dock-sample", object)
-        },
-        Instantiator {
-            model: Shell.gallery ? 1 : 0
-            delegate: Gallery {}
-            onObjectAdded: (index, object) => main.register("gallery", object)
+        Loader {
+            id: desktopParts
         }
     ]
 
@@ -181,7 +113,8 @@ QtObject {
         for (const p of parts)
             if (typeof p.make === "function")
                 register(p.name, p)
-        register("dock", dockPart)
+        if (!Shell.inBrowser)
+            desktopParts.setSource("DesktopParts.qml", { main: main })
     }
 
     property bool barShown: false

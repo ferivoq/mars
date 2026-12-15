@@ -60,6 +60,11 @@ void VideoFeed::setSplit(qreal split)
     Q_EMIT splitChanged();
 }
 
+qreal VideoFeed::splitWithin(const QRectF &) const
+{
+    return -1;
+}
+
 QSGNode *VideoFeed::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 {
     delete old;
@@ -81,4 +86,3 @@ void VideoFeed::followWindow(QQuickWindow *) {}
 void VideoFeed::frameArrived(QSize) {}
 void VideoFeed::setShowing(bool) {}
 VideoStream::Direction VideoFeed::direction() const { return VideoStream::Direction::Upright; }
-qreal VideoFeed::splitWithin(const QRectF &) const { return 0; }

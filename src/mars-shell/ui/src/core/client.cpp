@@ -47,12 +47,12 @@ CoreClient::CoreClient(QObject *parent)
     m_subscribeTimer.setSingleShot(true);
     m_subscribeTimer.setInterval(0);
     connect(&m_subscribeTimer, &QTimer::timeout, this, &CoreClient::flushSubscriptions);
-    connect(&m_socket, &QLocalSocket::connected, this, &CoreClient::onConnected);
-    connect(&m_socket, &QLocalSocket::stateChanged, this, [this](QLocalSocket::LocalSocketState s) {
-        if (s == QLocalSocket::UnconnectedState)
+    connect(&m_socket, &LineSocket::connected, this, &CoreClient::onConnected);
+    connect(&m_socket, &LineSocket::stateChanged, this, [this](LineSocket::LocalSocketState s) {
+        if (s == LineSocket::UnconnectedState)
             QMetaObject::invokeMethod(this, &CoreClient::onDisconnected, Qt::QueuedConnection);
     });
-    connect(&m_socket, &QLocalSocket::readyRead, this, &CoreClient::onReadable);
+    connect(&m_socket, &LineSocket::readyRead, this, &CoreClient::onReadable);
     m_socket.setReadBufferSize(0);
 }
 
@@ -66,7 +66,7 @@ void CoreClient::start(const QString &socketPath, const QString &role)
 
 void CoreClient::connectNow()
 {
-    if (m_socket.state() != QLocalSocket::UnconnectedState)
+    if (m_socket.state() != LineSocket::UnconnectedState)
         return;
     m_socket.connectToServer(m_path);
 }
@@ -83,7 +83,7 @@ void CoreClient::onConnected()
 
 void CoreClient::onDisconnected()
 {
-    if (m_retry.isActive() || m_socket.state() != QLocalSocket::UnconnectedState)
+    if (m_retry.isActive() || m_socket.state() != LineSocket::UnconnectedState)
         return;
     const bool wasWelcomed = m_welcomed;
     m_welcomed = false;
@@ -105,7 +105,7 @@ void CoreClient::onDisconnected()
 
 void CoreClient::write(const QVariantMap &message)
 {
-    if (m_socket.state() != QLocalSocket::ConnectedState)
+    if (m_socket.state() != LineSocket::ConnectedState)
         return;
     QByteArray line =
         QJsonDocument(QJsonObject::fromVariantMap(message)).toJson(QJsonDocument::Compact);
@@ -135,7 +135,7 @@ void CoreClient::onReadable()
             continue;
         }
         receive(document.object().toVariantMap());
-        if (m_socket.state() != QLocalSocket::ConnectedState)
+        if (m_socket.state() != LineSocket::ConnectedState)
             return;
     }
     if (m_socket.bytesAvailable() > kLongestLineBytes) {

@@ -5,15 +5,15 @@
 #include <QHash>
 #include <QIcon>
 #include <QPointer>
-#include <QQmlEngine>
 #include <QQmlAbstractUrlInterceptor>
 #include <QQmlComponent>
+#include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QScreen>
 #include <emscripten.h>
-#include <qpa/qwindowsysteminterface.h>
 #include <emscripten/bind.h>
+#include <qpa/qwindowsysteminterface.h>
 #include <string>
 
 #include "core/client.h"
@@ -21,8 +21,8 @@
 #include "motion/spring.h"
 #include "shell/enginesetup.h"
 #include "shell/shell.h"
-#include "shell/webdesktop.h"
-#include "web/terminalview.h"
+#include "terminalview.h"
+#include "webdesktop.h"
 
 using namespace Qt::StringLiterals;
 
@@ -33,7 +33,10 @@ QQmlEngine *g_engine = nullptr;
 class FileOverHttp : public QQmlAbstractUrlInterceptor
 {
 public:
-    explicit FileOverHttp(QString origin) : m_origin(std::move(origin)) {}
+    explicit FileOverHttp(QString origin)
+        : m_origin(std::move(origin))
+    {
+    }
 
     QUrl intercept(const QUrl &url, DataType type) override
     {
@@ -50,7 +53,8 @@ private:
 
 QString pageOrigin()
 {
-    char *origin = static_cast<char *>(EM_ASM_PTR({ return stringToNewUTF8(new URL(".", location.href).href.slice(0, -1)); }));
+    char *origin = static_cast<char *>(
+        EM_ASM_PTR({ return stringToNewUTF8(new URL(".", location.href).href.slice(0, -1)); }));
     const QString text = QString::fromUtf8(origin);
     free(origin);
     return text;
@@ -120,8 +124,8 @@ void openApp(const std::string &app, const std::string &page)
 {
     const QString name = QString::fromStdString(app);
     const QString section = QString::fromStdString(page);
-    QMetaObject::invokeMethod(qApp, [name, section] { openNow(name, section); },
-                              Qt::QueuedConnection);
+    QMetaObject::invokeMethod(
+        qApp, [name, section] { openNow(name, section); }, Qt::QueuedConnection);
 }
 
 void loadFonts()
@@ -132,26 +136,123 @@ void loadFonts()
     QGuiApplication::setFont(QFont(u"Geist"_s));
 }
 
-}
-
 void testQml(const std::string &qml)
 {
     const QByteArray text = QByteArray::fromStdString(qml);
-    QMetaObject::invokeMethod(qApp, [text] {
-        QQmlComponent component(g_engine);
-        component.setData(text, QUrl(u"test.qml"_s));
-        QObject *made = component.create();
-        Shell::instance()->log(made ? u"test made"_s : component.errorString());
-        if (auto *item = qobject_cast<QQuickItem *>(made))
-            item->setParentItem(WebDesktop::instance()->layer(WebDesktop::Overlay));
-    }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(
+        qApp,
+        [text] {
+            QQmlComponent component(g_engine);
+            component.setData(text, QUrl(u"test.qml"_s));
+            QObject *made = component.create();
+            Shell::instance()->log(made ? u"test made"_s : component.errorString());
+            if (auto *item = qobject_cast<QQuickItem *>(made))
+                item->setParentItem(WebDesktop::instance()->layer(WebDesktop::Overlay));
+        },
+        Qt::QueuedConnection);
 }
 
 void dispatchPanel(const std::string &verb, const std::string &panel)
 {
-    QMetaObject::invokeMethod(Shell::instance(), [v = QString::fromStdString(verb), p = QString::fromStdString(panel)] {
-        Shell::instance()->dispatch(v, p);
-    }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(
+        Shell::instance(),
+        [v = QString::fromStdString(verb), p = QString::fromStdString(panel)] {
+            Shell::instance()->dispatch(v, p);
+        },
+        Qt::QueuedConnection);
+}
+
+void pressKey(int key, int modifiers)
+{
+    QMetaObject::invokeMethod(
+        WebDesktop::instance(),
+        [key, modifiers] {
+            WebDesktop::instance()->altBinding(key, Qt::KeyboardModifiers(modifiers));
+        },
+        Qt::QueuedConnection);
+}
+
+void followSwipe(double shift)
+{
+    QMetaObject::invokeMethod(
+        WebDesktop::instance(), [shift] { WebDesktop::instance()->followSwipe(shift); },
+        Qt::QueuedConnection);
+}
+
+void showWorkspace(int number)
+{
+    QMetaObject::invokeMethod(
+        WebDesktop::instance(), [number] { WebDesktop::instance()->setWorkspace(number); },
+        Qt::QueuedConnection);
+}
+
+std::string listWindows()
+{
+    return WebDesktop::instance()->windowsJson().toStdString();
+}
+
+void focusWindow(const std::string &address)
+{
+    QMetaObject::invokeMethod(
+        WebDesktop::instance(),
+        [a = QString::fromStdString(address)] { WebDesktop::instance()->focusWindow(a); },
+        Qt::QueuedConnection);
+}
+
+void moveWindow(const std::string &address, int number)
+{
+    QMetaObject::invokeMethod(
+        WebDesktop::instance(),
+        [a = QString::fromStdString(address), number] {
+            WebDesktop::instance()->moveWindow(a, number);
+        },
+        Qt::QueuedConnection);
+}
+
+void pressWindow(double x, double y)
+{
+    QMetaObject::invokeMethod(
+        WebDesktop::instance(), [x, y] { WebDesktop::instance()->pressAt(QPointF(x, y)); },
+        Qt::QueuedConnection);
+}
+
+void wheelAt(double x, double y, int dx, int dy, int phase)
+{
+    QScreen *screen = QGuiApplication::primaryScreen();
+    if (!screen)
+        return;
+    const QPointF global = QPointF(screen->geometry().topLeft()) + QPointF(x, y);
+    QWindow *window = QGuiApplication::topLevelAt(global.toPoint());
+    if (!window)
+        return;
+    const Qt::ScrollPhase phases[] = {Qt::ScrollBegin, Qt::ScrollUpdate, Qt::ScrollEnd};
+    const QPoint pixels(dx, dy);
+    QWindowSystemInterface::handleWheelEvent(
+        window, global - QPointF(window->geometry().topLeft()), global, pixels, pixels,
+        Qt::NoModifier, phases[qBound(0, phase, 2)], Qt::MouseEventNotSynthesized);
+}
+
+void setGaps(int inner, int outer)
+{
+    QMetaObject::invokeMethod(
+        WebDesktop::instance(), [inner, outer] { WebDesktop::instance()->setGaps(inner, outer); },
+        Qt::QueuedConnection);
+}
+
+void setLayout(const std::string &name)
+{
+    QMetaObject::invokeMethod(
+        WebDesktop::instance(),
+        [n = QString::fromStdString(name)] { WebDesktop::instance()->setLayout(n); },
+        Qt::QueuedConnection);
+}
+
+void scrollStrip(double shift)
+{
+    QMetaObject::invokeMethod(
+        WebDesktop::instance(), [shift] { WebDesktop::instance()->scrollStrip(shift); },
+        Qt::QueuedConnection);
+}
 }
 
 int qInitResources_wasmfonts()
@@ -164,66 +265,11 @@ int qCleanupResources_wasmfonts()
     return 1;
 }
 
-void pressKey(int key, int modifiers)
-{
-    QMetaObject::invokeMethod(WebDesktop::instance(), [key, modifiers] {
-        WebDesktop::instance()->altBinding(key, Qt::KeyboardModifiers(modifiers));
-    }, Qt::QueuedConnection);
-}
-
-void followSwipe(double shift)
-{
-    QMetaObject::invokeMethod(WebDesktop::instance(), [shift] { WebDesktop::instance()->followSwipe(shift); }, Qt::QueuedConnection);
-}
-
-void showWorkspace(int number)
-{
-    QMetaObject::invokeMethod(WebDesktop::instance(), [number] { WebDesktop::instance()->setWorkspace(number); }, Qt::QueuedConnection);
-}
-
-std::string listWindows()
-{
-    return WebDesktop::instance()->windowsJson().toStdString();
-}
-
-void focusWindow(const std::string &address)
-{
-    QMetaObject::invokeMethod(WebDesktop::instance(), [a = QString::fromStdString(address)] { WebDesktop::instance()->focusWindow(a); }, Qt::QueuedConnection);
-}
-
-void moveWindow(const std::string &address, int number)
-{
-    QMetaObject::invokeMethod(WebDesktop::instance(), [a = QString::fromStdString(address), number] { WebDesktop::instance()->moveWindow(a, number); }, Qt::QueuedConnection);
-}
-
-void pressWindow(double x, double y)
-{
-    QMetaObject::invokeMethod(WebDesktop::instance(), [x, y] { WebDesktop::instance()->pressAt(QPointF(x, y)); }, Qt::QueuedConnection);
-}
-
-void wheelAt(double x, double y, int dx, int dy, int phase)
-{
-    QScreen *screen = QGuiApplication::primaryScreen();
-    if (!screen)
-        return;
-    const QPointF global = QPointF(screen->geometry().topLeft()) + QPointF(x, y);
-    QWindow *window = QGuiApplication::topLevelAt(global.toPoint());
-    if (!window)
-        return;
-    const Qt::ScrollPhase phases[] = { Qt::ScrollBegin, Qt::ScrollUpdate, Qt::ScrollEnd };
-    const QPoint pixels(dx, dy);
-    QWindowSystemInterface::handleWheelEvent(window, global - QPointF(window->geometry().topLeft()), global, pixels, pixels,
-                                             Qt::NoModifier, phases[qBound(0, phase, 2)], Qt::MouseEventNotSynthesized);
-}
-
-void setGaps(int inner, int outer)
-{
-    QMetaObject::invokeMethod(WebDesktop::instance(), [inner, outer] { WebDesktop::instance()->setGaps(inner, outer); }, Qt::QueuedConnection);
-}
-
 EMSCRIPTEN_BINDINGS(mars_apps)
 {
     emscripten::function("marsGaps", &setGaps);
+    emscripten::function("marsLayout", &setLayout);
+    emscripten::function("marsStrip", &scrollStrip);
     emscripten::function("marsPress", &pressWindow);
     emscripten::function("marsWheel", &wheelAt);
     emscripten::function("marsTermFrame", &TerminalView::frame);
@@ -266,13 +312,17 @@ int main(int argc, char **argv)
     g_engine = &engine;
     QObject::disconnect(&engine, &QQmlEngine::quit, nullptr, nullptr);
     QObject::disconnect(&engine, &QQmlEngine::exit, nullptr, nullptr);
-    QObject::connect(WebDesktop::instance(), &WebDesktop::openRequested, qApp, [](const QString &app) { openNow(app, QString()); });
-    QObject::connect(&engine, &QQmlEngine::quit, WebDesktop::instance(), [] {
-        if (WebDesktop::instance()->quitIsEcho())
-            return;
-        if (QQuickItem *app = WebDesktop::instance()->activeApp())
-            WebDesktop::instance()->requestClose(app);
-    }, Qt::QueuedConnection);
+    QObject::connect(WebDesktop::instance(), &WebDesktop::openRequested, qApp,
+                     [](const QString &app) { openNow(app, QString()); });
+    QObject::connect(
+        &engine, &QQmlEngine::quit, WebDesktop::instance(),
+        [] {
+            if (WebDesktop::instance()->quitIsEcho())
+                return;
+            if (QQuickItem *app = WebDesktop::instance()->activeApp())
+                WebDesktop::instance()->requestClose(app);
+        },
+        Qt::QueuedConnection);
     setUpEngine(engine);
     static FileOverHttp overHttp(pageOrigin());
     engine.addUrlInterceptor(&overHttp);

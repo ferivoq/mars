@@ -10,7 +10,7 @@
 #include <QWheelEvent>
 #include <emscripten.h>
 
-#include "shell/webdesktop.h"
+#include "webdesktop.h"
 
 namespace {
 
@@ -22,48 +22,85 @@ QHash<int, TerminalView *> &views()
 
 int g_nextId = 1;
 
-enum Flag { Bold = 1, Italic = 2, Underline = 4, Inverse = 8, Dim = 16, Invisible = 32, Strike = 64 };
+enum Flag {
+    Bold = 1,
+    Italic = 2,
+    Underline = 4,
+    Inverse = 8,
+    Dim = 16,
+    Invisible = 32,
+    Strike = 64
+};
 
 constexpr int kRgb = 0x1000000;
 
 const char *keyName(int key)
 {
     switch (key) {
-    case Qt::Key_Up: return "Up";
-    case Qt::Key_Down: return "Down";
-    case Qt::Key_Left: return "Left";
-    case Qt::Key_Right: return "Right";
-    case Qt::Key_Home: return "Home";
-    case Qt::Key_End: return "End";
-    case Qt::Key_PageUp: return "PageUp";
-    case Qt::Key_PageDown: return "PageDown";
-    case Qt::Key_Insert: return "Insert";
-    case Qt::Key_Delete: return "Delete";
-    case Qt::Key_Backspace: return "Backspace";
-    case Qt::Key_Tab: return "Tab";
-    case Qt::Key_Backtab: return "Backtab";
+    case Qt::Key_Up:
+        return "Up";
+    case Qt::Key_Down:
+        return "Down";
+    case Qt::Key_Left:
+        return "Left";
+    case Qt::Key_Right:
+        return "Right";
+    case Qt::Key_Home:
+        return "Home";
+    case Qt::Key_End:
+        return "End";
+    case Qt::Key_PageUp:
+        return "PageUp";
+    case Qt::Key_PageDown:
+        return "PageDown";
+    case Qt::Key_Insert:
+        return "Insert";
+    case Qt::Key_Delete:
+        return "Delete";
+    case Qt::Key_Backspace:
+        return "Backspace";
+    case Qt::Key_Tab:
+        return "Tab";
+    case Qt::Key_Backtab:
+        return "Backtab";
     case Qt::Key_Return:
-    case Qt::Key_Enter: return "Enter";
-    case Qt::Key_Escape: return "Escape";
-    case Qt::Key_F1: return "F1";
-    case Qt::Key_F2: return "F2";
-    case Qt::Key_F3: return "F3";
-    case Qt::Key_F4: return "F4";
-    case Qt::Key_F5: return "F5";
-    case Qt::Key_F6: return "F6";
-    case Qt::Key_F7: return "F7";
-    case Qt::Key_F8: return "F8";
-    case Qt::Key_F9: return "F9";
-    case Qt::Key_F10: return "F10";
-    case Qt::Key_F11: return "F11";
-    case Qt::Key_F12: return "F12";
-    default: return "";
+    case Qt::Key_Enter:
+        return "Enter";
+    case Qt::Key_Escape:
+        return "Escape";
+    case Qt::Key_F1:
+        return "F1";
+    case Qt::Key_F2:
+        return "F2";
+    case Qt::Key_F3:
+        return "F3";
+    case Qt::Key_F4:
+        return "F4";
+    case Qt::Key_F5:
+        return "F5";
+    case Qt::Key_F6:
+        return "F6";
+    case Qt::Key_F7:
+        return "F7";
+    case Qt::Key_F8:
+        return "F8";
+    case Qt::Key_F9:
+        return "F9";
+    case Qt::Key_F10:
+        return "F10";
+    case Qt::Key_F11:
+        return "F11";
+    case Qt::Key_F12:
+        return "F12";
+    default:
+        return "";
     }
 }
 
 }
 
-TerminalView::TerminalView(QQuickItem *parent) : QQuickPaintedItem(parent)
+TerminalView::TerminalView(QQuickItem *parent)
+    : QQuickPaintedItem(parent)
 {
     setFlag(ItemAcceptsInputMethod, false);
     setFlag(ItemIsFocusScope, false);
@@ -79,7 +116,7 @@ TerminalView::~TerminalView()
 {
     views().remove(m_id);
     if (m_opened)
-        EM_ASM({ globalThis.marsTerm && globalThis.marsTerm.close($0); }, m_id);
+        EM_ASM({ globalThis.marsTerm &&globalThis.marsTerm.close($0); }, m_id);
 }
 
 void TerminalView::componentComplete()
@@ -89,7 +126,9 @@ void TerminalView::componentComplete()
     views().insert(m_id, this);
     measure();
     m_opened = true;
-    EM_ASM({ globalThis.marsTerm && globalThis.marsTerm.open($0, $1, $2); }, m_id, std::max(m_columns, 20), std::max(m_lines, 5));
+    EM_ASM(
+        { globalThis.marsTerm &&globalThis.marsTerm.open($0, $1, $2); }, m_id,
+        std::max(m_columns, 20), std::max(m_lines, 5));
 }
 
 void TerminalView::setColours(const QStringList &names)
@@ -162,7 +201,9 @@ void TerminalView::measure()
         m_lines = lines;
         Q_EMIT gridChanged();
         if (m_opened && width() > 0 && height() > 0)
-            EM_ASM({ globalThis.marsTerm && globalThis.marsTerm.resize($0, $1, $2); }, m_id, m_columns, m_lines);
+            EM_ASM(
+                { globalThis.marsTerm &&globalThis.marsTerm.resize($0, $1, $2); }, m_id, m_columns,
+                m_lines);
     }
     update();
 }
@@ -231,12 +272,14 @@ void TerminalView::paint(QPainter *painter)
                     if (plain)
                         continue;
                     if (i > from)
-                        painter->drawText(QPointF((column + from) * m_cellWidth, top + m_ascent), text.mid(from, i - from));
+                        painter->drawText(QPointF((column + from) * m_cellWidth, top + m_ascent),
+                                          text.mid(from, i - from));
                     int units = 1;
                     if (i < text.size() && text[i].isHighSurrogate() && i + 1 < text.size())
                         units = 2;
                     if (i < text.size() && !text[i].isSpace() && text[i].unicode() != 0x2060)
-                        painter->drawText(QPointF((column + i) * m_cellWidth, top + m_ascent), text.mid(i, units));
+                        painter->drawText(QPointF((column + i) * m_cellWidth, top + m_ascent),
+                                          text.mid(i, units));
                     i += units - 1;
                     from = i + 1;
                 }
@@ -245,7 +288,8 @@ void TerminalView::paint(QPainter *painter)
         }
     }
     if (m_cursorShown && m_cursorY < m_lines) {
-        const QRectF cell(m_cursorX * m_cellWidth, m_cursorY * m_cellHeight, m_cellWidth, m_cellHeight);
+        const QRectF cell(m_cursorX * m_cellWidth, m_cursorY * m_cellHeight, m_cellWidth,
+                          m_cellHeight);
         if (hasActiveFocus()) {
             painter->fillRect(cell, m_cursorColor);
         } else if (!hasActiveFocus()) {
@@ -273,7 +317,8 @@ void TerminalView::frame(int id, const std::string &json)
         QList<Run> runs;
         for (const QJsonValue &value : it.value().toArray()) {
             const QJsonArray run = value.toArray();
-            runs.append({run.at(0).toString(), run.at(1).toInt(-1), run.at(2).toInt(-1), run.at(3).toInt()});
+            runs.append({run.at(0).toString(), run.at(1).toInt(-1), run.at(2).toInt(-1),
+                         run.at(3).toInt()});
         }
         view->m_rows[y] = runs;
     }
@@ -309,10 +354,11 @@ void TerminalView::closeWindow()
 void TerminalView::keyPressEvent(QKeyEvent *event)
 {
     const Qt::KeyboardModifiers mods = event->modifiers();
-    const int bits = (mods & Qt::ShiftModifier ? 1 : 0) | (mods & Qt::AltModifier ? 2 : 0) | (mods & Qt::ControlModifier ? 4 : 0);
+    const int bits = (mods & Qt::ShiftModifier ? 1 : 0) | (mods & Qt::AltModifier ? 2 : 0) |
+                     (mods & Qt::ControlModifier ? 4 : 0);
     const int key = event->key();
     if ((mods & Qt::ControlModifier) && key == Qt::Key_V) {
-        EM_ASM({ globalThis.marsTerm && globalThis.marsTerm.paste($0); }, m_id);
+        EM_ASM({ globalThis.marsTerm &&globalThis.marsTerm.paste($0); }, m_id);
         event->accept();
         return;
     }
@@ -340,8 +386,12 @@ void TerminalView::keyPressEvent(QKeyEvent *event)
         if (mods & Qt::AltModifier)
             text.prepend('\x1b');
     }
-    EM_ASM({ globalThis.marsTerm && globalThis.marsTerm.key($0, UTF8ToString($1), $2, UTF8ToString($3, $4)); },
-           m_id, name, bits, text.constData(), int(text.size()));
+    EM_ASM(
+        {
+            globalThis.marsTerm &&globalThis.marsTerm.key($0, UTF8ToString($1), $2,
+                                                          UTF8ToString($3, $4));
+        },
+        m_id, name, bits, text.constData(), int(text.size()));
     event->accept();
 }
 
@@ -349,7 +399,7 @@ void TerminalView::wheelEvent(QWheelEvent *event)
 {
     const int steps = -event->angleDelta().y() / 40;
     if (steps != 0)
-        EM_ASM({ globalThis.marsTerm && globalThis.marsTerm.wheel($0, $1); }, m_id, steps);
+        EM_ASM({ globalThis.marsTerm &&globalThis.marsTerm.wheel($0, $1); }, m_id, steps);
     event->accept();
 }
 
@@ -357,7 +407,7 @@ void TerminalView::mousePressEvent(QMouseEvent *event)
 {
     forceActiveFocus(Qt::MouseFocusReason);
     if (event->button() == Qt::MiddleButton)
-        EM_ASM({ globalThis.marsTerm && globalThis.marsTerm.paste($0); }, m_id);
+        EM_ASM({ globalThis.marsTerm &&globalThis.marsTerm.paste($0); }, m_id);
     event->accept();
 }
 

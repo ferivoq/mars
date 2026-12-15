@@ -102,6 +102,13 @@ QtObject {
     readonly property real windowGlassRimDark: windowGlassRimFromShell ? glassRimLit : glassRimDarkPlain
     readonly property real windowGlassRimLight: windowGlassRimFromShell ? glassRimLit : glassRimLightPlain
     readonly property real glassRimFloor: 0.2
+    readonly property int windowRimThickness: 2
+    readonly property real windowRimIdleAlpha: 0.667
+    readonly property int windowRimMs: 539
+    readonly property real pressDentReach: 80
+    readonly property real pressDentDepth: 0.03
+    readonly property int pressDentInMs: 58
+    readonly property int pressDentOutMs: 183
     readonly property real glassRimWidth: 1.5
     readonly property real glassSheenDark: 0
     readonly property real glassSheenLight: 0

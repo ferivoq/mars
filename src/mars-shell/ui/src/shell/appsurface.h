@@ -76,6 +76,9 @@ Q_SIGNALS:
     void activeChanged();
     void windowChanged();
     void closed();
+#if defined(Q_OS_WASM)
+    void pressedAt(QPointF at);
+#endif
 
 protected:
     bool eventFilter(QObject *o, QEvent *e) override;

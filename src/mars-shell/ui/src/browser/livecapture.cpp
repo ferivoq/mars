@@ -48,6 +48,23 @@ void LiveCapture::watch(const QStringList &identifiers, int)
     }
 }
 
+void LiveCapture::unwatch(const QStringList &identifiers)
+{
+    windowsDropped(identifiers);
+}
+
+void LiveCapture::windowsDropped(const QStringList &keys)
+{
+    for (const QString &key : keys)
+        if (const QPointer<QQuickShaderEffectSource> source = m_sources.take(key))
+            source->deleteLater();
+    const auto dropped = [&keys](const QString &key) { return keys.contains(key); };
+    if (m_framed.removeIf(dropped) > 0)
+        Q_EMIT framedChanged();
+    if (m_gone.removeIf(dropped) > 0)
+        Q_EMIT goneChanged();
+}
+
 void LiveCapture::showSpace(QQuickItem *space)
 {
     if (!space || space->isVisible())

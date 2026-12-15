@@ -16,7 +16,9 @@ constexpr auto kSymbolic = "symbolic"_L1;
 QStringList themeRoots()
 {
     QStringList roots = QIcon::themeSearchPaths();
+#if !defined(Q_OS_WASM)
     roots.removeIf([](const QString &root) { return root.startsWith(u':'); });
+#endif
     return roots;
 }
 

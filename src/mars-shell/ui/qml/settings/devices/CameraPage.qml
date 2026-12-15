@@ -57,7 +57,9 @@ SettingsPage {
         const others = selected?.apps ?? []
         if (others.length > 0)
             return `${listed(others)} ${others.length === 1 ? "is" : "are"} also using the camera`
-        return preview.showing ? "" : "Starting the camera…"
+        if (preview.showing)
+            return ""
+        return Shell.inBrowser ? "The camera stays off in a browser tab. On Mars this is a live preview." : "Starting the camera…"
     }
     Topic { id: cameraTopic; name: "camera" }
     Topic { id: lensesTopic; name: page.linkedDevice !== "" ? "link.lenses" : "" }
