@@ -44,6 +44,7 @@ Item {
             y: Tokens.pad
             corner: Tokens.card
             ground: Tokens.stickyAlpha
+            MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; hoverEnabled: true }
             Item {
                 id: head
                 width: parent.width
