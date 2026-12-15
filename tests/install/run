@@ -275,7 +275,9 @@ echo '# mine' >>"$fl/.zshrc"
 echo '# mine' >"$fl/.config/btop/btop.conf"
 echo '-- mine' >"$fl/.config/hypr/hyprland.lua"
 cp "$fl/.config/mars/settings.toml" "$tmp/settings-before"
+ln -s "$u/share/mars/vscode/ethereum.png" "$fl/.config/Code/User/ethereum.png"
 first_login
+expect "the old VS Code picture's link, now to nothing, goes" test ! -L "$fl/.config/Code/User/ethereum.png"
 expect "a second run never writes over them" grep -qx -- '-- mine' "$fl/.config/hypr/user.lua"
 expect "nor over ~/.zshrc" grep -qx '# mine' "$fl/.zshrc"
 expect "nor over a copy the app rewrote" test "$(cat "$fl/.config/btop/btop.conf")" = '# mine'
