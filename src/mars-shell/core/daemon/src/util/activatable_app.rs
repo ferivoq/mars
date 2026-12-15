@@ -23,6 +23,8 @@ const SERVICE_FILE_SUFFIX: &str = ".service";
 const ACTIVATION_TOKEN: &str = "activation-token";
 const STARTUP_ID: &str = "desktop-startup-id";
 const ANSWER_WITHIN: Duration = Duration::from_secs(15);
+const RUN_COMMAND_ACTION: &str = "new-window-command";
+const NO_SUCH_ACTION: &str = "org.freedesktop.DBus.Error.InvalidArgs";
 const NOT_ON_THE_BUS: [&str; 4] = [
     "org.freedesktop.DBus.Error.ServiceUnknown",
     "org.freedesktop.DBus.Error.NameHasNoOwner",
@@ -45,12 +47,15 @@ pub enum Activation {
     },
     Open(Vec<String>),
     Plain,
+    RunCommand(Vec<String>),
 }
 
 #[derive(Debug, Error)]
 pub enum ActivationError {
     #[error("{0}")]
     NotOnTheBus(CallError),
+    #[error("{0}")]
+    NoSuchAction(CallError),
     #[error("{0}")]
     Failed(CallError),
 }
@@ -78,7 +83,7 @@ impl Activation {
     #[must_use]
     pub fn method(&self) -> &'static str {
         match self {
-            Activation::Action { .. } => "ActivateAction",
+            Activation::Action { .. } | Activation::RunCommand(_) => "ActivateAction",
             Activation::Open(_) => "Open",
             Activation::Plain => "Activate",
         }
@@ -91,6 +96,12 @@ impl fmt::Display for Activation {
             Activation::Action { name, .. } => write!(out, "{} {name}", self.method()),
             Activation::Open(uris) => write!(out, "{} {}", self.method(), uris.join(" ")),
             Activation::Plain => write!(out, "{}", self.method()),
+            Activation::RunCommand(argv) => write!(
+                out,
+                "{} {RUN_COMMAND_ACTION} {}",
+                self.method(),
+                argv.join(" ")
+            ),
         }
     }
 }
@@ -174,10 +185,17 @@ impl ActivatableApp {
                 bus_call::call_starting_service(session, &target, method, &body, ANSWER_WITHIN)
                     .await
             }
+            Activation::RunCommand(argv) => {
+                let body = (RUN_COMMAND_ACTION, vec![Value::from(argv)], platform_data);
+                bus_call::call_starting_service(session, &target, method, &body, ANSWER_WITHIN)
+                    .await
+            }
         };
         answered.map_err(|error| {
             if not_on_the_bus(&error) {
                 ActivationError::NotOnTheBus(error)
+            } else if matches!(activation, Activation::RunCommand(_)) && no_such_action(&error) {
+                ActivationError::NoSuchAction(error)
             } else {
                 ActivationError::Failed(error)
             }
@@ -197,6 +215,10 @@ fn session_service_folders() -> Vec<PathBuf> {
         .into_iter()
         .map(|dir| dir.join(SERVICES_FOLDER))
         .collect()
+}
+
+fn no_such_action(error: &CallError) -> bool {
+    matches!(error, CallError::Remote { name, .. } if name == NO_SUCH_ACTION)
 }
 
 #[must_use]

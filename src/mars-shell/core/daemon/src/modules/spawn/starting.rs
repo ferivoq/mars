@@ -6,7 +6,8 @@ use std::sync::Arc;
 use super::activation::{activate, bus_launch_of, reachable_session};
 use super::launches::{command_scope, launches};
 use super::opening::SHIM_GUARD;
-use super::request::{Launch, Program, Request, ScopeFor};
+use super::request::{BusLaunch, Launch, Program, Request, ScopeFor};
+use super::running_terminal::running_terminal_launches;
 use crate::hub::Hub;
 use crate::mailbox::CmdError;
 use crate::util;
@@ -33,20 +34,16 @@ pub(super) async fn start_all(hub: &Hub, request: Request) -> Result<(), CmdErro
     } else {
         Arc::default()
     };
+    let token = request.token.as_deref();
     if let Some(bus_launch) = bus_launch_of(&request, &apps)
-        && let Some(session) = reachable_session(&bus_launch.app).await
+        && started_on_the_bus(hub, &[bus_launch], token).await?
     {
-        let desktop_id = &bus_launch.desktop_id;
-        match activate(hub, session, &bus_launch, request.token.as_deref()).await {
-            Ok(()) => return Ok(()),
-            Err(ActivationError::NotOnTheBus(error)) => {
-                log::info!("{desktop_id}: {error}; starting its Exec line instead");
-            }
-            Err(ActivationError::Failed(error)) => {
-                log::warn!("{desktop_id}: {error}");
-                return Err(CmdError::new("failed", format!("{desktop_id}: {error}")));
-            }
-        }
+        return Ok(());
+    }
+    if let Some(bus_launches) = running_terminal_launches(&request, &apps).await
+        && started_on_the_bus(hub, &bus_launches, token).await?
+    {
+        return Ok(());
     }
     let from = request.from;
     let launches = launches(request, &apps)?;
@@ -63,6 +60,34 @@ pub(super) async fn start_all(hub: &Hub, request: Request) -> Result<(), CmdErro
         start(launch, from).await?;
     }
     Ok(())
+}
+
+async fn started_on_the_bus(
+    hub: &Hub,
+    bus_launches: &[BusLaunch],
+    token: Option<&str>,
+) -> Result<bool, CmdError> {
+    let Some(first) = bus_launches.first() else {
+        return Ok(false);
+    };
+    let Some(session) = reachable_session(&first.app).await else {
+        return Ok(false);
+    };
+    for bus_launch in bus_launches {
+        let desktop_id = &bus_launch.desktop_id;
+        match activate(hub, session, bus_launch, token).await {
+            Ok(()) => {}
+            Err(ActivationError::NotOnTheBus(error) | ActivationError::NoSuchAction(error)) => {
+                log::info!("{desktop_id}: {error}; starting its Exec line instead");
+                return Ok(false);
+            }
+            Err(ActivationError::Failed(error)) => {
+                log::warn!("{desktop_id}: {error}");
+                return Err(CmdError::new("failed", format!("{desktop_id}: {error}")));
+            }
+        }
+    }
+    Ok(true)
 }
 
 pub async fn start_in_background(argv: &[&str], slice: Option<&str>) -> Result<(), CmdError> {

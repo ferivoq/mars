@@ -6,7 +6,7 @@ use super::activation::bus_launch_of;
 use super::chosen_terminal::with_chosen_terminal;
 use super::launches::{intent_of_action, launches};
 use super::opening::{app_program, link_program};
-use super::planning::{SHELL_WITHOUT_ONE, plan};
+use super::planning::{SHELL_WITHOUT_ONE, plan, terminal_argv};
 use super::request::{Asked, BusLaunch, Launch, Program, Request, ScopeFor, Started};
 use crate::mailbox::CmdError;
 use crate::modules::handlers::AppOpening;
@@ -46,9 +46,13 @@ fn as_uwsm_ran_it(asked: &Asked) -> Vec<String> {
             argv,
             started: Started::AsItIs,
         } => argv.clone(),
-        Program::Command { argv, .. } | Program::Terminal { argv, .. } => {
-            through_uwsm.into_iter().chain(argv.clone()).collect()
-        }
+        Program::Command { argv, .. } => through_uwsm.into_iter().chain(argv.clone()).collect(),
+        Program::Terminal {
+            folder, command, ..
+        } => through_uwsm
+            .into_iter()
+            .chain(terminal_argv(folder.as_deref(), command))
+            .collect(),
         Program::Entry {
             id, action, files, ..
         } => {
@@ -463,7 +467,8 @@ fn the_chosen_terminal_starts_alone_as_its_entry_and_names_the_scope_of_a_comman
     assert_eq!(
         with_chosen_terminal(btop.clone(), chosen()).program,
         Program::Terminal {
-            argv: vec!["xdg-terminal-exec".into(), "-e".into(), "btop".into()],
+            folder: None,
+            command: vec!["btop".into()],
             chosen: Some("foot.desktop".into()),
         }
     );

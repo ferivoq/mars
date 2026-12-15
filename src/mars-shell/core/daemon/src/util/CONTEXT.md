@@ -136,6 +136,8 @@ both `activation-token` and `desktop-startup-id`, so the window may take focus.
   the action makes the only window).
 - `ServiceUnknown`, `NameHasNoOwner`, `UnknownMethod`, `UnknownObject` mean nobody there can
   take it (`ActivationError::NotOnTheBus`), and the caller runs the Exec line once instead.
+  For `RunCommand` (a terminal's `new-window-command`), `InvalidArgs` is GApplication's answer
+  to an action it doesn't have (`NoSuchAction`), and the caller falls back the same way.
 - No answer within 15 s is a failure. A running app answers in milliseconds and a cold one as
   soon as it owns its name; by 15 s the launch card is gone (12 s give-up + 1.6 s hold), so the
   wait never cuts a card short, and the caller (`mars-app` on a key binding) hears of a hung

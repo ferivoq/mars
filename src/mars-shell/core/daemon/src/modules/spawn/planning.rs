@@ -99,26 +99,34 @@ fn command_program(args: &Args<'_>, shell: ShellOf) -> Result<Program, CmdError>
         };
         return Ok(Program::Command { argv, started });
     }
-    let mut in_terminal = vec![TERMINAL.to_string()];
-    if let Some(folder) = &folder {
-        if !folder.starts_with('/') {
-            return Err(CmdError::bad_request("folder: an absolute path".into()));
-        }
-        in_terminal.push(format!("{TERMINAL_FOLDER}{folder}"));
+    if let Some(folder) = &folder
+        && !folder.starts_with('/')
+    {
+        return Err(CmdError::bad_request("folder: an absolute path".into()));
     }
-    let argv = if argv.is_empty() && folder.is_some() {
+    let command = if argv.is_empty() && folder.is_some() {
         vec![shell().unwrap_or_else(|| SHELL_WITHOUT_ONE.to_string())]
     } else {
         argv
     };
-    if !argv.is_empty() {
-        in_terminal.push(TERMINAL_RUNS.into());
-    }
-    in_terminal.extend(argv);
     Ok(Program::Terminal {
-        argv: in_terminal,
+        folder,
+        command,
         chosen: None,
     })
+}
+
+#[must_use]
+pub(super) fn terminal_argv(folder: Option<&str>, command: &[String]) -> Vec<String> {
+    let mut argv = vec![TERMINAL.to_string()];
+    if let Some(folder) = folder {
+        argv.push(format!("{TERMINAL_FOLDER}{folder}"));
+    }
+    if !command.is_empty() {
+        argv.push(TERMINAL_RUNS.into());
+        argv.extend_from_slice(command);
+    }
+    argv
 }
 
 pub(super) fn users_shell() -> Option<String> {

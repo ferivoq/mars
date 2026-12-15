@@ -246,6 +246,15 @@ field codes, one start per file for `%f`/`%u`; the entry's `Path` wins over `cwd
 A Terminal=true entry runs inside `xdg-terminal-exec -e`, not inside the terminal's own entry Exec:
 ghostty's is `--gtk-single-instance=true`, which hands the command to the running ghostty,
 outside the new scope. The launcher still sends Terminal=true entries as `spawn.cmd {terminal}`.
+Before either, a command for the chosen terminal (spawn/running_terminal.rs) goes to it on the bus
+when its entry is activatable: `ActivateAction new-window-command [--working-directory=DIR, -e,
+argv...]`, the action ghostty's `+new-window` sends (ghostty 1.2+). `ghostty -e` is its own
+process by design (a non-unique GApplication), and the 5 min `quit-after-last-window-closed-delay`
+in Mars's ghostty config, read after the command line, kept each one alive with ~150 MB and a
+512 MB `MemoryMin` scope after its command ended; on the bus the window is one more in the
+running ghostty, about 0.25 s sooner, and the command runs in ghostty's scope like one typed in a
+terminal, so Activity counts it under the terminal. A terminal without the action answers
+`InvalidArgs` (GApplication's "Unknown action"), and that one goes through `xdg-terminal-exec`.
 The environment is `child_env()`'s only. Each answers once the program has been
 exec'd (a missing program is `failed` "NAME: No such file or directory"),
 not when it ends. `mars-app` (mars/bin) asks for the same launch from key bindings and scripts.

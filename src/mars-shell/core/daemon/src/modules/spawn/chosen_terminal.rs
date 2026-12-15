@@ -25,19 +25,22 @@ pub(super) fn with_chosen_terminal(
     request: Request,
     chosen: Option<(String, Option<String>)>,
 ) -> Request {
-    let argv = match &request.program {
-        Program::Terminal { argv, .. } => argv.clone(),
-        _ => return request,
+    let Program::Terminal {
+        folder, command, ..
+    } = request.program
+    else {
+        return request;
     };
     let program = match chosen {
-        Some((id, action)) if argv.len() == 1 => Program::Entry {
+        Some((id, action)) if command.is_empty() && folder.is_none() => Program::Entry {
             id,
             action,
             parameter: None,
             files: Vec::new(),
         },
         chosen => Program::Terminal {
-            argv,
+            folder,
+            command,
             chosen: chosen.map(|(id, _)| id),
         },
     };

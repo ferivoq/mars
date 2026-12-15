@@ -6,6 +6,7 @@ mod launches;
 mod opening;
 mod planning;
 mod request;
+mod running_terminal;
 mod starting;
 
 use std::sync::{Arc, Mutex};

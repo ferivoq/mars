@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::planning::{TERMINAL, TERMINAL_RUNS};
+use super::planning::{TERMINAL, TERMINAL_RUNS, terminal_argv};
 use super::request::{Launch, Program, Request, ScopeFor, Started};
 use crate::mailbox::CmdError;
 use crate::util::app_scope::{self, APP_SLICE, Intent};
@@ -26,9 +26,17 @@ pub(super) fn launches(request: Request, apps: &AppIndex) -> Result<Vec<Launch>,
             };
             (argv, scope, past_shims)
         }
-        Program::Terminal { argv, chosen } => {
-            let scope = terminal_scope(chosen.as_deref(), &argv[0], apps);
-            (argv, Some(scope), false)
+        Program::Terminal {
+            folder,
+            command,
+            chosen,
+        } => {
+            let scope = terminal_scope(chosen.as_deref(), TERMINAL, apps);
+            (
+                terminal_argv(folder.as_deref(), &command),
+                Some(scope),
+                false,
+            )
         }
         Program::Entry {
             id, action, files, ..
