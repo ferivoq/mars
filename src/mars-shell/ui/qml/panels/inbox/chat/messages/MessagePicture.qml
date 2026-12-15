@@ -27,5 +27,6 @@ MediaShot {
     onClicked: chatView.view(message.id)
     onStopAsked: chatView.stopFetch(message)
 
+    MessageLift { message: picture.message; chatView: picture.chatView }
     SecondaryTap { onAsked: (x, y) => picture.chatView.messageMenu.openAt(picture.message, null, picture, x, y, "") }
 }

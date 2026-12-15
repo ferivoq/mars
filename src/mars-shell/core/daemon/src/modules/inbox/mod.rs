@@ -21,6 +21,7 @@ mod mail_acts;
 mod markup;
 mod me;
 mod message_acts;
+mod named_file;
 mod new_replies;
 mod order;
 mod pause_ask;

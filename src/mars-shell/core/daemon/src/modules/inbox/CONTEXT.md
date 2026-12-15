@@ -84,6 +84,11 @@ UI reaches the daemons only through core.
   file is copied from the daemon's cache once both are done, through `.NAME.mars-part` beside it.
   Answers `{path}` ("" when the picker was closed; the download goes on into the cache). The
   name offered is the file's own (`title`), else "Video 2026-11-28 at 14.03.22.mp4".
+- `inbox.named_file {message}` (a message on screen whose file is here) answers `{path}`: the
+  daemon's file under the name Save As would offer, for dragging it out (the daemons name files by
+  message id). It is a hard link in `~/.cache/mars/inbox/named/`, not a symlink: a file manager
+  copies a symlink as one. Only ever offer it as a copy; an edit in place would change the chat's
+  file too. `mars-cleanup` (`inbox-named`) removes old ones.
 - `inbox.cancel_fetch {message}` is CancelMedia: the daemon stops that file's download for
   everyone waiting on it and answers each ask "stopped", which core turns into code
   `canceled`, so the UI says nothing, and a Save As waiting on it ends the same way. An asked

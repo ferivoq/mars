@@ -26,6 +26,11 @@ folder = "mars/link-send"
 max_age_days = 1
 
 [[job]]
+name = "inbox-named"
+folder = "mars/inbox/named"
+max_age_days = 1
+
+[[job]]
 name = "wallpaper-thumbnails"
 folder = "mars/wallpapers/thumbs"
 max_age_days = 7

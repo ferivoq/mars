@@ -53,6 +53,7 @@ InsetCard {
             description: [card.message.doc_line ?? "", card.message.doc_size ? Format.bytes(card.message.doc_size) : ""].filter(part => part !== "").join(" · ")
         }
     }
+    MessageLift { message: card.message; chatView: card.chatView }
     MediaMark {
         id: fetchMark
         readonly property Item lead: card.paged ? page : glyphSlot

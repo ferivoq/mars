@@ -42,6 +42,7 @@ impl Reader {
             "inbox.call_method" => self.call_method(cmd),
             "inbox.search" | "inbox.message_info" | "inbox.starred" | "inbox.chat_info"
             | "inbox.draft" | "inbox.people" => self.read_verb(cmd),
+            "inbox.named_file" => self.named_file(cmd),
             "inbox.place_search" => self.place_search(cmd),
             "inbox.browse" => self.browse(cmd),
             "inbox.show_in_all" => self.show_in_all(cmd),

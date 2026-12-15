@@ -15,6 +15,7 @@ FocusScope {
     property Component appFooter: null
     readonly property string about: inReplies ? "" : chatState.about ?? ""
     readonly property alias drafts: composer.drafts
+    readonly property alias carry: messageCarry
     readonly property alias threadRows: rowsSource
     signal closed()
     signal chatPicked(string service, string chatId)
@@ -378,6 +379,7 @@ FocusScope {
 
     Timer { id: doneFade; interval: Tokens.doneNoteMs; onTriggered: conversation.doneId = "" }
     MessageGlyphs { id: glyphs }
+    MessageCarry { id: messageCarry; chatView: conversation }
     PicturePlace { id: places }
     VoicePlayer { id: voice; chatView: conversation }
     ThreadSeeker { id: seeker; chatView: conversation; thread: threadList; rowsTopic: rowsSource }
@@ -463,7 +465,7 @@ FocusScope {
 
     DropCover {
         anchors.fill: parent
-        live: composer.visible && !viewer.shown && !camera.shown
+        live: composer.visible && !viewer.shown && !camera.shown && messageCarry.liftedFrom !== conversation.place
         shownOnlyUnderDrag: true
         offer: "Drop to attach"
         keys: ["text/uri-list"]

@@ -1825,6 +1825,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "sha1",
  "thiserror",
  "tokio",
  "zbus",

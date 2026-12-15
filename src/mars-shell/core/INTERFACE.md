@@ -3650,6 +3650,7 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   `delete {message, everyone}` (status@broadcast: DeleteStatus), `forward {message, to}`,
   `star {message, starred}`, `pin_message {message, length: day|week|month|""}`, `vote {message,
   options}`, `press {message, row, column}` → `{answer}`, `fetch {message, open, for: copy?}` → `{path}`,
+  `named_file {message}` → `{path}` (a downloaded file under its proper name, to drag out; any core),
   `save_as {message}` → `{path}` ("" closed; picks while it downloads), `cancel_fetch {message}`
   (CancelMedia: that fetch, and a save waiting on it, answer code `canceled`; an asked row has
   `fetching: true` until then),

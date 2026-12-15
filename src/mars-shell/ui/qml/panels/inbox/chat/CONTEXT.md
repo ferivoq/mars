@@ -185,6 +185,10 @@ its failures (the field's placeholder, `ChatView.complain`).
   as many files as a paste does. Dropped on a chat's row it opens that chat and attaches there,
   never sends; held over a row for `dropOpensMs` it opens the chat. `Composer.landing` keeps the
   files until the chat's state is here: before that nobody knows whether it is mail.
+- A downloaded photo, video or document drags out as a copy (`MessageLift` on the bubble,
+  `MessageCarry` in ChatView, `inbox.named_file`); one not downloaded doesn't drag. The drag
+  belongs to ChatView because holding it over another chat's row switches chats, which destroys
+  the bubble it started on while the drag still runs. The chat it came from offers no drop.
 - `clipboard.copy {text}` (Copy, a one-time code, an invite link). Media goes through
   `ChatView.copyMedia`: `fileops.clip` + `Shell.offerFiles(types, path)`, as the explorer's
   Copy does (fetching first with `inbox.fetch {for: "copy"}` when the file isn't here yet).
