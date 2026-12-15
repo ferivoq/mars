@@ -213,6 +213,9 @@ modifiers, added }` that hypr/shortcuts.lua reads with `loadfile(path, "t", {})`
   `configreloaded` (a scale or monitor rule may have changed). The active window is read again
   after its own list of events (focus, fullscreen, title, window open and close, workspace and
   monitor focus).
+- A read with no answer (each query gets 500 ms; Hyprland busy at login, or a slow machine
+  starting every module at once) is read again every second until one answers, so the bar never
+  waits for the next event to show the workspaces.
 
 - `openwindow` and `hyprskeleton>>reserved`, `claimed`, `released` and `cancelled` lines are
   told to the `launch` module as commands, in the order they came, before the queries that follow

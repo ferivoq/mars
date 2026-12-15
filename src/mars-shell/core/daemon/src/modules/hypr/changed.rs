@@ -79,6 +79,14 @@ impl Changed {
         status_changes: 0,
     };
 
+    pub(super) fn reading(layout: bool, active_window: bool) -> Changed {
+        Changed {
+            layout,
+            active_window,
+            ..Changed::default()
+        }
+    }
+
     fn add_event(&mut self, line: &[u8]) {
         let name = line.split(|&b| b == b'>').next().unwrap_or_default();
         let name = str::from_utf8(name).unwrap_or("");

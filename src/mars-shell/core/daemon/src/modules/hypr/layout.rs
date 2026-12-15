@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio::io::BufReader;
@@ -17,10 +18,12 @@ use crate::mailbox::Cmd;
 use crate::module::Ctx;
 use crate::modules::bar::{self, Numbering};
 use crate::modules::input;
+use crate::modules::launch::WindowEvent;
 use crate::modules::windows;
 use crate::util::lines::read_line;
 
 const EVENT_BUFFER_BYTES: usize = 16 * 1024;
+const READ_AGAIN_AFTER: Duration = Duration::from_secs(1);
 
 pub(super) struct Layout {
     workspaces: Value,
@@ -30,6 +33,8 @@ pub(super) struct Layout {
     pinch: Pinch,
     slots: Slots,
     shortcuts: Shortcuts,
+    workspaces_unread: bool,
+    active_unread: bool,
 }
 
 impl Layout {
@@ -42,6 +47,8 @@ impl Layout {
             pinch: Pinch::default(),
             slots: Slots::default(),
             shortcuts,
+            workspaces_unread: false,
+            active_unread: false,
         }
     }
 
@@ -103,6 +110,10 @@ impl Layout {
                     self.refresh(ctx, changed).await;
                 }
                 _ = bar_changes.changed_topics() => self.publish_bars(ctx),
+                () = tokio::time::sleep(READ_AGAIN_AFTER), if self.workspaces_unread || self.active_unread => {
+                    let again = Changed::reading(self.workspaces_unread, self.active_unread);
+                    self.refresh(ctx, again).await;
+                }
                 cmd = ctx.cmd() => self.command(ctx, cmd),
             }
         }
@@ -154,29 +165,45 @@ impl Layout {
         let (swipe_moves, swipe_over_and_after) = swipe::split_at_over(&changed.swipe_events);
         publish_swipes(ctx, swipe_moves);
         if changed.layout {
-            match tokio::join!(query("workspaces"), query("monitors")) {
-                (Ok(workspaces), Ok(monitors)) => {
-                    self.slots.apply(&changed.window_events, &monitors);
-                    let workspaces = self.slots.without_slots(workspaces);
-                    ctx.list("hypr.workspaces", rows::workspaces(&workspaces));
-                    ctx.list("hypr.monitors", rows::monitors(&monitors));
-                    self.workspaces = workspaces;
-                    self.monitors = monitors;
-                    self.publish_bars(ctx);
-                }
-                (Err(error), _) | (_, Err(error)) => log::warn!("Hyprland: {error}"),
-            }
+            self.read_workspaces(ctx, &changed.window_events).await;
         }
         if changed.active_window {
-            match query("activewindow").await {
-                Ok(window) => {
-                    let props = window_props(&window).await;
-                    ctx.state("hypr.active", rows::active(&window, props.as_ref()));
-                }
-                Err(error) => log::warn!("Hyprland: {error}"),
-            }
+            self.read_active_window(ctx).await;
         }
         publish_swipes(ctx, swipe_over_and_after);
+    }
+
+    async fn read_workspaces(&mut self, ctx: &Ctx, window_events: &[WindowEvent]) {
+        match tokio::join!(query("workspaces"), query("monitors")) {
+            (Ok(workspaces), Ok(monitors)) => {
+                self.slots.apply(window_events, &monitors);
+                let workspaces = self.slots.without_slots(workspaces);
+                ctx.list("hypr.workspaces", rows::workspaces(&workspaces));
+                ctx.list("hypr.monitors", rows::monitors(&monitors));
+                self.workspaces = workspaces;
+                self.monitors = monitors;
+                self.publish_bars(ctx);
+                self.workspaces_unread = false;
+            }
+            (Err(error), _) | (_, Err(error)) => {
+                log::warn!("Hyprland: {error}");
+                self.workspaces_unread = true;
+            }
+        }
+    }
+
+    async fn read_active_window(&mut self, ctx: &Ctx) {
+        match query("activewindow").await {
+            Ok(window) => {
+                let props = window_props(&window).await;
+                ctx.state("hypr.active", rows::active(&window, props.as_ref()));
+                self.active_unread = false;
+            }
+            Err(error) => {
+                log::warn!("Hyprland: {error}");
+                self.active_unread = true;
+            }
+        }
     }
 }
 
