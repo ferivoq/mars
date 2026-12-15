@@ -102,6 +102,11 @@ hl.config({
         allow_session_lock_restore = true,
     },
 
+    -- Hyprland's own "updated to VERSION" window: Mars's updates come through the Store
+    ecosystem = {
+        no_update_news = true,
+    },
+
     -- https://wiki.hypr.land/configuring/core/config-options/#cursor
     cursor = {
         hide_on_key_press = true,
