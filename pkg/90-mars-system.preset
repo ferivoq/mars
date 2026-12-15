@@ -18,3 +18,8 @@ enable mars-memory.service
 enable swapfile.swap
 enable systemd-oomd.service
 enable linux-modules-cleanup.service
+# networking: networkd brings up every cable, Wi-Fi card and modem (the .network files the
+# install script puts in /etc), iwd joins Wi-Fi, resolved answers DNS
+enable systemd-networkd.service
+enable systemd-resolved.service
+enable iwd.service

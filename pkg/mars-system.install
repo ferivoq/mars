@@ -74,14 +74,15 @@ _mars_apply() {
   mkdir -p "$_mars_state"
   systemd-sysusers
   systemd-tmpfiles --create /usr/lib/tmpfiles.d/mars-*.conf || true
+  _mars_booted && systemctl daemon-reload
+  # the presets first: _mars_etc places networkd's and resolved's files where they are on
+  _mars_presets
   _mars_etc
   # the boot image and menu read files of this package
   _mars_on_change /etc/mkinitcpio.conf.d/mars.conf mkinitcpio -P || true
   if command -v grub-mkconfig >/dev/null && [ -f /boot/grub/grub.cfg ]; then
     _mars_on_change /etc/default/grub.d/mars.cfg grub-mkconfig -o /boot/grub/grub.cfg || true
   fi
-  _mars_booted && systemctl daemon-reload
-  _mars_presets
   "$_mars_root/wifi-network" apply >/dev/null || true
   "$_mars_root/firewall" apply || true
   "$_mars_root/fingerprint" apply || true
