@@ -147,6 +147,10 @@ AppWindow {
         else if (opens?.message)
             pane.thread.seek(opens.message, chat.ts ?? 0)
     }
+    function attachTo(chat: var, urls: var): void {
+        pick(chat)
+        pane.thread.attachDropped(urls)
+    }
     function startNew(action: string, service: string): void {
         if (action === "new_mail") {
             openNewMail(service, "")

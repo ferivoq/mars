@@ -77,6 +77,7 @@ FocusScope {
             closed()
     }
     function closeReplies(): bool { return replies.close() }
+    function attachDropped(urls: var): void { composer.attachDropped(urls) }
     function openCamera(): void { camera.open() }
     function seek(messageId: string, ts: real): void { seeker.start(messageId, ts) }
     function toggleDetails(): void {
@@ -460,6 +461,17 @@ FocusScope {
         }
     }
 
+    DropCover {
+        anchors.fill: parent
+        live: composer.visible && !viewer.shown && !camera.shown
+        shownOnlyUnderDrag: true
+        offer: "Drop to attach"
+        keys: ["text/uri-list"]
+        onDropped: drop => {
+            drop.accept(Qt.CopyAction)
+            composer.attachDropped(drop.urls)
+        }
+    }
     ThreadDetails {
         id: details
         anchors.right: parent.right

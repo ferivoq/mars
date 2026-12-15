@@ -181,7 +181,10 @@ its failures (the field's placeholder, `ChatView.complain`).
   through `fileops.clipped`, as the explorer's paste does; else a copied picture is saved by
   `Shell.pastedPicture`. A chat takes the first file, mail all of them. Plain-text paths and web
   links stay words. The narrow peek has no paperclip (`attachable`), but a paste and a drop
-  attach there too.
+  attach there too. A drop lands anywhere on the conversation (`DropCover` in ChatView) and takes
+  as many files as a paste does. Dropped on a chat's row it opens that chat and attaches there,
+  never sends; held over a row for `dropOpensMs` it opens the chat. `Composer.landing` keeps the
+  files until the chat's state is here: before that nobody knows whether it is mail.
 - `clipboard.copy {text}` (Copy, a one-time code, an invite link). Media goes through
   `ChatView.copyMedia`: `fileops.clip` + `Shell.offerFiles(types, path)`, as the explorer's
   Copy does (fetching first with `inbox.fetch {for: "copy"}` when the file isn't here yet).

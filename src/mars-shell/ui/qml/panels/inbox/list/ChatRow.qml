@@ -8,8 +8,11 @@ ListRow {
     property string draft: ""
     readonly property bool unread: (chat.unread ?? 0) > 0 || !!chat.dot
     readonly property bool hasDraft: draft.trim() !== ""
+    readonly property bool underDrag: target.containsDrag
     readonly property string threadLine: chat.thread_line ?? ""
+    property bool takesFiles: false
     signal picked()
+    signal filesDropped(var urls)
 
     component RowMark: Glyph {
         anchors.verticalCenter: parent.verticalCenter
@@ -22,6 +25,23 @@ ListRow {
     onClicked: picked()
 
     SecondaryTap { onAsked: (x, y) => chatRow.menuAsked(x, y) }
+
+    DropArea {
+        id: target
+        parent: chatRow
+        anchors.fill: parent
+        enabled: chatRow.takesFiles
+        keys: ["text/uri-list"]
+        onDropped: drop => {
+            drop.accept(Qt.CopyAction)
+            chatRow.filesDropped(drop.urls)
+        }
+    }
+    Timer {
+        interval: Tokens.dropOpensMs
+        running: target.containsDrag && !chatRow.chosen
+        onTriggered: chatRow.picked()
+    }
 
     Item {
         id: face

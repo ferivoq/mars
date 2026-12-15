@@ -8,7 +8,10 @@ Column {
     property var drafts: ({})
     property string topic: ""
     property int current: -1
+    property bool takesFiles: false
+    readonly property var listings: ["mail-draft", "threads", "activity", "scheduled"]
     signal picked(var chat)
+    signal filesDropped(var chat, var urls)
     signal menuAsked(var chat, Item row, real x, real y)
 
     width: parent ? parent.width : implicitWidth
@@ -49,8 +52,10 @@ Column {
                     chat: slot.entry
                     draft: chatRows.drafts[slot.entry.id] ?? (chosen ? "" : slot.entry.draft ?? "")
                     chosen: chatRows.chosenId === slot.entry.id
-                    held: chatRows.current === slot.index
+                    held: chatRows.current === slot.index || underDrag
+                    takesFiles: chatRows.takesFiles && !slot.entry.opens && !chatRows.listings.includes(slot.entry.kind)
                     onPicked: chatRows.picked(slot.entry)
+                    onFilesDropped: urls => chatRows.filesDropped(slot.entry, urls)
                     onMenuAsked: (x, y) => chatRows.menuAsked(slot.entry, line, x, y)
                 }
             }

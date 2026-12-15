@@ -188,7 +188,9 @@ Item {
             topic: side.host.rowsName
             drafts: side.host.drafts
             chosenId: side.host.chosen ? `${side.host.chosen.service}/${side.host.chosen.chat}` : ""
+            takesFiles: true
             onPicked: chat => side.host.pick(chat)
+            onFilesDropped: (chat, urls) => side.host.attachTo(chat, urls)
             onMenuAsked: (chat, row, x, y) => chatMenu.offer(chat, row, x, y)
         }
         Connections {

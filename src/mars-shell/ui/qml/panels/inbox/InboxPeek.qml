@@ -147,7 +147,12 @@ Popover {
                         ChatRows {
                             rows: shownChats.rows
                             drafts: thread.drafts
+                            takesFiles: true
                             onPicked: chat => peek.pick(chat, true)
+                            onFilesDropped: (chat, urls) => {
+                                peek.pick(chat, true)
+                                thread.attachDropped(urls)
+                            }
                             onMenuAsked: (chat, row, x, y) => chatMenu.offer(chat, row, x, y)
                         }
                         Connections {

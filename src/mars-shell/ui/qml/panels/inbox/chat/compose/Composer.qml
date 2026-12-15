@@ -17,6 +17,7 @@ FocusScope {
     property var picked: []
     property bool everyone: false
     property var files: []
+    property var landing: []
     property bool alsoInChat: false
 
     readonly property bool mail: chatView.mail
@@ -67,6 +68,7 @@ FocusScope {
         typing.quietly(() => field.clear())
         attachment = ""
         files = []
+        landing = []
         everyone = false
         alsoInChat = false
         replying = null
@@ -115,6 +117,21 @@ FocusScope {
             attachment = path
         editing = null
         focusField()
+    }
+    function attachDropped(urls: var): void {
+        const paths = Array.from(urls).map(url => Shell.localPath(url)).filter(path => path !== "")
+        if (paths.length === 0)
+            return say("Not attached: only files on this computer can be dropped here")
+        landing = paths
+        landOnceKnown()
+    }
+    function landOnceKnown(): void {
+        if (landing.length === 0 || chatView.chat.id !== chatView.chatId)
+            return
+        const paths = landing
+        landing = []
+        for (const path of mail ? paths : paths.slice(0, 1))
+            attach(path)
     }
     function pasteHeld(): bool {
         return pasted.take(mail)
@@ -216,6 +233,10 @@ FocusScope {
     }
 
     onTypedChanged: if (typed !== "") said = ""
+    Connections {
+        target: composing.chatView
+        function onChatChanged(): void { composing.landOnceKnown() }
+    }
 
     Timer {
         interval: Tokens.clockTickMs
@@ -249,14 +270,6 @@ FocusScope {
         chatView: composing.chatView
         typed: composing.typed
         wanted: composing.editing === null && composing.attachment === "" && !composing.mail
-    }
-
-    DropArea {
-        anchors.fill: parent
-        onDropped: drop => {
-            if (drop.hasUrls)
-                composing.attach(decodeURIComponent(drop.urls[0].toString().replace(/^file:\/{2}/, "")))
-        }
     }
 
     Column {

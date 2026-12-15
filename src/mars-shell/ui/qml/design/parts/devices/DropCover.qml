@@ -5,13 +5,18 @@ Item {
     id: cover
 
     property bool live: false
+    property bool shownOnlyUnderDrag: false
     property string name
+    property string offer: `Drop to send to ${name}`
+    property alias keys: target.keys
     readonly property bool hot: target.containsDrag
+    readonly property bool drawn: hot || !shownOnlyUnderDrag
     signal dropped(DragEvent drop)
 
     visible: live
 
     RoundedBox {
+        visible: cover.drawn
         anchors.fill: parent
         Concentric.minimum: Tokens.control
         color: Theme.alpha(Theme.accent, cover.hot ? Tokens.dropTintHot : Tokens.dropTint)
@@ -20,6 +25,7 @@ Item {
         Behavior on color { ColorAnimation { duration: Tokens.stateMs } }
     }
     RoundedBox {
+        visible: cover.drawn
         anchors.centerIn: parent
         width: Math.min(cover.width, words.implicitWidth + 2 * Tokens.dropPillPadX)
         height: words.implicitHeight + 2 * Tokens.dropPillPadY
@@ -32,7 +38,7 @@ Item {
             elide: Text.ElideRight
             role: "strong"
             color: cover.hot ? Theme.bg : Theme.fg
-            text: cover.hot ? `Drop to send to ${cover.name}` : cover.name
+            text: cover.hot ? cover.offer : cover.name
         }
     }
     DropArea {

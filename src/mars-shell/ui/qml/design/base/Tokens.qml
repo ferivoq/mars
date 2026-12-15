@@ -1017,6 +1017,7 @@ QtObject {
     readonly property real lookRingStillAlpha: 0.4
     readonly property int lookBadgeOut: 5
     readonly property int warmGap: 3
+    readonly property int dropOpensMs: 600
     readonly property real dropTint: 0.10
     readonly property real dropTintHot: 0.20
     readonly property real dropEdgeAlpha: 0.55
