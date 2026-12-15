@@ -19,7 +19,9 @@ Facts the code can't show:
   theme being tried keeps its page (and the Save bar) while another section shows.
 - The window opens on the page named by the `settings.page` topic (`{page, opens}`, set by every
   `settings.open`) and follows it while open, so "open on Activity" works for a window that
-  doesn't exist yet and for one that does. An unknown key is ignored. A topic, not an event: the
+  doesn't exist yet and for one that does. Core empties it when the window ends, so a window
+  started later without a page (a toggle, the app's own entry) opens on Theme. An unknown key
+  is ignored. A topic, not an event: the
   window isn't subscribed yet when core starts it, and events are not replayed. Only an `opens`
   unlike the last one seen moves the window: the topic also changes when core restarts (stale,
   then a fresh core's empty snapshot), and that must not take the user back to an old page. Core

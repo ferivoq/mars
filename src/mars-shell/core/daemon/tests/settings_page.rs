@@ -92,6 +92,18 @@ fn a_toggle_forgets_the_row_so_no_later_window_reveals_it() {
 }
 
 #[test]
+fn a_window_that_ends_takes_its_page_with_it() {
+    let (core, bin) = core_with_a_stand_in_window("ends", CLOSES_SOON);
+    let mut client = core.client(Role::Ctl);
+    client
+        .call("settings.open", json!({"page": "windows"}))
+        .unwrap()
+        .unwrap();
+    eventually(LONG_WAIT, || snap(&core.socket(), "settings.page") == json!({}));
+    common::remove_dir_if_present(&bin);
+}
+
+#[test]
 fn search_finds_a_row_by_the_words_people_type() {
     let prefix =
         std::env::temp_dir().join(format!("mars-core-settings-{}-prefix", std::process::id()));

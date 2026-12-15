@@ -92,6 +92,7 @@ impl Window {
     fn gone(&mut self, ctx: &Ctx, ended: &str) {
         log::info!("settings ended: {ended}");
         self.watched = None;
+        ctx.hub.set_state(PAGE, json!({}));
         self.publish(ctx);
     }
 
