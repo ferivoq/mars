@@ -19,7 +19,9 @@ later (`--rootdir` with `--subvol`), squashfs-tools, minisign, pacman's `repo-ad
 ## The root is Mars's packages
 
 The build root is an installed Mars, made of packages: build-root pacstraps `base`, the kernel and its headers (DKMS builds the camera's modules),
-firmware and microcode, the `mars` meta package, `zen-browser-bin` and `image-packages` into it.
+firmware and microcode, the `mars` meta package, every `optional:` package of `packages.txt`
+(`root/packages store`: the browser, mpv, micro and the rest, which the Store may remove later;
+pacstrap never installs optdepends) and `image-packages` into it.
 No checkout, no setup.sh: every machine installs from this ISO, and updates through pacman.
 
 - Trust comes from the builder: mars-keyring puts Mars's keys in its pacman keyring with their

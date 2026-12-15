@@ -72,8 +72,16 @@ install -d -m 0700 "$root/var/lib/mars-boot"
 # here: the ISO takes them from the builder and the live layer (build-iso), so no install gets
 # them. -M: the root's mirrorlist is its package's, not the builder's
 mapfile -t image_packages < <(grep -v '^#' "$src/src/mars-iso/image-packages" | tr ' ' '\n' | grep .)
+# packages.txt's "optional:" packages: part of a new install, which the Store may remove later
+# (pacstrap never installs mars's optdepends). Read on a sysfs with no graphics chip, so no
+# "gpu-MAKER:" line counts
+install -d "$work/no-gpu/sys/bus/pci/devices"
+optional=$(MARS_SYSROOT=$work/no-gpu unprivileged "$src/root/packages" store) || die "root/packages failed"
+rm -rf "$work/no-gpu"
+mapfile -t optional_packages < <(awk '$2 == "optional" { print $1 }' <<<"$optional")
+[ ${#optional_packages[@]} -gt 0 ] || die "packages.txt names no optional package"
 pacstrap -C "$conf" -c -K -M "$root" base linux-zen linux-zen-headers linux-firmware amd-ucode intel-ucode mars \
-  "${image_packages[@]}"
+  "${optional_packages[@]}" "${image_packages[@]}"
 
 # What the packages' install scripts do, checked here, where a miss would otherwise show only on
 # an installed machine: mars-system's repos step gives the root [mars] and the snapshot (the day
