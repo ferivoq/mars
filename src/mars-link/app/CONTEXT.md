@@ -267,9 +267,13 @@ its `mars.capabilities` answer lists `mars.notification` (`LaptopNotifications.l
   - Sending with `MODE_BACKGROUND_ACTIVITY_START_ALLOWED` opens nothing either while this app is
     in the background (`BAL_BLOCK`): a listener has no leave to open screens. So a screen inside
     an app can't be opened from the laptop, and the laptop says to continue on the device.
+  - A click on the note itself is the action `tap`: the notification's `contentIntent`, read the
+    same way. It is offered (`opens`) only from Android 14 and only when that opens an activity:
+    one that runs the app's own code would run it. Never for a secret notification.
   - An app built for Android 13 or older that is on screen itself still opens the link on the
     device as well: its own leave counts whatever the sender asks.
-  - A `FLAG_ONE_SHOT` PendingIntent is spent by the read; that button is dead on the device after.
+  - A `FLAG_ONE_SHOT` PendingIntent is spent by the read; that button, or
+    a tap on that notification, is dead on the device after.
 - `silent`: importance LOW, an update with `FLAG_ONLY_ALERT_ONCE`, or the batch a link opens
   with (also sent again when the laptop asks with `.resend`, after its notification server
   restarted). Each key's last content is remembered, so an unchanged repost sends nothing.
