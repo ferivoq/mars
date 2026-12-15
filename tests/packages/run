@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Mars installed from its packages on a fresh Arch, the way the installer will:
-#   tests/packages/run PVE_HOST:VMID REPO_DIR
+#   tests/packages/run PVE_HOST:VMID REPO_DIR     in a VM of a Proxmox host
+#   tests/packages/run local:IMAGE REPO_DIR       in a QEMU VM here, from Arch's cloud image
+#   ... --update                                  from the published packages to REPO_DIR's
 # REPO_DIR is a pacman repository of built Mars packages (NAME.db and the packages, from
 # repo-add). The VM is rolled back to snapshot $SNAPSHOT (default "pkgs": a plain Arch with
 # the package cache filled, an admin account $ADMIN, default mars, with key login and
@@ -13,12 +15,30 @@
 # the session up at the lock screen, the preset's units active, nothing failed, plugins
 # from /usr, the password unlocks it, Settings opens, pacman -Qkk clean, and nothing of
 # Mars's in the account's home but first login's stubs and state.
+# With --update the VM first gets what machines run today, Mars from the published [mars]
+# (MARS_KEYRING names the folder with mars.gpg and mars-trusted), then REPO_DIR through the
+# Store's own update (store-helper update), as an existing machine would; REPO_DIR is then a
+# signed repository named mars, with REPO_KEY. The same checks follow.
+# A local VM is 4 cores, 4 GB, UEFI, its disk a throwaway overlay on IMAGE (needs /dev/kvm,
+# qemu-system-x86, edk2-ovmf and libisoburn).
 # Prints PASS/FAIL lines; everything lands in ~/.cache/mars/packages/<time>/. Exit 1 on any FAIL.
 set -uo pipefail
-target=${1:?usage: run PVE_HOST:VMID REPO_DIR}
-repo_dir=$(readlink -f "${2:?usage: run PVE_HOST:VMID REPO_DIR}")
+usage='usage: run PVE_HOST:VMID|local:IMAGE REPO_DIR [--update]'
+target=${1:?$usage}
+repo_dir=$(readlink -f "${2:?$usage}")
+update=
+case ${3:-} in
+  '') ;;
+  --update) update=1 ;;
+  *) echo "$usage" >&2; exit 2 ;;
+esac
 host=${target%:*} vmid=${target##*:}
-[ "$host" != "$target" ] || { echo "run: give PVE_HOST:VMID" >&2; exit 2; }
+[ "$host" != "$target" ] || { echo "run: give PVE_HOST:VMID or local:IMAGE" >&2; exit 2; }
+image=
+if [ "$host" = local ]; then
+  image=$(readlink -f "$vmid")
+  [ -f "$image" ] || { echo "run: no image $vmid" >&2; exit 2; }
+fi
 snapshot=${SNAPSHOT:-pkgs}
 admin=${ADMIN:-mars}
 new_user=${NEW_USER:-alice}
@@ -37,6 +57,12 @@ key_fpr=
 if [ -n "${REPO_KEY:-}" ]; then
   key_fpr=$(gpg --with-colons --show-keys "$REPO_KEY" 2>/dev/null | awk -F: '/^fpr/ {print $10; exit}')
   [ -n "$key_fpr" ] || { echo "run: no key in $REPO_KEY" >&2; exit 2; }
+fi
+if [ -n "$update" ]; then
+  [ "$repo_name" = mars ] && [ -n "$key_fpr" ] ||
+    { echo "run: --update needs a repository named mars, signed with REPO_KEY" >&2; exit 2; }
+  [ -f "${MARS_KEYRING:-}/mars.gpg" ] && [ -f "$MARS_KEYRING/mars-trusted" ] ||
+    { echo "run: --update needs MARS_KEYRING, the folder with mars.gpg and mars-trusted" >&2; exit 2; }
 fi
 
 out=${XDG_CACHE_HOME:-$HOME/.cache}/mars/packages/$(date +%m%d-%H%M)
@@ -58,6 +84,7 @@ retry_ssh() {
 }
 pve() { retry_ssh ssh -n -o BatchMode=yes -o ConnectTimeout=10 "root@$host" "$@"; }
 address() {
+  if [ -n "$image" ]; then echo 127.0.0.1; return; fi
   pve "qm guest cmd $vmid network-get-interfaces" 2>/dev/null | python3 -I -c '
 import json, sys
 print([a["ip-address"] for i in json.load(sys.stdin) if i["name"] != "lo"
@@ -65,6 +92,31 @@ print([a["ip-address"] for i in json.load(sys.stdin) if i["name"] != "lo"
 }
 ssh_opts=(-o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=4
   -o UserKnownHostsFile="$known" -o StrictHostKeyChecking=accept-new)
+# A VM here: an overlay on the image, reached over a forwarded port, with a key of its own
+scratch= qemu=
+start_local() {
+  local port firmware=/usr/share/edk2/x64
+  scratch=$(mktemp -d "${TMPDIR:-/var/tmp}/mars-packages-vm.XXXXXX") || return 1
+  ssh-keygen -q -t ed25519 -N '' -f "$scratch/key" || return 1
+  port=$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+  ssh_opts+=(-o IdentityFile="$scratch/key" -o IdentitiesOnly=yes -o Port="$port")
+  mkdir "$scratch/seed"
+  printf 'instance-id: mars-test\nlocal-hostname: mars-test\n' >"$scratch/seed/meta-data"
+  printf '#cloud-config\nusers:\n  - name: %s\n    sudo: "ALL=(ALL) NOPASSWD:ALL"\n    shell: /bin/bash\n    ssh_authorized_keys: ["%s"]\n' \
+    "$admin" "$(cat "$scratch/key.pub")" >"$scratch/seed/user-data"
+  xorriso -as mkisofs -quiet -V CIDATA -J -r -o "$scratch/seed.iso" "$scratch/seed" 2>/dev/null || return 1
+  qemu-img create -q -f qcow2 -F qcow2 -b "$image" "$scratch/disk.qcow2" 32G || return 1
+  cp "$firmware/OVMF_VARS.4m.fd" "$scratch/vars.fd" || return 1
+  qemu-system-x86_64 -nodefaults -no-user-config -machine q35,accel=kvm -cpu host -smp 4 -m 4096 \
+    -drive if=pflash,format=raw,unit=0,readonly=on,file="$firmware/OVMF_CODE.4m.fd" \
+    -drive if=pflash,format=raw,unit=1,file="$scratch/vars.fd" \
+    -drive if=virtio,file="$scratch/disk.qcow2",format=qcow2,discard=unmap,cache=unsafe \
+    -drive if=virtio,file="$scratch/seed.iso",format=raw,readonly=on \
+    -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:"$port"-:22 \
+    -device virtio-vga -display none -device virtio-rng-pci -device qemu-xhci -device usb-kbd \
+    -serial file:"$out/serial.log" </dev/null >"$out/qemu.log" 2>&1 &
+  qemu=$!
+}
 ip=
 on() { retry_ssh ssh -n "${ssh_opts[@]}" "$admin@$ip" "$@"; }
 result() { # NAME COMMAND...: PASS/FAIL by its exit status
@@ -116,6 +168,8 @@ finish() {
     on "sudo -n cat /usr/local/lib/mars-test/home.after" >"$out/home-files.txt" 2>/dev/null
     scp -q "${ssh_opts[@]}" "$admin@$ip:/tmp/mars-test-settings.png" "$out/" 2>/dev/null
   fi
+  [ -z "$qemu" ] || { kill "$qemu"; wait "$qemu"; } 2>/dev/null
+  [ -z "$scratch" ] || rm -rf "$scratch"
   say "$([ $verdict = 0 ] && echo PASSED || echo FAILED): $out"
   exec >&- 2>&-
   wait $log
@@ -123,12 +177,18 @@ finish() {
 trap finish EXIT
 
 say "repository [$repo_name] from $repo_dir: $(find "$repo_dir" -maxdepth 1 -name '*.pkg.tar.*' ! -name '*.sig' | wc -l) packages"
-say "rolling $vmid on $host back to $snapshot"
-pve "qm listsnapshot $vmid | grep -q ' $snapshot ' && qm rollback $vmid $snapshot && { qm status $vmid | grep -q running || qm start $vmid; }" ||
-  { echo "FAIL  rollback to $snapshot"; verdict=1; exit 1; }
+if [ -n "$image" ]; then
+  say "starting a VM here from $image"
+  start_local || { echo "FAIL  the VM started"; verdict=1; exit 1; }
+else
+  say "rolling $vmid on $host back to $snapshot"
+  pve "qm listsnapshot $vmid | grep -q ' $snapshot ' && qm rollback $vmid $snapshot && { qm status $vmid | grep -q running || qm start $vmid; }" ||
+    { echo "FAIL  rollback to $snapshot"; verdict=1; exit 1; }
+fi
 wait_vm
 reached=1
 say "VM at $ip"
+[ -z "$image" ] || on "sudo -n cloud-init status --wait >/dev/null; sudo -n pacman-key --list-keys >/dev/null 2>&1 || sudo -n sh -c 'pacman-key --init && pacman-key --populate' >/dev/null 2>&1"
 
 say "serving the repository from /srv/mars-test-repo"
 on "sudo -n rm -rf /srv/mars-test-repo && sudo -n install -d /srv/mars-test-repo /usr/local/lib/mars-test"
@@ -136,6 +196,13 @@ tar -C "$repo_dir" -chf - . | retry_ssh ssh "${ssh_opts[@]}" "$admin@$ip" "sudo 
   { echo "FAIL  repository copied"; verdict=1; exit 1; }
 scp -q "${ssh_opts[@]}" "$here/check" "$admin@$ip:/tmp/mars-test-check"
 on "sudo -n install -m 0755 /tmp/mars-test-check /usr/local/lib/mars-test/check"
+day_of() { # VERSION of mars-snapshot: YYYYMMDD-REL as YYYY/MM/DD
+  sed -n 's/^\([0-9]\{4\}\)\([0-9]\{2\}\)\([0-9]\{2\}\)-.*/\1\/\2\/\3/p' <<<"$1"
+}
+list_repo() { # NAME SIGLEVEL SERVER: the repository above [core]
+  on "sudo -n sed -i '/^\[$1\]/,/^\$/d' /etc/pacman.conf &&
+    sudo -n sed -i '0,/^\[core\]/s||[$1]\nSigLevel = $2\nServer = $3\n\n[core]|' /etc/pacman.conf"
+}
 siglevel='Optional TrustAll'
 if [ -n "$key_fpr" ]; then
   scp -q "${ssh_opts[@]}" "$REPO_KEY" "$admin@$ip:/tmp/mars-test-key.asc"
@@ -143,17 +210,29 @@ if [ -n "$key_fpr" ]; then
     sudo -n pacman-key --lsign-key $key_fpr >/dev/null 2>&1"
   siglevel=Required
 fi
-on "sudo -n sed -i '/^\[$repo_name\]/,/^\$/d' /etc/pacman.conf &&
-  sudo -n sed -i '0,/^\[core\]/s//[$repo_name]\nSigLevel = $siglevel\nServer = file:\/\/\/srv\/mars-test-repo\n\n[core]/' /etc/pacman.conf"
+if [ -n "$update" ]; then
+  published_fpr=$(cut -d: -f1 "$MARS_KEYRING/mars-trusted" | head -1)
+  scp -q "${ssh_opts[@]}" "$MARS_KEYRING/mars.gpg" "$admin@$ip:/tmp/mars-published.gpg"
+  result "the published key trusted ($published_fpr)" on "sudo -n pacman-key --add /tmp/mars-published.gpg >/dev/null 2>&1 &&
+    sudo -n pacman-key --lsign-key $published_fpr >/dev/null 2>&1"
+  list_repo mars Required "${MARS_PUBLISHED:-https://github.com/marsian83/mars-packages/releases/download/mars}"
+else
+  list_repo "$repo_name" "$siglevel" file:///srv/mars-test-repo
+fi
 on "grep -A3 '^\[$repo_name\]' /etc/pacman.conf"
 
-say "installing mars"
+say "installing mars$([ -z "$update" ] || echo ' as published today')"
 # Arch as it was on the day mars-snapshot names, the day Mars's packages pin their Arch versions
 # to: the installer reads Arch from that day too. The keyring first (an older snapshot's may not
 # know that day's packagers), then Arch (-uu: the VM's own day may be later), then Mars.
-day=$(find "$repo_dir" -maxdepth 1 -name 'mars-snapshot-*.pkg.tar.zst' -printf '%f\n' |
-  sed -n 's/^mars-snapshot-\([0-9]\{4\}\)\([0-9]\{2\}\)\([0-9]\{2\}\)-.*/\1\/\2\/\3/p' | sort | tail -1)
-[ -n "$day" ] || { echo "FAIL  a mars-snapshot package in $repo_dir"; verdict=1; exit 1; }
+if [ -n "$update" ]; then
+  on "sudo -n pacman -Syy >/dev/null"
+  day=$(day_of "$(on "pacman -Sp --print-format '%v' mars/mars-snapshot" | tail -1)")
+else
+  day=$(day_of "$(find "$repo_dir" -maxdepth 1 -name 'mars-snapshot-*.pkg.tar.zst' -printf '%f\n' |
+    sed 's/^mars-snapshot-//' | sort | tail -1)")
+fi
+[ -n "$day" ] || { echo "FAIL  the day mars-snapshot names"; verdict=1; exit 1; }
 on "echo 'Server = https://archive.archlinux.org/repos/$day/\$repo/os/\$arch' | sudo -n tee /etc/pacman.d/mirrorlist >/dev/null"
 logged "$out/pacman-syu.log" "pacman -Syu (Arch of $day)" on "sudo -n pacman -Syy --needed --noconfirm archlinux-keyring >/dev/null &&
   sudo -n pacman -Suu --noconfirm"
@@ -174,19 +253,36 @@ on "sudo -n sh -c 'cd /home/$new_user && find . -mindepth 1 \( -type f -o -type 
 result "mars-session@.service installed" on "systemctl cat mars-session@.service >/dev/null 2>&1"
 result "mars-session@$new_user enabled (the session at boot)" on "sudo -n systemctl enable -q mars-session@$new_user.service"
 
-say "rebooting"
-before=$(on 'cat /proc/sys/kernel/random/boot_id')
-on "sudo -n systemctl reboot" 2>/dev/null || true
-wait_vm "$before"
-# nobody at the VM: no idle sleep while the test runs
-on "sudo -n setsid -f systemd-inhibit --what=idle:sleep --who=packages-test --why='the test is running' sleep 4h >/dev/null 2>&1"
-up=
-for _ in $(seq 60); do
-  on "uid=\$(id -u $new_user); sudo -n -u $new_user env XDG_RUNTIME_DIR=/run/user/\$uid \
-    DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/\$uid/bus systemctl --user is-active -q mars-ui.service" 2>/dev/null && { up=1; break; }
-  sleep 5
-done
-[ -n "$up" ] || say "mars-ui still not running 5 min after the boot"
+reboot_vm() {
+  local before up=
+  say "rebooting"
+  before=$(on 'cat /proc/sys/kernel/random/boot_id')
+  on "sudo -n systemctl reboot" 2>/dev/null || true
+  wait_vm "$before"
+  # nobody at the VM: no idle sleep while the test runs
+  on "sudo -n setsid -f systemd-inhibit --what=idle:sleep --who=packages-test --why='the test is running' sleep 4h >/dev/null 2>&1"
+  for _ in $(seq 60); do
+    on "uid=\$(id -u $new_user); sudo -n -u $new_user env XDG_RUNTIME_DIR=/run/user/\$uid \
+      DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/\$uid/bus systemctl --user is-active -q mars-ui.service" 2>/dev/null && { up=1; break; }
+    sleep 5
+  done
+  [ -n "$up" ] || say "mars-ui still not running 5 min after the boot"
+}
+reboot_vm
+if [ -n "$update" ]; then
+  say "updating to $repo_dir as the Store does"
+  on "sudo -n cp -p /etc/pacman.d/mars-mirrorlist /usr/local/lib/mars-test/mirrorlist &&
+    echo 'Server = file:///srv/mars-test-repo' | sudo -n tee /etc/pacman.d/mars-mirrorlist >/dev/null"
+  logged "$out/update.log" "the Store's update" on "sudo -n /usr/lib/mars/root/store-helper update"
+  on "sudo -n cp -p /usr/local/lib/mars-test/mirrorlist /etc/pacman.d/mars-mirrorlist"
+  wanted=$(find "$repo_dir" -maxdepth 1 -name 'mars-[0-9]*.pkg.tar.zst' -printf '%f\n' |
+    sed -E 's/^mars-(.*)-[^-]+\.pkg\.tar\.zst$/\1/' | sort -V | tail -1)
+  found=$(on "pacman -Q mars" | cut -d' ' -f2)
+  if [ "$found" = "$wanted" ]; then echo "PASS  updated to mars $found"
+  else echo "FAIL  updated to mars $wanted: it has $found"; verdict=1; fi
+  on "pacman -Q | grep -E '^mars(-| )'" >"$out/updated.txt"
+  reboot_vm
+fi
 say "at the lock screen"
 check boot </dev/null
 say "unlocking, Settings"
