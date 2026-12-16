@@ -1,4 +1,4 @@
-# From ~/stow/root (root/apply.sh installs it where networkd runs and /etc/systemd/network
+# Part of Mars (root/apply.sh installs it where networkd runs and /etc/systemd/network
 # holds no other .network file, so a machine set up another way keeps its own).
 [Match]
 Name=ww*
