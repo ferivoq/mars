@@ -57,7 +57,7 @@ function links() {
 			`[The film](${at(film.mp4)}): 1 min 46 s, music only. ${film.description}`,
 			...(iso
 				? [
-						`[Download ISO](${iso.url}): ${site.name} ${release.version}, ${iso.size} ([SHA-256](${iso.sha256Url}))`,
+						`[Download ISO](${at(iso.url)}): ${site.name} ${release.version}, ${iso.size} ([SHA-256](${at(iso.sha256Url)}))`,
 					]
 				: []),
 			`[Source](${release.repoUrl}): all of it, ${release.licence}`,

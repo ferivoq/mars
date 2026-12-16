@@ -49,7 +49,7 @@ export function structuredData() {
 				isAccessibleForFree: true,
 				offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
 				url: at("/"),
-				...(iso ? { downloadUrl: iso.url, fileSize: iso.size } : {}),
+				...(iso ? { downloadUrl: at(iso.url), fileSize: iso.size } : {}),
 				image: at("/og.png"),
 				screenshot: [
 					desktopUrl,

@@ -11,7 +11,9 @@ aren't yours.
   Pages are in `src/pages` (`landing/` is the home page, `mockups/` holds hero trials), shared
   pieces in `src/ui` and `src/components`, and the planet mark in `src/brand`.
 - `packages/web/wrangler.jsonc`: served as static assets from Cloudflare Workers on
-  `getmars.dev` and `www.getmars.dev`.
+  `getmars.dev` and `www.getmars.dev`. `packages/web/worker` answers what isn't a file:
+  `/download` and `/download.sha256` redirect to the newest ISO, which `latest.json` in the ISO
+  bucket names (mars-packages' `tools/publish-iso` writes it), so a release changes nothing here.
 - `tools/web-mars`: the "try it" demo. It compiles the real shell UI (`src/mars-shell/ui`) to
   WebAssembly, so it changes whenever the shell does:
   - `build.sh` configures `src/mars-shell/ui` itself (an `if(EMSCRIPTEN)` target, see

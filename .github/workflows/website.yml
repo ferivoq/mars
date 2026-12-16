@@ -37,7 +37,7 @@ jobs:
       - run: bun install --frozen-lockfile
 
       - name: Lint
-        run: bunx biome ci web/src web/index.html
+        run: bunx biome ci web/src web/worker web/index.html
 
       - name: Typecheck
         run: bun run typecheck
