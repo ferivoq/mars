@@ -191,7 +191,8 @@ fn choice(theme: &str, picks: &[(&str, &str)]) -> Choice {
 #[test]
 fn each_event_follows_its_pick_then_the_theme_then_freedesktop() {
     let (dir, catalog) = fixture_catalog("effective");
-    let effective = choice("ocean", &[("bell", "none"), ("complete", "blue")]).effective(&catalog);
+    let effective = choice("ocean", &[("bell", "none"), ("complete", "blue")])
+        .effective(&catalog, &Placement::default());
     assert_eq!(
         chosen_theme(&effective, "message").as_deref(),
         Some("ocean")
@@ -216,7 +217,7 @@ fn each_event_follows_its_pick_then_the_theme_then_freedesktop() {
         }),
         "a theme without battery-low warns with its dialog-warning"
     );
-    let plain = Choice::default().effective(&catalog);
+    let plain = Choice::default().effective(&catalog, &Placement::default());
     assert_eq!(
         plain
             .0
@@ -226,7 +227,7 @@ fn each_event_follows_its_pick_then_the_theme_then_freedesktop() {
             "/usr/share/sounds/freedesktop/stereo/dialog-warning.oga"
         )))
     );
-    let missing = choice("gone", &[]).effective(&catalog);
+    let missing = choice("gone", &[]).effective(&catalog, &Placement::default());
     assert_eq!(
         chosen_theme(&missing, "message").as_deref(),
         Some("freedesktop")
@@ -238,15 +239,18 @@ fn each_event_follows_its_pick_then_the_theme_then_freedesktop() {
 fn login_keys_and_clicks_stay_silent_until_picked() {
     let (dir, catalog) = fixture_catalog("silent");
     let ocean = choice("ocean", &[]);
-    let effective = ocean.effective(&catalog);
+    let effective = ocean.effective(&catalog, &Placement::default());
     for silent in ["desktop-login", "x-mars-key", "x-mars-click"] {
         assert_eq!(chosen_theme(&effective, silent), None, "{silent}");
     }
-    assert_eq!(ocean.defaults(&catalog).as_json()["x-mars-click"], "none");
+    assert_eq!(
+        ocean.defaults(&catalog, &Placement::default()).as_json()["x-mars-click"],
+        "none"
+    );
     let picked = ocean
         .with_pick(event("x-mars-key"), Some(Pick::Theme("blue".into())))
         .with_pick(event("desktop-login"), Some(Pick::Theme("ocean".into())));
-    let effective = picked.effective(&catalog);
+    let effective = picked.effective(&catalog, &Placement::default());
     assert_eq!(
         chosen_theme(&effective, "x-mars-key").as_deref(),
         Some("blue")
@@ -395,6 +399,43 @@ async fn only_the_sounds_in_use_stay_on_disk() {
         u64::try_from(KEPT_SOUND.len()).unwrap(),
         "the link isn't counted"
     );
+    fs::remove_dir_all(folder).unwrap();
+}
+
+#[tokio::test]
+async fn a_theme_gone_from_the_catalog_keeps_only_the_sounds_it_gave() {
+    let folder = scratch("kept");
+    let kept = remote("message.oga");
+    fs::create_dir_all(folder.join("stereo")).unwrap();
+    fs::write(folder.join("stereo/message.oga"), KEPT_SOUND).unwrap();
+    let listed = json!({"message": {"key": kept.key(), "file": "message.oga"}});
+    fs::write(folder.join("sources.json"), listed.to_string()).unwrap();
+    let gone = choice("gone", &[]);
+    let none = Catalog::default();
+    let effective = Effective(BTreeMap::from([(
+        event("message"),
+        chosen("gone", Source::Remote(kept)),
+    )]));
+    let before = Placement::read(&folder);
+    assert_eq!(
+        gone.effective(&none, &before),
+        Effective::default(),
+        "a list written before themes were in it doesn't say whose sound it is"
+    );
+    let job = Job {
+        folder: folder.clone(),
+        before,
+        effective: effective.clone(),
+    };
+    folder::applied(job, async { Ok(()) }).await.unwrap();
+    let placed = Placement::read(&folder);
+    assert_eq!(gone.effective(&none, &placed), effective);
+    assert_eq!(
+        choice("another", &[]).effective(&none, &placed),
+        Effective::default()
+    );
+    let silenced = choice("gone", &[("message", "none")]);
+    assert_eq!(silenced.effective(&none, &placed), Effective::default());
     fs::remove_dir_all(folder).unwrap();
 }
 

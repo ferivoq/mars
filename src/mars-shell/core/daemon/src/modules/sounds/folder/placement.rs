@@ -1,20 +1,29 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 
-use super::super::catalog::{CONVERTED_EXTENSION, FREEDESKTOP, Remote, Source};
-use super::super::choice::Effective;
+use super::super::catalog::{CONVERTED_EXTENSION, Cut, FREEDESKTOP, Remote, Source};
+use super::super::choice::{Chosen, Effective};
 use super::super::events::EventId;
 use super::super::fetching;
 use super::slot::Slot;
 use super::{PLACEMENT_FILE, VARIANTS};
+use crate::modules::clicks::Cuts;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Download {
+    pub theme: String,
+    pub remote: Remote,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Placed {
     pub key: String,
     pub file: String,
+    pub download: Option<Download>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -67,19 +76,53 @@ fn placed_for(wanted: &Wanted<'_>) -> Option<Placed> {
         (Slot::Main(_), Source::Installed(path)) => Some(Placed {
             key: path.display().to_string(),
             file: format!("{stem}.{}", installed_extension(path)),
+            download: None,
         }),
         (_, Source::Remote(remote)) => Some(Placed {
             key: remote.key(),
             file: format!("{stem}.{}", remote.extension()),
+            download: Some(Download {
+                theme: wanted.theme.to_string(),
+                remote: remote.clone(),
+            }),
         }),
     }
 }
 
-fn placed_from(listed: &Value) -> Option<Placed> {
-    Some(Placed {
-        key: listed.get("key")?.as_str()?.to_string(),
-        file: listed.get("file")?.as_str()?.to_string(),
+fn download_from(listed: &Value) -> Option<Download> {
+    let millis = |key: &str| listed.get(key)?.as_u64().map(Duration::from_millis);
+    let cut = millis("start_ms")
+        .zip(millis("length_ms"))
+        .map(|(start, length)| Cut { start, length });
+    Some(Download {
+        theme: listed.get("theme")?.as_str()?.to_string(),
+        remote: Remote {
+            url: listed.get("url")?.as_str()?.to_string(),
+            cut,
+        },
     })
+}
+
+fn placed_from(listed: &Value) -> Option<Placed> {
+    let key = listed.get("key")?.as_str()?.to_string();
+    Some(Placed {
+        file: listed.get("file")?.as_str()?.to_string(),
+        download: download_from(listed).filter(|download| download.remote.key() == key),
+        key,
+    })
+}
+
+fn described(placed: &Placed) -> Value {
+    let mut described = json!({"key": placed.key, "file": placed.file});
+    if let Some(Download { theme, remote }) = &placed.download {
+        described["theme"] = json!(theme);
+        described["url"] = json!(remote.url);
+        if let Some(cut) = remote.cut {
+            described["start_ms"] = json!(cut.start.as_millis());
+            described["length_ms"] = json!(cut.length.as_millis());
+        }
+    }
+    described
 }
 
 fn variants_listed(listed: &Map<String, Value>) -> Vec<(Slot, Placed)> {
@@ -125,7 +168,7 @@ impl Placement {
         let mut listed = Map::new();
         let mut variants: Map<String, Value> = Map::new();
         for (slot, placed) in &self.0 {
-            let described = json!({"key": placed.key, "file": placed.file});
+            let described = described(placed);
             match slot {
                 Slot::Main(event) => {
                     listed.insert(event.to_string(), described);
@@ -142,6 +185,25 @@ impl Placement {
             listed.insert(VARIANTS.into(), Value::Object(variants));
         }
         Value::Object(listed)
+    }
+
+    fn download_of(&self, slot: Slot, theme: &str) -> Option<Source> {
+        let download = self.0.get(&slot)?.download.as_ref()?;
+        (download.theme == theme).then(|| Source::Remote(download.remote.clone()))
+    }
+
+    #[must_use]
+    pub(crate) fn kept(&self, theme: &str, event: EventId) -> Option<Chosen> {
+        let source = self.download_of(Slot::Main(event), theme)?;
+        let variants = self.0.keys().filter_map(|slot| match slot {
+            Slot::Variant(of, cut) if *of == event => Some((*cut, self.download_of(*slot, theme)?)),
+            _ => None,
+        });
+        Some(Chosen {
+            theme: theme.to_string(),
+            source,
+            variants: Cuts::from_entries(variants),
+        })
     }
 
     #[must_use]

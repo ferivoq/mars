@@ -573,7 +573,8 @@ Glyphs are sent as Nerd Font code points.
   `theme/sounds/*.toml`, freedesktop first, then by name). An event with `follows_theme` false
   plays nothing unless picked. State `sounds {theme, volumes:
   {notifications: f, system: f}, picks: {event: id|"none"}, effective: {event: id|"none"}, defaults: {event: id|"none"},
-  busy: [event], bytes: i}`.
+  busy: [event], bytes: i}`. `effective` and `defaults` can name a theme `sounds.catalog` no longer
+  lists: its sounds stay in use until another is chosen.
 - Commands `sounds.theme {id}`, `sounds.pick {event, id: s|"none"|null}` (both acting; they
   answer once the files are in place), `sounds.volume {group: "notifications"|"system", level: 0..1}`
   (acting; latest wins per group),

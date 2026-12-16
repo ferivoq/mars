@@ -94,7 +94,7 @@ impl Runner {
             ctx,
             folder,
             catalog_dir,
-            effective: choice.effective(&catalog),
+            effective: choice.effective(&catalog, &placement),
             catalog,
             choice,
             volumes: Volumes::from_setting(&setting),
@@ -236,6 +236,21 @@ impl Runner {
             .filter(|chosen| chosen.theme == theme)
     }
 
+    #[must_use]
+    pub(super) fn source_of(&self, event: EventId, theme: &str) -> Option<Source> {
+        self.catalog.source(theme, event).or_else(|| {
+            let chosen = self.applied_chosen(event, theme)?;
+            Some(chosen.source.clone())
+        })
+    }
+
+    #[must_use]
+    pub(super) fn variants_of(&self, event: EventId, theme: &str) -> Option<Cuts<Source>> {
+        self.catalog
+            .variants(theme, event)
+            .or_else(|| self.applied_chosen(event, theme)?.variants.clone())
+    }
+
     pub(super) fn applied_file(&self, event: EventId, theme: &str) -> Option<PathBuf> {
         let chosen = self.applied_chosen(event, theme)?;
         self.placed_file(Slot::Main(event), &chosen.source)
@@ -275,7 +290,7 @@ impl Runner {
                     continue;
                 }
             };
-            let effective = choice.effective(&self.catalog);
+            let effective = choice.effective(&self.catalog, &self.placement);
             self.busy = self
                 .placement
                 .to_fetch(&effective)
@@ -315,7 +330,7 @@ impl Runner {
             Ok(placement) => {
                 self.placement = placement;
                 self.choice = applied.choice;
-                self.effective = self.choice.effective(&self.catalog);
+                self.effective = self.choice.effective(&self.catalog, &self.placement);
                 self.forget_clicks_told();
                 Ok(json!({}))
             }
@@ -345,7 +360,7 @@ impl Runner {
             Ok(catalog) => self.catalog = catalog,
             Err(error) => return log::warn!("reading the sound themes: {error}"),
         }
-        self.effective = self.choice.effective(&self.catalog);
+        self.effective = self.choice.effective(&self.catalog, &self.placement);
         self.publish_catalog();
         self.publish();
         self.reconcile();
@@ -391,7 +406,7 @@ impl Runner {
                 "volumes": self.volumes.as_json(),
                 "picks": self.choice.picks_json(),
                 "effective": self.effective.as_json(),
-                "defaults": self.choice.defaults(&self.catalog).as_json(),
+                "defaults": self.choice.defaults(&self.catalog, &self.placement).as_json(),
                 "busy": busy,
                 "bytes": self.bytes,
             }),

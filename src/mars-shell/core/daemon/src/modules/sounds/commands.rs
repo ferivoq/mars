@@ -147,8 +147,7 @@ impl Runner {
             return cmd.reply.ok(json!({}));
         };
         let label = Slot::Main(event).label(&theme);
-        if let (Some(typing), Some(cuts)) = (typing_of(event), self.catalog.variants(&theme, event))
-        {
+        if let (Some(typing), Some(cuts)) = (typing_of(event), self.variants_of(event, &theme)) {
             let burst = Burst {
                 typing,
                 label,
@@ -160,7 +159,7 @@ impl Runner {
             }
             return;
         }
-        let Some(source) = self.catalog.source(&theme, event) else {
+        let Some(source) = self.source_of(event, &theme) else {
             return cmd
                 .reply
                 .err(CmdError::not_found(format!("{theme} has no {event} sound")));

@@ -116,6 +116,27 @@ impl<T> Cuts<T> {
     }
 
     #[must_use]
+    pub fn from_entries(entries: impl IntoIterator<Item = (CutId, T)>) -> Option<Cuts<T>> {
+        let mut entries = entries.into_iter();
+        let (first, press) = entries.next()?;
+        if first.role != Role::Press {
+            return None;
+        }
+        let mut cuts = Cuts::single(press);
+        for (id, item) in entries {
+            match id.role {
+                Role::Press => cuts.press.push(item),
+                Role::Release => cuts.release.push(item),
+                Role::Space => cuts.space = Some(item),
+                Role::Enter => cuts.enter = Some(item),
+                Role::Backspace => cuts.backspace = Some(item),
+                Role::Right => cuts.right = Some(item),
+            }
+        }
+        Some(cuts)
+    }
+
+    #[must_use]
     pub fn entries(&self) -> Vec<(CutId, &T)> {
         let mut entries = Vec::new();
         let listed = self.try_map(|id, item| {

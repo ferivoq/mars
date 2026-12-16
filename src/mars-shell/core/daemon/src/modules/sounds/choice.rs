@@ -4,6 +4,7 @@ use serde_json::{Map, Value, json};
 
 use super::catalog::{Catalog, FREEDESKTOP, Source};
 use super::events::{ByDefault, EventId};
+use super::folder::Placement;
 use crate::modules::clicks::Cuts;
 use crate::modules::theme::settings_file::SoundsSetting;
 
@@ -99,40 +100,45 @@ impl Choice {
     }
 
     #[must_use]
-    pub(super) fn effective(&self, catalog: &Catalog) -> Effective {
+    pub(super) fn effective(&self, catalog: &Catalog, placement: &Placement) -> Effective {
         let chosen = EventId::all()
-            .filter_map(|event| Some((event, self.chosen_for(event, catalog)?)))
+            .filter_map(|event| Some((event, self.chosen_for(event, catalog, placement)?)))
             .collect();
         Effective(chosen)
     }
 
-    fn chosen_for(&self, event: EventId, catalog: &Catalog) -> Option<Chosen> {
+    fn chosen_for(
+        &self,
+        event: EventId,
+        catalog: &Catalog,
+        placement: &Placement,
+    ) -> Option<Chosen> {
         let picked = match self.picks.get(&event) {
             Some(Pick::Silent) => return None,
             Some(Pick::Theme(theme)) => Some(theme.as_str()),
             None if event.by_default() == ByDefault::Silent => return None,
             None => None,
         };
-        let candidates = picked.into_iter().chain([self.theme.as_str(), FREEDESKTOP]);
-        for theme in candidates {
-            if let Some(source) = catalog.source(theme, event) {
-                return Some(Chosen {
-                    theme: theme.to_string(),
-                    source,
-                    variants: catalog.variants(theme, event),
-                });
+        let mut candidates = picked.into_iter().chain([self.theme.as_str(), FREEDESKTOP]);
+        candidates.find_map(|theme| {
+            if !catalog.has(theme) {
+                return placement.kept(theme, event);
             }
-        }
-        None
+            Some(Chosen {
+                theme: theme.to_string(),
+                source: catalog.source(theme, event)?,
+                variants: catalog.variants(theme, event),
+            })
+        })
     }
 
     #[must_use]
-    pub(super) fn defaults(&self, catalog: &Catalog) -> Effective {
+    pub(super) fn defaults(&self, catalog: &Catalog, placement: &Placement) -> Effective {
         let unpicked = Choice {
             theme: self.theme.clone(),
             picks: BTreeMap::new(),
         };
-        unpicked.effective(catalog)
+        unpicked.effective(catalog, placement)
     }
 
     #[must_use]

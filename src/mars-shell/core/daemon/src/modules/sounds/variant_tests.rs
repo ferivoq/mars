@@ -8,7 +8,7 @@ use serde_json::json;
 use sha1::{Digest, Sha1};
 
 use super::catalog::{Catalog, Cut, Remote, Source};
-use super::choice::{Choice, Chosen, Effective};
+use super::choice::{Choice, Chosen, Effective, Pick};
 use super::fetching;
 use super::folder::{self, Job, Placement, Slot};
 use super::tests::{chosen, event, names_in, scratch};
@@ -114,7 +114,7 @@ fn a_picked_pack_brings_its_variants() {
         system_volume: 0.7,
         picks: [("x-mars-key".to_string(), "pack".to_string())].into(),
     });
-    let effective = choice.effective(&catalog);
+    let effective = choice.effective(&catalog, &Placement::default());
     let key = effective.0.get(&event("x-mars-key")).unwrap();
     assert_eq!(key.variants.as_ref().unwrap().press.len(), 2);
     assert_eq!(effective.0.get(&event("x-mars-click")), None);
@@ -211,6 +211,12 @@ async fn variant_cuts_sit_in_their_own_folder_and_go_when_keys_are_off() {
     assert_eq!(names_in(&folder.join("variants")), ["x-mars-key"]);
     assert_eq!(names_in(&folder.join("stereo")), ["x-mars-key.oga"]);
     assert_eq!(Placement::read(&folder), after);
+    let picked = Choice::default().with_pick(event("x-mars-key"), Some(Pick::Theme("pack".into())));
+    assert_eq!(
+        picked.effective(&Catalog::default(), &after),
+        effective,
+        "a pack gone from the catalog keeps playing every cut it had"
+    );
     assert_eq!(
         after.file_to_play(
             &folder,

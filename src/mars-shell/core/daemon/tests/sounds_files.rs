@@ -250,3 +250,50 @@ fn a_fetch_that_fails_is_not_repeated_by_every_sound() {
     assert!(after_one_more_try > 0);
     assert_eq!(play_for_a_while(), after_one_more_try);
 }
+
+#[test]
+fn a_theme_gone_from_the_catalog_keeps_its_sounds_until_another_is_chosen() {
+    let machine = Machine::new("theme-gone");
+    let other = machine.catalog().with_file_name("other.toml");
+    let sounds = CATALOG
+        .replace("Freedesktop", "Other")
+        .replace("message = \"message.wav\"", "bell = \"bell.wav\"");
+    fs::write(&other, sounds).unwrap();
+    let bell = machine.placed("bell.wav");
+    let core = machine.core_with_its_sounds_placed();
+    let mut ctl = core.client(Role::Ctl);
+    ctl.call("sounds.theme", json!({"id": "other"}))
+        .unwrap()
+        .unwrap();
+    assert!(bell.exists());
+
+    fs::remove_file(&other).unwrap();
+    eventually(LONG_WAIT, || {
+        snap(&core.socket(), "sounds.catalog")["themes"]
+            .as_array()
+            .unwrap()
+            .len()
+            == 1
+    });
+    ctl.call("sounds.pick", json!({"event": "message", "id": "none"}))
+        .unwrap()
+        .unwrap();
+    assert!(bell.exists());
+    drop(ctl);
+    drop(core);
+
+    let core = machine.core("prefix", "sounds");
+    let mut ctl = core.client(Role::Ctl);
+    ctl.call("sounds.pick", json!({"event": "message", "id": null}))
+        .unwrap()
+        .unwrap();
+    assert!(bell.exists());
+    assert_eq!(snap(&core.socket(), "sounds")["effective"]["bell"], "other");
+    ctl.call("sounds.preview", json!({"event": "bell", "id": null}))
+        .unwrap()
+        .unwrap();
+    ctl.call("sounds.theme", json!({"id": "freedesktop"}))
+        .unwrap()
+        .unwrap();
+    assert!(!bell.exists());
+}

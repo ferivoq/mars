@@ -11,8 +11,8 @@ file). Other modules ask for a sound with `sounds.play {event}` (a note's own fi
 Every event belongs to one of two groups, a column of the event table: Notifications (`message`,
 `message-new-instant`, `dialog-warning`, `dialog-error`, `phone-incoming-call`,
 `alarm-clock-elapsed`) and System (every other event, Keys and Clicks too). Each group has its own
-volume, used by every play and preview of its events; a note's own file (`{file}`) plays at the Notifications volume, and clicks
-is told the System volume. In settings.toml `[sounds] volume` is the Notifications volume (the one
+volume, used by every play and preview of its events; a note's own file (`{file}`) plays at the
+Notifications volume, and clicks is told the System volume. In settings.toml `[sounds] volume` is the Notifications volume (the one
 volume before the split) and
 `system_volume` the System one. Missing, they are 0.7 and 0.3: a file without `system_volume`
 plays System at 0.3, whatever `volume` says.
@@ -89,8 +89,14 @@ variants of other events are ignored, so the format can grow without breaking a 
   (which fails the whole change), every notification would download the theme again.
 - While the catalog is empty (`theme/sounds` missing or unreadable) no change is applied, one
   already waiting included: every sound would look unused, and the clean-up would delete them all.
-  `sounds.theme` and `sounds.pick` answer `unavailable`. One theme missing from a catalog that has
-  others is a theme that was removed: its events fall back and its files are cleaned up.
+  `sounds.theme` and `sounds.pick` answer `unavailable`.
+- A theme or pick that is no longer in the catalog (removed, or its file is broken) keeps the sounds
+  it gave: they stay on disk, play, and preview as that theme, until another theme or pick takes
+  their event. So each download in `sources.json` also says its `theme`, `url` and, for a cut,
+  `start_ms` and `length_ms`: a kept sound is an ordinary download whose source comes from there
+  instead of the catalog, so one that is lost or damaged is fetched again from the same commit. A
+  list from before these keys says nothing about the theme, so its sounds aren't kept; the first
+  start with a catalog adds them. An event its theme never had a sound for falls back as ever.
 - Only a core that may act writes the folder. A dev core reads the user's folder (XDG_DATA_HOME
   isn't moved for dev) and plays what is placed there; previews go to its own scratch cache.
 - Previews: `$XDG_CACHE_HOME/mars/sounds/preview/<key>.<ext>`, a hit is touched, and
