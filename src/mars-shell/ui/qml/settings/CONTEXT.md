@@ -127,7 +127,9 @@ Facts the code can't show:
 - The scheme's default wallpaper is the "Default" tile, first under "Made for" (the tab shows
   for a scheme that ships one even with no collections). It reads the `wallpaper` topic's
   `shipped` (drawn only when its `scheme` is the page's), its thumbnail is `wallpaper.thumb
-  {scheme}`, and a pick sends `wallpaper.try {shipped: true}`; selected is `shipped.shown`. It is
+  {scheme}`, and a pick sends `wallpaper.try {shipped: true}`; selected is `shipped.shown`, or
+  the picture in effect having its `origin` (the collection's copy, picked elsewhere). The
+  collection's copy of it is left out of this tab, so the picture shows once. It is
   its own tile before the Repeater, not a row, so a topic change never refills the grid. No heart:
   a favourite is a URL.
 - Favourites are kept by core per scheme as picture URLs only. A toggle shows at once and is

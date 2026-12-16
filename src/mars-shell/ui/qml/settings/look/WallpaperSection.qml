@@ -38,6 +38,7 @@ SettingsGroup {
     readonly property real defaultStrength: wallpaper.default_strength ?? Tokens.recolourStrength
     readonly property var pictures: tab === "fav" ? favourites.map(url => savedFavouriteRows.find(row => row.url === url) ?? favouredRows[url])
         : collections.reduce((all, repo) => all.concat(catalogs.replyOf({ repo: repo })?.pictures ?? []), [])
+            .filter(picture => !shippedShown || picture.origin !== shipped.origin)
     readonly property string fetchError: collections.map(repo => catalogs.failureOf({ repo: repo })).filter(error => error !== "")[0] ?? ""
 
     function fetch(): void {
@@ -102,7 +103,7 @@ SettingsGroup {
         visible: section.tab !== "mine" && (section.pictures.length > 0 || section.shippedShown)
         pictures: section.pictures
         shippedScheme: section.shippedShown ? section.schemeId : ""
-        shippedChosen: section.shipped?.shown === true
+        shippedChosen: section.shipped !== null && (section.shipped.shown === true || section.shipped.origin === section.wallpaper.origin)
         shippedRecoloured: section.shipped !== null && section.recolours(section.shipped)
         shownCount: section.shownCount
         colours: section.colours
