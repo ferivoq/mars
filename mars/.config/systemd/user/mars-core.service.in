@@ -3,6 +3,12 @@
 # talk to. mars-ui.service draws it. If it crashes, or its loop hangs (it tells systemd it's
 # alive: the watchdog), it's restarted; four failures in a minute and it stays down until
 # setup.sh (or a login) starts it again.
+# D-Bus starts it when an app calls one of its names, also an app closing during a logout. That
+# start waits for graphical-session.target to finish stopping, then would run with the old
+# session's environment and stay into the next login: no workspaces, no wallpaper. So it starts
+# only while the target is up, and the next login starts it (mars-first-login.service clears the
+# refused starts from the limit). Not Requisite=: its check cancels the target's own stop, and
+# the logout with it.
 [Unit]
 Description=mars-shell: the system half (mars-core)
 After=graphical-session.target
@@ -13,6 +19,7 @@ StartLimitBurst=4
 [Service]
 Environment=MARS_PREFIX=@MARS_PREFIX@
 Type=notify
+ExecCondition=/usr/bin/systemctl --user -q is-active graphical-session.target
 ExecStart=@MARS_PREFIX@/bin/mars-core --profile live
 Restart=always
 RestartSec=1

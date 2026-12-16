@@ -64,6 +64,7 @@ lines "packaged layout" "$(
   lib/mars/shims/xdg-open \
   lib/systemd/user/mars-core.service lib/systemd/user/mars-first-login.service \
   'lib/systemd/user/app-mars\x2dclipboard.slice' lib/systemd/user/hypridle.service.d/settings.conf \
+  lib/systemd/user/xdg-desktop-portal.service.d/session.conf \
   lib/systemd/user/app-com.mitchellh.ghostty.service.d/override.conf \
   lib/systemd/user-preset/90-mars.preset \
   share/dbus-1/services/com.marslinux.calculator.service \

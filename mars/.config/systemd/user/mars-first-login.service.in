@@ -6,6 +6,9 @@ Before=graphical-session-pre.target
 [Service]
 Type=oneshot
 Environment=MARS_PREFIX=@MARS_PREFIX@
+# Starts refused while the session was down (their ExecCondition) count toward the start limit:
+# cleared here, or a burst of them during the logout keeps these from starting now
+ExecStartPre=-/usr/bin/systemctl --user -q reset-failed mars-core.service mars-ui.service xdg-desktop-portal.service
 ExecStart=@MARS_PREFIX@/lib/mars/libexec/mars-first-login
 
 [Install]

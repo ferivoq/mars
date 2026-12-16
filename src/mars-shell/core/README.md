@@ -122,3 +122,11 @@ python3 -c 'import os, socket, sys; socket.socket(socket.AF_UNIX, socket.SOCK_DG
 `MARS_CORE_PROFILE` sets the profile; `MARS_CORE_DIR` moves the live socket. Modules read
 `XDG_CONFIG_HOME` (theme), `HYPRLAND_INSTANCE_SIGNATURE` (hypr), `CLAUDE_CONFIG_DIR` (claude). Under systemd (`mars-core.service`): `Type=notify` (READY, WATCHDOG at half of
 `WatchdogSec`); sockets passed with fd names `core` and `front` also work (INTERFACE 2.1).
+
+Core keeps the environment it started with, and D-Bus can start it at any moment. So
+`mars-core.service` and `xdg-desktop-portal.service` (a drop-in) have an `ExecCondition` that
+refuses a start while `graphical-session.target` is down: one asked for during a logout would
+otherwise stay into the next login with the dead Hyprland's signature. A refused start
+still counts toward `StartLimitBurst`, so `mars-first-login.service`, which runs before each session,
+clears the count. `Requisite=` is no substitute: its check job replaces the
+target's queued stop, so one D-Bus call would cancel the logout.
