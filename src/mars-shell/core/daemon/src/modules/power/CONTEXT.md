@@ -360,25 +360,28 @@ pick when the flag drops, as a restore-on-exit would. The state is in memory onl
 mid-game holds again and forgets an earlier pick until the flag drops. A whole-core restart can
 start power before gamemode publishes; it then applies the battery mode, and performance after.
 
-## The input boost (boost.rs)
+## The input boost (boost.rs, input_use.rs)
 
 In every mode the first key, click or touch puts every CPU's EPP at "performance", and 1.5 s
 after the last one it goes back to the mode's own for the power source (daemon.rs gives it
 the mode and the source after every turn, and it rests again when either changed, so pulling
 the charger with the mode unchanged still moves it; a terminal opened in 107 ms at
-"performance", 307 ms at Low power's hint, 2026-11-12). The devices are the
-`/sys/class/input/event*` whose udev record (`/run/udev/data/cMAJOR:MINOR`) says keyboard,
-mouse, touchscreen or tablet, read beside the compositor (the `input` group, never
-grabbed), re-listed on every battery tick. They are only waited on while resting at a mode
-whose hint isn't already "performance"; once boosted they are left alone until the hold runs
-out, and what queued meanwhile decides whether it holds on, so steady typing wakes core once
-per 1.5 s. A wake from the boost also counts as a wake for the daemon's sleep clock.
+"performance", 307 ms at Low power's hint, 2026-11-12). A wake from the boost also counts as a
+wake for the daemon's sleep clock.
 
-The touchpad comes as `hypr.touchpad` instead, from the `mars-swipe` plugin: it counts up at the
-first contact and once a second while the touchpad stays in use, and each count holds the boost
-for another 1.5 s. Hyprland's own idle signal was measured as its source and is 40 ms late (123 ms
-at p95, 17 touches, 2026-12-16): Hyprland reacts to a finger only once it moves, taps or clicks.
-Without the plugin a touch alone starts no boost.
+Two sources hold it, and it rests once neither does:
+- Hyprland's `ext_idle_notifier_v1` version 2, input only (an idle inhibitor doesn't count as
+  input), with a 1.5 s timeout: "resumed" at the first input, "idled" 1.5 s after the last, so
+  steady typing never wakes core. No input device is opened, and so the `input` group isn't
+  needed. The first input after a rest came 0.5 ms after the same event read from its device
+  (3 keys, 2026-12-16). Input counts as in use when the signal is first asked for, as the
+  protocol says nothing until the first rest. A compositor that hangs up leaves it resting and is
+  asked again after 5 s, one without the protocol after 5 minutes.
+- The touchpad's first contact, `hypr.touchpad` from the `mars-swipe` plugin: it counts up at the
+  first contact and once a second while the touchpad stays in use, and each count holds the boost
+  for another 1.5 s. Hyprland's own signal is 40 ms late for it (123 ms at p95, 17 touches,
+  2026-12-16): Hyprland reacts to a finger only once it moves, taps or clicks. Without the plugin
+  the boost starts there instead.
 
 ## Stay Awake (awake.rs)
 

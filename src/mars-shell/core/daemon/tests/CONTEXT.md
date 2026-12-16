@@ -266,8 +266,8 @@ power.json only by a core that may act; in observe mode it stays in memory.
 
 ## session.rs
 
-The fake compositor is a Unix socket given as `WAYLAND_DISPLAY`, speaking the few Wayland
-messages of `hyprland_lock_notifier_v1` (one unrelated global first, so core must pick the
+The fake compositor (`common::wayland`, which power.rs's boost test shares) is a Unix socket given as
+`WAYLAND_DISPLAY`, speaking the few Wayland messages of `hyprland_lock_notifier_v1` (one unrelated global first, so core must pick the
 notifier by its interface name). Sleep and resume come from logind's signal on the system bus
 and aren't faked: the test core has no system bus of the test's.
 

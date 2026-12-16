@@ -3137,8 +3137,8 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
 ### 3.14 `power`
 - Owns: netlink uevents (`power_supply`), `platform_profile` POLLPRI, the 30 s tick and its earlier
   deadlines, sysfs reads off the loop (an EC read can take ~110 ms), writes through the udev-granted
-  files (profile, EPP, charge limit, firmware attributes), the input boost (raw `/dev/input/event*`
-  reads while resting, 1.5 s hold), RAPL watts and coretemp (only while `power` is shown), history
+  files (profile, EPP, charge limit, firmware attributes), the input boost (Hyprland's input idle signal and
+  `hypr.touchpad`, 1.5 s hold), RAPL watts and coretemp (only while `power` is shown), history
   every 120 s, daily health, sleep reports, the sleep culprit (the kernel's log of each sleep, from `/run/mars/sleep-kernel-log`), low warning and saver at `[battery]`'s levels (3.14a), critical at 10 %, chargers, after-resume
   limit restore. Notifications through `notify.post`, OSD through `osd`.
 - State `power.battery {present: b, battery: i, charging: b, low: b, critical: b, seconds: i?

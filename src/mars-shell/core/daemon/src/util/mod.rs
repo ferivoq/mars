@@ -62,6 +62,7 @@ pub mod unit_name;
 pub mod usb;
 pub mod user_manager;
 pub mod viewers;
+pub mod wayland;
 pub mod windows_names;
 pub mod wire_name;
 pub mod wire_path;

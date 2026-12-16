@@ -15,6 +15,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use common::power::{after_power_caught_up, copy_recorded_laptop};
+use common::wayland::{Compositor, FIRST_BOUND, word};
 use common::{Core, eventually, snap};
 use mars_core_proto::Role;
 use mars_core_proto::client::Client;
@@ -237,6 +238,65 @@ fn panel_writes_reach_the_tree_and_the_state_file() {
         (refused.code.as_str(), refused.msg.as_str()),
         ("failed", NO_ACCESS)
     );
+}
+
+const SEAT: u32 = FIRST_BOUND;
+const IDLE_NOTIFIER: u32 = SEAT + 1;
+const IDLE_NOTIFICATION: u32 = SEAT + 2;
+const GET_INPUT_IDLE_NOTIFICATION: u16 = 2;
+const IDLED: u16 = 0;
+const RESUMED: u16 = 1;
+const IDLE_GLOBALS: [(u32, &str, u32); 2] = [(3, "ext_idle_notifier_v1", 2), (9, "wl_seat", 9)];
+
+#[test]
+fn the_cpus_go_fast_while_the_compositor_sees_input() {
+    let (scratch, root, state) = world("boost");
+    with_energy_preferences(&root);
+    let display = scratch.0.join("wayland-test");
+    let compositor = Compositor::serve(&display, &IDLE_GLOBALS, 3);
+    let core = Core::start_with(
+        &["--modules", "power"],
+        &[
+            ("MARS_SYSROOT", root.to_str().unwrap()),
+            ("MARS_POWER_STATE_DIR", state.to_str().unwrap()),
+            ("WAYLAND_DISPLAY", display.to_str().unwrap()),
+        ],
+    );
+    let asked = compositor
+        .asked
+        .recv_timeout(Duration::from_secs(5))
+        .expect("core asked for the idle signal");
+    let asked = asked.last().unwrap();
+    assert_eq!(
+        (asked.object, asked.opcode),
+        (IDLE_NOTIFIER, GET_INPUT_IDLE_NOTIFICATION)
+    );
+    assert_eq!(
+        [0, 4, 8].map(|at| word(&asked.args, at)),
+        [IDLE_NOTIFICATION, 1500, SEAT]
+    );
+    let mut c = core.client(Role::Ctl);
+    c.call("power.mode", json!({"name": "low-power"}))
+        .unwrap()
+        .unwrap();
+    let preference_is = |wanted: &str| {
+        eventually(Duration::from_secs(3), || {
+            fs::read_to_string(energy_preference(&root, "cpu0"))
+                .unwrap()
+                .trim()
+                == wanted
+        });
+    };
+    compositor.send(IDLE_NOTIFICATION, IDLED);
+    preference_is("power");
+    compositor.send(IDLE_NOTIFICATION, RESUMED);
+    preference_is("performance");
+    compositor.send(IDLE_NOTIFICATION, IDLED);
+    preference_is("power");
+    compositor.send(IDLE_NOTIFICATION, RESUMED);
+    preference_is("performance");
+    compositor.stop();
+    preference_is("power");
 }
 
 fn world_with_cpu_modes_only(name: &str) -> (Scratch, PathBuf, PathBuf) {

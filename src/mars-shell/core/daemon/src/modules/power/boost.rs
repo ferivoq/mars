@@ -1,83 +1,24 @@
-use std::fs;
-use std::future;
-use std::os::fd::OwnedFd;
-use std::path::PathBuf;
 use std::sync::Arc;
-use std::task::Poll;
 use std::time::Duration;
 
-use futures_util::FutureExt;
-use rustix::fs::{Mode, OFlags};
-use rustix::io::Errno;
-use tokio::io::unix::AsyncFd;
 use tokio::time::Instant;
 
 use super::daemon::Effects;
 use super::info::{self, PoweredBy};
+use super::input_use::InputUse;
 use super::sys::Sys;
 
 const BOOST_PREFERENCE: &str = "performance";
-const HOLD: Duration = Duration::from_millis(1500);
-const INPUT_CLASS: &str = "sys/class/input";
-const UDEV_DATA: &str = "run/udev/data";
-const DEVICE_NODES: &str = "dev/input";
-const READ_BYTES: usize = 4096;
-const ACTED_THROUGH: [&str; 4] = ["KEYBOARD", "MOUSE", "TOUCHSCREEN", "TABLET"];
-
-struct Device {
-    node: PathBuf,
-    fd: AsyncFd<OwnedFd>,
-}
-
-enum Queued {
-    Nothing,
-    Input,
-    Gone,
-}
-
-fn read_off(fd: &OwnedFd) -> Queued {
-    let mut buf = [0u8; READ_BYTES];
-    let mut queued = Queued::Nothing;
-    loop {
-        match rustix::io::read(fd, &mut buf) {
-            Ok(0) => return Queued::Gone,
-            Ok(_) => queued = Queued::Input,
-            Err(Errno::AGAIN) => return queued,
-            Err(Errno::INTR) => {}
-            Err(_) => return Queued::Gone,
-        }
-    }
-}
-
-impl Device {
-    fn open(node: PathBuf) -> Option<Device> {
-        let fd = rustix::fs::open(
-            &node,
-            OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC,
-            Mode::empty(),
-        )
-        .ok()?;
-        let fd = crate::util::readable_fd(fd).ok()?;
-        Some(Device { node, fd })
-    }
-
-    fn take_queue(&self) -> Queued {
-        let queued = read_off(self.fd.get_ref());
-        if let Some(Ok(mut stale)) = self.fd.readable().now_or_never() {
-            stale.clear_ready();
-        }
-        queued
-    }
-}
+pub(super) const HOLD: Duration = Duration::from_millis(1500);
 
 pub(super) struct Boost {
     sys: Arc<Sys>,
     acting: bool,
     following: Option<(String, PoweredBy)>,
-    devices: Vec<Device>,
     rest: Option<&'static str>,
-    until: Option<Instant>,
-    watching: bool,
+    input: InputUse,
+    touched_until: Option<Instant>,
+    boosted: bool,
 }
 
 impl Boost {
@@ -86,30 +27,15 @@ impl Boost {
             sys,
             acting: matches!(effects, Effects::Act(_)),
             following: None,
-            devices: Vec::new(),
             rest: None,
-            until: None,
-            watching: false,
+            input: InputUse::Resting,
+            touched_until: None,
+            boosted: false,
         }
     }
 
-    pub(super) fn until(&self) -> Option<Instant> {
-        self.until
-    }
-
-    pub(super) async fn rescan(&mut self) {
-        if !self.acting {
-            return;
-        }
-        let sys = Arc::clone(&self.sys);
-        let Ok(nodes) = tokio::task::spawn_blocking(move || input_nodes(&sys)).await else {
-            return;
-        };
-        let open: Vec<&PathBuf> = self.devices.iter().map(|d| &d.node).collect();
-        if open.iter().copied().eq(nodes.iter()) {
-            return;
-        }
-        self.devices = nodes.into_iter().filter_map(Device::open).collect();
+    pub(super) fn touched_until(&self) -> Option<Instant> {
+        self.touched_until
     }
 
     pub(super) async fn follow(&mut self, profile: &str, powered_by: PoweredBy) {
@@ -122,72 +48,55 @@ impl Boost {
         }
         self.following = Some((profile.to_owned(), powered_by));
         self.rest = info::resting_preference(profile, powered_by);
+        self.boosted = self.can_boost() && self.held();
         let Some(rest) = self.rest else { return };
-        let now = if self.until.is_none() {
-            rest
-        } else {
-            BOOST_PREFERENCE
-        };
+        let now = if self.boosted { BOOST_PREFERENCE } else { rest };
         self.set_preference(now).await;
-        self.watching = self.until.is_none() && rest != BOOST_PREFERENCE;
     }
 
-    pub(super) async fn first_input(&self) {
-        if !self.watching || self.devices.is_empty() {
-            return future::pending().await;
+    pub(super) async fn input_changed(&mut self, input: InputUse) {
+        self.input = input;
+        match input {
+            InputUse::InUse => self.boost().await,
+            InputUse::Resting => self.rest_unless_held().await,
         }
-        future::poll_fn(|cx| {
-            let ready = self
-                .devices
-                .iter()
-                .any(|d| d.fd.poll_read_ready(cx).is_ready());
-            if ready {
-                Poll::Ready(())
-            } else {
-                Poll::Pending
-            }
-        })
-        .await;
-    }
-
-    pub(super) async fn acted(&mut self) {
-        self.take_queues();
-        self.set_preference(BOOST_PREFERENCE).await;
-        self.watching = false;
-        self.until = Some(Instant::now() + HOLD);
     }
 
     pub(super) async fn touched(&mut self) {
-        if self.until.is_some() {
-            self.until = Some(Instant::now() + HOLD);
-        } else if self.rest.is_some_and(|rest| rest != BOOST_PREFERENCE) {
-            self.acted().await;
+        if self.can_boost() {
+            self.touched_until = Some(Instant::now() + HOLD);
+            self.boost().await;
         }
     }
 
-    pub(super) async fn hold_ran_out(&mut self) {
-        if self.take_queues() {
-            self.until = Some(Instant::now() + HOLD);
+    pub(super) async fn touch_ran_out(&mut self) {
+        self.touched_until = None;
+        self.rest_unless_held().await;
+    }
+
+    fn can_boost(&self) -> bool {
+        self.rest.is_some_and(|rest| rest != BOOST_PREFERENCE)
+    }
+
+    fn held(&self) -> bool {
+        self.input == InputUse::InUse || self.touched_until.is_some()
+    }
+
+    async fn boost(&mut self) {
+        if self.can_boost() && !self.boosted {
+            self.boosted = true;
+            self.set_preference(BOOST_PREFERENCE).await;
+        }
+    }
+
+    async fn rest_unless_held(&mut self) {
+        if !self.boosted || self.held() {
             return;
         }
-        self.until = None;
+        self.boosted = false;
         if let Some(rest) = self.rest {
             self.set_preference(rest).await;
-            self.watching = rest != BOOST_PREFERENCE;
         }
-    }
-
-    fn take_queues(&mut self) -> bool {
-        let mut any_input = false;
-        self.devices.retain(|device| match device.take_queue() {
-            Queued::Nothing => true,
-            Queued::Input => {
-                any_input = true;
-                true
-            }
-            Queued::Gone => false,
-        });
-        any_input
     }
 
     async fn set_preference(&self, preference: &'static str) {
@@ -201,41 +110,12 @@ impl Boost {
     }
 }
 
-fn input_nodes(sys: &Sys) -> Vec<PathBuf> {
-    let Ok(listing) = fs::read_dir(sys.path(INPUT_CLASS)) else {
-        return Vec::new();
-    };
-    let mut names: Vec<String> = listing
-        .flatten()
-        .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|name| name.starts_with("event"))
-        .collect();
-    names.sort();
-    names
-        .into_iter()
-        .filter(|name| acted_through(sys, name))
-        .map(|name| sys.path(DEVICE_NODES).join(name))
-        .collect()
-}
-
-fn acted_through(sys: &Sys, event: &str) -> bool {
-    let class = sys.path(INPUT_CLASS).join(event);
-    let Ok(numbers) = fs::read_to_string(class.join("dev")) else {
-        return false;
-    };
-    let record = sys
-        .path(UDEV_DATA)
-        .join(format!("c{}", crate::util::py::strip(&numbers)));
-    let labels = fs::read_to_string(record).unwrap_or_default();
-    ACTED_THROUGH
-        .iter()
-        .any(|kind| labels.contains(&format!("E:ID_INPUT_{kind}=1")))
-}
-
 #[cfg(test)]
 mod tests {
     use std::env;
+    use std::fs;
     use std::path::Path;
+    use std::path::PathBuf;
     use std::process;
 
     use super::*;
@@ -261,10 +141,10 @@ mod tests {
                 sys: Arc::new(Sys::new(root.into(), root.into(), root.into())),
                 acting: true,
                 following: None,
-                devices: Vec::new(),
                 rest: None,
-                until: None,
-                watching: false,
+                input: InputUse::Resting,
+                touched_until: None,
+                boosted: false,
             }
         }
 
@@ -286,12 +166,12 @@ mod tests {
         boost.follow("balanced", PoweredBy::Battery).await;
         boost.touched().await;
         assert_eq!(machine.preference(), BOOST_PREFERENCE);
-        let first_hold = boost.until().unwrap();
+        let first_hold = boost.touched_until().unwrap();
         boost.touched().await;
-        assert!(boost.until().unwrap() > first_hold);
-        boost.hold_ran_out().await;
+        assert!(boost.touched_until().unwrap() > first_hold);
+        boost.touch_ran_out().await;
         assert_eq!(machine.preference(), "balance_power");
-        assert_eq!(boost.until(), None);
+        assert_eq!(boost.touched_until(), None);
     }
 
     #[tokio::test]
@@ -299,9 +179,48 @@ mod tests {
         let machine = Machine::resting_at("performance", "fast");
         let mut boost = machine.boost();
         boost.touched().await;
-        assert_eq!(boost.until(), None);
+        assert_eq!(boost.touched_until(), None);
         boost.follow("performance", PoweredBy::Charger).await;
         boost.touched().await;
-        assert_eq!(boost.until(), None);
+        assert_eq!(boost.touched_until(), None);
+    }
+
+    #[tokio::test]
+    async fn input_boosts_until_it_rests() {
+        let machine = Machine::resting_at("balance_power", "input");
+        let mut boost = machine.boost();
+        boost.follow("balanced", PoweredBy::Battery).await;
+        boost.input_changed(InputUse::InUse).await;
+        assert_eq!(machine.preference(), BOOST_PREFERENCE);
+        boost.input_changed(InputUse::Resting).await;
+        assert_eq!(machine.preference(), "balance_power");
+    }
+
+    #[tokio::test]
+    async fn the_boost_rests_only_once_both_input_and_the_touchpad_do() {
+        let machine = Machine::resting_at("balance_power", "both");
+        let mut boost = machine.boost();
+        boost.follow("balanced", PoweredBy::Battery).await;
+        boost.touched().await;
+        boost.input_changed(InputUse::InUse).await;
+        boost.touch_ran_out().await;
+        assert_eq!(machine.preference(), BOOST_PREFERENCE);
+        boost.touched().await;
+        boost.input_changed(InputUse::Resting).await;
+        assert_eq!(machine.preference(), BOOST_PREFERENCE);
+        boost.touch_ran_out().await;
+        assert_eq!(machine.preference(), "balance_power");
+    }
+
+    #[tokio::test]
+    async fn input_already_in_use_boosts_once_the_mode_leaves_performance() {
+        let machine = Machine::resting_at("performance", "leaves");
+        let mut boost = machine.boost();
+        boost.follow("performance", PoweredBy::Charger).await;
+        boost.input_changed(InputUse::InUse).await;
+        boost.follow("balanced", PoweredBy::Battery).await;
+        assert_eq!(machine.preference(), BOOST_PREFERENCE);
+        boost.input_changed(InputUse::Resting).await;
+        assert_eq!(machine.preference(), "balance_power");
     }
 }

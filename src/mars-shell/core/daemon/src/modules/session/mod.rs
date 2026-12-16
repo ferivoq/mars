@@ -30,6 +30,7 @@ use crate::module::Module;
 use crate::util::now_ms;
 use crate::util::send_if_listening;
 use crate::util::spawn_detached;
+use crate::util::wayland;
 use restart::Restart;
 
 const FOLLOW_AGAIN_AFTER: Duration = Duration::from_secs(5);
@@ -123,9 +124,7 @@ async fn follow_compositor(changes: UnboundedSender<Change>) {
         send_if_listening(&changes, Change::LockSource(LockSource::None));
         send_if_listening(&changes, Change::CompositorLocked(false));
         let wait = match &followed {
-            Err(error)
-                if error.kind() == ErrorKind::NotFound && lock_notifier::socket().is_none() =>
-            {
+            Err(error) if error.kind() == ErrorKind::NotFound && wayland::socket().is_none() => {
                 log::info!("session: no Wayland display: locked only from a locker of core's");
                 return;
             }

@@ -6,6 +6,7 @@ mod events;
 #[cfg(test)]
 mod goldens;
 mod info;
+mod input_use;
 mod profile;
 mod reading;
 mod render;

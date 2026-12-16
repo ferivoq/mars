@@ -12,8 +12,9 @@ use serde_json::{Map, Value, json};
 use tokio::sync::watch;
 use tokio::time::Instant;
 
-use super::boost::Boost;
+use super::boost::{self, Boost};
 use super::info::{self, Eta, HISTORY_SPAN, Info, ReadTime};
+use super::input_use::{InputUse, InputUseWatch};
 use super::sys::{self, Charger, Sys};
 use super::view;
 use super::watch::{Daemon, Lights, Notice, PerformanceFlag, Woke, World, WriteError};
@@ -256,15 +257,23 @@ impl World for Machine {
 }
 
 pub(super) enum BoostEvent {
-    Input,
+    Input(InputUse),
     Touched,
-    HoldRanOut,
+    TouchRanOut,
 }
 
 pub(super) struct Background {
     running: Option<(Daemon, Machine)>,
     boost: Boost,
+    input: Option<InputUseWatch>,
     touches: Option<Follower>,
+}
+
+async fn next_input_use(input: Option<&mut InputUseWatch>) -> InputUse {
+    match input {
+        Some(input) => input.changed().await,
+        None => future::pending().await,
+    }
 }
 
 async fn next_touch(touches: Option<&mut Follower>) {
@@ -283,9 +292,12 @@ impl Background {
         shown: watch::Receiver<Shown>,
     ) -> anyhow::Result<Background> {
         let boost = Boost::new(Arc::clone(&sys), &effects);
-        let touches = match &effects {
-            Effects::Act(hub) => Some(hub.follow(&[TOUCHPAD_TOPIC])),
-            Effects::LogOnly => None,
+        let (input, touches) = match &effects {
+            Effects::Act(hub) => (
+                Some(InputUseWatch::start(boost::HOLD)),
+                Some(hub.follow(&[TOUCHPAD_TOPIC])),
+            ),
+            Effects::LogOnly => (None, None),
         };
         let mut machine = Machine {
             sys,
@@ -303,6 +315,7 @@ impl Background {
         let mut background = Background {
             running: Some(running),
             boost,
+            input,
             touches,
         };
         background.follow_profile().await;
@@ -323,7 +336,6 @@ impl Background {
     }
 
     async fn follow_profile(&mut self) {
-        self.boost.rescan().await;
         let daemon = self.daemon();
         let (profile, powered_by) = (daemon.last_profile.clone(), daemon.powered_by());
         self.boost.follow(&profile, powered_by).await;
@@ -375,17 +387,17 @@ impl Background {
 
     pub(super) async fn boost_event(&mut self) -> BoostEvent {
         tokio::select! {
-            () = self.boost.first_input() => BoostEvent::Input,
+            input = next_input_use(self.input.as_mut()) => BoostEvent::Input(input),
             () = next_touch(self.touches.as_mut()) => BoostEvent::Touched,
-            () = sleep_until(self.boost.until()) => BoostEvent::HoldRanOut,
+            () = sleep_until(self.boost.touched_until()) => BoostEvent::TouchRanOut,
         }
     }
 
     pub(super) async fn boosted(&mut self, event: BoostEvent) {
         match event {
-            BoostEvent::Input => self.boost.acted().await,
+            BoostEvent::Input(input) => self.boost.input_changed(input).await,
             BoostEvent::Touched => self.boost.touched().await,
-            BoostEvent::HoldRanOut => self.boost.hold_ran_out().await,
+            BoostEvent::TouchRanOut => self.boost.touch_ran_out().await,
         }
         if let Some((daemon, machine)) = self.running.as_mut() {
             daemon.woke(&*machine);

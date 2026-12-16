@@ -8,6 +8,7 @@ pub mod mpris;
 pub mod power;
 pub mod screens;
 pub mod user_manager;
+pub mod wayland;
 
 use std::env;
 use std::fs;

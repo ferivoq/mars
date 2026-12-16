@@ -6,15 +6,12 @@ hypridle or logind's state.
 ## Where "locked" comes from
 
 - The compositor: Hyprland's `hyprland_lock_notifier_v1` (the protocol hypridle follows), spoken
-  over a Wayland connection of our own with the wire format written out in `lock_notifier.rs`
-  (a handful of messages, so no libwayland). It follows any ext-session-lock locker. `compositor_locked` is this one alone: a ui that starts
+  over a Wayland connection of our own (`util/wayland/`). It follows any ext-session-lock locker. `compositor_locked` is this one alone: a ui that starts
   while it is on (a crash, a deploy while locked) takes the lock over.
 - Or a locker connected to core shows its `lock` surface (`ui.shown`).
 
-The conversation: `wl_display.get_registry` + `sync`; when the sync's callback is done, bind the
-notifier (version 1) and ask for a notification object; then its `locked` (0) and `unlocked` (1)
-events, `locked` at once if the session is already locked. The object ids are fixed (display 1,
-registry 2, callback 3, notifier 4, notification 5) because nothing else is ever created. No
+The conversation: bind the notifier (version 1) and ask for a notification object; then its
+`locked` (0) and `unlocked` (1) events, `locked` at once if the session is already locked. No
 surface, no seat, no input. A protocol error or a hang-up ends it.
 
 State `compositor`: `notifier` while following it; `none` with no Wayland display (not tried
