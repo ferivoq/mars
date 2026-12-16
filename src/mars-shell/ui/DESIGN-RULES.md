@@ -22,6 +22,8 @@ Where feels.json's `means` and a rule here disagree, `means` wins and this file 
 
 ## 1. When to animate at all
 
+- What you touch behaves like a real thing: it has weight, keeps your speed and gives at its
+  limits. What you command is simply done: speed beats realism.
 - Every animation names its purpose: feedback (a press), where something came from or went
   (a panel out of its bar icon), a state change made legible (a toggle's slash), or a change that
   would otherwise jump (a row arriving, a card growing). "Looks nice" on something seen often is
@@ -205,6 +207,9 @@ Where feels.json's `means` and a rule here disagree, `means` wins and this file 
 - Tooltips: first one after 500 ms, neighbours after 60 ms while browsing (`Tip`).
 - Waiting: show it in place (a spinner in the row, a pending fill), only if it lasts past about
   300 ms. Errors go inline under the thing that failed, in plain words.
+- Done: if an action finishes and nothing visible changes, say it's done, in place (a tick in the
+  row); a long job the user may have left gets a notification. If the result is already on
+  screen, add nothing.
 - Something that can't be undone takes two steps: a menu heading asking and the choice again,
   or Enter twice (the launcher's confirm rows). No dialog boxes.
 - Arrow cursor on buttons, I-beam in fields. No pointing hand.
