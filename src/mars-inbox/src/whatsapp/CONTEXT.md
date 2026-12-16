@@ -43,8 +43,9 @@
   device that is online the messages' attention and the phone would stop ringing for them.
   Event delivery has room for a whole burst (hundreds of contacts arrive at once, one event
   each) because the library drops what doesn't fit, names and all. The device props list us as
-  a desktop program on Linux and ask for a year of every chat, and older messages whenever
-  asked.
+  Chrome on "Mars" (the connection itself says web browser, so a desktop type contradicted it)
+  and ask for a year of every chat, and older messages whenever asked. They are sent only when
+  an account is linked: one linked earlier keeps what it was linked with.
 
 ## Presence (`presence.rs`)
 

@@ -62,8 +62,8 @@ pub(super) async fn build(wa: &Arc<Wa>) -> Result<Bot> {
 
 fn device_props() -> DevicePropsOverride {
     DevicePropsOverride::new()
-        .with_os("Linux")
-        .with_platform_type(wa::device_props::PlatformType::DESKTOP)
+        .with_os("Mars")
+        .with_platform_type(wa::device_props::PlatformType::CHROME)
         .with_require_full_sync(true)
         .with_history_sync_config({
             let mut history = default_history_sync_config();
