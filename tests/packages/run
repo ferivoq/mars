@@ -233,10 +233,16 @@ else
     sed 's/^mars-snapshot-//' | sort | tail -1)")
 fi
 [ -n "$day" ] || { echo "FAIL  the day mars-snapshot names"; verdict=1; exit 1; }
-on "echo 'Server = https://archive.archlinux.org/repos/$day/\$repo/os/\$arch' | sudo -n tee /etc/pacman.d/mirrorlist >/dev/null"
-logged "$out/pacman-syu.log" "pacman -Syu (Arch of $day)" on "sudo -n pacman -Syy --needed --noconfirm archlinux-keyring >/dev/null &&
-  sudo -n pacman -Suu --noconfirm"
-logged "$out/pacman-mars.log" "pacman -S mars" on "sudo -n pacman -S --needed --noconfirm mars"
+# The archive is slow and stalls. The day's package lists come from it, the packages from a mirror
+# where that still has the same file (Arch's signatures are checked either way), a stall is waited
+# out, and a failed download is tried again with what arrived kept.
+on "printf '%s\n' 'CacheServer = https://cloudflaremirrors.com/archlinux/\$repo/os/\$arch' \
+  'Server = https://archive.archlinux.org/repos/$day/\$repo/os/\$arch' | sudo -n tee /etc/pacman.d/mirrorlist >/dev/null &&
+  sudo -n sed -i '0,/^\[options\]/s||[options]\nDisableDownloadTimeout|' /etc/pacman.conf"
+tries() { echo "for try in 1 2 3 4; do $1 && exit 0; sleep 20; done; exit 1"; }
+logged "$out/pacman-syu.log" "pacman -Syu (Arch of $day)" on "$(tries "sudo -n pacman -Syy --needed --noconfirm archlinux-keyring >/dev/null &&
+  sudo -n pacman -Suu --noconfirm")"
+logged "$out/pacman-mars.log" "pacman -S mars" on "$(tries "sudo -n pacman -S --needed --noconfirm mars")"
 grep -E '^(error|warning):|^:: ' "$out/pacman-mars.log" | head -20
 on "pacman -Q | grep -E '^mars(-| )'" | tee "$out/installed.txt"
 
