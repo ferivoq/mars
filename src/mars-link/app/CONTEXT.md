@@ -8,7 +8,7 @@ app by `git pull`; `../install.sh` copies them to `$XDG_DATA_HOME/mars/link/`.
 ## Making a new one
 
 `build.sh` (only on the laptop with the app's source and the SDK) runs `assembleRelease` in
-`${MARS_LINK_APP:-~/dev/mars-link}` with the SDK at `${MARS_LINK_SDK:-~/Android/Sdk}` (not
+`${MARS_LINK_APP:-~/dev/mars/mars-link}` with the SDK at `${MARS_LINK_SDK:-~/Android/Sdk}` (not
 `ANDROID_HOME`: it may point at an SDK whose licences aren't accepted) and
 writes the two files here: the APK, and
 `versionCode=`, `versionName=`, `sha256=` lines. Commit both together. The release APK is about

@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
-source=${MARS_LINK_APP:-$HOME/dev/mars-link}
+source=${MARS_LINK_APP:-$HOME/dev/mars/mars-link}
 sdk=${MARS_LINK_SDK:-$HOME/Android/Sdk}
 out=$source/build/outputs/apk/release
 
