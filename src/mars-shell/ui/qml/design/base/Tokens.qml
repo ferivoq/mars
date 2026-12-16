@@ -638,6 +638,7 @@ QtObject {
     readonly property real messageAwayScreens: 0.6
     readonly property real messageFarScreens: 3
     readonly property int messageSeekPages: 25
+    readonly property int messageSeekWaitMs: 4000
     readonly property int memberHueCount: 8
     readonly property var memberHues: ["#e5737f", "#f0a35e", "#d9c25b", "#7cc779", "#5fc2b8", "#6aa8e8", "#a68ae8", "#e07fc4"]
     readonly property real memberHueMix: 0.78

@@ -55,11 +55,13 @@ An empty `chatId` shows nothing and follows no topic.
 - Scrolling: stuck to the end while at it (within `messageNearBottom`). Only a scroll on purpose
   (the touchpad, the wheel, a drag, the glide down) decides that: the ListView moves `contentY`
   itself whenever rows above change height, and those moves must not unstick it. Sending sticks
-  it again. Older pages asked with `inbox.more` within a screen of the
-  top or once a coast is headed there (Elastic's `reach`), the landing on the unread line, the way back down and its
-  count of new messages arrived while scrolled up, going to a message (`ThreadSeeker`: older
-  pages until it is there, at most `messageSeekPages`). The end it sticks to waits while the list
-  moves on purpose and follows once it stops.
+  it again. Older pages are asked with `inbox.more` within a screen of the top or once a coast is
+  headed there (Elastic's `reach`), and again when the service brings more (`olderOffered`): a
+  list at its top or shorter than the view doesn't move, so nothing else would ask. The same list
+  does the landing on the unread line, the way back down and its count of new messages arrived
+  while scrolled up, and going to a message (`ThreadSeeker`: older pages until it is there, at
+  most `messageSeekPages`, waiting `messageSeekWaitMs` for the service when the pages kept here
+  run out). The end it sticks to waits while the list moves on purpose and follows once it stops.
 - A ListView keeps what is in view still only for rows that go in above the first row in view;
   rows that go in at that row's index are laid out in view and push it down (QQuickListView's
   applyInsertionChange). An older page arrives so whenever the list reached its top first, so the

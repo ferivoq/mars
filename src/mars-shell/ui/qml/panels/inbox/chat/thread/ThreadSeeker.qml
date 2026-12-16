@@ -13,6 +13,7 @@ Item {
     property bool mention: false
 
     function start(messageId: string, ts: real): void {
+        patience.stop()
         wanted = messageId
         wantedTs = ts
         pages = 0
@@ -20,6 +21,7 @@ Item {
         Qt.callLater(step)
     }
     function toMention(): void {
+        patience.stop()
         wanted = ""
         pages = 0
         mention = true
@@ -28,6 +30,7 @@ Item {
     function stop(why: string): void {
         wanted = ""
         mention = false
+        patience.stop()
         if (why !== "")
             chatView.complain(why)
     }
@@ -60,13 +63,23 @@ Item {
             return stop("That message isn't kept here any more")
         if (pages >= Tokens.messageSeekPages)
             return stop(mention ? "" : "That message is further back than this goes")
-        if (!chatView.chatState.more)
-            return stop(mention ? "" : "That message isn't kept here any more")
         if (chatView.chatState.loading)
             return
+        if (!chatView.chatState.more) {
+            if (!patience.running)
+                patience.start()
+            return
+        }
+        patience.stop()
         pages += 1
         thread.toTop()
         chatView.loadOlder()
+    }
+
+    Timer {
+        id: patience
+        interval: Tokens.messageSeekWaitMs
+        onTriggered: seeker.stop(seeker.mention ? "" : "That message isn't kept here any more")
     }
 
     Connections {

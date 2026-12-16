@@ -339,6 +339,8 @@ FocusScope {
         function onStuckChanged() { conversation.tellAttended() }
         function onOlderWanted() { conversation.loadOlder() }
     }
+    readonly property bool olderOffered: threadList.landed && pageState.more === true
+    onOlderOfferedChanged: if (olderOffered) Qt.callLater(threadList.lookAhead)
     property bool attendTold: false
     function tellAttendedOnce(): void {
         if (pageState.loading === false && !attendTold)
