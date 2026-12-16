@@ -234,15 +234,18 @@ else
 fi
 [ -n "$day" ] || { echo "FAIL  the day mars-snapshot names"; verdict=1; exit 1; }
 # The archive is slow and stalls. The day's package lists come from it, the packages from a mirror
-# where that still has the same file (Arch's signatures are checked either way), a stall is waited
-# out, and a failed download is tried again with what arrived kept.
+# where that still has the same file (Arch's signatures are checked either way), and a failed
+# download is tried again with what arrived kept. The installs themselves run once: one that works
+# only the second time is a failure.
 on "printf '%s\n' 'CacheServer = https://cloudflaremirrors.com/archlinux/\$repo/os/\$arch' \
-  'Server = https://archive.archlinux.org/repos/$day/\$repo/os/\$arch' | sudo -n tee /etc/pacman.d/mirrorlist >/dev/null &&
-  sudo -n sed -i '0,/^\[options\]/s||[options]\nDisableDownloadTimeout|' /etc/pacman.conf"
-tries() { echo "for try in 1 2 3 4; do $1 && exit 0; sleep 20; done; exit 1"; }
-logged "$out/pacman-syu.log" "pacman -Syu (Arch of $day)" on "$(tries "sudo -n pacman -Syy --needed --noconfirm archlinux-keyring >/dev/null &&
-  sudo -n pacman -Suu --noconfirm")"
-logged "$out/pacman-mars.log" "pacman -S mars" on "$(tries "sudo -n pacman -S --needed --noconfirm mars")"
+  'Server = https://archive.archlinux.org/repos/$day/\$repo/os/\$arch' | sudo -n tee /etc/pacman.d/mirrorlist >/dev/null"
+download() { logged "$@"; [[ $(tail -1 "$1") == PASS* ]] || exit 1; }
+tries() { echo "for wait in 10 20 30 60 60 0; do $1 && exit 0; sleep \$wait; done; exit 1"; }
+download "$out/download-arch.log" "Arch of $day downloaded" on "$(tries "sudo -n pacman -Syy --needed --noconfirm archlinux-keyring &&
+  sudo -n pacman -Suuw --noconfirm")"
+logged "$out/pacman-syu.log" "pacman -Syu (Arch of $day)" on "sudo -n pacman -Suu --noconfirm"
+download "$out/download-mars.log" "mars downloaded" on "$(tries "sudo -n pacman -Sw --needed --noconfirm mars")"
+logged "$out/pacman-mars.log" "pacman -S mars" on "sudo -n pacman -S --needed --noconfirm mars"
 grep -E '^(error|warning):|^:: ' "$out/pacman-mars.log" | head -20
 on "pacman -Q | grep -E '^mars(-| )'" | tee "$out/installed.txt"
 
@@ -279,7 +282,10 @@ if [ -n "$update" ]; then
   say "updating to $repo_dir as the Store does"
   on "sudo -n cp -p /etc/pacman.d/mars-mirrorlist /usr/local/lib/mars-test/mirrorlist &&
     echo 'Server = file:///srv/mars-test-repo' | sudo -n tee /etc/pacman.d/mars-mirrorlist >/dev/null"
-  logged "$out/update.log" "the Store's update" on "sudo -n /usr/lib/mars/root/store-helper update"
+  # The Store downloads and installs in one go, from the archive when the day of Arch moves, so a
+  # stall there is waited out
+  on "printf '[options]\nDisableDownloadTimeout\n' | sudo -n tee -a /etc/pacman.d/local.conf >/dev/null"
+  logged "$out/update.log" "the Store's update" on "sudo -n timeout 90m /usr/lib/mars/root/store-helper update"
   on "sudo -n cp -p /usr/local/lib/mars-test/mirrorlist /etc/pacman.d/mars-mirrorlist"
   wanted=$(find "$repo_dir" -maxdepth 1 -name 'mars-[0-9]*.pkg.tar.zst' -printf '%f\n' |
     sed -E 's/^mars-(.*)-[^-]+\.pkg\.tar\.zst$/\1/' | sort -V | tail -1)
