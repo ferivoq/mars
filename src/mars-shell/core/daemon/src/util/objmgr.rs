@@ -66,49 +66,46 @@ pub async fn managed_objects(
     Ok(out)
 }
 
+enum Signal {
+    Owner(Message),
+    Object(Message),
+}
+
 struct Signals {
     owners: MessageStream,
-    added: MessageStream,
-    removed: MessageStream,
-    changed: MessageStream,
+    objects: MessageStream,
 }
 
 impl Signals {
     async fn listen(connection: &Connection, service: &'static str) -> zbus::Result<Signals> {
-        let stream = |interface: &'static str, member: &'static str| async move {
-            let rule = MatchRule::builder()
-                .msg_type(zbus::message::Type::Signal)
-                .sender(service)?
-                .interface(interface)?
-                .member(member)?
-                .build();
-            MessageStream::for_match_rule(rule, connection, Some(OBJECT_SIGNAL_QUEUE)).await
-        };
+        let sent_by_service = MatchRule::builder()
+            .msg_type(zbus::message::Type::Signal)
+            .sender(service)?
+            .build();
         Ok(Signals {
             owners: name_owner::stream(connection, Watched::Name(service), OWNER_SIGNAL_QUEUE)
                 .await?,
-            added: stream(OBJECT_MANAGER, "InterfacesAdded").await?,
-            removed: stream(OBJECT_MANAGER, "InterfacesRemoved").await?,
-            changed: stream(PROPERTIES, "PropertiesChanged").await?,
+            objects: MessageStream::for_match_rule(
+                sent_by_service,
+                connection,
+                Some(OBJECT_SIGNAL_QUEUE),
+            )
+            .await?,
         })
     }
 
-    async fn next(&mut self) -> Option<zbus::Result<Message>> {
+    async fn next(&mut self) -> Option<zbus::Result<Signal>> {
         tokio::select! {
-            msg = self.owners.next() => msg,
-            msg = self.added.next() => msg,
-            msg = self.removed.next() => msg,
-            msg = self.changed.next() => msg,
+            msg = self.owners.next() => msg.map(|msg| msg.map(Signal::Owner)),
+            msg = self.objects.next() => msg.map(|msg| msg.map(Signal::Object)),
         }
     }
 
-    async fn next_in_burst(&mut self) -> Option<Message> {
+    async fn next_in_burst(&mut self) -> Option<Signal> {
         tokio::select! {
             biased;
-            msg = self.owners.next() => msg?.ok(),
-            msg = self.added.next() => msg?.ok(),
-            msg = self.removed.next() => msg?.ok(),
-            msg = self.changed.next() => msg?.ok(),
+            msg = self.owners.next() => msg?.ok().map(Signal::Owner),
+            msg = self.objects.next() => msg?.ok().map(Signal::Object),
             () = tokio::time::sleep(BURST_GAP) => None,
         }
     }
@@ -138,10 +135,10 @@ pub async fn mirror_at(
         if updates.send(mirrored.model.clone()).is_err() {
             return;
         }
-        while let Some(Ok(msg)) = signals.next().await {
-            let mut heard = apply(&connection, service, root, &mut mirrored, &msg).await;
-            while let Some(msg) = signals.next_in_burst().await {
-                heard |= apply(&connection, service, root, &mut mirrored, &msg).await;
+        while let Some(Ok(signal)) = signals.next().await {
+            let mut heard = apply(&connection, service, root, &mut mirrored, &signal).await;
+            while let Some(signal) = signals.next_in_burst().await {
+                heard |= apply(&connection, service, root, &mut mirrored, &signal).await;
             }
             if heard && updates.send(mirrored.model.clone()).is_err() {
                 break;
@@ -169,28 +166,42 @@ async fn apply(
     service: &str,
     root: &str,
     mirrored: &mut Mirrored,
+    signal: &Signal,
+) -> bool {
+    match signal {
+        Signal::Owner(msg) => owner_changed(connection, service, root, mirrored, msg).await,
+        Signal::Object(msg) => object_changed(mirrored, msg),
+    }
+}
+
+async fn owner_changed(
+    connection: &Connection,
+    service: &str,
+    root: &str,
+    mirrored: &mut Mirrored,
     msg: &Message,
 ) -> bool {
-    let header = msg.header();
-    let member = header.member().map(ToString::to_string).unwrap_or_default();
-    if member == "NameOwnerChanged" {
-        let Some(change) = name_owner::changed(msg) else {
-            return false;
-        };
-        mirrored.owner = change.owner();
-        mirrored.model = match mirrored.owner {
-            Some(_) => Some(
-                managed_objects(connection, service, root)
-                    .await
-                    .unwrap_or_default(),
-            ),
-            None => None,
-        };
-        return true;
-    }
+    let Some(change) = name_owner::changed(msg) else {
+        return false;
+    };
+    mirrored.owner = change.owner();
+    mirrored.model = match mirrored.owner {
+        Some(_) => Some(
+            managed_objects(connection, service, root)
+                .await
+                .unwrap_or_default(),
+        ),
+        None => None,
+    };
+    true
+}
+
+fn object_changed(mirrored: &mut Mirrored, msg: &Message) -> bool {
     if !mirrored.sent_by_owner(msg) {
         return false;
     }
+    let header = msg.header();
+    let member = header.member().map(ToString::to_string).unwrap_or_default();
     let model = &mut mirrored.model;
     match member.as_str() {
         "InterfacesAdded" => interfaces_added(model, msg),

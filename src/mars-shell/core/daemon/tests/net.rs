@@ -18,6 +18,7 @@ use common::user_manager::FakeUserManager;
 use common::{Bus, BusKind, Core, LONG_WAIT, eventually, snap};
 use mars_core_proto::client::{CallError, Client};
 use mars_core_proto::{Role, ToCore};
+use rustix::process::{Pid, Signal, kill_process};
 use serde_json::{Value, json};
 use tokio::runtime::Runtime;
 use zbus::Connection;
@@ -35,6 +36,7 @@ const SIGNAL_AGENT_OWNER: &str = "signal agent at ";
 const HEADSET_PATH: &str = "/org/bluez/hci0/dev_AA";
 const MOUSE_PATH: &str = "/org/bluez/hci0/dev_BB";
 const SPEAKER_PATH: &str = "/org/bluez/hci0/dev_CC";
+const DEVICES_ON_A_FULL_ADAPTER: usize = 40;
 const RIGHT_PASSWORD: &str = "right";
 const LOG_POLL: Duration = Duration::from_millis(20);
 const ONLY_GETTERS: [&str; 2] = ["GetOrderedNetworks", "GetDiagnostics"];
@@ -802,6 +804,79 @@ fn an_observing_core_only_reads_wifi_and_bluetooth() {
     drop(ui);
     drop(core);
     drop(fakes);
+}
+
+async fn serve_full_adapter(server: &zbus::ObjectServer, log: &Log, device_name: &str) {
+    let adapter = BtAdapter {
+        log: Arc::clone(log),
+    };
+    server.at("/org/bluez/hci0", adapter).await.unwrap();
+    for number in 0..DEVICES_ON_A_FULL_ADAPTER {
+        let device = BtDevice {
+            log: Arc::clone(log),
+            name: format!("{device_name} {number}"),
+            icon: "audio-card".into(),
+            paired: true,
+            connected: false,
+        };
+        server.at(numbered_device(number), device).await.unwrap();
+    }
+}
+
+async fn take_full_adapter(server: &zbus::ObjectServer) {
+    for number in 0..DEVICES_ON_A_FULL_ADAPTER {
+        let path = numbered_device(number);
+        server.remove::<BtDevice, _>(path).await.unwrap();
+    }
+    server
+        .remove::<BtAdapter, _>("/org/bluez/hci0")
+        .await
+        .unwrap();
+}
+
+fn numbered_device(number: usize) -> String {
+    format!("/org/bluez/hci0/dev_{number:02}")
+}
+
+fn shows_every_device_named(core: &Core, device_name: &str) -> bool {
+    let rows = topic(core, "bluetooth.devices");
+    let shown = rows.as_array().map_or(0, |rows| {
+        rows.iter()
+            .filter(|row| {
+                row["name"]
+                    .as_str()
+                    .is_some_and(|name| name.starts_with(device_name))
+            })
+            .count()
+    });
+    topic(core, "bluetooth")["state"] == "on" && shown == DEVICES_ON_A_FULL_ADAPTER
+}
+
+#[test]
+fn an_adapter_that_drops_and_returns_while_core_is_frozen_is_still_there() {
+    let bus = Bus::start(BusKind::System);
+    let fakes = Fakes::start(&bus);
+    let server = fakes.bluez.object_server();
+    fakes.runtime.block_on(async {
+        server
+            .remove::<BtAdapter, _>("/org/bluez/hci0")
+            .await
+            .unwrap();
+        serve_full_adapter(server, &fakes.log, "Before").await;
+    });
+    let core = Core::start_with(
+        &["--modules", "bluetooth", "--observe"],
+        &[("DBUS_SYSTEM_BUS_ADDRESS", &bus.address)],
+    );
+    eventually(LONG_WAIT, || shows_every_device_named(&core, "Before"));
+    let frozen = Pid::from_raw(i32::try_from(core.pid()).unwrap()).unwrap();
+    kill_process(frozen, Signal::STOP).unwrap();
+    fakes.runtime.block_on(async {
+        take_full_adapter(server).await;
+        serve_full_adapter(server, &fakes.log, "After").await;
+    });
+    kill_process(frozen, Signal::CONT).unwrap();
+    eventually(LONG_WAIT, || shows_every_device_named(&core, "After"));
 }
 
 impl Fakes {

@@ -168,6 +168,10 @@ when the service's name changes owner. A burst of signals within 5 ms is one upd
 - zbus can't check a well-known sender name on its side, so every rule on a connection gets
   every other rule's signals. The mirror keeps only what the name's current owner sent, and
   sends no update for a burst that held nothing from it.
+- Every signal of the service comes through one stream, because only one stream keeps the order
+  they were sent in. An adapter that drops and returns while core is frozen (a resume from
+  sleep) leaves both its InterfacesRemoved and its InterfacesAdded waiting; with a stream per
+  signal the removal could be applied last, and the adapter stayed gone.
 - Invalidated properties are dropped from the copy, as GDBusProxy does without
   GET_INVALIDATED_PROPERTIES.
 - `DBUS_SYSTEM_BUS_ADDRESS` (the tests' private bus) wins over the system's.
