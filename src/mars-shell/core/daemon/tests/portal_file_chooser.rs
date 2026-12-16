@@ -44,6 +44,12 @@ impl World {
         common::remove_dir_if_present(&home);
         fs::create_dir_all(home.join("Pictures")).unwrap();
         fs::write(home.join("Pictures/sea.png"), b"\x89PNG\r\n\x1a\n").unwrap();
+        fs::create_dir_all(home.join(".config")).unwrap();
+        fs::write(
+            home.join(".config/user-dirs.dirs"),
+            "XDG_PICTURES_DIR=\"$HOME/Pictures\"\n",
+        )
+        .unwrap();
         let home_text = home.to_str().unwrap();
         let state = format!("{home_text}/.local/state");
         let core = Core::start_with(

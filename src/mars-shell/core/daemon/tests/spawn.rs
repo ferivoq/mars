@@ -322,8 +322,7 @@ fn an_app_is_held_until_its_own_scope_holds_it(ui: &mut Client, table: &Table, c
         dirs.user_state.to_str().unwrap(),
         "the user's own, not core's scratch"
     );
-    let user_cache = std::env::var("XDG_CACHE_HOME").unwrap_or_else(|_| "unset".into());
-    assert_eq!(start["XDG_CACHE_HOME"], user_cache);
+    assert_eq!(start["XDG_CACHE_HOME"], "unset");
     assert_eq!(start["MARS_CORE_USER"], "unset");
     reaped(&start["pid"]);
 }

@@ -4,7 +4,10 @@ Each file here is its own test crate, run against a real `mars-core` binary star
 `--profile test` in a temp directory of its own (`common::Core`). The test profile sets the
 parent-death signal, so a core never outlives the test that started it. Its `MARS_PREFIX` is an
 empty folder unless the test passes its own: a test core never reads the machine's installed
-data (`/usr/share/mars`), and a test that needs some builds a prefix holding just that.
+data (`/usr/share/mars`), and a test that needs some builds a prefix holding just that. Its `HOME`
+is an empty folder too, with the session's `XDG_*_HOME`, `CLAUDE_CONFIG_DIR` and `HYPRSHOT_DIR`
+removed (they would win over `HOME`), unless the test passes its own: a test core acts, so on the user's folders it
+would change their files. `XDG_RUNTIME_DIR` is still the session's unless the test passes one.
 
 ## Conventions every test file follows
 
@@ -287,6 +290,14 @@ the core fetch from it with `MARS_CORE_COVER_URLS`; curl is the real one.
 `Bus::core` waits for `notify {server: owned}`: the socket answers before the bus name is
 taken, and a slow (debug) build lost that race.
 
+## sounds_files.rs
+
+`curl` is a fake that saves a WAV header, and `ffmpeg` one that says the file plays for 0.1 s, so
+a catalog's remote sound is "downloaded" and placed with no network. `pw-play` only logs.
+`curl` waits while the file `hold-downloads` exists, so a test can change things during a download.
+`ffmpeg` fails when asked for raw samples, which is how `clicks` decodes, after logging whether the
+file was there: no sound device is ever opened.
+
 ## spawn.rs
 
 Test cores whose PATH holds only fake programs: shell scripts (builtins only) that write how they
@@ -356,8 +367,7 @@ private bus with the same monitor as the Demo tests (`Setup::with(SLACK)`). Its 
 made from the start time, so rows are found by their words. It sends a reply's Message 500 ms
 after SendReply answers. `common::demo::Home` is a folder of the test's own holding an empty
 `prefix/bin/mars-inbox` (the core's `MARS_PREFIX`), so `inbox.accounts` lists accounts; it is the
-core's `HOME` and `XDG_STATE_HOME` too. A test-profile core reads and writes the user's own state dir for
-`inbox.json` (`options::user_dir`), so without that a test would write into the real file.
+core's `HOME` and `XDG_STATE_HOME` too, where the test finds `inbox.json` (`options::user_dir`).
 
 ## inbox_slack_statuses.rs
 

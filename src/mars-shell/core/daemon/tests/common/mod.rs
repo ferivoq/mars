@@ -45,6 +45,15 @@ const DEAD_BUS: &str = "unix:path=/nonexistent";
 const NO_DISPLAY: &str = "mars-core-test-no-display";
 const NO_GH_ACCOUNT: &str = "gh-signed-out";
 const EMPTY_PREFIX: &str = "empty-prefix";
+const OWN_HOME: &str = "home";
+const USER_FOLDERS: [&str; 6] = [
+    "CLAUDE_CONFIG_DIR",
+    "HYPRSHOT_DIR",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+    "XDG_STATE_HOME",
+    "XDG_CACHE_HOME",
+];
 
 static NEXT_CORE_NUMBER: AtomicU32 = AtomicU32::new(0);
 
@@ -87,7 +96,12 @@ impl Core {
         let log = File::create(self.dir.join("core.log")).unwrap();
         let empty_prefix = self.dir.join(EMPTY_PREFIX);
         fs::create_dir_all(&empty_prefix).unwrap();
+        let own_home = self.dir.join(OWN_HOME);
+        fs::create_dir_all(&own_home).unwrap();
         let mut command = Command::new(env!("CARGO_BIN_EXE_mars-core"));
+        for folder in USER_FOLDERS {
+            command.env_remove(folder);
+        }
         command
             .args(["--profile", "test", "--dir"])
             .arg(&self.dir)
@@ -100,6 +114,7 @@ impl Core {
             .env_remove("GITHUB_TOKEN")
             .env("GH_CONFIG_DIR", self.dir.join(NO_GH_ACCOUNT))
             .env("MARS_PREFIX", empty_prefix)
+            .env("HOME", own_home)
             .envs(self.env.iter().map(|(name, value)| (name, value)))
             .stdin(Stdio::null())
             .stdout(Stdio::null())

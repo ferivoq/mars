@@ -170,6 +170,11 @@ impl Catalog {
     }
 
     #[must_use]
+    pub(super) fn is_empty(&self) -> bool {
+        self.themes.is_empty()
+    }
+
+    #[must_use]
     pub(super) fn has(&self, theme: &str) -> bool {
         self.themes.contains_key(theme)
     }

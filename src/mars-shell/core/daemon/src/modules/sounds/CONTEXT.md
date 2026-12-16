@@ -83,6 +83,14 @@ variants of other events are ignored, so the format can grow without breaking a 
   ~30 placed files at ~35 ms of ffmpeg each would cost about a second of CPU at every start.
   Every file in the folder was decoded once when it was fetched (or written by ffmpeg), so a
   wrong header is the only failure left to catch.
+- A downloaded sound that isn't on disk when its event should sound (for Keys and Clicks: when
+  clicks is told) makes core fetch what is missing; that one sound is skipped. Nothing watches the
+  folder. This happens at most once in 10 minutes: offline, or with one file that can't be fetched
+  (which fails the whole change), every notification would download the theme again.
+- While the catalog is empty (`theme/sounds` missing or unreadable) no change is applied, one
+  already waiting included: every sound would look unused, and the clean-up would delete them all.
+  `sounds.theme` and `sounds.pick` answer `unavailable`. One theme missing from a catalog that has
+  others is a theme that was removed: its events fall back and its files are cleaned up.
 - Only a core that may act writes the folder. A dev core reads the user's folder (XDG_DATA_HOME
   isn't moved for dev) and plays what is placed there; previews go to its own scratch cache.
 - Previews: `$XDG_CACHE_HOME/mars/sounds/preview/<key>.<ext>`, a hit is touched, and

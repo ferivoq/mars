@@ -29,6 +29,7 @@ use crate::util::uevent::{self, Uevent, Uevents};
 
 const CATALOG_FOLDER: &str = "sounds";
 const CATALOG_SETTLE: Duration = Duration::from_millis(40);
+const FETCH_AGAIN_AFTER: Duration = Duration::from_mins(10);
 const LOGIN_MARK: &str = "login-sound";
 const SESSION_TOPIC: &str = "session";
 
@@ -62,6 +63,7 @@ pub(super) struct Runner {
     bytes: u64,
     pub waiting: VecDeque<Change>,
     applying: JoinSet<Applied>,
+    fetched_again: Option<Instant>,
     pub player: Player,
     pub previews: Previews,
     clicks_told: Option<ClicksTold>,
@@ -101,6 +103,7 @@ impl Runner {
             bytes,
             waiting: VecDeque::new(),
             applying: JoinSet::new(),
+            fetched_again: None,
             player: Player::default(),
             previews: Previews::default(),
             clicks_told: None,
@@ -108,12 +111,9 @@ impl Runner {
         };
         runner.publish_catalog();
         runner.publish();
+        runner.reconcile();
         runner.tell_clicks();
         runner.greet_the_login().await;
-        if runner.ctx.acting().is_ok() {
-            runner.waiting.push_back(Change::Reconcile);
-            runner.start_next();
-        }
         Ok(runner)
     }
 
@@ -171,7 +171,7 @@ impl Runner {
 
     pub(super) fn play(&mut self, event: EventId) {
         let Some(file) = self.file_of(event) else {
-            return;
+            return self.fetch_again_if_gone(event);
         };
         let volume = self.volumes.of(event.group());
         self.player.play(Heard::Event(event), &file, volume);
@@ -183,18 +183,45 @@ impl Runner {
             .play(Heard::File(file.to_path_buf()), file, volume);
     }
 
+    fn placed_file(&self, slot: Slot, source: &Source) -> Option<PathBuf> {
+        let file = self.placement.file_to_play(&self.folder, slot, source)?;
+        (matches!(source, Source::Installed(_)) || file.exists()).then_some(file)
+    }
+
+    fn is_gone(&self, event: EventId) -> bool {
+        let Some(chosen) = self.effective.0.get(&event) else {
+            return false;
+        };
+        let variants = chosen.variants.as_ref().map(Cuts::entries);
+        self.placed_file(Slot::Main(event), &chosen.source)
+            .is_none()
+            || variants.into_iter().flatten().any(|(cut, source)| {
+                self.placed_file(Slot::Variant(event, cut), source)
+                    .is_none()
+            })
+    }
+
+    fn fetch_again_if_gone(&mut self, event: EventId) {
+        let tried_lately = self
+            .fetched_again
+            .is_some_and(|at| at.elapsed() < FETCH_AGAIN_AFTER);
+        if tried_lately || !self.applying.is_empty() || !self.is_gone(event) {
+            return;
+        }
+        self.fetched_again = Some(Instant::now());
+        self.reconcile();
+    }
+
     fn file_of(&self, event: EventId) -> Option<PathBuf> {
         let chosen = self.effective.0.get(&event)?;
-        self.placement
-            .file_to_play(&self.folder, Slot::Main(event), &chosen.source)
+        self.placed_file(Slot::Main(event), &chosen.source)
     }
 
     fn cuts_of(&self, event: EventId) -> Option<Cuts<PathBuf>> {
         let chosen = self.effective.0.get(&event)?;
         let variants = chosen.variants.as_ref().and_then(|variants| {
             let placed = variants.try_map(|cut, source| {
-                self.placement
-                    .file_to_play(&self.folder, Slot::Variant(event, cut), source)
+                self.placed_file(Slot::Variant(event, cut), source)
                     .ok_or(())
             });
             placed.ok()
@@ -211,8 +238,7 @@ impl Runner {
 
     pub(super) fn applied_file(&self, event: EventId, theme: &str) -> Option<PathBuf> {
         let chosen = self.applied_chosen(event, theme)?;
-        self.placement
-            .file_to_play(&self.folder, Slot::Main(event), &chosen.source)
+        self.placed_file(Slot::Main(event), &chosen.source)
             .filter(|file| file.exists())
     }
 
@@ -227,10 +253,7 @@ impl Runner {
             return cuts.clone();
         }
         let Ok(local) = cuts.try_map(|cut, source| {
-            let placed = self
-                .placement
-                .file_to_play(&self.folder, Slot::Variant(event, cut), source)
-                .filter(|file| file.exists());
+            let placed = self.placed_file(Slot::Variant(event, cut), source);
             Ok::<Source, Infallible>(placed.map_or_else(|| source.clone(), Source::Installed))
         });
         local
@@ -241,6 +264,10 @@ impl Runner {
             return;
         }
         while let Some(change) = self.waiting.pop_front() {
+            if self.catalog.is_empty() {
+                self.left_without_a_catalog(change);
+                continue;
+            }
             let (choice, writes, reply) = match self.wanted(change) {
                 Ok(wanted) => wanted,
                 Err((error, reply)) => {
@@ -273,6 +300,15 @@ impl Runner {
         }
     }
 
+    fn left_without_a_catalog(&mut self, change: Change) {
+        match change {
+            Change::Reconcile => self.tell_clicks(),
+            Change::Asked(cmd) => cmd
+                .reply
+                .err(CmdError::unavailable("No sound themes installed".into())),
+        }
+    }
+
     async fn finished(&mut self, applied: Applied) {
         self.busy.clear();
         let answer = match applied.placement {
@@ -280,6 +316,7 @@ impl Runner {
                 self.placement = placement;
                 self.choice = applied.choice;
                 self.effective = self.choice.effective(&self.catalog);
+                self.forget_clicks_told();
                 Ok(json!({}))
             }
             Err(error) => {
@@ -311,15 +348,19 @@ impl Runner {
         self.effective = self.choice.effective(&self.catalog);
         self.publish_catalog();
         self.publish();
-        if self.ctx.acting().is_ok()
-            && !self
-                .waiting
-                .iter()
-                .any(|change| matches!(change, Change::Reconcile))
-        {
-            self.waiting.push_back(Change::Reconcile);
-            self.start_next();
+        self.reconcile();
+    }
+
+    fn reconcile(&mut self) {
+        let already_waiting = self
+            .waiting
+            .iter()
+            .any(|change| matches!(change, Change::Reconcile));
+        if self.ctx.acting().is_err() || already_waiting {
+            return;
         }
+        self.waiting.push_back(Change::Reconcile);
+        self.start_next();
     }
 
     fn previewed(&mut self, fetched: super::preview::Fetched) {
@@ -363,6 +404,9 @@ impl Runner {
 
     pub(super) fn tell_clicks(&mut self) {
         let events = [EventId::named(KEY_PRESS), EventId::named(POINTER_CLICK)];
+        for event in events {
+            self.fetch_again_if_gone(event);
+        }
         let [key, click] = events.map(|event| self.cuts_of(event));
         let told = ClicksTold {
             said: json!({"key": key, "click": click, "volume": self.volumes.of(Group::System)}),
