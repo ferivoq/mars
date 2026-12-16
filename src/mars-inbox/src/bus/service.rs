@@ -221,6 +221,11 @@ impl Bus {
             .await);
     }
 
+    pub(crate) async fn missed(&self, chat: &str) {
+        tell!(self, |inbox| Inbox::missed(inbox.signal_emitter(), chat)
+            .await);
+    }
+
     pub(crate) async fn call_changed(&self) {
         tell!(self, |inbox| inbox
             .get()

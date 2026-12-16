@@ -71,15 +71,49 @@ impl Store {
     );
 
     pub(crate) fn messages(&self, chat: &str, before: i64, limit: u32) -> Result<Vec<Shown>> {
+        let from = self.whole(chat).map_or(i64::MIN, |(_, ts)| ts);
+        self.messages_from(chat, from, before, limit)
+    }
+
+    pub(crate) fn messages_anywhere(
+        &self,
+        chat: &str,
+        before: i64,
+        limit: u32,
+    ) -> Result<Vec<Shown>> {
+        self.messages_from(chat, i64::MIN, before, limit)
+    }
+
+    pub(crate) fn whole(&self, chat: &str) -> Option<(String, i64)> {
+        lock(&self.db)
+            .query_row(
+                "SELECT whole_id, whole_ts FROM chats WHERE id = ?1 AND whole_id != ''",
+                params![chat],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()
+            .ok()
+            .flatten()
+    }
+
+    pub(crate) fn set_whole(&self, chat: &str, id: &str, ts: i64) -> Result<()> {
+        lock(&self.db).execute(
+            "UPDATE chats SET whole_id = ?2, whole_ts = ?3 WHERE id = ?1",
+            params![chat, id, ts],
+        )?;
+        Ok(())
+    }
+
+    fn messages_from(&self, chat: &str, from: i64, before: i64, limit: u32) -> Result<Vec<Shown>> {
         let db = lock(&self.db);
         let me = Self::me(&db);
         let before = if before <= 0 { i64::MAX } else { before };
         let sql = format!(
-            "{} WHERE m.chat = ?1 AND m.ts <= ?2 AND (m.parent = '' OR m.in_chat = 1) ORDER BY m.ts DESC, m.id DESC LIMIT ?3",
+            "{} WHERE m.chat = ?1 AND m.ts <= ?2 AND m.ts >= ?4 AND (m.parent = '' OR m.in_chat = 1) ORDER BY m.ts DESC, m.id DESC LIMIT ?3",
             Self::SHOWN
         );
         let mut query = db.prepare_cached(&sql)?;
-        let rows = query.query_map(params![chat, before, limit], Self::shown)?;
+        let rows = query.query_map(params![chat, before, limit, from], Self::shown)?;
         let mut rows: Vec<Shown> = rows.collect::<rusqlite::Result<_>>()?;
         rows.reverse();
         for row in &mut rows {
@@ -220,28 +254,5 @@ impl Store {
         .optional()
         .ok()
         .flatten()
-    }
-
-    pub(crate) fn oldest_in_topic(
-        &self,
-        chat: &str,
-        topic: u32,
-        topic_of: impl Fn(&[u8]) -> Option<u32>,
-    ) -> i32 {
-        let db = lock(&self.db);
-        let Ok(mut query) = db.prepare(
-            "SELECT id, raw FROM messages WHERE chat = ?1 AND raw IS NOT NULL ORDER BY ts ASC",
-        ) else {
-            return 0;
-        };
-        let Ok(rows) = query.query_map(params![chat], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?))
-        }) else {
-            return 0;
-        };
-        rows.flatten()
-            .find(|(_, raw)| topic_of(raw) == Some(topic))
-            .and_then(|(id, _)| id.parse().ok())
-            .unwrap_or(0)
     }
 }

@@ -2,8 +2,8 @@ use anyhow::Result;
 use grammers_client::Client;
 use grammers_tl_types as tl;
 
-use super::Tg;
 use super::sync::{self, peer_ref};
+use super::{Tg, reach};
 
 pub(super) const GENERAL: u32 = 1;
 const GENERAL_ID: i32 = 1;
@@ -123,9 +123,9 @@ pub(super) async fn page(tg: &Tg, client: &Client, chat: &str, wanted: TopicPage
             tl::enums::Message::Empty(_) => None,
         })
         .collect();
-    if ids.is_empty() {
+    let Some(oldest) = ids.iter().min().copied() else {
         return Ok(0);
-    }
+    };
     let mut count = 0;
     for message in client
         .get_messages_by_id(peer, &ids)
@@ -136,6 +136,7 @@ pub(super) async fn page(tg: &Tg, client: &Client, chat: &str, wanted: TopicPage
         sync::keep(tg, &message, false)?;
         count += 1;
     }
+    reach::topic_page_to(tg, chat, topic, oldest);
     Ok(count)
 }
 

@@ -13,7 +13,7 @@ ALTER TABLE messages ADD COLUMN media TEXT NOT NULL DEFAULT '';
 
 type Step = fn(&Connection) -> Result<()>;
 
-const STEPS: [(i32, Step); 13] = [
+const STEPS: [(i32, Step); 14] = [
     (2, to_2),
     (3, to_3),
     (4, to_4),
@@ -27,6 +27,7 @@ const STEPS: [(i32, Step); 13] = [
     (13, to_13),
     (14, to_14),
     (15, to_15),
+    (16, to_16),
 ];
 
 pub(super) fn migrate(db: &Connection, version: i32) -> Result<()> {
@@ -117,6 +118,16 @@ fn to_15(db: &Connection) -> Result<()> {
         "messages",
         "quoted_id",
         "ALTER TABLE messages ADD COLUMN quoted_id TEXT NOT NULL DEFAULT ''",
+    )
+}
+
+fn to_16(db: &Connection) -> Result<()> {
+    add_missing_column(
+        db,
+        "chats",
+        "whole_id",
+        "ALTER TABLE chats ADD COLUMN whole_id TEXT NOT NULL DEFAULT '';
+         ALTER TABLE chats ADD COLUMN whole_ts INTEGER NOT NULL DEFAULT 0",
     )
 }
 

@@ -1,5 +1,5 @@
 use super::support::message;
-use crate::store::{ChatFacts, Message, Rewrite, STATUS_CHAT, Store, status};
+use crate::store::{ChatFacts, Message, Rewrite, STATUS_CHAT, Shown, Store, status};
 
 #[test]
 fn a_thread_with_a_file_is_attached() {
@@ -288,4 +288,21 @@ fn a_reread_message_rewrites_the_last_line_and_refresh_last_undoes_a_set_one() {
         (chat.ts, chat.last.as_str()),
         (10, "Alice: Lunch on Friday?")
     );
+}
+
+#[test]
+fn a_stray_older_message_stays_out_of_the_chat_but_can_be_found() {
+    let store = Store::in_memory().unwrap();
+    for (id, ts, text) in [("5", 5, "old pin"), ("90", 90, "then"), ("91", 91, "now")] {
+        let m = message("c", id, "a", "Alice", false, ts, text);
+        store.add_message(m, true, false).unwrap();
+    }
+    assert_eq!(store.messages("c", 0, 10).unwrap().len(), 3);
+    store.set_whole("c", "90", 90).unwrap();
+    assert_eq!(store.whole("c"), Some(("90".to_string(), 90)));
+    let ids = |rows: Vec<Shown>| rows.into_iter().map(|m| m.id).collect::<Vec<_>>();
+    assert_eq!(ids(store.messages("c", 0, 10).unwrap()), ["90", "91"]);
+    assert_eq!(store.messages_anywhere("c", 0, 10).unwrap().len(), 3);
+    assert_eq!(store.search("c", "pin", 10).unwrap().len(), 1);
+    assert!(store.message("c", "5").unwrap().is_some());
 }

@@ -52,6 +52,8 @@ them. The surface is listed in README.md; this file holds what the types don't s
 - `Message(chat, message)` is new, or the same id again when it changed (an edit, its media).
   A reply comes as Message with `parent` set, and its parent again with the new summary.
 - `History(chat)` says older messages arrived (empty: of many chats).
+- `Missed(chat)` says messages are missing between those shown and the newest (Telegram skipped
+  them): the chat is listed again from its newest, and the rest comes as older messages.
 - `Open(chat)` says a notification was clicked; `OpenReplies(chat, parent)` follows it when
   the click was on a reply.
 - `Activity(chat, activity)`: `what` is "typing", "recording" or "" (Slack: only in the chat on

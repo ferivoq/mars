@@ -3,8 +3,8 @@ use std::time::Instant;
 use anyhow::bail;
 use log::warn;
 
-use super::{Tg, actions, buttons, format, info, media, pins, polls, reactors, search, share};
-use super::{stories, sync, topics, usernames, voice};
+use super::{Tg, actions, buttons, format, info, media, pins, polls, reach, reactors, search};
+use super::{share, stories, sync, topics, usernames, voice};
 use crate::bus::{Backend, Place, Reply};
 use crate::lock::lock;
 use crate::store::{Chat, ChatInfo, STATUS_CHAT, Shown};
@@ -88,6 +88,13 @@ impl Backend for Tg {
             }
             media::fetch(self, chat, message).await
         })
+    }
+
+    fn list_messages(&self, chat: &str, before: i64, limit: u32) -> Option<Vec<Shown>> {
+        let topic = self.topic_in(chat)?;
+        reach::topic_messages(self, chat, topic, before, limit)
+            .inspect_err(|e| warn!("{chat}'s topic {topic}: {e}"))
+            .ok()
     }
 
     fn listed(&self, chat: &str) {

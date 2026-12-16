@@ -519,7 +519,7 @@ pub(super) fn signal_args(msg: &zbus::Message) -> Option<Vec<Value>> {
             let (chat, message): (String, String) = body.deserialize().ok()?;
             vec![chat.into(), message.into()]
         }
-        "History" | "Open" => {
+        "History" | "Missed" | "Open" => {
             let chat: String = body.deserialize().ok()?;
             vec![chat.into()]
         }

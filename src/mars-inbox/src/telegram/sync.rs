@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use anyhow::{Result, anyhow};
 use grammers_client::Client;
@@ -10,13 +11,17 @@ use grammers_session::Session;
 use grammers_session::types::{PeerId, PeerInfo, PeerKind, PeerRef};
 use grammers_tl_types::{self as tl, Deserializable, Serializable};
 use log::{info, warn};
+use tokio::time::timeout;
 
-use super::Tg;
+use super::incoming;
+use super::reach::{self, Mark};
 use super::summary::summary;
+use super::tg::{PAGE, Tg};
 use crate::store::{self, ChatFacts, preview};
 
 pub(super) const ARCHIVE_FOLDER: i32 = 1;
 const FOREVER_MUTE: i32 = i32::MAX - 1;
+const FILL_WAIT: Duration = Duration::from_secs(5);
 
 pub(super) fn chat_id(peer: PeerId) -> String {
     peer.bot_api_dialog_id()
@@ -194,7 +199,7 @@ pub(super) fn keep(tg: &Tg, message: &Message, live: bool) -> Result<bool> {
     if !added {
         tg.store.set_raw(&chat, &id, &raw)?;
     }
-    super::incoming::all_reactions_of(tg, &chat, &message.raw);
+    incoming::all_reactions_of(tg, &chat, &message.raw);
     Ok(added)
 }
 
@@ -237,7 +242,10 @@ fn describe(tg: &Tg, dialog: &Dialog) -> Result<()> {
     tg.set_read_outbox(&chat, raw.read_outbox_max_id);
     let group = is_group(dialog.peer_id());
     if let Some(message) = &dialog.last_message {
+        let held = newest_held(tg, &chat);
         keep(tg, message, false)?;
+        reach::newest_is(tg, &chat, mark_of(message), held)?;
+        reach::receive(tg, &chat, message.id());
     }
     let archived = raw.folder_id == Some(ARCHIVE_FOLDER);
     tg.store.describe_chat(
@@ -317,17 +325,91 @@ pub(super) async fn page(
     before: i32,
     limit: usize,
 ) -> Result<usize> {
+    let messages = fetch(tg, client, chat, before, limit).await?;
+    if before == 0 {
+        let _turn = tg.arriving.lock().await;
+        take_newest(tg, chat, &messages).await?;
+    } else if let Some(oldest) = messages.last() {
+        for message in &messages {
+            keep(tg, message, false)?;
+        }
+        reach::page_to(tg, chat, mark_of(oldest))?;
+    }
+    Ok(messages.len())
+}
+
+async fn fetch(
+    tg: &Tg,
+    client: &Client,
+    chat: &str,
+    before: i32,
+    limit: usize,
+) -> Result<Vec<Message>> {
     let peer = peer_ref(tg, chat).await?;
     let mut messages = client.iter_messages(peer).limit(limit);
     if before > 0 {
         messages = messages.offset_id(before);
     }
-    let mut count = 0;
+    let mut page = Vec::new();
     while let Some(message) = messages.next().await? {
-        keep(tg, &message, false)?;
-        count += 1;
+        page.push(message);
     }
-    Ok(count)
+    Ok(page)
+}
+
+async fn take_newest(tg: &Tg, chat: &str, newest_first: &[Message]) -> Result<()> {
+    let (Some(newest), Some(oldest)) = (newest_first.first(), newest_first.last()) else {
+        return Ok(());
+    };
+    let received = reach::last_received(tg, chat);
+    let held = received.or_else(|| newest_held(tg, chat));
+    for message in newest_first.iter().rev() {
+        if received.is_some_and(|last| message.id() > last) {
+            incoming::arrived(tg, message).await;
+        } else {
+            keep(tg, message, false)?;
+        }
+    }
+    reach::newest_page_to(tg, chat, mark_of(oldest), held)?;
+    reach::receive(tg, chat, newest.id());
+    if received.is_some_and(|last| reach::skips(last, oldest.id())) {
+        tg.missed(chat).await;
+    }
+    Ok(())
+}
+
+pub(super) async fn fetch_skipped(tg: &Tg, message: &Message) {
+    if !matches!(message.peer_id().kind(), PeerKind::Channel) {
+        return;
+    }
+    let chat = chat_id(message.peer_id());
+    let Some(last) = reach::last_received(tg, &chat) else {
+        return;
+    };
+    if !reach::skips(last, message.id()) {
+        return;
+    }
+    if let Err(e) = fill(tg, &chat).await {
+        warn!("{chat}'s messages after {last}: {e}");
+        reach::newest_is(tg, &chat, mark_of(message), Some(last)).ok();
+        tg.missed(&chat).await;
+    }
+}
+
+async fn fill(tg: &Tg, chat: &str) -> Result<()> {
+    let newest = timeout(FILL_WAIT, fetch(tg, tg.client()?, chat, 0, PAGE)).await??;
+    take_newest(tg, chat, &newest).await
+}
+
+fn newest_held(tg: &Tg, chat: &str) -> Option<i32> {
+    tg.store.newest(chat).and_then(|(id, _)| id.parse().ok())
+}
+
+fn mark_of(message: &Message) -> Mark {
+    Mark {
+        id: message.id(),
+        ts: message.date().as_second(),
+    }
 }
 
 pub(super) fn picture_path(pictures: &Path, chat: &str) -> PathBuf {

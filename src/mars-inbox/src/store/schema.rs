@@ -7,7 +7,8 @@ use rusqlite::Connection;
 
 use super::{Store, migrations};
 
-const VERSION: i32 = 15;
+const VERSION: i32 = 16;
+const SCHEMA_VERSION: i32 = 15;
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS chats (
@@ -142,9 +143,7 @@ impl Store {
             |row| row.get(0),
         )?;
         db.execute_batch(SCHEMA)?;
-        if has_chats {
-            migrations::migrate(&db, version)?;
-        }
+        migrations::migrate(&db, if has_chats { version } else { SCHEMA_VERSION })?;
         db.execute_batch(
             "CREATE INDEX IF NOT EXISTS messages_by_parent ON messages (chat, parent, ts)",
         )?;
@@ -162,6 +161,21 @@ impl Store {
 mod tests {
     use super::*;
     use crate::store::status;
+
+    #[test]
+    fn a_store_from_before_whole_marks_gets_them_and_keeps_its_chats() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(SCHEMA).unwrap();
+        db.execute("INSERT INTO chats (id) VALUES ('c')", [])
+            .unwrap();
+        db.pragma_update(None, "user_version", SCHEMA_VERSION)
+            .unwrap();
+        let store = Store::prepare(db).unwrap();
+        assert_eq!(store.whole("c"), None);
+        store.set_whole("c", "9", 9).unwrap();
+        assert_eq!(store.whole("c"), Some(("9".to_string(), 9)));
+        assert!(store.chat("c").unwrap().is_some());
+    }
 
     #[test]
     fn the_first_store_is_carried_over() {

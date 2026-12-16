@@ -147,9 +147,52 @@ impl Thread {
         self.more = true;
         self.asked_phone = false;
         if self.bubbles.is_empty() {
-            self.calls.push(Call::Viewing(false));
-            self.open();
+            self.start_over();
         }
         true
+    }
+
+    pub(in super::super) fn start_over(&mut self) {
+        self.calls.push(Call::Viewing(false));
+        self.open();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::super::PageKind;
+    use super::*;
+
+    fn object(value: &Value) -> Msg {
+        value.as_object().unwrap().clone()
+    }
+
+    fn row(id: i64) -> Msg {
+        object(&json!({"id": id.to_string(), "ts": id, "kind": "text", "text": "hello"}))
+    }
+
+    #[test]
+    fn a_chat_that_missed_messages_lists_its_newest_again() {
+        let chat = object(&json!({"id": "trek", "group": true}));
+        let mut thread = Thread::new(chat, TimeZone::UTC);
+        thread.open();
+        thread.page(thread.serial, vec![row(1), row(2)], PageKind::Opening);
+        thread.message(row(900));
+        thread.calls.clear();
+
+        thread.start_over();
+        assert!(thread.calls.iter().any(|call| matches!(
+            call,
+            Call::Messages {
+                before: 0,
+                kind: PageKind::Opening,
+                ..
+            }
+        )));
+        thread.page(thread.serial, vec![row(899), row(900)], PageKind::Opening);
+        assert!(!thread.bubbles.contains_key("2"));
+        assert!(thread.bubbles.contains_key("899"));
     }
 }

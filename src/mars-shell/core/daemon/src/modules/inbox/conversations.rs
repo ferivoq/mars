@@ -337,6 +337,10 @@ impl Reader {
                 }
             }
             "History" => self.history_reached(service, str_arg(args, 0)),
+            "Missed" => {
+                let key = ChatKey::of_chat(service, str_arg(args, 0));
+                self.open_conversation_signal(&key, name, args);
+            }
             "ChatChanged" => {
                 let chat = args
                     .first()
@@ -398,6 +402,7 @@ impl Reader {
                     model.message(message);
                 }
             }
+            "Missed" => model.start_over(),
             "Deleted" => model.deleted(str_arg(args, 1)),
             "Status" => model.status(str_arg(args, 1), look::int(args.get(2))),
             "Progress" => {

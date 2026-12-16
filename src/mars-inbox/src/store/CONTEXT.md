@@ -30,6 +30,9 @@ milliseconds in `ts`.
 - Pages (`messages`, `replies`): a page ends on a second the next page starts with, so ask
   from the oldest shown and skip the ids already held. Replies are left out of a chat, except
   those sent to the chat too (`in_chat`).
+- `whole`: how far back a chat's messages are held with none missing, where the service marks
+  it (Telegram). `messages` shows none older; `messages_anywhere`, `message` and `search` still
+  find the strays below it (an old pin, a match).
 - `chats_with`: a service whose deletions name only the message (Telegram, outside channels)
   finds the chats holding that id; `except` skips chats whose id starts with a prefix.
 - `merge_chat`: the same person kept under their phone number and under their hidden id.
@@ -99,7 +102,9 @@ milliseconds in `ts`.
 - Never edit `SCHEMA`, `FROM_1`, a version number or the order of the steps in
   `migrations.rs`; stores in the field replay them. `--` comments in `SCHEMA` are part of the
   stored text.
-- `migrate` runs only on a store that already had `chats`; `SCHEMA` (all `IF NOT EXISTS`) runs
+- `SCHEMA` is the store as of version 15 (`SCHEMA_VERSION`): a new store replays the steps after
+  it, so a later column is added by a step alone.
+- A store that already had `chats` replays the steps since its own version; `SCHEMA` (all `IF NOT EXISTS`) runs
   first, so a store carried over from the first version has just got a whole `people` table.
   Each step checks `pragma_table_info` first, so a step is safe to replay.
 - Steps 3, 5 and 10 delete the `synced` meta key to ask the service for contacts and pins

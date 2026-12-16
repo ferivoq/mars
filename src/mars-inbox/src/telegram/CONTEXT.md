@@ -25,8 +25,9 @@
   the new counts follows.
 - Deleting only from this account's own view sends `revoke: false` (private chats); channels
   and "everyone" delete for all.
-- `Tg` fields: `outbox` is per chat the newest of our messages they have read; `warm` holds
-  chats whose newest page was fetched this run (a failed fetch removes it); `password` is
+- `Tg` fields: `outbox` is per chat the newest of our messages they have read; `warm` says when
+  each chat's newest page was last fetched (a failed fetch removes it), and a chat on screen gets
+  it again after 10 minutes, by the wall clock so that sleep counts; `password` is
   where `Password` on the bus hands the answer while sign-in asks; `typing` counts per (chat,
   who) so an older "typing" ending does not clear a newer one; `topic` is the forum topic
   shown now (General needs no reply id).
@@ -45,6 +46,18 @@
   chat id equal to our own counts as ours; those messages are read as they are written.
 - A reply to a forum topic's first message that quotes nothing is no reply. A reply header to
   another chat gives only its quote.
+- A chat's history is paged from the mark it is whole down to (`reach.rs`), never from its oldest
+  message held: pins and search matches put years-old messages in the store, and paging from one
+  skips all between. Only a page moves the mark. A chat whose newest messages, at start-up or on
+  its first page, don't meet those held starts over from its newest, and takes the older mark back once a page reaches it.
+  A topic has a mark of its own, for as long as the daemon runs.
+- Telegram answers "too long" for a chat that missed too much, and grammers moves past it without
+  telling anyone. A channel's or supergroup's messages are numbered one by one, so one that skips a
+  number (`last_received`) waits (5 s at most) for the newest page, whose new messages arrive first
+  and in order, since the shell puts each at the end. A gap larger than the page is marked, and
+  `Missed` has an open chat start over. Only one batch arrives at a time (`arriving`). A message
+  deleted before it reached us skips a number too: that costs one page. Private chats and small
+  groups share one numbering, so there only the page fetched on opening shows what was missed.
 - A message already held is stored again as it is now (views, counts, buttons change). History
   and live messages both carry their reactions; a message naming none has none left.
 - "For ever" mute comes as a date far ahead (`i32::MAX - 1` and up) and is stored as -1.

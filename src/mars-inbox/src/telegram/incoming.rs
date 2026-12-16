@@ -10,7 +10,7 @@ use grammers_tl_types as tl;
 use log::warn;
 
 use super::sync::{self, chat_id};
-use super::{Tg, summary};
+use super::{Tg, reach, summary};
 use crate::clock::whole_secs;
 use crate::store::{ChatFacts, preview, status};
 
@@ -137,6 +137,13 @@ pub(super) async fn on_reactions(tg: &Tg, update: tl::types::UpdateMessageReacti
 }
 
 async fn on_message(tg: &Tg, message: &Message) {
+    let _turn = tg.arriving.lock().await;
+    sync::fetch_skipped(tg, message).await;
+    arrived(tg, message).await;
+    reach::receive(tg, &chat_id(message.peer_id()), message.id());
+}
+
+pub(super) async fn arrived(tg: &Tg, message: &Message) {
     let chat = chat_id(message.peer_id());
     let added = match sync::keep(tg, message, true) {
         Ok(added) => added,
@@ -333,7 +340,7 @@ async fn read_here(tg: &Tg, chat: &str, unread: i32) {
 
 async fn read_there(tg: &Tg, chat: &str, max_id: i32) {
     tg.set_read_outbox(chat, max_id);
-    let Ok(messages) = tg.store.messages(chat, 0, RECENT_MESSAGES) else {
+    let Ok(messages) = tg.store.messages_anywhere(chat, 0, RECENT_MESSAGES) else {
         return;
     };
     for message in messages {

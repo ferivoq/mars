@@ -11,7 +11,7 @@ use tokio::sync::oneshot;
 
 use super::tg::{EXIT_LOGGED_OUT, PAGE};
 use super::topics::TopicPage;
-use super::{Tg, folders, format, incoming, sync, topics};
+use super::{Tg, folders, format, incoming, reach, sync, topics};
 use crate::bus::unmarked_emoji;
 use crate::lock::lock;
 use crate::store::ChatFacts;
@@ -58,9 +58,7 @@ fn topic_page_limit() -> i32 {
 pub(super) async fn more_history(tg: &Tg, chat: &str) -> Result<()> {
     let client = tg.client()?;
     if let Some(topic) = tg.topic_in(chat) {
-        let before = tg.store.oldest_in_topic(chat, topic, |raw| {
-            sync::decode(raw).map(|m| topics::topic_of(&m))
-        });
+        let before = reach::topic_from(tg, chat, topic).unwrap_or(0);
         let wanted = TopicPage {
             topic,
             before,
@@ -71,10 +69,7 @@ pub(super) async fn more_history(tg: &Tg, chat: &str) -> Result<()> {
         }
         return Ok(());
     }
-    let (_, oldest) = tg.store.oldest(chat)?;
-    let before = oldest
-        .and_then(|(id, _, _)| id.parse::<i32>().ok())
-        .unwrap_or(0);
+    let before = reach::whole_from(tg, chat).map_or(0, |mark| mark.id);
     if sync::page(tg, client, chat, before, PAGE).await? > 0 {
         tg.history_changed(chat).await;
     }

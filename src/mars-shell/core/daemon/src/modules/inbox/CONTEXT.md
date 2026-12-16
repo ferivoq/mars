@@ -274,7 +274,8 @@ U+001C..U+001F. Links keep their marks.
 - Photos, stickers and GIFs not here are fetched by themselves, two at a time, the newest first.
   Ones that couldn't come are never asked again, also across a reopening.
 - MoreHistory is queued when the daemon has no more (the phone may); the History signal lets
-  more be asked again, and an empty list opens again.
+  more be asked again, and an empty list opens again. The Missed signal opens an open chat again
+  at its newest: a message that arrives always goes at the end, so a hole can't be filled in place.
 - Typing/recording is taken back after 25 s, or when a message of theirs comes; with one
   doing and a message from someone else, that one is taken back too.
 - A chat GetChat doesn't know is opened as itself (name: the id before `@`, a group if it ends

@@ -12,14 +12,16 @@ use log::{error, warn};
 use tokio::sync::oneshot;
 
 use super::session::SqlSession;
-use super::{incoming, media, stories, sync, topics};
+use super::{incoming, media, reach, stories, sync, topics};
 use crate::bus::{Activity, Bus, State};
 use crate::chat_notes;
+use crate::clock::{unix_now, whole_secs};
 use crate::notify::{self, Notification};
 use crate::store::Store;
 
 pub(crate) const APP: &str = "Telegram";
 const VIEWING_FOR: Duration = Duration::from_secs(50);
+const WARM_FOR: Duration = Duration::from_mins(10);
 pub(super) const PAGE: usize = 50;
 pub(super) const EXIT_LOGGED_OUT: i32 = 3;
 
@@ -37,11 +39,15 @@ pub(crate) struct Tg {
     pub(super) self_id: Mutex<String>,
     pub(super) viewing: Mutex<(String, Instant)>,
     pub(super) outbox: Mutex<HashMap<String, i32>>,
-    pub(super) warm: Mutex<HashSet<String>>,
+    pub(super) warm: Mutex<HashMap<String, i64>>,
     pub(super) password: Mutex<Option<PasswordAsk>>,
     pub(super) typing: Mutex<HashMap<(String, String), u64>>,
     pub(super) typing_pictures_asked: Mutex<HashSet<String>>,
     pub(super) topic: Mutex<Option<(String, u32)>>,
+    pub(super) topic_from: Mutex<HashMap<(String, u32), i32>>,
+    pub(super) earlier: Mutex<HashMap<String, reach::Stretch>>,
+    pub(super) last_received: Mutex<HashMap<String, i32>>,
+    pub(super) arriving: tokio::sync::Mutex<()>,
     pub(super) recording: Mutex<Option<crate::voice::Recording>>,
     pub(super) stories: stories::Stories,
 }
@@ -70,6 +76,10 @@ impl Tg {
             typing: Mutex::default(),
             typing_pictures_asked: Mutex::default(),
             topic: Mutex::default(),
+            topic_from: Mutex::default(),
+            earlier: Mutex::default(),
+            last_received: Mutex::default(),
+            arriving: tokio::sync::Mutex::default(),
             recording: Mutex::new(None),
             stories: stories::Stories::default(),
         });
@@ -124,6 +134,12 @@ impl Tg {
     pub(super) async fn history_changed(&self, chat: &str) {
         if let Some(bus) = self.bus.get() {
             bus.history(chat).await;
+        }
+    }
+
+    pub(super) async fn missed(&self, chat: &str) {
+        if let Some(bus) = self.bus.get() {
+            bus.missed(chat).await;
         }
     }
 
@@ -229,11 +245,22 @@ impl Tg {
             .await;
     }
 
+    fn went_cold(&self, chat: &str, now: i64) -> bool {
+        let mut warm = lock(&self.warm);
+        let still_warm = warm
+            .get(chat)
+            .is_some_and(|at| (0..whole_secs(WARM_FOR)).contains(&(now - at)));
+        if !still_warm {
+            warm.insert(chat.to_string(), now);
+        }
+        !still_warm
+    }
+
     pub(super) async fn warm(&self, chat: &str) {
-        if !lock(&self.warm).insert(chat.to_string()) {
+        let Ok(client) = self.client() else { return };
+        if !self.went_cold(chat, unix_now()) {
             return;
         }
-        let Ok(client) = self.client() else { return };
         match sync::page(self, client, chat, 0, PAGE).await {
             Ok(_) => self.history_changed(chat).await,
             Err(e) => {

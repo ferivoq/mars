@@ -891,6 +891,9 @@ impl Inbox {
     pub(super) async fn history(emitter: &SignalEmitter<'_>, chat: &str) -> zbus::Result<()>;
 
     #[zbus(signal)]
+    pub(super) async fn missed(emitter: &SignalEmitter<'_>, chat: &str) -> zbus::Result<()>;
+
+    #[zbus(signal)]
     pub(super) async fn open(emitter: &SignalEmitter<'_>, chat: &str) -> zbus::Result<()>;
 
     #[zbus(signal)]
