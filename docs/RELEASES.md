@@ -14,7 +14,7 @@ git push origin dev:main      # refused unless main can move straight forward to
 git fetch origin main:main    # brings the local main along
 ```
 
-Neither command changes the files of the checkout, so `~/stow` stays on `dev`. Moving `main`
+Neither command changes the files of the checkout, so it stays on `dev`. Moving `main`
 also deploys the website when `www/packages/` changed (`.github/workflows/website.yml`).
 
 **An urgent fix** that can't wait for the rest of `dev` is made in a worktree of `main`, pushed to
