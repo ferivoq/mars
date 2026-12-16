@@ -824,3 +824,83 @@
     border-bottom-color: var(--mars-bg-alt) !important;
   }
 }
+
+/* X's Help Center is a site of its own: its roles (--x-bg-primary, --color-bg-primary) read a
+ * --color-* ramp that x.com doesn't have, and the fades over its scrolling text are painted
+ * from it. Mapped the way site-slots maps x.com; written by hand, because the Help Center
+ * turns scripts away. */
+@-moz-document domain("help.x.com"), domain("help.twitter.com") {
+  [data-theme="dark"] {
+    --color-black: var(--mars-bg) !important;
+    --color-white: var(--mars-fg) !important;
+    --color-neutral-0: var(--mars-fg) !important;
+    --color-neutral-50: var(--mars-fg) !important;
+    --color-neutral-100: var(--mars-fg-2) !important;
+    --color-neutral-300: var(--mars-fg-3) !important;
+    --color-neutral-400: var(--mars-fg-3) !important;
+    --color-neutral-700: var(--mars-faint) !important;
+    --color-neutral-800: var(--mars-overlay) !important;
+    --color-neutral-900: var(--mars-surface) !important;
+    --color-neutral-1000: var(--mars-bg-alt) !important;
+    --color-neutral-1100: var(--mars-bg-alt) !important;
+    --color-blue-50: color-mix(in srgb, var(--mars-teal) 35%, var(--mars-fg)) !important;
+    --color-blue-300: var(--mars-accent) !important;
+    --color-blue-400: var(--mars-accent) !important;
+    --color-blue-500: var(--mars-accent) !important;
+    --color-blue-600: var(--mars-accent) !important;
+    --color-blue-700: var(--mars-accent) !important;
+    --color-blue-1100: color-mix(in srgb, var(--mars-accent) 30%, var(--mars-bg)) !important;
+    --color-purple-400: var(--mars-accent-alt) !important;
+    --color-purple-600: var(--mars-accent-alt) !important;
+    --color-plum-50: var(--mars-fg) !important;
+    --color-plum-400: var(--mars-purple) !important;
+    --color-plum-500: var(--mars-purple) !important;
+    --color-plum-600: var(--mars-purple) !important;
+    --color-plum-1100: color-mix(in srgb, var(--mars-purple) 30%, var(--mars-bg)) !important;
+    --color-magenta-500: var(--mars-purple) !important;
+    --color-red-50: color-mix(in srgb, var(--mars-red) 35%, var(--mars-fg)) !important;
+    --color-red-100: color-mix(in srgb, var(--mars-red) 35%, var(--mars-fg)) !important;
+    --color-red-300: var(--mars-red) !important;
+    --color-red-400: var(--mars-red) !important;
+    --color-red-500: var(--mars-red) !important;
+    --color-red-600: var(--mars-red) !important;
+    --color-red-700: var(--mars-red) !important;
+    --color-red-900: color-mix(in srgb, var(--mars-red) 30%, var(--mars-bg)) !important;
+    --color-red-1100: color-mix(in srgb, var(--mars-red) 30%, var(--mars-bg)) !important;
+    --color-orange-50: color-mix(in srgb, var(--mars-orange) 35%, var(--mars-fg)) !important;
+    --color-orange-300: var(--mars-orange) !important;
+    --color-orange-400: var(--mars-orange) !important;
+    --color-orange-500: var(--mars-orange) !important;
+    --color-orange-700: color-mix(in srgb, var(--mars-orange) 30%, var(--mars-bg)) !important;
+    --color-yellow-50: color-mix(in srgb, var(--mars-yellow) 35%, var(--mars-fg)) !important;
+    --color-yellow-500: var(--mars-yellow) !important;
+    --color-yellow-1100: color-mix(in srgb, var(--mars-orange) 30%, var(--mars-bg)) !important;
+    --color-green-50: color-mix(in srgb, var(--mars-green) 35%, var(--mars-fg)) !important;
+    --color-green-400: var(--mars-green) !important;
+    --color-green-500: var(--mars-green) !important;
+    --color-green-700: color-mix(in srgb, var(--mars-green) 30%, var(--mars-bg)) !important;
+    --color-green-1100: color-mix(in srgb, var(--mars-green) 30%, var(--mars-bg)) !important;
+    --color-teal-400: var(--mars-teal) !important;
+    --color-teal-700: color-mix(in srgb, var(--mars-teal) 30%, var(--mars-bg)) !important;
+    --color-white-a5: color-mix(in srgb, var(--mars-fg) 7%, transparent) !important;
+    --color-white-a10: color-mix(in srgb, var(--mars-fg) 10%, transparent) !important;
+    --color-white-a20: color-mix(in srgb, var(--mars-fg) 20%, transparent) !important;
+    --color-white-a30: color-mix(in srgb, var(--mars-fg) 30%, transparent) !important;
+    --color-white-a40: color-mix(in srgb, var(--mars-fg) 40%, transparent) !important;
+    --color-white-a50: color-mix(in srgb, var(--mars-fg) 50%, transparent) !important;
+    --color-white-a60: color-mix(in srgb, var(--mars-fg) 60%, transparent) !important;
+    --color-white-a70: color-mix(in srgb, var(--mars-fg) 70%, transparent) !important;
+    --color-white-a80: color-mix(in srgb, var(--mars-fg) 80%, transparent) !important;
+    --color-white-a90: color-mix(in srgb, var(--mars-fg) 90%, transparent) !important;
+    --color-black-a5: color-mix(in srgb, var(--mars-bg) 5%, transparent) !important;
+    --color-black-a10: color-mix(in srgb, var(--mars-bg) 10%, transparent) !important;
+    --color-black-a20: color-mix(in srgb, var(--mars-bg) 20%, transparent) !important;
+    --color-black-a30: color-mix(in srgb, var(--mars-bg) 30%, transparent) !important;
+    --color-black-a40: color-mix(in srgb, var(--mars-bg) 40%, transparent) !important;
+    --color-black-a50: color-mix(in srgb, var(--mars-bg) 50%, transparent) !important;
+    --color-black-a60: color-mix(in srgb, var(--mars-bg) 60%, transparent) !important;
+    --color-black-a70: color-mix(in srgb, var(--mars-bg) 70%, transparent) !important;
+    --color-black-a80: color-mix(in srgb, var(--mars-bg) 80%, transparent) !important;
+    --color-black-a90: color-mix(in srgb, var(--mars-bg) 90%, transparent) !important;
+  }
+}
