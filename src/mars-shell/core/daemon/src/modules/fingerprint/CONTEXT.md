@@ -74,12 +74,12 @@ hwdb is parsed once and again only when its mtime changes. fprintd is activated 
 page follows `fingerprint` with a reader listed, while the unlock prompt shows with a reader
 listed, the switch on and the lid open, by PAM, as a touch is offered
 to an administrator prompt (`offer_touch`), or once when a reader only fprintd can confirm
-is detected (Reader listing). No reader: never. The lid's
-evdev node (the input device whose `capabilities/sw` has SW_LID) is open only while the prompt
-wants the reader, opened before the lid state is read so a change between the two isn't lost.
+is detected (Reader listing). No reader: never. The lid is
+logind's `LidClosed`, which it announces also while something blocks its own lid handling; its
+signal is followed only while the prompt wants the reader, from before the lid state is read so a
+change between the two isn't lost.
 Waiting for fprintd's name after `none` keeps one bus connection, only while the prompt shows;
-if the evdev node can't be opened (no access), the /proc lid state read when the prompt
-shows is all there is. `/etc/pam.d` is watched only while the page follows.
+without logind the /proc lid state read when the prompt shows is all there is. `/etc/pam.d` is watched only while the page follows.
 
 ## Reader listing
 
@@ -143,8 +143,8 @@ Claim returns, loses it (logged `Dropped`). `held_claims`, `held_asks`, `held_an
 or DeleteEnrolledFinger before or after it deletes, on a `Notify`; `stray_match` sends
 `verify-match` before Claim's and VerifyStart's replies; `leave` and `serve` stop and restart it.
 The machine is a `MARS_SYSROOT`: the hwdb with one supported and one unsupported id, the reader's
-sysfs when plugged, an open lid, settings.toml; `with_lid_switch` adds a SW_LID device whose node
-is a FIFO the test writes evdev records into. Only the test's ui client changes `ui.shown`. The
+sysfs when plugged, an open lid, settings.toml; `logind` takes logind's name on the test's bus, and `lid` sends
+its `LidClosed` signal after one that is about something else. Only the test's ui client changes `ui.shown`. The
 root helper is a listener on `run/mars/fingerprint.sock` answering scripted lines; `ok` writes or
 removes `etc/pam.d/polkit-1` as the helper would.
 

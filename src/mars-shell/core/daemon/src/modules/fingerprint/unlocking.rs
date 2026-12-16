@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use tokio::sync::mpsc::UnboundedSender;
-use tokio::task::{self, JoinHandle};
+use tokio::task::{self, JoinError, JoinHandle};
 
 use super::choices;
 use super::heard::{Heard, Told, UnlockFacts};
@@ -47,8 +47,8 @@ impl Unlocking {
     }
 
     #[must_use]
-    pub(super) fn lid(&self) -> Option<&LidSwitch> {
-        self.lid.as_ref()
+    pub(super) fn lid_mut(&mut self) -> Option<&mut LidSwitch> {
+        self.lid.as_mut()
     }
 
     #[must_use]
@@ -123,7 +123,7 @@ impl Unlocking {
         let heard = wanting.heard.clone();
         let lid_wanted = self.lid.is_none();
         ctx.spawn(async move {
-            let facts = task::spawn_blocking(move || facts(&root, &files, lid_wanted))
+            let facts = facts(root, files, lid_wanted)
                 .await
                 .unwrap_or_else(|error| {
                     log::warn!("fingerprint: reading the unlock switch and the lid: {error}");
@@ -194,16 +194,22 @@ impl Unlocking {
     }
 }
 
-fn facts(root: &Path, files: &SettingsFiles, lid_wanted: bool) -> UnlockFacts {
-    let switched_on = choices::read(files).unlock;
-    let lid = (switched_on && lid_wanted)
-        .then(|| LidSwitch::open(root))
-        .flatten();
-    UnlockFacts {
+async fn facts(
+    root: PathBuf,
+    files: SettingsFiles,
+    lid_wanted: bool,
+) -> Result<UnlockFacts, JoinError> {
+    let switched_on = task::spawn_blocking(move || choices::read(&files).unlock).await?;
+    let lid = if switched_on && lid_wanted {
+        LidSwitch::follow().await
+    } else {
+        None
+    };
+    Ok(UnlockFacts {
         switched_on,
-        lid_shut: lid::is_shut(root),
+        lid_shut: task::spawn_blocking(move || lid::is_shut(&root)).await?,
         lid,
-    }
+    })
 }
 
 #[cfg(test)]

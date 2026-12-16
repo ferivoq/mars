@@ -120,7 +120,7 @@ pub(super) async fn run(ctx: &Ctx) -> anyhow::Result<()> {
             }
             Some(news) = heard.recv() => owner.heard(ctx, news),
             changed = usb_changed(owner.uevents.as_ref()) => owner.usb_changed(ctx, changed),
-            shut = lid_changed(owner.unlocking.lid()) => owner.lid_changed(ctx, shut),
+            shut = lid_changed(owner.unlocking.lid_mut()) => owner.lid_changed(ctx, shut),
             changed = pam_changed(owner.pam_watch.as_ref()) => owner.pam_changed(ctx, changed),
             cmd = ctx.cmd() => owner.answer(ctx, cmd),
         }
@@ -135,7 +135,7 @@ async fn usb_changed(uevents: Option<&Uevents>) -> io::Result<bool> {
     Ok(messages.iter().any(reader::is_usb_device_change))
 }
 
-async fn lid_changed(lid: Option<&LidSwitch>) -> io::Result<bool> {
+async fn lid_changed(lid: Option<&mut LidSwitch>) -> io::Result<bool> {
     let Some(lid) = lid else {
         return future::pending().await;
     };

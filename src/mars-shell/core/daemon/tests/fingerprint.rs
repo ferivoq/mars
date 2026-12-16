@@ -5,14 +5,13 @@
 
 pub mod common;
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::env;
-use std::ffi::c_long;
-use std::fs::{self, File, OpenOptions};
+use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
-use std::process::{self, Command};
+use std::process;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -27,6 +26,7 @@ use serde_json::{Value, json};
 use tokio::runtime::Runtime;
 use tokio::sync::Notify;
 use zbus::Connection;
+use zbus::zvariant::Value as BusValue;
 
 const TOPIC: &str = "fingerprint";
 const READER_TOPIC: &str = "fingerprint.reader";
@@ -42,10 +42,7 @@ const MARS_STACK: &str = "#%PAM-1.0 written by /etc/mars/fingerprint (Settings >
 const HAND_WRITTEN: &str = "refused: /etc/pam.d/polkit-1 was changed by hand";
 const CHANGED_BY_HAND: &str = "The administrator prompts' PAM file was changed by hand";
 const NOT_SET_UP: &str = "Fingerprint for administrator prompts isn't set up yet: run setup.sh.";
-const LID_SWITCH_CLASS: &str = "sys/class/input/event5/device/capabilities";
-const LID_SWITCH_NODE: &str = "dev/input/event5";
-const EV_SW: u16 = 0x05;
-const SW_LID: u16 = 0x00;
+const LOGIND: &str = "org.freedesktop.login1";
 const STOPPED: &str = "Adding the fingerprint was stopped before it began";
 const LOCKED_FIRST: &str = "Not removed: the screen locked first";
 const QUIET_FOR: Duration = Duration::from_millis(800);
@@ -101,29 +98,35 @@ impl Machine {
         self.runtime.block_on(fprintd::leave(fprintd));
     }
 
-    fn with_lid_switch(&self) -> File {
-        let class = self.root.join(LID_SWITCH_CLASS);
-        fs::create_dir_all(&class).unwrap();
-        fs::write(class.join("sw"), "1\n").unwrap();
-        let node = self.root.join(LID_SWITCH_NODE);
-        fs::create_dir_all(node.parent().unwrap()).unwrap();
-        let made = Command::new("mkfifo").arg(&node).status().unwrap();
-        assert!(made.success());
-        OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(&node)
+    fn logind(&self) -> Connection {
+        let connected = zbus::connection::Builder::address(self.bus.address.as_str())
             .unwrap()
+            .name(LOGIND)
+            .unwrap()
+            .build();
+        self.runtime.block_on(connected).unwrap()
     }
 
-    fn lid(&self, switch: &mut File, shut: bool) {
+    fn lid(&self, logind: &Connection, shut: bool) {
         let state = if shut { "closed" } else { "open" };
         fs::write(self.root.join(LID_STATE), format!("state:      {state}\n")).unwrap();
-        let mut record = vec![0u8; 2 * size_of::<c_long>()];
-        record.extend_from_slice(&EV_SW.to_ne_bytes());
-        record.extend_from_slice(&SW_LID.to_ne_bytes());
-        record.extend_from_slice(&i32::from(shut).to_ne_bytes());
-        switch.write_all(&record).unwrap();
+        let unrelated = HashMap::from([("IdleHint", BusValue::from(true))]);
+        let lid = HashMap::from([("LidClosed", BusValue::from(shut))]);
+        for changed in [unrelated, lid] {
+            let body = (
+                "org.freedesktop.login1.Manager",
+                changed,
+                Vec::<String>::new(),
+            );
+            let told = logind.emit_signal(
+                None::<&str>,
+                "/org/freedesktop/login1",
+                "org.freedesktop.DBus.Properties",
+                "PropertiesChanged",
+                &body,
+            );
+            self.runtime.block_on(told).unwrap();
+        }
     }
 
     fn core(&self) -> Core {
@@ -885,16 +888,16 @@ fn hiding_the_prompt_mid_verify_gives_the_reader_back() {
 fn the_lid_shutting_mid_lock_stops_the_verify_and_opening_it_starts_again() {
     let machine =
         Machine::new("lid-mid-lock", true).with_fprintd(Reader::with_prints(&["right-thumb"]));
-    let mut switch = machine.with_lid_switch();
+    let logind = machine.logind();
     let core = machine.core();
     let mut lock = Follower::of(&core, &[UNLOCK_TOPIC]);
     let _locker = show_unlock_prompt(&core);
     lock.state_when(UNLOCK_TOPIC, unlock_is("waiting"));
     eventually(LONG_WAIT, || machine.reader.claimed());
-    machine.lid(&mut switch, true);
+    machine.lid(&logind, true);
     lock.state_when(UNLOCK_TOPIC, unlock_is("none"));
     eventually(LONG_WAIT, || !machine.reader.claimed());
-    machine.lid(&mut switch, false);
+    machine.lid(&logind, false);
     lock.state_when(UNLOCK_TOPIC, unlock_is("waiting"));
     eventually(LONG_WAIT, || machine.reader.claimed());
     assert_eq!(machine.called("VerifyStart any"), 2);
