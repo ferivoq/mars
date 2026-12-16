@@ -11,6 +11,8 @@ const REPO_LIST_ARG: &str = "--repo-list";
 const REPO_ARG: &str = "--repo";
 const SERVER_KEY: &str = "Server";
 const LOG_FILE_KEY: &str = "LogFile";
+const IGNORED_PACKAGES_KEY: &str = "IgnorePkg";
+const IGNORED_GROUPS_KEY: &str = "IgnoreGroup";
 const INCLUDE_KEY: &str = "Include";
 const COMMENT_START: char = '#';
 const GLOB_CHARACTERS: [char; 3] = ['*', '?', '['];
@@ -28,17 +30,63 @@ pub fn configured_repos() -> io::Result<Vec<String>> {
 }
 
 pub fn repo_servers(repo: &str) -> io::Result<Vec<String>> {
-    let servers = pacman_conf(&[REPO_ARG, repo, SERVER_KEY])?;
-    Ok(servers
-        .lines()
-        .map(str::trim)
-        .filter(|server| !server.is_empty())
-        .map(str::to_owned)
-        .collect())
+    configured_values(&[REPO_ARG, repo, SERVER_KEY])
 }
 
 pub fn log_file() -> io::Result<PathBuf> {
     Ok(PathBuf::from(pacman_conf(&[LOG_FILE_KEY])?.trim()))
+}
+
+#[derive(Clone, Default, Debug)]
+pub struct Ignored {
+    packages: Vec<String>,
+    groups: Vec<String>,
+}
+
+impl Ignored {
+    pub fn configured() -> io::Result<Ignored> {
+        Ok(Ignored {
+            packages: configured_values(&[IGNORED_PACKAGES_KEY])?,
+            groups: configured_values(&[IGNORED_GROUPS_KEY])?,
+        })
+    }
+
+    #[cfg(any(test, feature = "test-fixtures"))]
+    #[must_use]
+    pub fn of(packages: &[&str], groups: &[&str]) -> Ignored {
+        let owned = |patterns: &[&str]| patterns.iter().copied().map(str::to_owned).collect();
+        Ignored {
+            packages: owned(packages),
+            groups: owned(groups),
+        }
+    }
+
+    #[must_use]
+    pub fn covers<'group>(
+        &self,
+        package: &str,
+        groups: impl IntoIterator<Item = &'group str>,
+    ) -> bool {
+        any_matches(&self.packages, package)
+            || groups
+                .into_iter()
+                .any(|group| any_matches(&self.groups, group))
+    }
+}
+
+fn any_matches(patterns: &[String], name: &str) -> bool {
+    patterns
+        .iter()
+        .any(|pattern| name_matches(pattern.as_bytes(), name.as_bytes()))
+}
+
+fn configured_values(args: &[&str]) -> io::Result<Vec<String>> {
+    Ok(pacman_conf(args)?
+        .lines()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
+        .collect())
 }
 
 fn pacman_conf(args: &[&str]) -> io::Result<String> {
@@ -221,6 +269,17 @@ mod tests {
         let files = config_files(&conf);
         fs::remove_dir_all(&root).unwrap();
         assert_eq!(files, [conf, mirrors, drop_ins, local, nested]);
+    }
+
+    #[test]
+    fn packages_are_ignored_by_name_pattern_or_group() {
+        let ignored = Ignored::of(&["libcamera", "linux*"], &["kde-*"]);
+        assert!(ignored.covers("libcamera", []));
+        assert!(!ignored.covers("libcamera-ipa", []));
+        assert!(ignored.covers("linux-headers", []));
+        assert!(ignored.covers("kate", ["kde-applications", "kde-utilities"]));
+        assert!(!ignored.covers("gedit", ["gnome-extra"]));
+        assert!(!Ignored::default().covers("libcamera", ["kde-applications"]));
     }
 
     #[test]

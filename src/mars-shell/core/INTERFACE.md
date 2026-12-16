@@ -2851,8 +2851,8 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   repo|aur, desktop: s|null, state: available|installed|update|working|unavailable, version?,
   to?}`; `working` rows join `store.job`. Open is `spawn.app` with `desktop`. `icon` fills in
   once the picture is cached.
-- `store.update_waiting` → `{}`: posts "A Mars update is ready" (sent by `mars-store check`, at
-  most weekly), whose click is `store.update_answered` and opens the Store at Installed. `denied`
+- `store.update_waiting {urgent?: b}` → `{}`: posts "A Mars update is ready" (sent by `mars-store
+  check`, at most weekly), or with `urgent` "An important Mars update is ready", whose click is `store.update_answered` and opens the Store at Installed. `denied`
   in observe mode; any answer but `{}` means nothing was posted. `store.update_done` → `{}`
   withdraws it once the system was updated. Core's own, no backend needed.
 - State `store {backend: starting|ready|failed, online, catalog: {ready, built,
@@ -2894,14 +2894,16 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   replace beside AUR builds or ended holds fails `cant_replace`.
 - State `store.installed {count, updates: {count, apps, system, bytes, restart}, held: {apps,
   system}, summary}` (`updates`, the badge and Update all count only real updates; `held` counts
-  the packages an undone update brought that a repo offers only at or below the undone version,
+  the packages an undone update brought that a repo offers only at or below the undone version
+  and the ones pacman's settings ignore that a repo has newer,
   shown as skipped; `summary` covers both: "1 update · 84 MB · no restart needed · Firefox
   146.0 is skipped", "1 system package is skipped. Everything else is up to date."); list
   `store.installed.rows` (the `updates.apps` waiting app updates first with `to`, then the
-  `held.apps` held apps with `held: {undone, offered, installed}`, then all apps by name with
+  `held.apps` held apps with `held: {undone: s|null, offered, installed}` (`undone` null: pacman's
+  settings ignore it, so there is no Install Anyway), then all apps by name with
   `size`); list `store.installed.system` (the `updates.system` other waiting packages `{id, name,
   from, to}` by name, then the `held.system` held ones `{id, name, from, to, held: true}`, `to`
-  the undone version). Versions about holds are as people see them, without epoch or pkgrel
+  the undone version, or the offered one of an ignored package). Versions about holds are as people see them, without epoch or pkgrel
   (`shown_version`); the others are pacman's.
 - `store.run {plan}` → `{job}` (acting); `store.cancel {job}` (acting); `store.dismiss {job}`.
   State `store.job` (`{}` when none): `{id, kind, title, apps, stage:

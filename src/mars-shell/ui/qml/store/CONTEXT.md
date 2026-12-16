@@ -42,10 +42,11 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   app's install ring.
 - `InstalledPage` lists `store.installed.rows` in one list: the first `updates.apps` rows are the
   waiting app updates ("1.2 → 1.3"), then the `held.apps` skipped apps (the packages an undone
-  update brought, word "Skipped" in GLOSSARY.md), then every installed app by name (version ·
+  update brought or pacman is told to ignore, word "Skipped" in GLOSSARY.md), then every installed app by name (version ·
   size), with a heading over each part only while updates wait or something is skipped. A
   skipped row says "UNDONE came in an update that was undone · INSTALLED installed" (core's
-  versions without epoch or pkgrel; it never blames the package) and wears a
+  versions without epoch or pkgrel; it never blames the package), or "OFFERED is ignored in
+  pacman's settings" when `held.undone` is null (no Install Anyway then), and wears a
   "Skipped" `StatusPill` instead of its button (`AppRow.pill`); it is an ordinary row for the
   keyboard cursor and still opens the app. The other waiting packages
   (`store.installed.system`, skipped system packages last, with `held: true`) are one folded

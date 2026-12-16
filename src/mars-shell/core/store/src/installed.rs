@@ -178,14 +178,14 @@ fn held_system_row(held: &HeldPackage<'_>) -> Value {
         "id": held.installed.name,
         "name": held.installed.name,
         "from": shown_version(held.installed.version),
-        "to": shown_version(held.undone),
+        "to": shown_version(held.undone.unwrap_or(held.offered)),
         "held": true,
     })
 }
 
 fn held_versions(held: &HeldPackage<'_>) -> Value {
     json!({
-        "undone": shown_version(held.undone),
+        "undone": held.undone.map(shown_version),
         "offered": shown_version(held.offered),
         "installed": shown_version(held.installed.version),
     })
@@ -193,7 +193,11 @@ fn held_versions(held: &HeldPackage<'_>) -> Value {
 
 fn named_version(row: &Value) -> String {
     let name = row["name"].as_str().unwrap_or_default();
-    let version = row["held"]["undone"].as_str().unwrap_or_default();
+    let held = &row["held"];
+    let version = held["undone"]
+        .as_str()
+        .or_else(|| held["offered"].as_str())
+        .unwrap_or_default();
     format!("{name} {version}")
 }
 

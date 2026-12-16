@@ -20,6 +20,8 @@ Column {
 
     function versionLine(): string {
         const version = row.version ?? ""
+        if (heldVersions !== null && heldVersions.undone === null)
+            return `${heldVersions.offered} is ignored in pacman's settings · ${heldVersions.installed} installed`
         if (heldVersions !== null)
             return `${heldVersions.undone} came in an update that was undone · ${heldVersions.installed} installed`
         if (waiting)

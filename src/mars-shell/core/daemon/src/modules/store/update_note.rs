@@ -11,6 +11,7 @@ pub(super) const PAGE: &str = "installed";
 const APP: &str = "Software Update";
 const KEY: &str = "store:update";
 const SUMMARY: &str = "A Mars update is ready";
+const URGENT_SUMMARY: &str = "An important Mars update is ready";
 const BODY: &str = "Open the Store to install it.";
 const OPEN_ACTION: &str = "default";
 const OPEN_LABEL: &str = "Open Store";
@@ -19,11 +20,16 @@ pub(super) fn post(ctx: &Ctx, cmd: Cmd) {
     if let Err(refusal) = ctx.acting() {
         return cmd.reply.err(refusal);
     }
+    let summary = if cmd.args["urgent"] == true {
+        URGENT_SUMMARY
+    } else {
+        SUMMARY
+    };
     answered_by_notify(
         ctx,
         cmd,
         "notify.post",
-        json!({"app": APP, "summary": SUMMARY, "body": BODY, "icon": APP_ID, "key": KEY,
+        json!({"app": APP, "summary": summary, "body": BODY, "icon": APP_ID, "key": KEY,
                "actions": [[OPEN_ACTION, OPEN_LABEL]], "answer_to": ANSWERED}),
     );
 }

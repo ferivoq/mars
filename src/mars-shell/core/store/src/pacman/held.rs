@@ -47,6 +47,11 @@ impl HeldPackages {
     }
 
     #[must_use]
+    pub(crate) fn names(&self, name: &str) -> bool {
+        self.versions.contains_key(name)
+    }
+
+    #[must_use]
     pub(crate) fn holds_back(&self, name: &str, offered_version: &str) -> bool {
         self.undone_version_holding_back(name, offered_version)
             .is_some()

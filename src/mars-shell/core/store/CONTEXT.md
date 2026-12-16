@@ -27,12 +27,17 @@ core.
   (pacman's log). Nothing else says an update waits: there is no icon in the bar.
   An installed machine reads one fixed day of Arch, so its updates come when Mars ships, and a
   weekly limit keeps even frequent releases quiet. AUR packages are never counted.
-- The two times are read first, so a check that could not notify downloads no package lists.
-- What waits is what `pacman -Qu` names from the Store's own lists, less what it marks
-  `[ignored]` (`IgnorePkg`, an undo's holds). Not `-Sup`: it fails when an update can't be worked
-  out (an AUR package that needs an old library), which would keep the user from ever hearing of
-  it, and it counts replacements, which the Installed page doesn't list.
-- Nothing is said while pacman runs (`db.lck`), looked at again after the lists downloaded.
+- An urgent release doesn't wait for the 7 days: each one is told once as soon as a check sees
+  it ("An important Mars update is ready"), then weekly like the rest. Its mark is the
+  `mars-urgent=VERSION` that `mars-system` provides in the package list, the last release tagged
+  urgent (`docs/RELEASES.md`). Later releases carry it on, so a machine that skipped the urgent
+  one still hears of it. The file above holds the urgent release last told. Every check downloads
+  the lists, as that is where the mark is.
+- What waits is the Installed page's own list (`PackageDbs::updates`), so the page a click opens
+  always shows it. Not pacman's `-Sup`: it fails when an update can't be worked out (an AUR
+  package that needs an old library), which would keep the user from ever hearing of it, and it
+  counts replacements, which the page doesn't list.
+- Nothing is said while pacman runs (`db.lck`), looked at after the lists downloaded.
 - A check that finds the system updated since the notification withdraws it
   (`store.update_done`) and forgets it.
 - The timer is by the clock (`OnCalendar`): `OnUnitActiveSec` stands still while the machine
@@ -78,6 +83,11 @@ core.
 
 ## Held packages
 
+- A package pacman is told to ignore (`IgnorePkg`, `IgnoreGroup`, patterns included) is skipped
+  the same way: Update all leaves it out, so counting it would keep the page from ever reaching
+  "up to date". Its `undone` is null, and it has no Install Anyway: the user's own setting says
+  no, and only they lift it. mars-undo writes its holds as `IgnorePkg` too, so a package in the
+  held file goes by the held rule alone and an ended hold doesn't linger as an ignored package.
 - After an undo, mars-undo lists the packages the undone update brought in
   `/var/lib/mars-boot/held` (`NAME<TAB>VERSION`, readable by everyone; `MARS_STORE_HELD` replaces
   it in tests). A package whose newest repo version is at or below its held version is not an

@@ -47,6 +47,19 @@ A release's packages, its ISO and its tag all name one commit. Shipping is one s
 git tag -a v2026.12.16 -m 2026.12.16 main && git push origin v2026.12.16
 ```
 
+A release people should hear of at once, such as a security fix, gets one more line in its tag:
+
+```sh
+git tag -a v2026.12.20 -m 2026.12.20 -m "Urgent: yes" main && git push origin v2026.12.20
+```
+
+Machines then say "An important Mars update is ready" at their next check, within 12 hours of it
+being published, instead of waiting out the week between two notifications. It is built and tested
+like any other. The mark travels as `mars-urgent=VERSION` in what `mars-system` provides, and
+later releases keep the last one, so a machine that missed the urgent release still hears of it.
+The line is `Urgent: yes` or `Urgent: no`; anything else stops the build. A release tagged without
+it is made urgent by tagging a new one.
+
 A pushed tag is never moved, and a commit on `main` without one is not released. The rest is done
 by jobs of mars-packages (`systemd/`) on two machines: one builds and tests, the other holds the
 packages' signing key and is the only one that publishes. Each step stops the release when it fails:

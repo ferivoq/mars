@@ -1,7 +1,9 @@
 use std::cmp::Ordering;
+use std::io;
 use std::path::Path;
 use std::path::PathBuf;
 
+use mars_pacman::Ignored;
 use mars_pacman::Relation;
 use mars_pacman::SYNC_FOLDER;
 use mars_pacman::vercmp;
@@ -19,6 +21,8 @@ pub(crate) enum PackageDbsError {
     Local(#[from] LocalDbError),
     #[error(transparent)]
     Sync(#[from] SyncDbError),
+    #[error("reading what pacman ignores: {0}")]
+    Ignored(io::Error),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -40,13 +44,14 @@ pub(crate) struct PackageDbs {
     local: LocalDb,
     repos: Vec<SyncDb>,
     held: HeldPackages,
+    ignored: Ignored,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct HeldPackage<'db> {
     pub(crate) installed: LocalPackage<'db>,
     pub(crate) offered: &'db str,
-    pub(crate) undone: &'db str,
+    pub(crate) undone: Option<&'db str>,
 }
 
 impl PackageDbs {
@@ -66,6 +71,7 @@ impl PackageDbs {
             local: LocalDb::read(&db_folder.join(LOCAL_FOLDER))?,
             repos: sync_db::read_configured_repos(&sync_folders)?,
             held: HeldPackages::read_now(),
+            ignored: Ignored::configured().map_err(PackageDbsError::Ignored)?,
         })
     }
 
@@ -146,8 +152,8 @@ impl PackageDbs {
                 let candidate = self.offered_over(&installed)?;
                 let undone = self
                     .held
-                    .undone_version_holding_back(installed.name, candidate.version)?;
-                Some(HeldPackage {
+                    .undone_version_holding_back(installed.name, candidate.version);
+                (undone.is_some() || self.is_ignored(&candidate)).then_some(HeldPackage {
                     installed,
                     offered: candidate.version,
                     undone,
@@ -162,13 +168,36 @@ impl PackageDbs {
     }
 
     fn newer_than(&self, installed: &LocalPackage<'_>) -> Option<SyncPackage<'_>> {
-        self.offered_over(installed)
-            .filter(|candidate| !self.held.holds_back(installed.name, candidate.version))
+        self.offered_over(installed).filter(|candidate| {
+            !self.held.holds_back(installed.name, candidate.version) && !self.is_ignored(candidate)
+        })
+    }
+
+    fn is_ignored(&self, candidate: &SyncPackage<'_>) -> bool {
+        !self.held.names(candidate.name)
+            && self
+                .ignored
+                .covers(candidate.name, candidate.groups.lines())
     }
 
     fn offered_over(&self, installed: &LocalPackage<'_>) -> Option<SyncPackage<'_>> {
         self.available(installed.name)
             .filter(|candidate| vercmp(candidate.version, installed.version) == Ordering::Greater)
+    }
+}
+
+#[cfg(test)]
+impl PackageDbs {
+    pub(crate) fn of_descs(installed: &[(&str, &str)], offered: &[(&str, &str)]) -> PackageDbs {
+        let folder = super::local_db::tests::local_db_folder("of-descs", installed);
+        let local = LocalDb::read(&folder).unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
+        let archive = mars_pacman::fixtures::desc_tar(offered);
+        PackageDbs {
+            local,
+            repos: vec![SyncDb::from_archive("mars", archive.as_slice()).unwrap()],
+            ..PackageDbs::default()
+        }
     }
 }
 
@@ -216,6 +245,7 @@ mod tests {
                 SyncDb::from_archive("extra", extra.as_slice()).unwrap(),
             ],
             held: HeldPackages::default(),
+            ignored: Ignored::default(),
         }
     }
 
@@ -254,11 +284,39 @@ mod tests {
             [HeldPackage {
                 installed: dbs.installed("firefox").unwrap(),
                 offered: "146.0-1",
-                undone: "147.0-1",
+                undone: Some("147.0-1"),
             }]
         );
         assert!(dbs.holds_back("firefox", "146.0-1"));
         assert!(!dbs.holds_back("firefox", "147.0-2"));
+        dbs.held = HeldPackages::parse("firefox\t145.5-1\n");
+        assert_eq!(dbs.updates().len(), 1);
+        assert!(dbs.held().is_empty());
+    }
+
+    #[test]
+    fn an_ignored_package_is_skipped_and_no_update() {
+        let mut dbs = package_dbs("an_ignored_package_is_skipped_and_no_update");
+        dbs.ignored = Ignored::of(&["firefox"], &[]);
+        assert!(dbs.updates().is_empty());
+        assert_eq!(
+            dbs.state("firefox"),
+            PackageState::Installed { version: "145.0-1" }
+        );
+        assert_eq!(
+            dbs.held(),
+            [HeldPackage {
+                installed: dbs.installed("firefox").unwrap(),
+                offered: "146.0-1",
+                undone: None,
+            }]
+        );
+    }
+
+    #[test]
+    fn pacman_ignoring_a_held_package_does_not_outlast_its_hold() {
+        let mut dbs = package_dbs("pacman_ignoring_a_held_package_does_not_outlast_its_hold");
+        dbs.ignored = Ignored::of(&["firefox"], &[]);
         dbs.held = HeldPackages::parse("firefox\t145.5-1\n");
         assert_eq!(dbs.updates().len(), 1);
         assert!(dbs.held().is_empty());

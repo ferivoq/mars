@@ -11,7 +11,6 @@ const PACMAN: &str = "pacman";
 const PRINT_FORMAT: &str = "%n %v %r %s";
 const PACMAN_NOTICE: &str = "::";
 const PACMAN_ERROR: &str = "error: ";
-const IGNORED: &str = "[ignored]";
 const SYSTEM_CONFIG: &str = "/etc/pacman.conf";
 const HELD_CONFIG: &str = "/etc/pacman.d/mars-undo-held.conf";
 const INCLUDE_KEY: &str = "Include";
@@ -67,26 +66,6 @@ pub(super) fn printed(
     transaction: Transaction<'_>,
 ) -> Result<Vec<Printed>, PrintError> {
     print(Command::new(PACMAN), db_path, transaction)
-}
-
-pub(crate) fn has_updates(db_path: &Path) -> Result<bool, PrintError> {
-    let output = Command::new(PACMAN)
-        .args(["-Qu", "--dbpath"])
-        .arg(db_path)
-        .env("LC_ALL", "C")
-        .stdin(Stdio::null())
-        .output()?;
-    if names_an_update(&String::from_utf8_lossy(&output.stdout)) {
-        return Ok(true);
-    }
-    match error_line(&String::from_utf8_lossy(&output.stderr)) {
-        Some(error) => Err(PrintError::Refused(error.to_string())),
-        None => Ok(false),
-    }
-}
-
-fn names_an_update(stdout: &str) -> bool {
-    stdout.lines().any(|line| !line.ends_with(IGNORED))
 }
 
 pub(super) fn printed_past_holds(
@@ -147,13 +126,11 @@ fn print(
 }
 
 fn refusal(stderr: &str) -> String {
-    error_line(stderr).unwrap_or(stderr.trim()).to_string()
-}
-
-fn error_line(stderr: &str) -> Option<&str> {
     stderr
         .lines()
         .find_map(|line| line.strip_prefix(PACMAN_ERROR))
+        .unwrap_or(stderr.trim())
+        .to_string()
 }
 
 pub(super) fn parsed(stdout: &str) -> Result<Vec<Printed>, PrintError> {
@@ -247,16 +224,6 @@ mod tests {
             Include = /etc/pacman.d/local.conf\n"
         );
         assert_eq!(without_holds("[options]\n"), "[options]\n");
-    }
-
-    #[test]
-    fn an_ignored_package_is_no_update() {
-        let ignored = "linux 6.17.9-1 -> 6.18.1-1 [ignored]\n";
-        assert!(!names_an_update(""));
-        assert!(!names_an_update(ignored));
-        assert!(names_an_update(&format!(
-            "{ignored}firefox 145.0-1 -> 146.0-1\n"
-        )));
     }
 
     #[test]

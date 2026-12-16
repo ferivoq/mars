@@ -11,6 +11,7 @@ pub use desc_archive::DamagedArchive;
 pub use desc_archive::for_each_desc;
 pub use relation::Bound;
 pub use relation::Relation;
+pub use repos::Ignored;
 pub use repos::PACMAN_CONF;
 pub use repos::config_files;
 pub use repos::configured_repos;

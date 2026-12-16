@@ -53,7 +53,7 @@ FocusScope {
     function offerChoices(shownRow: AppRow, x: real, y: real): void {
         const choices = []
         const held = shownRow.row.held ?? null
-        if (held !== null) {
+        if (held !== null && held.undone !== null) {
             const id = shownRow.row.id
             choices.push([[Tokens.glyphUpdated, `Install ${held.offered} Anyway…`], () => installedPage.installAnywayAsked(id)])
         }

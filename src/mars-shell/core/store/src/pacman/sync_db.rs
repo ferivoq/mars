@@ -25,6 +25,7 @@ pub(crate) struct SyncPackage<'db> {
     pub(crate) installed_size: u64,
     pub(crate) provides: &'db str,
     pub(crate) conflicts: &'db str,
+    pub(crate) groups: &'db str,
 }
 
 struct SyncRecord {
@@ -35,6 +36,7 @@ struct SyncRecord {
     installed_size: u64,
     provides: Span,
     conflicts: Span,
+    groups: Span,
 }
 
 #[derive(Debug, Error)]
@@ -112,6 +114,7 @@ impl SyncDb {
             installed_size: record.installed_size,
             provides: self.text.text(record.provides),
             conflicts: self.text.text(record.conflicts),
+            groups: self.text.text(record.groups),
         }
     }
 }
@@ -159,6 +162,7 @@ fn sync_record(desc: &str, text: &mut TextPool) -> Result<SyncRecord, DamagedDes
     let mut installed_size = 0;
     let mut provides = Span::default();
     let mut conflicts = Span::default();
+    let mut groups = Span::default();
     for section in desc::sections(desc) {
         match section.key {
             "NAME" => name = Some(text.keep(section.value)),
@@ -168,6 +172,7 @@ fn sync_record(desc: &str, text: &mut TextPool) -> Result<SyncRecord, DamagedDes
             "ISIZE" => installed_size = section.number()?,
             "PROVIDES" => provides = text.keep(section.value),
             "CONFLICTS" => conflicts = text.keep(section.value),
+            "GROUPS" => groups = text.keep(section.value),
             _ => {}
         }
     }
@@ -179,6 +184,7 @@ fn sync_record(desc: &str, text: &mut TextPool) -> Result<SyncRecord, DamagedDes
         installed_size,
         provides,
         conflicts,
+        groups,
     })
 }
 

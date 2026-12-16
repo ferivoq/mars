@@ -226,6 +226,13 @@ fn the_update_notification_is_posted_once_and_withdrawn_after_the_update() {
     assert_eq!(listed.as_array().unwrap().len(), 1);
     assert_eq!(listed[0]["summary"], "A Mars update is ready");
     client
+        .call("store.update_waiting", json!({"urgent": true}))
+        .unwrap()
+        .unwrap();
+    let listed = snap(&core.socket(), "notify.list");
+    assert_eq!(listed.as_array().unwrap().len(), 1);
+    assert_eq!(listed[0]["summary"], "An important Mars update is ready");
+    client
         .call("store.update_done", json!({}))
         .unwrap()
         .unwrap();
