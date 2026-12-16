@@ -9,6 +9,7 @@ mod key_combo;
 mod layout;
 mod overview;
 mod pinch;
+mod rise;
 mod rows;
 mod shortcuts;
 mod slots;
@@ -50,7 +51,9 @@ impl Module for Hypr {
             (drag::TOPIC.into(), Kind::State),
             (pinch::TOPIC.into(), Kind::State),
             (plugins::TOPIC.into(), Kind::State),
+            (rise::TOPIC.into(), Kind::Stream),
             (swipe::TOPIC.into(), Kind::Stream),
+            (layout::TOUCHPAD_TOPIC.into(), Kind::State),
         ]
     }
 

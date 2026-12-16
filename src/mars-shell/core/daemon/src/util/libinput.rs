@@ -2,7 +2,6 @@ use std::ffi::CStr;
 use std::ffi::c_char;
 use std::ffi::c_int;
 use std::ffi::c_void;
-use std::marker::PhantomData;
 use std::mem;
 use std::os::fd::BorrowedFd;
 use std::os::fd::FromRawFd;
@@ -55,9 +54,7 @@ static INTERFACE: Interface = Interface {
     close_restricted,
 };
 
-type PathCreateContext = unsafe extern "C" fn(*const Interface, *mut c_void) -> Handle;
 type UdevCreateContext = unsafe extern "C" fn(*const Interface, *mut c_void, Handle) -> Handle;
-type AddDevice = unsafe extern "C" fn(Handle, *const c_char) -> Handle;
 type AssignSeat = unsafe extern "C" fn(Handle, *const c_char) -> c_int;
 type NewUdev = unsafe extern "C" fn() -> Handle;
 type ToHandle = unsafe extern "C" fn(Handle) -> Handle;
@@ -77,8 +74,6 @@ pub enum SeatError {
 }
 
 pub struct Libinput {
-    path_create_context: PathCreateContext,
-    path_add_device: AddDevice,
     udev_create_context: UdevCreateContext,
     udev_assign_seat: AssignSeat,
     unref: ToHandle,
@@ -97,12 +92,6 @@ impl Libinput {
         // SAFETY: each symbol has the C signature libinput.h gives it: the type transmuted to.
         unsafe {
             Ok(Libinput {
-                path_create_context: mem::transmute::<*mut c_void, PathCreateContext>(found(
-                    c"libinput_path_create_context",
-                )?),
-                path_add_device: mem::transmute::<*mut c_void, AddDevice>(found(
-                    c"libinput_path_add_device",
-                )?),
                 udev_create_context: mem::transmute::<*mut c_void, UdevCreateContext>(found(
                     c"libinput_udev_create_context",
                 )?),
@@ -126,25 +115,6 @@ impl Libinput {
 
     pub fn symbol(&self, name: &CStr) -> Result<*mut c_void, LoadError> {
         self.library.symbol(name)
-    }
-
-    #[must_use]
-    pub fn open_device(&self, device_path: &CStr) -> Option<(Context<'_>, Device<'_>)> {
-        // SAFETY: the interface is static, so it outlives the context.
-        let raw = unsafe { (self.path_create_context)(&raw const INTERFACE, ptr::null_mut()) };
-        let context = self.adopt(raw)?;
-        // SAFETY: the context is a live path context and device_path a C string.
-        let device = unsafe { (self.path_add_device)(context.raw, device_path.as_ptr()) };
-        if device.is_null() {
-            return None;
-        }
-        Some((
-            context,
-            Device {
-                raw: device,
-                library: PhantomData,
-            },
-        ))
     }
 
     pub fn open_seat(&self, seat: &CStr) -> Result<Context<'_>, SeatError> {
@@ -180,18 +150,6 @@ impl Libinput {
             return None;
         }
         Some(Context { library: self, raw })
-    }
-}
-
-pub struct Device<'lib> {
-    raw: Handle,
-    library: PhantomData<&'lib Libinput>,
-}
-
-impl Device<'_> {
-    #[must_use]
-    pub fn as_raw(&self) -> Handle {
-        self.raw
     }
 }
 

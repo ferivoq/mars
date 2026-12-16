@@ -32,7 +32,6 @@ members = [
     "modules/focus",
     "modules/fonts",
     "modules/gamemode",
-    "modules/gesture",
     "modules/github",
     "modules/handlers",
     "modules/history",
@@ -135,7 +134,6 @@ mars-core-firewall = { path = "modules/firewall" }
 mars-core-focus = { path = "modules/focus" }
 mars-core-fonts = { path = "modules/fonts" }
 mars-core-gamemode = { path = "modules/gamemode" }
-mars-core-gesture = { path = "modules/gesture" }
 mars-core-github = { path = "modules/github" }
 mars-core-handlers = { path = "modules/handlers" }
 mars-core-history = { path = "modules/history" }

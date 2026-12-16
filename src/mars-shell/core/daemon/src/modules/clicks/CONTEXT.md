@@ -20,8 +20,8 @@ Off is both files null or a volume of 0, and it is the default. Then there is no
 decoded, no library loaded and no device open (`tests/clicks.rs` checks the threads and
 `/proc/PID/maps` of a core that only runs this module). Turning it off joins the thread, whose
 end drops the input context, the ALSA output (which frees ALSA's parsed configuration and with it
-the PipeWire plugin) and both dlopen handles: libasound and libpipewire leave the process's maps.
-libinput stays mapped only because `gesture` holds it too.
+the PipeWire plugin) and both dlopen handles: libasound, libpipewire and libinput leave the
+process's maps.
 
 While the session is locked the thread is stopped as well (followed through the `session`
 topic). Besides keeping the lock screen silent, it means nothing of ours reads the keyboard
@@ -35,8 +35,8 @@ return by themselves when the flag drops.
 ## Reading presses (libinput through udev)
 
 - Its own libinput context on `seat0` with the udev backend, so a keyboard or mouse plugged in
-  later is picked up. It reads, never grabs, as `gesture` does; it needs the `input` group.
-  The dlopen loader and the context code are shared with `gesture` (`crate::util::libinput`).
+  later is picked up. It reads, never grabs; it needs the `input` group.
+  The dlopen loader and the context code are `crate::util::libinput`.
 - A key is `LIBINPUT_EVENT_KEYBOARD_KEY`, pressed or released, with its evdev code; key repeat
   is the compositor's and never arrives. A click is `LIBINPUT_EVENT_POINTER_BUTTON` with its
   button code, which is also what libinput makes of a touchpad tap (`BTN_LEFT`). Tapping is a per-context setting and off by default in libinput, so each new

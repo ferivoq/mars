@@ -35,7 +35,6 @@ mars-core-firewall.workspace = true
 mars-core-focus.workspace = true
 mars-core-fonts.workspace = true
 mars-core-gamemode.workspace = true
-mars-core-gesture.workspace = true
 mars-core-github.workspace = true
 mars-core-handlers.workspace = true
 mars-core-history.workspace = true

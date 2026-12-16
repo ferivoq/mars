@@ -7,11 +7,10 @@ from tearing.
 What changes compared to plain Hyprland:
 - **The page stays under the fingers.** Hyprland moves the page by libinput's gesture
   deltas, which are accelerated: a fast swipe runs far ahead of the fingers. The plugin
-  reads the touchpad itself (its `/dev/input/event*` node, read-only, shared with libinput)
-  and moves the page by how far the fingers really travelled: `page_mm` of travel is one
-  workspace, at any speed, updated at the pad's own report rate. Release speeds come from
-  the same kernel timestamps. Reading the node needs the user in group `input`; without
-  it (or on a pad without multitouch slots) it falls back to Hyprland's deltas.
+  asks the kernel where the fingers are, on the touchpad Hyprland already has open, and moves
+  the page by how far they really travelled: `page_mm` of travel is one workspace, at any
+  speed, updated at the pad's own report rate. The user needs no access to `/dev/input`. On a
+  pad without multitouch slots it falls back to Hyprland's deltas.
 - **Letting go keeps the speed.** Hyprland starts its normal workspace animation from
   wherever the page is, ignoring how fast the fingers moved (a slow drag let go at 40%
   used to leap away at ~18,000 px/s). Here both workspaces settle with a spring that
@@ -69,22 +68,40 @@ What changes compared to plain Hyprland:
   Also with `enabled = false`, from Hyprland's own page. A swipe that scrolls a strip never
   starts Hyprland's workspace swipe, so it posts no lines.
 
+- **Tells the shell about fingers moving up or down.** Three or four fingers that moved 3 mm, more
+  up or down than sideways, are posted as `marsrise>>move,SERIAL,FINGERS,SUPER,MM` per touchpad
+  frame (mm up since Hyprland began the swipe, down negative; `SUPER` 1 when it was held then) and
+  `marsrise>>end,SERIAL,FINGERS,SUPER,MM,MM_PER_S` at the lift, with the speed of the last 80 ms.
+  The overview, the screenshot swipe and the lock swipe follow these.
+  Where Hyprland's deltas stand in for the finger positions, one unit is 0.095 mm: libinput counts
+  in 1/1000 inch and scales a touchpad by 0.9 * 0.2968.
+- **Tells the shell when the touchpad is touched.** `marstouch>>down` comes at the first contact
+  after a pause, and then once a second while the touchpad stays in use. mars-core lifts the
+  processor's speed hint on it. Both also with `enabled = false`.
+
 Keyboard switches, the touchscreen edge swipe and everything else keep Hyprland's own
 animation. The spring is Hyprland's own (`spring:mars_swipe`): the plugin only gives the
 two workspaces a private copy of their animation settings with the curve swapped, starts
 it with the finger speed, and puts the shared settings back when it ends.
 
-What it costs: nothing while idle (three function hooks on the trackpad workspace
-gesture and a check of the workspaces before each frame Hyprland draws anyway, no timers; after the first swipe the touchpad node stays open but unwatched, so
-it never wakes the compositor). During a swipe, a little arithmetic per touchpad frame
-(~145 a second on this pad); scrolling a strip also lays out that workspace's windows each
-frame, as Hyprland does when it scrolls one.
+What it costs: nothing while idle (three function hooks on the trackpad workspace gesture and a
+check of the workspaces before each frame Hyprland draws anyway). The touchpad is watched for one
+contact, then left alone for a second, so using it wakes the compositor for nothing more than
+once a second, and no timer runs once the fingers are gone. During a swipe, a little arithmetic
+per touchpad frame (~145 a second on this pad); scrolling a strip also lays out that workspace's
+windows each frame, as Hyprland does when it scrolls one.
 
 How the touchpad is found: at each swipe start, the touchpads Hyprland has (libinput's
 sysname, e.g. `event7`), checked for multitouch slots with a resolution in units/mm. The
-first one with two or more fingers down is used. The fingers' tracked positions are read
-back with `EVIOCGMTSLOTS` at the start and after a `SYN_DROPPED`, so the page starts
-exactly where the fingers are. Each frame moves the page by the mean motion of the fingers
+first one with two or more fingers down is used. Until then, and for the first contact, it is the
+first touchpad found at load or, while none is open, on pointer motion (at most every 5 s): a
+touchpad switched off, unplugged or lost to another console comes back that way.
+
+The file is the one libinput opened, found in `/proc/self/fd` and duplicated. Both share one queue
+of events, so the plugin only asks (`EVIOCGMTSLOTS`, where each finger is) and never calls
+`read()`, which would take events from Hyprland, nor `EVIOCGKEY`, which empties the queue of key
+events. libinput reads the queue in the same loop, which ends the wake-up. logind takes the file
+back on a switch to another console or an unplug: the duplicate hangs up and is closed. Each frame moves the page by the mean motion of the fingers
 that were down in both frames (the fastest N, where N is the gesture's finger count, so a
 resting thumb doesn't slow it), which means a finger landing or lifting never jumps it.
 The direction and `workspace_swipe_invert` are applied exactly as Hyprland applies them to

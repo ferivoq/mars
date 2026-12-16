@@ -6,6 +6,7 @@ use tokio::net::UnixStream;
 use super::drag::DragEvent;
 use super::pinch::PinchEvent;
 use super::plugins;
+use super::rise::RiseEvent;
 use super::swipe::SwipeEvent;
 use crate::modules::launch::WindowEvent;
 use crate::util::lines::read_line;
@@ -49,6 +50,7 @@ const ACTIVE_WINDOW_EVENTS: &[&str] = &[
     "focusedmonv2",
 ];
 
+const TOUCHPAD_TOUCHED: &str = "marstouch";
 const OPAQUE_TOGGLED: &[u8] = b"custom>>mars-opaque";
 
 #[derive(Debug, Clone, Default)]
@@ -60,6 +62,8 @@ pub(super) struct Changed {
     pub(super) drag_ended: bool,
     pub(super) pinch_events: Vec<PinchEvent>,
     pub(super) swipe_events: Vec<SwipeEvent>,
+    pub(super) rise_events: Vec<RiseEvent>,
+    pub(super) touches: u64,
     pub(super) window_events: Vec<WindowEvent>,
     pub(super) config_loads: usize,
     pub(super) status_changes: usize,
@@ -74,6 +78,8 @@ impl Changed {
         drag_ended: true,
         pinch_events: Vec::new(),
         swipe_events: Vec::new(),
+        rise_events: Vec::new(),
+        touches: 0,
         window_events: Vec::new(),
         config_loads: 1,
         status_changes: 0,
@@ -93,6 +99,7 @@ impl Changed {
         self.layout |= LAYOUT_EVENTS.contains(&name);
         self.config_loads += usize::from(name == CONFIG_RELOADED);
         self.status_changes += usize::from(name == plugins::STATUS_CHANGED);
+        self.touches += u64::from(name == TOUCHPAD_TOUCHED);
         self.active_window |=
             ACTIVE_WINDOW_EVENTS.contains(&name) || line.trim_ascii_end() == OPAQUE_TOGGLED;
         if let Some(event) = WindowEvent::heard(line) {
@@ -120,6 +127,16 @@ impl Changed {
                 self.swipe_events.pop();
             }
             self.swipe_events.push(event);
+        }
+        if let Some(event) = RiseEvent::heard(line) {
+            if self
+                .rise_events
+                .last()
+                .is_some_and(|last| event.replaces(last))
+            {
+                self.rise_events.pop();
+            }
+            self.rise_events.push(event);
         }
     }
 }

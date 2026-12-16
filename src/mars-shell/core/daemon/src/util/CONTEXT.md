@@ -210,10 +210,10 @@ after core started (the first tripwire scan, a first install) is still picked up
 
 Libraries the core uses only sometimes (libinput, libudev, libasound) are dlopened, not linked:
 no build dependency, a missing library is an error a module logs, and a module that is off
-keeps nothing loaded (dlclose on drop). `libinput.rs` holds what `gesture` and `clicks` share:
-the open/close callbacks that open devices ourselves (the `input` group is the access), a path
-context for one device and a udev context for a seat, and events that are destroyed on drop.
-Each module looks up the functions for its own events with `Libinput::symbol`.
+keeps nothing loaded (dlclose on drop). `libinput.rs` is what `clicks` reads with:
+the open/close callbacks that open devices ourselves (the `input` group is the access), a udev
+context for a seat, and events that are destroyed on drop. `clicks` looks up the functions for its
+own events with `Libinput::symbol`.
 
 ## Kernel uevents (uevent.rs)
 

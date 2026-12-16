@@ -7,7 +7,6 @@ publish.workspace = true
 
 [dependencies]
 mars-core-kit.workspace = true
-mars-core-gesture.workspace = true
 mars-core-hypr-socket.workspace = true
 mars-core-theme-settings.workspace = true
 log.workspace = true

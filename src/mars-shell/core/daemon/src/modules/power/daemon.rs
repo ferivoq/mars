@@ -1,4 +1,5 @@
 use std::fs;
+use std::future;
 use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -16,13 +17,14 @@ use super::info::{self, Eta, HISTORY_SPAN, Info, ReadTime};
 use super::sys::{self, Charger, Sys};
 use super::view;
 use super::watch::{Daemon, Lights, Notice, PerformanceFlag, Woke, World, WriteError};
-use crate::hub::{Hub, Shown};
+use crate::hub::{Follower, Hub, Shown};
 use crate::modules::display;
 use crate::util::charge::Levels;
 use crate::util::{mono, now_s, sleep_until};
 
 const HISTORY: &str = "power-history.jsonl";
 const HEALTH: &str = "power-health.jsonl";
+const TOUCHPAD_TOPIC: &str = "hypr.touchpad";
 const URGENCY_NORMAL: i64 = 1;
 const URGENCY_CRITICAL: i64 = 2;
 const LONGEST_WAIT: Duration = Duration::from_hours(1);
@@ -255,12 +257,21 @@ impl World for Machine {
 
 pub(super) enum BoostEvent {
     Input,
+    Touched,
     HoldRanOut,
 }
 
 pub(super) struct Background {
     running: Option<(Daemon, Machine)>,
     boost: Boost,
+    touches: Option<Follower>,
+}
+
+async fn next_touch(touches: Option<&mut Follower>) {
+    match touches {
+        Some(touches) => drop(touches.changed_topics().await),
+        None => future::pending().await,
+    }
 }
 
 impl Background {
@@ -272,6 +283,10 @@ impl Background {
         shown: watch::Receiver<Shown>,
     ) -> anyhow::Result<Background> {
         let boost = Boost::new(Arc::clone(&sys), &effects);
+        let touches = match &effects {
+            Effects::Act(hub) => Some(hub.follow(&[TOUCHPAD_TOPIC])),
+            Effects::LogOnly => None,
+        };
         let mut machine = Machine {
             sys,
             eta: Eta::default(),
@@ -288,6 +303,7 @@ impl Background {
         let mut background = Background {
             running: Some(running),
             boost,
+            touches,
         };
         background.follow_profile().await;
         Ok(background)
@@ -357,9 +373,10 @@ impl Background {
         Ok(())
     }
 
-    pub(super) async fn boost_event(&self) -> BoostEvent {
+    pub(super) async fn boost_event(&mut self) -> BoostEvent {
         tokio::select! {
             () = self.boost.first_input() => BoostEvent::Input,
+            () = next_touch(self.touches.as_mut()) => BoostEvent::Touched,
             () = sleep_until(self.boost.until()) => BoostEvent::HoldRanOut,
         }
     }
@@ -367,6 +384,7 @@ impl Background {
     pub(super) async fn boosted(&mut self, event: BoostEvent) {
         match event {
             BoostEvent::Input => self.boost.acted().await,
+            BoostEvent::Touched => self.boost.touched().await,
             BoostEvent::HoldRanOut => self.boost.hold_ran_out().await,
         }
         if let Some((daemon, machine)) = self.running.as_mut() {

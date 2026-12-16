@@ -121,7 +121,7 @@ one line per case
 `{"fn": NAME, "in": INPUT, "out": OUTPUT}`; `daemon/src/modules/claude/goldens.rs` must give
 the same outputs.
 
-## bar.jsonl, net.jsonl, swipe.jsonl
+## bar.jsonl, net.jsonl
 
 - `bar.jsonl` hand-picked cases: a laptop, a second monitor taking the persistent
   workspaces, a special workspace, one without an id, an active one above 10, none at all.
@@ -130,9 +130,6 @@ the same outputs.
   keeps its order) or one more heard. A case with no manager is iwd not running. Bluetooth:
   two found devices swap places by signal while the list keeps its order until the set
   changes (a third one comes).
-- `swipe.jsonl` hand-picked cases: under 5 units moves nothing; a right-ish drag to the left is
-  inverted; one past the cap; a vertical one is Hyprland's other gesture; four fingers aren't
-  ours. Random moves are dithering, vertical, or a swipe that changes its mind.
 
 ## How they were cut
 

@@ -295,7 +295,7 @@ QtObject {
         function onRefused() { lock.uncover() }
     }
 
-    property Topic rise: Topic { name: SessionLock.allowed ? "gesture.rise" : "" }
+    property Topic rise: Topic { name: SessionLock.allowed && Core.catalog.indexOf("hypr.rise") >= 0 ? "hypr.rise" : "" }
     property Connections rising: Connections {
         target: lock.rise
         function onChanged() { lock.fingersMoved(lock.rise.value) }

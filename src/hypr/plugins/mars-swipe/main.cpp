@@ -3,8 +3,10 @@
 #include "gesture.hpp"
 #include "pad.hpp"
 #include "report.hpp"
+#include "rise.hpp"
 #include "spring.hpp"
 #include "strip.hpp"
+#include "touch.hpp"
 #include "mars_hypr/hooks.hpp"
 #include "mars_hypr/version.hpp"
 
@@ -63,6 +65,9 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         reportSwipe();
     });
 
+    riseStart();
+    touchStart();
+
     return {"mars-swipe", "workspace swipes follow the fingers and settle with a spring", "marsian", "0.1"};
 }
 
@@ -71,6 +76,8 @@ APICALL EXPORT void PLUGIN_EXIT() {
     stripStop();
     g_swipe = {};
     reportOver();
+    riseStop();
+    touchStop();
     closePad();
     releaseTracked();
 }

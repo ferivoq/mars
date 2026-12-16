@@ -11,7 +11,6 @@ use serde_json::{Value, json};
 
 use crate::mailbox::CmdError;
 use crate::module::{BoxFuture, Ctx, Module};
-use crate::modules::gesture;
 use crate::modules::theme::settings_file::Entry;
 use crate::modules::theme::trial::{Mode, SettingsFiles};
 use asked::{Asked, COPILOT_KEY, KB_LAYOUT, KB_OPTIONS, KB_VARIANT};
@@ -178,7 +177,6 @@ async fn applied(ctx: &Ctx, files: &SettingsFiles, args: &Value) -> Result<(), C
     let Asked {
         keyboard,
         mut entries,
-        sensitivity,
         copilot_key,
     } = asked;
     if !keyboard.is_empty() {
@@ -192,15 +190,7 @@ async fn applied(ctx: &Ctx, files: &SettingsFiles, args: &Value) -> Result<(), C
         .await
         .map_err(|error| CmdError::new("internal", error.to_string()))?
         .map_err(|error| CmdError::new("failed", error.to_string()))?;
-    let ran = run_again(&parts).await;
-    if let (Ok(()), Some(speed)) = (&ran, sensitivity) {
-        ctx.hub.tell(
-            gesture::MODULE,
-            gesture::POINTER_SPEED,
-            json!({ "speed": speed }),
-        );
-    }
-    ran
+    run_again(&parts).await
 }
 
 async fn copilot_key_entry(choice: CopilotChoice) -> Result<(&'static str, Entry), CmdError> {

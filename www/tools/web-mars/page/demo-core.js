@@ -102,6 +102,7 @@
     const subscribed = new Set();
     for (const name of ['handlers.defaults'])
       if (!(data.welcome.topics ?? []).some((t) => t.name === name)) (data.welcome.topics ??= []).push({ name, kind: 'state' });
+    if (!data.welcome.topics.some((t) => t.name === 'hypr.rise')) data.welcome.topics.push({ name: 'hypr.rise', kind: 'stream' });
     const kinds = new Map((data.welcome.topics ?? []).map((t) => [t.name, t.kind]));
     let send = () => {};
     let launcherRev = 1;
@@ -388,7 +389,7 @@
     }
 
     function rise(phase, travel, speed) {
-      publish('gesture.rise', { phase, fingers: 4, travel, speed, super: false });
+      publish('hypr.rise', { phase, fingers: 4, travel, speed, super: false });
     }
 
     function desktopWindows() {

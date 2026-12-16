@@ -1,7 +1,7 @@
 # overview
 
 The workspace overview (SUPER+Esc, four fingers up): its numbers are in Tokens (`overview*`). Core gives the model (`hypr.overview`), the
-fingers (`gesture.rise`) and the acts (`hypr.focus_window`, `hypr.focus_workspace`,
+fingers (`hypr.rise`) and the acts (`hypr.focus_window`, `hypr.focus_workspace`,
 `hypr.move_window`, `spawn.cmd` for the three-finger-down screenshot); the pictures are
 `LiveCapture` (src/overview). `overview` is in `Shell.shown` from its first shown frame until
 `finish()`, after the close: the wallpaper treats that span as covering the desktop
@@ -89,9 +89,8 @@ finishes.
 down with it closed is a screenshot past 10 mm (four down does one thing). Three up is Hyprland's (SUPER: full screen). Let go: a flick past 100 mm/s goes its way; otherwise open past 0.35,
 close under 0.65.
 
-`gesture.rise` is a stream (latest wins), so a swipe's `begin` is lost when the core sends two
-moves in one write (its touchpad thread drains a backlog when the machine is busy): the first
-move seen of a swipe stands for its begin. An `end` with no move seen before it is the snapshot
+`hypr.rise` is a stream (latest wins) and sends no separate begin: the first move seen of a swipe
+stands for it. An `end` with no move seen before it is the snapshot
 a new subscription gets, never a swipe to act on.
 
 ## Pointing

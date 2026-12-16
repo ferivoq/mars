@@ -22,7 +22,7 @@ const INPUT_CLASS: &str = "sys/class/input";
 const UDEV_DATA: &str = "run/udev/data";
 const DEVICE_NODES: &str = "dev/input";
 const READ_BYTES: usize = 4096;
-const ACTED_THROUGH: [&str; 5] = ["KEYBOARD", "MOUSE", "TOUCHPAD", "TOUCHSCREEN", "TABLET"];
+const ACTED_THROUGH: [&str; 4] = ["KEYBOARD", "MOUSE", "TOUCHSCREEN", "TABLET"];
 
 struct Device {
     node: PathBuf,
@@ -157,6 +157,14 @@ impl Boost {
         self.until = Some(Instant::now() + HOLD);
     }
 
+    pub(super) async fn touched(&mut self) {
+        if self.until.is_some() {
+            self.until = Some(Instant::now() + HOLD);
+        } else if self.rest.is_some_and(|rest| rest != BOOST_PREFERENCE) {
+            self.acted().await;
+        }
+    }
+
     pub(super) async fn hold_ran_out(&mut self) {
         if self.take_queues() {
             self.until = Some(Instant::now() + HOLD);
@@ -222,4 +230,78 @@ fn acted_through(sys: &Sys, event: &str) -> bool {
     ACTED_THROUGH
         .iter()
         .any(|kind| labels.contains(&format!("E:ID_INPUT_{kind}=1")))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::env;
+    use std::path::Path;
+    use std::process;
+
+    use super::*;
+
+    const PREFERENCE: &str = "sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference";
+
+    struct Machine {
+        root: PathBuf,
+    }
+
+    impl Machine {
+        fn resting_at(preference: &str, tag: &str) -> Machine {
+            let root = env::temp_dir().join(format!("mars-core-boost-{tag}-{}", process::id()));
+            let file = root.join(PREFERENCE);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, preference).unwrap();
+            Machine { root }
+        }
+
+        fn boost(&self) -> Boost {
+            let root: &Path = &self.root;
+            Boost {
+                sys: Arc::new(Sys::new(root.into(), root.into(), root.into())),
+                acting: true,
+                following: None,
+                devices: Vec::new(),
+                rest: None,
+                until: None,
+                watching: false,
+            }
+        }
+
+        fn preference(&self) -> String {
+            fs::read_to_string(self.root.join(PREFERENCE)).unwrap()
+        }
+    }
+
+    impl Drop for Machine {
+        fn drop(&mut self) {
+            fs::remove_dir_all(&self.root).ok();
+        }
+    }
+
+    #[tokio::test]
+    async fn a_touch_boosts_until_the_hold_runs_out() {
+        let machine = Machine::resting_at("balance_power", "touch");
+        let mut boost = machine.boost();
+        boost.follow("balanced", PoweredBy::Battery).await;
+        boost.touched().await;
+        assert_eq!(machine.preference(), BOOST_PREFERENCE);
+        let first_hold = boost.until().unwrap();
+        boost.touched().await;
+        assert!(boost.until().unwrap() > first_hold);
+        boost.hold_ran_out().await;
+        assert_eq!(machine.preference(), "balance_power");
+        assert_eq!(boost.until(), None);
+    }
+
+    #[tokio::test]
+    async fn a_touch_changes_nothing_before_a_mode_is_followed_or_in_performance() {
+        let machine = Machine::resting_at("performance", "fast");
+        let mut boost = machine.boost();
+        boost.touched().await;
+        assert_eq!(boost.until(), None);
+        boost.follow("performance", PoweredBy::Charger).await;
+        boost.touched().await;
+        assert_eq!(boost.until(), None);
+    }
 }

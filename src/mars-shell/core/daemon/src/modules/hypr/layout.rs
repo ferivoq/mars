@@ -8,6 +8,7 @@ use tokio::net::UnixStream;
 use super::changed::{Changed, take_arrived_events};
 use super::drag::{self, Drag, DragEvent};
 use super::pinch::{self, Pinch, PinchEvent};
+use super::rise;
 use super::shortcuts::Shortcuts;
 use super::slots::Slots;
 use super::socket::query;
@@ -24,6 +25,7 @@ use crate::util::lines::read_line;
 
 const EVENT_BUFFER_BYTES: usize = 16 * 1024;
 const READ_AGAIN_AFTER: Duration = Duration::from_secs(1);
+pub(super) const TOUCHPAD_TOPIC: &str = "hypr.touchpad";
 
 pub(super) struct Layout {
     workspaces: Value,
@@ -32,6 +34,7 @@ pub(super) struct Layout {
     drag: Drag,
     pinch: Pinch,
     slots: Slots,
+    touches: u64,
     shortcuts: Shortcuts,
     workspaces_unread: bool,
     active_unread: bool,
@@ -46,6 +49,7 @@ impl Layout {
             drag: Drag::default(),
             pinch: Pinch::default(),
             slots: Slots::default(),
+            touches: 0,
             shortcuts,
             workspaces_unread: false,
             active_unread: false,
@@ -130,6 +134,13 @@ impl Layout {
     }
 
     async fn refresh(&mut self, ctx: &Ctx, changed: Changed) {
+        if changed.touches > 0 {
+            self.touches += changed.touches;
+            ctx.state(TOUCHPAD_TOPIC, json!({"touches": self.touches}));
+        }
+        for event in &changed.rise_events {
+            ctx.val(rise::TOPIC, event.json());
+        }
         for event in &changed.window_events {
             event.tell(&ctx.hub);
         }

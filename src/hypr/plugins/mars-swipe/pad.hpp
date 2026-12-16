@@ -1,13 +1,14 @@
-// Reads the touchpad straight from evdev for finger-exact swipes: device discovery, slots, frames.
+// Reads finger positions from the touchpad Hyprland already has open, for finger-exact swipes: finding it, its slots, its frames.
 #pragma once
 #include "common.hpp"
 
 namespace mars_swipe {
 
 bool padDriving();
-void padWatch(bool on);
+void padWatch();
 void closePad();
-bool drainPad();
+bool samplePad();
 bool padBegin();
+void padFind();
 
 }

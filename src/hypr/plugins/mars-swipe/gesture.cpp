@@ -25,7 +25,6 @@ void onBegin(CWorkspaceSwipeGesture* self, const ITrackpadGesture::STrackpadGest
     ORIGINAL(self, e);
 
     g_swipe = {};
-    padWatch(false);
     if (!g_enabled->value() || !self->m_sessionID || !g_pUnifiedWorkspaceSwipe || self->m_sessionID != g_pUnifiedWorkspaceSwipe->sessionID())
         return;
 
@@ -95,8 +94,7 @@ void onEnd(CWorkspaceSwipeGesture* self, const ITrackpadGesture::STrackpadGestur
     const auto ORIGINAL = reinterpret_cast<End>(g_endHook->m_original);
 
     if (padDriving())
-        drainPad();
-    padWatch(false);
+        samplePad();
 
     if (g_swipe.onStrip) {
         stripEnd(e);

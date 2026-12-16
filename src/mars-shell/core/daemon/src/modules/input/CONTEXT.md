@@ -31,9 +31,7 @@ Settings > Keyboard & Mouse (core/INTERFACE.md 3.1i2). Facts the code can't show
   libxkbcommon); nothing is kept. Publishing names only the layouts in use, in one pass with no
   sort, and `input.set` checks asked layouts the same way; only `input.layouts` builds and sorts
   the whole catalog.
-- Hyprland has one pointer speed (`input:sensitivity`) for every pointer, touchpad included, and
-  `gesture`'s own libinput context must use the same speed for its distances to be Hyprland's,
-  hence `gesture.pointer_speed` after each change.
+- Hyprland has one pointer speed (`input:sensitivity`) for every pointer, touchpad included.
 - The Copilot key: the key record is written by the installer, which presses the key and
   decides the `default` (dictation needs memory and a processor this machine may lack).
   copilot-key.lua reads it and decides everything the topic shows (`mars_copilot_key`, read

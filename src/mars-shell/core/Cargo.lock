@@ -1141,7 +1141,6 @@ dependencies = [
  "mars-core-focus",
  "mars-core-fonts",
  "mars-core-gamemode",
- "mars-core-gesture",
  "mars-core-github",
  "mars-core-handlers",
  "mars-core-history",
@@ -1705,19 +1704,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mars-core-gesture"
-version = "0.1.0"
-dependencies = [
- "log",
- "mars-core-hypr-socket",
- "mars-core-kit",
- "mars-core-proto",
- "rustix",
- "serde_json",
- "tokio",
-]
-
-[[package]]
 name = "mars-core-github"
 version = "0.1.0"
 dependencies = [
@@ -1836,7 +1822,6 @@ name = "mars-core-input"
 version = "0.1.0"
 dependencies = [
  "log",
- "mars-core-gesture",
  "mars-core-hypr-socket",
  "mars-core-kit",
  "mars-core-proto",

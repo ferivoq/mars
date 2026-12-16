@@ -30,7 +30,6 @@ use mars_core_firewall::modules::firewall;
 use mars_core_focus::modules::focus;
 use mars_core_fonts::modules::fonts;
 use mars_core_gamemode::modules::gamemode;
-use mars_core_gesture::modules::gesture;
 use mars_core_github::modules::github;
 use mars_core_handlers::modules::handlers;
 use mars_core_handlers::modules::spawn;
@@ -125,7 +124,6 @@ fn every_module(quieters: &Quieters) -> Vec<Arc<dyn Module>> {
         Arc::new(calendar::Calendar),
         Arc::new(vpn::Vpn),
         Arc::new(inbox::Inbox),
-        Arc::new(gesture::Gesture),
         Arc::new(gamemode::GameMode),
         Arc::new(focus::Focus),
         Arc::new(clicks::Clicks),

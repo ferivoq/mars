@@ -1062,8 +1062,7 @@ Glyphs are sent as Nerd Font code points.
   key writes `kb_options`: Hyprland's options with the switch and Caps Lock ones replaced; two or
   more layouts keep the `grp:` option in effect or get Alt+Space (Super+Space opens the
   launcher), one layout drops it, and Caps Lock switching layouts drops its other use. `layouts`
-  also writes `kb_layout` and `kb_variant`. A `sensitivity` is told to `gesture` (3.3), whose
-  swipe tracking reads the pointer speed. A refused `eval` is `failed` with Hyprland's answer,
+  also writes `kb_layout` and `kb_variant`. A refused `eval` is `failed` with Hyprland's answer,
   the file already written. Acting.
 - Command `input.layouts {}` → `{layouts: [{layout, variant, name}]}`: every layout and variant in
   base.lst (variant "" for the layout itself), sorted by name. Read on each ask, never kept.
@@ -2418,6 +2417,12 @@ placeholder. Nothing runs while the list is empty.
   workspace, past 1 while stretched; `to` the workspace sliding in, `from` while none exists
   yet (a new one, or a stretch at an end). `end` comes once the swipe is over (landed, cancelled, or
   its config reloaded), after Hyprland's workspace events, and is published in that order.
+  Stream `hypr.rise {phase: "move"|"end", fingers: 3|4, travel: f, speed: f?, super: b}` from the
+  same plugin's `marsrise>>` lines: three or four fingers moving up or down. `travel` is mm up
+  since Hyprland took it for a swipe, 2 to 3 mm after they landed (down negative), `speed` mm/s at
+  the lift (null until `end`), `super` whether SUPER was held at that start. The first move seen stands for the beginning.
+  State `hypr.touchpad {touches: i}` from its `marstouch>>` lines: counts up when the touchpad is
+  touched after a pause, and once a second while it stays in use (`power`'s input boost).
   Events are coalesced per loop turn.
 - **As built:** `hypr.bar/CONNECTOR` (a family, 2.3), the bar's workspace slots on that output
   `{id: s(num), num, label, active: b, …}` (golden-tested; labels follow `bar.numbering`, 3.1y).
@@ -2461,24 +2466,6 @@ placeholder. Nothing runs while the list is empty.
   `{active, x, y, w, h, why?}` (`j/marscaret` from the mars-caret plugin), `hypr.option {name}`,
   `hypr.set_opaque {pid, title, on}` (the Inbox window's `solid()`), `hypr.effect {…}` (requests to
   the effects plugin, fire-and-forget).
-
-### 3.3 `gesture`
-- Owns: a thread with libinput (path backend) on the touchpad's `/dev/input/eventN` (`input` group),
-  the replay of Hyprland 0.57's workspace-swipe moves (`Track`: 5-unit start,
-  one-workspace cap, direction lock), options read through `hypr`.
-- Command `gesture.pointer_speed {speed: f}`, internal only (from `input`): the new
-  `input:sensitivity`, set as the touchpad's accel speed before its next events are read.
-- Stream `gesture.swipe {phase: "begin"|"update"|"end", from: i, to: i?, progress: f?}`.
-  The ui moves the pill with TRACK.
-- Retries every 30 s without a touchpad; ignores swipes while `$XDG_RUNTIME_DIR/mars-touchpad-off`
-  exists.
-- **As built:** no `cancel` phase, and `to` and `progress` are null on every `end`: where the
-  swipe landed is `hypr`'s to say, and the ui's pill rests only on `hypr.bar`.
-  libinput is loaded with dlopen (`libinput.so.10`, no build-time dependency) on a thread of its own that sleeps in poll() at rest. Core does not
-  re-read the workspaces 200 ms after `end`: `hypr` follows Hyprland's events. No mars process
-  switches the workspace at a swipe's end: Hyprland's `hl.gesture({ fingers = 3, direction =
-  "horizontal", action = "workspace" })` does (hypr/input.lua). While the
-  touchpad-off file exists the pill doesn't move. `Track` is golden-tested (`goldens/swipe.jsonl`).
 
 ### 3.4 `notify`
 - Owns: `org.freedesktop.Notifications` at `/org/freedesktop/Notifications` on the session bus
@@ -4205,15 +4192,15 @@ When unsure: core. Moving code from core to the ui later is cheaper than keeping
 ## 5. Process model of core
 
 ### 5.1 Runtime
-**tokio, `current_thread` runtime, plus tokio's blocking pool and two dedicated threads.**
+**tokio, `current_thread` runtime, plus tokio's blocking pool and a dedicated thread.**
 - Idle: tokio blocks in `epoll_wait` with no timer armed, so an idle core does not wake. The
   blocking pool's threads exit after 10 s idle. Wake-ups: the watchdog (every 7.5 s) and the
   modules' own timers.
 - Memory: one runtime thread; no per-module threads.
 - Fits the needs: zbus 5 runs on tokio (feature `tokio`, as in mars-inbox), child processes
   (`tokio::process`), inotify / netlink / pidfd / evdev / acpid fds through `AsyncFd`, timers.
-- One dedicated thread, for a library with its own loop: libinput (`gesture`; dlopen, poll without
-  a timeout). No GLib thread: audio and polkit are pure Rust.
+- One dedicated thread, for a library with its own loop: libinput (`clicks`, only while key sounds
+  are on; dlopen, poll without a timeout). No GLib thread: audio and polkit are pure Rust.
 - Rejected: a smaller executor (zbus's default async-io) because mars-inbox already settled on tokio
   and two runtimes in one binary cost more; threads per module because agents hold
   D-Bus replies for minutes and cancellation through threads is hard.

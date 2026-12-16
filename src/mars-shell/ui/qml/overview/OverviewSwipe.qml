@@ -7,7 +7,7 @@ QtObject {
     required property Overview overview
     property string kind: ""
     property bool following: false
-    readonly property Topic rise: Topic { name: "gesture.rise" }
+    readonly property Topic rise: Topic { name: Core.catalog.indexOf("hypr.rise") >= 0 ? "hypr.rise" : "" }
     readonly property Connections listening: Connections {
         target: swipes.rise
         function onChanged() { swipes.moved(swipes.rise.value) }

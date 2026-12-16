@@ -101,7 +101,6 @@ impl Fraction {
 pub(super) struct Asked {
     pub keyboard: KeyboardAsk,
     pub entries: Vec<(&'static str, Entry)>,
-    pub sensitivity: Option<f64>,
     pub copilot_key: Option<CopilotChoice>,
 }
 
@@ -112,7 +111,6 @@ impl Asked {
             switch_with: picked(args, SWITCH_WITH)?,
             caps: picked(args, CAPS)?,
         };
-        let sensitivity = POINTER_SPEED.asked(args)?;
         let copilot_key = picked(args, COPILOT_KEY)?;
         let mut entries = Vec::new();
         for whole in [REPEAT_RATE, REPEAT_DELAY] {
@@ -120,11 +118,10 @@ impl Asked {
                 entries.push((whole.key, Entry::Integer(asked)));
             }
         }
-        if let Some(speed) = sensitivity {
-            entries.push((POINTER_SPEED.key, Entry::Number(speed)));
-        }
-        if let Some(speed) = SCROLL_SPEED.asked(args)? {
-            entries.push((SCROLL_SPEED.key, Entry::Number(speed)));
+        for fraction in [POINTER_SPEED, SCROLL_SPEED] {
+            if let Some(asked) = fraction.asked(args)? {
+                entries.push((fraction.key, Entry::Number(asked)));
+            }
         }
         for key in FLAGS {
             match args.get(key) {
@@ -146,7 +143,6 @@ impl Asked {
         Ok(Asked {
             keyboard,
             entries,
-            sensitivity,
             copilot_key,
         })
     }
@@ -210,7 +206,6 @@ mod tests {
                 ("tap_to_click", Entry::Flag(false)),
             ]
         );
-        assert_eq!(asked.sensitivity, Some(0.33));
         assert_eq!(asked.keyboard.caps, Some(CapsLockActs::Ctrl));
         let switch = Asked::from_args(&json!({"switch_with": "ctrl_shift"})).unwrap();
         assert_eq!(switch.keyboard.switch_with, Some(SwitchKey::CtrlShift));

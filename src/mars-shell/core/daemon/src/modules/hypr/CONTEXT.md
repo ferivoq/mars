@@ -195,9 +195,16 @@ modifiers, added }` that hypr/shortcuts.lua reads with `loadfile(path, "t", {})`
   is moved and `marsswipe>>end,<monitor>` the first frame it no longer is, however the swipe
   stopped (landed, cancelled, a config reload, a touch swipe too). The page is what the shell
   follows, not the fingers: the plugin stretches it past a neighbour and makes the fingers unwind
-  that before it moves back, which a replay of Hyprland's own rules (`gesture`) cannot see. The
+  that before it moves back, which a replay of Hyprland's own rules could not see. The
   direction is the shift's sign, not `to - from`: a workspace not made yet has no number until
   Hyprland lands it, and with `workspace_swipe_use_r` off the next one along can wrap.
+- `hypr.rise` (rise.rs) and `hypr.touchpad` come from the same plugin, because it is inside
+  Hyprland, which has the touchpad open already: core itself needs no access to `/dev/input` for
+  them, and the plugin knows the held modifiers. `marsrise>>move,<serial>,<fingers>,<super>,<mm>`
+  per touchpad frame, then `marsrise>>end,<serial>,<fingers>,<super>,<mm>,<mm/s>`; only moves of one
+  serial replace each other, so an end is never dropped for a later line. What a rise does (the
+  overview, a screenshot, the lock) is the ui's. `marstouch>>down` is published before anything
+  Hyprland is asked, because the boost it starts is worth the first milliseconds only.
 - Swipe lines keep socket order against the workspace rows: moves of a batch go out before its
   queries, its `end` and anything after it once the rows are published (Hyprland's workspace
   events come before the `end`). Moves of one session in a batch keep only the last.

@@ -111,10 +111,9 @@ struct SPad {
     wl_event_source*    source = nullptr;
     std::string         node;
     std::vector<STouch> slots;
-    int                 slot    = 0;
     double              resX    = 1;
     double              resY    = 1;
-    bool                dropped = false;
+    bool                watched = false;
     std::vector<STouch> last;
 };
 

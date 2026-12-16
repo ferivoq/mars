@@ -65,7 +65,7 @@ veil shows (the bar registers its icons after the faces are made). Hyprland must
 
 ## SUPER + four fingers down
 
-`gesture.rise` with `super` (core reads the keyboards' held keys when a swipe begins) and four
+`hypr.rise` with `super` (the mars-swipe plugin asks Hyprland when a swipe begins) and four
 fingers going down. The first move seen stands for the begin (the stream keeps only the latest).
 `cover` follows 1:1 over `lockTravelMm` (36 mm), stretching past 1 (`Elastic`'s formula); a
 veil already moving is caught where it is. Let go: a flick down past `lockFlickMmS` locks, a

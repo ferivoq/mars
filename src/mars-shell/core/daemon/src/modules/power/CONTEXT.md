@@ -368,11 +368,17 @@ the mode and the source after every turn, and it rests again when either changed
 the charger with the mode unchanged still moves it; a terminal opened in 107 ms at
 "performance", 307 ms at Low power's hint, 2026-11-12). The devices are the
 `/sys/class/input/event*` whose udev record (`/run/udev/data/cMAJOR:MINOR`) says keyboard,
-mouse, touchpad, touchscreen or tablet, read beside the compositor (the `input` group, never
+mouse, touchscreen or tablet, read beside the compositor (the `input` group, never
 grabbed), re-listed on every battery tick. They are only waited on while resting at a mode
 whose hint isn't already "performance"; once boosted they are left alone until the hold runs
 out, and what queued meanwhile decides whether it holds on, so steady typing wakes core once
 per 1.5 s. A wake from the boost also counts as a wake for the daemon's sleep clock.
+
+The touchpad comes as `hypr.touchpad` instead, from the `mars-swipe` plugin: it counts up at the
+first contact and once a second while the touchpad stays in use, and each count holds the boost
+for another 1.5 s. Hyprland's own idle signal was measured as its source and is 40 ms late (123 ms
+at p95, 17 touches, 2026-12-16): Hyprland reacts to a finger only once it moves, taps or clicks.
+Without the plugin a touch alone starts no boost.
 
 ## Stay Awake (awake.rs)
 
