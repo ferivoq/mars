@@ -5,5 +5,6 @@ license = "CC-BY-SA-3.0"
 
 [sounds]
 "dialog-warning" = "TouchRemix/stereo/dialog-warning.ogg"
+"dialog-error" = "TouchRemix/stereo/dialog-error.ogg"
 bell = "TouchRemix/stereo/bell.ogg"
 "desktop-login" = "TouchRemix/stereo/desktop-login.ogg"

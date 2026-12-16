@@ -6,6 +6,7 @@ license = "CC-BY-SA-3.0"
 [sounds]
 "message-new-instant" = "WoodenBeaver/stereo/message-new-instant.ogg"
 "dialog-warning" = "WoodenBeaver/stereo/dialog-warning.ogg"
+"dialog-error" = "WoodenBeaver/stereo/dialog-error.ogg"
 "audio-volume-change" = "WoodenBeaver/stereo/audio-volume-change.ogg"
 "battery-low" = "WoodenBeaver/stereo/battery-low.ogg"
 "device-added" = "WoodenBeaver/stereo/device-added.ogg"

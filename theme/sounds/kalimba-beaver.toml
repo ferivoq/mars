@@ -6,5 +6,6 @@ license = "CC-BY-SA-3.0"
 [sounds]
 "message-new-instant" = "KalimbaBeaver/stereo/message-new-instant.ogg"
 "dialog-warning" = "KalimbaBeaver/stereo/dialog-warning.ogg"
+"dialog-error" = "KalimbaBeaver/stereo/dialog-error.ogg"
 bell = "KalimbaBeaver/stereo/bell.ogg"
 "desktop-login" = "KalimbaBeaver/stereo/desktop-login.ogg"

@@ -6,6 +6,7 @@ license = "CC-BY-SA-3.0"
 [sounds]
 "message-new-instant" = "communitheme/stereo/message-new-instant.ogg"
 "dialog-warning" = "communitheme/stereo/dialog-warning.ogg"
+"dialog-error" = "communitheme/stereo/dialog-error.ogg"
 "audio-volume-change" = "communitheme/stereo/audio-volume-change.ogg"
 "battery-low" = "communitheme/stereo/battery-low.ogg"
 "device-added" = "communitheme/stereo/device-added.ogg"

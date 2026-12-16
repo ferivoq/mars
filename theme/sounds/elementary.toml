@@ -6,6 +6,7 @@ license = "Unlicense"
 [sounds]
 message = "elementary/stereo/dialog-information.oga"
 "dialog-warning" = "elementary/stereo/dialog-warning.ogg"
+"dialog-error" = "elementary/stereo/dialog-warning.ogg"
 "phone-incoming-call" = "elementary/stereo/phone-incoming-call.mp3"
 "audio-volume-change" = "elementary/stereo/audio-volume-change.wav"
 bell = "elementary/stereo/bell.wav"

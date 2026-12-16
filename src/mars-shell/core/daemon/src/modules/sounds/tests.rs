@@ -115,7 +115,7 @@ fn the_catalog_lists_freedesktop_first_then_by_name_with_the_events_each_has() {
         listing["events"][0],
         json!({"id": "message", "label": "Notification", "kind": "alert", "follows_theme": true})
     );
-    assert_eq!(listing["events"].as_array().unwrap().len(), 17);
+    assert_eq!(listing["events"].as_array().unwrap().len(), 18);
     assert_eq!(
         listing["themes"],
         json!([
@@ -524,6 +524,7 @@ fn notes_calls_and_timers_are_notifications_and_every_other_event_is_system() {
             "message",
             "message-new-instant",
             "dialog-warning",
+            "dialog-error",
             "phone-incoming-call",
             "alarm-clock-elapsed"
         ]

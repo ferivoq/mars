@@ -9,9 +9,9 @@ file). Other modules ask for a sound with `sounds.play {event}` (a note's own fi
 ## Two volumes
 
 Every event belongs to one of two groups, a column of the event table: Notifications (`message`,
-`message-new-instant`, `dialog-warning`, `phone-incoming-call`, `alarm-clock-elapsed`) and System
-(every other event, Keys and Clicks too). Each group has its own volume, used by every play and
-preview of its events; a note's own file (`{file}`) plays at the Notifications volume, and clicks
+`message-new-instant`, `dialog-warning`, `dialog-error`, `phone-incoming-call`,
+`alarm-clock-elapsed`) and System (every other event, Keys and Clicks too). Each group has its own
+volume, used by every play and preview of its events; a note's own file (`{file}`) plays at the Notifications volume, and clicks
 is told the System volume. In settings.toml `[sounds] volume` is the Notifications volume (the one
 volume before the split) and
 `system_volume` the System one. Missing, they are 0.7 and 0.3: a file without `system_volume`

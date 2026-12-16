@@ -6,6 +6,7 @@ license = "GPL-3.0-only"
 [sounds]
 message = "linux-a11y/stereo/message.oga"
 "dialog-warning" = "linux-a11y/stereo/dialog-warning.oga"
+"dialog-error" = "linux-a11y/stereo/dialog-error.oga"
 "phone-incoming-call" = "linux-a11y/stereo/phone-incoming-call.oga"
 "audio-volume-change" = "linux-a11y/stereo/audio-volume-change.oga"
 "screen-capture" = "linux-a11y/stereo/screen-capture.oga"

@@ -5,6 +5,7 @@ license = "GPL-3.0-or-later"
 
 [sounds]
 message = "stereo/message.wav"
+"dialog-error" = "stereo/dialog-error.wav"
 "audio-volume-change" = "stereo/audio-volume-change.wav"
 "screen-capture" = "stereo/screen-capture.wav"
 "power-plug" = "stereo/power-plug.wav"

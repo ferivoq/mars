@@ -81,7 +81,7 @@ const fn row(
     }
 }
 
-const EVENTS: [EventRow; 17] = [
+const EVENTS: [EventRow; 18] = [
     row(
         "message",
         "Notification",
@@ -99,6 +99,13 @@ const EVENTS: [EventRow; 17] = [
     row(
         "dialog-warning",
         "Urgent",
+        Group::Notifications,
+        ByDefault::FromTheTheme,
+        EventKind::Alert,
+    ),
+    row(
+        "dialog-error",
+        "Error",
         Group::Notifications,
         ByDefault::FromTheTheme,
         EventKind::Alert,
