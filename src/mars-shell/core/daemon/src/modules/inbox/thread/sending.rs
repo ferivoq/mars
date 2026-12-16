@@ -9,8 +9,8 @@ use crate::util::py;
 
 #[derive(Clone, Debug)]
 pub(super) struct Expected {
-    id: String,
-    sent_id: Option<String>,
+    pub(super) id: String,
+    pub(super) sent_id: Option<String>,
 }
 
 impl Thread {
@@ -26,12 +26,41 @@ impl Thread {
         }
         self.sent_count += 1;
         let id = format!("sending-{}", self.sent_count);
+        let mine = self.about_to_send(&id, words, (reply, now), outgoing);
+        let own_files: Msg = mine
+            .get("media")
+            .map(|path| ("media".to_string(), path.clone()))
+            .into_iter()
+            .collect();
+        if self.away.newer {
+            self.start_over();
+            self.set_aside(mine, own_files);
+        } else {
+            self.add(mine);
+            if let Some(b) = self.bubbles.get_mut(&id) {
+                b.own_files = own_files;
+            }
+        }
+        self.expected.push(Expected {
+            id: id.clone(),
+            sent_id: None,
+        });
+        Some(id)
+    }
+
+    fn about_to_send(
+        &self,
+        id: &str,
+        words: &Words,
+        (reply, now): (&str, i64),
+        outgoing: &Outgoing,
+    ) -> Msg {
         let (quoted, quoted_id) = self
             .bubbles
             .get(reply)
             .map_or(("", ""), |b| (text(&b.msg, "text"), reply));
         let mut mine: Msg = [
-            ("id", Value::from(id.as_str())),
+            ("id", Value::from(id)),
             ("sender", "".into()),
             ("name", "".into()),
             ("me", true.into()),
@@ -66,20 +95,7 @@ impl Thread {
             }
             Outgoing::Text { .. } => {}
         }
-        let own_files: Msg = mine
-            .get("media")
-            .map(|path| ("media".to_string(), path.clone()))
-            .into_iter()
-            .collect();
-        self.add(mine);
-        if let Some(b) = self.bubbles.get_mut(&id) {
-            b.own_files = own_files;
-        }
-        self.expected.push(Expected {
-            id: id.clone(),
-            sent_id: None,
-        });
-        Some(id)
+        mine
     }
 
     pub(super) fn sent_copy(&self, m: &Msg) -> Option<String> {
@@ -98,7 +114,9 @@ impl Thread {
         let same_words = |e: &&Expected| {
             self.bubbles
                 .get(&e.id)
-                .is_some_and(|b| text(&b.msg, "text") == words || text(&b.msg, "as_sent") == words)
+                .map(|b| &b.msg)
+                .or_else(|| self.unsettled(&e.id))
+                .is_some_and(|m| text(m, "text") == words || text(m, "as_sent") == words)
         };
         self.expected.iter().find(same_words).map(|e| e.id.clone())
     }
@@ -156,6 +174,7 @@ impl Thread {
             return;
         }
         self.expected.retain(|e| e.id != mine);
+        self.drop_unsettled(mine);
         self.take_out(mine);
     }
 
@@ -164,6 +183,7 @@ impl Thread {
             return;
         }
         self.expected.retain(|e| e.id != mine);
+        self.unsettled_failed(mine);
         self.status(mine, FAILED);
     }
 
@@ -185,7 +205,7 @@ impl Thread {
         }
     }
 
-    fn last_shown(&self) -> Option<Msg> {
+    pub(super) fn last_shown(&self) -> Option<Msg> {
         let id = self.items.iter().rev().find_map(|item| match item {
             Item::Msg(id) => Some(id),
             Item::Day { .. } | Item::Unread { .. } => None,

@@ -180,29 +180,52 @@ impl Reader {
         }
     }
 
-    fn make_call(&self, key: &ChatKey, call: Call) {
-        let (service, chat) = (key.service.as_str(), Value::from(key.chat.as_str()));
-        let parent = Value::from(key.parent.as_str());
-        let replies = key.is_replies();
-        match call {
+    fn ask_page(&self, key: &ChatKey, call: Call) {
+        let chat = Value::from(key.chat.as_str());
+        let (method, args, serial, kind) = match call {
+            Call::Messages {
+                serial,
+                before,
+                kind,
+            } if key.is_replies() => {
+                let parent = key.parent.as_str().into();
+                let args = vec![chat, parent, before.into(), thread::PAGE.into()];
+                ("ListReplies", args, serial, kind)
+            }
             Call::Messages {
                 serial,
                 before,
                 kind,
             } => {
-                let (method, mut args) = if replies {
-                    ("ListReplies", vec![chat, parent])
-                } else {
-                    ("ListMessages", vec![chat])
-                };
-                args.extend([before.into(), thread::PAGE.into()]);
-                let tag = Tag::Page {
-                    key: key.clone(),
-                    serial,
-                    kind,
-                };
-                self.ask(service, method, args, tag);
+                let args = vec![chat, before.into(), thread::PAGE.into()];
+                ("ListMessages", args, serial, kind)
             }
+            Call::Around {
+                serial,
+                message,
+                before,
+                after,
+                kind,
+            } => {
+                let args = vec![chat, message.into(), before.into(), after.into()];
+                ("ListAround", args, serial, kind)
+            }
+            _ => return,
+        };
+        let tag = Tag::Page {
+            key: key.clone(),
+            serial,
+            kind,
+        };
+        self.ask(&key.service, method, args, tag);
+    }
+
+    fn make_call(&self, key: &ChatKey, call: Call) {
+        let (service, chat) = (key.service.as_str(), Value::from(key.chat.as_str()));
+        let parent = Value::from(key.parent.as_str());
+        let replies = key.is_replies();
+        match call {
+            Call::Messages { .. } | Call::Around { .. } => self.ask_page(key, call),
             Call::Pins { serial } => self.ask(
                 service,
                 "Pins",
@@ -402,7 +425,7 @@ impl Reader {
                     model.message(message);
                 }
             }
-            "Missed" => model.start_over(),
+            "Missed" => model.missed(),
             "Deleted" => model.deleted(str_arg(args, 1)),
             "Status" => model.status(str_arg(args, 1), look::int(args.get(2))),
             "Progress" => {

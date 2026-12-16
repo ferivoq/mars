@@ -3604,7 +3604,10 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   - events `inbox`: `inbox.signal {service, name, args}` for every signal; Open also as `ui.open
     {panel: "inbox", args: [service, chat]}`.
   - commands: `inbox.more {service, chat}` → `{asked}` (the page before; the ui sends it near the
-    top while `more`), `inbox.reload {topic}`, `inbox.attend {service, chat, attended, bottom}` (the
+    top while `more`), `inbox.go_to {service, chat, message}` → `{asked}` (lists what is around a
+    message that isn't loaded; the state's `not_found` names one that isn't there), `inbox.newer`
+    (the page after, while the state says `newer`), `inbox.latest` (the newest again),
+    `inbox.reload {topic}`, `inbox.attend {service, chat, attended, bottom}` (the
     unread rules' inputs; what they'd send is held back), `inbox.call_method {service, method, args}`
     → `{result}` (the gate's reads; `failed` with the daemon's message). Every other `inbox.*`:
     `denied` in observe mode.

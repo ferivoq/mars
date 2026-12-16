@@ -70,6 +70,7 @@ XML = f"""<node><interface name="{IFACE}">
   <method name="RaiseHand"><arg direction="in" type="b"/></method>
   <method name="CallReact"><arg direction="in" type="s"/></method>
   <method name="AddToCall"><arg direction="in" type="s"/></method>
+  <method name="ListAround"><arg direction="in" type="s"/><arg direction="in" type="s"/><arg direction="in" type="u"/><arg direction="in" type="u"/><arg direction="out" type="aa{{sv}}"/></method>
   <method name="Folders"><arg direction="out" type="a(usu)"/></method>
   <method name="ViewingTopic"><arg direction="in" type="s"/><arg direction="in" type="u"/></method>
   <method name="MessageInfo"><arg direction="in" type="s"/><arg direction="in" type="s"/><arg direction="out" type="a(ssxxx)"/></method>
@@ -242,6 +243,11 @@ def on_call(_c, _s, _p, _i, method, params, inv):
     elif method == "ListMessages":
         before = a[1] or 1 << 60
         rows = [x for x in MSGS.get(a[0], []) if x["ts"] <= before][-a[2]:]
+        out = V("(aa{sv})", ([msg_v(x) for x in rows],))
+    elif method == "ListAround":
+        held = MSGS.get(a[0], [])
+        at = next((i for i, x in enumerate(held) if x["id"] == a[1]), None)
+        rows = [] if at is None else held[max(0, at - a[2]):at + 1 + a[3]]
         out = V("(aa{sv})", ([msg_v(x) for x in rows],))
     elif method == "ListArchived":
         out = V("(aa{sv})", ([chat_v(c) for c in CHATS if c.get("archived")][:a[0]],))

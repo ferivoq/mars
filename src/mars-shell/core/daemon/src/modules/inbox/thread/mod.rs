@@ -1,5 +1,6 @@
 mod about;
 mod albums;
+mod away;
 mod calls;
 mod fetching;
 #[cfg(test)]
@@ -19,6 +20,7 @@ use std::collections::{HashMap, HashSet};
 use jiff::tz::TimeZone;
 
 use about::About;
+use away::{Away, Unsettled};
 use fetching::AskedFetch;
 use sending::Expected;
 
@@ -85,6 +87,8 @@ pub(super) struct Thread {
     days: u64,
     mades: u64,
     expected: Vec<Expected>,
+    unsettled: Vec<Unsettled>,
+    away: Away,
     sent_count: u64,
     asked_fetches: HashMap<String, AskedFetch>,
 }

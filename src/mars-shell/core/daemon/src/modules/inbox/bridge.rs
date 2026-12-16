@@ -46,12 +46,13 @@ impl BridgeError {
 pub(super) const PATH: &str = "/org/mars/Inbox";
 pub(super) const IFACE: &str = "org.mars.Inbox1";
 
-const READ: [&str; 24] = [
+const READ: [&str; 25] = [
     "ListChats",
     "ListArchived",
     "Members",
     "GetChat",
     "ListMessages",
+    "ListAround",
     "LinkPreview",
     "Search",
     "Starred",
@@ -319,6 +320,10 @@ async fn workspace_call_json(
                     .map(|(p, a)| (p.clone(), dict_json(a)))
                     .collect(),
             )
+        }
+        "ListAround" => {
+            let around = (text(0)?, text(1)?, arg_u32(args, 2)?, arg_u32(args, 3)?);
+            dicts_json(&call::<_, Dicts>(conn, bus, method, &around).await?)
         }
         "StatusChoices" => {
             json!(call::<_, Vec<(String, String, String, i64)>>(conn, bus, method, &()).await?)

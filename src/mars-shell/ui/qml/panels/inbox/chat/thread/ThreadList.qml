@@ -11,6 +11,7 @@ Elastic {
     readonly property real zoom: TextZoom.factor
     readonly property bool far: fromEnd > listView.height * Tokens.messageAwayScreens
     property bool stuck: true
+    property bool newerBeyond: false
     readonly property bool scrolledOnPurpose: scrolling || listView.moving || glide.running
     property bool landed: false
     property bool rowsHeld: false
@@ -26,6 +27,8 @@ Elastic {
     reach: height * Tokens.messageMoreScreens
 
     signal olderWanted()
+    signal newerWanted()
+    signal latestWanted()
 
     function settle(): void {
         if (moving || scrolling)
@@ -66,7 +69,12 @@ Elastic {
         lastSeenId = ""
         glide.stop()
     }
+    function atEnd(): bool { return !newerBeyond && fromEnd <= Tokens.messageNearBottom }
     function toLatest(): void {
+        if (newerBeyond) {
+            latestWanted()
+            return
+        }
         const end = lastY()
         if (end - listView.contentY > listView.height * Tokens.messageFarScreens) {
             glide.stop()
@@ -102,7 +110,7 @@ Elastic {
         const message = last && last.type === "typing" && count > 1 ? rowsTopic.rows.get(count - 2) : last
         if (!message || message.type !== "msg" || message.id === lastSeenId)
             return
-        if (lastSeenId !== "" && !stuck && !message.me)
+        if (lastSeenId !== "" && !stuck && !newerBeyond && !message.me)
             unseen += 1
         lastSeenId = message.id
     }
@@ -157,6 +165,7 @@ Elastic {
     }
     onStuckChanged: if (stuck) unseen = 0
     onStartReached: if (landed) olderWanted()
+    onEndReached: if (landed && newerBeyond) newerWanted()
 
     Timer { id: flash; interval: Tokens.messageFlashMs; onTriggered: thread.lit = "" }
 
@@ -185,14 +194,14 @@ Elastic {
         onMovementEnded: {
             if (!thread.landed)
                 return
-            thread.stuck = thread.fromEnd <= Tokens.messageNearBottom
+            thread.stuck = thread.atEnd()
             Qt.callLater(thread.settle)
         }
         onContentYChanged: {
             if (thread.moving || !thread.landed)
                 return
             if (thread.scrolledOnPurpose)
-                thread.stuck = thread.fromEnd <= Tokens.messageNearBottom
+                thread.stuck = thread.atEnd()
         }
         delegate: ThreadRow {
             width: listView.width - 2 * Tokens.messageListSide

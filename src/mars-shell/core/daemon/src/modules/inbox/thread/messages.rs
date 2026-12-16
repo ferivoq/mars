@@ -89,6 +89,13 @@ impl Thread {
         if self.is_replies() && text(&m, "id") == self.parent {
             return self.set_head(m);
         }
+        if self.loading && self.bubbles.is_empty() {
+            return self.hold_arrival(m);
+        }
+        self.note_arrival(&m);
+        if self.away.newer {
+            return self.message_beyond(m);
+        }
         let new = !self.bubbles.contains_key(text(&m, "id"));
         if let Some(mine) = self.sent_copy(&m).filter(|_| new) {
             return self.came(&mine, m);
@@ -111,6 +118,7 @@ impl Thread {
             self.head = None;
             return;
         }
+        self.forget_arrival(id);
         if !self.bubbles.contains_key(id) {
             return;
         }
@@ -145,14 +153,20 @@ impl Thread {
             return false;
         }
         self.more = true;
-        self.asked_phone = false;
+        self.asked_phone &= self.away.jumped;
         if self.bubbles.is_empty() {
             self.start_over();
         }
         true
     }
 
-    pub(in super::super) fn start_over(&mut self) {
+    pub(in super::super) fn missed(&mut self) {
+        if !self.away.newer {
+            self.start_over();
+        }
+    }
+
+    pub(super) fn start_over(&mut self) {
         self.calls.push(Call::Viewing(false));
         self.open();
     }

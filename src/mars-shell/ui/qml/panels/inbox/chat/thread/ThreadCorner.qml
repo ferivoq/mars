@@ -13,7 +13,7 @@ Column {
     property bool downEverShown: false
 
     function judgeDown(): void {
-        downShown = !loading && thread.landed && (thread.far || (downShown && !thread.stuck))
+        downShown = !loading && thread.landed && (thread.far || thread.newerBeyond || (downShown && !thread.stuck))
     }
 
     Component.onCompleted: {
@@ -34,6 +34,7 @@ Column {
         target: corner.thread
         function onFarChanged(): void { corner.judgeDown() }
         function onStuckChanged(): void { corner.judgeDown() }
+        function onNewerBeyondChanged(): void { corner.judgeDown() }
         function onLandedChanged(): void { corner.judgeDown() }
     }
     FloatButton {
@@ -52,6 +53,7 @@ Column {
         lift: Tokens.gap
         shrink: Tokens.cornerShrink
         FloatButton {
+            objectName: "chat.latest"
             glyph: Tokens.glyphDown
             count: corner.thread.unseen
             tip: "Latest messages"

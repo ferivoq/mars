@@ -14,12 +14,13 @@ use mars_core_proto::Role;
 use mars_core_proto::client::CallError;
 use serde_json::{Value, json};
 
-const READ: [&str; 15] = [
+const READ: [&str; 16] = [
     "ListChats",
     "ListArchived",
     "Members",
     "GetChat",
     "ListMessages",
+    "ListAround",
     "LinkPreview",
     "Search",
     "Starred",
@@ -159,6 +160,12 @@ fn check_demo_signals(ui: &mut Follow, setup: &Setup) {
     ui.until(5, "edit", |f| {
         last_text_is(f, "And bring the good coffee ☕ (edited)")
     });
+    let go_to = json!({"service": "Demo", "chat": "alice@demo", "message": "gone"});
+    assert_eq!(
+        ui.client.call("inbox.go_to", go_to).unwrap().unwrap(),
+        json!({"asked": true})
+    );
+    ui.until(5, "not found", |f| f.get(CHAT)["not_found"] == "gone");
     let n = ui.ids(THREAD).len();
     setup.demo_does("delete");
     ui.until(5, "delete", |f| f.ids(THREAD).len() == n - 1);

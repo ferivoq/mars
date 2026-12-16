@@ -11,6 +11,7 @@ Item {
     property real wantedTs: 0
     property int pages: 0
     property bool mention: false
+    property bool asked: false
 
     function start(messageId: string, ts: real): void {
         patience.stop()
@@ -18,6 +19,7 @@ Item {
         wantedTs = ts
         pages = 0
         mention = false
+        asked = false
         Qt.callLater(step)
     }
     function toMention(): void {
@@ -25,6 +27,8 @@ Item {
         wanted = ""
         pages = 0
         mention = true
+        if (chatView.chatState.newer)
+            chatView.toLatest()
         Qt.callLater(step)
     }
     function stop(why: string): void {
@@ -47,15 +51,25 @@ Item {
                 return rows[i].id
         return ""
     }
+    function rowShowing(messageId: string): string {
+        if (rowsTopic.rows.indexOf(messageId) >= 0)
+            return messageId
+        const album = rowsTopic.rows.all().find(row => (row.grid ?? []).some(member => member.id === messageId))
+        return album ? album.id : ""
+    }
     function step(): void {
         if (wanted === "" && !mention)
             return
-        if (rowsTopic.rows.count === 0)
+        if (rowsTopic.rows.count === 0 || (mention && (chatView.chatState.newer || chatView.chatState.loading)))
             return
-        const found = mention ? newestForYou() : rowsTopic.rows.indexOf(wanted) >= 0 ? wanted : ""
+        const found = mention ? newestForYou() : rowShowing(wanted)
         if (found !== "") {
             stop("")
             thread.reveal(found)
+            return
+        }
+        if (!mention && !chatView.inReplies) {
+            goThere()
             return
         }
         const first = oldest()
@@ -74,6 +88,17 @@ Item {
         pages += 1
         thread.toTop()
         chatView.loadOlder()
+    }
+
+    function goThere(): void {
+        if (chatView.chatState.loading && !asked)
+            return
+        if (!asked) {
+            asked = true
+            chatView.askPage("go_to", { message: wanted })
+        } else if (chatView.chatState.not_found === wanted) {
+            stop("That message isn't kept here any more")
+        }
     }
 
     Timer {

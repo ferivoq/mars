@@ -338,6 +338,8 @@ FocusScope {
         target: threadList
         function onStuckChanged() { conversation.tellAttended() }
         function onOlderWanted() { conversation.loadOlder() }
+        function onNewerWanted() { conversation.askPage("newer", {}) }
+        function onLatestWanted() { conversation.toLatest() }
     }
     readonly property bool olderOffered: threadList.landed && pageState.more === true
     onOlderOfferedChanged: if (olderOffered) Qt.callLater(threadList.lookAhead)
@@ -354,7 +356,14 @@ FocusScope {
     }
     function loadOlder(): void {
         if (pageState.more && !pageState.loading)
-            Core.call("inbox.more", placeArgs({}), Core.logged("inbox: more"))
+            askPage("more", {})
+    }
+    function askPage(verb: string, extra: var): void {
+        Core.call(`inbox.${verb}`, placeArgs(extra), Core.logged(`inbox: ${verb}`))
+    }
+    function toLatest(): void {
+        askPage("latest", {})
+        threadList.follow()
     }
 
     Keys.onPressed: event => {
@@ -403,6 +412,7 @@ FocusScope {
             onPicked: (messageId, ts) => conversation.seek(messageId, ts)
         }
         ThreadPins {
+            objectName: "chat.pins"
             width: column.width
             pins: conversation.pins
             onPicked: (messageId) => conversation.seek(messageId, 0)
@@ -422,6 +432,7 @@ FocusScope {
                 chatView: conversation
                 rowsTopic: rowsSource
                 rowsHeld: conversation.listHeld
+                newerBeyond: conversation.pageState.newer === true
             }
             ThreadCorner {
                 anchors.right: parent.right

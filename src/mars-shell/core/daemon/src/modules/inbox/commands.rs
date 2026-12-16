@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use super::chats::ChatKey;
 use super::conversations::{conversation_key, forum_topic};
-use super::thread::Call;
+use super::thread::{Call, Thread};
 use super::{Reader, Tag, bridge, chat_marks, mail_acts, me, pause_ask};
 use crate::mailbox::{Cmd, CmdError};
 
@@ -36,7 +36,13 @@ impl Reader {
         match cmd.verb.as_str() {
             "topic.open" => self.open_topic(&cmd),
             "topic.close" => self.close_topic(&arg(&cmd, "topic")),
-            "inbox.more" => self.more(cmd),
+            "inbox.more" => self.page_command(cmd, Thread::older),
+            "inbox.newer" => self.page_command(cmd, Thread::newer),
+            "inbox.latest" => self.page_command(cmd, Thread::latest),
+            "inbox.go_to" => {
+                let message = arg(&cmd, "message");
+                self.page_command(cmd, |thread| thread.go_to(&message));
+            }
             "inbox.reload" => self.reload(cmd),
             "inbox.attend" => self.attend(cmd),
             "inbox.call_method" => self.call_method(cmd),
@@ -165,13 +171,13 @@ impl Reader {
         }
     }
 
-    fn more(&mut self, cmd: Cmd) {
+    fn page_command(&mut self, cmd: Cmd, ask: impl FnOnce(&mut Thread) -> bool) {
         let key = arg_key(&cmd);
         let asked = self
             .conversations
             .get_mut(&key)
             .filter(|c| c.is_open())
-            .map(|c| c.model.older());
+            .map(|c| ask(&mut c.model));
         let Some(asked) = asked else {
             return cmd.reply.err(not_followed());
         };

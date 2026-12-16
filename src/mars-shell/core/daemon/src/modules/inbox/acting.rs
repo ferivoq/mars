@@ -238,6 +238,7 @@ impl Reader {
             .filter(|c| c.is_open())
             .and_then(|c| c.model.expect(&words, reply_to, &outgoing, now_s()));
         if let Some(sending) = &mine {
+            self.run_calls(key);
             self.publish_conversation(key);
             self.first_frame_for(key, sending, &outgoing);
         }

@@ -36,7 +36,7 @@ An empty `chatId` shows nothing and follows no topic.
   Activity) that opens in its own chat: the host opens that chat, then calls `seek`.
 - Functions: `focusField()`, `openFind()` (Ctrl+F), `stepBack(): bool` (Escape: the details, a
   search, a reply, an edit, a recording, a held file, the poll or place form; false if none),
-  `seek(messageId, ts)` (go to a message, older pages loaded on the way: starred, pinned),
+  `seek(messageId, ts)` (go to a message, loaded or not: starred, pinned),
   `toggleDetails()` (the head's name or picture), `view(messageId)` (the viewer at a message once
   the conversation has it: the window opened from the peek).
 - `StarredPage {}` (every service's starred messages; `load()` asks again) emits
@@ -59,9 +59,11 @@ An empty `chatId` shows nothing and follows no topic.
   headed there (Elastic's `reach`), and again when the service brings more (`olderOffered`): a
   list at its top or shorter than the view doesn't move, so nothing else would ask. The same list
   does the landing on the unread line, the way back down and its count of new messages arrived
-  while scrolled up, and going to a message (`ThreadSeeker`: older pages until it is there, at
-  most `messageSeekPages`, waiting `messageSeekWaitMs` for the service when the pages kept here
-  run out). The end it sticks to waits while the list moves on purpose and follows once it stops.
+  while scrolled up, and going to a message (`ThreadSeeker`): one not loaded has the
+  service list what is around it (`inbox.go_to`), after which the list may end before the chat does
+  (`newerBeyond`: never stuck to that end, newer pages asked near it, the way down opens the newest
+  again). Among replies, and for the newest mention, older pages are loaded until it is there, at
+  most `messageSeekPages`, waiting `messageSeekWaitMs` when the pages kept here run out. The end it sticks to waits while the list moves on purpose and follows once it stops.
 - A ListView keeps what is in view still only for rows that go in above the first row in view;
   rows that go in at that row's index are laid out in view and push it down (QQuickListView's
   applyInsertionChange). An older page arrives so whenever the list reached its top first, so the
@@ -82,7 +84,7 @@ An empty `chatId` shows nothing and follows no topic.
   only counts.
 - Drafts live here (`Composer.drafts`) for as long as the view lives.
 - A message's quote (`quoted`) goes to the message it answers when clicked, if the row has its
-  `quoted_id`: `seek(quoted_id, 0)`, older pages loaded on the way, the found one flashed.
+  `quoted_id`: `seek(quoted_id, 0)`, the found one flashed.
 - Up and Down on the first or last line walk back through what was sent: this session's sends first (any chat), then your own messages in this thread. Kept only for the view's life.
 - Voice notes and the viewer's videos play here (QtMultimedia), as INTERFACE 3.24 says. A GIF
   (`kind` video with `gif`: an MP4) plays through `VideoFeed` instead, silent and looping, in its

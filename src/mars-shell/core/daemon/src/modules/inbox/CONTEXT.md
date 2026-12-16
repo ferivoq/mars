@@ -216,7 +216,7 @@ after a minute. A dev core only looks on disk. Every place of a loaded page asks
   was clicked) also goes to the UI as `ui.open {panel: "inbox", args: [service, chat]}`, as the
   bar does; OpenReplies comes right after it for a reply's, as `args: [service, chat,
   "replies", parent]`.
-- Commands: `inbox.more {service, chat}`, `inbox.reload {topic}`, `inbox.attend {service, chat,
+- Commands: `inbox.more {service, chat}`, `inbox.newer`, `inbox.latest`, `inbox.go_to {.., message}`, `inbox.reload {topic}`, `inbox.attend {service, chat,
   attended, bottom}`, `inbox.call_method {service, method, args}`, the formatted reads, and the
   acting ones (INTERFACE 3.24 lists them), each answering `{result}` unless it names its answer
   (`{answer}`, `{link}`, `{path}`, `{rows}`, `{sections}`, `{places}`).
@@ -276,6 +276,13 @@ U+001C..U+001F. Links keep their marks.
 - MoreHistory is queued when the daemon has no more (the phone may); the History signal lets
   more be asked again, and an empty list opens again. The Missed signal opens an open chat again
   at its newest: a message that arrives always goes at the end, so a hole can't be filled in place.
+- Going to a message that isn't loaded (`away.rs`) lists what is around it instead of paging there:
+  the messages between would be thousands. The old list stays until the answer is in, so one that
+  is gone changes nothing (`not_found`). Until the pages reach the newest (`newer`), the chat is
+  away from its end: what arrives is counted as unread but not shown, nothing is marked read, and
+  sending opens the end again. Messages not sent yet wait aside (`unsettled`) while the list is
+  replaced: only this list holds them. Pages after a jump are asked by message, not by time, since
+  a service may hold nothing between.
 - Typing/recording is taken back after 25 s, or when a message of theirs comes; with one
   doing and a message from someone else, that one is taken back too.
 - A chat GetChat doesn't know is opened as itself (name: the id before `@`, a group if it ends

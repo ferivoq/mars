@@ -53,6 +53,7 @@ fn run(t: &mut Thread, d: &mut Daemon) -> Vec<Value> {
                 Call::MoreHistory => said.push(json!(["MoreHistory", CHAT])),
                 Call::MarkRead => said.push(json!(["MarkRead", CHAT])),
                 Call::MapTiles { .. } => {}
+                Call::Around { .. } => unreachable!("no scenario jumps"),
                 Call::Media { id, made, serial } => {
                     said.push(json!(["Media", CHAT, id]));
                     d.media.insert(id, (made, serial));

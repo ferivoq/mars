@@ -4,6 +4,7 @@ use jiff::tz::TimeZone;
 
 use super::super::look::{int, text};
 use super::about::About;
+use super::away::Away;
 use super::msg::kind;
 use super::{Call, Item, Msg, PAGE, PageKind, Thread, Viewer};
 use crate::util::py;
@@ -37,6 +38,8 @@ impl Thread {
             days: 0,
             mades: 0,
             expected: Vec::new(),
+            unsettled: Vec::new(),
+            away: Away::default(),
             sent_count: 0,
             asked_fetches: HashMap::new(),
         }
@@ -52,7 +55,8 @@ impl Thread {
         text(&self.chat, "id")
     }
 
-    fn close(&mut self) {
+    pub(super) fn clear_messages(&mut self) {
+        self.set_unsettled_aside();
         self.serial += 1;
         self.items.clear();
         self.bubbles.clear();
@@ -63,14 +67,13 @@ impl Thread {
         self.more = false;
         self.loading = false;
         self.asked_phone = false;
-        self.about.reset(false);
-        self.pins.clear();
-        self.expected.clear();
         self.asked_fetches.clear();
+        self.away = Away::default();
     }
 
     pub(in super::super) fn open(&mut self) {
-        self.close();
+        self.clear_messages();
+        self.pins.clear();
         self.unread_from_head();
         self.about.reset(py::truthy_opt(self.chat.get("group")));
         self.viewer.at_bottom = true;
@@ -94,8 +97,17 @@ impl Thread {
         if serial != self.serial {
             return;
         }
+        match kind {
+            PageKind::Jump(jump) => return self.jump_page(jump, rows),
+            PageKind::Newer => return self.newer_page(rows),
+            PageKind::Opening | PageKind::Older => {}
+        }
         self.loading = false;
-        self.more = rows.len() >= PAGE as usize;
+        let anchor = usize::from(self.away.jumped);
+        self.more = rows.len() >= PAGE as usize + anchor;
+        if self.away.jumped && rows.len() > anchor {
+            self.asked_phone = false;
+        }
         let rows = if self.is_replies() {
             self.heads_taken(rows)
         } else {
@@ -104,14 +116,20 @@ impl Thread {
         if kind == PageKind::Opening {
             self.unread_from_head();
         }
-        let asks_the_phone = !self.is_replies() && !self.asked_phone;
-        if !self.more && asks_the_phone && (!rows.is_empty() || !self.bubbles.is_empty()) {
+        if !rows.is_empty() || !self.bubbles.is_empty() {
+            self.ask_phone_if_out();
+        }
+        if kind == PageKind::Opening {
+            self.opening_page(rows);
+        } else {
+            self.older_page(rows);
+        }
+    }
+
+    pub(super) fn ask_phone_if_out(&mut self) {
+        if !self.more && !self.is_replies() && !self.asked_phone {
             self.asked_phone = true;
             self.calls.push(Call::MoreHistory);
-        }
-        match kind {
-            PageKind::Opening => self.opening_page(rows),
-            PageKind::Older => self.older_page(rows),
         }
     }
 
@@ -123,6 +141,7 @@ impl Thread {
         if let Some(start) = unread_start {
             self.mark_unread_start(&start);
         }
+        self.take_held();
         self.read();
     }
 
@@ -163,16 +182,20 @@ impl Thread {
         if !self.more || self.loading {
             return false;
         }
-        let Some(first) = &self.first else {
+        let asking = if self.away.jumped {
+            self.older_around()
+        } else {
+            self.first.as_ref().map(|first| Call::Messages {
+                serial: self.serial,
+                before: int(first.get("ts")),
+                kind: PageKind::Older,
+            })
+        };
+        let Some(asking) = asking else {
             return false;
         };
-        let before = int(first.get("ts"));
         self.loading = true;
-        self.calls.push(Call::Messages {
-            serial: self.serial,
-            before,
-            kind: PageKind::Older,
-        });
+        self.calls.push(asking);
         true
     }
 
@@ -187,8 +210,8 @@ impl Thread {
     }
 
     pub(in super::super) fn read(&mut self) {
-        if self.viewer.attended && self.viewer.at_bottom && py::truthy_opt(self.chat.get("unread"))
-        {
+        let at_the_end = self.viewer.at_bottom && !self.away.newer;
+        if self.viewer.attended && at_the_end && py::truthy_opt(self.chat.get("unread")) {
             self.chat.insert("unread".into(), 0.into());
             self.calls.push(Call::MarkRead);
         }
