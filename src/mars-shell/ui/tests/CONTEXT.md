@@ -46,6 +46,14 @@ Checks and measurements.
   ../../../mars/.local/share/icons/hicolor/scalable/apps` (the folder of Mars's own icons, each of
   which must hold both inks).
 
+## Saved look
+
+- `savedlook/savedlookcheck.cpp` (run by `tools/check`): after a `SavedLookEngine` has loaded a QML
+  type, the live engine's own item still passes a typed argument and an `as` cast. Its QML is always
+  compiled, since interpreted QML passes even without the fix. It is a CMake project of its own:
+  Qt writes the import path of every module in a project into all its programs, and a second module
+  `Mars` in `ui/CMakeLists.txt` hides the real one from `mars-ui`.
+
 ## Measurements (rerun when the host, PanelSlot or a panel's model changes)
 
 - `panelmem.py`: smaps_rollup PSS and private (clean + dirty) at 1 s (bar only, before the warm
