@@ -100,6 +100,8 @@ source("window-choices")
 source("mars-caret")
 -- tells the shell who starts and stops capturing the screen, for the bar's privacy indicator (src/hypr/plugins/mars-capture)
 source("mars-capture")
+-- tells core that a key or button was pressed, never which, for key and click sounds (src/hypr/plugins/mars-clicks)
+source("mars-clicks")
 
 -------------------
 --- PERMISSIONS ---

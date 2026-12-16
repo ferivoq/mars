@@ -19,9 +19,9 @@ mixer, so it sounds like typing does.
 Off is both files null or a volume of 0, and it is the default. Then there is no thread, nothing
 decoded, no library loaded and no device open (`tests/clicks.rs` checks the threads and
 `/proc/PID/maps` of a core that only runs this module). Turning it off joins the thread, whose
-end drops the input context, the ALSA output (which frees ALSA's parsed configuration and with it
-the PipeWire plugin) and both dlopen handles: libasound, libpipewire and libinput leave the
-process's maps.
+end drops the plugin's socket, the ALSA output (which frees ALSA's parsed configuration and with it
+the PipeWire plugin) and its dlopen handle: libasound and libpipewire leave the process's
+maps.
 
 While the session is locked the thread is stopped as well (followed through the `session`
 topic). Besides keeping the lock screen silent, it means nothing of ours reads the keyboard
@@ -32,25 +32,25 @@ reasons for being quiet, either one is enough, and both are read again at start,
 lands right. Nothing is written for it; the choice stays as `sounds` sent it, so the sounds
 return by themselves when the flag drops.
 
-## Reading presses (libinput through udev)
+## Hearing presses (the mars-clicks plugin)
 
-- Its own libinput context on `seat0` with the udev backend, so a keyboard or mouse plugged in
-  later is picked up. It reads, never grabs; it needs the `input` group.
-  The dlopen loader and the context code are `crate::util::libinput`.
-- A key is `LIBINPUT_EVENT_KEYBOARD_KEY`, pressed or released, with its evdev code; key repeat
-  is the compositor's and never arrives. A click is `LIBINPUT_EVENT_POINTER_BUTTON` with its
-  button code, which is also what libinput makes of a touchpad tap (`BTN_LEFT`). Tapping is a per-context setting and off by default in libinput, so each new
-  touchpad gets it switched on when Hyprland's `input:touchpad:tap-to-click` is (Hyprland's
-  default; asked once when the thread starts).
-- Pointer motion wakes the thread too (the fd is shared by every device); libinput's dispatch
-  of it is the only cost while the pointer moves.
+- Hyprland tells us, through its `mars-clicks` plugin (src/hypr/plugins/mars-clicks/README.md: the
+  socket, its message, what it leaves out). Core opens no input device and is in no group for it
+  (docs/PRIVILEGE-RULES.md). `presses.rs` connects while the thread runs, which is what makes the
+  plugin listen to keys at all.
+- A message says down or up, what kind of key or button it is and a number that pairs a release with
+  its press, never which key. Key repeat and typing from virtual keyboards never arrive; a touchpad
+  tap is the click Hyprland makes of it.
+- No socket (the plugin isn't loaded, or is being reloaded by an update): the thread watches
+  Hyprland's folder with inotify until it is moved into place, so there is no retry timer. The watch
+  is there before the connection is tried, so a socket that comes in between is seen.
 
 ## Playing (ALSA, not a player per press)
 
 - A press must sound within a few tens of milliseconds and presses overlap, so one output stream
   is mixed here. A `pw-play` per press would be a process and a new PipeWire stream per key,
   and just opening a stream takes 35-250 ms (below).
-- ALSA's `default` device is pipewire-alsa (in packages.txt), dlopened like libinput.
+- ALSA's `default` device is pipewire-alsa (in packages.txt), dlopened.
   `snd_pcm_set_params` with 20 ms of latency gives a 5 ms period; one period is mixed and
   written at a time, the blocking write paces the loop.
 - The stream is stopped (`snd_pcm_drop`) 2 s after the last press with nothing still ringing:
@@ -74,17 +74,13 @@ return by themselves when the flag drops.
 
 ## Which cut a press plays
 
-- Each key code always plays the same press cut: the code is hashed (Fibonacci hashing) into the
-  press pool, so a key keeps its voice, as on a real board. Space (57), Enter (28, keypad 96) and
-  Backspace (14) play their own cut when the pack has one.
-- A key's release plays the release cut at the same index as its press, or a hashed one when
-  the release pool is shorter, at 0.6 of the press's gain; no release cuts, no sound.
-- A key with its own feedback makes no sound: evdev codes from 113 (`KEY_MUTE`) up (volume,
-  brightness, media, power, F13-F24, ...) except the Super keys (125, 126) and Compose (127).
-  The volume keys clicked on top of osd's volume sound.
-- A pointer button press plays a random cut of the press pool (one switch, many recordings), the
-  right button its `right` cut when there is one; its release plays the release cut matching the
-  index that press used.
+- A press plays a random cut of the press pool (one switch, many recordings). Space, Enter (the
+  keypad's too), Backspace and the right button play their own cut when the pack has one. A key
+  can't keep one voice: that would take knowing which key it is.
+- Its release plays the release cut at the index its press drew, or a random one when the release
+  pool is shorter, at 0.6 of the press's gain; no release cuts, no sound.
+- Keys with their own feedback (volume, brightness, media, power, F13-F24) make no sound: the plugin
+  leaves them out.
 - Every strike varies: gain ±10 %, rate ±2 % (pitch and length together), drawn per voice. The
   mixer resamples each voice by linear interpolation between frames at its own rate; mixing
   60 s of 16 strikes a second took 46 ms (0.08 % of a core).

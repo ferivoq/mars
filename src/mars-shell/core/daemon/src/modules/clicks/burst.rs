@@ -12,23 +12,25 @@ use super::sample::CHANNELS;
 use super::sample::DecodeError;
 use super::sample::RATE_HZ;
 use super::sample::decoded_cuts;
-use super::voicing::BUTTON_LEFT;
-use super::voicing::BUTTON_RIGHT;
-use super::voicing::KEY_ENTER;
-use super::voicing::KEY_SPACE;
 use super::voicing::Pcm;
 use super::voicing::Voicing;
 
-const KEY_E: u32 = 18;
-const KEY_T: u32 = 20;
-const KEY_O: u32 = 24;
-const KEY_S: u32 = 31;
-const KEY_G: u32 = 34;
-const KEY_L: u32 = 38;
-const TYPED_KEYS: [u32; 8] = [
-    KEY_L, KEY_E, KEY_T, KEY_S, KEY_SPACE, KEY_G, KEY_O, KEY_ENTER,
+const TYPED_KEYS: [Input; 8] = [
+    Input::Key,
+    Input::Key,
+    Input::Key,
+    Input::Key,
+    Input::Space,
+    Input::Key,
+    Input::Key,
+    Input::Enter,
 ];
-const CLICKED_BUTTONS: [u32; 4] = [BUTTON_LEFT, BUTTON_LEFT, BUTTON_RIGHT, BUTTON_LEFT];
+const CLICKED_BUTTONS: [Input; 4] = [
+    Input::Button,
+    Input::Button,
+    Input::RightButton,
+    Input::Button,
+];
 const TAIL_FRAMES: usize = 480;
 const MICROS_PER_SECOND: u128 = 1_000_000;
 const BYTES_PER_SAMPLE: u16 = 2;
@@ -77,18 +79,22 @@ fn jittered(shortest: Duration, longest: Duration) -> Duration {
 }
 
 fn script(typing: Typing) -> Vec<Timed> {
-    let (inputs, rhythm): (Vec<Input>, Rhythm) = match typing {
-        Typing::Keys => (TYPED_KEYS.map(Input::Key).to_vec(), TYPING_RHYTHM),
-        Typing::Clicks => (CLICKED_BUTTONS.map(Input::Button).to_vec(), CLICKING_RHYTHM),
+    let (inputs, rhythm): (&[Input], Rhythm) = match typing {
+        Typing::Keys => (&TYPED_KEYS, TYPING_RHYTHM),
+        Typing::Clicks => (&CLICKED_BUTTONS, CLICKING_RHYTHM),
     };
     let mut timed = Vec::new();
     let mut at = Duration::ZERO;
-    for input in inputs {
+    for (pair, input) in (0..).zip(inputs.iter().copied()) {
         let hold = jittered(rhythm.shortest_hold, rhythm.longest_hold);
         for (offset, motion) in [(Duration::ZERO, Motion::Down), (hold, Motion::Up)] {
             timed.push(Timed {
                 at: at + offset,
-                press: Press { input, motion },
+                press: Press {
+                    input,
+                    motion,
+                    pair,
+                },
             });
         }
         at += jittered(rhythm.shortest_gap, rhythm.longest_gap);
@@ -177,10 +183,10 @@ mod tests {
         assert_eq!(script.len(), 16, "each key is released");
         let spaces = presses
             .iter()
-            .filter(|timed| timed.press.input == Input::Key(KEY_SPACE))
+            .filter(|timed| timed.press.input == Input::Space)
             .count();
         assert_eq!(spaces, 1);
-        assert_eq!(presses[7].press.input, Input::Key(KEY_ENTER));
+        assert_eq!(presses[7].press.input, Input::Enter);
         for pair in presses.windows(2) {
             let gap = pair[1].at.saturating_sub(pair[0].at);
             assert!(

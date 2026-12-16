@@ -73,6 +73,7 @@ This is the short list. Use Mars for a day and you'll keep running into small th
 | `mars-press` | A window bends in slightly where it's clicked or tapped |
 | `mars-hyprskeleton` | A card holds a window's place from launch until it appears |
 | `mars-capture` | Tells the shell who is capturing the screen, and stops it on request |
+| `mars-clicks` | Tells the shell that a key or button was pressed, never which key, for typing and click sounds |
 | `mars-shake` · `mars-glide` | Shake to find the pointer, and the pointer glides when focus moves it |
 
 **Services and system parts** (`src/`)

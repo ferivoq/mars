@@ -159,9 +159,8 @@ it. The notify core is on a private session bus (its own name, never the real se
 the repo's freedesktop catalog copied into the core's `MARS_PREFIX`). Notes
 are posted with `notify.post`. The clicks core is given a generated WAV; the sound thread
 (named `clicks`) is there once chosen, gone during a game, and back after it with no second
-`clicks.set`. That thread needs libinput on seat0 to open (the `input` group), as the real one
-does: on a machine without it the thread ends itself and these tests fail at the first
-`sound_thread_runs`.
+`clicks.set`. That thread waits in the desk's Hyprland folder for the mars-clicks plugin, which
+never comes: no press is played.
 
 ## gamemode_power.rs
 

@@ -12,7 +12,7 @@ use mars_core_proto::Role;
 use serde_json::json;
 
 const SOUND_THREAD: &str = "clicks";
-const SOUND_LIBRARIES: [&str; 3] = ["libasound.so", "libinput.so", "libpipewire"];
+const SOUND_LIBRARIES: [&str; 2] = ["libasound.so", "libpipewire"];
 
 fn thread_names(core: &Core) -> Vec<String> {
     fs::read_dir(format!("/proc/{}/task", core.pid()))

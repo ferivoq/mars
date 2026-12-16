@@ -4205,8 +4205,8 @@ When unsure: core. Moving code from core to the ui later is cheaper than keeping
 - Memory: one runtime thread; no per-module threads.
 - Fits the needs: zbus 5 runs on tokio (feature `tokio`, as in mars-inbox), child processes
   (`tokio::process`), inotify / netlink / pidfd / evdev / acpid fds through `AsyncFd`, timers.
-- One dedicated thread, for a library with its own loop: libinput (`clicks`, only while key sounds
-  are on; dlopen, poll without a timeout). No GLib thread: audio and polkit are pure Rust.
+- One dedicated thread, for a library that paces its caller: ALSA's blocking writes (`clicks`, only
+  while key sounds are on; dlopen, poll without a timeout). No GLib thread: audio and polkit are pure Rust.
 - Rejected: a smaller executor (zbus's default async-io) because mars-inbox already settled on tokio
   and two runtimes in one binary cost more; threads per module because agents hold
   D-Bus replies for minutes and cancellation through threads is hard.

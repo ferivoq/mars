@@ -1,3 +1,4 @@
+use std::io;
 use std::os::fd::OwnedFd;
 use std::sync::mpsc::Receiver;
 use std::sync::mpsc::TryRecvError;
@@ -10,11 +11,8 @@ use rustix::event::Timespec;
 use super::cuts::Cuts;
 use super::mixer::Mixer;
 use super::mixer::Tone;
-use super::presses::Input;
 use super::presses::Press;
-use super::presses::PressReader;
 use super::presses::Presses;
-use super::presses::Tapping;
 use super::sample::CHANNELS;
 use super::sound_card::Output;
 use super::sound_card::OutputError;
@@ -22,8 +20,6 @@ use super::sound_card::SoundCard;
 use super::speaker::Speaker;
 use super::voicing::Pcm;
 use super::voicing::Voicing;
-use crate::modules::hypr::socket;
-
 const EVENTFD_COUNTER_BYTES: usize = 8;
 
 #[derive(Debug, Clone)]
@@ -37,9 +33,10 @@ impl Sounds {
     fn sounded(&self, voicing: &mut Voicing, mixer: &mut Mixer, presses: &[Press]) -> bool {
         let mut sounded = false;
         for press in presses {
-            let cuts = match press.input {
-                Input::Key(_) => self.key.as_ref(),
-                Input::Button(_) => self.click.as_ref(),
+            let cuts = if press.input.is_button() {
+                self.click.as_ref()
+            } else {
+                self.key.as_ref()
             };
             let Some(strike) = cuts.and_then(|cuts| voicing.strike(cuts, *press)) else {
                 continue;
@@ -61,6 +58,7 @@ enum Rang {
     Out,
     Stopped,
     Failed(OutputError),
+    Deaf(io::Error),
 }
 
 pub(super) struct Controls {
@@ -69,7 +67,7 @@ pub(super) struct Controls {
 }
 
 impl Controls {
-    fn wait_for(&self, presses: &Presses<'_>, timeout: Option<Duration>) {
+    fn wait_for(&self, presses: &Presses, timeout: Option<Duration>) {
         let input = presses.as_fd();
         let mut ready = [
             PollFd::new(&input, PollFlags::IN),
@@ -97,26 +95,12 @@ impl Controls {
     }
 }
 
-fn tapping() -> Tapping {
-    let tap_to_click = socket::query_blocking("getoption input:touchpad:tap-to-click")
-        .ok()
-        .and_then(|option| option.get("bool")?.as_bool());
-    match tap_to_click {
-        Some(false) => Tapping::Off,
-        Some(true) | None => Tapping::Clicks,
-    }
-}
-
 pub(super) fn sound_presses(controls: &Controls, mut sounds: Sounds) {
     let card = match SoundCard::load() {
         Ok(card) => card,
         Err(error) => return log::warn!("clicks: {error}; no key or click sounds"),
     };
-    let reader = match PressReader::load() {
-        Ok(reader) => reader,
-        Err(error) => return log::warn!("clicks: {error}; no key or click sounds"),
-    };
-    let presses = match reader.open(tapping()) {
+    let mut presses = match Presses::from_hyprland() {
         Ok(presses) => presses,
         Err(error) => return log::warn!("clicks: {error}; no key or click sounds"),
     };
@@ -127,8 +111,12 @@ pub(super) fn sound_presses(controls: &Controls, mut sounds: Sounds) {
         if controls.take_latest(&mut sounds) == Flow::Stopped {
             return;
         }
+        let heard = match presses.read() {
+            Ok(heard) => heard,
+            Err(error) => return log::warn!("clicks: {error}; no more key or click sounds"),
+        };
         let mut mixer = Mixer::new();
-        if !sounds.sounded(&mut voicing, &mut mixer, &presses.read()) {
+        if !sounds.sounded(&mut voicing, &mut mixer, &heard) {
             speaker.close_if_rested();
             continue;
         }
@@ -140,10 +128,11 @@ pub(super) fn sound_presses(controls: &Controls, mut sounds: Sounds) {
             voicing: &mut voicing,
             mixer,
         };
-        match ringing.rung(output, &presses, controls) {
+        match ringing.rung(output, &mut presses, controls) {
             Rang::Out => speaker.rest(),
             Rang::Stopped => return,
             Rang::Failed(error) => speaker.close_after(&error),
+            Rang::Deaf(error) => return log::warn!("clicks: {error}; no more key or click sounds"),
         }
     }
 }
@@ -155,14 +144,17 @@ struct Ringing<'thread> {
 }
 
 impl Ringing<'_> {
-    fn rung(mut self, output: &Output<'_>, presses: &Presses<'_>, controls: &Controls) -> Rang {
+    fn rung(mut self, output: &Output<'_>, presses: &mut Presses, controls: &Controls) -> Rang {
         let mut period = vec![0_i16; output.period_frames() * CHANNELS];
         loop {
             if controls.take_latest(self.sounds) == Flow::Stopped {
                 return Rang::Stopped;
             }
-            self.sounds
-                .sounded(self.voicing, &mut self.mixer, &presses.read());
+            let heard = match presses.read() {
+                Ok(heard) => heard,
+                Err(error) => return Rang::Deaf(error),
+            };
+            self.sounds.sounded(self.voicing, &mut self.mixer, &heard);
             if self.mixer.may_rest() {
                 return Rang::Out;
             }

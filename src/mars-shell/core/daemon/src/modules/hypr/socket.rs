@@ -21,7 +21,7 @@ const EVENT_SOCKET: &str = ".socket2.sock";
 const BATCH: &str = "[[BATCH]]";
 const BATCH_ANSWERS_APART: &str = "\n\n\n";
 
-fn instance_dir() -> io::Result<PathBuf> {
+pub fn instance_dir() -> io::Result<PathBuf> {
     let signature = std::env::var("HYPRLAND_INSTANCE_SIGNATURE")
         .ok()
         .filter(|s| !s.is_empty())

@@ -210,14 +210,11 @@ the folder and the nearest of its ancestors that exists (normally its parent). W
 folder on the way comes, or that ancestor goes, it moves along the path, so a state folder made
 after core started (the first tripwire scan, a first install) is still picked up.
 
-## Loading C libraries (dynamic_library.rs, libinput.rs)
+## Loading C libraries (dynamic_library.rs)
 
-Libraries the core uses only sometimes (libinput, libudev, libasound) are dlopened, not linked:
+Libraries the core uses only sometimes (libasound) are dlopened, not linked:
 no build dependency, a missing library is an error a module logs, and a module that is off
-keeps nothing loaded (dlclose on drop). `libinput.rs` is what `clicks` reads with:
-the open/close callbacks that open devices ourselves (the `input` group is the access), a udev
-context for a seat, and events that are destroyed on drop. `clicks` looks up the functions for its
-own events with `Libinput::symbol`.
+keeps nothing loaded (dlclose on drop).
 
 ## Kernel uevents (uevent.rs)
 

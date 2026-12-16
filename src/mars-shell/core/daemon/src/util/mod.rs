@@ -35,7 +35,6 @@ pub mod jobs;
 pub mod kept_awake;
 pub mod kept_lines;
 pub mod libarchive;
-pub mod libinput;
 pub mod lid;
 pub mod lines;
 pub mod memory_info;
