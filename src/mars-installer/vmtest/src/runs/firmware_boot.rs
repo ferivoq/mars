@@ -45,6 +45,12 @@ const POWER_DOWN_WAIT: Duration = Duration::from_mins(3);
 const MENU_SETTLE: Duration = Duration::from_secs(2);
 const TYPING_LAYOUT: &str = "us";
 const CHORD_JOIN: char = '+';
+const TYPED_WAIT: Duration = Duration::from_secs(15);
+const TYPING_TRIES: usize = 3;
+const FIELD_MARK: &str = "> ";
+const MASK: &str = "•";
+const ERASE_KEY: &str = "backspace";
+const SPARE_ERASES: usize = 4;
 const RUNNING: &str = "running";
 const SECURE_BOOT_ON: &str = "on";
 const SECURE_BOOT_OFF: &str = "off";
@@ -321,8 +327,12 @@ fn walk(
                 thread::sleep(MENU_SETTLE);
             }
             MenuStep::Type(text) => {
-                for chord in chords(text, TYPING_LAYOUT)? {
-                    machine.qmp().press(&chord)?;
+                if !type_until_shown(machine, text)? {
+                    machine.screenshot(&format!("{name}-{index:02}"))?;
+                    findings.note(format!(
+                        "{name} step {index}: the field never showed all of {text:?} in {TYPING_TRIES} tries"
+                    ));
+                    return Ok(false);
                 }
                 thread::sleep(MENU_SETTLE);
             }
@@ -342,9 +352,45 @@ fn walk(
     Ok(true)
 }
 
+fn type_until_shown(machine: &mut Machine, text: &str) -> anyhow::Result<bool> {
+    for attempt in 0..TYPING_TRIES {
+        if attempt > 0 {
+            for _ in 0..text.chars().count() + SPARE_ERASES {
+                machine.qmp().press(&[ERASE_KEY])?;
+            }
+        }
+        for chord in chords(text, TYPING_LAYOUT)? {
+            machine.qmp().press(&chord)?;
+        }
+        let shown = machine
+            .serial
+            .wait_for_line(|line| field_shows(line, text).then_some(()), TYPED_WAIT)?;
+        if shown.is_some() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn field_shows(line: &str, text: &str) -> bool {
+    line.rsplit_once(FIELD_MARK)
+        .is_some_and(|(_, field)| field == text || field == MASK.repeat(text.chars().count()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_field_shows_a_text_only_when_all_of_it_arrived() {
+        let name = "mars-vmtest tty2:   > Alice";
+        assert!(field_shows(name, "Alice"));
+        assert!(!field_shows("mars-vmtest tty2:   > Alic", "Alice"));
+        assert!(!field_shows("mars-vmtest tty2:   > Alice Martin", "Alice"));
+        assert!(field_shows("mars-vmtest tty2:   > •••••", "Alice"));
+        assert!(!field_shows("mars-vmtest tty2:   > ••••", "Alice"));
+        assert!(!field_shows("mars-vmtest tty2:   > ••••••", "Alice"));
+    }
 
     #[test]
     fn only_step_lines_end_the_install() {

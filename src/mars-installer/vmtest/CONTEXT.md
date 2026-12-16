@@ -73,7 +73,9 @@ runs are skipped.
   its step lines (`SECONDS STEP done`, `SECONDS STEP failed: ...`, whole lines only) say how the
   install ended: `finalize done`, or any step's `failed:`. A third (`firmware-boot/screen`)
   prints tty2's lines as they change (`mars-vmtest tty2: ...`), which is what a `wait_for`
-  waits on: each page's first key waits for its title; `once_installed` steps
+  waits on: each page's first key waits for its title. A `type` step waits until its field shows
+  the whole text (or as many dots) and clears and types it again if it doesn't, as a busy host can
+  lose a key on the way to the guest; `once_installed` steps
   are walked after the install ends. The installed disk then starts on the same firmware
   variables and passes when it is running with Secure Boot as the firmware had it (on with
   `keys`, off without), or off when the case sets `turn_secure_boot_off` (virt-fw-vars
