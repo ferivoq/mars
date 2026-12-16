@@ -10,7 +10,7 @@ use log::warn;
 use tokio::sync::oneshot;
 
 use super::tg::{EXIT_LOGGED_OUT, PAGE};
-use super::topics::TopicPage;
+use super::topics::{Beside, TopicPage};
 use super::{Tg, folders, format, incoming, reach, sync, topics};
 use crate::bus::unmarked_emoji;
 use crate::lock::lock;
@@ -61,7 +61,7 @@ pub(super) async fn more_history(tg: &Tg, chat: &str) -> Result<()> {
         let before = reach::topic_from(tg, chat, topic).unwrap_or(0);
         let wanted = TopicPage {
             topic,
-            before,
+            beside: Beside::Before(before),
             limit: topic_page_limit(),
         };
         if topics::page(tg, client, chat, wanted).await? > 0 {
@@ -83,7 +83,7 @@ pub(super) async fn viewing_topic(tg: &Tg, chat: &str, topic: u32) -> Result<()>
     }
     let wanted = TopicPage {
         topic,
-        before: 0,
+        beside: Beside::Before(0),
         limit: topic_page_limit(),
     };
     if topics::page(tg, tg.client()?, chat, wanted).await? > 0 {

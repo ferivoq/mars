@@ -306,3 +306,22 @@ fn a_stray_older_message_stays_out_of_the_chat_but_can_be_found() {
     assert_eq!(store.search("c", "pin", 10).unwrap().len(), 1);
     assert!(store.message("c", "5").unwrap().is_some());
 }
+
+#[test]
+fn the_messages_around_one_stop_where_the_chat_is_no_longer_whole() {
+    let store = Store::in_memory().unwrap();
+    for (id, ts) in [("5", 5), ("90", 90), ("91", 91), ("92", 91), ("93", 93)] {
+        let m = message("c", id, "a", "A", false, ts, "hello");
+        store.add_message(m, true, false).unwrap();
+    }
+    assert_eq!(
+        store.around("c", "91", 9, 1).unwrap(),
+        ["5", "90", "91", "92"]
+    );
+    assert_eq!(store.around("c", "92", 1, 9).unwrap(), ["91", "92", "93"]);
+    assert_eq!(store.around("c", "93", 1, 9).unwrap(), ["92", "93"]);
+    store.set_whole("c", "90", 90).unwrap();
+    assert_eq!(store.around("c", "91", 9, 0).unwrap(), ["90", "91"]);
+    assert!(store.around("c", "5", 9, 9).unwrap().is_empty());
+    assert!(store.around("c", "gone", 9, 9).unwrap().is_empty());
+}

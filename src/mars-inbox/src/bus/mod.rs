@@ -12,7 +12,7 @@ mod state;
 
 pub(crate) use activity::Activity;
 pub(crate) use availability::{Availability, Me};
-pub(crate) use backend::{Backend, Reply};
+pub(crate) use backend::{Around, Backend, Reply};
 pub(crate) use call::Call;
 pub(crate) use draft::Draft;
 pub(crate) use outgoing::{MailReply, Place, ReplyFile};

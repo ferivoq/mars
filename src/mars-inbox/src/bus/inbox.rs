@@ -9,7 +9,7 @@ use zbus::zvariant::OwnedValue;
 
 use super::activity::Activity;
 use super::availability::{Availability, Me};
-use super::backend::Backend;
+use super::backend::{Around, Backend};
 use super::draft::Draft;
 use super::landing::Landing;
 use super::outgoing::{MailReply, Place, ReplyFile};
@@ -18,6 +18,7 @@ use super::state::Said;
 use crate::store::{Chat, Shown, Store};
 
 pub(super) const PATH: &str = "/org/mars/Inbox";
+const AROUND_AT_MOST: u32 = 100;
 
 pub(super) struct Inbox {
     pub(super) store: Arc<Store>,
@@ -115,6 +116,31 @@ impl Inbox {
             self.backend.dress(chat, message);
         }
         Ok(messages)
+    }
+
+    async fn list_around(
+        &self,
+        chat: &str,
+        message: &str,
+        before: u32,
+        after: u32,
+    ) -> fdo::Result<Vec<Shown>> {
+        let around = Around {
+            message,
+            before: before.min(AROUND_AT_MOST),
+            after: after.min(AROUND_AT_MOST),
+        };
+        let told = self.backend.around(chat, around).await.map_err(failed)?;
+        let ids = match told {
+            Some(ids) => ids,
+            None => self
+                .store
+                .around(chat, message, around.before, around.after)
+                .map_err(failed)?,
+        };
+        let found = ids.into_iter().map(|id| (chat.to_string(), id)).collect();
+        let messages = self.dressed_messages(found);
+        Ok(messages.into_iter().map(|(_, shown)| shown).collect())
     }
 
     async fn send(&self, chat: &str, text: &str, reply_to: &str) -> fdo::Result<String> {

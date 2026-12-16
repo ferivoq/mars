@@ -51,6 +51,9 @@
   skips all between. Only a page moves the mark. A chat whose newest messages, at start-up or on
   its first page, don't meet those held starts over from its newest, and takes the older mark back once a page reaches it.
   A topic has a mark of its own, for as long as the daemon runs.
+- `ListAround` (`around.rs`) asks Telegram for both sides of a message unless the chat is held whole
+  that far back, and never moves the mark. A message it finds that hasn't arrived yet is left out:
+  kept here first, it would no longer be new when it arrives, and nobody would be told.
 - Telegram answers "too long" for a chat that missed too much, and grammers moves past it without
   telling anyone. A channel's or supergroup's messages are numbered one by one, so one that skips a
   number (`last_received`) waits (5 s at most) for the newest page, whose new messages arrive first

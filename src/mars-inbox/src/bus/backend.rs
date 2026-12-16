@@ -12,6 +12,13 @@ use crate::store::{Chat, Receipt, Shown};
 
 pub(crate) type Reply<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 
+#[derive(Clone, Copy)]
+pub(crate) struct Around<'a> {
+    pub(crate) message: &'a str,
+    pub(crate) before: u32,
+    pub(crate) after: u32,
+}
+
 pub(crate) trait Backend: Send + Sync + 'static {
     fn send<'a>(&'a self, chat: &'a str, text: &'a str, reply_to: &'a str) -> Reply<'a, String>;
     fn send_text<'a>(
@@ -279,6 +286,9 @@ pub(crate) trait Backend: Send + Sync + 'static {
 
     fn list_messages(&self, _chat: &str, _before: i64, _limit: u32) -> Option<Vec<Shown>> {
         None
+    }
+    fn around<'a>(&'a self, _chat: &'a str, _around: Around<'a>) -> Reply<'a, Option<Vec<String>>> {
+        Box::pin(async { Ok(None) })
     }
     fn listing_replies<'a>(
         &'a self,

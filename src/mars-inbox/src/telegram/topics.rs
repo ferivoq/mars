@@ -83,29 +83,52 @@ pub(super) async fn list(tg: &Tg, client: &Client, chat: &str) -> Result<Vec<(u3
 }
 
 #[derive(Clone, Copy)]
+pub(super) enum Beside {
+    Before(i32),
+    After(i32),
+}
+
+#[derive(Clone, Copy)]
 pub(super) struct TopicPage {
     pub(super) topic: u32,
-    pub(super) before: i32,
+    pub(super) beside: Beside,
     pub(super) limit: i32,
 }
 
 pub(super) async fn page(tg: &Tg, client: &Client, chat: &str, wanted: TopicPage) -> Result<usize> {
+    let ids = keep_page(tg, client, chat, wanted).await?;
+    if let Some(oldest) = ids.first().copied() {
+        reach::topic_page_to(tg, chat, wanted.topic, oldest);
+    }
+    Ok(ids.len())
+}
+
+pub(super) async fn keep_page(
+    tg: &Tg,
+    client: &Client,
+    chat: &str,
+    wanted: TopicPage,
+) -> Result<Vec<i32>> {
     let TopicPage {
         topic,
-        before,
+        beside,
         limit,
     } = wanted;
+    let (offset_id, add_offset, min_id) = match beside {
+        Beside::Before(id) => (id, 0, 0),
+        Beside::After(id) => (id, -limit, id),
+    };
     let peer = peer_ref(tg, chat).await?;
     let found = client
         .invoke(&tl::functions::messages::GetReplies {
             peer: peer.into(),
             msg_id: topic.cast_signed(),
-            offset_id: before,
+            offset_id,
             offset_date: 0,
-            add_offset: 0,
+            add_offset,
             limit,
             max_id: 0,
-            min_id: 0,
+            min_id,
             hash: 0,
         })
         .await?;
@@ -123,10 +146,10 @@ pub(super) async fn page(tg: &Tg, client: &Client, chat: &str, wanted: TopicPage
             tl::enums::Message::Empty(_) => None,
         })
         .collect();
-    let Some(oldest) = ids.iter().min().copied() else {
-        return Ok(0);
-    };
-    let mut count = 0;
+    if ids.is_empty() {
+        return Ok(ids);
+    }
+    let mut kept = Vec::with_capacity(ids.len());
     for message in client
         .get_messages_by_id(peer, &ids)
         .await?
@@ -134,10 +157,10 @@ pub(super) async fn page(tg: &Tg, client: &Client, chat: &str, wanted: TopicPage
         .flatten()
     {
         sync::keep(tg, &message, false)?;
-        count += 1;
+        kept.push(message.id());
     }
-    reach::topic_page_to(tg, chat, topic, oldest);
-    Ok(count)
+    kept.sort_unstable();
+    Ok(kept)
 }
 
 #[cfg(test)]

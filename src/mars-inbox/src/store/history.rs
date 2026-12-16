@@ -123,6 +123,39 @@ impl Store {
         Ok(rows)
     }
 
+    pub(crate) fn around(
+        &self,
+        chat: &str,
+        message: &str,
+        before: u32,
+        after: u32,
+    ) -> Result<Vec<String>> {
+        let from = self.whole(chat).map_or(i64::MIN, |(_, ts)| ts);
+        let db = lock(&self.db);
+        let side = |newer: bool, limit: u32| -> Result<Vec<String>> {
+            let (beyond, order) = if newer { (">", "ASC") } else { ("<", "DESC") };
+            let mut query = db.prepare_cached(&format!(
+                "SELECT m.id FROM messages m JOIN messages here ON here.chat = m.chat AND here.id = ?2
+                 WHERE m.chat = ?1 AND m.ts >= ?3 AND here.ts >= ?3 AND (m.parent = '' OR m.in_chat = 1)
+                 AND (m.ts, m.id) {beyond} (here.ts, here.id) ORDER BY m.ts {order}, m.id {order} LIMIT ?4"
+            ))?;
+            let rows = query.query_map(params![chat, message, from, limit], |row| row.get(0))?;
+            Ok(rows.collect::<rusqlite::Result<_>>()?)
+        };
+        let here: Option<String> = db
+            .query_row(
+                "SELECT id FROM messages WHERE chat = ?1 AND id = ?2 AND ts >= ?3 AND (parent = '' OR in_chat = 1)",
+                params![chat, message, from],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let mut ids = side(false, before)?;
+        ids.reverse();
+        ids.extend(here);
+        ids.extend(side(true, after)?);
+        Ok(ids)
+    }
+
     pub(crate) fn replies(
         &self,
         chat: &str,

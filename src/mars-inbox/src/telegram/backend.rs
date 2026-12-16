@@ -3,9 +3,11 @@ use std::time::Instant;
 use anyhow::bail;
 use log::warn;
 
-use super::{Tg, actions, buttons, format, info, media, pins, polls, reach, reactors, search};
+use super::{
+    Tg, actions, around, buttons, format, info, media, pins, polls, reach, reactors, search,
+};
 use super::{share, stories, sync, topics, usernames, voice};
-use crate::bus::{Backend, Place, Reply};
+use crate::bus::{Around, Backend, Place, Reply};
 use crate::lock::lock;
 use crate::store::{Chat, ChatInfo, STATUS_CHAT, Shown};
 
@@ -95,6 +97,10 @@ impl Backend for Tg {
         reach::topic_messages(self, chat, topic, before, limit)
             .inspect_err(|e| warn!("{chat}'s topic {topic}: {e}"))
             .ok()
+    }
+
+    fn around<'a>(&'a self, chat: &'a str, around: Around<'a>) -> Reply<'a, Option<Vec<String>>> {
+        Box::pin(async move { Box::pin(around::ids(self, chat, around)).await })
     }
 
     fn listed(&self, chat: &str) {
