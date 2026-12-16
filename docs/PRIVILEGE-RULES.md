@@ -88,6 +88,13 @@ for one device, or a root helper that hands over only the events needed):
   (`mars-session@`) are exempt.
 - No setuid or setcap binaries.
 
+## Asking for a password
+
+- A notification never asks for a password, a passphrase or a PIN: not in its words, and not
+  through its reply field. Any program of the user can post one that looks like another app's,
+  so people must be able to trust that a notification asking for one is never Mars's. It may
+  say that a login ended and which app to open ("Open Inbox to sign in again"); the app asks.
+
 ## What this does not stop
 
 A program running as the user can already edit `~/stow` (root/, packages.txt) before the next
