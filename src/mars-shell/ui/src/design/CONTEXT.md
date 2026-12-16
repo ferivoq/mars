@@ -33,9 +33,12 @@ Painted items and the singletons QML styles itself with.
 - `SavedLook`: a scene drawn in the saved look beside the live one (Settings > Theme's compare).
   It builds `scene` from module Mars in a `SavedLookEngine` of its own while `active`, with
   `properties` as its initial properties, and passes on only the ones that change. ADR 0009 has
-  why a second engine. Qt 6.12.1's compiled QML in that engine hands `WallpaperPicture.show` a
-  null slot once while the scene is created (two warnings; interpreted code doesn't), and the
-  picture still loads from its `Component.onCompleted`.
+  why a second engine. That engine loads Mars's QML under URLs of its own (`?saved-look`, through a
+  URL interceptor). Qt keeps QML types per URL for the whole process, and compiled QML checks a
+  typed argument (`slot: RecolouredPicture`) or an `as` cast against the copy loaded last. With
+  shared URLs that was the saved engine's, so the live side's own items turned into null and its
+  wallpaper stayed the old one. Only compiled QML does this: a slot's build (cachegen off) doesn't
+  show it.
 - `IconTheme` / `image://icon/NAME`: icons found as GTK finds them (Gtk.IconTheme): the theme
   named by `gtk-icon-theme-name` in gtk-4.0/settings.ini, Adwaita when unset, then hicolor.
   NAME is an icon name or an absolute path. `first()` walks core's `icons: [...]` for the first one the theme has. Symbolic icons come as their shape; Icon.qml tints them.

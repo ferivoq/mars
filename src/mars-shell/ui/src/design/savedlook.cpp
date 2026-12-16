@@ -1,13 +1,36 @@
 #include "savedlook.h"
 
+#include <QQmlAbstractUrlInterceptor>
 #include <QQmlComponent>
 
 #include "shell/enginesetup.h"
 
 using namespace Qt::StringLiterals;
 
+namespace {
+
+constexpr auto kMarsModule = u"/qt/qml/Mars/";
+constexpr auto kSeparateTypesQuery = u"saved-look";
+
+class SeparateTypeUrls : public QQmlAbstractUrlInterceptor
+{
+public:
+    QUrl intercept(const QUrl &url, DataType type) override
+    {
+        if (type != QmlFile || url.scheme() != u"qrc" || !url.path().startsWith(kMarsModule))
+            return url;
+        QUrl own = url;
+        own.setQuery(QString(kSeparateTypesQuery));
+        return own;
+    }
+};
+
+}
+
 SavedLookEngine::SavedLookEngine(QObject *parent) : QQmlEngine(parent)
 {
+    static SeparateTypeUrls separateTypeUrls;
+    addUrlInterceptor(&separateTypeUrls);
     setUpEngine(*this);
 }
 
