@@ -21,6 +21,7 @@ use crate::aur::AurPlan;
 use crate::aur::AurPlanError;
 use crate::aur::AurRecord;
 use crate::pacman::PackageDbs;
+use crate::pacman::last_full_upgrade;
 use crate::pacman::shown_version;
 use crate::restart_rule::RestartRule;
 use errors::PlanError;
@@ -341,7 +342,7 @@ impl Planning {
             Ok(items) => NewsCheck {
                 notes: news::relevant_notes(
                     items,
-                    news::last_full_upgrade(),
+                    last_full_upgrade(),
                     |name| dbs.installed(name).is_some(),
                     &news::read_ids(),
                 ),

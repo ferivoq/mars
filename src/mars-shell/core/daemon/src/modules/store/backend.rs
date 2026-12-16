@@ -13,7 +13,7 @@ use crate::module::Ctx;
 use crate::options::Profile;
 use crate::util::helper::{Call, Helper, HelperError, Reply};
 
-use super::{BADGE, EVENTS, PAGE, STATE};
+use super::{EVENTS, PAGE, STATE};
 
 const PROGRAM: &str = "mars-store";
 const STAND_IN_PROGRAM: &str = "MARS_STORE_PROGRAM";
@@ -148,7 +148,7 @@ async fn applied_until_gone(hub: Hub, mut follow: Call) -> String {
 }
 
 fn is_backend_topic(topic: &str) -> bool {
-    (topic == STATE || topic.starts_with("store.")) && ![EVENTS, BADGE, PAGE].contains(&topic)
+    (topic == STATE || topic.starts_with("store.")) && ![EVENTS, PAGE].contains(&topic)
 }
 
 fn apply(hub: &Hub, mut note: Value) {

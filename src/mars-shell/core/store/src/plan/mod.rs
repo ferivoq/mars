@@ -7,10 +7,14 @@ use std::env;
 use std::path::PathBuf;
 
 pub(crate) use news::mark_read;
+pub(crate) use pacman_print::PrintError;
+pub(crate) use pacman_print::has_updates;
 pub(crate) use planner::Change;
 pub(crate) use planner::KeptPlans;
 pub(crate) use planner::Planned;
 pub(crate) use planner::Planner;
+pub(crate) use private_sync::PrivateSync;
+pub(crate) use private_sync::SyncError;
 
 const CURATED_FILE: &str = "store/curated.toml";
 

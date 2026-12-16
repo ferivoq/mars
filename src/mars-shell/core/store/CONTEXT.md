@@ -2,7 +2,7 @@
 
 `mars-store serve` answers mars-core's `store` module over the child wire (contract:
 `INTERFACE.md` §3.1w). `mars-store check` is the background half, run by
-`mars-store-check.timer` (a few minutes after login, then every 6 hours) with no window and no
+`mars-store-check.timer` (a few minutes after login, then every 12 hours) with no window and no
 core.
 
 ## Driver catalog (`check`)
@@ -17,7 +17,28 @@ core.
   unit. The download goes through `mars_fetch::http::Http`, so tests
   hand it a fake.
 - It is the only thing that downloads it: Settings > Drivers reads whichever copy is there and
-  never starts a download. It does not write `updates.json` yet.
+  never starts a download.
+
+## Update notification (`check`)
+
+- `check` asks core for one notification, "A Mars update is ready" (`store.update_waiting`), when
+  an update waits and 7 days have passed since both the last one (the time of
+  `$XDG_STATE_HOME/mars/store/update-notice`) and the last system upgrade that completed
+  (pacman's log). Nothing else says an update waits: there is no icon in the bar.
+  An installed machine reads one fixed day of Arch, so its updates come when Mars ships, and a
+  weekly limit keeps even frequent releases quiet. AUR packages are never counted.
+- The two times are read first, so a check that could not notify downloads no package lists.
+- What waits is what `pacman -Qu` names from the Store's own lists, less what it marks
+  `[ignored]` (`IgnorePkg`, an undo's holds). Not `-Sup`: it fails when an update can't be worked
+  out (an AUR package that needs an old library), which would keep the user from ever hearing of
+  it, and it counts replacements, which the Installed page doesn't list.
+- Nothing is said while pacman runs (`db.lck`), looked at again after the lists downloaded.
+- A check that finds the system updated since the notification withdraws it
+  (`store.update_done`) and forgets it.
+- The timer is by the clock (`OnCalendar`): `OnUnitActiveSec` stands still while the machine
+  sleeps, which on a laptop stretches 12 hours to days.
+- A machine that never upgraded is told at once: its packages are as old as its ISO.
+- Offline or with no core running, nothing is remembered and the next check tries again.
 
 ## Catalog data and live data
 
@@ -43,6 +64,11 @@ core.
 
 ## Watching pacman
 
+- Each repo's list is the newer of pacman's own (`/var/lib/pacman/sync`) and the Store's copy
+  (`plan/CONTEXT.md`), by the server's date both keep. Pacman's is only as new as the last
+  `-Sy`, so without the copy a click on the update notification would open a page saying
+  everything is up to date. One that doesn't read gives way to the other. `PrivateSync` rewrites `lists-changed` beside its lists once a
+  refresh brought anything new, and an open Store reads again then.
 - The live data is read again when `/var/lib/pacman/db.lck` is deleted, not on changes inside
   `local/`. pacman holds that lock for the whole transaction (and for `-Sy`), and removes it
   only after the local and sync databases are fully written. Watching `local/` would fire once
@@ -55,7 +81,7 @@ core.
 - After an undo, mars-undo lists the packages the undone update brought in
   `/var/lib/mars-boot/held` (`NAME<TAB>VERSION`, readable by everyone; `MARS_STORE_HELD` replaces
   it in tests). A package whose newest repo version is at or below its held version is not an
-  update: `updates()` and `state()` leave it out, so the counts, the badge and Update all never
+  update: `updates()` and `state()` leave it out, so the counts, the notification and Update all never
   include it. Installed shows it as skipped (the word people read; the code's is held): a held
   app is a row after the app updates carrying `held {undone, offered, installed}`, a held system
   package a line after the system updates (`held: true`), `held {apps, system}` counts both, and

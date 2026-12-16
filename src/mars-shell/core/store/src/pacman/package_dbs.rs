@@ -1,5 +1,6 @@
 use std::cmp::Ordering;
 use std::path::Path;
+use std::path::PathBuf;
 
 use mars_pacman::Relation;
 use mars_pacman::SYNC_FOLDER;
@@ -50,9 +51,20 @@ pub(crate) struct HeldPackage<'db> {
 
 impl PackageDbs {
     pub(crate) fn read(db_folder: &Path) -> Result<PackageDbs, PackageDbsError> {
+        PackageDbs::read_with_newest_lists(db_folder, &[db_folder])
+    }
+
+    pub(crate) fn read_with_newest_lists(
+        db_folder: &Path,
+        list_sources: &[&Path],
+    ) -> Result<PackageDbs, PackageDbsError> {
+        let sync_folders: Vec<PathBuf> = list_sources
+            .iter()
+            .map(|source| source.join(SYNC_FOLDER))
+            .collect();
         Ok(PackageDbs {
             local: LocalDb::read(&db_folder.join(LOCAL_FOLDER))?,
-            repos: sync_db::read_configured_repos(&db_folder.join(SYNC_FOLDER))?,
+            repos: sync_db::read_configured_repos(&sync_folders)?,
             held: HeldPackages::read_now(),
         })
     }

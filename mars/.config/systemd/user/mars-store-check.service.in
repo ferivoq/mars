@@ -1,10 +1,11 @@
 [Unit]
-Description=Store check: downloads the driver catalog when the copy here is a day old (src/mars-shell/core/store)
+Description=Store check: says when an update waits, refreshes the driver catalog (src/mars-shell/core/store)
 ConditionFileIsExecutable=@MARS_PREFIX@/bin/mars-store
 
 [Service]
 Environment=MARS_PREFIX=@MARS_PREFIX@
 Type=oneshot
+TimeoutStartSec=15min
 ExecStart=@MARS_PREFIX@/bin/mars-store check
 Slice=background.slice
 Nice=19

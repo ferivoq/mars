@@ -1,5 +1,5 @@
 mod backend;
-mod badge;
+mod update_note;
 
 use std::collections::BTreeMap;
 
@@ -10,7 +10,6 @@ use tokio::sync::watch;
 use crate::mailbox::{Cmd, CmdError};
 use crate::module::{BoxFuture, Ctx, Module};
 use crate::modules::settings::watched::{self, Watched};
-use crate::util::state_file_watch::StateFileWatch;
 use backend::Backend;
 
 const APP: &str = "store";
@@ -19,7 +18,6 @@ const DESKTOP_ID: &str = "com.marslinux.store.desktop";
 const LOCK_FILE: &str = "store.pid";
 const STATE: &str = "store";
 const EVENTS: &str = "store.events";
-const BADGE: &str = "store.badge";
 const PAGE: &str = "store.page";
 const RAISE: &str = "store.raise";
 const CLOSE: &str = "store.close";
@@ -37,7 +35,6 @@ impl Module for Store {
         [
             (STATE, Kind::State),
             (EVENTS, Kind::Events),
-            (BADGE, Kind::State),
             (PAGE, Kind::State),
             ("store.categories", Kind::State),
             ("store.today", Kind::State),
@@ -57,8 +54,6 @@ impl Module for Store {
 
     fn run(&self, ctx: Ctx) -> BoxFuture {
         Box::pin(async move {
-            let mut badge = StateFileWatch::new(badge::folder(), badge::FILE)?;
-            badge::publish(&ctx, &badge.path()).await;
             let job_follow = ctx
                 .hub
                 .subscribed(JOB)
@@ -85,10 +80,6 @@ impl Module for Store {
                     ended = backend_ended(&mut store.backend), if store.backend.is_some() => {
                         store.backend = None;
                         backend::mark_failed(&ctx, &ended);
-                    }
-                    changed = badge.changed() => {
-                        changed?;
-                        badge::publish(&ctx, &badge.path()).await;
                     }
                     cmd = ctx.cmd() => store.handle(&ctx, cmd),
                 }
@@ -165,6 +156,9 @@ impl Process {
             "store.open" => Wanted::Open,
             "store.close" => Wanted::Close,
             "store.toggle" => Wanted::Toggle,
+            update_note::WAITING => return update_note::post(ctx, cmd),
+            update_note::DONE => return update_note::withdraw(ctx, cmd),
+            update_note::ANSWERED => return self.update_wanted(ctx, cmd),
             "store.page_taken" => return self.page_taken(ctx, cmd),
             "topic.open" => return self.family_opened(ctx, &cmd.args),
             "topic.close" => return self.family_closed(ctx, &cmd.args),
@@ -173,6 +167,15 @@ impl Process {
         if !matches!(wanted, Wanted::Close) {
             self.name_page(ctx, &cmd.args);
         }
+        self.answer_with_window(ctx, wanted, cmd);
+    }
+
+    fn update_wanted(&mut self, ctx: &Ctx, cmd: Cmd) {
+        self.name_page(ctx, &json!({ "page": update_note::PAGE }));
+        self.answer_with_window(ctx, Wanted::Open, cmd);
+    }
+
+    fn answer_with_window(&mut self, ctx: &Ctx, wanted: Wanted, cmd: Cmd) {
         let answer = self.window_wanted(ctx, wanted);
         self.keep_backend_while_wanted(ctx);
         cmd.reply.send(answer.map(|()| json!({})));

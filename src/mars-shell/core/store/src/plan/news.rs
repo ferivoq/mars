@@ -1,11 +1,7 @@
 use std::collections::HashSet;
 use std::fs;
-use std::fs::File;
 use std::fs::OpenOptions;
 use std::io;
-use std::io::Read;
-use std::io::Seek;
-use std::io::SeekFrom;
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -36,10 +32,6 @@ const PACKAGE_LINK_OPEN: &str = "href=\"https://archlinux.org/packages/";
 const PACKAGE_LINK_CLOSE: &str = "\"";
 const PACKAGE_LINK_NAME_SEGMENT: usize = 2;
 const READ_IDS_FILE: &str = "mars/store/news-read";
-const PACMAN_LOG: &str = "/var/log/pacman.log";
-const FULL_UPGRADE_LINE: &str = "[PACMAN] starting full system upgrade";
-const PACMAN_LOG_TIME: &str = "%Y-%m-%dT%H:%M:%S%z";
-const PACMAN_LOG_TAIL_BYTES: u64 = 1024 * 1024;
 
 static FEED_DATES: DateTimeParser = DateTimeParser::new();
 
@@ -278,36 +270,6 @@ pub(crate) fn mark_read(id: &str) -> io::Result<()> {
     }
     let mut file = OpenOptions::new().create(true).append(true).open(path)?;
     writeln!(file, "{id}")
-}
-
-#[must_use]
-pub(super) fn last_full_upgrade() -> Option<Timestamp> {
-    let tail = pacman_log_tail()
-        .inspect_err(|error| log::info!("reading {PACMAN_LOG}: {error}"))
-        .ok()?;
-    last_full_upgrade_in(&tail)
-}
-
-fn pacman_log_tail() -> io::Result<String> {
-    let mut log = File::open(PACMAN_LOG)?;
-    let length = log.metadata()?.len();
-    log.seek(SeekFrom::Start(
-        length.saturating_sub(PACMAN_LOG_TAIL_BYTES),
-    ))?;
-    let mut bytes = Vec::new();
-    log.read_to_end(&mut bytes)?;
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
-}
-
-fn last_full_upgrade_in(log: &str) -> Option<Timestamp> {
-    let line = log
-        .lines()
-        .rev()
-        .find(|line| line.contains(FULL_UPGRADE_LINE))?;
-    let stamp = line.strip_prefix('[')?.split_once(']')?.0;
-    jiff::fmt::strtime::parse(PACMAN_LOG_TIME, stamp)
-        .and_then(|parsed| parsed.to_timestamp())
-        .ok()
 }
 
 #[cfg(test)]

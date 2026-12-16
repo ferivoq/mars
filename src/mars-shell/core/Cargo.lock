@@ -2216,7 +2216,6 @@ dependencies = [
  "mars-core-proto",
  "mars-core-settings",
  "mars-prefix",
- "serde",
  "serde_json",
  "tokio",
 ]

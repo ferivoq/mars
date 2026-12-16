@@ -15,6 +15,7 @@ use super::desc::{self, DamagedDesc, Span, TextPool};
 
 pub(super) const LOCAL_FOLDER: &str = "local";
 pub(crate) const PACMAN_LOCK_FILE: &str = "db.lck";
+pub(crate) const LISTS_CHANGED_FILE: &str = "lists-changed";
 const DESC_FILE: &str = "desc";
 const DEPENDENCY_REASON: u64 = 1;
 const EVENT_BUFFER_BYTES: usize = 4096;
@@ -168,48 +169,60 @@ fn local_record(desc: &str, text: &mut TextPool) -> Result<LocalRecord, DamagedD
     })
 }
 
-pub(crate) struct TransactionWatch {
+pub(crate) struct PackagesWatch {
     inotify: OwnedFd,
 }
 
-impl TransactionWatch {
-    pub(crate) fn start(db_folder: &Path) -> io::Result<TransactionWatch> {
+impl PackagesWatch {
+    pub(crate) fn start(db_folder: &Path, own_lists: &Path) -> io::Result<PackagesWatch> {
         let inotify = inotify::init(CreateFlags::CLOEXEC | CreateFlags::NONBLOCK)?;
         inotify::add_watch(&inotify, db_folder, WatchFlags::DELETE)?;
-        Ok(TransactionWatch { inotify })
+        let watch = PackagesWatch { inotify };
+        if let Err(error) = watch.add_own_lists(own_lists) {
+            log::warn!("newly downloaded lists show only after the Store restarts: {error}");
+        }
+        Ok(watch)
     }
 
-    pub(crate) fn wait_for_transaction_end(&self) -> io::Result<()> {
+    fn add_own_lists(&self, own_lists: &Path) -> io::Result<()> {
+        fs::create_dir_all(own_lists)?;
+        inotify::add_watch(&self.inotify, own_lists, WatchFlags::CLOSE_WRITE)?;
+        Ok(())
+    }
+
+    pub(crate) fn wait_for_change(&self) -> io::Result<()> {
         let mut events = [MaybeUninit::<u8>::uninit(); EVENT_BUFFER_BYTES];
         loop {
             match event::poll(&mut [PollFd::new(&self.inotify, PollFlags::IN)], None) {
                 Ok(_) | Err(Errno::INTR) => {}
                 Err(error) => return Err(error.into()),
             }
-            if self.lock_was_removed(&mut events)? {
+            if self.packages_changed(&mut events)? {
                 return Ok(());
             }
         }
     }
 
-    fn lock_was_removed(&self, events: &mut [MaybeUninit<u8>]) -> io::Result<bool> {
+    fn packages_changed(&self, events: &mut [MaybeUninit<u8>]) -> io::Result<bool> {
         let mut reader = inotify::Reader::new(&self.inotify, events);
-        let mut removed = false;
+        let mut changed = false;
         loop {
             match reader.next() {
                 Ok(event) => {
-                    removed |= event
-                        .file_name()
-                        .is_some_and(|name| name.to_bytes() == PACMAN_LOCK_FILE.as_bytes());
+                    changed |= event.file_name().is_some_and(|name| {
+                        [PACMAN_LOCK_FILE, LISTS_CHANGED_FILE]
+                            .iter()
+                            .any(|file| name.to_bytes() == file.as_bytes())
+                    });
                 }
-                Err(Errno::AGAIN) => return Ok(removed),
+                Err(Errno::AGAIN) => return Ok(changed),
                 Err(error) => return Err(error.into()),
             }
         }
     }
 }
 
-impl AsFd for TransactionWatch {
+impl AsFd for PackagesWatch {
     fn as_fd(&self) -> BorrowedFd<'_> {
         self.inotify.as_fd()
     }

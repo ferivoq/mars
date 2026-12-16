@@ -19,7 +19,7 @@ it or must not depend on it.
 - One standing `follow` call carries every push. Its notes are `{topic, snap}` (a state's whole
   value), `{topic, set}` (a merge patch into a state) or `{topic, list}` (a list's rows), applied
   to the hub as they come. Only `store` and `store.*` topics are accepted, never core's own
-  `store.events`, `store.badge` and `store.page`. Family opens and closes go down as `open {topic, args}` /
+  `store.events` and `store.page`. Family opens and closes go down as `open {topic, args}` /
   `close {topic}`; the open families are remembered so a backend started later hears of them.
 - A backend that dies while it is wanted leaves `store {backend: failed}` and is not
   restarted: the next `store.open`, `toggle`, `close`, a change of who follows `store.job`, or a
@@ -35,8 +35,11 @@ it or must not depend on it.
   it). The front door's `open store PAGE` and the undo notification (`undone`) use it.
   `store.toggle` names an empty page, so a window it starts never opens on the page an
   earlier `store.open` named.
-- `store.badge` is core's so the bar's dot works with the Store closed: an inotify on
-  `$XDG_STATE_HOME/mars/store/updates.json`, which `mars-store check` and every job write.
+- The update notification is core's, so a click on it opens the Store at Installed
+  (`store.update_answered`). `mars-store check` decides when and asks for it with
+  `store.update_waiting`, answered only when `notify` has answered, as the check remembers a
+  notification only once it was posted; its key is fixed, so a new one takes the old one's place
+  and `store.update_done` withdraws it.
 - Tests: `tests/store.rs` starts a test core with a stand-in `mars-ui` on PATH and
   `MARS_STORE_PROGRAM=tests/standins/fake_store.py` (honoured only by dev and test cores; a test
   core without it starts no backend, never the installed mars-store).

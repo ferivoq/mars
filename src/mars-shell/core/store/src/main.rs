@@ -1,6 +1,7 @@
 mod aur;
 mod cached_icons;
 mod catalog_file;
+mod check_exit;
 mod drivers_file;
 mod image_queue;
 mod images;
@@ -14,12 +15,14 @@ mod plan;
 mod restart_rule;
 mod search;
 mod serve;
+mod update_notice;
 
 use std::env;
 use std::process::ExitCode;
 
-use crate::drivers_file::CheckExit;
+use crate::check_exit::CheckExit;
 use crate::drivers_file::Refreshed;
+use crate::update_notice::UpdateNotice;
 
 const SERVE: &str = "serve";
 const CHECK: &str = "check";
@@ -48,25 +51,51 @@ fn served() -> ExitCode {
 }
 
 fn checked() -> ExitCode {
+    let exits = [drivers_checked(), update_checked()];
+    if exits.contains(&CheckExit::Failure) {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+fn drivers_checked() -> CheckExit {
     match drivers_file::refreshed_when_stale() {
-        Ok(Refreshed::AlreadyFresh) => ExitCode::SUCCESS,
+        Ok(Refreshed::AlreadyFresh) => CheckExit::Success,
         Ok(Refreshed::Unchanged) => {
             log::info!("the driver catalog has not changed");
-            ExitCode::SUCCESS
+            CheckExit::Success
         }
         Ok(Refreshed::Downloaded) => {
             log::info!("the driver catalog is up to date");
-            ExitCode::SUCCESS
+            CheckExit::Success
         }
-        Err(error) => match error.exit() {
-            CheckExit::Success => {
-                log::info!("the driver catalog is kept: {error}");
-                ExitCode::SUCCESS
-            }
-            CheckExit::Failure => {
-                log::error!("the driver catalog is kept: {error}");
-                ExitCode::FAILURE
-            }
-        },
+        Err(error) => {
+            let exit = error.exit();
+            log::log!(exit.level(), "the driver catalog is kept: {error}");
+            exit
+        }
+    }
+}
+
+fn update_checked() -> CheckExit {
+    match update_notice::checked() {
+        Ok(UpdateNotice::NotDue) => CheckExit::Success,
+        Ok(UpdateNotice::NothingWaiting) => {
+            log::info!("no update is waiting");
+            CheckExit::Success
+        }
+        Ok(UpdateNotice::Posted) => {
+            log::info!("said that an update is waiting");
+            CheckExit::Success
+        }
+        Err(error) => {
+            let exit = error.exit();
+            log::log!(
+                exit.level(),
+                "not said whether an update is waiting: {error}"
+            );
+            exit
+        }
     }
 }

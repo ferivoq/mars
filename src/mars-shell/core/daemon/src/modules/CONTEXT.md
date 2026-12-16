@@ -155,7 +155,7 @@ anyone's real names out of the repo while each machine's previews show its own.
 ## store (store/, its own CONTEXT.md, INTERFACE 3.1w)
 
 The Store window (started, raised and adopted as Settings is) and the `mars-store serve` child
-it relays topics and commands to; `store.badge` from updates.json needs no child.
+it relays topics and commands to, and the notification that an update waits.
 
 ## activity (activity/, its own CONTEXT.md, INTERFACE 3.1m)
 

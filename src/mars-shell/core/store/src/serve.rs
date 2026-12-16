@@ -129,7 +129,7 @@ pub(crate) fn run() -> io::Result<()> {
     let (events, inbox) = mpsc::channel();
     read_input(events.clone())?;
     let packages_read = events.clone();
-    live::read_now_and_after_each_transaction(move |read| {
+    live::read_now_and_after_each_change(move |read| {
         packages_read.send(Event::LiveRead(read)).is_ok()
     })?;
     let mut server = Server::new(events);

@@ -200,11 +200,21 @@ fn write_packages(pacman: &Path) {
         fs::create_dir_all(&entry).unwrap();
         fs::write(entry.join("desc"), desc).unwrap();
     }
-    let sync_folder = pacman.join(mars_pacman::SYNC_FOLDER);
+    write_list(pacman, REPO_PACKAGES, SystemTime::now());
+}
+
+fn write_list(db_folder: &Path, packages: &[(&str, &str)], changed: SystemTime) {
+    let sync_folder = db_folder.join(mars_pacman::SYNC_FOLDER);
     fs::create_dir_all(&sync_folder).unwrap();
     let first_repo = mars_pacman::configured_repos().unwrap().remove(0);
     let repo_db = mars_pacman::db_file(&sync_folder, &first_repo);
-    fs::write(repo_db, mars_pacman::fixtures::desc_tar(REPO_PACKAGES)).unwrap();
+    fs::write(&repo_db, mars_pacman::fixtures::desc_tar(packages)).unwrap();
+    fs::File::options()
+        .write(true)
+        .open(repo_db)
+        .unwrap()
+        .set_modified(changed)
+        .unwrap();
 }
 
 struct Store {
@@ -407,6 +417,24 @@ fn installed_lists_app_updates_as_rows_and_folds_system_packages() {
             {"id": "mesa", "name": "mesa", "from": "25.2.0-1", "to": "25.2.1-1"},
         ])
     );
+    store.finished();
+}
+
+#[test]
+fn updates_only_the_check_has_downloaded_reach_an_open_store() {
+    let mut own_lists = PathBuf::new();
+    let mut store = Store::started_with("checked-updates", |pacman| {
+        write_packages(pacman);
+        write_list(pacman, &[], SystemTime::now() - DAY * 2);
+        own_lists = pacman.parent().unwrap().join("mars/store");
+        write_list(&own_lists, REPO_PACKAGES, SystemTime::now() - DAY * 3);
+    });
+    store.call(1, "follow", &json!({}));
+    let installed = store.pushed("store.installed", |_| true);
+    assert_eq!(installed["updates"]["count"], 0);
+    write_list(&own_lists, REPO_PACKAGES, SystemTime::now() - DAY);
+    fs::write(own_lists.join("lists-changed"), "").unwrap();
+    store.pushed("store.installed", |page| page["updates"]["count"] == 3);
     store.finished();
 }
 

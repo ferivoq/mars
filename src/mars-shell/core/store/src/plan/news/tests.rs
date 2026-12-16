@@ -80,13 +80,3 @@ fn unread_manual_intervention_blocks_and_reading_it_unblocks() {
     assert!(opened.iter().all(|note| note["blocking"] == false));
     assert_eq!(opened.len(), 2);
 }
-
-#[test]
-fn the_last_full_upgrade_comes_from_the_newest_upgrade_line() {
-    let log = "[2026-11-20T10:00:00+0530] [PACMAN] starting full system upgrade\n\
-            [2026-11-26T05:09:09+0530] [PACMAN] starting full system upgrade\n\
-            [2026-11-27T08:00:00+0530] [ALPM] installed zip (3.0-14)\n";
-    let expected: Timestamp = "2026-11-25T23:39:09Z".parse().unwrap();
-    assert_eq!(last_full_upgrade_in(log), Some(expected));
-    assert_eq!(last_full_upgrade_in("[ALPM] nothing here\n"), None);
-}

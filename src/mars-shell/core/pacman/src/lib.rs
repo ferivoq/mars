@@ -14,6 +14,8 @@ pub use relation::Relation;
 pub use repos::PACMAN_CONF;
 pub use repos::config_files;
 pub use repos::configured_repos;
+pub use repos::log_file;
+pub use repos::repo_servers;
 pub use sync_db::SYNC_FOLDER;
 pub use sync_db::SyncDbError;
 pub use sync_db::db_file;

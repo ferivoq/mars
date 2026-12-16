@@ -8,29 +8,49 @@ use std::process::Command;
 pub const PACMAN_CONF: &str = "/etc/pacman.conf";
 const PACMAN_CONF_TOOL: &str = "pacman-conf";
 const REPO_LIST_ARG: &str = "--repo-list";
+const REPO_ARG: &str = "--repo";
+const SERVER_KEY: &str = "Server";
+const LOG_FILE_KEY: &str = "LogFile";
 const INCLUDE_KEY: &str = "Include";
 const COMMENT_START: char = '#';
 const GLOB_CHARACTERS: [char; 3] = ['*', '?', '['];
 const HIDDEN_START: &[u8] = b".";
 
 pub fn configured_repos() -> io::Result<Vec<String>> {
-    let output = Command::new(PACMAN_CONF_TOOL).arg(REPO_LIST_ARG).output()?;
-    if !output.status.success() {
-        return Err(io::Error::other(format!(
-            "{PACMAN_CONF_TOOL} {REPO_LIST_ARG}: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        )));
-    }
+    let listed = pacman_conf(&[REPO_LIST_ARG])?;
     let mut repos: Vec<String> = Vec::new();
-    for repo in String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .map(str::trim)
-    {
+    for repo in listed.lines().map(str::trim) {
         if !repo.is_empty() && !repos.iter().any(|known| known == repo) {
             repos.push(repo.to_owned());
         }
     }
     Ok(repos)
+}
+
+pub fn repo_servers(repo: &str) -> io::Result<Vec<String>> {
+    let servers = pacman_conf(&[REPO_ARG, repo, SERVER_KEY])?;
+    Ok(servers
+        .lines()
+        .map(str::trim)
+        .filter(|server| !server.is_empty())
+        .map(str::to_owned)
+        .collect())
+}
+
+pub fn log_file() -> io::Result<PathBuf> {
+    Ok(PathBuf::from(pacman_conf(&[LOG_FILE_KEY])?.trim()))
+}
+
+fn pacman_conf(args: &[&str]) -> io::Result<String> {
+    let output = Command::new(PACMAN_CONF_TOOL).args(args).output()?;
+    if !output.status.success() {
+        return Err(io::Error::other(format!(
+            "{PACMAN_CONF_TOOL} {}: {}",
+            args.join(" "),
+            String::from_utf8_lossy(&output.stderr).trim()
+        )));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 #[must_use]

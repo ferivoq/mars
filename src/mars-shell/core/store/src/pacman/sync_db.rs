@@ -1,9 +1,11 @@
+use std::cmp::Reverse;
 use std::fs::File;
 use std::io;
 use std::io::BufRead;
 use std::io::BufReader;
 use std::path::Path;
 use std::path::PathBuf;
+use std::time::SystemTime;
 
 use mars_pacman::DamagedArchive;
 use thiserror::Error;
@@ -114,30 +116,39 @@ impl SyncDb {
     }
 }
 
-pub(super) fn read_configured_repos(folder: &Path) -> Result<Vec<SyncDb>, SyncDbError> {
+pub(super) fn read_configured_repos(folders: &[PathBuf]) -> Result<Vec<SyncDb>, SyncDbError> {
     let repos = mars_pacman::configured_repos().map_err(|error| SyncDbError {
         path: PathBuf::from(PACMAN_CONF_TOOL),
         source: error.into(),
     })?;
     let mut dbs = Vec::new();
     for repo in &repos {
-        let path = mars_pacman::db_file(folder, repo);
-        match SyncDb::read(&path, repo) {
-            Ok(db) => dbs.push(db),
-            Err(error) if error.is_missing_file() => {}
-            Err(error) => log::warn!("leaving out the {repo} repository: {error}"),
-        }
+        dbs.extend(newest_readable(folders, repo));
     }
     Ok(dbs)
 }
 
-impl SyncDbError {
-    fn is_missing_file(&self) -> bool {
-        let DamagedSyncDb::Read(error) = &self.source else {
-            return false;
-        };
-        error.kind() == io::ErrorKind::NotFound
-    }
+fn newest_readable(folders: &[PathBuf], repo: &str) -> Option<SyncDb> {
+    db_files_newest_first(folders, repo)
+        .iter()
+        .find_map(|path| {
+            SyncDb::read(path, repo)
+                .inspect_err(|error| log::warn!("leaving out a list of {repo}: {error}"))
+                .ok()
+        })
+}
+
+fn db_files_newest_first(folders: &[PathBuf], repo: &str) -> Vec<PathBuf> {
+    let mut files: Vec<(SystemTime, PathBuf)> = folders
+        .iter()
+        .filter_map(|folder| {
+            let path = mars_pacman::db_file(folder, repo);
+            let changed = path.metadata().and_then(|file| file.modified()).ok()?;
+            Some((changed, path))
+        })
+        .collect();
+    files.sort_by_key(|(changed, _)| Reverse(*changed));
+    files.into_iter().map(|(_, path)| path).collect()
 }
 
 fn sync_record(desc: &str, text: &mut TextPool) -> Result<SyncRecord, DamagedDesc> {
@@ -173,8 +184,12 @@ fn sync_record(desc: &str, text: &mut TextPool) -> Result<SyncRecord, DamagedDes
 
 #[cfg(test)]
 pub(super) mod tests {
+    use std::env;
+    use std::fs;
     use std::io::Read;
     use std::io::Write;
+    use std::process;
+    use std::time::Duration;
 
     use flate2::Compression as GzipLevel;
     use flate2::write::GzEncoder;
@@ -231,6 +246,29 @@ pub(super) mod tests {
             .unwrap();
         tar.truncate(TAR_BLOCK_BYTES * 2);
         assert!(SyncDb::from_archive("core", tar.as_slice()).is_err());
+    }
+
+    #[test]
+    fn a_newer_list_that_does_not_read_gives_way_to_the_older() {
+        let root = env::temp_dir().join(format!("mars-store-lists-{}", process::id()));
+        let folders = ["system", "own"].map(|name| root.join(name));
+        let listed = tar_gz(&[("firefox-146.0-1", FIREFOX_SYNC_DESC)]);
+        for (folder, bytes, age) in [
+            (&folders[0], listed.as_slice(), Duration::from_hours(24)),
+            (
+                &folders[1],
+                b"<html>Sign in to the Wi-Fi</html>",
+                Duration::ZERO,
+            ),
+        ] {
+            fs::create_dir_all(folder).unwrap();
+            let mut file = File::create(mars_pacman::db_file(folder, "extra")).unwrap();
+            file.write_all(bytes).unwrap();
+            file.set_modified(SystemTime::now() - age).unwrap();
+        }
+        let read = newest_readable(&folders, "extra");
+        fs::remove_dir_all(&root).unwrap();
+        assert!(read.unwrap().package("firefox").is_some());
     }
 
     #[test]

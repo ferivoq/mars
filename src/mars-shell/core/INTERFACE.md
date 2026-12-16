@@ -2851,9 +2851,10 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   repo|aur, desktop: s|null, state: available|installed|update|working|unavailable, version?,
   to?}`; `working` rows join `store.job`. Open is `spawn.app` with `desktop`. `icon` fills in
   once the picture is cached.
-- State `store.badge {count, bytes, restart, blocking_news}`: core's own, from
-  `$XDG_STATE_HOME/mars/store/updates.json` (inotify; zeros and false without the file), no
-  backend needed.
+- `store.update_waiting` → `{}`: posts "A Mars update is ready" (sent by `mars-store check`, at
+  most weekly), whose click is `store.update_answered` and opens the Store at Installed. `denied`
+  in observe mode; any answer but `{}` means nothing was posted. `store.update_done` → `{}`
+  withdraws it once the system was updated. Core's own, no backend needed.
 - State `store {backend: starting|ready|failed, online, catalog: {ready, built,
   refreshing}, other_pm, half_done, news_blocking}`. `refreshing` while a newer catalog
   downloads: an app `gone` from the old one may be in it. Core sets `{backend: starting}` when it starts the backend and

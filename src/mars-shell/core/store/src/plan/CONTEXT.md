@@ -11,10 +11,13 @@ worked out before the password prompt (STORE-BUILD.plan.md contract §4).
   download; the installed delta comes from the sync DB's `%ISIZE%` minus the local size.
 - Planning never touches pacman's real sync DBs: `--dbpath $XDG_CACHE_HOME/mars/store` holds
   `sync/*.db` downloaded by mars-store and `local` → `/var/lib/pacman/local`. Each `.db` comes
-  from the first `Server` of `/etc/pacman.d/mirrorlist` (every repo in pacman.conf, so a repo
-  with its own `Server` line would be fetched from the wrong place) with curl's
+  from its repo's own servers, the first of three that answers (`pacman-conf --repo REPO Server`: on an installed machine
+  `[mars]` and Arch's pinned day each have their own, not the mirrorlist's) with curl's
   `--remote-time` + `--time-cond`, so an unchanged DB is a 304 and the copy keeps the
-  mirror's Last-Modified. One refresh serves every plan for 5 minutes. A remove reads only
+  mirror's Last-Modified. A download is moved in only once it reads as a list: a Wi-Fi sign-in
+  page answers any http address with 200, and its date of now would keep every later request a
+  304. One refresh serves every plan for 5 minutes, and a lock on `sync/`
+  keeps `mars-store check` and an open Store from downloading into it at once. A remove reads only
   `local`, so it never downloads.
 - Behind: an install whose `-Sp` list holds a package that is already installed is a partial
   upgrade (the new app needs newer versions of installed packages). The plan becomes
@@ -48,7 +51,7 @@ worked out before the password prompt (STORE-BUILD.plan.md contract §4).
 - Restart: `crate::restart_rule` over every package of an install or update plan, never a
   remove.
 - Arch news: shown for Update all, repair and a behind install. An item counts when it is
-  newer than pacman.log's last "starting full system upgrade" (none found: every item in the
+  newer than the last full upgrade pacman's log says completed (none found: every item in the
   feed) and names an installed package: a word of its title, a whole `<code>` element, or an
   archlinux.org/packages link in its text. Title words can match short package names by chance
   (`code`, `linux`); that only adds a note unless the item also asks for manual intervention.

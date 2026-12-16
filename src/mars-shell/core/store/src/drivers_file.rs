@@ -17,6 +17,8 @@ use mars_fetch::http::Http;
 use mars_fetch::http::HttpErr;
 use thiserror::Error;
 
+use crate::check_exit::CheckExit;
+
 const AGENT: &str = "mars-store/1";
 const STALE_AFTER: Duration = Duration::from_hours(24);
 const MAX_TIME: Duration = Duration::from_mins(1);
@@ -28,12 +30,6 @@ pub(crate) enum Refreshed {
     AlreadyFresh,
     Unchanged,
     Downloaded,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum CheckExit {
-    Success,
-    Failure,
 }
 
 #[derive(Debug, Error)]

@@ -7,7 +7,7 @@ pub mod common;
 
 use std::path::PathBuf;
 
-use common::{Core, LONG_WAIT, eventually, snap};
+use common::{Bus, BusKind, Core, LONG_WAIT, eventually, snap};
 use mars_core_proto::Role;
 use serde_json::json;
 
@@ -182,5 +182,76 @@ fn following_the_job_keeps_a_backend_without_the_window_until_it_is_left() {
             .unwrap()
             .is_err_and(|error| error.code == "unavailable")
     });
+    common::remove_dir_if_present(&bin);
+}
+
+#[test]
+fn a_click_on_the_update_notification_opens_the_store_at_installed() {
+    let (core, bin) = core_with_a_stand_in_window_and_backend("update-answered", &[]);
+    let mut client = core.client(Role::Ctl);
+    client
+        .call("store.update_answered", json!({"id": 1, "key": "default"}))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        snap(&core.socket(), "store.page"),
+        json!({"page": "installed", "opens": 1})
+    );
+    eventually(LONG_WAIT, || {
+        common::calls(&bin)
+            .iter()
+            .any(|call| call.contains("--app store"))
+    });
+    common::remove_dir_if_present(&bin);
+}
+
+#[test]
+fn the_update_notification_is_posted_once_and_withdrawn_after_the_update() {
+    let bus = Bus::start(BusKind::Session);
+    let core = Core::start_with(
+        &["--modules", "store,notify"],
+        &[("DBUS_SESSION_BUS_ADDRESS", bus.address.as_str())],
+    );
+    eventually(LONG_WAIT, || {
+        snap(&core.socket(), "notify")["server"] == "owned"
+    });
+    let mut client = core.client(Role::Ctl);
+    for _ in 0..2 {
+        client
+            .call("store.update_waiting", json!({}))
+            .unwrap()
+            .unwrap();
+    }
+    let listed = snap(&core.socket(), "notify.list");
+    assert_eq!(listed.as_array().unwrap().len(), 1);
+    assert_eq!(listed[0]["summary"], "A Mars update is ready");
+    client
+        .call("store.update_done", json!({}))
+        .unwrap()
+        .unwrap();
+    eventually(LONG_WAIT, || {
+        snap(&core.socket(), "notify.list") == json!([])
+    });
+}
+
+#[test]
+fn without_notifications_the_update_is_not_said_to_be_posted_or_withdrawn() {
+    let (core, bin) = core_with_a_stand_in_window_and_backend("update-unposted", &[]);
+    let mut client = core.client(Role::Ctl);
+    for verb in ["store.update_waiting", "store.update_done"] {
+        assert!(client.call(verb, json!({})).unwrap().is_err(), "{verb}");
+    }
+    common::remove_dir_if_present(&bin);
+}
+
+#[test]
+fn an_observing_core_posts_no_update_notification() {
+    let (core, bin) = core_with_a_stand_in_window_and_backend("update-observed", &["--observe"]);
+    let mut client = core.client(Role::Ctl);
+    let refused = client
+        .call("store.update_waiting", json!({}))
+        .unwrap()
+        .unwrap_err();
+    assert_eq!(refused.code, "denied");
     common::remove_dir_if_present(&bin);
 }

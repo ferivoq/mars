@@ -1,9 +1,9 @@
 [Unit]
-Description=Store check, a few minutes after login and every six hours
+Description=Store check, a few minutes after login and every twelve hours
 
 [Timer]
 OnStartupSec=5min
-OnUnitActiveSec=6h
+OnCalendar=*-*-* 00/12:00:00
 RandomizedDelaySec=10min
 
 [Install]
