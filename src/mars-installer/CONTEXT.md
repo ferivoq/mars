@@ -194,8 +194,8 @@ set and `rustfmt.toml` here are copies of that workspace's.
   owner checked. An absent entry under a folder that doesn't exist is already absent.
 - S10 removes the image's live user `mars` (`userdel --remove`, its home in `@home` with it)
   before making the account, so the account gets uid 1000, then checks that
-  passwd, group and the home are gone. The account gets `wheel,input` (input: mars-core reads
-  keyboards without grabbing them; wheel covers iwd's network group) and zsh. Its password
+  passwd, group and the home are gone. The account gets `wheel` (it covers iwd's network
+  group too) and zsh. Its password
   reaches `chpasswd` on fd 3 (`sh -c 'exec chpasswd <&3'` in the chroot), never argv or stdin;
   root is locked. `/var/lib/mars-tripwire/known.json` is deleted, so the tripwire's first scan
   on the new system records the account's groups instead of asking about them.

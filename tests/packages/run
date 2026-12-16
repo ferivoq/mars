@@ -9,7 +9,7 @@
 # passwordless sudo) and started. REPO_DIR is copied to /srv/mars-test-repo and listed above
 # [core] as file://; unsigned unless $REPO_KEY names the armored public key it is signed with
 # (then SigLevel Required, the key locally signed). Then `pacman -S mars` with Arch, and the
-# account the installer makes: $NEW_USER (default alice), zsh, in wheel, input and network,
+# account the installer makes: $NEW_USER (default alice), zsh, in wheel and network,
 # password $PASSWORD (default: the one in ~/.config/mars/fresh-install.conf), its session
 # started at boot by mars-session@$NEW_USER. Reboot, and the checks (tests/packages/check):
 # the session up at the lock screen, the preset's units active, nothing failed, plugins
@@ -242,7 +242,7 @@ on "pacman -Q | grep -E '^mars(-| )'" | tee "$out/installed.txt"
 
 say "making $new_user as the installer will"
 groups=wheel
-for group in input network; do
+for group in network; do
   if on "getent group $group >/dev/null"; then groups+=,$group
   else echo "FAIL  group $group exists after the install"; verdict=1; fi
 done

@@ -14,6 +14,9 @@ granted in silence (an installer run with sudo adding them to docker, input, whe
   tripwire add USER GROUP   as root, by root/apply.sh for a group Mars adds on purpose: gpasswd
                             -a, and GROUP recorded in USER's KNOWN in the same hold of the lock, so
                             the scan the change starts finds it known and asks nothing.
+  tripwire retire GROUP     as root, by root/apply.sh and mars-system's install script for a group Mars
+                            used to add and no longer needs: every person leaves GROUP, once. RETIRED
+                            keeps that it was done, so one who joins it again later stays in it.
   tripwire serve            mars-tripwire.socket runs this once per connection; anyone may connect.
                             It reads one line and answers one line, about the caller's own account
                             only (SO_PEERCRED's uid):
@@ -42,7 +45,8 @@ STATE is root's and readable by all (group memberships are public in /etc/group)
   users/UID/pending   [{"group": GROUP, "at": SECONDS}], the account's changes waiting for an
                       answer; mars-core follows it and asks. The folder is made for every person
                       at each scan, so core can watch it before anything is waiting.
-Every file is written whole (mars_files.written); scan, add and serve each hold the flock on STATE
+  retired.json        [GROUP...], the groups retire has emptied of people
+Every file is written whole (mars_files.written); scan, add, retire and serve each hold the flock on STATE
 (mars_files.locked) while they read and write it, so add's and undo's own change of /etc/group
 (which starts a scan) is never taken as a new change.
 
@@ -68,6 +72,7 @@ GSHADOW = "/etc/gshadow"
 LOGIN_DEFS = "/etc/login.defs"
 STATE = "/var/lib/mars-tripwire"
 KNOWN = "known.json"
+RETIRED = "retired.json"
 USERS = "users"
 PENDING = "pending"
 UIDS = (1000, 60000)
@@ -368,6 +373,39 @@ def left_group(name: str, group: str) -> bool:
     return True
 
 
+def forgotten(known, name: str, group: str) -> None:
+    """GROUP out of NAME's entry in KNOWN, so joining it again is asked about."""
+    entry = recorded(known.get(name)) if isinstance(known, dict) else None
+    if entry is not None and group in entry["groups"]:
+        entry["groups"] = [kept for kept in entry["groups"] if kept != group]
+        json_written(state(KNOWN), known)
+
+
+def retire(group: str) -> int:
+    if not is_name(group):
+        print(__doc__, file=sys.stderr)
+        return 2
+    with locked(STATE):
+        done = read_json(state(RETIRED))
+        retired = [name for name in done if isinstance(name, str)] if isinstance(done, list) else []
+        if group in retired:
+            return 0
+        known = read_json(state(KNOWN))
+        all_left = True
+        for name, account in accounts(listed_people(read_text(PASSWD))).items():
+            if group not in account["groups"]:
+                continue
+            if left_group(name, group):
+                log(f"{name} left {group}: Mars no longer needs it")
+                forgotten(known, name, group)
+            else:
+                all_left = False
+        if not all_left:
+            return 1
+        json_written(state(RETIRED), sorted([*retired, group]))
+    return 0
+
+
 def answered(word: str, group: str, uid: int) -> str:
     name = next((found for found, found_uid in people(listed_people(read_text(PASSWD))).items()
                  if found_uid == uid), None)
@@ -383,10 +421,7 @@ def answered(word: str, group: str, uid: int) -> str:
     if word == UNDO:
         if not left_group(name, group):
             return UNDO_FAILED
-        entry = recorded(known.get(name))
-        if entry is not None:
-            entry["groups"] = [kept for kept in entry["groups"] if kept != group]
-            json_written(state(KNOWN), known)
+        forgotten(known, name, group)
         log(f"{name} undid joining {group}")
     else:
         log(f"{name} confirmed joining {group}")
@@ -417,6 +452,8 @@ def main(args: list[str]) -> int:
         return 0
     if len(args) == 3 and args[0] == "add":
         return add(args[1], args[2])
+    if len(args) == 2 and args[0] == "retire":
+        return retire(args[1])
     print(__doc__, file=sys.stderr)
     return 2
 

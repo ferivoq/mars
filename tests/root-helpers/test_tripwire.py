@@ -249,6 +249,65 @@ class Tripwire(unittest.TestCase):
                 self.assertEqual(tripwire.add(user, group), 2, (user, group))
         self.assertEqual(self.machine.gpasswd_calls, [])
 
+    def test_a_retired_group_loses_every_person_once_and_nobody_is_asked(self):
+        self.machine.add("alice", "input")
+        self.machine.shadow_only["input"] = ["bob"]
+        self.machine.add("daemon", "input")
+        tripwire.scan()
+        self.assertEqual(tripwire.retire("input"), 0)
+        self.assertEqual(self.machine.groups["input"], ["daemon"])
+        self.assertEqual(self.machine.shadow_only["input"], [])
+        self.assertEqual(self.known()["alice"]["groups"], ["wheel"])
+        tripwire.scan()
+        self.assertEqual(self.groups_asked(1000), [])
+        self.assertEqual(os.stat(self.state / "retired.json").st_mode & 0o777, 0o644)
+
+    def test_joining_a_retired_group_again_is_asked_and_lasts(self):
+        self.machine.add("alice", "input")
+        tripwire.scan()
+        tripwire.retire("input")
+        self.machine.add("alice", "input")
+        self.assertEqual(tripwire.retire("input"), 0)
+        self.assertIn("alice", self.machine.groups["input"])
+        tripwire.scan()
+        self.assertEqual(self.groups_asked(1000), ["input"])
+
+    def test_retiring_takes_away_a_question_about_that_group(self):
+        tripwire.scan()
+        self.machine.add("alice", "input")
+        self.machine.add("alice", "docker")
+        tripwire.scan()
+        tripwire.retire("input")
+        tripwire.scan()
+        self.assertEqual(self.groups_asked(1000), ["docker"])
+
+    def test_retiring_works_before_the_first_look_and_for_an_alias(self):
+        self.machine.passwd += "alicia:x:1000:1000::/home/alice:/usr/bin/zsh\n"
+        self.machine.add("alicia", "input")
+        self.assertEqual(tripwire.retire("input"), 0)
+        self.assertEqual(self.machine.groups["input"], [])
+        self.assertFalse((self.state / "known.json").exists())
+
+    def test_a_retire_that_gpasswd_refuses_fails_and_is_tried_again(self):
+        self.machine.add("alice", "input")
+        tripwire.scan()
+        self.machine.gpasswd_works = False
+        self.assertEqual(tripwire.retire("input"), 1)
+        self.assertFalse((self.state / "retired.json").exists())
+        self.assertEqual(self.known()["alice"]["groups"], ["input", "wheel"])
+        self.machine.gpasswd_works = True
+        self.assertEqual(tripwire.retire("input"), 0)
+        self.assertEqual(self.machine.groups["input"], [])
+
+    def test_retire_takes_only_a_name_and_a_group_nobody_is_in_is_done(self):
+        with mock.patch.object(tripwire.sys, "stderr", open(os.devnull, "w")) as quiet:
+            self.addCleanup(quiet.close)
+            self.assertEqual(tripwire.retire("a:b"), 2)
+        self.assertEqual(tripwire.retire("input"), 0)
+        self.assertEqual(tripwire.retire("nosuch"), 0)
+        self.assertEqual(json.loads((self.state / "retired.json").read_text()), ["input", "nosuch"])
+        self.assertEqual(self.machine.gpasswd_calls, [])
+
     def test_a_new_account_starts_with_the_groups_it_was_made_with(self):
         tripwire.scan()
         self.machine.passwd += "carol:x:1002:1002::/home/carol:/usr/bin/zsh\n"

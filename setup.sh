@@ -291,8 +291,8 @@ system_changes() {
 }
 system_changes "Linking configs and restarting what changed" "${aur_built[@]}"
 system_done=$?
-id -nG "$USER" | tr ' ' '\n' | grep -qx input && ! id -nG | tr ' ' '\n' | grep -qx input &&
-  notice "Log out and back in" "Touchpad gestures and key sounds need the input group, which this login started without."
+! id -nG "$USER" | tr ' ' '\n' | grep -qx input && id -nG | tr ' ' '\n' | grep -qx input &&
+  notice "Restart when you can" "Mars no longer uses the input group, which lets programs read what you type. Open programs keep it until a restart."
 # Once every AUR package is installed, what makepkg downloaded and made goes (5 GB for
 # Proton); the clones stay for the next update
 if [ ${#aur_todo[@]} -eq 0 ] || pacman -T "${aur_todo[@]}" >/dev/null; then

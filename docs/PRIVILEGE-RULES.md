@@ -28,8 +28,10 @@ written next to its check in apply.sh, after trying a narrower grant (a `uaccess
 for one device, or a root helper that hands over only the events needed):
 
 - `input` reads every keystroke, sudo password included, and can type into any window through
-  `/dev/uinput`, a root terminal too: close to root. Accepted today for key sounds and
-  the bar's swipe pill (apply.sh says so); moving those to a helper would remove it.
+  `/dev/uinput`, a root terminal too: close to root. Mars adds nobody to it, and takes out the
+  people it once added (`tripwire retire input`). What needs input asks whoever has it open
+  already: Hyprland (a plugin, or its input idle signal) or logind (the lid). A plugin passes on
+  only what the feature needs: `mars-clicks` says that a key was struck, never which one.
 - `adm`, `systemd-journal` (all logs), `wireshark` (all traffic).
 - `network` (iwd over D-Bus: Wi-Fi only) is fine; apply.sh adds it for non-admin owners.
 - Every group Mars adds the owner to goes through apply.sh's `added_on_purpose`, which runs

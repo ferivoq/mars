@@ -89,6 +89,8 @@ _mars_apply() {
   "$_mars_root/browser-hook" || true
   "$_mars_root/vscode-patch" || true
   "$_mars_root/vpn-helper" index || true
+  # people leave the input group, which Mars used to add them to, once
+  "$_mars_root/tripwire" retire input || true
   # Mars's pacman.conf: [mars] and the Arch snapshot once their packages are in. Not in a package
   # build's container (systemd-nspawn), whose pacman has no [mars] database. pacstrap's chroot counts
   # as a container too (its own PID namespace), and there it must run

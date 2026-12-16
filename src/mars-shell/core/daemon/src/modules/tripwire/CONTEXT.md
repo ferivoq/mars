@@ -44,8 +44,9 @@ reference: what it watches, its state, its answers); the sheet is `ui/qml/tripwi
   core's own groups (sg/newgrp use a listed group without a new login, a lingering user manager
   keeps old ones), so nothing says when it takes effect; after Undo the note says that anything
   already started with it keeps it until logout.
-- Mars's own adds (root/apply.sh's input and network) are told to root first with
-  `tripwire expect` (`added_on_purpose` in apply.sh), so they are not asked.
+- Mars's own add (root/apply.sh's network) goes through `tripwire add` (`added_on_purpose` in
+  apply.sh), so it is not asked. `tripwire retire input` takes people out of the group Mars used to
+  add them to, once; joining it again is asked like any other.
 - Only member lists count (`/etc/group`, and `/etc/gshadow`'s, which newgrp reads). A changed
   primary group (`usermod -g`) is not followed: undoing it would mean `usermod -g` back, which
   rewrites the group of every file in the home folder as root.

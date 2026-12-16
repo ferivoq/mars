@@ -5,7 +5,7 @@ use super::entries::Owner;
 const LONGEST_USERNAME: usize = 32;
 const PASSWD_FIELDS: usize = 7;
 pub const LOGIN_SHELL: &str = "/usr/bin/zsh";
-pub const GROUPS: &str = "wheel,input";
+pub const GROUPS: &str = "wheel";
 pub const LIVE_USER: &str = "mars";
 
 #[derive(Debug, Clone, PartialEq, Eq)]

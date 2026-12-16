@@ -342,7 +342,7 @@ impl ApplyRun {
                 &[
                     "--create-home",
                     "--groups",
-                    "wheel,input",
+                    "wheel",
                     "--shell",
                     "/usr/bin/zsh",
                     "--comment",

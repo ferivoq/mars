@@ -406,7 +406,7 @@ Ui restart during a polkit prompt: the prompt row stays; the new ui subscribes t
 Notation: `s` string, `i` integer, `f` float, `b` bool, `ts` ms since epoch, `path` absolute path,
 `T?` may be missing, `[T]` array, `a|b` one of. List rows always have `id: s`. "Shown" means the
 surface is in `ui.shown`. A module that names no root need uses none beyond what the user already
-has (`wheel` for iwd, BlueZ and the polkit rules; `input` for `/dev/input`; logind's session rights for brightness).
+has (`wheel` for iwd, BlueZ and the polkit rules; logind's session rights for brightness).
 
 Strings: core makes every user-facing string that depends on system data (subtitles, error
 lines, "Joining NAME…", ETA). Core never words an age: it publishes `ts` (ms since the epoch) and

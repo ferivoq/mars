@@ -92,11 +92,12 @@ stub_resolv() {
   ! systemctl is-enabled -q systemd-resolved 2>/dev/null ||
     [ "$(readlink /etc/resolv.conf)" = /run/systemd/resolve/stub-resolv.conf ]
 }
-# mars-core reads keyboards, mice and the touchpad without grabbing them (key and click
-# sounds, the bar's swipe pill): that needs the input group. The repo's owner is the user,
-# whether check runs as them or apply through pkexec or sudo. It takes effect at next login.
+# The repo's owner is the user, whether check runs as them or apply through pkexec or sudo.
 owner=$(stat -c %U .)
-in_input() { id -nG "$owner" | tr ' ' '\n' | grep -qx input; }
+# Mars used to add people to the input group, which lets any program of theirs read every key.
+# Nothing needs it now (docs/PRIVILEGE-RULES.md), so everyone leaves it, once: who joins it again
+# stays. An open session keeps it until a restart.
+input_retired() { grep -q '"input"' /var/lib/mars-tripwire/retired.json 2>/dev/null; }
 # iwd's D-Bus policy lets root, wheel and its own network group use it: network is the one
 # that gives Wi-Fi and nothing else, for an owner who isn't an admin.
 in_network() { id -nG "$owner" | tr ' ' '\n' | grep -qx 'network\|wheel'; }
@@ -622,7 +623,7 @@ if [ "$mode" = check ]; then
   for f in root/etc/polkit-1/rules.d/*.rules root/etc/sudoers.d/*; do
     changed_hidden "$f" && pending+=("${f#root}")
   done
-  in_input || pending+=("add $owner to the input group (key and click sounds, swipes; from the next login)")
+  input_retired || pending+=("take accounts out of the input group, which lets programs read every key (from the next restart)")
   in_network || pending+=("add $owner to the network group (Wi-Fi; from the next login)")
   [ -e "$(record $old_wifi_rule)" ] && pending+=("remove /${old_wifi_rule#root/} (nothing uses it)")
   [ -e $old_wifi_helper ] && pending+=("remove $old_wifi_helper (/usr/lib/mars/root/wifi-network replaces it)")
@@ -915,7 +916,7 @@ fi
 # Undo on one of these gets it back at the next apply without being asked, on purpose: Mars needs
 # them
 added_on_purpose() { /usr/lib/mars/root/tripwire add "$owner" "$1" || pkg_failed=1; }
-in_input || added_on_purpose input
+input_retired || /usr/lib/mars/root/tripwire retire input || pkg_failed=1
 in_network || added_on_purpose network
 shell_unseen && once $shell_kept to_zsh
 
