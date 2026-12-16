@@ -7,7 +7,6 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
 use std::process::Stdio;
-use std::time::UNIX_EPOCH;
 
 use anyhow::Context;
 
@@ -23,6 +22,7 @@ const ENGINE_DIR: &str = "usr/lib/mars-installer";
 const ENGINE_NAME: &str = "mars-installd";
 const LAYER_ROOT: &str = "mars-iso";
 const LAYER: &str = "layer";
+const LAYER_TIME: &str = "@0";
 const LAYER_TOPS: [&str; 2] = ["etc", "usr"];
 const SERIAL_CONSOLE: [&str; 2] = ["console=ttyS0,115200", "console=tty0"];
 const READY_MARK: &str = "ready";
@@ -210,18 +210,7 @@ fn stage_engine(installd: &Path, stage: &Path) -> anyhow::Result<()> {
             installd.display()
         )
     })?;
-    pin_times(&engine, stage)?;
-    let layer_dir = stage.join(LAYER_ROOT).join(LAYER);
-    fs::create_dir_all(&layer_dir)?;
-    pin_times(&layer_dir, stage)
-}
-
-fn pin_times(staged: &Path, stage: &Path) -> anyhow::Result<()> {
-    let mut path = staged;
-    while path.starts_with(stage) && path != stage {
-        File::open(path)?.set_modified(UNIX_EPOCH)?;
-        path = path.parent().context("a staged path has a parent")?;
-    }
+    fs::create_dir_all(stage.join(LAYER_ROOT).join(LAYER))?;
     Ok(())
 }
 
@@ -229,6 +218,7 @@ fn guest_layer(layer: &Path, stage: &Path) -> anyhow::Result<Vec<u8>> {
     let mut command = Command::new("bsdtar");
     command.args([
         "--format", "newc", "--uid", "0", "--gid", "0", "--uname", "root", "--gname", "root",
+        "--mtime", LAYER_TIME,
     ]);
     for top in LAYER_TOPS {
         command.args(["-s", &format!(",^{top},{LAYER_ROOT}/{LAYER}/{top},S")]);
