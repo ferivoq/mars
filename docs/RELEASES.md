@@ -40,16 +40,26 @@ same files are then published to `[mars]`, which every machine updates from. `[m
 a step of the release, not a channel people choose. The ISO is built from the packages in
 `[mars]` (`src/mars-iso/CONTEXT.md`).
 
-A release's packages, its ISO and its tag all name one commit, in this order:
+A release's packages, its ISO and its tag all name one commit. Shipping is one step by hand: move
+`main`, then tag that commit and push the tag:
 
-1. Move `main`, then tag that commit and push the tag:
-   `git tag -a v2026.12.16 -m 2026.12.16 main && git push origin v2026.12.16`. A pushed tag is never moved.
-2. In mars-packages: `tools/bump v2026.12.16 2026.12.16`, build, `[mars-testing]`, `[mars]`.
-3. Build the ISO from a bundle of `main` and the tag. The build stops when the tag is missing or
-   `[mars]` serves another release's packages.
-4. `tools/upload-iso` publishes the ISO, its checksum and its `build.txt` (the release, the
-   commit, and every package with its version), after checking them against the tag on GitHub
-   and `[mars]`.
+```sh
+git tag -a v2026.12.16 -m 2026.12.16 main && git push origin v2026.12.16
+```
 
-Each of these steps is run by hand today. The plan is a job that runs them every night `main`
-has changed, and publishes nothing when a test fails.
+A pushed tag is never moved, and a commit on `main` without one is not released. The rest is done
+by jobs of mars-packages (`systemd/`) on two machines: one builds and tests, the other holds the
+packages' signing key and is the only one that publishes. Each step stops the release when it fails:
+
+1. **Packages, built** (`tools/nightly`, at night when `main` has a new release). It tries the
+   newest day of the Arch archive first: if the build, a new install and an update of an installed
+   machine all pass in VMs, the release moves Arch to that day too. If not, it tries again on the
+   day machines have now, and the release leaves Arch as it is. If neither passes, nothing ships.
+2. **Packages, published** (`tools/publish-nightly`): checked against the tag, signed, and put in
+   `[mars-testing]` and then `[mars]`.
+3. **The ISO, built** (`tools/nightly-iso`, once `[mars]` serves the release): from a bundle of the
+   tagged commit and the packages in `[mars]`, so it has the same day of Arch. Two installs must
+   pass in VMs, one of them with Secure Boot from the firmware to the desktop.
+4. **The ISO, published** (`tools/publish-iso`): uploaded with its checksum and its `build.txt` (the
+   release, the commit, and every package with its version), downloaded back and compared, and only
+   then named in `latest.json`, which `getmars.dev/download` follows. The last five ISOs are kept.
