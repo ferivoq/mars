@@ -318,13 +318,26 @@ fn the_accounts_page_offers_a_third(core: &Core) {
             ("WhatsApp2", "whatsapp2", "WhatsApp")
         ]
     );
-    let addable: Vec<&str> = accounts["addable"]
+    let addable: Vec<(&str, bool)> = accounts["addable"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|row| row["unit"].as_str().unwrap())
+        .map(|row| {
+            (
+                row["unit"].as_str().unwrap(),
+                row["another"].as_bool().unwrap(),
+            )
+        })
         .collect();
-    assert_eq!(addable, ["whatsapp3", "telegram", "gmail", "slack"]);
+    assert_eq!(
+        addable,
+        [
+            ("whatsapp3", true),
+            ("telegram", false),
+            ("gmail", false),
+            ("slack", false)
+        ]
+    );
 }
 
 const MAIL_THREAD: &str = "7001";

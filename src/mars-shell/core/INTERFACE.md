@@ -3364,7 +3364,7 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
 - **As built (Things):** the Things are made from the topics `wifi`,
   `wifi.bar`, `wifi.networks`, `bluetooth.paired`, `audio`, `audio.sinks`, `display`, `vpn`,
   `vpn.places`, `power.mode`, `power.battery`, `wifi.hotspot`, `notify`, `media.now`,
-  `inbox.recent`, rebuilt per source when one of them changes while `launcher` is shown (the
+  `inbox.recent`, `inbox.accounts`, `inbox.overview`, rebuilt per source when one of them changes while `launcher` is shown (the
   results then come again with `keep: true`). `launcher.results {gen, rev, pending, keep, armed:
   [row id], rows}`: `rev` goes up whenever the rows change. `launcher.things` -> `{things: [{title,
   kind, sub, glyph, key, verbs, stated, weight, level, takes_level, confirm, act}]}` (reads).
@@ -3657,7 +3657,7 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   `status_post {text, background} | {path, caption}`, `account_add {unit}`, `account_remove
   {name}`, `account_password {service, password}`, `call_start {video}`, `call_answer`,
   `call_hang_up`, `call_mute|camera|share|hand {on}`, `call_react {emoji}`, `call_add {chat}`.
-State `inbox.accounts {installed, accounts: [{name, unit, glyph, tint, sub, sub_error, dot, word, trail, ask: scan|password|sign_in|signed_out|"", state, qr, steps, hint}], addable: [{unit, name, glyph, tint, sub, caution, adding, error}]}` follows the daemons and the add/remove verbs. A non-empty `caution` is asked before adding (WhatsApp: experimental).
+State `inbox.accounts {installed, accounts: [{name, unit, glyph, tint, sub, sub_error, dot, word, trail, ask: scan|password|sign_in|signed_out|"", state, qr, steps, hint}], addable: [{unit, name, glyph, tint, sub, caution, adding, error, another}]}` follows the daemons and the add/remove verbs. `another`: the app has an account already. A non-empty `caution` is asked before adding (WhatsApp: experimental).
 - **As built (Gmail):** the daemon `org.mars.Inbox.Gmail` (unit `mars-inbox@gmail`).
   `inbox.accounts`: Gmail is addable (`sub` "Sign in with an app password"); its row in State
   "sign-in" has `ask: "sign_in"`, `hint` (the address last used, from PairingCode), `word` "Needs

@@ -2,9 +2,11 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
+use super::settings::Account;
 use super::settings::Bluetooth;
 use super::settings::Chat;
 use super::settings::Device;
+use super::settings::Link;
 use super::settings::Media;
 use super::settings::Network;
 use super::settings::Power;
@@ -19,7 +21,7 @@ use crate::modules::display::NightLightNow;
 
 const WELCOME_AFTER: &str = "after";
 
-pub(super) const TOPICS: [(&str, usize); 16] = [
+pub(super) const TOPICS: [(&str, usize); 18] = [
     ("wifi", Source::Wifi.index()),
     ("wifi.bar", Source::Wifi.index()),
     ("wifi.networks", Source::Wifi.index()),
@@ -35,6 +37,8 @@ pub(super) const TOPICS: [(&str, usize); 16] = [
     ("notify", Source::Notifications.index()),
     ("media.now", Source::Media.index()),
     ("inbox.recent", Source::Inbox.index()),
+    ("inbox.accounts", Source::Inbox.index()),
+    ("inbox.overview", Source::Inbox.index()),
     ("welcome", Source::Welcome.index()),
 ];
 
@@ -72,6 +76,42 @@ fn text_of(value: &Value, key: &str) -> String {
         .and_then(Value::as_str)
         .unwrap_or("")
         .to_string()
+}
+
+fn rows_in<'state>(state: Option<&'state Value>, key: &str) -> &'state [Value] {
+    state
+        .and_then(|state| state.get(key))
+        .and_then(Value::as_array)
+        .map_or(&[], Vec::as_slice)
+}
+
+fn account(row: &Value, connected: &[Value]) -> Account {
+    let service = text_of(row, "name");
+    let line = connected
+        .iter()
+        .find(|line| line.get("view").and_then(Value::as_str) == Some(service.as_str()));
+    let (name, link) = if let Some(line) = line {
+        let unread = text_of(line, "unread").parse().unwrap_or(0);
+        (text_of(line, "name"), Link::Connected { unread })
+    } else {
+        let status = text_of(row, "word");
+        (text_of(row, "title"), Link::Waiting { status })
+    };
+    Account {
+        service,
+        name,
+        glyph: text_of(row, "glyph"),
+        link,
+    }
+}
+
+fn missing_account(row: &Value) -> Account {
+    Account {
+        service: text_of(row, "unit"),
+        name: text_of(row, "name"),
+        glyph: text_of(row, "glyph"),
+        link: Link::Missing,
+    }
 }
 
 fn flag_of(value: &Value, key: &str) -> bool {
@@ -293,6 +333,19 @@ impl Sources for Topics {
             }
         }
         out
+    }
+
+    fn accounts(&self) -> Vec<Account> {
+        let page = self.get("inbox.accounts");
+        let connected = rows_in(self.get("inbox.overview"), "views");
+        let added = rows_in(page, "accounts")
+            .iter()
+            .map(|row| account(row, connected));
+        let missing = rows_in(page, "addable")
+            .iter()
+            .filter(|row| !flag_of(row, "another"))
+            .map(missing_account);
+        added.chain(missing).collect()
     }
 
     fn setup_left(&self) -> Option<usize> {

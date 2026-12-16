@@ -84,6 +84,21 @@ pub(crate) struct Chat {
     pub unread: i64,
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct Account {
+    pub service: String,
+    pub name: String,
+    pub glyph: String,
+    pub link: Link,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum Link {
+    Connected { unread: i64 },
+    Waiting { status: String },
+    Missing,
+}
+
 pub(crate) trait Sources {
     fn wifi(&self) -> Option<Wifi> {
         None
@@ -120,6 +135,9 @@ pub(crate) trait Sources {
         None
     }
     fn chats(&self) -> Vec<(String, Vec<Chat>)> {
+        Vec::new()
+    }
+    fn accounts(&self) -> Vec<Account> {
         Vec::new()
     }
     fn setup_left(&self) -> Option<usize> {

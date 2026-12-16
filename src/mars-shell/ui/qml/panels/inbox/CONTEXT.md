@@ -25,7 +25,7 @@ sign-in asks and the accounts page, `call/` the call card, `status/` stories.
 - `inbox.accounts` (state): the Accounts page, `{installed,
   accounts: [{name, title, glyph, tint, sub, sub_error, dot: "on"|"attention"|"alert"|"" (spinner),
   word, trail: "Remove…"|"Cancel"|"", ask: "scan"|"password"|"sign_in"|"signed_out"|"", qr: [rows],
-  steps: [..], hint, state}], addable: [{unit, name, glyph, tint, sub, caution, error, adding}]}`. `name`
+  steps: [..], hint, state}], addable: [{unit, name, glyph, tint, sub, caution, error, adding, another}]}`. `name`
   is the service (what commands take), `title` what the row says. Every app is always addable:
   one more account of it goes to the next free unit (`whatsapp2`). The add
   timeout, removing (logout, then the unit), failure words and the QR matrix are core's. The
@@ -130,6 +130,9 @@ sign-in asks and the accounts page, `call/` the call card, `status/` stories.
 - The window opens on All, not For you. All's filter (the button
   beside the title) hides accounts from All only: core keeps the set (`inbox.show_in_all`) and
   marks each switcher line `in_all`.
+- `open messages SERVICE` opens on that account's chats and `open messages accounts` on the Accounts
+  page (the launcher's account rows). Service names start with a capital, so no account can be
+  called `accounts`.
 - Ctrl+= / Ctrl+- / Ctrl+0 zoom the window (`TextZoomKeys`, design: 0.8 to 1.6), until it closes; off while the status composer or viewer is open.
   Text, a conversation's bubbles, pictures and faces, and the list's faces grow (chat/CONTEXT.md, "Sizes"); the side's width, heads, buttons and corners don't.
 

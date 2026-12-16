@@ -16,9 +16,11 @@ mod wifi;
 #[cfg(test)]
 pub(super) use bluetooth::bt_kind;
 pub(super) use power::py_title;
+pub(super) use sources::Account;
 pub(super) use sources::Bluetooth;
 pub(super) use sources::Chat;
 pub(super) use sources::Device;
+pub(super) use sources::Link;
 pub(super) use sources::Media;
 pub(super) use sources::Network;
 pub(super) use sources::Power;

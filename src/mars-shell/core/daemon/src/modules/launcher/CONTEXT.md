@@ -63,7 +63,7 @@ Each Thing carries an `Act`: core commands of the module that owns the change. W
 `display.brightness`, night light `display.nightlight {on: not now}`, VPN `vpn.up/down`, power
 profiles `power.mode`, the hotspot `hotspot.power`, Do Not Disturb `notify.dnd`, media control
 `media.control`, the session verbs `session.*`, a panel's show and `open inbox SERVICE CHAT`
-`ui.open`, cancelling a timer `launcher.cancel_timer`. Steps run in order, each only after the
+`ui.open`, an Inbox account `ui.open {panel: messages, args: [SERVICE]}`, cancelling a timer `launcher.cancel_timer`. Steps run in order, each only after the
 one before worked (Bluetooth on, then connect); a failed connect posts "Couldn't connect NAME"
 with the error.
 A verb not known answers `unknown`/`unavailable` and nothing happens (logged).
@@ -292,6 +292,10 @@ Arithmetic is worked out here with CPython's number rules, which the goldens pin
   hotspot belongs to the power source. A source that answers None gives no
   rows. "Finish setting up" (welcome) shows only while `welcome`'s stage is `after` with rows
   left.
+- Inbox accounts: `inbox.overview`'s lines are the connected accounts, under the names and counts the
+  window's switcher shows, and the only views the window can open on. Any other account's row and
+  "Connect Telegram" (an app with no account) open the Accounts page. "Connect" is in the title
+  shown but not in what is matched: typing "connect" is about networks and devices.
 - "Activity" (panels.rs) is not in the goldens' world: its Thing runs `settings.open {page: "activity"}`
   through the act runner, and the goldens' world leaves it out (`settings::things` under test).
   "quit <app>" is not offered: the launcher has no verb on a running app besides focusing it.

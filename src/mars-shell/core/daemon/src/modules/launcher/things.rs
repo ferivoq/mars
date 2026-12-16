@@ -131,6 +131,12 @@ impl Thing {
     }
 
     #[must_use]
+    pub(super) fn shown_as(mut self, title: String) -> Thing {
+        self.title = title;
+        self
+    }
+
+    #[must_use]
     pub(super) fn glyph(mut self, glyph: &str) -> Thing {
         self.glyph = glyph.to_string();
         self

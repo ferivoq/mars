@@ -72,12 +72,25 @@ AppWindow {
         const photo = asked.length >= 2 && third !== "" && third !== "replies"
         if (photo && !(chosen && chosen.service === asked[0] && chosen.chat === asked[1]))
             pane.thread.listHeld = true
+        if (asked.length === 1)
+            goTo(asked[0])
         if (asked.length >= 2)
             pick({ service: asked[0], chat: asked[1] })
         if (third === "replies" && repliesTo !== "")
             pane.thread.openRepliesIn(asked[1], repliesTo)
         else if (third !== "" && third !== "replies")
             pane.thread.view(third)
+    }
+    function goTo(place: string): void {
+        if (place === "accounts") {
+            placed = true
+            showAccounts()
+            return
+        }
+        if (page === "accounts")
+            page = "nothing"
+        side.clearSearch()
+        switchTo(place)
     }
     function opened(): void {
         side.clearSearch()
