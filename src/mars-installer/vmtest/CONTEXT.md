@@ -41,8 +41,10 @@ runs are skipped.
   and `mars-iso/layer/` themselves: the kernel makes no missing folders while it unpacks, so
   without them every file in it is dropped and the guest never starts its services. The cpio also carries the test build of `mars-installd` at
   `usr/lib/mars-installer/`, over the ISO's own, so the cut cases can pause while a release ISO
-  never has the hooks; its file times are fixed, so the live cache's key (the ISO and the cpio's
-  bytes) changes only when the guest files or the engine do. Only the newest live cache is kept.
+  never has the hooks. Every file in the cpio is dated 1970: a `/usr` newer than the image's
+  stamps would make each live start rebuild the linker cache, which no real start does, and the
+  live cache's key (the ISO and the cpio's bytes) changes only when the guest files or the
+  engine do. Only the newest live cache is kept.
   `guest/` adds two services on virtio-serial ports: `agent` (runs shell scripts as root: JSON
   lines, bytes in hex) and `bridge` (the engine socket, `/run/mars-install/engine.sock`, on port
   `org.mars.install.test`). A port reads as end-of-file while the host side isn't connected, so
@@ -93,6 +95,8 @@ runs are skipped.
   nothing is written to the disk under test. They print `mars-vmtest: passphrase prompt` from
   the initramfs, then `mars-vmtest fact KEY=VALUE` lines and `mars-vmtest: checks done` on
   ttyS0. The passphrase is typed through QMP `send-key` in the answered keyboard layout.
+  Every installed boot must be closed to the network: ufw on, denying what comes in and enabled at
+  boot, the kernel's IPv4 and IPv6 input policy DROP, the SSH server off and nothing on port 22.
 - **Fixtures** (`fixtures/fixtures.toml`) are built once in a live boot by `lib.sh` plus their
   script, with the disks as `DISK_<NAME>` and stand-in loaders at `STANDIN_<NAME>`, and cached by
   the hash of their spec, `lib.sh`, the script and the snapshot tool. Each run gets qcow2 overlays

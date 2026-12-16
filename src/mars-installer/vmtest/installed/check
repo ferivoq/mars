@@ -5,8 +5,11 @@ say() {
     (printf '%s\n' "$1" > /dev/ttyS0)
 }
 
+# Said together at the end: the getty clears the port while it starts, in the middle of a line if one is
+# being written then.
+facts=()
 fact() {
-    say "mars-vmtest fact $1=$2"
+    facts+=("$1=$2")
 }
 
 state=$(timeout 600 systemctl is-system-running --wait 2>/dev/null)
@@ -46,6 +49,22 @@ case "$secure_boot" in
     0) fact secure_boot off ;;
     *) fact secure_boot unknown ;;
 esac
+# The firewall: ufw's own word, whether it comes back at every boot, and what the kernel does
+# with a packet no rule names.
+ufw_status=$(LC_ALL=C ufw status verbose 2>/dev/null)
+fact firewall "$(sed -n 's/^Status: //p' <<<"$ufw_status")"
+fact firewall_incoming "$(sed -nE 's/^Default: ([a-z]+) \(incoming\).*/\1/p' <<<"$ufw_status")"
+fact firewall_at_boot "$(systemctl is-enabled ufw.service 2>/dev/null)"
+fact firewall_kernel "$(iptables -S INPUT 2>/dev/null | sed -n 's/^-P INPUT //p') $(ip6tables -S INPUT 2>/dev/null | sed -n 's/^-P INPUT //p')"
+fact firewall_rules "$(sed -E '1,/^--/d; /^$/d; s/ +/ /g' <<<"$ufw_status" | paste -sd';' -)"
+# The firewall lets SSH in for whoever turns its server on, so the server itself must be off.
+fact ssh_server "$(systemctl is-enabled sshd.service 2>/dev/null) $(systemctl is-active sshd.service 2>/dev/null)"
+if listening=$(ss -Hltn 2>/dev/null); then
+    fact ssh_port "$(awk '$4 ~ /:22$/ {open = 1} END {print open ? "open" : "closed"}' <<<"$listening")"
+    fact listening_tcp "$(awk '{print $4}' <<<"$listening" | sort -u | paste -sd, -)"
+else
+    fact ssh_port unknown
+fi
 fact swaps "$(tail -n +2 /proc/swaps | awk '{print $1}' | paste -sd, -)"
 # The state seed: the account's depth model is its own, in folders that are its own, where
 # the depth module keeps it. The run compares its name, size and sha256 with the model's pin.
@@ -60,4 +79,7 @@ if (( ${#models[@]} == 1 )); then
 else
     fact seeded_model missing
 fi
+for known in "${facts[@]}"; do
+    say "mars-vmtest fact $known"
+done
 say "mars-vmtest: checks done"

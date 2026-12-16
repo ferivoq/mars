@@ -4,6 +4,7 @@ use std::time::Duration;
 use super::case_run::CaseRun;
 use super::installed_boot::CHECKS_DONE_MARK;
 use super::installed_boot::PROMPT_MARK;
+use super::installed_boot::check_closed_to_the_network;
 use super::installed_boot::type_line;
 use mars_install_proto::Step;
 
@@ -300,6 +301,7 @@ fn boot_installed(
             fact("secure_boot")
         ));
     }
+    check_closed_to_the_network(&facts, findings);
     machine.power_down(POWER_DOWN_WAIT)?;
     Ok(())
 }

@@ -27,6 +27,22 @@ const RUNNING: &str = "running";
 const OUR_KEY_SLOTS: &str = "0,1";
 const MAPPED_ROOT: &str = "/dev/mapper/root";
 const CLEAN_EXIT: &str = "0";
+const CLOSED_TO_THE_NETWORK: [(&str, &str, &str); 6] = [
+    ("the firewall", "firewall", "active"),
+    (
+        "the firewall's answer to incoming connections",
+        "firewall_incoming",
+        "deny",
+    ),
+    ("the firewall at boot", "firewall_at_boot", "enabled"),
+    (
+        "the kernel's IPv4 and IPv6 input policy",
+        "firewall_kernel",
+        "DROP DROP",
+    ),
+    ("the SSH server", "ssh_server", "disabled inactive"),
+    ("the SSH port", "ssh_port", "closed"),
+];
 const DEPTH_MODEL_PIN: &str =
     include_str!("../../../../mars-shell/core/daemon/src/modules/depth/model-pin");
 
@@ -193,6 +209,7 @@ fn check_facts(
     }
     findings.expect_equal("bootctl status", &Some(CLEAN_EXIT), &fact("bootctl_status"));
     findings.expect_equal("sbctl verify", &Some(CLEAN_EXIT), &fact("sbctl_verify"));
+    check_closed_to_the_network(facts, findings);
     findings.expect_equal(
         "the account's seeded depth model",
         &Some(pinned_model()),
@@ -204,6 +221,15 @@ fn check_facts(
             &Some(secure_boot.as_str()),
             &fact("secure_boot"),
         );
+    }
+}
+
+pub(crate) fn check_closed_to_the_network(
+    facts: &BTreeMap<String, String>,
+    findings: &mut Findings,
+) {
+    for (what, key, wanted) in CLOSED_TO_THE_NETWORK {
+        findings.expect_equal(what, &Some(wanted), &facts.get(key).map(String::as_str));
     }
 }
 
