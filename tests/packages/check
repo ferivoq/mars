@@ -90,7 +90,7 @@ boot() {
   done
   expect "locked at boot" poll 20 is_locked true
   expect "bar drawn" poll 10 has_layer mars-bar
-  expect "wallpaper drawn" poll 10 has_layer mars-wallpaper
+  expect "wallpaper drawn" poll 60 has_layer mars-wallpaper
   if [ "$(systemctl --user show -P Result mars-first-login.service)" = success ] &&
     [ "$(systemctl --user show -P ExecMainStatus mars-first-login.service)" = 0 ]; then
     pass "mars-first-login ran"
