@@ -46,6 +46,18 @@ Something core watches on an extension's behalf (for now, a path changing) that 
 extension when it happens. An extension either wakes on triggers or runs while it is on.
 _Avoid_: activation event, hook
 
+**Hook**:
+A core event sent to a running extension before it happens, which the extension may let pass,
+cancel, or ask to wait (for example a notification arriving). Listed in its manifest; no answer
+in time lets it pass.
+_Avoid_: callback, filter, quieter (for the general idea)
+
+**Inhibitor**:
+A hold someone has on sleep (`power.inhibit`), with who holds it and why ("2 sessions at
+work"). Core honours it within its limits (battery, hours held, heat) and the lock screen shows
+it.
+_Avoid_: awake lock, keep-awake, busy file
+
 **Kit**:
 The public, versioned part of the design system that an extension's UI may use (`Mars.Kit`);
 the rest of the shell's QML is out of its reach.
