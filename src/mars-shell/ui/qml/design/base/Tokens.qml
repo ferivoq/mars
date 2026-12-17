@@ -1180,6 +1180,7 @@ QtObject {
     readonly property string glyphTrackPrevious: "\u{F045F}"
     readonly property string glyphTrackNext: "\u{F0211}"
     readonly property string glyphLyrics: "\u{F1022}"
+    readonly property string glyphMusicWallpaper: "\u{F0E09}"
     readonly property string glyphHotspot: "\u{F0003}"
     readonly property string glyphVpnOff: "\u{F0499}"
     readonly property string glyphFirewall: "\u{F1A11}"

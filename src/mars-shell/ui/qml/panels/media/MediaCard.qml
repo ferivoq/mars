@@ -16,6 +16,9 @@ Glass {
     readonly property bool hasLyrics: ["plain", "synced", "words"].includes(lyrics.state)
     readonly property bool lyricsShown: hasLyrics && !hidden && lyricsWanted
     property bool lyricsWanted: prefs.data["media.lyrics_open"] === true
+    readonly property bool wallpaperMoves: now.music_wallpaper === true
+    readonly property bool wallpaperHasDepth: !Tokens.reducedMotion && Tokens.depthMapUrl(wallpaperTopic.data).toString() !== ""
+    readonly property bool canMoveWallpaper: wallpaperMoves || (wallpaperHasDepth && hasTrack && !hidden && now.status !== "Stopped")
     readonly property color accent: {
         const accents = now.accent ?? {}
         const picked = Theme.dark ? accents.dark : accents.light
@@ -32,6 +35,18 @@ Glass {
         lyricsWanted = !lyricsShown
         Core.call("ui.pref.set", { key: "media.lyrics_open", value: lyricsWanted }, Core.logged("media: lyrics open"))
     }
+    function toggleWallpaper(): void {
+        const on = !wallpaperMoves
+        const report = Core.logged("media: music wallpaper")
+        Core.call("media.music_wallpaper", { on: on }, (ok, reply) => {
+            report(ok, reply)
+            if (ok && on && prefs.data["media.music_wallpaper_note_hidden"] !== true)
+                batteryNote.ask("Just for fun: it keeps the screen busy, so your battery drains faster.", "Don't show again", card.hideBatteryNote, () => card.forceActiveFocus())
+        })
+    }
+    function hideBatteryNote(): void {
+        Core.call("ui.pref.set", { key: "media.music_wallpaper_note_hidden", value: true }, Core.logged("media: battery note"))
+    }
     function shiftLyrics(direction: int): void {
         if (hasLyrics)
             Core.call("media.shift", { by: direction }, Core.logged("media: shift"))
@@ -46,15 +61,20 @@ Glass {
         wash.show(cover, false)
         wash.settle()
     }
-    function release(): void { wash.release() }
+    function release(): void {
+        wash.release()
+        batteryNote.forget()
+    }
 
     onCoverChanged: wash.show(cover, open)
+    onWallpaperMovesChanged: if (!wallpaperMoves) batteryNote.withdraw()
 
     Topic { id: nowTopic; name: "media.now" }
     Topic { id: playersTopic; name: card.following ? "media.players" : "" }
     Topic { id: lyricsTopic; name: card.following ? "media.lyrics" : "" }
     Topic { id: wave; name: card.following && card.playing && !card.hidden ? "media.wave" : "" }
     Topic { id: prefs; name: "ui.prefs" }
+    Topic { id: wallpaperTopic; name: card.following ? "wallpaper" : "" }
 
     property PlayClock clock: PlayClock { source: nowTopic; following: card.following }
 
@@ -131,7 +151,18 @@ Glass {
                 lyricsShown: card.lyricsShown
                 lyricsTip: card.lyrics.tooltip ?? ""
                 onActed: cmd => card.act(cmd)
+                canMoveWallpaper: card.canMoveWallpaper
+                wallpaperMoves: card.wallpaperMoves
+                wallpaperTip: card.wallpaperHasDepth || card.wallpaperMoves ? "Move the wallpaper to the music" : "This wallpaper has no depth to move"
                 onLyricsToggled: card.toggleLyrics()
+                onWallpaperToggled: card.toggleWallpaper()
+            }
+            InlineConfirm {
+                id: batteryNote
+                x: Tokens.mediaLowerInset
+                width: parent.width - 2 * Tokens.mediaLowerInset
+                keepText: "Got it"
+                actionTone: ""
             }
             PlayerTabs {
                 width: parent.width

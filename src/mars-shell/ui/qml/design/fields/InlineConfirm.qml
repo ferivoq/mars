@@ -7,6 +7,7 @@ FocusScope {
     property string question: ""
     property string keepText: "Cancel"
     property string actionText
+    property string actionTone: "danger"
     property var whenConfirmed: null
     property var focusBack: null
     property var focusHome: null
@@ -69,7 +70,7 @@ FocusScope {
         }
         Button {
             filled: true
-            tone: "danger"
+            tone: confirm.actionTone
             text: confirm.actionText
             onClicked: confirm.answer(true)
         }

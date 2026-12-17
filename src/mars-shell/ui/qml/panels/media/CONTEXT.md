@@ -41,6 +41,11 @@ the Settings preview shows the same card. `following` gates the topics only an o
   times and a `caption` / `caption_seq`; a new `caption_seq` shows the caption in the corner for
   `lyricsNoteMs`.
 - Whether the lyrics are open is the pref `media.lyrics_open` (`ui.pref.set`). They show only while the song has lyrics.
+- The button at the transport's left turns the music wallpaper on and off
+  (`media.music_wallpaper`, core's media CONTEXT.md). It works only when the wallpaper has a depth
+  map and motion isn't reduced, as the wallpaper moves only then. Turning it on shows the battery
+  note under the transport (`InlineConfirm`) until "Don't show again" sets the pref
+  `media.music_wallpaper_note_hidden`.
 - `media.now.hidden` is a source a browser plays beyond what its player describes:
   shown with the transport greyed, no seek line and no lyrics, the backdrop still flowing.
 

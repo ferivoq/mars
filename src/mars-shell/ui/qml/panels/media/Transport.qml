@@ -10,19 +10,23 @@ Item {
     required property bool hasLyrics
     required property bool lyricsShown
     required property string lyricsTip
+    required property bool canMoveWallpaper
+    required property bool wallpaperMoves
+    required property string wallpaperTip
     signal acted(string cmd)
     signal lyricsToggled()
+    signal wallpaperToggled()
 
     readonly property string playGlyph: playing ? Tokens.glyphPause : Tokens.glyphPlay
 
-    implicitHeight: Math.max(buttons.implicitHeight, toggle.implicitHeight)
+    implicitHeight: Math.max(buttons.implicitHeight, toggle.implicitHeight, wallpaperToggle.implicitHeight)
 
     function skip(direction: int): void {
         (direction < 0 ? previous : next).dart(direction)
         acted(direction < 0 ? "previous" : "next")
     }
     function settle(): void {
-        for (const b of [previous, play, next, toggle])
+        for (const b of [previous, play, next, toggle, wallpaperToggle])
             b.settleGlyph()
     }
 
@@ -72,6 +76,24 @@ Item {
     }
 
     GlyphButton {
+        id: wallpaperToggle
+        objectName: "media.wallpaper"
+        activeFocusOnTab: false
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+        width: Tokens.mediaToggleWidth
+        height: Tokens.mediaToggleHeight
+        corner: Tokens.controlCorner(height)
+        glyph: Tokens.glyphMusicWallpaper
+        glyphSize: Tokens.mediaToggleGlyph
+        glyphAlpha: Tokens.mediaToggleGlyphAlpha
+        enabled: transport.canMoveWallpaper
+        on: transport.wallpaperMoves
+        tip: transport.wallpaperTip
+        onClicked: transport.wallpaperToggled()
+    }
+
+    GlyphButton {
         id: toggle
         objectName: "media.lyrics"
         activeFocusOnTab: false
@@ -79,6 +101,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: Tokens.mediaToggleWidth
         height: Tokens.mediaToggleHeight
+        corner: Tokens.controlCorner(height)
         glyph: Tokens.glyphLyrics
         glyphSize: Tokens.mediaToggleGlyph
         glyphAlpha: Tokens.mediaToggleGlyphAlpha
