@@ -110,7 +110,9 @@ swiped cards may leave the content box). `fitFeel` (default `FIT`) is the spring
 going back to a smaller size it had (the picker's save box) takes `LEAVE`. `settled` fires when the
 springs come to rest: a card that should spring only for one change (the picker's grow and
 collapse) turns `fitsContent` on for it and off on `settled`, and otherwise follows its size
-directly. `PanelSlot.released` fires after the slot let go of its object (Main opens the next
+directly. A slot with a `source` (an extension's panel, DesktopParts makes one per `ext` panel)
+makes its component from that file instead of `component`, and gives the panel the slot's
+`name`. `PanelSlot.released` fires after the slot let go of its object (Main opens the next
 queued pick from it: a fresh window, no remembered size). The layer surfaces don't change. A
 floating Detach card's input region is its laid-out box, so for the ~0.3 s of a resize it
 differs from the drawn card.

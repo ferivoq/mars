@@ -216,4 +216,12 @@ DelegateChooser {
             Component.onCompleted: barItems.anchorPlaced("power", batteryItem.module)
         }
     }
+
+    DelegateChoice {
+        id: extensionChoice
+        ExtensionBarItem {
+            id: extensionItem
+            Component.onCompleted: barItems.anchorPlaced(key, extensionItem)
+        }
+    }
 }

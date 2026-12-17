@@ -10,7 +10,10 @@ registering panel anchors.
   (the logo), claude, calendar, media, workspaces, privacy, recording, inbox, fileops, devices, vpn, wifi,
   sound, bluetooth, cpu, power. An item owns its topics, so an id left out of the layout costs
   nothing: no object, no subscription. `of(id)` hands out one item's component, for a place that
-  is not a view (Settings > Bar's pieces).
+  is not a view (Settings > Bar's pieces), and nothing for an extension's id (Settings draws its
+  stand-in). Any other id is an extension's (`ext.ID`): the last choice, `ExtensionBarItem`,
+  loads the QML file the `ext` topic names for that `surface` (its `bar.file`), and draws nothing
+  for an id it doesn't know.
 - The layout is core's: the `bar` topic's `places` (`left`, `middle`, `right`, each a list of
   groups, each group a list of ids), made from its `workspaces` and `logo` picks and its `items`
   (the start and end item runs). The UI keeps none of its own, so until the topic arrives the bar
@@ -62,8 +65,8 @@ registering panel anchors.
   goes). `strip` and the preview's `centreOf` use it.
 - `BarStandIns` names every id for people and gives the ones the bar shows only sometimes a dim
   stand-in (`BarStandIn`: a glyph, words, or the name). Settings > Bar draws it in the room of an
-  item that is not showing, so that item can still be moved. An id missing from it is named by its
-  id.
+  item that is not showing, so that item can still be moved. An extension's id is named by its
+  manifest's name (the `ext` topic); any other id missing from it is named by its id.
 
 ## Look and behaviour
 

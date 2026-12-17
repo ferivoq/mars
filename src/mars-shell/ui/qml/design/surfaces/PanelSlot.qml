@@ -6,6 +6,7 @@ QtObject {
 
     required property string name
     default property Component panel
+    property url source
     property bool warm: false
     property bool keepsWindow: false
     readonly property bool keptWarm: warm && Shell.envInt("MARS_UI_ALL_COLD", 0) !== 1
@@ -23,9 +24,11 @@ QtObject {
         if (object)
             return object
         const t0 = Shell.timing ? Shell.now() : 0
-        const o = panel.createObject(slot)
+        if (!panel)
+            panel = Qt.createComponent(source)
+        const o = panel.createObject(slot, source.toString() ? { name } : {})
         if (!o) {
-            Shell.log(`${name}: its panel couldn't be made`)
+            Shell.log(`${name}: its panel couldn't be made ${panel.errorString()}`)
             return null
         }
         object = o

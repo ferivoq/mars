@@ -21,7 +21,10 @@ QtObject {
         power: { name: "Battery", glyph: Tokens.glyphBattery }
     })
 
+    property Topic installed: Topic { name: "ext" }
+
     function of(id: string): var {
-        return byId[id] ?? { name: id }
+        const extension = (installed.data.installed ?? []).find(each => each.surface === id)
+        return byId[id] ?? { name: extension ? extension.name : id }
     }
 }

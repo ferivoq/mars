@@ -37,6 +37,17 @@ QtObject {
         PanelSlot { id: polkitSlot; name: "polkit"; Polkit {} },
         PanelSlot { id: tripwireSlot; name: "tripwire"; Tripwire {} },
         PanelSlot { id: openWithSlot; name: "openwith"; OpenWith {} },
+        Topic { id: extensions; name: "ext" },
+        Instantiator {
+            model: (extensions.data.installed ?? []).filter(extension => extension.panel)
+            delegate: PanelSlot {
+                required property var modelData
+                name: modelData.surface
+                source: Shell.fileUrl(modelData.panel)
+            }
+            onObjectAdded: (index, object) => desktop.main.register(object.name, object)
+            onObjectRemoved: (index, object) => desktop.main.unregister(object.name, object)
+        },
         PanelSlot { id: pickerSlot; name: "picker"; releaseMs: 0; onReleased: prompts.pickNext(); Picker {} },
         Topic {
             name: "setup"

@@ -12,6 +12,14 @@ QtObject {
         panels = p
     }
 
+    function unregister(name: string, panel: var): void {
+        if (panels[name] !== panel)
+            return
+        const p = panels
+        delete p[name]
+        panels = p
+    }
+
     function dispatch(verb: string, name: string, args: var): void {
         const panel = panels[name]
         if (!panel) {
