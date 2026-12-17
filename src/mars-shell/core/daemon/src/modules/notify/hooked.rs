@@ -49,7 +49,7 @@ async fn first_answered(asking: &mut VecDeque<JoinHandle<Hooked>>) -> Result<Hoo
 
 async fn ask(hooks: Hooks, mut hooked: Hooked) -> Hooked {
     let answer = hooks.ask(&NOTIFY_INCOMING, &hooked.event).await;
-    hooked.verdict = hooked.verdict.with_hook(answer);
+    hooked.verdict = Verdict::of_hook(answer);
     hooked
 }
 

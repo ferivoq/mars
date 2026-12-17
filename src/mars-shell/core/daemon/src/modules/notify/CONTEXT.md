@@ -108,32 +108,24 @@ is what lets `tests.rs` drive the timing with made-up instants.
 
 A note sounds (`sounds.play`) when it is newly shown as a toast: not when it replaces a note
 still shown by id or sync key (a progress note updating itself), not under DND unless critical,
-not while the center is open, not when a quieter took it. The hint `suppress-sound` silences
+not while the center is open, not when a hook took it. The hint `suppress-sound` silences
 it; `sound-file` (an absolute path) plays that file; `sound-name` plays that event when it is
 one of sounds' events; else critical plays `dialog-warning`, category `im.received` or `im`
 `message-new-instant`, anything else `message`. `notify.post {suppress_sound: true}` is the
 hint for core's own notes: a module that plays a dedicated sound (setup's `complete`, power's
 `battery-low`) posts its note with it.
 
-## Quieters
+## Hooked notes
 
-A module that shows some notifications' news itself (the Claude pop-up, for Claude Code's
-"Claude needs your permission") registers a quieter that answers per notification: shown
-already (it is closed at once with reason 1, neither toasted nor kept), not shown, or maybe
-(asked again 300 ms later, when a maybe counts as no). A registry, not a command: the verdict
-is needed synchronously as the notification arrives, and a quieter only reads its own module's
-state. The registry is made once with the module list (`modules/mod.rs`) and handed to the modules
-that use it (notify, claude, the test module) when they are constructed, so it outlives
-module restarts; a restarted module registers again under its id, replacing its old quieter. A quieter that panics takes the notify module down with it (the supervisor restarts it);
-the list is never locked while a quieter runs, so a panic can't poison it.
-
-An extension does the same through the `notify.incoming` hook (`hooks.rs`, ext/CONTEXT.md): the
+An extension that shows some notifications' news itself (claude's card, for Claude Code's
+"Claude needs your permission") answers them through the `notify.incoming` hook (`hooks.rs`, ext/CONTEXT.md): the
 note's `id`, `again` (asked a second time after a `wait`), `app`, `app_id`, `summary` and `body`
 go to each running extension that named its app or app id (any case), and `cancel` is shown
-already, `wait` a maybe, `pass` or silence within 200 ms not shown. Quieters are asked first, and
-the hook only when they haven't settled it as shown. Hooked notes are asked side by side and
+already (closed at once with reason 1, neither toasted nor kept), `wait` a maybe (asked again
+300 ms later, when a maybe counts as no), `pass` or silence within 200 ms not shown. Hooked notes are asked side by side and
 handed back in the order they came (`hooked.rs`), so the runner goes on with everything else
-meanwhile; one closed while it waited is dropped.
+meanwhile; one closed while it waited is dropped. Its picture file counts as used while it is
+out at the hooks (`pictures_at_hooks`), so the sweep after each turn keeps it.
 
 ## The body
 

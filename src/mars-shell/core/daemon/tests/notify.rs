@@ -475,7 +475,7 @@ fn do_not_disturb_for_a_while_ends_by_itself_and_its_end_is_kept() {
 }
 
 #[test]
-fn quieters_take_or_hold_back_a_notification() {
+fn a_hook_takes_or_holds_back_a_notification() {
     let bus = Bus::start(BusKind::Session);
     let core = bus.core(&[]);
     let mut app = App::connect(&bus);

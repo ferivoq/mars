@@ -1,16 +1,17 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::thread;
 use std::time::Duration;
 
 use mars_core_proto::{Kind, Role};
+use mars_ext::Answer;
 use serde_json::{Value, json};
+use tokio::sync::mpsc;
 
-use crate::hooks::{Hooks, NOTIFY_INCOMING};
+use crate::hooks::{Asked, Hooks, NOTIFY_INCOMING, Narrowing};
 use crate::mailbox::{Cmd, CmdError, Reply};
 use crate::module::{BoxFuture, Ctx, DEFAULT_COMMAND_TIMEOUT, Module};
-use crate::modules::notify::Quieters;
-use crate::modules::notify::note::Note;
 
+const QUIETED_APP: &str = "Test App";
 const HANG_TIMEOUT: Duration = Duration::from_millis(300);
 const DEFAULT_WAIT: Duration = Duration::from_millis(100);
 const DEFAULT_FLOOD_COUNT: u64 = 10;
@@ -24,18 +25,13 @@ enum PromptReply {
 
 pub struct Test {
     id: &'static str,
-    quieters: Quieters,
     hooks: Hooks,
 }
 
 impl Test {
     #[must_use]
-    pub fn new(id: &'static str, quieters: Quieters, hooks: Hooks) -> Test {
-        Test {
-            id,
-            quieters,
-            hooks,
-        }
+    pub fn new(id: &'static str, hooks: Hooks) -> Test {
+        Test { id, hooks }
     }
 }
 
@@ -74,21 +70,9 @@ impl Module for Test {
     }
 
     fn run(&self, ctx: Ctx) -> BoxFuture {
-        let quieters = self.quieters.clone();
         let hooks = self.hooks.clone();
         Box::pin(async move {
-            quieters.register(
-                ctx.id,
-                Box::new(|note: &Note| {
-                    if note.summary.contains("[quiet]") {
-                        Some(true)
-                    } else if note.summary.contains("[maybe]") {
-                        None
-                    } else {
-                        Some(false)
-                    }
-                }),
-            );
+            quiet_its_notes(&hooks, ctx.id);
             let mut me = State {
                 hooks,
                 ..State::default()
@@ -99,6 +83,32 @@ impl Module for Test {
             }
         })
     }
+}
+
+fn quiet_its_notes(hooks: &Hooks, owner: &str) {
+    let (asks, mut asked) = mpsc::unbounded_channel::<Asked>();
+    let apps = Narrowing::from([(
+        NOTIFY_INCOMING.narrowed_by[0].to_string(),
+        vec![QUIETED_APP.to_string()],
+    )]);
+    hooks.hook(
+        owner,
+        &BTreeMap::from([(NOTIFY_INCOMING.name.to_string(), apps)]),
+        &asks,
+    );
+    tokio::spawn(async move {
+        while let Some(ask) = asked.recv().await {
+            let summary = ask.event["summary"].as_str().unwrap_or_default();
+            let answer = if summary.contains("[quiet]") {
+                Answer::Cancel
+            } else if summary.contains("[maybe]") {
+                Answer::Wait
+            } else {
+                Answer::Pass
+            };
+            ask.answer.send(answer).ok();
+        }
+    });
 }
 
 #[derive(Default)]

@@ -15,7 +15,7 @@ use super::dnd_file;
 use super::hooked::{Hooked, ask_hooks};
 use super::note::{self, Call, Note, NoteError, Parsed, Picture, Sound};
 use super::picture;
-use super::quiet::{self, Quieters, Verdict};
+use super::quiet::{self, Verdict};
 use super::row::row;
 use crate::hooks::{Hooks, NOTIFY_INCOMING};
 use crate::module::Ctx;
@@ -51,7 +51,6 @@ impl ServerState {
 
 pub(super) struct Runner {
     pub(super) ctx: Ctx,
-    quieters: Quieters,
     hooks: Hooks,
     hook_asks: mpsc::UnboundedSender<Hooked>,
     hook_answers: mpsc::UnboundedReceiver<Hooked>,
@@ -60,6 +59,7 @@ pub(super) struct Runner {
     pub(super) center: Center,
     pictures_dir: PathBuf,
     pictures_written: HashSet<PathBuf>,
+    pictures_at_hooks: HashSet<PathBuf>,
     pictures_serial: u64,
     center_shown: bool,
     pub(super) dnd_from: String,
@@ -67,11 +67,7 @@ pub(super) struct Runner {
 }
 
 impl Runner {
-    pub(super) async fn start(
-        ctx: Ctx,
-        quieters: Quieters,
-        hooks: Hooks,
-    ) -> anyhow::Result<Runner> {
+    pub(super) async fn start(ctx: Ctx, hooks: Hooks) -> anyhow::Result<Runner> {
         let (dnd, dnd_until) = dnd_file::load(util::now_whole_s());
         ctx.state(
             "notify",
@@ -85,7 +81,6 @@ impl Runner {
         let (answered, hook_answers) = mpsc::unbounded_channel();
         tokio::spawn(ask_hooks(hooks.clone(), asked, answered));
         Ok(Runner {
-            quieters,
             hooks,
             hook_asks,
             hook_answers,
@@ -98,6 +93,7 @@ impl Runner {
             bus,
             pictures_dir,
             pictures_written: HashSet::new(),
+            pictures_at_hooks: HashSet::new(),
             pictures_serial: 0,
             center_shown: false,
             dnd_from: DND_AS_SAVED.into(),
@@ -201,23 +197,28 @@ impl Runner {
     }
 
     pub(super) async fn notify(&mut self, note: Note, asking: Asking, now: Instant) {
-        let verdict = self.quieters.verdict(&note);
         let event = quiet::hook_event(&note, asking == Asking::Again);
-        if verdict != Verdict::ShownElsewhere && self.hooks.wanted(&NOTIFY_INCOMING, &event) {
+        if self.hooks.wanted(&NOTIFY_INCOMING, &event) {
             let hooked = Hooked {
                 note,
                 asking,
-                verdict,
+                verdict: Verdict::NotShown,
                 event,
             };
+            if let Some(picture) = &hooked.note.picture_file {
+                self.pictures_at_hooks.insert(PathBuf::from(picture));
+            }
             self.hook_asks.send(hooked).ok();
             return;
         }
-        let out = self.center.notify(note, asking, verdict, now);
+        let out = self.center.notify(note, asking, Verdict::NotShown, now);
         self.apply(out).await;
     }
 
     async fn hook_answered(&mut self, hooked: Hooked) {
+        if let Some(picture) = &hooked.note.picture_file {
+            self.pictures_at_hooks.remove(&PathBuf::from(picture));
+        }
         if !self.center.ids.is_live(hooked.note.id) {
             return;
         }
@@ -290,6 +291,7 @@ impl Runner {
             .center
             .notes()
             .filter_map(|note| note.picture_file.as_ref().map(PathBuf::from))
+            .chain(self.pictures_at_hooks.iter().cloned())
             .collect();
         let unused: HashSet<PathBuf>;
         (self.pictures_written, unused) = mem::take(&mut self.pictures_written)
