@@ -26,6 +26,18 @@ pub struct Caller {
     pub role: Option<Role>,
 }
 
+impl Caller {
+    pub const CORE: Caller = Caller {
+        client: 0,
+        role: None,
+    };
+
+    #[must_use]
+    pub const fn is_core(self) -> bool {
+        self.role.is_none()
+    }
+}
+
 pub struct Cmd {
     pub verb: String,
     pub args: Value,

@@ -63,10 +63,7 @@ pub(super) fn open_note(name: &str, args: &[String]) -> Cmd {
     Cmd {
         verb: "topic.open".into(),
         args: json!({"topic": name, "args": args}),
-        from: Caller {
-            client: 0,
-            role: None,
-        },
+        from: Caller::CORE,
         reply: Reply::none(),
     }
 }
@@ -85,10 +82,7 @@ pub(super) fn close_unfollowed(hub: &mut Inner, names: &[String]) {
             mailbox.push_internal(Cmd {
                 verb: "topic.close".into(),
                 args: json!({"topic": name}),
-                from: Caller {
-                    client: 0,
-                    role: None,
-                },
+                from: Caller::CORE,
                 reply: Reply::none(),
             });
         }

@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 use std::collections::BTreeSet;
+use std::future::Future;
 use std::sync::Arc;
 
 use mars_core_proto::{FromCore, PROTO, Role};
@@ -159,6 +160,19 @@ impl Hub {
             }
         }
         (add_follower(&mut hub.followers, watched), unwatched)
+    }
+
+    pub fn client_gone(&self, client: ClientId) -> impl Future<Output = ()> + Send + use<> {
+        let out = self
+            .lock()
+            .clients
+            .get(&client)
+            .map(|connection| Arc::clone(&connection.out));
+        async move {
+            if let Some(out) = out {
+                out.closed().await;
+            }
+        }
     }
 
     pub fn subscribed(&self, topic: &str) -> Option<watch::Receiver<bool>> {
@@ -340,6 +354,18 @@ mod tests {
         hub.drop_client(client);
         gone.await;
         reply.caller_gone().await;
+    }
+
+    #[tokio::test]
+    async fn a_client_is_gone_once_dropped_or_if_unknown() {
+        let hub = hub();
+        let (client, _) = hub.add_client(Role::Ctl);
+        let gone = hub.client_gone(client);
+        let early = tokio::time::timeout(Duration::from_millis(20), hub.client_gone(client)).await;
+        assert!(early.is_err());
+        hub.drop_client(client);
+        gone.await;
+        hub.client_gone(client).await;
     }
 
     #[test]

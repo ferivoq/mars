@@ -43,10 +43,7 @@ impl Hub {
         let cmd = Cmd {
             verb: verb.to_string(),
             args,
-            from: Caller {
-                client: 0,
-                role: None,
-            },
+            from: Caller::CORE,
             reply: Reply::none(),
         };
         self.deliver(module, cmd, Delivery::InOrder);
@@ -59,14 +56,7 @@ impl Hub {
         verb: &str,
         args: Value,
     ) -> tokio::sync::oneshot::Receiver<Result<Value, CmdError>> {
-        self.ask_as(
-            Caller {
-                client: 0,
-                role: None,
-            },
-            verb,
-            args,
-        )
+        self.ask_as(Caller::CORE, verb, args)
     }
 
     #[must_use]
@@ -76,7 +66,11 @@ impl Hub {
         verb: &str,
         args: Value,
     ) -> tokio::sync::oneshot::Receiver<Result<Value, CmdError>> {
-        let role = self.lock().clients.get(&client).map(|connection| connection.role);
+        let role = self
+            .lock()
+            .clients
+            .get(&client)
+            .map(|connection| connection.role);
         let Some(role) = role else {
             let (reply, rx) = Reply::local();
             reply.err(CmdError::unavailable(format!("client {client} is gone")));
