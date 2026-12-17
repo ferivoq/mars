@@ -9,6 +9,7 @@ Item {
     required property var words
     required property bool current
     required property bool past
+    required property bool canJump
     property real now: 0
     signal clicked()
     signal marked()
@@ -91,9 +92,10 @@ Item {
         }
     }
 
-    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+    HoverHandler { id: hover; enabled: line.canJump; cursorShape: Qt.PointingHandCursor }
     TapHandler {
         id: press
+        enabled: line.canJump
         gesturePolicy: TapHandler.ReleaseWithinBounds
         onTapped: line.clicked()
     }

@@ -106,6 +106,7 @@ Glass {
                 lyrics: card.lyrics
                 position: card.clock.position
                 shown: card.lyricsShown
+                canJump: card.clock.canSeek
                 onJumped: seconds => card.clock.seekTo(seconds, false)
                 onMarked: index => Core.call("media.mark_line", { index: index }, Core.logged("media: mark line"))
             }

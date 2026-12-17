@@ -164,13 +164,24 @@ running and already plays is chosen; one found at start is not (the fallback pic
 
 The special cases:
 
-- a position report that drops below 0.5 s from more than 2 s into the track is a browser
-  losing track, not a seek: the estimate is kept, marked lost, and checked again after
-  `RECHECK_LOST_SECS`;
+- a position asked for that drops below 0.5 s from more than 2 s into the track, or is exactly 0
+  while playing, is a browser losing track, not a seek: the estimate is kept, marked lost, and
+  checked again after `RECHECK_LOST_SECS`;
+- Firefox and Zen cut `Position` to whole seconds; only their Seeked signal is exact. A report on
+  a whole second therefore only holds the estimate within that second, or the lyrics run up to a
+  second late. When the last count was already past that second, the player jumped back, and the
+  report is taken as it is;
 - a player that reports the same position for longer than `FROZEN_AFTER_SECS` while playing
-  is counted on from when it last moved;
+  is counted on from when it last moved, its pauses left out (`rep_at` moves on by each pause).
+  Core samples only while a surface follows, so the first reading after minutes of play can be
+  the one at the pause: the count up to it is kept if the player says 0, which tells nothing;
 - playing again within 2 s of the end after a pause is a replay from 0;
-- a Seeked signal's position is taken as a report.
+- a Seeked signal's position is always taken as it is, near 0 too. YouTube names the next song
+  seconds before it plays, so the count starts early, and the Seeked near 0 at the real start is
+  often the only correction: Zen then reports 0 and no length for the rest of the song.
+
+The old shell dropped a Seeked near 0, counted pauses as played and fell back to 0 when a stuck
+player stopped, so the goldens' player runs differ there: goldens.rs names each step and player.
 
 ## Lyrics (lyrics.rs)
 

@@ -733,6 +733,7 @@ QtObject {
     readonly property int mediaSeekSettleMs: 150
     readonly property int mediaSeekHoldMs: 1000
     readonly property int mediaClockAnchorMs: 1000
+    readonly property int mediaClockRunSecs: 60
     readonly property int mediaIdleOffBarMs: 10000
     readonly property int lyricsGlyph: 30
     readonly property int bellGlyph: 22

@@ -8,11 +8,13 @@ use serde_json::{Map, Value};
 use super::text;
 
 mod clock;
+#[cfg(test)]
+mod clock_tests;
 mod files;
 mod player;
 mod track;
 
-use clock::{Clock, SAMPLE_EVERY_SECS};
+use clock::Clock;
 pub(super) use files::Files;
 use files::{read_choice, write_shared_file};
 pub(super) use player::{Arrival, Can, Player, Reading, Status};
@@ -155,12 +157,24 @@ impl Players {
     }
 
     pub(super) fn seeked_to(&mut self, instance: &str, position: f64, now: f64) {
-        if let Some(clock) = self.clocks().get_mut(instance) {
-            clock.pos = position;
-            clock.at = now;
-            clock.ask_at = now + SAMPLE_EVERY_SECS;
-        }
+        let Some(info) = self.track(instance) else {
+            return;
+        };
+        let playing = self.is_playing(instance);
+        let key = info.key();
+        let mut clock = self
+            .clock_of(instance, &key)
+            .unwrap_or_else(|| Clock::fresh(key, None, playing, now));
+        clock.announced(position, playing, info.length, now);
+        self.clocks().insert(instance.to_string(), clock);
         self.save_clock();
+    }
+
+    fn clock_of(&mut self, instance: &str, key: &str) -> Option<Clock> {
+        self.clocks()
+            .get(instance)
+            .filter(|clock| clock.key == key)
+            .cloned()
     }
 
     pub(super) fn track(&mut self, instance: &str) -> Option<Track> {
@@ -326,40 +340,34 @@ impl Players {
         };
         let playing = self.is_playing(instance);
         !self
-            .clocks()
-            .get(instance)
-            .is_some_and(|c| c.still_good(&info.key(), playing, now))
+            .clock_of(instance, &info.key())
+            .is_some_and(|clock| clock.still_good(playing, now))
     }
 
     pub(super) fn position(&mut self, instance: &str, reading: Reading, now: f64) -> Option<f64> {
         let info = self.track(instance)?;
         let playing = self.is_playing(instance);
         let key = info.key();
-        let clock = self.clocks().get(instance).cloned();
+        let clock = self.clock_of(instance, &key);
         let reported = match reading {
             Reading::Estimate => {
                 if let Some(clock) = &clock
-                    && clock.still_good(&key, playing, now)
+                    && clock.still_good(playing, now)
                 {
                     return clock.estimate(playing, info.length, now);
                 }
                 None
             }
             Reading::Asked(answer) => answer,
-            Reading::Seeked(position) => Some(position),
         };
-        let mut clock = clock
-            .filter(|c| c.key == key)
-            .unwrap_or_else(|| Clock::fresh(key, reported, playing, now));
+        let mut clock = clock.unwrap_or_else(|| Clock::fresh(key, reported, playing, now));
         let position = clock.take_reading(reported, playing, info.length, now)?;
         self.clocks().insert(instance.to_string(), clock);
         Some(position)
     }
 
     pub(super) fn on_seeked(&mut self, instance: &str, position_us: i64, now: f64) {
-        let reported = position_us as f64 / MICROS_PER_SECOND;
-        self.position(instance, Reading::Seeked(reported), now);
-        self.save_clock();
+        self.seeked_to(instance, position_us as f64 / MICROS_PER_SECOND, now);
     }
 
     pub(super) fn take_resample(&mut self) -> Vec<String> {

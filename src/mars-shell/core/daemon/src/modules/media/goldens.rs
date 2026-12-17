@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 use std::env;
 use std::fs;
+use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::Mutex;
@@ -561,6 +562,76 @@ fn apply_event(
     None
 }
 
+struct OwnCount {
+    steps: RangeInclusive<usize>,
+    player: &'static str,
+    position: f64,
+    lost: bool,
+}
+
+const SEEKED_NEAR_ZERO_IS_BELIEVED: [OwnCount; 3] = [
+    OwnCount {
+        steps: 241..=242,
+        player: "chromium.instance9",
+        position: 0.0,
+        lost: false,
+    },
+    OwnCount {
+        steps: 296..=301,
+        player: "vlc",
+        position: 0.0,
+        lost: false,
+    },
+    OwnCount {
+        steps: 364..=364,
+        player: "firefox.instance_1_2",
+        position: 0.0,
+        lost: false,
+    },
+];
+const STUCK_PLAYER_KEEPS_ITS_COUNT_WHEN_IT_STOPS: [OwnCount; 2] = [
+    OwnCount {
+        steps: 69..=70,
+        player: "spotify",
+        position: 4.2,
+        lost: true,
+    },
+    OwnCount {
+        steps: 454..=458,
+        player: "mpv",
+        position: 403.1,
+        lost: true,
+    },
+];
+const SHOWN_AFTER_A_STUCK_PLAYER_STOPS: (usize, f64) = (458, 403.1);
+const SHOWN_WITHOUT_THE_PAUSE: (usize, f64) = (489, 400.0);
+
+fn check_own_counts(shown: &mut Value, recorded: &mut Value, n: usize) {
+    let Some(clocks) = shown["files"]["clock"].as_object_mut() else {
+        return;
+    };
+    let recorded = &mut recorded["files"]["clock"];
+    for (player, clock) in clocks.iter_mut() {
+        let heard_at = clock["rep_at"].take().as_f64();
+        let recorded_at = recorded[player]["rep_at"].take().as_f64();
+        assert!(heard_at >= recorded_at, "step {n}: {player}");
+    }
+    for own in SEEKED_NEAR_ZERO_IS_BELIEVED
+        .iter()
+        .chain(&STUCK_PLAYER_KEEPS_ITS_COUNT_WHEN_IT_STOPS)
+        .filter(|own| own.steps.contains(&n))
+    {
+        let clock = &mut clocks[own.player];
+        let counted = clock["pos"].take().as_f64().unwrap();
+        assert!((counted - own.position).abs() < 1e-3, "step {n}: {counted}");
+        assert_eq!(clock["lost"].take(), own.lost, "step {n}");
+        clock["ask_at"].take();
+        for field in ["pos", "lost", "ask_at"] {
+            recorded[own.player][field].take();
+        }
+    }
+}
+
 #[test]
 fn players_against_their_python() {
     let dir = scratch("players");
@@ -585,7 +656,17 @@ fn players_against_their_python() {
         let p = players.as_mut().unwrap();
         settle(p, &mut asks, at.wall);
         assert!(asks.is_empty(), "asks left over: {c}");
-        assert_eq!(view(p, pos), c["out"], "{c}");
+        let mut shown = view(p, pos);
+        let mut recorded = c["out"].clone();
+        for (step, position) in [SHOWN_AFTER_A_STUCK_PLAYER_STOPS, SHOWN_WITHOUT_THE_PAUSE] {
+            if step == n {
+                let counted = shown["pos"].take().as_f64().unwrap();
+                assert!((counted - position).abs() < 1e-3, "step {n}: {counted}");
+                recorded["pos"].take();
+            }
+        }
+        check_own_counts(&mut shown, &mut recorded, n);
+        assert_eq!(shown, recorded, "step {n}: {c}");
         n += 1;
     }
     assert!(n > 300, "{n}");

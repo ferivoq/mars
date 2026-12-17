@@ -13,12 +13,16 @@ the Settings preview shows the same card. `following` gates the topics only an o
   looks lyrics up only while `media` is in `ui.shown`.
 - The position is counted on in the ui (`PlayClock`) from `position` + `position_ts` (wall-clock
   ms) at `rate`, as INTERFACE 3.13 says. Core resends it only on a real change, so the playhead
-  runs on one linear `NumberAnimation` from there to the end: a clock, not a motion, so it has no
-  easing, and no JS runs per frame. Qt's threaded render loop steps animations one vsync per
+  runs on one linear `NumberAnimation` from there (`mediaClockRunSecs` at most): a clock, not a
+  motion, so it has no easing, and no JS runs per frame. Qt's threaded render loop steps animations one vsync per
   frame drawn, not by the wall clock, so dropped frames leave the run behind the song (the lyrics
   fell out of sync until the panel was reopened): every `mediaClockAnchorMs` while playing, the
   run restarts from `position_ts` again. Times, the seek fill, the current lyric line and the sung
   words all read that one `position`.
+- A browser can play a song without ever sending its length (Zen after YouTube moves to the next
+  song, with a position stuck at 0, which core counts on from). The position still runs then
+  (`counted`), so the lyrics follow; only the seek line and seeking need the length (`known`),
+  so a lyric line is clickable only with `canSeek`.
 - A seek (arrows, a lyric line) shows at once, is sent after `mediaSeekSettleMs` of quiet (a burst
   of arrow presses sends one seek), and the player's own position is ignored for
   `mediaSeekHoldMs` after: players report the old spot for a moment. A drag

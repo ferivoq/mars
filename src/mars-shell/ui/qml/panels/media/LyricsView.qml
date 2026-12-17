@@ -7,6 +7,7 @@ Reveal {
     required property var lyrics
     required property real position
     required property bool shown
+    required property bool canJump
     signal jumped(real seconds)
     signal marked(int index)
 
@@ -113,6 +114,7 @@ Reveal {
                                 words: modelData.words ?? []
                                 current: index === view.current
                                 past: index < view.current
+                                canJump: view.canJump
                                 now: index === view.current ? view.position : 0
                                 onClicked: {
                                     free.stop()

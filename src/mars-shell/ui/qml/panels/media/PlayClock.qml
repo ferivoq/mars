@@ -12,30 +12,32 @@ QtObject {
 
     readonly property var now: source.data
     readonly property real length: now.length ?? 0
-    readonly property bool known: length > 0 && now.position !== undefined && now.position !== null
+    readonly property real end: length > 0 ? length : Infinity
+    readonly property bool counted: now.position !== undefined && now.position !== null
+    readonly property bool known: counted && length > 0
     readonly property bool canSeek: known && now.seekable === true && (now.can ?? {}).seek === true
     readonly property bool playing: now.rate === 1
     readonly property bool holding: hold.running
 
     function reported(): real {
         const since = playing ? (Date.now() - now.position_ts) / 1000 : 0
-        return Math.max(0, Math.min(length, now.position + since))
+        return Math.max(0, Math.min(end, now.position + since))
     }
 
     function sync(): void {
         if (holding || scrubbing)
             return
-        position = known ? reported() : 0
+        position = counted ? reported() : 0
         roll()
     }
 
     function roll(): void {
         run.stop()
-        if (!following || !playing || !known || scrubbing)
+        if (!following || !playing || !counted || scrubbing)
             return
         run.from = position
-        run.to = length
-        run.duration = Math.max(0, (length - position) * 1000)
+        run.to = Math.max(position, Math.min(end, position + Tokens.mediaClockRunSecs))
+        run.duration = (run.to - position) * 1000
         run.start()
     }
 
@@ -47,7 +49,7 @@ QtObject {
 
     function seekTo(seconds: real, atOnce: bool): void {
         scrubbing = false
-        position = Math.max(0, Math.min(length, seconds))
+        position = Math.max(0, Math.min(end, seconds))
         hold.restart()
         seekTarget = position
         if (atOnce)
@@ -83,7 +85,7 @@ QtObject {
     property Timer anchor: Timer {
         interval: Tokens.mediaClockAnchorMs
         repeat: true
-        running: clock.following && clock.playing && clock.known && !clock.scrubbing
+        running: clock.following && clock.playing && clock.counted && !clock.scrubbing
         onTriggered: clock.sync()
     }
 

@@ -38,7 +38,6 @@ pub(crate) enum Arrival {
 pub(crate) enum Reading {
     Estimate,
     Asked(Option<f64>),
-    Seeked(f64),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
