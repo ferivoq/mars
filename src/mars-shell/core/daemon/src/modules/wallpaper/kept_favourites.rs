@@ -46,7 +46,7 @@ pub(super) fn found(url: &str, wallpaper: &WallpaperSetting, folder: &Path) -> O
     newest_of(url, folder)
 }
 
-fn newest_of(url: &str, folder: &Path) -> Option<PathBuf> {
+pub(super) fn newest_of(url: &str, folder: &Path) -> Option<PathBuf> {
     fs::read_dir(folder)
         .ok()?
         .filter_map(Result::ok)

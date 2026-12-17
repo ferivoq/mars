@@ -543,7 +543,7 @@ Glyphs are sent as Nerd Font code points.
   made_for: [scheme id]}]}` (GitHub, one listing per repo cached an hour), `wallpaper.set
   {url|path, strength?}` (core decides the recolour, as `recolours` says; without `strength` the picture is placed at `default_strength`)
   or `{shipped: true}` (alone: back to no picture picked, the scheme in effect's own; `not_found` when it ships none), `wallpaper.follow {on}`, `wallpaper.choose {}` → `{path}` (portal),
-  `wallpaper.thumb {url}|{scheme}` → `{path}` (a small JPEG, kept in core's cache; `scheme` names that scheme's shipped picture, shrunk from disk), `wallpaper.strength {value}`, `wallpaper.favourite {scheme, url, on}` (references only),
+  `wallpaper.thumb {url}|{scheme}` → `{path}` (a small JPEG, kept in core's cache; `scheme` names that scheme's shipped picture, shrunk from disk), `wallpaper.strength {value}`, `wallpaper.favourite {scheme, url, on}` (references only), `wallpaper.save {url}` → `{path}` (a copy in Downloads/wallpapers),
   `wallpaper.effects {darken?, blur?}` (each a strength from 0, off, to 100; always saved, even during a trial: effects are not part of a theme; the UI draws both), `wallpaper.yours_remove {path}`
   (`yours` is `[{path, name}]`, newest first; a kept picture shown has `origin` `file:` + its `path`).
   Recolouring runs in the child `mars-recolour`. Exact shapes: modules/theme/CONTEXT.md, "Wire shapes".

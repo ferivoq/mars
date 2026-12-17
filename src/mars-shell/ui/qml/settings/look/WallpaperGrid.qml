@@ -13,6 +13,8 @@ WallpaperTiles {
     required property list<string> colours
     required property var recolours
     required property list<string> favourites
+    required property var savingUrls
+    required property var savedUrls
     required property real defaultStrength
     required property string current
     required property InFlight pictureTry
@@ -20,6 +22,7 @@ WallpaperTiles {
     signal picked(var picture)
     signal shippedPicked()
     signal favourited(var picture, bool on)
+    signal saveAsked(var picture)
 
     readonly property bool leadAhead: shippedScheme !== "" && pictures.length > 0 && pictures[0]?.origin === front
     readonly property var rest: leadAhead ? pictures.slice(1) : pictures
@@ -46,6 +49,10 @@ WallpaperTiles {
         favourable: true
         favourite: grid.favourites.indexOf(pictureUrl) >= 0
         onFavourited: on => grid.favourited(picture, on)
+        savable: true
+        saving: grid.savingUrls[pictureUrl] === true
+        saved: grid.savedUrls[pictureUrl] === true
+        onSaveAsked: grid.saveAsked(picture)
         strength: grid.defaultStrength
         name: picture.name
         chosen: picture.origin === grid.current

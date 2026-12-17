@@ -158,6 +158,9 @@ Facts the code can't show:
 - Favourites are kept by core per scheme as picture URLs only. A toggle shows at once and is
   undone if core refuses; core publishes the list before it replies, so the reply ends the
   override either way.
+- A catalog tile's download mark, left of the heart on hover, sends `wallpaper.save {url}`: a
+  spinner while core saves, a check once it has (taps then do nothing), for as long as the
+  page lives.
 - What is made for which scheme, and whether a pick is recoloured, are core's: each picture row
   carries `origin` and `made_for`, a tile shows recoloured as the `wallpaper` topic's
   `recolours` says for its kind, and a pick sends only the picture (core decides the recolour).

@@ -22,6 +22,8 @@ SettingsGroup {
     readonly property string currentOrigin: wallpaper.origin ?? ""
     readonly property var kept: wallpaper.yours ?? []
     property var favouriteOverrides: ({})
+    property var savingUrls: ({})
+    property var savedUrls: ({})
     property var favouredRows: ({})
     readonly property var savedFavouriteRows: (wallpaper.favourites ?? {})[schemeId] ?? []
     readonly property list<string> savedFavourites: savedFavouriteRows.map(favourite => favourite.url)
@@ -97,6 +99,16 @@ SettingsGroup {
         })
     }
 
+    function save(picture: var): void {
+        const url = picture.url
+        savingUrls = Object.assign({}, savingUrls, { [url]: true })
+        run("wallpaper.save", { url: url }, ok => {
+            section.savingUrls = Object.assign({}, section.savingUrls, { [url]: undefined })
+            if (ok)
+                section.savedUrls = Object.assign({}, section.savedUrls, { [url]: true })
+        })
+    }
+
     onSchemeIdChanged: {
         held = null
         if (pickedTab !== "mine")
@@ -146,6 +158,8 @@ SettingsGroup {
         colours: section.colours
         recolours: section.recolours
         favourites: section.favourites
+        savingUrls: section.savingUrls
+        savedUrls: section.savedUrls
         defaultStrength: section.defaultStrength
         current: section.currentOrigin
         pictureTry: section.pictureTry
@@ -153,6 +167,7 @@ SettingsGroup {
         onPicked: picture => section.choose({ url: picture.url })
         onShippedPicked: section.choose({ shipped: true })
         onFavourited: (picture, on) => section.favour(picture, on)
+        onSaveAsked: picture => section.save(picture)
     }
 
     Column {

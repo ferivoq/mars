@@ -246,6 +246,16 @@ Commands (every one replies once; errors use the usual codes):
   out. Only the reference is kept, in `[wallpaper.favourites]` `<scheme> = ["url", ...]`;
   nothing is downloaded. A "Yours" picture (a path, or anything not https) → `bad_request`.
   Acting.
+- `wallpaper.save {"url": "https://…"}` → `{"path": "/abs/file"}`: a copy of the original in
+  `$XDG_DOWNLOAD_DIR/wallpapers` (`~/Downloads` when user-dirs.dirs names none), named after the
+  URL's file with the extension its content says, numbered beside a name already there
+  (`util::free_name`). It downloads into a hidden `.mars-save-*.part` beside the saved files and
+  lands it with a rename that never replaces (`RENAME_NOREPLACE`; where a filesystem has none,
+  the name is first claimed with `create_new`), so two saves never land on one file. The kept
+  original is copied when there is one, else downloaded within `DOWNLOAD_WITHIN`; the verb's
+  timeout (`SAVE_TIMEOUT`) is that plus a minute, so it never answers "timeout" while the save
+  still goes on. A part is removed on failure; one left by a stopped core is swept by the next
+  save once older than `SAVE_TIMEOUT`. Off the module's loop. Acting.
 - `wallpaper.strength {"value": r}` (0..1) → `{}` once settings.toml has it and the `wallpaper`
   topic shows it. Then the kept original is recoloured at that strength in the same
   coalesced apply as theme changes (with the current scheme when following, else with the

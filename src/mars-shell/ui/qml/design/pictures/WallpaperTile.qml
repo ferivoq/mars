@@ -14,8 +14,12 @@ Nudge {
     property bool favourite: false
     property bool favourable: false
     property bool removable: false
+    property bool savable: false
+    property bool saving: false
+    property bool saved: false
     signal picked()
     signal favourited(bool on)
+    signal saveAsked()
     signal removed()
 
     readonly property bool ready: picture.status === Image.Ready
@@ -24,14 +28,18 @@ Nudge {
     readonly property real labelPad: 8
     readonly property real labelBelow: 5
     readonly property real markInset: 6
+    readonly property bool pointed: hover.hovered || heart.hovered || saveMark.hovered || closeMark.hovered
 
     component CornerMark: Item {
         id: mark
         property string glyph
         property color tint: "white"
         property bool pops: false
+        property int place: 0
+        property string tip
+        readonly property bool hovered: tipHover.hovered
         signal tapped()
-        x: tile.width - width - tile.markInset
+        x: tile.width - (width + tile.markInset) * (place + 1)
         y: tile.markInset
         width: Tokens.iconButton
         height: Tokens.iconButton
@@ -48,6 +56,7 @@ Nudge {
             scale: beat.value
         }
         Spring { id: beat; feel: Feels.pop; target: 1 }
+        TipHover { id: tipHover; text: mark.tip }
         TapHandler {
             gesturePolicy: TapHandler.ReleaseWithinBounds
             onTapped: {
@@ -98,7 +107,7 @@ Nudge {
         width: tile.width
         height: tile.height
         clip: true
-        opacity: hover.hovered || tile.activeFocus ? 1 : 0
+        opacity: tile.pointed || tile.activeFocus ? 1 : 0
         visible: opacity > 0 && tile.name !== ""
         Behavior on opacity { NumberAnimation { duration: Tokens.stateMs } }
         RoundedBox {
@@ -139,19 +148,37 @@ Nudge {
     }
 
     CornerMark {
-        visible: tile.favourable && !tile.removable && (tile.favourite || hover.hovered)
+        id: heart
+        visible: tile.favourable && !tile.removable && (tile.favourite || tile.pointed)
         tint: tile.favourite ? Theme.red : "white"
         glyph: tile.favourite ? Tokens.glyphHeart : Tokens.glyphHeartOutline
         pops: true
         onTapped: tile.favourited(!tile.favourite)
     }
     CornerMark {
-        visible: tile.removable && (hover.hovered || tile.activeFocus)
+        id: saveMark
+        visible: tile.savable && (tile.pointed || tile.saving)
+        place: tile.favourable && !tile.removable ? 1 : 0
+        glyph: savingShown.shown ? "" : tile.saved ? Tokens.glyphCheck : Tokens.glyphDownloads
+        tip: tile.saved ? "Saved to Downloads/wallpapers" : "Save to Downloads/wallpapers"
+        pops: true
+        onTapped: if (!tile.saving && !tile.saved) tile.saveAsked()
+        Spinner {
+            anchors.centerIn: parent
+            visible: savingShown.shown
+            spinning: visible
+            color: "white"
+        }
+    }
+    CornerMark {
+        id: closeMark
+        visible: tile.removable && (tile.pointed || tile.activeFocus)
         glyph: Tokens.glyphClose
         onTapped: tile.removed()
     }
 
     Pending { id: waiting; active: tile.busy }
+    Pending { id: savingShown; active: tile.saving }
     HoverHandler { id: hover; parent: tile.hits; cursorShape: Qt.PointingHandCursor }
     TapHandler { id: tap; parent: tile.hits; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tile.picked() }
 }

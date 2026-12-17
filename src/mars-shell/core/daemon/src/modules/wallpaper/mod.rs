@@ -13,6 +13,7 @@ mod moving;
 mod names;
 mod recolouring;
 mod repo_listings;
+mod saving;
 mod scheme_collections;
 mod setting;
 mod shipped;
@@ -62,6 +63,7 @@ impl Module for Wallpaper {
     fn timeout(&self, verb: &str) -> Option<Duration> {
         match verb {
             "wallpaper.set" | "wallpaper.try" | "wallpaper.for_scheme" => Some(SET_TIMEOUT),
+            "wallpaper.save" => Some(saving::SAVE_TIMEOUT),
             "wallpaper.thumb" => Some(THUMB_TIMEOUT),
             "wallpaper.choose" => None,
             _ => Some(DEFAULT_COMMAND_TIMEOUT),
@@ -289,6 +291,14 @@ async fn routed(
             answering
                 .answers
                 .spawn(choosing::answer(ctx.hub.clone(), cmd));
+            return Routed::Answered;
+        }
+        "wallpaper.save" => {
+            if let Err(error) = ctx.acting() {
+                cmd.reply.err(error);
+            } else {
+                answering.answers.spawn(saving::answer(cmd));
+            }
             return Routed::Answered;
         }
         "wallpaper.thumb" => {
