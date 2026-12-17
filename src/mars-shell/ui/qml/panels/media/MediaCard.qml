@@ -17,6 +17,9 @@ Glass {
     readonly property bool lyricsShown: hasLyrics && !hidden && lyricsWanted
     property bool lyricsWanted: prefs.data["media.lyrics_open"] === true
     readonly property bool wallpaperMoves: now.music_wallpaper === true
+    readonly property string powerNoteText: batteryTopic.data.present === true
+        ? "Just for fun: it keeps the screen busy, so your battery drains faster."
+        : "Just for fun: it keeps the screen busy, so it uses more power."
     readonly property bool wallpaperHasDepth: !Tokens.reducedMotion && Tokens.depthMapUrl(wallpaperTopic.data).toString() !== ""
     readonly property bool canMoveWallpaper: wallpaperMoves || (wallpaperHasDepth && hasTrack && !hidden && now.status !== "Stopped")
     readonly property color accent: {
@@ -41,11 +44,11 @@ Glass {
         Core.call("media.music_wallpaper", { on: on }, (ok, reply) => {
             report(ok, reply)
             if (ok && on && prefs.data["media.music_wallpaper_note_hidden"] !== true)
-                batteryNote.ask("Just for fun: it keeps the screen busy, so your battery drains faster.", "Don't show again", card.hideBatteryNote, () => card.forceActiveFocus())
+                powerNote.ask(card.powerNoteText, "Don't show again", card.hidePowerNote, () => card.forceActiveFocus())
         })
     }
-    function hideBatteryNote(): void {
-        Core.call("ui.pref.set", { key: "media.music_wallpaper_note_hidden", value: true }, Core.logged("media: battery note"))
+    function hidePowerNote(): void {
+        Core.call("ui.pref.set", { key: "media.music_wallpaper_note_hidden", value: true }, Core.logged("media: power note"))
     }
     function shiftLyrics(direction: int): void {
         if (hasLyrics)
@@ -63,11 +66,11 @@ Glass {
     }
     function release(): void {
         wash.release()
-        batteryNote.forget()
+        powerNote.forget()
     }
 
     onCoverChanged: wash.show(cover, open)
-    onWallpaperMovesChanged: if (!wallpaperMoves) batteryNote.withdraw()
+    onWallpaperMovesChanged: if (!wallpaperMoves) powerNote.withdraw()
 
     Topic { id: nowTopic; name: "media.now" }
     Topic { id: playersTopic; name: card.following ? "media.players" : "" }
@@ -75,6 +78,7 @@ Glass {
     Topic { id: wave; name: card.following && card.playing && !card.hidden ? "media.wave" : "" }
     Topic { id: prefs; name: "ui.prefs" }
     Topic { id: wallpaperTopic; name: card.following ? "wallpaper" : "" }
+    Topic { id: batteryTopic; name: card.following ? "power.battery" : "" }
 
     property PlayClock clock: PlayClock { source: nowTopic; following: card.following }
 
@@ -158,7 +162,7 @@ Glass {
                 onWallpaperToggled: card.toggleWallpaper()
             }
             InlineConfirm {
-                id: batteryNote
+                id: powerNote
                 x: Tokens.mediaLowerInset
                 width: parent.width - 2 * Tokens.mediaLowerInset
                 keepText: "Got it"
