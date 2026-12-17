@@ -18,7 +18,8 @@ mod notes;
 mod replacing;
 mod swap;
 
-pub(super) use free_name::{made_under_free_name, may_be_cut, numbered};
+pub(super) use crate::util::free_name::numbered;
+pub(super) use free_name::{made_under_free_name, may_be_cut};
 pub(super) use swap::{Swapped, Unswapped};
 
 const SWAP_MARK: &str = ".mars-swap-";

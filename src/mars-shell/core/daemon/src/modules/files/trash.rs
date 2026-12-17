@@ -19,14 +19,14 @@ pub(crate) use mount_list::Mount;
 #[cfg(test)]
 pub(crate) use mount_list::mounts;
 pub(crate) use places::{DriveTrash, MountTable, TrashPlace};
-pub(crate) use recording::{Recorded, TRASHED_TOGETHER, cut_to_fit, made_durable, recorded};
+pub(crate) use crate::util::free_name::{LONGEST_NAME_BYTES, cut_to_fit};
+pub(crate) use recording::{Recorded, TRASHED_TOGETHER, made_durable, recorded};
 #[cfg(test)]
 pub(crate) use usable::usable_in;
 pub(crate) use usable::{Untrashable, Usable, usable_place};
 
 pub(crate) const MOUNT_TABLE: &str = "/proc/self/mountinfo";
 pub(crate) const GVFS_FILE_SYSTEM: &str = "fuse.gvfsd-fuse";
-pub(crate) const LONGEST_NAME_BYTES: usize = 255;
 pub(crate) const INFO_SUFFIX: &str = ".trashinfo";
 const SHARED_TRASH: &str = ".Trash";
 

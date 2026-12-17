@@ -298,6 +298,13 @@ accepts a `file://` URI whose host is empty or `localhost`, drops `?` and `#`, a
 any other host is no local path. `uri_of_path` is the way back (thumbnail names, the portal's
 answers), quoting as `http::quote` does for a path.
 
+## Free names (free_name.rs)
+
+- One way Mars numbers a name already taken: `numbered("photo.jpg", 2)` is `photo 2.jpg`, the
+  number before the extension (`.tar.gz` and its kin kept whole), the stem cut between
+  characters so the result fits `LONGEST_NAME_BYTES` (255). `cut_to_fit` is that cut. Copies,
+  moves and extractions (fileops), the trash and saved wallpapers all name through it.
+
 ## Wire names (wire_name.rs)
 
 `named_on_the_wire!(T, ...)` gives a serde unit enum `Display` and `FromStr` through its serde

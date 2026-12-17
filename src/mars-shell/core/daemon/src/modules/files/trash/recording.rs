@@ -12,7 +12,7 @@ use super::super::moving::{self, MoveError};
 use super::folders::trash_folder;
 #[cfg(test)]
 use super::steps;
-use super::{INFO_SUFFIX, LONGEST_NAME_BYTES, Trashed, Usable, info_name};
+use super::{INFO_SUFFIX, LONGEST_NAME_BYTES, Trashed, Usable, cut_to_fit, info_name};
 use crate::util::fingerprint::Fingerprint;
 use mars_fetch::http::{self, Quoting};
 
@@ -52,13 +52,6 @@ pub(super) fn trash_name(name: &OsStr, number: u32) -> OsString {
     let mut kept = OsStr::from_bytes(cut_to_fit(name.as_bytes(), room)).to_os_string();
     kept.push(suffix);
     kept
-}
-
-#[must_use]
-pub(crate) fn cut_to_fit(name: &[u8], room: usize) -> &[u8] {
-    let cut = std::str::from_utf8(name)
-        .map_or(name.len().min(room), |text| text.floor_char_boundary(room));
-    &name[..cut]
 }
 
 pub(crate) const TRASHED_TOGETHER: usize = 64;

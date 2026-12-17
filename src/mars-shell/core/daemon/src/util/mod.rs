@@ -21,6 +21,7 @@ pub mod file_chooser;
 pub mod file_manager;
 pub mod file_mode;
 pub mod file_uri;
+pub mod free_name;
 pub mod fingerprint;
 pub mod fingerprint_readers;
 pub mod fontconfig;
