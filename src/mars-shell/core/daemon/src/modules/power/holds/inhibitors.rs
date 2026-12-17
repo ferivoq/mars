@@ -11,6 +11,7 @@ const SLEEP: &str = "sleep";
 const LID: &str = "lid";
 const WHY_AT_MOST: usize = 120;
 const HOLDS_AT_MOST: usize = 8;
+const ICON_NAME_AT_MOST: usize = 64;
 
 pub(crate) type HoldId = u64;
 
@@ -52,6 +53,21 @@ struct Hold {
     client: ClientId,
     what: What,
     why: String,
+    icon: Option<String>,
+}
+
+fn icon_of(args: &Value) -> Result<Option<String>, ()> {
+    let Some(icon) = args.get("icon") else {
+        return Ok(None);
+    };
+    let name = icon.as_str().ok_or(())?;
+    let theme_name = !name.is_empty()
+        && name.len() <= ICON_NAME_AT_MOST
+        && !name.starts_with('.')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
+    theme_name.then(|| Some(name.to_string())).ok_or(())
 }
 
 #[derive(Default)]
@@ -71,7 +87,7 @@ impl Inhibitors {
     ) -> Result<Value, CmdError> {
         let usage = || {
             CmdError::bad_request(
-                "what: [\"sleep\"] or [\"sleep\", \"lid\"]; why: what holds it, in a few words; id: one of your holds, to change it".into(),
+                "what: [\"sleep\"] or [\"sleep\", \"lid\"]; why: what holds it, in a few words; icon (optional): a theme icon's name; id: one of your holds, to change it".into(),
             )
         };
         if from.is_core() {
@@ -90,13 +106,23 @@ impl Inhibitors {
             .filter(|why| !why.is_empty())
             .ok_or_else(usage)?;
         let why: String = why.chars().take(WHY_AT_MOST).collect();
+        let icon = icon_of(args).map_err(|()| usage())?;
         let id = match args.get("id") {
-            None => self.added(hub, from.client, what, why)?,
+            None => self.added(
+                hub,
+                Hold {
+                    client: from.client,
+                    what,
+                    why,
+                    icon,
+                },
+            )?,
             Some(id) => {
                 let id = id.as_u64().ok_or_else(usage)?;
                 let hold = self.own(id, from)?;
                 hold.what = what;
                 hold.why = why;
+                hold.icon = icon;
                 id
             }
         };
@@ -113,17 +139,11 @@ impl Inhibitors {
         Ok(json!({}))
     }
 
-    fn added(
-        &mut self,
-        hub: &Hub,
-        client: ClientId,
-        what: What,
-        why: String,
-    ) -> Result<HoldId, CmdError> {
+    fn added(&mut self, hub: &Hub, hold: Hold) -> Result<HoldId, CmdError> {
         let theirs = self
             .holds
             .values()
-            .filter(|hold| hold.client == client)
+            .filter(|existing| existing.client == hold.client)
             .count();
         if theirs >= HOLDS_AT_MOST {
             return Err(CmdError::denied(format!(
@@ -132,13 +152,13 @@ impl Inhibitors {
         }
         self.last_id += 1;
         let id = self.last_id;
-        let gone = hub.client_gone(client);
+        let gone = hub.client_gone(hold.client);
         let watch = self.holders.spawn(async move {
             gone.await;
             id
         });
         self.watching.insert(id, watch);
-        self.holds.insert(id, Hold { client, what, why });
+        self.holds.insert(id, hold);
         Ok(id)
     }
 
@@ -174,7 +194,13 @@ impl Inhibitors {
         let held: Vec<Value> = self
             .holds
             .iter()
-            .map(|(id, hold)| json!({"id": id, "what": hold.what.words(), "why": hold.why}))
+            .map(|(id, hold)| {
+                let mut shown = json!({"id": id, "what": hold.what.words(), "why": hold.why});
+                if let Some(icon) = &hold.icon {
+                    shown["icon"] = json!(icon);
+                }
+                shown
+            })
             .collect();
         let lid = self.holding(What::SleepAndLid);
         json!({ "held": held, "lid": lid })

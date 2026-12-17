@@ -7,6 +7,7 @@ use mars_ext::util::remove_if_present;
 use serde_json::{Value, json};
 
 const LID_AWAKE: &str = "lid-awake";
+const ICON: &str = "mars-ext-claude";
 pub(super) const LID_TOPIC: &str = "arrangement.lid";
 
 #[derive(Clone, PartialEq, Eq)]
@@ -70,7 +71,7 @@ impl Awake {
                 } else {
                     json!(["sleep"])
                 };
-                let mut args = json!({"what": what, "why": asked.why});
+                let mut args = json!({"what": what, "why": asked.why, "icon": ICON});
                 if let Some(id) = held {
                     args["id"] = id.into();
                 }

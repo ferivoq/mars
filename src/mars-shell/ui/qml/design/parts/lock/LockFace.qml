@@ -9,6 +9,7 @@ Item {
     property rect barTime
     property real startAt: 0
     property string busyText
+    property string busyIcon
     property string failure
     property string secret
     property bool checking: false
@@ -212,9 +213,16 @@ Item {
                 opacity: face.lineAlpha
                 spacing: busy.font.pixelSize * face.markGap
                 CoffeeCup {
+                    visible: face.busyIcon === ""
                     anchors.verticalCenter: parent.verticalCenter
                     size: Math.round(busy.font.pixelSize)
                     color: "white"
+                }
+                ThemeIcon {
+                    visible: face.busyIcon !== ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: face.busyIcon
+                    size: Math.round(busy.font.pixelSize)
                 }
                 Txt {
                     id: busy

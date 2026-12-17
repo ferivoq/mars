@@ -62,6 +62,19 @@ fn a_hold_is_listed_changed_and_ends_when_released_or_when_its_client_goes() {
     );
     assert_eq!(same, id);
     assert_eq!(snap(&core.socket(), TOPIC)["lid"], true);
+    hold(
+        &mut holder,
+        json!({"id": id, "what": ["sleep"], "why": "1 session at work", "icon": "mars-ext-claude"}),
+    );
+    assert_eq!(
+        snap(&core.socket(), TOPIC)["held"][0]["icon"],
+        "mars-ext-claude"
+    );
+    hold(
+        &mut holder,
+        json!({"id": id, "what": ["sleep"], "why": "1 session at work"}),
+    );
+    assert!(snap(&core.socket(), TOPIC)["held"][0].get("icon").is_none());
 
     let mut other = core.client(Role::Ctl);
     assert_eq!(
@@ -88,6 +101,10 @@ fn a_hold_names_what_it_holds_and_why_a_client_has_a_few_and_only_core_speaks_fo
         json!({"what": ["sleep", "screen"], "why": "x"}),
         json!({"what": ["sleep"], "why": "  "}),
         json!({"what": ["sleep"]}),
+        json!({"what": ["sleep"], "why": "x", "icon": ""}),
+        json!({"what": ["sleep"], "why": "x", "icon": "../../secret"}),
+        json!({"what": ["sleep"], "why": "x", "icon": "/usr/share/icons/a.svg"}),
+        json!({"what": ["sleep"], "why": "x", "icon": 3}),
     ] {
         assert_eq!(
             refusal(&mut client, "power.inhibit", args.clone()),

@@ -3174,10 +3174,11 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   [{t, c, ac, chg}], charger: s?, last_sleep: s?, capacity: s?}`. State `power.cpu` (while shown,
   every 2 s) `{text: s}` ("CPU  4.2 W · 51 °C"). State `power.awake {on: b, until: i?}` (Stay
   Awake; `until` in epoch seconds, null for until turned off). State `power.inhibitors {held:
-  [{id: i, what: ["sleep"] | ["sleep", "lid"], why: s}], lid: b, due: "idle"|"lid"?}`
+  [{id: i, what: ["sleep"] | ["sleep", "lid"], why: s, icon: s?}], lid: b, due: "idle"|"lid"?}`
   (`lid`: any hold on the lid; `due`: what sleep waits on, absent when nothing is due).
-- Holds: `power.inhibit {what, why, id?}` -> `{id}` (any client, at most 8 holds at once; `id`
-  of one of its own holds changes it; core's own `hub.ask` is `denied`, a hold ends with its
+- Holds: `power.inhibit {what, why, icon?, id?}` -> `{id}` (any client, at most 8 holds at
+  once; `icon`: a theme icon's name, which the lock screen shows beside the first hold's why;
+  `id` of one of its own holds changes it, icon included; core's own `hub.ask` is `denied`, a hold ends with its
   connection) and `power.release {id}`. A hold keeps idle sleep waiting; only a hold with `lid`
   keeps a shut lid awake. Holds outlive a power module restart. Sleep due (`send power
   idle-sleep`, or arrangement's `power.lid_shut_held`) sleeps at once with nothing held for it

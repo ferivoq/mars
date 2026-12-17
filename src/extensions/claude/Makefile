@@ -5,6 +5,7 @@ CARGO_TARGET_DIR ?= $(or $(XDG_CACHE_HOME),$(HOME)/.cache)/mars/ext-$(ID)-target
 PROGRAM           = $(CARGO_TARGET_DIR)/release/mars-ext-$(ID)
 SHARE_DIR         = $(PREFIX)/share/mars/extensions/$(ID)
 LIB_DIR           = $(PREFIX)/lib/mars/extensions/$(ID)
+ICON_DIR          = $(PREFIX)/share/icons/hicolor/scalable/apps
 
 all: program
 
@@ -17,10 +18,12 @@ check:
 install: program check
 	install -C -Dm755 $(PROGRAM) $(DESTDIR)$(LIB_DIR)/run
 	install -C -Dm644 -t $(DESTDIR)$(SHARE_DIR) $(filter-out share/CONTEXT.md,$(wildcard share/*))
+	install -C -Dm644 -t $(DESTDIR)$(ICON_DIR) $(wildcard icons/*.svg)
 
 dev-install: program check
-	mkdir -p $(dir $(SHARE_DIR)) $(LIB_DIR)
+	mkdir -p $(dir $(SHARE_DIR)) $(LIB_DIR) $(ICON_DIR)
 	ln -sfnT $(CURDIR)/share $(SHARE_DIR)
 	ln -sfn $(PROGRAM) $(LIB_DIR)/run
+	ln -sfn -t $(ICON_DIR) $(abspath $(wildcard icons/*.svg))
 
 .PHONY: all program check install dev-install

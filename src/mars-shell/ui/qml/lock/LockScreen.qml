@@ -305,6 +305,7 @@ QtObject {
     property Topic wallpaperTopic: Topic { name: "wallpaper" }
     property Topic inhibitorsTopic: Topic { name: lock.held || lock.veiled ? "power.inhibitors" : "" }
     readonly property string heldAwakeBecause: (inhibitorsTopic.data.held ?? []).map(hold => hold.why).join(" · ")
+    readonly property string heldAwakeIcon: (inhibitorsTopic.data.held ?? [])[0]?.icon ?? ""
     property Topic nowTopic: Topic { name: lock.held || lock.veiled ? "media.now" : "" }
     property Topic cameraTopic: Topic { name: (lock.held || lock.veiled) && Core.catalog.indexOf("camera.in_use") >= 0 ? "camera.in_use" : "" }
     property Topic microphoneTopic: Topic { name: (lock.held || lock.veiled) && Core.catalog.indexOf("audio.in_use") >= 0 ? "audio.in_use" : "" }
@@ -341,6 +342,7 @@ QtObject {
                 leaving: lock.leaving
                 wallpaper: lock.wallpaperTopic.data
                 busyText: lock.heldAwakeBecause
+                busyIcon: lock.heldAwakeIcon
                 failure: lock.failure
                 secret: lock.secret
                 checking: lock.checking
@@ -410,6 +412,7 @@ QtObject {
                 height: veil.height
                 wallpaper: lock.wallpaperTopic.data
                 busyText: lock.heldAwakeBecause
+                busyIcon: lock.heldAwakeIcon
                 music: veil.index === 0 && lock.musicPlaying
                 cameraInUse: lock.cameraInUse
                 microphoneInUse: lock.microphoneInUse

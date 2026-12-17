@@ -4,6 +4,8 @@
   battery, 90 °C under a shut lid) must override a hold, and a logind block lock only gives way
   to `ignore-inhibit`, which would override every app's lock too. Logind's idle inhibitor would
   also stop hypridle's lock step. Stay Awake (`../awake.rs`) is the screen's, and stays logind.
+- A hold's `icon` is a theme icon's name only (letters, digits, `.`, `_`, `-`, no leading dot,
+  at most 64), never a path: a holder can't make the lock screen open a file of its choosing.
 - A hold ends with its client's connection (`Hub::client_gone`), so a crashed holder never keeps
   the laptop up. Core's own `hub.ask` has no connection and is refused: a module that holds
   makes a client of its own and drops it with itself; an extension holds through its own connection.

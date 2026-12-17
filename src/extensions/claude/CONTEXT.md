@@ -125,8 +125,9 @@ in. Goldens in `goldens/claude.jsonl`.
 ## Keeping the laptop awake (`awake.rs`)
 
 - While a session on this machine works (a Remote-SSH one doesn't keep this laptop up), it
-  holds sleep (`power.inhibit`) with `busy_text` as its why, which the lock screen shows; the
-  hold ends when none works.
+  holds sleep (`power.inhibit`) with `busy_text` as its why and the icon `mars-ext-claude`
+  (`icons/`, installed into hicolor as an app's icon is: a still Clawd), which the lock screen
+  shows; the hold ends when none works.
 - `lid-awake` in its own folder is the lid toggle (shown as `summary.lid_awake`): with it on,
   the hold covers the lid too. It lasts one shut: when `arrangement.lid` goes from shut to open,
   the toggle goes off, held or not. An ask or a release that failed keeps the hold it had and

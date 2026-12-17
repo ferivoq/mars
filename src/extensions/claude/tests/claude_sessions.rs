@@ -184,6 +184,7 @@ async fn a_working_session_holds_sleep_once_and_lets_go_when_it_stops() {
         let made: Vec<&Value> = core.asked_for("power.inhibit");
         assert_eq!(made.len(), 1, "{made:?}");
         assert_eq!(made[0]["what"], json!(["sleep"]));
+        assert_eq!(made[0]["icon"], "mars-ext-claude");
         assert!(made[0].get("id").is_none());
         session.write("idle", started_ms + 5000);
         core.until("sleep let go", |core| {
