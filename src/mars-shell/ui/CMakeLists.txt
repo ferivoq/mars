@@ -409,6 +409,21 @@ else()
     set(MARS_QML_INSTALL_DIR lib/mars/qml)
     install(TARGETS mars-ui RUNTIME DESTINATION bin)
 
+    file(GLOB MARS_KIT_QML RELATIVE ${CMAKE_SOURCE_DIR} CONFIGURE_DEPENDS kit/*.qml)
+    set_source_files_properties(kit/Kit.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+    qt_add_library(mars-kit STATIC)
+    qt_add_qml_module(mars-kit
+        URI Mars.Kit
+        VERSION 1.0
+        ${qml_cachegen}
+        SOURCES kit/extension.h kit/extension.cpp
+        QML_FILES ${MARS_KIT_QML}
+    )
+    target_include_directories(mars-kit PRIVATE kit src)
+    target_compile_definitions(mars-kit PRIVATE QT_NO_KEYWORDS)
+    target_link_libraries(mars-kit PRIVATE Qt6::Core Qt6::Qml Qt6::Quick)
+    target_link_libraries(mars-ui PRIVATE mars-kitplugin)
+
     add_subdirectory(calculator)
     add_dependencies(mars-ui mars-calculator)
 

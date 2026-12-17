@@ -1,6 +1,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <QQmlExtensionPlugin>
 #include <QQuickWindow>
 #include <QSocketNotifier>
 #include <QSurfaceFormat>
@@ -22,6 +23,8 @@
 #include "shell/measurementswitches.h"
 #include "shell/qmlhotreload.h"
 #include "shell/shell.h"
+
+Q_IMPORT_QML_PLUGIN(Mars_KitPlugin)
 
 using namespace Qt::StringLiterals;
 
