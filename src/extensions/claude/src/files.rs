@@ -9,6 +9,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
+use mars_ext::util::py;
 use serde_json::Value;
 
 use super::remotes::RemoteTail;
@@ -16,7 +17,6 @@ use super::session::Session;
 use super::session::shown_in_list;
 use super::text::first_line;
 use super::text::last_step;
-use crate::util::py;
 
 pub(super) const TRANSCRIPT_TAIL_BYTES: usize = 256 * 1024;
 const START_TIME_FIELD_AFTER_NAME: usize = 19;

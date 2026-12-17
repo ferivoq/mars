@@ -1,8 +1,9 @@
 use std::collections::HashMap;
 use std::mem;
 
-use rustix::process::Pid;
-use rustix::process::PidfdFlags;
+use mars_ext::util::now_s;
+use mars_ext::util::process_exit;
+use mars_ext::util::send_if_listening;
 
 use super::Watcher;
 use super::awake::LID_TOPIC;
@@ -10,9 +11,6 @@ use super::files;
 use super::session::Session;
 use super::session::Status;
 use super::view;
-use crate::util::clock;
-use crate::util::fd::readable_fd;
-use crate::util::send_if_listening::send_if_listening;
 
 const SEEN_WHEN_FIRST_NOTICED_DONE_FOR_S: f64 = 30.0 * 60.0;
 
@@ -85,7 +83,7 @@ impl Watcher {
         else {
             return;
         };
-        let now = clock::now_s();
+        let now = now_s();
         let mut list: Vec<Session> = found.into_values().collect();
         list.extend(self.remotes.sessions());
         for session in &mut list {
@@ -118,10 +116,7 @@ impl Watcher {
             if self.exit_waits.contains_key(&pid) {
                 continue;
             }
-            let Some(fd) = Pid::from_raw(pid)
-                .and_then(|raw| rustix::process::pidfd_open(raw, PidfdFlags::empty()).ok())
-                .and_then(|fd| readable_fd(fd).ok())
-            else {
+            let Ok(fd) = process_exit(pid.cast_unsigned()) else {
                 continue;
             };
             let exits = self.exits_tx.clone();

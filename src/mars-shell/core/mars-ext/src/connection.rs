@@ -7,15 +7,15 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::Value;
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncWriteExt, BufReader};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{mpsc, oneshot};
 
+use crate::util::lines::read_line;
 use crate::wire::{Answer, Failure, FromExtension, ToExtension};
 
 const PASSED_SOCKET: RawFd = 3;
-const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
@@ -156,14 +156,8 @@ async fn read(reader: OwnedReadHalf, events: mpsc::UnboundedSender<Event>, waiti
     let mut line = Vec::new();
     loop {
         line.clear();
-        match (&mut reader)
-            .take(MAX_LINE_BYTES as u64)
-            .read_until(b'\n', &mut line)
-            .await
-        {
-            Ok(0) | Err(_) => break,
-            Ok(_) if !line.ends_with(b"\n") => break,
-            Ok(_) => {}
+        if !matches!(read_line(&mut reader, &mut line).await, Ok(true)) {
+            break;
         }
         let Some(message) = ToExtension::decode(&line) else {
             continue;

@@ -1,6 +1,5 @@
 pub mod accounts;
 pub mod activatable_app;
-pub mod age;
 pub mod app_scope;
 pub mod arrivals;
 pub mod atomic_file;
@@ -21,22 +20,20 @@ pub mod file_chooser;
 pub mod file_manager;
 pub mod file_mode;
 pub mod file_uri;
-pub mod free_name;
 pub mod fingerprint;
 pub mod fingerprint_readers;
 pub mod fontconfig;
+pub mod free_name;
 pub mod heap;
 pub mod helper;
 pub mod helper_child;
 pub mod icon_rect;
 pub mod idle_inhibitor;
-pub mod inotify;
 pub mod installed_package;
 pub mod jobs;
 pub mod kept_lines;
 pub mod libarchive;
 pub mod lid;
-pub mod lines;
 pub mod machine_sleep;
 pub mod memory_info;
 pub mod name_owner;
@@ -45,7 +42,6 @@ pub mod package_energy;
 pub mod pci;
 pub mod process_name;
 pub mod process_stat;
-pub mod py;
 pub mod qr;
 pub mod recently_used;
 pub mod requester;
@@ -68,28 +64,24 @@ pub mod wire_name;
 pub mod wire_path;
 pub mod xdg;
 
-mod clock;
-mod detached;
-mod fd;
 mod first_this_login;
 mod held_or_restart;
 mod placed_in_background;
 mod random;
-mod remove_if_present;
-mod send_if_listening;
 mod signal_each_named;
 mod system_root;
 mod which;
 
-pub use clock::{mono, ms_since_epoch, now_ms, now_s, now_whole_s, sleep_until, time_asleep};
-pub use detached::{reaped_when_done, spawn_detached, spawn_in_own_session};
-pub use fd::{process_exit, readable_fd};
 pub use first_this_login::first_this_login;
 pub use held_or_restart::held_or_restart;
+pub use mars_ext::util::{age, inotify, lines, py};
+pub use mars_ext::util::{
+    mono, ms_since_epoch, now_ms, now_s, now_whole_s, process_exit, readable_fd, reaped_when_done,
+    remove_if_present, send_if_listening, sleep_until, spawn_detached, spawn_in_own_session,
+    time_asleep,
+};
 pub use placed_in_background::placed_in_background;
 pub use random::random_hex;
-pub use remove_if_present::remove_if_present;
-pub use send_if_listening::send_if_listening;
 pub use signal_each_named::signal_each_named;
 pub use system_root::system_root;
 pub use which::{which, which_outside};

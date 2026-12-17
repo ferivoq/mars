@@ -17,6 +17,21 @@ fn whole(count: f64) -> i64 {
     count as i64
 }
 
+const SECONDS_PER_HOUR: i64 = 3600;
+const SECONDS_PER_MINUTE: i64 = 60;
+
+#[must_use]
+pub fn clock(seconds: i64) -> String {
+    let seconds = seconds.max(0);
+    let minutes = seconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE;
+    let rest = seconds % SECONDS_PER_MINUTE;
+    if seconds >= SECONDS_PER_HOUR {
+        format!("{}:{minutes:02}:{rest:02}", seconds / SECONDS_PER_HOUR)
+    } else {
+        format!("{minutes}:{rest:02}")
+    }
+}
+
 fn plural_days(days: i64) -> String {
     if days == 1 {
         "1 day".into()
@@ -25,7 +40,8 @@ fn plural_days(days: i64) -> String {
     }
 }
 
-fn duration(seconds: f64) -> String {
+#[must_use]
+pub fn duration(seconds: f64) -> String {
     let minutes = whole((seconds / 60.0).round());
     if minutes >= MINUTES_PER_DAY && minutes % MINUTES_PER_DAY == 0 {
         return plural_days(minutes / MINUTES_PER_DAY);
@@ -40,12 +56,12 @@ fn duration(seconds: f64) -> String {
 }
 
 #[must_use]
-pub(crate) fn is_just_now(seconds: f64) -> bool {
+pub fn is_just_now(seconds: f64) -> bool {
     seconds < JUST_NOW_BELOW_SECONDS
 }
 
 #[must_use]
-pub(crate) fn elapsed(seconds: f64) -> String {
+pub fn elapsed(seconds: f64) -> String {
     let seconds = seconds.max(0.0);
     if is_just_now(seconds) {
         JUST_NOW.into()
@@ -70,7 +86,7 @@ fn date_text(then: &Zoned, now: &Zoned) -> String {
     clippy::cast_possible_truncation,
     reason = "a span of seconds in milliseconds fits an i64"
 )]
-fn ago_at(seconds: f64, now: &Zoned) -> String {
+pub fn ago_at(seconds: f64, now: &Zoned) -> String {
     if is_just_now(seconds) {
         return JUST_NOW.into();
     }
@@ -82,8 +98,17 @@ fn ago_at(seconds: f64, now: &Zoned) -> String {
 }
 
 #[must_use]
-pub(crate) fn ago(seconds: f64) -> String {
+pub fn ago(seconds: f64) -> String {
     ago_at(seconds, &Zoned::now())
+}
+
+#[must_use]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a span of seconds between two epoch times is far inside f64's exact integers"
+)]
+pub fn ago_since(then_epoch_s: i64, now_epoch_s: i64) -> String {
+    ago((now_epoch_s - then_epoch_s) as f64)
 }
 
 #[cfg(test)]
@@ -113,6 +138,22 @@ mod tests {
         let now: Zoned = "2026-11-22T12:00:00[UTC]".parse().unwrap();
         for (seconds, want) in cases {
             assert_eq!(ago_at(seconds, &now), want, "{seconds} s");
+        }
+    }
+
+    #[test]
+    fn clock_matches_format_clock_in_the_ui() {
+        let cases = [
+            (-4, "0:00"),
+            (0, "0:00"),
+            (5, "0:05"),
+            (61, "1:01"),
+            (3599, "59:59"),
+            (3600, "1:00:00"),
+            (3725, "1:02:05"),
+        ];
+        for (seconds, want) in cases {
+            assert_eq!(clock(seconds), want, "{seconds} s");
         }
     }
 

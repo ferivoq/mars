@@ -340,7 +340,7 @@ Arithmetic is worked out here with CPython's number rules, which the goldens pin
   `&index=`) shows once, its best-ranked visit. A leading unread count ("(19) ") is dropped
   from titles first.
 - A row: the title (else the address), the site without `www.` below it, history adds "visited
-  3 h ago" (`util/age.rs`, shared with projects' "used …"); caption Bookmark or History; Zen's icon.
+  3 h ago" (`util::age`, from mars-ext, shared with projects' "used …"); caption Bookmark or History; Zen's icon.
   Enter is `spawn.cmd {argv: [zen-browser, URL], app: true}`: a running Zen opens it in its
   window. With no Zen desktop entry installed (the profile folder outlives the package) no page
   rows are listed.

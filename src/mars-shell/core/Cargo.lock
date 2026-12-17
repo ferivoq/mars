@@ -2469,7 +2469,11 @@ dependencies = [
 name = "mars-ext"
 version = "0.1.0"
 dependencies = [
+ "jiff",
+ "log",
+ "mars-core-proto",
  "rustix",
+ "serde",
  "serde_json",
  "tokio",
 ]

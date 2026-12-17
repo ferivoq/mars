@@ -1,5 +1,6 @@
 use std::fmt::Write;
 
+use mars_ext::util::py;
 use serde_json::Value;
 use serde_json::json;
 
@@ -8,7 +9,6 @@ use super::session::Status;
 use super::text::Elapsed;
 use super::text::first_line;
 use super::text::state_text;
-use crate::util::py;
 
 const GLYPH_PERMISSION: &str = "\u{f0bc4}";
 const GLYPH_QUESTION: &str = "\u{f1738}";

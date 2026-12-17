@@ -3,9 +3,8 @@ use std::io;
 use std::path::PathBuf;
 
 use mars_ext::Core;
+use mars_ext::util::remove_if_present;
 use serde_json::{Value, json};
-
-use crate::util::remove_if_present::remove_if_present;
 
 const LID_AWAKE: &str = "lid-awake";
 pub(super) const LID_TOPIC: &str = "arrangement.lid";

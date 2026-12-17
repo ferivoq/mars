@@ -2,6 +2,8 @@ use std::collections::HashMap;
 use std::mem;
 use std::path::PathBuf;
 
+use mars_ext::util::inotify::Watch;
+use mars_ext::util::now_s;
 use serde_json::Value;
 
 use super::Watcher;
@@ -13,8 +15,6 @@ use super::remotes::RemoteTail;
 use super::session::Session;
 use super::session::Status;
 use super::view;
-use crate::util::clock;
-use crate::util::inotify::Watch;
 
 impl Watcher {
     pub(super) async fn publish(&mut self) {
@@ -55,7 +55,7 @@ impl Watcher {
             })
             .collect();
         let unnoticed = self.unnoticed(&shown);
-        let now = clock::now_s();
+        let now = now_s();
         self.core.publish(
             "sessions",
             Value::Array(view::rows(&shown, now, &self.vscode_icons)),

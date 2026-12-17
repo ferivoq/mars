@@ -1,8 +1,9 @@
 # claude: the Claude Code sessions, and going to them
 
 An extension (modules/ext/CONTEXT.md in core, INTERFACE 3.25i): `mars-ext-claude` is its `run`.
-It links only `core/mars-ext`; nothing of core's code. Its own cargo workspace (`[workspace]` in
-`Cargo.toml`), with core's lints copied in. Goldens in `goldens/claude.jsonl`.
+It links only `core/mars-ext` (helpers shared with core under `mars_ext::util`), nothing else of
+core's code. Its own cargo workspace (`[workspace]` in `Cargo.toml`), with core's lints copied
+in. Goldens in `goldens/claude.jsonl`.
 
 ## The program and the wire
 
@@ -71,7 +72,7 @@ It links only `core/mars-ext`; nothing of core's code. Its own cargo workspace (
 
 ## Rules
 
-- String rules as the goldens record them (`util/py.rs`, `util/age.rs`): lengths in code
+- String rules as the goldens record them (`mars_ext::util::py` and `age`): lengths in code
   points, whitespace including U+001C..U+001F, non-string JSON values as text (lists and objects
   come out as JSON: tool inputs don't hold those where a string is read), truthiness.
 - A session already done for 30 min when first noticed counts as seen (not news).

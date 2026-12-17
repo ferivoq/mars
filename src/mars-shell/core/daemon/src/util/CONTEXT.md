@@ -1,17 +1,8 @@
 # Shared helpers for modules
 
-## Text and number rules (py.rs)
-
-Some logic and goldens depend on CPython's text and number rules, so py.rs copies them exactly
-for the inputs that reach them: `str.isspace()` includes U+001C..U+001F; `splitlines()` breaks on \n,
-\r, \r\n, \v, \f, \x1c, \x1d, \x1e, \x85, U+2028 and U+2029 with no empty last piece;
-`int()`/`float()` take surrounding whitespace, one sign, and single underscores between digits
-(Python also takes other scripts' digits and has no upper bound; neither reaches the sysfs
-values and files read here, and an int past i64 is None); `float()` takes `inf`, `infinity` and
-`nan` in any case; `round()` halves to even; `//` and `%` floor, the remainder taking the
-divisor's sign; `sum()` of floats is Neumaier-compensated since Python 3.12, so it can differ
-from a plain loop in the last bits; Rust's `{:.N}` rounds the exact binary value with halves to
-even, as CPython does. `now_s` is wall-clock time and `mono` is monotonic time (which stops in suspend).
+`age`, `inotify`, `lines`, `py`, the clock, detached spawns, fds, `remove_if_present` and
+`send_if_listening` are `mars-ext`'s (`core/mars-ext/CONTEXT.md`), re-exported here: extensions
+use the same ones.
 
 ## which (which.rs)
 
@@ -199,11 +190,9 @@ when the service's name changes owner. A burst of signals within 5 ms is one upd
   (10 s) and TimeoutStartSec (6 min), the same in the `firewall` and `wifi-network` units:
   changing them in one means changing them in both, and the constants here.
 
-## inotify (inotify.rs)
+## State files (state_file_watch.rs)
 
-Reads until EAGAIN so one wake-up returns every event the kernel has.
-
-`StateFileWatch` (state_file_watch.rs) follows one file in a folder that may not exist yet:
+`StateFileWatch` follows one file in a folder that may not exist yet:
 the folder and the nearest of its ancestors that exists (normally its parent). When the next
 folder on the way comes, or that ancestor goes, it moves along the path, so a state folder made
 after core started (the first tripwire scan, a first install) is still picked up.
@@ -242,16 +231,6 @@ parser.
 curl to a file, https only, with a size cap: the callers say what a failure means to the user.
 A cache file's mtime is its last use (`recently_used::touched`); mars-cleanup reads it to prune
 the cache folders on its daily run.
-
-## Ages (age.rs)
-- Core publishes timestamps and the ui words them with `Format.ago` (ui/qml/design/base/Format.qml).
-  `age::ago` exists only for text the ui cannot compose (launcher
-  row subtitles); a test pins their wording to Format.ago. Change both together. From 7 days on
-  `ago` is a date ("3 Nov" this year, "Mar 2025" older), in local time.
-- `age::clock` (m:ss, h:mm:ss) is the daemon-only twin of `Format.clock`, for composite strings
-  (a vpn status line, a calendar timer sub); lone durations are published as seconds.
-- Byte sizes are never worded by the daemon: publish bytes, the ui uses `Format.bytes` (KB/MB/GB,
-  SI, one decimal under 10) and `Format.bytesOf(done, total)` ("312 of 840 MB").
 
 ## HTTP (the mars-fetch crate: http.rs, download.rs)
 
@@ -361,11 +340,6 @@ The client waits 2.5 s, past the 2 s throttle window: a throttled connection wai
 until the window ends, and giving up sooner blanks the watts while still spending the budget.
 `read_once` is the only call: it blocks (the root script answers in ~50 ms; every reader calls it
 from a blocking thread) and returns when the reply came, the time power and camera divide by.
-
-## Time asleep (clock.rs)
-
-`time_asleep` is `CLOCK_BOOTTIME − CLOCK_MONOTONIC`: how long the machine was suspended since
-boot. It grows only across a sleep, so a jump between two looks means the machine slept.
 
 ## QR codes (qr.rs)
 

@@ -17,10 +17,9 @@ path = "src/main.rs"
 [dependencies]
 mars-ext = { path = "../../mars-shell/core/mars-ext" }
 anyhow = "1.0.104"
-jiff = { version = "0.2.43", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 env_logger = { version = "0.11.11", default-features = false, features = ["auto-color", "humantime"] }
 log = "0.4.35"
-rustix = { version = "1.1.6", features = ["fs", "process"] }
+rustix = { version = "1.1.6", features = ["process"] }
 serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
 tokio = { version = "1.54.1", features = ["rt", "net", "time", "io-util", "sync", "macros", "process"] }
 

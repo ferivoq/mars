@@ -2,6 +2,7 @@ use std::mem;
 use std::process::Command;
 
 use mars_ext::Failure;
+use mars_ext::util::spawn_detached;
 use serde_json::Value;
 use serde_json::json;
 
@@ -12,7 +13,6 @@ use super::jump::CLIENTS_TOPIC;
 use super::paths::SEEN_FILE_NAME;
 use super::session::Session;
 use super::session::Status;
-use crate::util::detached::spawn_detached;
 
 const CODE_PROGRAM: &str = "code";
 const FOCUS_WINDOW: &str = "hypr.focus_window";

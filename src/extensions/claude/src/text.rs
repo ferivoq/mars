@@ -1,12 +1,12 @@
 use std::fmt::Write;
 
+use mars_ext::util::age;
+use mars_ext::util::py;
 use serde_json::Map;
 use serde_json::Value;
 
 use super::session::Session;
 use super::session::Status;
-use crate::util::age;
-use crate::util::py;
 
 const BASH_DESCRIPTION_CHARS: usize = 70;
 const BASH_COMMAND_CHARS: usize = 40;
