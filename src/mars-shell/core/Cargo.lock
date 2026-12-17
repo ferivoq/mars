@@ -1135,6 +1135,7 @@ dependencies = [
  "mars-core-drivers",
  "mars-core-emoji",
  "mars-core-explorer",
+ "mars-core-ext",
  "mars-core-files",
  "mars-core-fingerprint",
  "mars-core-firewall",
@@ -1306,6 +1307,7 @@ dependencies = [
 name = "mars-core-bar"
 version = "0.1.0"
 dependencies = [
+ "log",
  "mars-core-hypr-socket",
  "mars-core-kit",
  "mars-core-proto",
@@ -1597,6 +1599,22 @@ dependencies = [
  "serde_json",
  "tokio",
  "zbus",
+]
+
+[[package]]
+name = "mars-core-ext"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "log",
+ "mars-core-bar",
+ "mars-core-kit",
+ "mars-core-proto",
+ "mars-prefix",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "toml_edit",
 ]
 
 [[package]]

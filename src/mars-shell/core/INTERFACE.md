@@ -4166,6 +4166,31 @@ after `history.undo_to` or `history.cancel` finishes; nothing polls (modules/his
   or "Nothing was undone" when the computer started without undoing; a click opens Settings >
   About at "Update History" (`undone.history_answered`).
 
+### 3.25i `ext` (the installed extensions)
+Each installed extension's own topics and verbs, passed between clients and the extension's
+program (modules/ext/CONTEXT.md). Its manifest names them; nothing else of its is reachable.
+- Topic `ext` (state): `{installed: [{id, surface, name, bar: {file, run} | null, panel: FILE |
+  null}]}`, the installed extensions as read at core start, with whole paths of the bar item's
+  and panel's QML files. `surface` (`ext.ID`) is the bar item's id in the `bar` topic's `items`
+  (3.1y) and the panel's name.
+- Topics `ext.ID.NAME`, state or list as the manifest's `[topics]` says, published by the
+  extension (`ready: false` until it first does). They keep their value while the extension
+  isn't running.
+- `ext.ID.VERB {...}` for each VERB in the manifest's `commands`: passed to the extension, whose
+  answer is the reply. `unknown` for an extension that isn't installed or a verb its manifest
+  doesn't name, `unavailable` when it didn't start or stopped before answering. No timeout of
+  core's; `denied` on an observing core.
+
+The extension's wire, one JSON object per line on `%t/mars-ext/ID.sock` (core connects; the
+child wire's shapes, 3.1w, in both directions):
+- core → extension: `{id, op, args}` a call of its own verb (op without `ext.ID.`), `{tell:
+  {shown: [SURFACE...]}}` the shown surfaces named `ext.ID` or `ext.ID.*` (on connecting and on
+  every change), `{id, done}` / `{id, failed: {code, msg}}` the answer to its call.
+- extension → core: `{id, done}` / `{id, failed: {code, msg}}` its answer (`note`s are dropped),
+  `{id, op, args}` a call of a core command its manifest's `[uses] commands` names, made as a
+  `ctl` caller (`failed` `denied` otherwise, `bad_request` when args isn't an object), `{publish: NAME, value}` a whole new value of `ext.ID.NAME` (dropped
+  unless the manifest names it with that kind).
+
 ### 3.26 Command lines (ctl)
 `mars-core-ctl` (Rust, std only, fast start): `sub TOPIC…` (prints JSON lines), `call CMD [k=v…|JSON]`,
 `snap TOPIC`, `topics`, plus the old command lines as subcommands so the shims become one line each:

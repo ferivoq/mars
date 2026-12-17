@@ -1,0 +1,14 @@
+[Unit]
+Description=Mars extension %i (src/mars-shell/core/daemon/src/modules/ext)
+After=graphical-session.target
+PartOf=graphical-session.target
+Requires=mars-ext@%i.socket
+
+[Service]
+Environment=MARS_PREFIX=@MARS_PREFIX@
+Slice=app-mars\x2dextensions.slice
+Type=simple
+ExecStart=@MARS_PREFIX@/lib/mars/extensions/%i/run
+Restart=on-failure
+RestartSec=2
+InaccessiblePaths=-%t/mars -%t/mars-dev -%t/mars-shell -%t/mars-shell.sock -%t/mars-ext

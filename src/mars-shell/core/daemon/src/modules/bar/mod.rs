@@ -19,6 +19,7 @@ use crate::modules::theme::settings_file::{
 };
 use crate::modules::theme::trial::{Mode, SettingsFiles};
 
+pub use item_runs::{ExtensionItem, Run};
 use item_runs::{ITEMS, ItemRuns};
 pub use numbering::Numbering;
 use numbering::{FROM_ONE, FROM_ZERO};
@@ -38,7 +39,9 @@ const BIND_WORKSPACE_KEYS: &str = "mars_bind_workspace_keys()";
 const EVAL_TIMEOUT: Duration = Duration::from_secs(1);
 const DEFAULT_SHORTCUTS: bool = true;
 
-pub struct Bar;
+pub struct Bar {
+    pub extension_items: Vec<ExtensionItem>,
+}
 
 impl Module for Bar {
     fn id(&self) -> &'static str {
@@ -54,17 +57,23 @@ impl Module for Bar {
     }
 
     fn run(&self, ctx: Ctx) -> BoxFuture {
+        let defaults = ItemRuns::defaults(&self.extension_items);
         Box::pin(async move {
             let files = SettingsFiles::of(&ctx.opts.dir);
             let saved = files.clone();
             let chosen =
                 tokio::task::spawn_blocking(move || saved.in_effect_or_default().bar).await?;
-            ctx.state(TOPIC, shown(&chosen));
+            ctx.state(TOPIC, shown(&chosen, &defaults));
+            let bar = Saving {
+                ctx: &ctx,
+                files: &files,
+                defaults: &defaults,
+            };
             loop {
                 let cmd = ctx.cmd().await;
                 match cmd.verb.as_str() {
-                    "bar.set" => set(&ctx, &files, cmd).await,
-                    "bar.reset_places" => reset_places(&ctx, &files, cmd).await,
+                    "bar.set" => bar.set(cmd).await,
+                    "bar.reset_places" => bar.reset_places(cmd).await,
                     verb => cmd
                         .reply
                         .err(CmdError::unknown(format!("no command {verb}"))),
@@ -75,10 +84,10 @@ impl Module for Bar {
 }
 
 #[must_use]
-fn shown(chosen: &BarSetting) -> Value {
+fn shown(chosen: &BarSetting, defaults: &ItemRuns) -> Value {
     let workspaces = chosen.workspaces.as_deref();
     let logo = chosen.logo.as_deref();
-    let items = ItemRuns::in_effect(&chosen.start, &chosen.end);
+    let items = defaults.in_effect(&chosen.start, &chosen.end);
     let (place, end) = (Place::of_workspaces(workspaces), End::of_logo(logo));
     let look = Look::in_effect(chosen);
     json!({
@@ -91,37 +100,56 @@ fn shown(chosen: &BarSetting) -> Value {
         "workspaces": WORKSPACES_PLACES.in_effect(workspaces),
         "logo": LOGO_ENDS.in_effect(logo),
         "items": items.shown(),
-        "moved": places::moved(&items, place, end),
+        "moved": places::moved(&items, defaults, place, end),
         "places": Places::derived(&items, place, end).shown(),
     })
 }
 
-async fn set(ctx: &Ctx, files: &SettingsFiles, cmd: Cmd) {
-    let asked = match ctx.acting() {
-        Ok(()) => look_in_effect(files)
-            .await
-            .and_then(|current| entries(&cmd.args, &current)),
-        Err(error) => Err(error),
-    };
-    let saved = match asked {
-        Ok(entries) => published(ctx, files, entries).await,
-        Err(error) => Err(error),
-    };
-    let renumbered = cmd.args.get(BAR_NUMBERING).is_some();
-    let done = match saved {
-        Ok(()) if renumbered => workspace_keys_bound().await,
-        saved => saved,
-    };
-    cmd.reply.send(done.map(|()| json!({})));
+struct Saving<'a> {
+    ctx: &'a Ctx,
+    files: &'a SettingsFiles,
+    defaults: &'a ItemRuns,
 }
 
-async fn reset_places(ctx: &Ctx, files: &SettingsFiles, cmd: Cmd) {
-    let entries = Vec::from(PLACE_KEYS.map(|key| (key, Entry::Absent)));
-    let done = match ctx.acting() {
-        Ok(()) => published(ctx, files, entries).await,
-        Err(error) => Err(error),
-    };
-    cmd.reply.send(done.map(|()| json!({})));
+impl Saving<'_> {
+    async fn set(&self, cmd: Cmd) {
+        let asked = match self.ctx.acting() {
+            Ok(()) => look_in_effect(self.files)
+                .await
+                .and_then(|current| entries(&cmd.args, &current, self.defaults)),
+            Err(error) => Err(error),
+        };
+        let saved = match asked {
+            Ok(entries) => self.published(entries).await,
+            Err(error) => Err(error),
+        };
+        let renumbered = cmd.args.get(BAR_NUMBERING).is_some();
+        let done = match saved {
+            Ok(()) if renumbered => workspace_keys_bound().await,
+            saved => saved,
+        };
+        cmd.reply.send(done.map(|()| json!({})));
+    }
+
+    async fn reset_places(&self, cmd: Cmd) {
+        let entries = Vec::from(PLACE_KEYS.map(|key| (key, Entry::Absent)));
+        let done = match self.ctx.acting() {
+            Ok(()) => self.published(entries).await,
+            Err(error) => Err(error),
+        };
+        cmd.reply.send(done.map(|()| json!({})));
+    }
+
+    async fn published(&self, entries: Vec<(&'static str, Entry)>) -> Result<(), CmdError> {
+        let files = self.files.clone();
+        let settings =
+            tokio::task::spawn_blocking(move || files.written(Mode::Save, BAR, &entries))
+                .await
+                .map_err(|error| CmdError::new("internal", error.to_string()))?
+                .map_err(|error| CmdError::new("failed", error.to_string()))?;
+        self.ctx.state(TOPIC, shown(&settings.bar, self.defaults));
+        Ok(())
+    }
 }
 
 async fn look_in_effect(files: &SettingsFiles) -> Result<Look, CmdError> {
@@ -132,7 +160,11 @@ async fn look_in_effect(files: &SettingsFiles) -> Result<Look, CmdError> {
     Ok(Look::in_effect(&chosen))
 }
 
-fn entries(args: &Value, current: &Look) -> Result<Vec<(&'static str, Entry)>, CmdError> {
+fn entries(
+    args: &Value,
+    current: &Look,
+    defaults: &ItemRuns,
+) -> Result<Vec<(&'static str, Entry)>, CmdError> {
     let mut entries = shape::entries(args, current)?;
     for choice in &CHOICES {
         if let Some(asked) = args.get(choice.key) {
@@ -143,7 +175,7 @@ fn entries(args: &Value, current: &Look) -> Result<Vec<(&'static str, Entry)>, C
         entries.push((BAR_ZERO_ICON, ZeroIcon::entry(asked)?));
     }
     if let Some(asked) = args.get(ITEMS) {
-        entries.extend(ItemRuns::entries(asked)?);
+        entries.extend(defaults.entries(asked)?);
     }
     if let Some(asked) = args.get(BAR_SHORTCUTS) {
         entries.push((
@@ -164,20 +196,6 @@ fn flag_asked(key: &str, asked: &Value) -> Result<bool, CmdError> {
     asked
         .as_bool()
         .ok_or_else(|| CmdError::bad_request(format!("{key}: true or false")))
-}
-
-async fn published(
-    ctx: &Ctx,
-    files: &SettingsFiles,
-    entries: Vec<(&'static str, Entry)>,
-) -> Result<(), CmdError> {
-    let files = files.clone();
-    let settings = tokio::task::spawn_blocking(move || files.written(Mode::Save, BAR, &entries))
-        .await
-        .map_err(|error| CmdError::new("internal", error.to_string()))?
-        .map_err(|error| CmdError::new("failed", error.to_string()))?;
-    ctx.state(TOPIC, shown(&settings.bar));
-    Ok(())
 }
 
 async fn workspace_keys_bound() -> Result<(), CmdError> {
@@ -205,6 +223,7 @@ mod tests {
         let asked = entries(
             &json!({"numbering": "from_one", "zero_icon": "rocket"}),
             &SOLID_FULL_BAR,
+            &ItemRuns::default(),
         )
         .unwrap();
         assert_eq!(
@@ -217,6 +236,7 @@ mod tests {
         let asked = entries(
             &json!({"logo": "right", "workspaces": "left"}),
             &SOLID_FULL_BAR,
+            &ItemRuns::default(),
         )
         .unwrap();
         assert_eq!(
@@ -240,7 +260,9 @@ mod tests {
             json!({"shortcuts": "off"}),
         ] {
             assert_eq!(
-                entries(&wrong, &SOLID_FULL_BAR).unwrap_err().code,
+                entries(&wrong, &SOLID_FULL_BAR, &ItemRuns::default())
+                    .unwrap_err()
+                    .code,
                 "bad_request",
                 "{wrong}"
             );
@@ -249,14 +271,25 @@ mod tests {
 
     #[test]
     fn the_notification_shortcuts_are_on_until_turned_off() {
-        assert_eq!(shown(&BarSetting::default())["shortcuts"], json!(true));
-        let asked = entries(&json!({"shortcuts": false}), &SOLID_FULL_BAR).unwrap();
+        assert_eq!(
+            shown(&BarSetting::default(), &ItemRuns::default())["shortcuts"],
+            json!(true)
+        );
+        let asked = entries(
+            &json!({"shortcuts": false}),
+            &SOLID_FULL_BAR,
+            &ItemRuns::default(),
+        )
+        .unwrap();
         assert_eq!(asked, [(BAR_SHORTCUTS, Entry::Flag(false))]);
         let chosen = BarSetting {
             shortcuts: Some(false),
             ..BarSetting::default()
         };
-        assert_eq!(shown(&chosen)["shortcuts"], json!(false));
+        assert_eq!(
+            shown(&chosen, &ItemRuns::default())["shortcuts"],
+            json!(false)
+        );
     }
 
     #[test]
@@ -265,6 +298,7 @@ mod tests {
         let asked = entries(
             &json!({"logo": "right", "items": {"start": [], "end": every}}),
             &SOLID_FULL_BAR,
+            &ItemRuns::default(),
         );
         let keys: Vec<&str> = asked.unwrap().into_iter().map(|(key, _)| key).collect();
         assert_eq!(keys, [BAR_LOGO, BAR_START, BAR_END]);
@@ -272,7 +306,7 @@ mod tests {
 
     #[test]
     fn nothing_saved_shows_todays_bar() {
-        let state = shown(&BarSetting::default());
+        let state = shown(&BarSetting::default(), &ItemRuns::default());
         assert_eq!(
             (
                 &state["shape"],
@@ -306,7 +340,7 @@ mod tests {
             start: vec!["media".into()],
             ..BarSetting::default()
         };
-        let state = shown(&chosen);
+        let state = shown(&chosen, &ItemRuns::default());
         assert_eq!(
             state["items"]["start"],
             json!(["media", "claude", "calendar"])

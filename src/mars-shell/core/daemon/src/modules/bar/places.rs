@@ -7,8 +7,8 @@ use crate::modules::theme::settings_file::{BAR_LOGO, BAR_WORKSPACES};
 const LEFT: &str = "left";
 const MIDDLE: &str = "middle";
 const RIGHT: &str = "right";
-const LOGO: &str = "notifications";
-const WORKSPACES: &str = "workspaces";
+pub(super) const LOGO: &str = "notifications";
+pub(super) const WORKSPACES: &str = "workspaces";
 
 pub(super) const WORKSPACES_PLACES: Choice = Choice {
     key: BAR_WORKSPACES,
@@ -59,12 +59,12 @@ impl End {
 #[derive(Debug, PartialEq, Eq)]
 enum Group {
     Strip,
-    Items(Vec<&'static str>),
+    Items(Vec<String>),
 }
 
 impl Group {
     #[must_use]
-    fn of_run(ids: Vec<&'static str>) -> Vec<Group> {
+    fn of_run(ids: Vec<String>) -> Vec<Group> {
         if ids.is_empty() {
             Vec::new()
         } else {
@@ -73,10 +73,10 @@ impl Group {
     }
 
     #[must_use]
-    fn ids(&self) -> &[&'static str] {
+    fn ids(&self) -> Vec<&str> {
         match self {
-            Group::Strip => &[WORKSPACES],
-            Group::Items(ids) => ids,
+            Group::Strip => vec![WORKSPACES],
+            Group::Items(ids) => ids.iter().map(String::as_str).collect(),
         }
     }
 }
@@ -116,12 +116,12 @@ impl Places {
     fn with_logo_at(mut self, end: End) -> Places {
         match end {
             End::Left => match self.left.first_mut() {
-                Some(Group::Items(ids)) => ids.insert(0, LOGO),
-                _ => self.left.insert(0, Group::Items(vec![LOGO])),
+                Some(Group::Items(ids)) => ids.insert(0, LOGO.into()),
+                _ => self.left.insert(0, Group::Items(vec![LOGO.into()])),
             },
             End::Right => match self.right.last_mut() {
-                Some(Group::Items(ids)) => ids.push(LOGO),
-                _ => self.right.push(Group::Items(vec![LOGO])),
+                Some(Group::Items(ids)) => ids.push(LOGO.into()),
+                _ => self.right.push(Group::Items(vec![LOGO.into()])),
             },
         }
         self
@@ -138,14 +138,12 @@ impl Places {
 }
 
 #[must_use]
-pub(super) fn moved(items: &ItemRuns, workspaces: Place, logo: End) -> bool {
-    workspaces != Place::of_workspaces(None)
-        || logo != End::of_logo(None)
-        || *items != ItemRuns::default()
+pub(super) fn moved(items: &ItemRuns, defaults: &ItemRuns, workspaces: Place, logo: End) -> bool {
+    workspaces != Place::of_workspaces(None) || logo != End::of_logo(None) || items != defaults
 }
 
 #[must_use]
-fn ids_of(groups: &[Group]) -> Vec<&[&'static str]> {
+fn ids_of(groups: &[Group]) -> Vec<Vec<&str>> {
     groups.iter().map(Group::ids).collect()
 }
 
@@ -156,8 +154,12 @@ mod tests {
     const PLACES: [Place; 3] = [Place::Left, Place::Middle, Place::Right];
     const ENDS: [End; 2] = [End::Left, End::Right];
 
-    fn items(runs: &[&[&'static str]]) -> Group {
+    fn items(runs: &[&[String]]) -> Group {
         Group::Items(runs.concat())
+    }
+
+    fn logo() -> [String; 1] {
+        [LOGO.to_string()]
     }
 
     fn saved(ids: &[&str]) -> Vec<String> {
@@ -178,7 +180,7 @@ mod tests {
     #[test]
     fn workspaces_in_the_middle_split_the_items_around_them() {
         let runs = ItemRuns::default();
-        let (start, end, logo) = (runs.start(), runs.end(), [LOGO]);
+        let (start, end, logo) = (runs.start(), runs.end(), logo());
         assert_layouts(
             Place::Middle,
             Places {
@@ -197,7 +199,7 @@ mod tests {
     #[test]
     fn workspaces_on_the_left_send_the_items_right() {
         let runs = ItemRuns::default();
-        let (start, end, logo) = (runs.start(), runs.end(), [LOGO]);
+        let (start, end, logo) = (runs.start(), runs.end(), logo());
         assert_layouts(
             Place::Left,
             Places {
@@ -216,7 +218,7 @@ mod tests {
     #[test]
     fn workspaces_on_the_right_send_the_items_left() {
         let runs = ItemRuns::default();
-        let (start, end, logo) = (runs.start(), runs.end(), [LOGO]);
+        let (start, end, logo) = (runs.start(), runs.end(), logo());
         assert_layouts(
             Place::Right,
             Places {
@@ -234,20 +236,24 @@ mod tests {
 
     #[test]
     fn every_layout_shows_each_id_once_in_groups_that_hold_something_with_the_logo_at_its_end() {
-        let every = saved(&ItemRuns::default().together());
+        let every = ItemRuns::default().together();
         let some_runs = [
             ItemRuns::default(),
-            ItemRuns::in_effect(&[], &every),
-            ItemRuns::in_effect(&every, &[]),
-            ItemRuns::in_effect(&saved(&["power", "media"]), &saved(&["claude", "wifi"])),
+            ItemRuns::default().in_effect(&[], &every),
+            ItemRuns::default().in_effect(&every, &[]),
+            ItemRuns::default().in_effect(&saved(&["power", "media"]), &saved(&["claude", "wifi"])),
         ];
         for runs in &some_runs {
-            let mut every_id = [&[LOGO, WORKSPACES][..], runs.start(), runs.end()].concat();
+            let together = runs.together();
+            let mut every_id: Vec<&str> = [LOGO, WORKSPACES]
+                .into_iter()
+                .chain(together.iter().map(String::as_str))
+                .collect();
             every_id.sort_unstable();
             for workspaces in PLACES {
                 for logo in ENDS {
                     let places = Places::derived(runs, workspaces, logo);
-                    let groups: Vec<&[&str]> = places
+                    let groups: Vec<Vec<&str>> = places
                         .left
                         .iter()
                         .chain(&places.middle)
@@ -261,13 +267,19 @@ mod tests {
                         groups.iter().all(|group| !group.is_empty()),
                         "{workspaces:?} {logo:?}"
                     );
-                    let far_left = places.left.first().and_then(|group| group.ids().first());
-                    let far_right = places.right.last().and_then(|group| group.ids().last());
+                    let far_left = places
+                        .left
+                        .first()
+                        .and_then(|group| group.ids().first().copied());
+                    let far_right = places
+                        .right
+                        .last()
+                        .and_then(|group| group.ids().last().copied());
                     let at_its_end = match logo {
                         End::Left => far_left,
                         End::Right => far_right,
                     };
-                    assert_eq!(at_its_end, Some(&LOGO), "{workspaces:?} {logo:?}");
+                    assert_eq!(at_its_end, Some(LOGO), "{workspaces:?} {logo:?}");
                 }
             }
         }
@@ -285,7 +297,7 @@ mod tests {
 
     #[test]
     fn a_saved_order_splits_where_it_was_saved_only_while_the_workspaces_are_in_the_middle() {
-        let runs = ItemRuns::in_effect(
+        let runs = ItemRuns::default().in_effect(
             &saved(&["power", "media"]),
             &saved(&[
                 "claude",
@@ -304,7 +316,7 @@ mod tests {
         );
         let (start, end) = (runs.start(), runs.end());
         assert_eq!(start, ["power", "media"]);
-        let logo: &[&str] = &[LOGO];
+        let logo = &logo();
         let table = [
             (
                 Place::Left,
@@ -342,10 +354,10 @@ mod tests {
 
     #[test]
     fn an_empty_run_gives_no_group_with_the_workspaces_in_the_middle() {
-        let every = saved(&ItemRuns::default().together());
-        let runs = ItemRuns::in_effect(&[], &every);
+        let every = ItemRuns::default().together();
+        let runs = ItemRuns::default().in_effect(&[], &every);
         let places = Places::derived(&runs, Place::Middle, End::Right);
-        let logo: &[&str] = &[LOGO];
+        let logo = &logo();
         assert!(places.left.is_empty());
         assert_eq!(places.right, [items(&[runs.end(), logo])]);
     }
@@ -353,14 +365,18 @@ mod tests {
     #[test]
     fn only_the_default_places_are_not_moved() {
         let defaults = ItemRuns::default();
-        assert!(!moved(&defaults, Place::Middle, End::Left));
-        assert!(moved(&defaults, Place::Left, End::Left));
-        assert!(moved(&defaults, Place::Middle, End::Right));
-        let reordered = ItemRuns::in_effect(&saved(&["media"]), &[]);
+        assert!(!moved(&defaults, &defaults, Place::Middle, End::Left));
+        assert!(moved(&defaults, &defaults, Place::Left, End::Left));
+        assert!(moved(&defaults, &defaults, Place::Middle, End::Right));
+        let reordered = ItemRuns::default().in_effect(&saved(&["media"]), &[]);
         assert_ne!(reordered, defaults);
-        assert!(moved(&reordered, Place::Middle, End::Left));
-        let saved_as_default =
-            ItemRuns::in_effect(&saved(defaults.start()), &saved(defaults.end()));
-        assert!(!moved(&saved_as_default, Place::Middle, End::Left));
+        assert!(moved(&reordered, &defaults, Place::Middle, End::Left));
+        let saved_as_default = defaults.in_effect(defaults.start(), defaults.end());
+        assert!(!moved(
+            &saved_as_default,
+            &defaults,
+            Place::Middle,
+            End::Left
+        ));
     }
 }

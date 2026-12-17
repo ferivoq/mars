@@ -24,6 +24,7 @@ use mars_core_dock::modules::dock;
 use mars_core_drivers::modules::drivers;
 use mars_core_emoji::modules::emoji;
 use mars_core_explorer::modules::explorer;
+use mars_core_ext::modules::ext;
 use mars_core_files::modules::{drives, fileops, files, props, trash};
 use mars_core_fingerprint::modules::fingerprint;
 use mars_core_firewall::modules::firewall;
@@ -162,7 +163,11 @@ fn prompt_modules() -> Vec<Arc<dyn Module>> {
 }
 
 fn surface_modules() -> Vec<Arc<dyn Module>> {
-    vec![Arc::new(bar::Bar), Arc::new(dock::Dock)]
+    let extensions = ext::Extensions::installed();
+    let bar = bar::Bar {
+        extension_items: extensions.bar_items(),
+    };
+    vec![Arc::new(extensions), Arc::new(bar), Arc::new(dock::Dock)]
 }
 
 fn machine_modules() -> Vec<Arc<dyn Module>> {

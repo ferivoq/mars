@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::thread;
 use std::time::Duration;
 
-use mars_core_proto::Kind;
+use mars_core_proto::{Kind, Role};
 use serde_json::{Value, json};
 
 use crate::mailbox::{Cmd, CmdError, Reply};
@@ -147,6 +147,10 @@ impl State {
             "get" => Ok(
                 json!({"seen": self.seen, "last": self.last, "opened": self.opened, "closed": self.closed}),
             ),
+            "caller" => Ok(json!({
+                "role": cmd.from.role.map(Role::as_str),
+                "core_itself": cmd.from.client == 0,
+            })),
             "release" => {
                 for reply in self.hung.drain(..) {
                     reply.ok(json!({"late": true}));

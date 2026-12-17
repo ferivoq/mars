@@ -1,0 +1,8 @@
+[Unit]
+Description=Mars extension %i: its socket to mars-core (src/mars-shell/core/daemon/src/modules/ext)
+PartOf=graphical-session.target
+
+[Socket]
+ListenStream=%t/mars-ext/%i.sock
+SocketMode=0600
+DirectoryMode=0700

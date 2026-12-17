@@ -26,6 +26,7 @@ members = [
     "modules/drivers",
     "modules/emoji",
     "modules/explorer",
+    "modules/ext",
     "modules/files",
     "modules/fingerprint",
     "modules/firewall",
@@ -128,6 +129,7 @@ mars-core-dock = { path = "modules/dock" }
 mars-core-drivers = { path = "modules/drivers" }
 mars-core-emoji = { path = "modules/emoji" }
 mars-core-explorer = { path = "modules/explorer" }
+mars-core-ext = { path = "modules/ext" }
 mars-core-files = { path = "modules/files" }
 mars-core-fingerprint = { path = "modules/fingerprint" }
 mars-core-firewall = { path = "modules/firewall" }

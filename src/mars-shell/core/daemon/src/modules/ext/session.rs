@@ -1,0 +1,309 @@
+use std::collections::{BTreeSet, HashMap};
+use std::io;
+use std::mem;
+use std::sync::Arc;
+use std::time::Duration;
+
+use mars_core_proto::extension::{FromExtension, ToExtension};
+use mars_core_proto::{Kind, Role};
+use serde_json::{Value, json};
+use tokio::io::{AsyncWriteExt, BufReader};
+use tokio::net::UnixStream;
+use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
+use tokio::sync::{mpsc, watch};
+use tokio::task::JoinSet;
+use tokio::time;
+
+use crate::hub::{ClientId, Shown};
+use crate::mailbox::{Cmd, CmdError, Reply};
+use crate::module::Ctx;
+use crate::util::lines::read_line;
+
+use super::manifest::Manifest;
+use super::triggers::Triggers;
+
+const KNOWN_CODES: [&str; 10] = [
+    "bad_request",
+    "unknown",
+    "denied",
+    "unavailable",
+    "not_found",
+    "canceled",
+    "busy",
+    "timeout",
+    "internal",
+    "failed",
+];
+const SEND_TIMEOUT: Duration = Duration::from_secs(5);
+const KEPT_LINE_BYTES: usize = 64 * 1024;
+
+pub(super) enum Ended {
+    Stopped { triggered: bool },
+    NotStarted,
+    Removed,
+}
+
+pub(super) struct Session<'link> {
+    ctx: &'link Ctx,
+    manifest: &'link Manifest,
+    client: ClientId,
+    reader: BufReader<OwnedReadHalf>,
+    line: Vec<u8>,
+    writer: OwnedWriteHalf,
+    triggered: bool,
+    asked: HashMap<u64, Reply>,
+    next_id: u64,
+    answering: JoinSet<ToExtension>,
+    shown: watch::Receiver<Shown>,
+}
+
+impl<'link> Session<'link> {
+    pub(super) fn new(ctx: &'link Ctx, manifest: &'link Manifest, stream: UnixStream) -> Self {
+        let (reader, writer) = stream.into_split();
+        let (client, _) = ctx.hub.add_client(Role::Ctl);
+        Session {
+            ctx,
+            manifest,
+            client,
+            reader: BufReader::new(reader),
+            line: Vec::new(),
+            writer,
+            triggered: false,
+            asked: HashMap::new(),
+            next_id: 1,
+            answering: JoinSet::new(),
+            shown: ctx.shown(),
+        }
+    }
+
+    pub(super) async fn run(
+        mut self,
+        first: Option<Cmd>,
+        commands: &mut mpsc::Receiver<Cmd>,
+        triggers: &Triggers,
+    ) -> Ended {
+        let ended = self.relay(first, commands, triggers).await;
+        for (_, reply) in self.asked.drain() {
+            reply.err(CmdError::unavailable(format!(
+                "{} stopped",
+                self.manifest.name
+            )));
+        }
+        ended
+    }
+
+    async fn relay(
+        &mut self,
+        first: Option<Cmd>,
+        commands: &mut mpsc::Receiver<Cmd>,
+        triggers: &Triggers,
+    ) -> Ended {
+        let shown_now = self.shown.borrow_and_update().clone();
+        if self.tell_shown(&shown_now).await.is_err() {
+            return self.stopped();
+        }
+        if let Some(cmd) = first
+            && self.ask(cmd).await.is_err()
+        {
+            return self.stopped();
+        }
+        loop {
+            let sent = tokio::select! {
+                read = read_line(&mut self.reader, &mut self.line) => match read {
+                    Ok(true) => self.heard_line().await,
+                    Ok(false) => return self.stopped(),
+                    Err(error) => {
+                        log::warn!("reading extension {}: {error}", self.manifest.id);
+                        return self.stopped();
+                    }
+                },
+                cmd = commands.recv() => match cmd {
+                    Some(cmd) => self.ask(cmd).await,
+                    None => return Ended::Removed,
+                },
+                Some(answered) = self.answering.join_next() => match answered {
+                    Ok(answer) => self.send(&answer).await,
+                    Err(error) => {
+                        log::warn!("a call of extension {} ended: {error}", self.manifest.id);
+                        Ok(())
+                    }
+                },
+                changed = self.shown.changed() => match changed {
+                    Ok(()) => {
+                        let shown_now = self.shown.borrow_and_update().clone();
+                        self.tell_shown(&shown_now).await
+                    }
+                    Err(_) => return Ended::Removed,
+                },
+                () = triggers.fired() => {
+                    self.triggered = true;
+                    Ok(())
+                }
+            };
+            if let Err(error) = sent {
+                log::info!("extension {} hung up: {error}", self.manifest.id);
+                return self.stopped();
+            }
+        }
+    }
+
+    fn stopped(&self) -> Ended {
+        Ended::Stopped {
+            triggered: self.triggered,
+        }
+    }
+
+    async fn heard_line(&mut self) -> io::Result<()> {
+        let line = mem::take(&mut self.line);
+        let heard = self.heard(&line).await;
+        self.line = line;
+        self.line.clear();
+        self.line.shrink_to(KEPT_LINE_BYTES);
+        heard
+    }
+
+    async fn ask(&mut self, cmd: Cmd) -> io::Result<()> {
+        let id = self.next_id;
+        self.next_id += 1;
+        let op = own_verb(&cmd.verb, self.manifest).to_string();
+        self.asked.insert(id, cmd.reply);
+        self.send(&ToExtension::Call {
+            id,
+            op,
+            args: cmd.args,
+        })
+        .await
+    }
+
+    async fn heard(&mut self, line: &[u8]) -> io::Result<()> {
+        let Some(message) = FromExtension::decode(line) else {
+            log::debug!(
+                "extension {} wrote a line that means nothing",
+                self.manifest.id
+            );
+            return Ok(());
+        };
+        match message {
+            FromExtension::Note { .. } => Ok(()),
+            FromExtension::Done { id, body } => {
+                if let Some(reply) = self.asked.remove(&id) {
+                    reply.ok(body);
+                }
+                Ok(())
+            }
+            FromExtension::Failed { id, code, msg } => {
+                if let Some(reply) = self.asked.remove(&id) {
+                    reply.err(CmdError::new(known_code(&code), msg));
+                }
+                Ok(())
+            }
+            FromExtension::Call { id, op, args } => self.call_core(id, op, args).await,
+            FromExtension::Publish { topic, value } => {
+                self.publish(&topic, value);
+                Ok(())
+            }
+        }
+    }
+
+    async fn call_core(&mut self, id: u64, op: String, args: Value) -> io::Result<()> {
+        let refused = if !self.manifest.uses.contains(&op) {
+            Some(("denied", format!("{} may not use {op}", self.manifest.name)))
+        } else if !args.is_object() {
+            Some(("bad_request", format!("{op}'s args must be an object")))
+        } else {
+            None
+        };
+        if let Some((code, msg)) = refused {
+            return self
+                .send(&ToExtension::Failed {
+                    id,
+                    code: code.into(),
+                    msg,
+                })
+                .await;
+        }
+        let answer = self.ctx.hub.ask_from(self.client, &op, args);
+        self.answering.spawn(async move {
+            match answer.await {
+                Ok(Ok(body)) => ToExtension::Done { id, body },
+                Ok(Err(error)) => ToExtension::Failed {
+                    id,
+                    code: error.code.into(),
+                    msg: error.msg,
+                },
+                Err(_) => ToExtension::Failed {
+                    id,
+                    code: "unavailable".into(),
+                    msg: format!("{op} gave no answer"),
+                },
+            }
+        });
+        Ok(())
+    }
+
+    fn publish(&self, name: &str, value: Value) {
+        let topic = self.manifest.topic(name);
+        match (self.manifest.topics.get(name), value) {
+            (Some(Kind::State), value @ Value::Object(_)) => self.ctx.state(&topic, value),
+            (Some(Kind::List), Value::Array(rows)) => self.ctx.list(&topic, rows),
+            (Some(_), _) => log::warn!(
+                "extension {} published {topic} in the wrong shape",
+                self.manifest.id
+            ),
+            (None, _) => log::warn!(
+                "extension {} published {topic}, which its manifest doesn't name",
+                self.manifest.id
+            ),
+        }
+    }
+
+    async fn tell_shown(&mut self, shown: &Arc<BTreeSet<String>>) -> io::Result<()> {
+        let own = self.manifest.surface();
+        let surfaces: Vec<&str> = shown
+            .iter()
+            .map(String::as_str)
+            .filter(|surface| is_own_surface(surface, &own))
+            .collect();
+        self.send(&ToExtension::Tell {
+            body: json!({ "shown": surfaces }),
+        })
+        .await
+    }
+
+    async fn send(&mut self, message: &ToExtension) -> io::Result<()> {
+        time::timeout(SEND_TIMEOUT, self.writer.write_all(&message.encode()))
+            .await
+            .unwrap_or_else(|_| {
+                Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "it stopped reading",
+                ))
+            })
+    }
+}
+
+impl Drop for Session<'_> {
+    fn drop(&mut self) {
+        self.ctx.hub.drop_client(self.client);
+    }
+}
+
+fn own_verb<'verb>(verb: &'verb str, manifest: &Manifest) -> &'verb str {
+    verb.strip_prefix(&manifest.surface())
+        .and_then(|rest| rest.strip_prefix('.'))
+        .unwrap_or(verb)
+}
+
+fn is_own_surface(surface: &str, own: &str) -> bool {
+    surface
+        .strip_prefix(own)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+}
+
+fn known_code(code: &str) -> &'static str {
+    KNOWN_CODES
+        .iter()
+        .find(|known| **known == code)
+        .copied()
+        .unwrap_or("failed")
+}

@@ -45,7 +45,7 @@ async fn serve_client(hub: Hub, stream: UnixStream, role_check: RoleCheck) -> io
     };
     if !role_check.allows(role, peer_pid).await {
         log::warn!(
-            "refused the {} role to pid {}: it isn't mars-ui.service",
+            "refused the {} role to pid {}: its unit may not have it",
             role.as_str(),
             peer_pid.unwrap_or(0)
         );

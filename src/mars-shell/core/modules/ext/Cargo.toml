@@ -1,0 +1,21 @@
+[package]
+name = "mars-core-ext"
+description = "mars-core's ext module: the installed extensions"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+mars-core-bar.workspace = true
+mars-core-kit.workspace = true
+mars-prefix.workspace = true
+anyhow.workspace = true
+log.workspace = true
+mars-core-proto.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+toml_edit.workspace = true
+
+[lints]
+workspace = true
