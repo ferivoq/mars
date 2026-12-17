@@ -3,6 +3,7 @@ mod center;
 mod code;
 mod commands;
 mod dnd_file;
+mod hooked;
 mod markup;
 pub mod note;
 mod note_ids;
@@ -16,12 +17,13 @@ mod toasts;
 
 use mars_core_proto::Kind;
 
+use crate::hooks::Hooks;
 use crate::module::{BoxFuture, Ctx, Module};
 use runner::Runner;
 
 pub use quiet::Quieters;
 
-pub struct Notify(pub Quieters);
+pub struct Notify(pub Quieters, pub Hooks);
 
 impl Module for Notify {
     fn id(&self) -> &'static str {
@@ -38,6 +40,7 @@ impl Module for Notify {
 
     fn run(&self, ctx: Ctx) -> BoxFuture {
         let quieters = self.0.clone();
-        Box::pin(async move { Runner::start(ctx, quieters).await?.run().await })
+        let hooks = self.1.clone();
+        Box::pin(async move { Runner::start(ctx, quieters, hooks).await?.run().await })
     }
 }

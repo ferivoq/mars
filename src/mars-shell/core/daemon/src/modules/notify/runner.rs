@@ -6,16 +6,18 @@ use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
 use serde_json::json;
-use tokio::sync::oneshot;
+use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant as TokioInstant;
 
 use super::bus::{self, Bus, Request, Serving};
 use super::center::{Asking, Center, Out};
 use super::dnd_file;
+use super::hooked::{Hooked, ask_hooks};
 use super::note::{self, Call, Note, NoteError, Parsed, Picture, Sound};
 use super::picture;
-use super::quiet::Quieters;
+use super::quiet::{self, Quieters, Verdict};
 use super::row::row;
+use crate::hooks::{Hooks, NOTIFY_INCOMING};
 use crate::module::Ctx;
 use crate::options::Profile;
 use crate::util;
@@ -50,6 +52,9 @@ impl ServerState {
 pub(super) struct Runner {
     pub(super) ctx: Ctx,
     quieters: Quieters,
+    hooks: Hooks,
+    hook_asks: mpsc::UnboundedSender<Hooked>,
+    hook_answers: mpsc::UnboundedReceiver<Hooked>,
     bus: Bus,
     server: ServerState,
     pub(super) center: Center,
@@ -62,7 +67,11 @@ pub(super) struct Runner {
 }
 
 impl Runner {
-    pub(super) async fn start(ctx: Ctx, quieters: Quieters) -> anyhow::Result<Runner> {
+    pub(super) async fn start(
+        ctx: Ctx,
+        quieters: Quieters,
+        hooks: Hooks,
+    ) -> anyhow::Result<Runner> {
         let (dnd, dnd_until) = dnd_file::load(util::now_whole_s());
         ctx.state(
             "notify",
@@ -72,8 +81,14 @@ impl Runner {
         let pictures_dir = ctx.opts.dir.join("notify");
         fs::create_dir_all(&pictures_dir)?;
         set_mode(&pictures_dir, PICTURES_DIR_MODE)?;
+        let (hook_asks, asked) = mpsc::unbounded_channel();
+        let (answered, hook_answers) = mpsc::unbounded_channel();
+        tokio::spawn(ask_hooks(hooks.clone(), asked, answered));
         Ok(Runner {
             quieters,
+            hooks,
+            hook_asks,
+            hook_answers,
             server: if bus.owned {
                 ServerState::Owned
             } else {
@@ -130,6 +145,7 @@ impl Runner {
                     }
                 }
                 _ = holders.changed_topics() => self.hold_new_notes(),
+                Some(hooked) = self.hook_answers.recv() => self.hook_answered(hooked).await,
                 Some(signal) = name_lost.next() => self.name_lost(&signal),
             }
             self.publish();
@@ -186,7 +202,28 @@ impl Runner {
 
     pub(super) async fn notify(&mut self, note: Note, asking: Asking, now: Instant) {
         let verdict = self.quieters.verdict(&note);
+        let event = quiet::hook_event(&note, asking == Asking::Again);
+        if verdict != Verdict::ShownElsewhere && self.hooks.wanted(&NOTIFY_INCOMING, &event) {
+            let hooked = Hooked {
+                note,
+                asking,
+                verdict,
+                event,
+            };
+            self.hook_asks.send(hooked).ok();
+            return;
+        }
         let out = self.center.notify(note, asking, verdict, now);
+        self.apply(out).await;
+    }
+
+    async fn hook_answered(&mut self, hooked: Hooked) {
+        if !self.center.ids.is_live(hooked.note.id) {
+            return;
+        }
+        let out = self
+            .center
+            .notify(hooked.note, hooked.asking, hooked.verdict, Instant::now());
         self.apply(out).await;
     }
 

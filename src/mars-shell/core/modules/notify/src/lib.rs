@@ -1,4 +1,4 @@
-use mars_core_kit::{args, mailbox, module, options, util};
+use mars_core_kit::{args, hooks, mailbox, module, options, util};
 
 #[path = "../../../daemon/src/modules"]
 pub mod modules {

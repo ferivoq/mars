@@ -127,6 +127,14 @@ that use it (notify, claude, the test module) when they are constructed, so it o
 module restarts; a restarted module registers again under its id, replacing its old quieter. A quieter that panics takes the notify module down with it (the supervisor restarts it);
 the list is never locked while a quieter runs, so a panic can't poison it.
 
+An extension does the same through the `notify.incoming` hook (`hooks.rs`, ext/CONTEXT.md): the
+note's `id`, `again` (asked a second time after a `wait`), `app`, `app_id`, `summary` and `body`
+go to each running extension that named its app or app id (any case), and `cancel` is shown
+already, `wait` a maybe, `pass` or silence within 200 ms not shown. Quieters are asked first, and
+the hook only when they haven't settled it as shown. Hooked notes are asked side by side and
+handed back in the order they came (`hooked.rs`), so the runner goes on with everything else
+meanwhile; one closed while it waited is dropped.
+
 ## The body
 
 `<img>` dropped, each run of space holding a `<br>` or line break made one `\n`, then kept as

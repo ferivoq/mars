@@ -149,7 +149,7 @@ fn the_notify_python_goldens_hold() {
     );
 }
 
-fn note(id: u32, urgency: i64) -> Note {
+pub(super) fn note(id: u32, urgency: i64) -> Note {
     Note {
         id,
         app: "App".into(),
