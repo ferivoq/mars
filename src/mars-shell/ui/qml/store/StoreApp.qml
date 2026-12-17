@@ -178,6 +178,8 @@ AppWindow {
         id: searchPage
         SearchPage {
             query: app.query
+            onAimed: (source, parts, corner, id) => app.aim(source, parts, corner, id)
+            onPicked: (source, parts, corner, id) => app.pick(source, parts, corner, id)
             onInstallAsked: id => app.planAsked("install", id)
             onRemoveAsked: id => app.planAsked("remove", id)
             onShotPicked: (name, shots, index) => shotViewer.openAt(name, shots, index)
