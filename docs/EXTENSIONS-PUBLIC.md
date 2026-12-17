@@ -15,7 +15,8 @@ here has to be done before an extension written by someone else may be installed
 - **Its socket.** Any process of the user may connect to `%t/mars-ext/ID.sock` and speak as
   that extension.
 - **Its UI.** Its bar item and panel are QML loaded into `mars-ui` itself. "Mars.Kit only" is a
-  check at load time, not a wall: QML can reach anything the shell process can.
+  check on its files (`tools/extensioncheck.py`), not a wall: QML can reach anything the shell
+  process can.
 - **Its package.** Nobody but Mars signs or reviews what goes into the repo.
 
 ## What closes each one
@@ -25,14 +26,12 @@ here has to be done before an extension written by someone else may be installed
    read-only home except the folders it names, and `%t` limited to its own socket.
 2. **Peer check on the socket.** Core accepts a connection on an extension's socket only from a
    process in that extension's own unit (from its cgroup, the same way `role_check.rs` works).
-3. **UI out of the shell's process.** Each extension's QML runs in a process of its own and is
-   shown in the shell as a surface, talking to the Kit over the same socket. An extension's
-   QML never runs in `mars-ui`.
+3. **Declarative UI.** An outside extension sends what its bar item and panel hold (rows,
+   toggles, labels) and mars-ui draws them (ADR 0006). None of its code runs in `mars-ui`.
 4. **Asking before install.** The Store shows what the manifest's `uses`, triggers and folders
    ask for, and the person agrees to that before anything is installed. A new ask in an update
    asks again.
 5. **A second repo.** Third-party extensions come from a repo of their own, with its own
    signing key, so Mars's key never signs code Mars didn't review.
 
-Steps 1 and 2 are enough for background-only extensions. Steps 3–5 are needed before any
-outside extension may draw.
+Steps 1, 2, 4 and 5 let an outside extension run in the background. Step 3 is what lets it draw.

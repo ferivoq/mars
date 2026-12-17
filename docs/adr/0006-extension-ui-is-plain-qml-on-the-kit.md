@@ -3,8 +3,9 @@
 An extension's bar item and panel must look and move like the rest of the shell. They are plain
 `.qml` files in its package, loaded by mars-ui only when shown, importing only `QtQuick` and
 `Mars.Kit` (the public, versioned part of the design system); their calls go through an object
-scoped to the extension. The package build rejects any other import, and extension QML gets no
-network, no opening of links and no files outside its folder.
+scoped to the extension. The package build and `tools/check` reject any other import, URLs,
+paths outside its folder, and network and link-opening calls. That check is static: Qt's URL
+interceptor and network factory cover the whole engine and never learn which file asked.
 
 These limits are advisory: QML runs inside mars-ui and cannot be sandboxed. That is accepted
 while every extension is Mars's own. A third-party extension's UI will be declarative (rows,
