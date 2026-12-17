@@ -5,6 +5,7 @@ use std::time::Duration;
 use mars_core_proto::{Kind, Role};
 use serde_json::{Value, json};
 
+use crate::hooks::{Hooks, NOTIFY_INCOMING};
 use crate::mailbox::{Cmd, CmdError, Reply};
 use crate::module::{BoxFuture, Ctx, DEFAULT_COMMAND_TIMEOUT, Module};
 use crate::modules::notify::Quieters;
@@ -24,12 +25,17 @@ enum PromptReply {
 pub struct Test {
     id: &'static str,
     quieters: Quieters,
+    hooks: Hooks,
 }
 
 impl Test {
     #[must_use]
-    pub fn new(id: &'static str, quieters: Quieters) -> Test {
-        Test { id, quieters }
+    pub fn new(id: &'static str, quieters: Quieters, hooks: Hooks) -> Test {
+        Test {
+            id,
+            quieters,
+            hooks,
+        }
     }
 }
 
@@ -69,6 +75,7 @@ impl Module for Test {
 
     fn run(&self, ctx: Ctx) -> BoxFuture {
         let quieters = self.quieters.clone();
+        let hooks = self.hooks.clone();
         Box::pin(async move {
             quieters.register(
                 ctx.id,
@@ -82,7 +89,10 @@ impl Module for Test {
                     }
                 }),
             );
-            let mut me = State::default();
+            let mut me = State {
+                hooks,
+                ..State::default()
+            };
             loop {
                 let cmd = ctx.cmd().await;
                 me.handle(&ctx, cmd).await;
@@ -93,6 +103,7 @@ impl Module for Test {
 
 #[derive(Default)]
 struct State {
+    hooks: Hooks,
     seen: u64,
     last: HashMap<String, Value>,
     failed: HashMap<String, u64>,
@@ -147,6 +158,7 @@ impl State {
             "get" => Ok(
                 json!({"seen": self.seen, "last": self.last, "opened": self.opened, "closed": self.closed}),
             ),
+            "hook" => Ok(self.ask_hook(args).await),
             "caller" => Ok(json!({
                 "role": cmd.from.role.map(Role::as_str),
                 "core_itself": cmd.from.client == 0,
@@ -180,6 +192,15 @@ impl State {
             "act" => ctx.acting().map(|()| json!({})),
             _ => Err(CmdError::unknown(format!("no command {}", cmd.verb))),
         }
+    }
+
+    async fn ask_hook(&self, args: &Value) -> Value {
+        let app = args.get("app").and_then(Value::as_str).unwrap_or_default();
+        let answer = self
+            .hooks
+            .ask(&NOTIFY_INCOMING, &json!({"app": app, "app_id": ""}))
+            .await;
+        json!({"answer": answer.word()})
     }
 
     fn prompt_reply(&mut self, ctx: &Ctx, args: &Value, reply: PromptReply) -> Value {

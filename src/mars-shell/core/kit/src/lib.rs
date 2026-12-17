@@ -4,6 +4,8 @@ pub mod args;
 pub mod cmdlog;
 #[path = "../../daemon/src/hang_up.rs"]
 pub mod hang_up;
+#[path = "../../daemon/src/hooks.rs"]
+pub mod hooks;
 #[path = "../../daemon/src/hub/mod.rs"]
 pub mod hub;
 #[path = "../../daemon/src/mailbox.rs"]

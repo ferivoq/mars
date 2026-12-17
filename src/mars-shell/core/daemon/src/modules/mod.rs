@@ -74,6 +74,7 @@ use mars_core_welcome::modules::welcome;
 use mars_core_wifi::modules::wifi;
 use mars_core_windows::modules::windows;
 
+use crate::hooks::Hooks;
 use crate::options::{Options, Profile};
 use crate::util::arrivals::ArrivalBoard;
 use crate::util::trash_news::TrashNews;
@@ -93,7 +94,7 @@ pub(super) async fn put_back_before_exit(opts: &Options) {
     }
 }
 
-fn every_module(quieters: &Quieters) -> Vec<Arc<dyn Module>> {
+fn every_module(quieters: &Quieters, hooks: &Hooks) -> Vec<Arc<dyn Module>> {
     let mut modules: Vec<Arc<dyn Module>> = vec![
         Arc::new(theme::Theme),
         Arc::new(portal::Portal),
@@ -103,7 +104,7 @@ fn every_module(quieters: &Quieters) -> Vec<Arc<dyn Module>> {
         Arc::new(store::Store),
         Arc::new(hypr::Hypr),
         Arc::new(claude::Claude(quieters.clone())),
-        Arc::new(notify::Notify(quieters.clone())),
+        Arc::new(notify::Notify(quieters.clone(), hooks.clone())),
         Arc::new(undone::UndoneNotice),
         Arc::new(launcher::Launcher),
         Arc::new(lens::Lens),
@@ -148,7 +149,7 @@ fn every_module(quieters: &Quieters) -> Vec<Arc<dyn Module>> {
         Arc::new(welcome::Welcome),
     ];
     modules.extend(prompt_modules());
-    modules.extend(surface_modules());
+    modules.extend(surface_modules(hooks));
     modules.extend(machine_modules());
     modules.extend(file_modules());
     modules
@@ -162,8 +163,8 @@ fn prompt_modules() -> Vec<Arc<dyn Module>> {
     ]
 }
 
-fn surface_modules() -> Vec<Arc<dyn Module>> {
-    let extensions = ext::Extensions::installed();
+fn surface_modules(hooks: &Hooks) -> Vec<Arc<dyn Module>> {
+    let extensions = ext::Extensions::installed(hooks.clone());
     let bar = bar::Bar {
         extension_items: extensions.bar_items(),
     };
@@ -212,10 +213,15 @@ fn file_modules() -> Vec<Arc<dyn Module>> {
 
 pub(super) fn for_profile(opts: &Options) -> anyhow::Result<Vec<Arc<dyn Module>>> {
     let quieters = Quieters::default();
-    let mut all = every_module(&quieters);
+    let hooks = Hooks::default();
+    let mut all = every_module(&quieters, &hooks);
     if opts.profile == Profile::Test {
-        all.push(Arc::new(test::Test::new("test", quieters.clone())));
-        all.push(Arc::new(test::Test::new("test2", quieters)));
+        all.push(Arc::new(test::Test::new(
+            "test",
+            quieters.clone(),
+            hooks.clone(),
+        )));
+        all.push(Arc::new(test::Test::new("test2", quieters, hooks)));
     }
     if let Some(wanted) = &opts.modules {
         for id in wanted {
