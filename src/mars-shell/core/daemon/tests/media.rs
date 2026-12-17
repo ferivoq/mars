@@ -109,6 +109,13 @@ fn media_core(bus: &Bus, bin: &FakeBin) -> Core {
     )
 }
 
+fn tab_players(core: &Core) -> Vec<String> {
+    let tabs = snap(&core.socket(), "media.players");
+    let tabs = tabs.as_array().unwrap().iter();
+    tabs.map(|tab| tab["id"].as_str().unwrap().to_string())
+        .collect()
+}
+
 fn choice_file(core: &Core) -> String {
     fs::read_to_string(core.socket().parent().unwrap().join("mars-media-player"))
         .unwrap_or_default()
@@ -334,6 +341,30 @@ fn players_come_play_pause_and_go() {
     drop(second);
     eventually(LONG_WAIT, || now(&core)["player"].is_null());
     drop(core);
+    drop(rt);
+}
+
+#[test]
+fn playerctlds_copy_of_a_player_is_left_out() {
+    let bus = Bus::start(BusKind::Session);
+    let rt = runtime();
+    let start = |instance, identity, state| {
+        rt.block_on(Fake::start(&bus.address, instance, identity, state))
+    };
+    let player = start("fakeplayer.instance1", "Mozilla zen", despacito_playing());
+    let copy_at_start = start("playerctld", "Mozilla zen", despacito_playing());
+    let bin = FakeBin::new();
+    let core = media_core(&bus, &bin);
+    eventually(LONG_WAIT, || now(&core)["player"] == "fakeplayer.instance1");
+    assert_eq!(tab_players(&core), ["fakeplayer.instance1"]);
+
+    rt.block_on(copy_at_start.conn.close()).unwrap();
+    let copy_while_running = start("playerctld", "Mozilla zen", despacito_playing());
+    let spotify = start("spotify", "Spotify", hotel_california_playing());
+    eventually(LONG_WAIT, || now(&core)["player"] == "spotify");
+    assert_eq!(tab_players(&core), ["spotify", "fakeplayer.instance1"]);
+    drop(core);
+    drop((player, copy_while_running, spotify));
     drop(rt);
 }
 

@@ -12,6 +12,7 @@ use super::players::{Can, Player, Status};
 use crate::util::bus_json::json_of;
 
 const PREFIX: &str = "org.mpris.MediaPlayer2.";
+const PROXY_PLAYERS: &[&str] = &["org.mpris.MediaPlayer2.playerctld"];
 const PATH: &str = "/org/mpris/MediaPlayer2";
 const PLAYER: &str = "org.mpris.MediaPlayer2.Player";
 const ROOT: &str = "org.mpris.MediaPlayer2";
@@ -26,6 +27,13 @@ pub(super) enum Event {
     Metadata(String, Map<String, Value>),
     Can(String, Can),
     Seeked(String, i64),
+}
+
+fn player_instance(bus_name: &str) -> Option<&str> {
+    if PROXY_PLAYERS.contains(&bus_name) {
+        return None;
+    }
+    bus_name.strip_prefix(PREFIX)
 }
 
 fn meta_of(v: Option<&OwnedValue>) -> Map<String, Value> {
@@ -231,7 +239,7 @@ impl Forwarder {
     }
 
     async fn name_owner_changed(&mut self, name: &str, old: &str, new: &str) {
-        let Some(instance) = name.strip_prefix(PREFIX) else {
+        let Some(instance) = player_instance(name) else {
             return;
         };
         if !old.is_empty() {
@@ -343,7 +351,7 @@ pub(super) async fn watch(
     let mut instances_by_owner: HashMap<String, Vec<String>> = HashMap::new();
     let mut found = Vec::new();
     for name in dbus.list_names().await? {
-        let Some(instance) = name.as_str().strip_prefix(PREFIX) else {
+        let Some(instance) = player_instance(name.as_str()) else {
             continue;
         };
         if let Ok(owner) = dbus.get_name_owner(name.as_ref()).await {

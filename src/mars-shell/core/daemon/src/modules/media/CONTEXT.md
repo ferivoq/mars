@@ -139,6 +139,8 @@ Methods are called only by the acting verbs.
   client on the bus coming and going would wake the module.
 - A PropertiesChanged that invalidates instead of sending values means the values weren't sent:
   the player's properties are asked again.
+- playerctld is left out (`PROXY_PLAYERS`, as in mars-link): it repeats another player's identity
+  and track under its own name, and D-Bus starts it as soon as anything calls that name.
 - Identity: the player's own name ("Spotify", "Zen") without a leading "Mozilla ", else its
   bus name's first part capitalized.
 
@@ -148,7 +150,7 @@ Player order follows Playerctl's (players.rs):
   run in reverse order of their names, and one that appears later comes first;
 - a player's name is its bus name's part after `org.mpris.MediaPlayer2.` up to the first dot
   (`firefox` of `firefox.instance_1_23`); the instance is all of that part;
-- with playerctld running Playerctl takes its order from it instead; it isn't running here.
+- with playerctld running Playerctl takes its order from it instead; ours stays the same.
   Players on the system bus, which Playerctl also lists, are left out.
 
 ## Which player is shown (players.rs)
