@@ -331,6 +331,8 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   file job's row does (`subTone`). Over brand art that tone is the art's ink
   (`BrandArt.dangerInk`): red doesn't read on every brand colour. The message already says
   whether the system is unchanged, so nothing adds that a second time.
+- `FailureDetails` is the "Details" link after a failure (a row's summary, the header's caption,
+  a settings row's `subTrail`): a sheet with the step's last lines (`error.lines`), at their end.
 - `ScriptFiles`: an AUR package's build files read-only (`ReadText` in the code font), in a
   capped scroll box, with the pinned commit under them.
 - The Store's icons are the shell's `AppIcon` by `source`, a missing one showing the row's glyph.

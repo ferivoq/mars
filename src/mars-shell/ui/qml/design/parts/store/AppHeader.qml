@@ -139,6 +139,14 @@ Item {
             color: button.failure !== "" ? header.brand.dangerInk : Theme.alpha(header.ink, Tokens.secondaryAlpha)
             text: button.note !== "" ? button.note : header.app.button?.subtitle ?? ""
         }
+        Loader {
+            anchors.right: parent.right
+            active: button.failure !== ""
+            sourceComponent: FailureDetails {
+                failure: button.job.error
+                ink: header.ink
+            }
+        }
     }
 
     Spring {

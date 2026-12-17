@@ -13,6 +13,7 @@ Column {
     required property string face
     required property string sub
     required property Component subLead
+    required property Component subTrail
     required property string subDot
     required property int subDotGap
     required property bool subNum
@@ -61,7 +62,8 @@ Column {
             StateDot { id: subDotMark; tone: texts.subDot }
         }
         Txt {
-            width: parent.width - x
+            id: subText
+            width: subTrailRoom.visible ? Math.min(implicitWidth, parent.width - x - subTrailRoom.width) : parent.width - x
             text: texts.sub
             elide: Text.ElideRight
             num: texts.subNum
@@ -71,6 +73,19 @@ Column {
             height: texts.face !== "" ? lineCount * lineHeight : implicitHeight
             size: Tokens.secondary
             color: Tokens.tone(texts.subTone, Theme.alpha(Theme.fg, Tokens.secondaryAlpha))
+        }
+        Item {
+            id: subTrailRoom
+            visible: texts.subTrail !== null
+            width: subTrailSlot.width + Tokens.gap
+            height: subText.height
+            Loader {
+                id: subTrailSlot
+                x: Tokens.gap
+                anchors.verticalCenter: parent.verticalCenter
+                sourceComponent: texts.subTrail
+                active: texts.subTrail !== null
+            }
         }
     }
 }

@@ -72,6 +72,10 @@ Nudge {
         ink: appRow.loaded ? Theme.fg : Theme.alpha(Theme.fg, Tokens.secondaryAlpha)
         summary: button.note !== "" ? button.note : appRow.line
         summaryError: button.failure !== ""
+        summaryTrail: Loader {
+            active: button.failure !== ""
+            sourceComponent: FailureDetails { failure: button.job.error }
+        }
     }
 
     AppButton {

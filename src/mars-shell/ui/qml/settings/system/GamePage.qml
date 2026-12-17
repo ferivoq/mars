@@ -26,6 +26,7 @@ SettingsPage {
     readonly property string overlayFailure: overlayJob && flow.job.stage === "failed" && flow.job.error?.code !== "canceled"
                                              ? flow.job.error?.msg ?? "" : ""
     property var overlayWaits: null
+    readonly property bool failureShowsLines: (flow.job.error?.lines ?? []).length > 0
     readonly property bool gettingOverlay: overlayWaits !== null
 
     onGeProtonJobRunsChanged: if (!geProtonJobRuns) gettingGeProton = false
@@ -104,6 +105,10 @@ SettingsPage {
     }
 
     Topic { id: gameTopic; name: "gamemode" }
+    Component {
+        id: failureDetails
+        FailureDetails { failure: flow.job.error }
+    }
     Component.onCompleted: run("gamemode.recount", {}, null)
 
     component ChoiceSwitch: SwitchRow {
@@ -146,6 +151,8 @@ SettingsPage {
             visible: page.geProtonOffered
             title: "GE-Proton"
             sub: page.geProtonWords()
+            subError: page.geProtonFailure !== "" && !page.geProtonJobRuns
+            subTrail: subError && page.failureShowsLines ? failureDetails : null
             trail: Component {
                 ProgressButton {
                     label: "Get"
@@ -195,6 +202,7 @@ SettingsPage {
             title: "Performance overlay"
             sub: page.overlayWords()
             subError: page.overlayFailure !== "" && !page.overlayJobRuns
+            subTrail: subError && page.failureShowsLines ? failureDetails : null
             busy: page.gettingOverlay || page.overlayJobRuns
             trail: Component {
                 Switch {

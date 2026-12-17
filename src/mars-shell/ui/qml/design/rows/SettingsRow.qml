@@ -32,6 +32,7 @@ Item {
     property Component trail: null
     property Component leadControl: null
     property Component subLead: null
+    property Component subTrail: null
     property Component titleTrail: null
     property Component below: null
     property bool leadBesideBelow: false
@@ -179,6 +180,7 @@ Item {
         face: row.face
         sub: row.sub
         subLead: row.subLead
+        subTrail: row.subTrail
         subDot: row.subDot
         subDotGap: row.subDotGap
         subNum: row.subNum

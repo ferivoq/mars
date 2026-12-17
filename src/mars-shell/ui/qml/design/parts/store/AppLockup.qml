@@ -14,6 +14,7 @@ Item {
     property color ink: Theme.fg
     property bool summaryError: false
     property color errorInk: Tokens.tone("danger", ink)
+    property alias summaryTrail: trail.data
     readonly property Item iconItem: picture
     readonly property Item nameItem: title
     readonly property Item summaryItem: line
@@ -52,14 +53,23 @@ Item {
             color: lockup.ink
             text: lockup.name
         }
-        Txt {
-            id: line
+        Row {
             width: parent.width
-            visible: lockup.summary !== ""
-            role: "sub"
-            elide: Text.ElideRight
-            color: lockup.summaryError ? lockup.errorInk : Theme.alpha(lockup.ink, Tokens.secondaryAlpha)
-            text: lockup.summary
+            spacing: Tokens.gap
+
+            Txt {
+                id: line
+                width: Math.min(implicitWidth, parent.width - (trail.width > 0 ? trail.width + parent.spacing : 0))
+                visible: lockup.summary !== ""
+                role: "sub"
+                elide: Text.ElideRight
+                color: lockup.summaryError ? lockup.errorInk : Theme.alpha(lockup.ink, Tokens.secondaryAlpha)
+                text: lockup.summary
+            }
+            Row {
+                id: trail
+                anchors.verticalCenter: line.verticalCenter
+            }
         }
     }
 }

@@ -30,14 +30,29 @@ Elastic {
         column.forceLayout()
         showWhole(item, animate)
         revealing.item = item
+        revealing.atEnd = false
         revealing.animate = animate
         revealing.restart()
     }
+    function toEnd(animate: bool): void {
+        column.forceLayout()
+        showEnd(animate)
+        revealing.item = null
+        revealing.atEnd = true
+        revealing.animate = animate
+        revealing.restart()
+    }
+    function showEnd(animate: bool): void { intoView(contentHeight, contentHeight, animate) }
     function showWhole(item: Item, animate: bool): void {
         const top = topOf(item)
         intoView(top, top + item.height, animate)
     }
     function followRevealed(): void {
+        if (revealing.atEnd) {
+            showEnd(revealing.animate)
+            revealing.restart()
+            return
+        }
         if (!revealing.item || !revealing.item.visible) {
             stopRevealing()
             return
@@ -48,6 +63,7 @@ Elastic {
     function stopRevealing(): void {
         revealing.stop()
         revealing.item = null
+        revealing.atEnd = false
     }
     function toTop(): void { stopRevealing(); glide.stop(); scroller.contentY = 0 }
 
@@ -56,9 +72,13 @@ Elastic {
     Timer {
         id: revealing
         property Item item: null
+        property bool atEnd: false
         property bool animate: true
         interval: Tokens.revealSteadyMs
-        onTriggered: revealing.item = null
+        onTriggered: {
+            revealing.item = null
+            revealing.atEnd = false
+        }
     }
     Connections {
         target: column
