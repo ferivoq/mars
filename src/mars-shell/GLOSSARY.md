@@ -53,9 +53,9 @@ in time lets it pass.
 _Avoid_: callback, filter, quieter (for the general idea)
 
 **Inhibitor**:
-A hold someone has on sleep (`power.inhibit`), with who holds it and why ("2 sessions at
-work"). Core honours it within its limits (battery, hours held, heat) and the lock screen shows
-it.
+A hold a client has on sleep, and with "lid" on a shut lid too (`power.inhibit`), with why
+("2 sessions at work"). It ends when released or when its client goes. Core honours it within
+its limits (battery, hours held, heat) and the lock screen shows why.
 _Avoid_: awake lock, keep-awake, busy file
 
 **Kit**:
