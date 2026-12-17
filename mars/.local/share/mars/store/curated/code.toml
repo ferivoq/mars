@@ -1,0 +1,103 @@
+[[link]]
+app = "com.visualstudio.code"
+package = "visual-studio-code-bin"
+
+[[link]]
+app = "com.vscodium.codium"
+package = "vscodium-bin"
+
+[[link]]
+app = "com.sublimehq.SublimeText"
+package = "sublime-text-4"
+
+[[link]]
+app = "com.google.AndroidStudio"
+package = "android-studio"
+
+[[link]]
+app = "com.jetbrains.PyCharm-Community"
+package = "pycharm-community-edition"
+
+[[link]]
+app = "io.dbeaver.DBeaverCommunity"
+package = "dbeaver"
+
+[[link]]
+app = "com.getpostman.Postman"
+package = "postman-bin"
+
+[[link]]
+app = "io.github.shiftey.Desktop"
+package = "github-desktop"
+
+[[link]]
+app = "cc.arduino.IDE2"
+package = "arduino-ide-bin"
+
+[[app]]
+app = "cursor"
+package = "cursor-bin"
+name = "Cursor"
+summary = "Code editor with AI agents built in"
+description = [
+    "Cursor is a code editor built around AI agents. Describe a change in plain words, and an agent reads your project, edits the files and runs the commands while you review what it did.",
+    "• Hand several tasks to agents at once\n• Ask questions about your code base\n• Pick from several AI models\n• Keep your VS Code extensions, themes and shortcuts",
+]
+developer = "Anysphere"
+licence = "LicenseRef-proprietary"
+homepage = "https://cursor.com"
+categories = ["Development", "IDE", "TextEditor"]
+keywords = ["code", "editor", "ai", "agent", "ide", "programming"]
+icon = "https://cursor.com/marketing-static/icon-512x512.png"
+screenshots = [
+    "https://upload.wikimedia.org/wikipedia/commons/4/4c/Cursor_AI_Coding_Agent.png",
+    "https://upload.wikimedia.org/wikipedia/commons/4/44/Cursor_Screenshot.png",
+]
+
+[[list]]
+title = "Write code"
+apps = ["com.visualstudio.code", "dev.zed.Zed", "com.vscodium.codium", "com.sublimehq.SublimeText", "io.dbeaver.DBeaverCommunity", "com.getpostman.Postman"]
+
+[[link]]
+app = "com.jetbrains.IntelliJ-IDEA-Ultimate"
+package = "intellij-idea-ultimate-edition"
+
+[[link]]
+app = "net.portswigger.BurpSuite-Community"
+package = "burpsuite"
+
+[[link]]
+app = "com.jpexs.decompiler.flash"
+package = "ffdec-bin"
+
+[[link]]
+app = "org.processing.processingide.desktop"
+package = "processing-bin"
+
+[[link]]
+app = "org.turbowarp.TurboWarp"
+package = "turbowarp-desktop-bin"
+
+[[link]]
+app = "org.eclipse.Java"
+package = "eclipse-java-bin"
+
+[[link]]
+app = "com.github.Murmele.Gittyup"
+package = "gittyup"
+
+[[link]]
+app = "com.unity.UnityHub"
+package = "unityhub"
+
+[[link]]
+app = "io.github.dman95.SASM"
+package = "sasm"
+
+[[link]]
+app = "io.github.eteran.edb-debugger"
+package = "edb-debugger"
+
+[[link]]
+app = "net.sourceforge.squirrel_sql"
+package = "squirrel-sql"

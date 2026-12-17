@@ -25,6 +25,7 @@ use crate::curated::CuratedVariant;
 use crate::curated::VariantPlace;
 use crate::packages::AurPackage;
 use crate::packages::RepoPackage;
+use crate::written_apps::Written;
 
 const FULL_PAGE_VOTES: u32 = 200;
 const FULL_PAGE_FRESHNESS: Duration = Duration::from_hours(365 * 24);
@@ -90,6 +91,7 @@ pub(crate) enum Content<'a> {
         arch: Option<&'a Component>,
     },
     Arch(&'a Component),
+    Written(&'a Component),
     AurOnly,
 }
 
@@ -111,6 +113,7 @@ pub(crate) enum BrokenReason {
     PackageLinkedTwice,
     PackageOutOfDate,
     AppNotLinked,
+    SourceBroken,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -133,12 +136,18 @@ enum BuildKind {
     Development,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct CuratedLine {
+    table: CuratedTable,
+    position: usize,
+}
+
 struct Claim<'a> {
     id: String,
     content: Content<'a>,
     package: Package<'a>,
     link: Link,
-    curated_line: Option<usize>,
+    curated_line: Option<CuratedLine>,
 }
 
 struct Index<'a> {
@@ -344,7 +353,54 @@ fn curated_claims<'a>(
             content,
             package,
             link: Link::Curated,
-            curated_line: Some(position),
+            curated_line: Some(CuratedLine {
+                table: CuratedTable::Link,
+                position,
+            }),
+        });
+    }
+    claims
+}
+
+fn written_claims<'a>(
+    inputs: &'a Inputs,
+    index: &Index<'a>,
+    broken: &mut Vec<BrokenLine>,
+) -> Vec<Claim<'a>> {
+    let mut claims = Vec::new();
+    let lines = inputs.curated.apps.iter().zip(&inputs.written);
+    for (position, (line, written)) in lines.enumerate() {
+        let broken_as = |reason| BrokenLine {
+            table: CuratedTable::App,
+            position,
+            reason,
+        };
+        let component = match written {
+            Written::App(component) => component,
+            Written::SourceBroken => {
+                broken.push(broken_as(BrokenReason::SourceBroken));
+                continue;
+            }
+            Written::Skipped => continue,
+        };
+        let Some(package) = index.by_name.get(line.package.as_str()).copied() else {
+            broken.push(broken_as(BrokenReason::PackageGone));
+            continue;
+        };
+        if let Package::Aur(aur) = package
+            && aur.out_of_date
+        {
+            broken.push(broken_as(BrokenReason::PackageOutOfDate));
+        }
+        claims.push(Claim {
+            id: line.app.clone(),
+            content: Content::Written(component),
+            package,
+            link: Link::Curated,
+            curated_line: Some(CuratedLine {
+                table: CuratedTable::App,
+                position,
+            }),
         });
     }
     claims
@@ -375,7 +431,7 @@ fn one_app_per_package<'a>(claims: Vec<Claim<'a>>, broken: &mut Vec<BrokenLine>)
     }
     let mut kept = Vec::new();
     for mut claims in by_package.into_values() {
-        let curated: Vec<usize> = claims
+        let curated: Vec<CuratedLine> = claims
             .iter()
             .filter_map(|claim| claim.curated_line)
             .collect();
@@ -387,9 +443,9 @@ fn one_app_per_package<'a>(claims: Vec<Claim<'a>>, broken: &mut Vec<BrokenLine>)
                     .into_iter()
                     .filter(|claim| claim.curated_line.is_some()),
             ),
-            lines => broken.extend(lines.iter().map(|&position| BrokenLine {
-                table: CuratedTable::Link,
-                position,
+            lines => broken.extend(lines.iter().map(|line| BrokenLine {
+                table: line.table,
+                position: line.position,
                 reason: BrokenReason::PackageLinkedTwice,
             })),
         }
@@ -501,7 +557,7 @@ fn aur_only_claims<'a>(
 fn display_name(content: Content<'_>) -> Option<&str> {
     match content {
         Content::Flathub { flathub, .. } => Some(flathub.name.as_str()),
-        Content::Arch(component) => Some(component.name.as_str()),
+        Content::Arch(component) | Content::Written(component) => Some(component.name.as_str()),
         Content::AurOnly => None,
     }
 }
@@ -656,6 +712,7 @@ pub(crate) fn linked_apps(inputs: &Inputs, now: SystemTime) -> Linked<'_> {
     let index = Index::new(inputs);
     let mut broken = Vec::new();
     let mut claims = curated_claims(inputs, &index, &mut broken);
+    claims.extend(written_claims(inputs, &index, &mut broken));
     claims.extend(rule_claims(inputs, &index));
     let mut kept = one_app_per_package(claims, &mut broken);
     kept.extend(arch_only_claims(inputs, &index, &kept));
@@ -707,7 +764,9 @@ pub(crate) fn linked_apps(inputs: &Inputs, now: SystemTime) -> Linked<'_> {
 mod tests {
     use super::*;
     use crate::curated::Curated;
+    use crate::curated::CuratedApp;
     use crate::curated::CuratedLink;
+    use crate::curated::OwnText;
 
     const DAY: Duration = Duration::from_hours(24);
 
@@ -768,6 +827,16 @@ mod tests {
             repo: Vec::new(),
             aur: Vec::new(),
             curated: Curated::default(),
+            written: Vec::new(),
+        }
+    }
+
+    fn written_entry(app: &str, package: &str) -> CuratedApp {
+        CuratedApp {
+            app: app.to_owned(),
+            package: package.to_owned(),
+            from: None,
+            own: OwnText::default(),
         }
     }
 
@@ -1121,5 +1190,59 @@ mod tests {
         inputs.aur.push(aur("foo", "https://foo.org", &[]));
         let linked = linked_apps(&inputs, now());
         assert!(!app(&linked, "org.example.Foo").full_page);
+    }
+
+    #[test]
+    fn a_written_app_gets_a_full_page_for_its_package_below_the_vote_line() {
+        let mut inputs = inputs();
+        inputs
+            .aur
+            .push(aur("viewer-bin", "https://example.net", &[]));
+        inputs
+            .curated
+            .apps
+            .push(written_entry("net.example.Viewer", "viewer-bin"));
+        inputs.written.push(Written::App(Box::new(Component {
+            id: "net.example.Viewer".to_owned(),
+            name: "Viewer".to_owned(),
+            ..Component::default()
+        })));
+        let linked = linked_apps(&inputs, now());
+        let viewer = app(&linked, "net.example.Viewer");
+        assert_eq!(viewer.link, Link::Curated);
+        assert!(viewer.full_page);
+        assert!(
+            matches!(viewer.content, Content::Written(component) if component.name == "Viewer")
+        );
+        assert!(linked.broken.is_empty());
+    }
+
+    #[test]
+    fn a_written_app_whose_file_or_package_is_gone_is_broken() {
+        let mut inputs = inputs();
+        inputs.curated.apps.extend([
+            written_entry("net.example.Gone", "viewer-bin"),
+            written_entry("net.example.Missing", "missing-bin"),
+            written_entry("net.example.Later", "viewer-bin"),
+        ]);
+        inputs.written.extend([
+            Written::SourceBroken,
+            Written::App(Box::default()),
+            Written::Skipped,
+        ]);
+        let linked = linked_apps(&inputs, now());
+        assert!(linked.apps.is_empty());
+        let reasons: Vec<(usize, BrokenReason)> = linked
+            .broken
+            .iter()
+            .map(|line| (line.position, line.reason))
+            .collect();
+        assert_eq!(
+            reasons,
+            [
+                (0, BrokenReason::SourceBroken),
+                (1, BrokenReason::PackageGone)
+            ]
+        );
     }
 }

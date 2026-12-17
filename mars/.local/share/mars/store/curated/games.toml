@@ -1,0 +1,139 @@
+[[link]]
+app = "com.heroicgameslauncher.hgl"
+package = "heroic-games-launcher-bin"
+
+[[link]]
+app = "com.usebottles.bottles"
+package = "bottles"
+
+[[link]]
+app = "net.davidotek.pupgui2"
+package = "protonup-qt"
+
+[[link]]
+app = "io.itch.itch"
+package = "itch-setup-bin"
+
+[[link]]
+app = "com.mojang.Minecraft"
+package = "minecraft-launcher"
+
+[[with]]
+app = "com.valvesoftware.Steam"
+packages = ["proton-ge-custom-bin"]
+
+[[list]]
+title = "Play games"
+apps = ["com.valvesoftware.Steam", "com.heroicgameslauncher.hgl", "net.lutris.Lutris", "com.usebottles.bottles", "net.davidotek.pupgui2", "org.prismlauncher.PrismLauncher"]
+
+[[link]]
+app = "org.firestormviewer.FirestormViewer"
+package = "firestorm-bin"
+
+[[link]]
+app = "com.jagex.RuneScape"
+package = "runescape-launcher"
+
+[[link]]
+app = "org.yamagi.YamagiQ2"
+package = "yamagi-quake2"
+
+[[link]]
+app = "uk.co.powdertoy.tpt"
+package = "powder-toy-bin"
+
+[[link]]
+app = "dev.ftb.ftb-app"
+package = "ftb-app-bin"
+
+[[link]]
+app = "org.nongnu.enigma"
+package = "enigma_sdl"
+
+[[link]]
+app = "com.sevenkfans.sevenkaa"
+package = "7kaa"
+
+[[link]]
+app = "uk.co.parallelrealities.games.edgar"
+package = "legendofedgar"
+
+[[link]]
+app = "info.colobot.Colobot"
+package = "colobot-gold"
+
+[[link]]
+app = "net.veloren.airshipper"
+package = "airshipper"
+
+[[link]]
+app = "org.flarerpg.Flare"
+package = "flare-game"
+
+[[link]]
+app = "org.twinery.Twine"
+package = "twinejs-standalone"
+
+[[link]]
+app = "gg.tesseract.Tesseract"
+package = "tesseract-game"
+
+[[link]]
+app = "com.github.Anuken.Mindustry"
+package = "mindustry-bin"
+
+[[link]]
+app = "dev.eden_emu.eden"
+package = "eden-bin"
+
+[[link]]
+app = "dev.goats.xivlauncher"
+package = "xivlauncher-bin"
+
+[[link]]
+app = "io.github.fabiangreffrath.Doom"
+package = "crispy-doom"
+
+[[link]]
+app = "io.github.ihhub.Fheroes2"
+package = "fheroes2"
+
+[[link]]
+app = "io.github.pr_starfighter.starfighter"
+package = "starfighter"
+
+[[link]]
+app = "io.github.wivrn.wivrn"
+package = "wivrn-server"
+
+[[link]]
+app = "io.gitlab.LibreGames.jumpnbump"
+package = "jumpnbump"
+
+[[link]]
+app = "moe.launcher.an-anime-game-launcher"
+package = "an-anime-game-launcher-bin"
+
+[[link]]
+app = "moe.launcher.the-honkers-railway-launcher"
+package = "the-honkers-railway-launcher-bin"
+
+[[link]]
+app = "net.pcsx2.PCSX2"
+package = "pcsx2"
+
+[[link]]
+app = "net.sourceforge.Chessx"
+package = "chessx"
+
+[[link]]
+app = "net.worldofpadman.WoP"
+package = "worldofpadman"
+
+[[link]]
+app = "org.gna.Warmux"
+package = "warmux"
+
+[[link]]
+app = "org.robocode.Robocode"
+package = "robocode"

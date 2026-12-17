@@ -24,6 +24,7 @@ use mars_store_catalog::aur_build_of;
 
 use crate::Inputs;
 use crate::content::AppContent;
+use crate::curated::CuratedTable;
 use crate::linking::BrokenLine;
 use crate::linking::BrokenReason;
 use crate::media::GoneShot;
@@ -133,7 +134,7 @@ fn entry_of<'e>(app: &'e AppContent<'_>) -> AppEntry<'e> {
                 .screenshots
                 .iter()
                 .map(|shot| Screenshot {
-                    url: shot.url,
+                    url: &shot.url,
                     width: shot.width,
                     height: shot.height,
                     blurhash: &shot.blurhash,
@@ -202,6 +203,7 @@ fn reason_words(reason: BrokenReason) -> &'static str {
         BrokenReason::PackageLinkedTwice => "another curated line links the same package",
         BrokenReason::PackageOutOfDate => "its package is flagged out of date",
         BrokenReason::AppNotLinked => "its app is not linked to any package",
+        BrokenReason::SourceBroken => "its `from` file is gone or describes no app",
     }
 }
 
@@ -214,9 +216,8 @@ pub(crate) fn report_written(
     let mut lines = Vec::new();
     for line in linked {
         lines.push(format!(
-            "[[{}]] entry {}: {}",
-            line.table.key(),
-            line.position,
+            "{}: {}",
+            run.inputs.curated.origin(line.table, line.position),
             reason_words(line.reason)
         ));
     }
@@ -224,7 +225,8 @@ pub(crate) fn report_written(
         for app in &list.apps {
             if apps.binary_search_by(|known| known.id.cmp(app)).is_err() {
                 lines.push(format!(
-                    "[[list]] entry {position}: {app} is not in the catalog"
+                    "{}: {app} is not in the catalog",
+                    run.inputs.curated.origin(CuratedTable::List, position)
                 ));
             }
         }

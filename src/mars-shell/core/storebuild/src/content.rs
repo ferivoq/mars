@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -48,7 +49,7 @@ const PACKAGING_MARKS: [&str; 15] = [
     "flatseal",
 ];
 const LEAD_IN_END: char = ':';
-const SHOWN_WIDTH: u32 = 1248;
+pub(crate) const SHOWN_WIDTH: u32 = 1248;
 const ICON_WIDTH: u32 = 128;
 const MOST_SCREENSHOTS: usize = 10;
 const MOST_RELEASES: usize = 10;
@@ -62,9 +63,16 @@ pub(crate) enum IconSource<'a> {
     Png(&'a [u8]),
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum ShotHost {
+    Upstream,
+    Ours,
+}
+
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct ShotContent<'a> {
-    pub(crate) url: &'a str,
+    pub(crate) url: Cow<'a, str>,
+    pub(crate) host: ShotHost,
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) hash_from: &'a str,
@@ -141,6 +149,7 @@ fn facts(package: Package<'_>) -> PackageFacts<'_> {
 struct Texts<'a> {
     flathub: Option<&'a Component>,
     arch: Option<&'a Component>,
+    written: Option<&'a Component>,
     preferred: Vec<&'a Component>,
     snapshot: Option<&'a Snapshot>,
     desktop: Option<&'a DesktopEntry>,
@@ -148,10 +157,11 @@ struct Texts<'a> {
 
 impl<'a> Texts<'a> {
     fn of(content: Content<'a>, package: Package<'a>, sources: &Sources<'a>) -> Option<Texts<'a>> {
-        let (flathub, arch) = match content {
-            Content::Flathub { flathub, arch } => (Some(flathub), arch),
-            Content::Arch(arch) => (None, Some(arch)),
-            Content::AurOnly => (None, None),
+        let (flathub, arch, written) = match content {
+            Content::Flathub { flathub, arch } => (Some(flathub), arch, None),
+            Content::Arch(arch) => (None, Some(arch), None),
+            Content::Written(written) => (None, None, Some(written)),
+            Content::AurOnly => (None, None, None),
         };
         let (snapshot, desktop) = match (content, package) {
             (Content::AurOnly, Package::Aur(aur)) => {
@@ -163,7 +173,8 @@ impl<'a> Texts<'a> {
         Some(Texts {
             flathub,
             arch,
-            preferred: flathub.into_iter().chain(arch).collect(),
+            written,
+            preferred: flathub.into_iter().chain(arch).chain(written).collect(),
             snapshot,
             desktop,
         })
@@ -209,6 +220,7 @@ impl<'a> Texts<'a> {
         self.arch
             .into_iter()
             .chain(self.flathub)
+            .chain(self.written)
             .find_map(|component| component.desktop_ids.first())
             .map(String::as_str)
             .or(self.desktop.map(|entry| entry.file.as_str()))
@@ -226,6 +238,13 @@ impl<'a> Texts<'a> {
         self.preferred
             .iter()
             .find_map(|component| component.developer.as_deref())
+    }
+
+    fn shot_host(&self) -> ShotHost {
+        match self.written {
+            Some(_) => ShotHost::Ours,
+            None => ShotHost::Upstream,
+        }
     }
 
     fn licence(&self) -> Option<String> {
@@ -268,8 +287,8 @@ pub(crate) fn drafted<'a>(app: LinkedApp<'a>, sources: &Sources<'a>) -> Option<A
         source: package.source(),
         link,
         full_page,
-        brand: texts.flathub.and_then(brand),
-        icon_source: icon_source(texts.flathub, texts.arch, texts.snapshot),
+        brand: texts.flathub.or(texts.written).and_then(brand),
+        icon_source: icon_source(texts.flathub.or(texts.written), texts.arch, texts.snapshot),
         icon: None,
         search: search_text(name, &keywords, facts.name, &categories),
         description: texts.description(about_flatpak),
@@ -279,7 +298,7 @@ pub(crate) fn drafted<'a>(app: LinkedApp<'a>, sources: &Sources<'a>) -> Option<A
         desktop_id: texts.desktop_id(),
         flathub_id: texts.flathub.map(|component| component.id.as_str()),
         categories,
-        screenshots: screenshots(&texts.preferred),
+        screenshots: screenshots(&texts.preferred, texts.shot_host()),
         releases: releases(&texts.preferred, about_flatpak),
         variant_fixes,
     })
@@ -357,12 +376,12 @@ fn parsed_colour(hex: &str) -> Option<[u8; 3]> {
 }
 
 fn icon_source<'a>(
-    flathub: Option<&'a Component>,
+    remote: Option<&'a Component>,
     arch: Option<&'a Component>,
     snapshot: Option<&'a Snapshot>,
 ) -> Option<IconSource<'a>> {
-    if let Some(remote) = flathub.and_then(|component| best_remote(&component.icons)) {
-        return Some(IconSource::Url(remote));
+    if let Some(url) = remote.and_then(|component| best_remote(&component.icons)) {
+        return Some(IconSource::Url(url));
     }
     let cached = arch.and_then(|component| {
         component.icons.iter().find(|icon| {
@@ -389,7 +408,7 @@ fn best_remote(icons: &[Icon]) -> Option<&str> {
         .map(|icon| icon.name.as_str())
 }
 
-fn screenshots<'a>(texts: &[&'a Component]) -> Vec<ShotContent<'a>> {
+fn screenshots<'a>(texts: &[&'a Component], host: ShotHost) -> Vec<ShotContent<'a>> {
     let Some(&component) = texts
         .iter()
         .find(|component| !component.screenshots.is_empty())
@@ -399,12 +418,12 @@ fn screenshots<'a>(texts: &[&'a Component]) -> Vec<ShotContent<'a>> {
     component
         .screenshots
         .iter()
-        .filter_map(shot_content)
+        .filter_map(|shot| shot_content(shot, host))
         .take(MOST_SCREENSHOTS)
         .collect()
 }
 
-fn shot_content(shot: &Shot) -> Option<ShotContent<'_>> {
+fn shot_content(shot: &Shot, host: ShotHost) -> Option<ShotContent<'_>> {
     let https = || {
         shot.images
             .iter()
@@ -420,7 +439,8 @@ fn shot_content(shot: &Shot) -> Option<ShotContent<'_>> {
         .min_by_key(|image| image.width)
         .unwrap_or(shown);
     Some(ShotContent {
-        url: &shown.url,
+        url: Cow::Borrowed(&shown.url),
+        host,
         width: shown.width,
         height: shown.height,
         hash_from: &hash_from.url,

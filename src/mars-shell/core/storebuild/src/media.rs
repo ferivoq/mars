@@ -15,6 +15,8 @@ use mars_store_catalog::IconHash;
 use crate::blurhash;
 use crate::content::AppContent;
 use crate::content::IconSource;
+use crate::content::ShotHost;
+use crate::hosted_shots::HostedShots;
 use crate::logo_colour::logo_brand;
 use crate::picture::Picture;
 use crate::picture::PictureError;
@@ -69,6 +71,7 @@ pub(crate) struct Media {
     cache: PathBuf,
     shots: BTreeMap<String, Hashed>,
     icons: BTreeMap<String, String>,
+    hosted: HostedShots,
 }
 
 impl Media {
@@ -102,6 +105,7 @@ impl Media {
             cache: cache.to_owned(),
             shots,
             icons,
+            hosted: HostedShots::load(cache),
         }
     }
 
@@ -110,7 +114,8 @@ impl Media {
         apps: &mut [AppContent<'_>],
         arch_icons: &BTreeMap<String, Vec<u8>>,
     ) -> io::Result<Vec<GoneShot>> {
-        let gone = self.hash_shots(apps);
+        let mut gone = self.hosted.fill(apps)?;
+        gone.extend(self.hash_shots(apps));
         self.render_icons(apps, arch_icons)?;
         Ok(gone)
     }
@@ -123,6 +128,7 @@ impl Media {
         let wanted: HashSet<&str> = apps
             .iter()
             .flat_map(|app| &app.screenshots)
+            .filter(|shot| shot.host == ShotHost::Upstream)
             .map(|shot| shot.hash_from)
             .filter(|url| !self.shots.contains_key(*url))
             .collect();
@@ -144,6 +150,9 @@ impl Media {
         for app in apps.iter_mut() {
             let id = &app.id;
             app.screenshots.retain_mut(|shot| {
+                if shot.host == ShotHost::Ours {
+                    return true;
+                }
                 if gone.contains(shot.hash_from) {
                     report.push(GoneShot {
                         app: id.clone(),
@@ -236,6 +245,7 @@ impl Media {
         let used_shots: HashSet<&str> = apps
             .iter()
             .flat_map(|app| &app.screenshots)
+            .filter(|shot| shot.host == ShotHost::Upstream)
             .map(|shot| shot.hash_from)
             .collect();
         let mut shots = String::new();
@@ -270,7 +280,7 @@ impl Media {
                 fs::remove_file(entry.path())?;
             }
         }
-        Ok(())
+        self.hosted.save(apps)
     }
 
     pub(crate) fn publish(&self, apps: &[AppContent<'_>], out: &Path) -> io::Result<()> {
@@ -281,11 +291,11 @@ impl Media {
             let file = hash.file_name();
             fs::copy(self.icon_folder().join(&file), folder.join(&file))?;
         }
-        Ok(())
+        self.hosted.publish(apps, out)
     }
 }
 
-fn image_bytes(url: &str) -> Result<Vec<u8>, HttpErr> {
+pub(crate) fn image_bytes(url: &str) -> Result<Vec<u8>, HttpErr> {
     Request::new(url, crate::AGENT)
         .https_only()
         .within(IMAGE_MAX_TIME)
@@ -328,7 +338,7 @@ fn icon_png(bytes: &[u8]) -> Result<Vec<u8>, PictureError> {
     picture.fitted(ICON_SIDE).png()
 }
 
-fn in_parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
+pub(crate) fn in_parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
     let chunk = items.len().div_ceil(WORKERS).max(1);
     let work = &work;
     thread::scope(|scope| {

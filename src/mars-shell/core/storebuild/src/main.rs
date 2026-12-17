@@ -3,7 +3,9 @@ mod aur_clone;
 mod blurhash;
 mod content;
 mod curated;
+mod curated_folder;
 mod drivers;
+mod hosted_shots;
 mod linking;
 mod logo_colour;
 mod media;
@@ -12,6 +14,7 @@ mod packages;
 mod picture;
 mod popularity;
 mod today;
+mod written_apps;
 
 use std::collections::BTreeMap;
 use std::env;
@@ -35,6 +38,7 @@ use crate::packages::AurPackage;
 use crate::packages::Repo;
 use crate::packages::RepoPackage;
 use crate::today::History;
+use crate::written_apps::Written;
 
 const AGENT: &str = "mars-store-build/1";
 const FLATHUB_APPSTREAM: &str = "https://dl.flathub.org/repo/appstream/x86_64/appstream.xml.gz";
@@ -49,7 +53,7 @@ const TODAY_STATE: &str = "today.tsv";
 const INPUT_MAX_BYTES: u64 = 128 * 1024 * 1024;
 const INPUT_MAX_TIME: Duration = Duration::from_mins(5);
 const DRIVERS_MODE: &str = "drivers";
-const USAGE: &str = "usage: mars-store-build CURATED_TOML OUT_DIR CACHE_DIR\n       \
+const USAGE: &str = "usage: mars-store-build CURATED_DIR OUT_DIR CACHE_DIR\n       \
                      mars-store-build drivers DRIVERS_TOML OUT_DIR [PUBLISHED_TOML]";
 
 pub(crate) struct Inputs {
@@ -58,14 +62,12 @@ pub(crate) struct Inputs {
     pub(crate) repo: Vec<RepoPackage>,
     pub(crate) aur: Vec<AurPackage>,
     pub(crate) curated: Curated,
+    pub(crate) written: Vec<Written>,
 }
 
 impl Inputs {
     fn fetched(curated_path: &Path) -> anyhow::Result<Inputs> {
-        let curated: Curated = fs::read_to_string(curated_path)
-            .with_context(|| format!("reading {}", curated_path.display()))?
-            .parse()
-            .with_context(|| format!("reading {}", curated_path.display()))?;
+        let curated = curated_folder::read(curated_path)?;
         let mut repo = Vec::new();
         for repository in Repo::ALL {
             let url = format!("{REPO_MIRROR}/{0}/os/x86_64/{0}.db", repository.name());
@@ -88,12 +90,14 @@ impl Inputs {
             .with_context(|| format!("reading {FLATHUB_APPSTREAM}"))?;
         let aur = packages::aur_packages(&fetched(AUR_PACKAGES)?)
             .with_context(|| format!("reading {AUR_PACKAGES}"))?;
+        let written = written_apps::written_apps(&curated.apps);
         Ok(Inputs {
             flathub,
             arch,
             repo,
             aur,
             curated,
+            written,
         })
     }
 }
@@ -121,7 +125,7 @@ fn arch_appstream_version(repo: &[RepoPackage]) -> anyhow::Result<&str> {
     Ok(version)
 }
 
-fn report(linked: &Linked<'_>) {
+fn report(linked: &Linked<'_>, curated: &Curated) {
     let mut by_kind: BTreeMap<String, usize> = BTreeMap::new();
     for app in &linked.apps {
         let kind = format!("{:?} by {:?}", app.package.source(), app.link);
@@ -144,9 +148,8 @@ fn report(linked: &Linked<'_>) {
     log::info!("{full_pages} full pages, {grouped} apps with variants, {fixed} with variant fixes");
     for line in &linked.broken {
         log::warn!(
-            "curated [[{:?}]] entry {}: {:?}",
-            line.table,
-            line.position,
+            "curated {}: {:?}",
+            curated.origin(line.table, line.position),
             line.reason
         );
     }
@@ -203,7 +206,7 @@ fn catalog_built(curated_path: &Path, out: &Path, cache: &Path) -> anyhow::Resul
     let popularity = popularity::pkgstats()?;
     let arch_icons = arch_icons(&inputs.repo)?;
     let linked = linking::linked_apps(&inputs, now);
-    report(&linked);
+    report(&linked, &inputs.curated);
     let Linked { apps, broken } = linked;
     fs::create_dir_all(cache).with_context(|| format!("creating {}", cache.display()))?;
     let snapshots = aur_clone::snapshots(cache, &apps);

@@ -1,6 +1,3 @@
-use std::fs;
-use std::io;
-
 use mars_store_catalog::AurBuild;
 use mars_store_catalog::Source;
 use mars_store_catalog::VariantFix;
@@ -13,9 +10,9 @@ use mars_store_catalog::stripped_name;
 use toml_edit::DocumentMut;
 
 use super::rpc::AurRecord;
-use crate::plan::curated_file;
+use crate::plan::curated_texts;
 
-const LINK_TABLE: &str = "link";
+const LINK_TABLES: [&str; 2] = ["link", "app"];
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct AppLink<'a> {
@@ -160,26 +157,27 @@ fn install_rank(variant: &Variant) -> Option<u8> {
 impl CuratedLinks {
     #[must_use]
     pub(crate) fn read() -> CuratedLinks {
-        let path = curated_file();
-        match fs::read_to_string(&path) {
-            Ok(text) => CuratedLinks::parsed(&text).unwrap_or_else(|error| {
-                log::warn!("reading {}: {error}", path.display());
-                CuratedLinks::default()
-            }),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => CuratedLinks::default(),
-            Err(error) => {
-                log::warn!("reading {}: {error}", path.display());
-                CuratedLinks::default()
-            }
-        }
+        let links = curated_texts()
+            .into_iter()
+            .flat_map(|(path, text)| {
+                CuratedLinks::parsed(&text).map_or_else(
+                    |error| {
+                        log::warn!("reading {}: {error}", path.display());
+                        Vec::new()
+                    },
+                    |curated| curated.links,
+                )
+            })
+            .collect();
+        CuratedLinks { links }
     }
 
     fn parsed(text: &str) -> Result<CuratedLinks, toml_edit::TomlError> {
         let document: DocumentMut = text.parse()?;
-        let links = document
-            .get(LINK_TABLE)
-            .and_then(|item| item.as_array_of_tables())
-            .into_iter()
+        let links = LINK_TABLES
+            .iter()
+            .filter_map(|table| document.get(table))
+            .filter_map(|item| item.as_array_of_tables())
             .flatten()
             .filter_map(|table| {
                 Some(CuratedLink {
@@ -264,6 +262,18 @@ mod tests {
         assert!(!is_linked(&app, &moved, &CuratedLinks::default()));
         let curated = CuratedLinks::parsed(
             "[[link]]\napp = \"org.localsend.localsend_app\"\npackage = \"localsend-bin\"\n",
+        )
+        .unwrap();
+        assert!(is_linked(&app, &moved, &curated));
+    }
+
+    #[test]
+    fn an_app_the_curated_file_writes_is_linked_to_its_package() {
+        let mut app = localsend("localsend-bin", Source::Aur);
+        app.homepage = Some("github.com");
+        let moved = record("localsend-bin", "https://github.com", &[]);
+        let curated = CuratedLinks::parsed(
+            "[[app]]\napp = \"org.localsend.localsend_app\"\npackage = \"localsend-bin\"\nfrom = \"https://example.net/a.xml\"\n",
         )
         .unwrap();
         assert!(is_linked(&app, &moved, &curated));

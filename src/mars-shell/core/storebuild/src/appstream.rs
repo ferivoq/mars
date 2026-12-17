@@ -256,7 +256,15 @@ impl OpenComponent {
 }
 
 pub(crate) fn desktop_apps(gzipped: &[u8]) -> Result<Vec<Component>, AppstreamError> {
-    let mut reader = Reader::from_reader(BufReader::new(MultiGzDecoder::new(gzipped)));
+    apps_in(BufReader::new(MultiGzDecoder::new(gzipped)))
+}
+
+pub(crate) fn metainfo_app(xml: &[u8]) -> Result<Option<Component>, AppstreamError> {
+    Ok(apps_in(xml)?.into_iter().next())
+}
+
+fn apps_in<R: BufRead>(source: R) -> Result<Vec<Component>, AppstreamError> {
+    let mut reader = Reader::from_reader(source);
     let mut buffer = Vec::new();
     let mut skipped = Vec::new();
     let mut apps = Vec::new();
@@ -555,5 +563,35 @@ mod tests {
         encoder.write_all(CATALOG.as_bytes()).unwrap();
         let apps = desktop_apps(&encoder.finish().unwrap()).unwrap();
         assert_eq!(apps, [expected_notes()]);
+    }
+
+    #[test]
+    fn a_metainfo_file_gives_its_one_app() {
+        let metainfo = r#"<?xml version="1.0" encoding="UTF-8" ?>
+<component type="desktop-application">
+  <id>net.example.Browser</id>
+  <name>Browser</name>
+  <summary>Look at websites</summary>
+  <screenshots>
+    <screenshot type="default">
+      <image
+            >https://example.net/lead.png</image>
+    </screenshot>
+  </screenshots>
+</component>"#
+            .as_bytes();
+        let app = metainfo_app(metainfo).unwrap().unwrap();
+        assert_eq!(app.id, "net.example.Browser");
+        assert_eq!(app.summary, "Look at websites");
+        assert_eq!(
+            app.screenshots[0].images[0].url,
+            "https://example.net/lead.png"
+        );
+    }
+
+    #[test]
+    fn a_file_with_no_app_gives_none() {
+        let addon = br#"<component type="addon"><id>x</id></component>"#;
+        assert_eq!(metainfo_app(addon).unwrap(), None);
     }
 }

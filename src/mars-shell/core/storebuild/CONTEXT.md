@@ -17,7 +17,28 @@ installed, not in the Makefile's `-p` list. Words: `../../GLOSSARY.md` (Store).
   entries and pax headers, skipped); names stay under tar's 100-byte field.
 - AUR: `aur.archlinux.org/packages-meta-ext-v1.json.gz` (~15 MB), the one AUR dump that
   carries Provides. `OutOfDate` is a timestamp or null; missing Provides means none.
-- The curated file, given as the only argument (`mars/.local/share/mars/store/curated.toml`).
+- The curated files: every `.toml` in the folder given as the first argument
+  (`mars/.local/share/mars/store/curated/`), read in name order and joined, so a link in one
+  file and a duplicate in another still clash. Lists keep that order in the Today cycle. Each
+  entry keeps its file and its number within it, and `broken.txt` names both:
+  `browsers.toml [[link]] entry 2: its package is gone`.
+- Each `[[app]]` line's `from`: the app's own metainfo file (often in its repo), fetched fresh
+  each run.
+
+## Written apps
+
+- A written app is an `[[app]]` line: the page of a package nothing else describes (not on
+  Flathub, below the vote line, no `.desktop` in its AUR repo). Its fields are laid over its
+  `from` file, field by field; a list field written here replaces the file's whole list.
+- Its releases are dropped: these files carry a version and date at most, rarely notes.
+- A `from` that answers 404/410 or holds no app is a broken line (the data repo's pull request
+  drops it). Any other failure is the network's: that day the line uses only its own fields, or
+  is left out if it has no `name` and `summary` of its own, and is never reported.
+- Its screenshots are hosted by the data repo (`shots/HASH.jpg`): the job fetches each once,
+  shrinks it to the shown width, and keeps it (`hosted-shots.tsv` + `shots/` in the cache). A
+  company's own server is not a stable address, and their full-size images run to megabytes.
+  A screenshot that failed to fetch is left out that day, so the catalog never names a file the
+  repo doesn't have.
 
 ## Linking (measured 2026-11-28, scripts in the store research notes)
 
@@ -46,9 +67,9 @@ installed, not in the Makefile's `-p` list. Words: `../../GLOSSARY.md` (Store).
 
 ## Run
 
-`mars-store-build CURATED_TOML OUT_DIR CACHE_DIR`. OUT_DIR gets `catalog-v1.mcat.gz`,
+`mars-store-build CURATED_DIR OUT_DIR CACHE_DIR`. OUT_DIR gets `catalog-v1.mcat.gz`,
 `icons/HASH.png` (every icon the catalog names; names are content hashes, so the data repo
-only ever adds files) and `broken.txt` (curated lines that broke and why, plus screenshots that
+only ever adds files), `shots/HASH.jpg` (written apps' screenshots, the same way) and `broken.txt` (curated lines that broke and why, plus screenshots that
 answered 404/410). CACHE_DIR is kept between runs by the job (actions/cache):
 `screenshots.tsv` (BlurHash per thumbnail URL), `icons.tsv` + `icons/` (rendered icons by
 Flathub URL), `today.tsv` (App of the Day history), `aur/NAME` (shallow AUR clones). Each run
