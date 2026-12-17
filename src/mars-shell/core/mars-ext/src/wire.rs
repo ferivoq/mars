@@ -1,9 +1,24 @@
 use serde_json::{Value, json};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answer {
+    Pass,
+    Cancel,
+    Wait,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Failure {
+    pub code: String,
+    pub msg: String,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum ToExtension {
     Call { id: u64, op: String, args: Value },
+    Hook { id: u64, hook: String, event: Value },
     Tell { body: Value },
+    Topic { topic: String, value: Value },
     Done { id: u64, body: Value },
     Failed { id: u64, code: String, msg: String },
 }
@@ -17,12 +32,47 @@ pub enum FromExtension {
     Publish { topic: String, value: Value },
 }
 
+impl Answer {
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            Answer::Pass => "pass",
+            Answer::Cancel => "cancel",
+            Answer::Wait => "wait",
+        }
+    }
+
+    #[must_use]
+    pub fn from_word(body: &Value) -> Option<Answer> {
+        match body.as_str()? {
+            "pass" => Some(Answer::Pass),
+            "cancel" => Some(Answer::Cancel),
+            "wait" => Some(Answer::Wait),
+            _ => None,
+        }
+    }
+}
+
+impl Failure {
+    #[must_use]
+    pub fn new(code: &str, msg: impl Into<String>) -> Failure {
+        Failure {
+            code: code.to_string(),
+            msg: msg.into(),
+        }
+    }
+}
+
 impl ToExtension {
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
         line(&match self {
             ToExtension::Call { id, op, args } => json!({"id": id, "op": op, "args": args}),
+            ToExtension::Hook { id, hook, event } => {
+                json!({"id": id, "hook": hook, "event": event})
+            }
             ToExtension::Tell { body } => json!({"tell": body}),
+            ToExtension::Topic { topic, value } => json!({"topic": topic, "value": value}),
             ToExtension::Done { id, body } => json!({"id": id, "done": body}),
             ToExtension::Failed { id, code, msg } => {
                 json!({"id": id, "failed": {"code": code, "msg": msg}})
@@ -36,7 +86,20 @@ impl ToExtension {
         if let Some(body) = message.get_mut("tell") {
             return Some(ToExtension::Tell { body: body.take() });
         }
+        if let Some(topic) = message.get("topic").and_then(Value::as_str) {
+            return Some(ToExtension::Topic {
+                topic: topic.to_string(),
+                value: message.get_mut("value").map_or(Value::Null, Value::take),
+            });
+        }
         let id = message.get("id").and_then(Value::as_u64)?;
+        if let Some(hook) = message.get("hook").and_then(Value::as_str) {
+            return Some(ToExtension::Hook {
+                id,
+                hook: hook.to_string(),
+                event: message.get_mut("event").map_or(Value::Null, Value::take),
+            });
+        }
         if let Some(body) = message.get_mut("done") {
             return Some(ToExtension::Done {
                 id,
@@ -135,8 +198,17 @@ mod tests {
                 op: "jump".into(),
                 args: json!({"id": "a"}),
             },
+            ToExtension::Hook {
+                id: 4,
+                hook: "notify.incoming".into(),
+                event: json!({"app": "code"}),
+            },
             ToExtension::Tell {
                 body: json!({"shown": ["panel"]}),
+            },
+            ToExtension::Topic {
+                topic: "focus".into(),
+                value: json!({"class": "code"}),
             },
             ToExtension::Done {
                 id: 2,
@@ -180,6 +252,15 @@ mod tests {
         ] {
             assert_eq!(FromExtension::decode(&message.encode()), Some(message));
         }
+    }
+
+    #[test]
+    fn a_hook_answer_is_one_of_three_words() {
+        for answer in [Answer::Pass, Answer::Cancel, Answer::Wait] {
+            assert_eq!(Answer::from_word(&json!(answer.word())), Some(answer));
+        }
+        assert_eq!(Answer::from_word(&json!("Cancel")), None);
+        assert_eq!(Answer::from_word(&json!({"x": 1})), None);
     }
 
     #[test]

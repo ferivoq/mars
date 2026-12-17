@@ -1188,6 +1188,7 @@ dependencies = [
  "mars-core-welcome",
  "mars-core-wifi",
  "mars-core-windows",
+ "mars-ext",
  "mars-fetch",
  "mars-picture",
  "mars-prefix",
@@ -1610,6 +1611,7 @@ dependencies = [
  "mars-core-bar",
  "mars-core-kit",
  "mars-core-proto",
+ "mars-ext",
  "mars-prefix",
  "serde_json",
  "thiserror",
@@ -1883,6 +1885,7 @@ dependencies = [
  "log",
  "mars-core-proto",
  "mars-core-testkit",
+ "mars-ext",
  "mars-fetch",
  "mars-hardware-ids",
  "rustix",
@@ -2000,6 +2003,7 @@ dependencies = [
  "mars-core-kit",
  "mars-core-proto",
  "mars-core-sounds",
+ "mars-ext",
  "regex",
  "serde_json",
  "thiserror",
@@ -2475,6 +2479,15 @@ dependencies = [
  "mars-prefix",
  "thiserror",
  "toml_edit",
+]
+
+[[package]]
+name = "mars-ext"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
