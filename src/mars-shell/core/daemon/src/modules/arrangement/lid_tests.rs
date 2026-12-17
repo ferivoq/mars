@@ -55,7 +55,7 @@ fn alone_a_shut_lid_does_what_lock_and_sleep_says() {
 }
 
 #[test]
-fn alone_and_kept_awake_the_lid_locks_and_leaves_sleep_to_claude() {
+fn alone_and_held_the_lid_locks_and_leaves_sleep_to_power() {
     for alone in [ShutAlone::Sleep, ShutAlone::Lock, ShutAlone::Nothing] {
         let kept_awake = Around {
             alone,
@@ -67,11 +67,8 @@ fn alone_and_kept_awake_the_lid_locks_and_leaves_sleep_to_claude() {
 }
 
 #[test]
-fn an_opened_lid_ends_the_toggle_or_lights_a_screen_it_only_darkened() {
-    assert_eq!(
-        opened_lid_does(true, ShutAlone::Sleep),
-        OpenedLid::AwakeEnds
-    );
+fn an_opened_lid_lights_a_screen_it_held_awake_or_only_darkened() {
+    assert_eq!(opened_lid_does(true, ShutAlone::Sleep), OpenedLid::ScreenOn);
     assert_eq!(opened_lid_does(false, ShutAlone::Sleep), OpenedLid::Nothing);
     assert_eq!(opened_lid_does(false, ShutAlone::Lock), OpenedLid::ScreenOn);
     assert_eq!(

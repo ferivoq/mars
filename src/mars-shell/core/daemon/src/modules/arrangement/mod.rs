@@ -57,7 +57,10 @@ impl Module for Arrangement {
     }
 
     fn topics(&self) -> Vec<(String, Kind)> {
-        vec![(things::TOPIC.into(), Kind::State)]
+        vec![
+            (things::TOPIC.into(), Kind::State),
+            (lid::LID_TOPIC.into(), Kind::State),
+        ]
     }
 
     fn timeout(&self, verb: &str) -> Option<Duration> {

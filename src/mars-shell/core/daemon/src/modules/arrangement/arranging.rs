@@ -17,6 +17,7 @@ use super::files;
 use super::identity::{self, Connected, ScreenId};
 use super::layout::Layout;
 use super::layout_file::{self, Choices, Lid as ShutWithOthers, Remembered};
+use super::lid::LID_TOPIC;
 use super::machine;
 use super::monitors_lua;
 use super::observed::observed;
@@ -91,6 +92,7 @@ pub(super) struct Arranging {
     pub trial: Option<Trial>,
     pub smooth: SmoothAtLogin,
     pub lid: Lid,
+    pub darkened_while_held: bool,
     workspaces_in_effect: Option<WorkspaceOwners>,
     pub settle_at: Option<Instant>,
     pub reconnect_at: Option<Instant>,
@@ -173,6 +175,7 @@ impl Arranging {
             trial: None,
             smooth,
             lid: Lid::Open,
+            darkened_while_held: false,
             workspaces_in_effect: None,
             settle_at: Some(Instant::now()),
             reconnect_at: Some(Instant::now()),
@@ -227,6 +230,8 @@ impl Arranging {
             paired: self.paired_json(),
         };
         self.ctx.state(things::TOPIC, things::state(&shown));
+        self.ctx
+            .state(LID_TOPIC, json!({ "shut": self.lid == Lid::Shut }));
         self.send_places(&placed);
     }
 
