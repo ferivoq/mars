@@ -55,13 +55,11 @@ pub fn duration(seconds: f64) -> String {
     }
 }
 
-#[must_use]
-pub fn is_just_now(seconds: f64) -> bool {
+fn is_just_now(seconds: f64) -> bool {
     seconds < JUST_NOW_BELOW_SECONDS
 }
 
-#[must_use]
-pub fn elapsed(seconds: f64) -> String {
+fn elapsed(seconds: f64) -> String {
     let seconds = seconds.max(0.0);
     if is_just_now(seconds) {
         JUST_NOW.into()
@@ -155,12 +153,5 @@ mod tests {
         for (seconds, want) in cases {
             assert_eq!(clock(seconds), want, "{seconds} s");
         }
-    }
-
-    #[test]
-    fn elapsed_has_no_ago() {
-        assert_eq!(elapsed(300.0), "5 min");
-        assert_eq!(elapsed(10.0), "just now");
-        assert_eq!(elapsed(2.0 * 86400.0), "2 days");
     }
 }

@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::PoisonError;
 
+use mars_ext::Answer;
 use serde_json::Value;
 use serde_json::json;
 
@@ -11,14 +12,38 @@ use super::jump;
 use super::jump::InView;
 use super::session::Session;
 use super::session::Status;
-use crate::modules::hypr::socket;
-use crate::modules::notify::note::Note;
-use crate::util::xdg;
 
 const ASKING_PHRASES: [&str; 2] = ["Claude needs your permission", "Claude needs your input"];
 const TERMINAL_APP: &str = "ghostty";
 const VSCODE_APP_NAMES: [&str; 2] = ["vscode", "visual studio code"];
-const VSCODE_APP_IDS: [&str; 2] = ["code", "code-oss"];
+const VSCODE_APP_IDS: [&str; 3] = ["code", "code-oss", "code-insiders"];
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Incoming {
+    app: String,
+    app_id: String,
+    summary: String,
+    body: String,
+}
+
+impl Incoming {
+    #[must_use]
+    pub(super) fn of(event: &Value) -> Incoming {
+        let text = |key: &str| {
+            event
+                .get(key)
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string()
+        };
+        Incoming {
+            app: text("app"),
+            app_id: text("app_id"),
+            summary: text("summary"),
+            body: text("body"),
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(super) struct Spell {
@@ -36,13 +61,32 @@ impl Spell {
     }
 }
 
+#[derive(Clone, Default)]
+pub(super) struct KnownKinds(Arc<Mutex<Vec<bool>>>);
+
+impl KnownKinds {
+    #[must_use]
+    pub(super) fn answer_to(&self, note: &Incoming) -> Answer {
+        let known_kinds = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        match already_known(note, &known_kinds) {
+            Some(true) => Answer::Cancel,
+            Some(false) => Answer::Pass,
+            None => Answer::Wait,
+        }
+    }
+
+    fn set(&self, kinds: Vec<bool>) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = kinds;
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Popup {
     primed: bool,
     dealt_with: HashSet<Spell>,
     on_card: HashSet<Spell>,
     known_to_you: HashSet<Spell>,
-    known_kinds: Arc<Mutex<Vec<bool>>>,
+    known_kinds: KnownKinds,
     arrivals: u64,
 }
 
@@ -120,43 +164,42 @@ impl Popup {
         json!({"rows": rows, "summary": summary, "seq": self.arrivals})
     }
 
-    pub(super) fn quieter(&self) -> impl Fn(&Note) -> Option<bool> + Send + Sync + 'static {
-        let known_kinds = Arc::clone(&self.known_kinds);
-        move |note| {
-            let kinds = known_kinds.lock().unwrap_or_else(PoisonError::into_inner);
-            already_known(note, &kinds)
-        }
+    #[must_use]
+    pub(super) fn known_kinds(&self) -> KnownKinds {
+        self.known_kinds.clone()
+    }
+
+    #[cfg(test)]
+    fn answer_to(&self, note: &Incoming) -> Answer {
+        self.known_kinds.answer_to(note)
     }
 
     fn share_known_kinds(&self, list: &[Session]) {
-        let kinds: Vec<bool> = asking(list)
-            .filter(|s| self.known_to_you.contains(&Spell::of(s)))
-            .map(Session::in_vscode)
-            .collect();
-        *self
-            .known_kinds
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = kinds;
+        self.known_kinds.set(
+            asking(list)
+                .filter(|s| self.known_to_you.contains(&Spell::of(s)))
+                .map(Session::in_vscode)
+                .collect(),
+        );
     }
 }
 
-pub(super) async fn views_of(asking: &[(Session, String)]) -> HashMap<Spell, InView> {
-    if asking.is_empty() {
-        return HashMap::new();
-    }
-    let active = socket::query("activewindow").await.unwrap_or(Value::Null);
-    let clients = socket::query("clients").await.unwrap_or(Value::Null);
-    let home = xdg::home().to_string_lossy().into_owned();
+pub(super) fn views_of(
+    asking: &[(Session, String)],
+    active: &Value,
+    clients: &Value,
+    home: &str,
+) -> HashMap<Spell, InView> {
     asking
         .iter()
         .map(|(session, title)| {
-            let view = jump::in_view(session, title, &active, &clients, &home);
+            let view = jump::in_view(session, title, active, clients, home);
             (Spell::of(session), view)
         })
         .collect()
 }
 
-fn sent_from_vscode(note: &Note) -> Option<bool> {
+fn sent_from_vscode(note: &Incoming) -> Option<bool> {
     let sender = format!("{} {}", note.app_id, note.app).to_lowercase();
     if sender.contains(TERMINAL_APP) {
         return Some(false);
@@ -166,11 +209,11 @@ fn sent_from_vscode(note: &Note) -> Option<bool> {
     vscode.then_some(true)
 }
 
-fn already_known(note: &Note, known_kinds: &[bool]) -> Option<bool> {
+fn already_known(note: &Incoming, known_kinds: &[bool]) -> Option<bool> {
     let Some(from_vscode) = sent_from_vscode(note) else {
         return Some(false);
     };
-    let text = format!("{} {}", note.summary, note.body_as_sent);
+    let text = format!("{} {}", note.summary, note.body);
     if !ASKING_PHRASES.iter().any(|phrase| text.contains(phrase)) {
         return Some(false);
     }
@@ -180,7 +223,6 @@ fn already_known(note: &Note, known_kinds: &[bool]) -> Option<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modules::notify::note::{IconWearer, Sound};
 
     fn session(id: &str, status: &str, since_ms: u64, entrypoint: &str) -> Session {
         Session::parse(&json!({
@@ -206,29 +248,15 @@ mod tests {
         popup.topic(list)["rows"].clone()
     }
 
-    fn note(app: &str, summary: &str) -> Note {
-        Note {
-            id: 1,
-            app: app.into(),
-            app_id: app.to_lowercase(),
-            theme_icon: String::new(),
-            icon_wearer: IconWearer::NoApp,
-            summary: summary.into(),
-            body_as_sent: String::new(),
-            actions_but_default: vec![],
-            default: false,
-            urgency: 1,
-            timeout: None,
-            transient: false,
-            resident: false,
-            picture_file: None,
-            code: None,
-            arrived_epoch_s: 0.0,
-            reply: None,
-            reply_error: None,
-            sound: Sound::Silent,
-            answer_to: None,
-        }
+    fn note(app: &str, summary: &str) -> Incoming {
+        Incoming::of(&json!({
+            "id": 1,
+            "again": false,
+            "app": app,
+            "app_id": app.to_lowercase(),
+            "summary": summary,
+            "body": "",
+        }))
     }
 
     #[test]
@@ -272,22 +300,24 @@ mod tests {
     #[test]
     fn the_notification_goes_only_when_the_ask_is_known_to_you() {
         let mut popup = Popup::default();
-        let quieter = popup.quieter();
         let asking = note("Ghostty", "Claude needs your permission to use Bash");
         notice(&mut popup, &[], InView::Elsewhere);
-        assert_eq!(quieter(&asking), None);
+        assert_eq!(popup.answer_to(&asking), Answer::Wait);
         notice(&mut popup, &[asks("a", 1000)], InView::Elsewhere);
-        assert_eq!(quieter(&asking), Some(true));
+        assert_eq!(popup.answer_to(&asking), Answer::Cancel);
         assert_eq!(
-            quieter(&note("Ghostty", "Claude is waiting for your input")),
-            Some(false)
+            popup.answer_to(&note("Ghostty", "Claude is waiting for your input")),
+            Answer::Pass
         );
-        assert_eq!(quieter(&note("Code", "Claude needs your permission")), None);
         assert_eq!(
-            quieter(&note("Firefox", "Claude needs your permission")),
-            Some(false)
+            popup.answer_to(&note("Code", "Claude needs your permission")),
+            Answer::Wait
+        );
+        assert_eq!(
+            popup.answer_to(&note("Firefox", "Claude needs your permission")),
+            Answer::Pass
         );
         notice(&mut popup, &[], InView::Elsewhere);
-        assert_eq!(quieter(&asking), None);
+        assert_eq!(popup.answer_to(&asking), Answer::Wait);
     }
 }

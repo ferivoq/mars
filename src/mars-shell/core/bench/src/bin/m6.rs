@@ -12,13 +12,11 @@ const RUNS: usize = 5;
 const CONNECTIONS_PER_RUN: usize = 200;
 const DRAIN_WAIT: Duration = Duration::from_millis(1);
 
-const BAR_TOPICS: [&str; 7] = [
+const BAR_TOPICS: [&str; 5] = [
     "theme",
     "hypr.workspaces",
     "hypr.monitors",
     "hypr.active",
-    "claude.summary",
-    "claude.sessions",
     "core.info",
 ];
 

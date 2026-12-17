@@ -241,7 +241,8 @@ mod tests {
             ItemRuns::default(),
             ItemRuns::default().in_effect(&[], &every),
             ItemRuns::default().in_effect(&every, &[]),
-            ItemRuns::default().in_effect(&saved(&["power", "media"]), &saved(&["claude", "wifi"])),
+            ItemRuns::default()
+                .in_effect(&saved(&["power", "media"]), &saved(&["calendar", "wifi"])),
         ];
         for runs in &some_runs {
             let together = runs.together();
@@ -300,7 +301,6 @@ mod tests {
         let runs = ItemRuns::default().in_effect(
             &saved(&["power", "media"]),
             &saved(&[
-                "claude",
                 "calendar",
                 "privacy",
                 "recording",

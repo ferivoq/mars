@@ -5,12 +5,14 @@ use rustix::process::Pid;
 use rustix::process::PidfdFlags;
 
 use super::Watcher;
-use super::awake::{INHIBITORS_TOPIC, LID_TOPIC};
+use super::awake::LID_TOPIC;
 use super::files;
 use super::session::Session;
 use super::session::Status;
 use super::view;
-use crate::util::send_if_listening;
+use crate::util::clock;
+use crate::util::fd::readable_fd;
+use crate::util::send_if_listening::send_if_listening;
 
 const SEEN_WHEN_FIRST_NOTICED_DONE_FOR_S: f64 = 30.0 * 60.0;
 
@@ -27,11 +29,8 @@ impl Watcher {
         self.awake.held_for(why).await;
     }
 
-    pub(super) async fn holds_or_lid_changed(&mut self) {
-        if let Some(inhibitors) = self.ctx.hub.get(INHIBITORS_TOPIC) {
-            self.awake.forget_unlisted_hold(&inhibitors);
-        }
-        let opened = (self.ctx.hub.get(LID_TOPIC))
+    pub(super) async fn lid_changed(&mut self) {
+        let opened = (self.core_topics.get(LID_TOPIC))
             .is_some_and(|lid| self.awake.lid_seen(lid["shut"] == true));
         let lid_awake_ended = opened && self.awake.lid_awake();
         if lid_awake_ended && let Err(error) = self.awake.set_lid_awake(false) {
@@ -86,7 +85,7 @@ impl Watcher {
         else {
             return;
         };
-        let now = crate::util::now_s();
+        let now = clock::now_s();
         let mut list: Vec<Session> = found.into_values().collect();
         list.extend(self.remotes.sessions());
         for session in &mut list {
@@ -121,12 +120,12 @@ impl Watcher {
             }
             let Some(fd) = Pid::from_raw(pid)
                 .and_then(|raw| rustix::process::pidfd_open(raw, PidfdFlags::empty()).ok())
-                .and_then(|fd| crate::util::readable_fd(fd).ok())
+                .and_then(|fd| readable_fd(fd).ok())
             else {
                 continue;
             };
             let exits = self.exits_tx.clone();
-            let wait = self.ctx.spawn(async move {
+            let wait = tokio::spawn(async move {
                 if fd.readable().await.is_ok() {
                     send_if_listening(&exits, pid);
                 }

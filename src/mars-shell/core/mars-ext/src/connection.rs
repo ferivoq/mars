@@ -49,8 +49,7 @@ impl Listener {
                 "the socket from systemd is taken already",
             ));
         }
-        // SAFETY: systemd passed exactly this one fd to this process (LISTEN_PID and LISTEN_FDS
-        // matched), and SOCKET_TAKEN makes this the only place that ever owns it.
+        // SAFETY: systemd passed this process exactly this fd; SOCKET_TAKEN lets one call own it.
         let fd = unsafe { OwnedFd::from_raw_fd(PASSED_SOCKET) };
         rustix::io::fcntl_setfd(&fd, rustix::io::FdFlags::CLOEXEC)?;
         let listener = std::os::unix::net::UnixListener::from(fd);

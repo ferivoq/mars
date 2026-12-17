@@ -4,9 +4,6 @@ use std::path::{Path, PathBuf};
 
 use super::entry::Entry;
 use super::entry_file::entry;
-use super::{App, path_dirs};
-
-const MOST_DASHES_TRIED: usize = 4;
 
 #[must_use]
 pub fn all(dirs: &[PathBuf], langs: &[String], path: &[PathBuf]) -> Vec<Entry> {
@@ -52,48 +49,4 @@ fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) {
             out.push((relative.to_string_lossy().replace('/', "-"), path));
         }
     }
-}
-
-#[must_use]
-pub fn find(ids: &[String], dirs: &[PathBuf], langs: &[String]) -> Option<App> {
-    let path = path_dirs();
-    ids.iter().find_map(|id| lookup(id, dirs, langs, &path))
-}
-
-fn lookup(id: &str, dirs: &[PathBuf], langs: &[String], path: &[PathBuf]) -> Option<App> {
-    if !id.ends_with(".desktop") || id.contains('/') {
-        return None;
-    }
-    for dir in dirs {
-        let apps = dir.join("applications");
-        for relative in candidates(id) {
-            if let Ok(text) = fs::read_to_string(apps.join(&relative)) {
-                return load(&text, langs, path);
-            }
-        }
-    }
-    None
-}
-
-fn candidates(id: &str) -> Vec<String> {
-    let mut out = vec![id.to_string()];
-    let dashes: Vec<usize> = id
-        .match_indices('-')
-        .map(|(at, _)| at)
-        .take(MOST_DASHES_TRIED)
-        .collect();
-    for mask in 1_u32..(1 << dashes.len()) {
-        let mut candidate = id.to_string().into_bytes();
-        for (bit, &at) in dashes.iter().enumerate() {
-            if mask & (1 << bit) != 0 {
-                candidate[at] = b'/';
-            }
-        }
-        out.push(String::from_utf8(candidate).expect("an ASCII dash replaced by a slash"));
-    }
-    out
-}
-
-fn load(text: &str, langs: &[String], path: &[PathBuf]) -> Option<App> {
-    entry("", text, langs, path).map(|found| App::of(&found))
 }

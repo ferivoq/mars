@@ -1,14 +1,12 @@
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::sync::Arc;
-use std::time::Duration;
 
 use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::task::JoinHandle;
-use tokio::time::Instant;
 
 use super::jump;
 use super::link::Message;
@@ -16,13 +14,7 @@ use super::link::RemoteFile;
 use super::link::keep_link;
 use super::session::Session;
 use super::session::shown_in_list;
-use super::windows::WindowEvent;
-use super::windows::watch_windows;
-use crate::module::Ctx;
-use crate::modules::hypr::socket;
 
-const WINDOWS_SETTLE: Duration = Duration::from_millis(500);
-const REMOTE_TITLE_MARK: &str = "[SSH: ";
 const SESSION_ID_KEY: &str = r#""sessionId":""#;
 
 #[derive(Clone, Debug)]
@@ -46,71 +38,32 @@ struct Link {
 
 pub(super) struct Remotes {
     links: HashMap<String, Link>,
-    window_addresses: HashSet<String>,
     next_version: u64,
     messages_to_self: UnboundedSender<Message>,
     pub messages: UnboundedReceiver<Message>,
-    pub window_events: UnboundedReceiver<WindowEvent>,
-    pub look_at: Option<Instant>,
-    window_watch: Option<JoinHandle<()>>,
 }
 
-impl Remotes {
-    pub(super) fn new(ctx: &Ctx) -> Remotes {
+impl Default for Remotes {
+    fn default() -> Remotes {
         let (messages_to_self, messages) = mpsc::unbounded_channel();
-        let (window_events_out, window_events) = mpsc::unbounded_channel();
-        let window_watch = ctx
-            .acting()
-            .ok()
-            .map(|()| ctx.spawn(watch_windows(window_events_out)));
         Remotes {
             links: HashMap::new(),
-            window_addresses: HashSet::new(),
             next_version: 1,
             messages_to_self,
             messages,
-            window_events,
-            look_at: None,
-            window_watch,
         }
     }
+}
 
-    pub(super) fn on_window_event(&mut self, event: &WindowEvent) {
-        let look = match event {
-            WindowEvent::Connected => true,
-            WindowEvent::Opened { class } => jump::is_vscode_class(class),
-            WindowEvent::Retitled { address, title } => {
-                title.contains(REMOTE_TITLE_MARK)
-                    || self.window_addresses.contains(&hex_address(address))
-            }
-            WindowEvent::Closed { address } => {
-                self.window_addresses.contains(&hex_address(address))
-            }
-        };
-        if look {
-            self.look_at.get_or_insert(Instant::now() + WINDOWS_SETTLE);
-        }
-    }
-
-    pub(super) async fn look(&mut self, ctx: &Ctx) -> Effect {
-        self.look_at = None;
-        let clients = socket::query("clients").await.unwrap_or(Value::Null);
+impl Remotes {
+    pub(super) fn look(&mut self, clients: &Value) -> Effect {
         let mut hosts = HashSet::new();
-        let mut addresses = HashSet::new();
         for window in clients.as_array().into_iter().flatten() {
             let host = jump::remote_host(jump::window_title(window));
-            if !jump::is_vscode(window) || host.is_empty() || host.starts_with('-') {
-                continue;
+            if jump::is_vscode(window) && !host.is_empty() && !host.starts_with('-') {
+                hosts.insert(host);
             }
-            addresses.extend(
-                window
-                    .get("address")
-                    .and_then(Value::as_str)
-                    .map(String::from),
-            );
-            hosts.insert(host);
         }
-        self.window_addresses = addresses;
         let mut effect = Effect::Nothing;
         self.links.retain(|host, link| {
             let keep = hosts.contains(host);
@@ -126,7 +79,7 @@ impl Remotes {
             if self.links.contains_key(&host) {
                 continue;
             }
-            let task = ctx.spawn(keep_link(host.clone(), self.messages_to_self.clone()));
+            let task = tokio::spawn(keep_link(host.clone(), self.messages_to_self.clone()));
             let link = Link {
                 task,
                 files: Vec::new(),
@@ -203,24 +156,12 @@ impl Remotes {
         for link in self.links.values() {
             link.task.abort();
         }
-        if let Some(watch) = &self.window_watch {
-            watch.abort();
-        }
     }
 }
 
 impl Drop for Remotes {
     fn drop(&mut self) {
         self.stop();
-    }
-}
-
-fn hex_address(address: &str) -> String {
-    let address = address.trim();
-    if address.starts_with("0x") {
-        address.to_string()
-    } else {
-        format!("0x{address}")
     }
 }
 
@@ -242,12 +183,6 @@ fn session_ids_in(body: &str) -> Vec<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn an_event_address_gets_its_hex_prefix() {
-        assert_eq!(hex_address("55d4"), "0x55d4");
-        assert_eq!(hex_address(" 0x55d4"), "0x55d4");
-    }
 
     #[test]
     fn session_ids_are_found_in_a_session_file() {

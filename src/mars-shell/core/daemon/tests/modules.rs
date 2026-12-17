@@ -11,13 +11,15 @@ use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use common::{Core, SHORT_WAIT, eventually, is_published_snap, next, snap, until};
 use mars_core_proto::client::Client;
 use mars_core_proto::mirror::Mirror;
 use mars_core_proto::{FromCore, ListOp, Msg, Role};
 use serde_json::{Value, json};
+
+const CLIENTS_SETTLED: Duration = Duration::from_millis(600);
 
 fn scratch(name: &str) -> std::path::PathBuf {
     let d = std::env::temp_dir().join(format!("mars-core-fake-{}-{name}", std::process::id()));
@@ -74,18 +76,16 @@ fn theme_follows_the_colours_file() {
 struct FakeHypr {
     state: Arc<Mutex<Value>>,
     queries: Arc<AtomicUsize>,
+    clients_queries: Arc<AtomicUsize>,
     events: mpsc::Sender<String>,
 }
 
-fn fake_hypr(run: &Path, sig: &str) -> FakeHypr {
-    let dir = run.join("hypr").join(sig);
-    std::fs::create_dir_all(&dir).unwrap();
-    let state = Arc::new(Mutex::new(
-        json!({"workspaces": [], "monitors": [], "activewindow": {}}),
-    ));
-    let queries = Arc::new(AtomicUsize::new(0));
-    let req = UnixListener::bind(dir.join(".socket.sock")).unwrap();
-    let (st, q) = (Arc::clone(&state), Arc::clone(&queries));
+fn answer_queries(
+    req: UnixListener,
+    st: Arc<Mutex<Value>>,
+    q: Arc<AtomicUsize>,
+    cq: Arc<AtomicUsize>,
+) {
     thread::spawn(move || {
         for s in req.incoming().flatten() {
             let mut s = s;
@@ -99,10 +99,29 @@ fn fake_hypr(run: &Path, sig: &str) -> FakeHypr {
             if what == "workspaces" {
                 q.fetch_add(1, Ordering::SeqCst);
             }
+            if what == "clients" {
+                cq.fetch_add(1, Ordering::SeqCst);
+            }
             let answer = st.lock().unwrap()[what.as_str()].to_string();
             send_if_connected(&mut s, &answer);
         }
     });
+}
+
+fn fake_hypr(run: &Path, sig: &str) -> FakeHypr {
+    let dir = run.join("hypr").join(sig);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state = Arc::new(Mutex::new(
+        json!({"workspaces": [], "monitors": [], "activewindow": {}, "clients": []}),
+    ));
+    let queries = Arc::new(AtomicUsize::new(0));
+    let clients_queries = Arc::new(AtomicUsize::new(0));
+    answer_queries(
+        UnixListener::bind(dir.join(".socket.sock")).unwrap(),
+        Arc::clone(&state),
+        Arc::clone(&queries),
+        Arc::clone(&clients_queries),
+    );
     let ev = UnixListener::bind(dir.join(".socket2.sock")).unwrap();
     let (tx, rx) = mpsc::channel::<String>();
     thread::spawn(move || {
@@ -130,6 +149,7 @@ fn fake_hypr(run: &Path, sig: &str) -> FakeHypr {
     FakeHypr {
         state,
         queries,
+        clients_queries,
         events: tx,
     }
 }
@@ -192,6 +212,60 @@ fn hypr_workspaces_follow_the_event_stream() {
     a_new_workspace_is_one_insert_and_one_bar_update(&fake, &mut client, &mut mirror);
     a_burst_of_events_is_one_query(&fake, &mut client, &mut mirror);
     hyprland_coming_back_is_read_again(&fake, &mut client, &mut mirror);
+    common::remove_dir_if_present(&run);
+}
+
+#[test]
+fn hypr_clients_are_read_only_while_followed_and_once_per_burst() {
+    let run = scratch("hypr-clients");
+    let fake = fake_hypr(&run, "SIG");
+    fake.state.lock().unwrap()["clients"] = json!([{"address": "0xa", "class": "code",
+        "title": "proj", "pid": 7, "focusHistoryID": 0, "workspace": {"name": "1"}}]);
+    let core = Core::start_with(
+        &["--modules", "hypr"],
+        &[
+            ("XDG_RUNTIME_DIR", run.to_str().unwrap()),
+            ("HYPRLAND_INSTANCE_SIGNATURE", "SIG"),
+        ],
+    );
+    let clients_read = || fake.clients_queries.load(Ordering::SeqCst);
+    eventually(Duration::from_secs(3), || {
+        snap(&core.socket(), "hypr.workspaces").is_array()
+    });
+    let burst = "activewindow>>x,y\nwindowtitlev2>>a,b\nactivewindow>>x,y\n";
+    fake.events.send(burst.into()).unwrap();
+    thread::sleep(CLIENTS_SETTLED);
+    assert_eq!(clients_read(), 0, "nobody follows hypr.clients");
+
+    let mut client = core.client(Role::Ctl);
+    client.sub(&["hypr.clients"]).unwrap().unwrap();
+    let mut mirror = Mirror::new();
+    while !mirror.ready("hypr.clients") || mirror.get("hypr.clients") == Some(&json!([])) {
+        mirror.apply(&next(&mut client, SHORT_WAIT)).unwrap();
+    }
+    let row = &mirror.get("hypr.clients").unwrap()[0];
+    assert_eq!(
+        (&row["id"], &row["class"], &row["pid"]),
+        (&json!("0xa"), &json!("code"), &json!(7))
+    );
+    assert_eq!(clients_read(), 1);
+
+    for event in burst.split_inclusive('\n') {
+        fake.events.send(event.into()).unwrap();
+        thread::sleep(Duration::from_millis(40));
+    }
+    thread::sleep(CLIENTS_SETTLED);
+    assert_eq!(
+        clients_read(),
+        2,
+        "events apart within the settle are one read"
+    );
+
+    drop(client);
+    thread::sleep(Duration::from_millis(100));
+    fake.events.send(burst.into()).unwrap();
+    thread::sleep(CLIENTS_SETTLED);
+    assert_eq!(clients_read(), 2, "nobody follows hypr.clients again");
     common::remove_dir_if_present(&run);
 }
 
@@ -276,248 +350,6 @@ fn hyprland_coming_back_is_read_again(fake: &FakeHypr, client: &mut Client, mirr
             .len(),
         1
     );
-}
-
-fn proc_start(pid: u32) -> String {
-    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
-    stat.rsplit_once(')')
-        .unwrap()
-        .1
-        .split_whitespace()
-        .nth(19)
-        .unwrap()
-        .to_string()
-}
-
-fn now_ms() -> i64 {
-    let since_epoch = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap();
-    i64::try_from(since_epoch.as_millis()).unwrap()
-}
-
-struct ClaudeSession {
-    sessions: std::path::PathBuf,
-    pid: u32,
-}
-
-impl ClaudeSession {
-    fn write(&self, status: &str, at: i64) {
-        let file = json!({"pid": self.pid, "sessionId": "s-1", "cwd": "/home/someone/proj.x",
-               "startedAt": 1_700_000_000_000_i64, "procStart": proc_start(self.pid),
-               "kind": "interactive", "entrypoint": "cli", "status": status, "statusUpdatedAt": at});
-        let tmp = self.sessions.join(".tmp");
-        std::fs::write(&tmp, file.to_string()).unwrap();
-        std::fs::rename(&tmp, self.sessions.join(format!("{}.json", self.pid))).unwrap();
-    }
-}
-
-fn unlisted_sessions(sessions: &Path) {
-    std::fs::write(
-        sessions.join("1.json"),
-        json!({"pid": 1, "sessionId": "init", "kind": "sdk"}).to_string(),
-    )
-    .unwrap();
-    let stale =
-        json!({"pid": std::process::id(), "sessionId": "old", "procStart": "1", "status": "idle"});
-    std::fs::write(
-        sessions.join(format!("{}.json", std::process::id())),
-        stale.to_string(),
-    )
-    .unwrap();
-}
-
-fn transcript_with_title_and_a_step(config: &Path) {
-    let projects = config.join("projects/-home-someone-proj-x");
-    std::fs::create_dir_all(&projects).unwrap();
-    let lines = [
-        json!({"type": "ai-title", "aiTitle": "Fix the flaky test"}),
-        json!({"type": "last-prompt", "lastPrompt": "please fix\nthe test"}),
-        json!({"type": "user", "message": {"content": "please fix the test"}}),
-        json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "cargo test"}}]}}),
-    ];
-    let text: Vec<String> = lines.iter().map(ToString::to_string).collect();
-    std::fs::write(projects.join("s-1.jsonl"), format!("{}\n", text.join("\n"))).unwrap();
-}
-
-#[test]
-fn claude_sessions_follow_files_and_processes() {
-    let home = scratch("claude");
-    let config = home.join("claude");
-    let sessions = config.join("sessions");
-    std::fs::create_dir_all(&sessions).unwrap();
-    let mut child = std::process::Command::new("sleep")
-        .arg("60")
-        .spawn()
-        .unwrap();
-    let session = ClaudeSession {
-        sessions: sessions.clone(),
-        pid: child.id(),
-    };
-    let started_ms = now_ms();
-    session.write("busy", started_ms);
-    unlisted_sessions(&sessions);
-    transcript_with_title_and_a_step(&config);
-    let core = Core::start_with(
-        &["--modules", "claude"],
-        &[
-            ("CLAUDE_CONFIG_DIR", config.to_str().unwrap()),
-            ("XDG_RUNTIME_DIR", home.to_str().unwrap()),
-        ],
-    );
-    let mut client = core.client(Role::Ctl);
-    eventually(Duration::from_secs(3), || {
-        snap(&core.socket(), "claude.sessions")
-            .as_array()
-            .is_some_and(|rows| rows.len() == 1)
-    });
-    client
-        .sub(&["claude.sessions", "claude.summary"])
-        .unwrap()
-        .unwrap();
-    let mut mirror = Mirror::new();
-    mirror.apply(&next(&mut client, SHORT_WAIT)).unwrap();
-    mirror.apply(&next(&mut client, SHORT_WAIT)).unwrap();
-    a_working_session_shows_its_title_step_and_prompt(&mirror);
-    session.write("idle", started_ms + 5000);
-    finishing_marks_it_unseen_and_asks(&mut client, &mut mirror);
-    child.kill().unwrap();
-    child.wait().unwrap();
-    its_process_ending_removes_it_at_once(&mut client, &mut mirror);
-    client
-        .call("claude.mark_seen", json!({"ids": ["s-1"]}))
-        .unwrap()
-        .unwrap();
-    common::remove_dir_if_present(&home);
-}
-
-fn a_working_session_shows_its_title_step_and_prompt(mirror: &Mirror) {
-    let row = mirror.get("claude.sessions").unwrap()[0].clone();
-    assert_eq!(row["title"], "Fix the flaky test");
-    assert_eq!(row["status"], "busy");
-    assert_eq!(row["sub"], "proj.x · Run cargo test · just now");
-    assert_eq!(row["prompt"], "You: “please fix the test”");
-    assert_eq!(row["icons"], json!(["utilities-terminal"]));
-    let summary = mirror.get("claude.summary").unwrap().clone();
-    assert_eq!(
-        (summary["state"].as_str(), summary["count"].as_i64()),
-        (Some("working"), Some(1))
-    );
-    assert_eq!(
-        summary["busy_text"],
-        "Claude is still working · the laptop sleeps once it's done"
-    );
-}
-
-fn finishing_marks_it_unseen_and_asks(client: &mut Client, mirror: &mut Mirror) {
-    let started = Instant::now();
-    while mirror.get("claude.summary").unwrap()["state"] != "needs" {
-        mirror.apply(&next(client, SHORT_WAIT)).unwrap();
-    }
-    let row = &mirror.get("claude.sessions").unwrap()[0];
-    assert_eq!(
-        (row["unseen"].as_bool(), row["badge"].as_str()),
-        (Some(true), Some("\u{F012C}"))
-    );
-    assert_eq!(row["sub"], "proj.x · finished just now");
-    assert_eq!(mirror.get("claude.summary").unwrap()["asked"], 1);
-    assert!(started.elapsed() < Duration::from_secs(1));
-}
-
-fn its_process_ending_removes_it_at_once(client: &mut Client, mirror: &mut Mirror) {
-    let started = Instant::now();
-    while mirror
-        .get("claude.sessions")
-        .unwrap()
-        .as_array()
-        .unwrap()
-        .len()
-        == 1
-    {
-        mirror.apply(&next(client, SHORT_WAIT)).unwrap();
-    }
-    assert!(
-        started.elapsed() < Duration::from_millis(500),
-        "pidfd: {:?}",
-        started.elapsed()
-    );
-    while mirror.get("claude.summary").unwrap()["state"] != "quiet" {
-        mirror.apply(&next(client, SHORT_WAIT)).unwrap();
-    }
-    assert_eq!(
-        mirror.get("claude.summary").unwrap()["summary"],
-        "Claude Code"
-    );
-}
-
-fn step(tool: &str, input: &Value) -> String {
-    format!(
-        "{}\n",
-        json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": tool, "input": input}]}})
-    )
-}
-
-fn sub_starts_with(sub: &impl Fn() -> String, prefix: &str) {
-    eventually(Duration::from_secs(3), || sub().starts_with(prefix));
-}
-
-#[test]
-fn claude_steps_follow_while_the_bar_tooltip_shows() {
-    let home = scratch("claude-tooltip");
-    let config = home.join("claude");
-    let sessions = config.join("sessions");
-    std::fs::create_dir_all(&sessions).unwrap();
-    let mut child = std::process::Command::new("sleep")
-        .arg("60")
-        .spawn()
-        .unwrap();
-    let pid = child.id();
-    let now_ms = now_ms();
-    let file = json!({"pid": pid, "sessionId": "s-2", "cwd": "/w/p", "startedAt": now_ms - 10_000, "procStart": proc_start(pid),
-                      "status": "busy", "statusUpdatedAt": now_ms});
-    std::fs::write(sessions.join(format!("{pid}.json")), file.to_string()).unwrap();
-    let transcript = config.join("projects/-w-p/s-2.jsonl");
-    std::fs::create_dir_all(transcript.parent().unwrap()).unwrap();
-    std::fs::write(
-        &transcript,
-        step("Read", &json!({"file_path": "/a/first.rs"})),
-    )
-    .unwrap();
-    let core = Core::start_with(
-        &["--modules", "claude"],
-        &[
-            ("CLAUDE_CONFIG_DIR", config.to_str().unwrap()),
-            ("XDG_RUNTIME_DIR", home.to_str().unwrap()),
-        ],
-    );
-    let sub = || {
-        snap(&core.socket(), "claude.sessions")[0]["sub"]
-            .as_str()
-            .unwrap_or_default()
-            .to_string()
-    };
-    sub_starts_with(&sub, "Read first.rs");
-    let append = |text: String| {
-        std::fs::OpenOptions::new()
-            .append(true)
-            .open(&transcript)
-            .unwrap()
-            .write_all(text.as_bytes())
-            .unwrap();
-    };
-    append(step("Edit", &json!({"file_path": "/a/second.rs"})));
-    thread::sleep(Duration::from_millis(800));
-    assert!(sub().starts_with("Read first.rs"), "{}", sub());
-    let mut ui = core.client(Role::Ui);
-    ui.call("ui.shown", json!({"surfaces": ["bar", "claude.tooltip"]}))
-        .unwrap()
-        .unwrap();
-    sub_starts_with(&sub, "Edit second.rs");
-    append(step("Write", &json!({"file_path": "/a/third.rs"})));
-    sub_starts_with(&sub, "Write third.rs");
-    child.kill().unwrap();
-    child.wait().unwrap();
-    common::remove_dir_if_present(&home);
 }
 
 fn send_if_connected(stream: &mut UnixStream, text: &str) {

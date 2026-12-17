@@ -6,7 +6,7 @@ use crate::modules::theme::settings_file::{BAR_END, BAR_START, Entry};
 use super::places::{LOGO, WORKSPACES};
 
 pub(super) const ITEMS: &str = "items";
-const START: &[&str] = &["claude", "calendar", "media"];
+const START: &[&str] = &["calendar", "media"];
 const END: &[&str] = &[
     "privacy",
     "recording",
@@ -202,23 +202,20 @@ mod tests {
         assert_read_as([
             (&[], &[], ItemRuns::default()),
             (
-                &["media", "claude", "calendar"],
+                &["media", "calendar"],
                 &[],
-                runs(&["media", "claude", "calendar"], END),
+                runs(&["media", "calendar"], END),
             ),
             (
                 &["power"],
                 &[],
-                runs(
-                    &["power", "claude", "calendar", "media"],
-                    &END[..END.len() - 1],
-                ),
+                runs(&["power", "calendar", "media"], &END[..END.len() - 1]),
             ),
             (
                 &[],
                 &["media", "power", "cpu"],
                 runs(
-                    &["claude", "calendar"],
+                    &["calendar"],
                     &[
                         "media",
                         "power",
@@ -245,10 +242,7 @@ mod tests {
             (
                 &["comet", "media", "workspaces", "notifications", "claude"],
                 &["calendar"],
-                runs(
-                    &["media", "claude"],
-                    &[["calendar"].as_slice(), END].concat(),
-                ),
+                runs(&["media"], &[["calendar"].as_slice(), END].concat()),
             ),
             (
                 &["media", "media", "wifi"],
@@ -256,7 +250,6 @@ mod tests {
                 runs(
                     &["media", "wifi", "calendar"],
                     &[
-                        "claude",
                         "privacy",
                         "recording",
                         "inbox",
@@ -322,7 +315,7 @@ mod tests {
 
     #[test]
     fn a_taken_order_is_saved_as_asked() {
-        let asked = json!({"start": ["media"], "end": ["power", "claude", "calendar", "privacy", "recording",
+        let asked = json!({"start": ["media"], "end": ["power", "calendar", "privacy", "recording",
             "inbox", "fileops", "devices", "vpn", "wifi", "sound", "bluetooth", "cpu"]});
         assert_eq!(
             ItemRuns::default().entries(&asked).unwrap(),
@@ -332,7 +325,6 @@ mod tests {
                     BAR_END,
                     Entry::Texts(saved(&[
                         "power",
-                        "claude",
                         "calendar",
                         "privacy",
                         "recording",

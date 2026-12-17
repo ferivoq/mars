@@ -339,7 +339,7 @@ fn moving_the_workspaces_or_the_logo_moves_the_places_and_is_read_back_at_start(
         .unwrap();
     let state = snap(&core.socket(), "bar");
     assert_eq!(state["logo"], "right");
-    assert_eq!(state["places"]["left"][0][0], "claude");
+    assert_eq!(state["places"]["left"][0][0], "calendar");
     assert_eq!(
         state["places"]["right"],
         json!([["workspaces"], ["notifications"]])
@@ -386,8 +386,7 @@ fn only_a_listed_place_for_the_workspaces_or_end_for_the_logo_is_taken() {
     common::remove_dir_if_present(&home);
 }
 
-const EVERY_ITEM: [&str; 14] = [
-    "claude",
+const EVERY_ITEM: [&str; 13] = [
     "calendar",
     "media",
     "privacy",
@@ -410,7 +409,7 @@ fn a_new_order_of_the_items_moves_the_places_and_is_read_back_at_start() {
     let state = snap(&core.socket(), "bar");
     assert_eq!(
         state["items"],
-        json!({"start": EVERY_ITEM[..3], "end": EVERY_ITEM[3..]})
+        json!({"start": EVERY_ITEM[..2], "end": EVERY_ITEM[2..]})
     );
     assert_eq!(state["moved"], false);
 
@@ -437,7 +436,7 @@ fn a_new_order_of_the_items_moves_the_places_and_is_read_back_at_start() {
         "{saved}"
     );
     assert!(
-        saved.contains("\nend = [\"claude\", \"calendar\", "),
+        saved.contains("\nend = [\"calendar\", \"privacy\", "),
         "{saved}"
     );
 
@@ -455,7 +454,7 @@ fn an_order_that_loses_or_repeats_an_item_is_refused_and_nothing_changes() {
     let mut ui = core.client(Role::Ui);
     for wrong in [
         json!({"items": {"start": [], "end": EVERY_ITEM[1..]}}),
-        json!({"items": {"start": ["claude"], "end": EVERY_ITEM}}),
+        json!({"items": {"start": ["calendar"], "end": EVERY_ITEM}}),
         json!({"items": {"start": ["comet"], "end": EVERY_ITEM}}),
         json!({"items": {"start": ["notifications"], "end": EVERY_ITEM}}),
         json!({"items": {"start": ["workspaces"], "end": EVERY_ITEM}}),
@@ -470,7 +469,7 @@ fn an_order_that_loses_or_repeats_an_item_is_refused_and_nothing_changes() {
     let state = snap(&core.socket(), "bar");
     assert_eq!(
         state["items"],
-        json!({"start": EVERY_ITEM[..3], "end": EVERY_ITEM[3..]})
+        json!({"start": EVERY_ITEM[..2], "end": EVERY_ITEM[2..]})
     );
     assert_eq!(state["shape"], "full");
     assert_eq!(saved_in(&home), "");
@@ -486,10 +485,7 @@ fn a_hand_edited_order_still_shows_every_item_once() {
     );
     let core = core_in(&home);
     let state = snap(&core.socket(), "bar");
-    assert_eq!(
-        state["items"]["start"],
-        json!(["wifi", "claude", "calendar"])
-    );
+    assert_eq!(state["items"]["start"], json!(["wifi", "calendar"]));
     assert_eq!(state["items"]["end"][0], "media");
     assert_eq!(state["items"]["end"].as_array().unwrap().len(), 11);
     common::remove_dir_if_present(&home);

@@ -8,7 +8,7 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use super::files::TRANSCRIPT_TAIL_BYTES;
 use crate::util::lines::read_line;
-use crate::util::send_if_listening;
+use crate::util::send_if_listening::send_if_listening;
 
 const SCRIPT: &str = include_str!("remote_script.sh");
 const RETRY_AFTER: [Duration; 5] = [

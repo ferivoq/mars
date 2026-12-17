@@ -2,17 +2,12 @@ use std::fs;
 use std::io;
 use std::path::PathBuf;
 
+use mars_ext::Core;
 use serde_json::{Value, json};
-use tokio::sync::oneshot::error::RecvError;
 
-use mars_core_proto::Role;
-
-use crate::hub::{ClientId, Hub};
-use crate::mailbox::CmdError;
-use crate::util::remove_if_present;
+use crate::util::remove_if_present::remove_if_present;
 
 const LID_AWAKE: &str = "lid-awake";
-pub(super) const INHIBITORS_TOPIC: &str = "power.inhibitors";
 pub(super) const LID_TOPIC: &str = "arrangement.lid";
 
 #[derive(Clone, PartialEq, Eq)]
@@ -23,20 +18,17 @@ struct Asked {
 
 pub(super) struct Awake {
     dir: PathBuf,
-    hub: Hub,
-    client: ClientId,
+    core: Core,
     hold: Option<u64>,
     asked: Option<Asked>,
     lid_shut: Option<bool>,
 }
 
 impl Awake {
-    pub(super) fn new(dir: PathBuf, hub: Hub) -> Awake {
-        let (client, _) = hub.add_client(Role::Ctl);
+    pub(super) fn new(dir: PathBuf, core: Core) -> Awake {
         Awake {
             dir,
-            hub,
-            client,
+            core,
             hold: None,
             asked: None,
             lid_shut: None,
@@ -95,17 +87,13 @@ impl Awake {
         self.asked = if done { wanted } else { None };
     }
 
-    async fn ask(&self, verb: &str, args: Value) -> Option<Value> {
-        answered(verb, self.hub.ask_from(self.client, verb, args).await)
-    }
-
-    pub(super) fn forget_unlisted_hold(&mut self, inhibitors: &Value) {
-        let Some(id) = self.hold else {
-            return;
-        };
-        if !listed(inhibitors, id) {
-            self.hold = None;
-            self.asked = None;
+    async fn ask(&self, op: &str, args: Value) -> Option<Value> {
+        match self.core.call(op, args).await {
+            Ok(value) => Some(value),
+            Err(failure) => {
+                log::warn!("claude: {op}: {}", failure.msg);
+                None
+            }
         }
     }
 
@@ -114,34 +102,8 @@ impl Awake {
     }
 }
 
-fn listed(inhibitors: &Value, id: u64) -> bool {
-    inhibitors["held"]
-        .as_array()
-        .is_some_and(|held| held.iter().any(|hold| hold["id"] == id))
-}
-
 fn opened(was_shut: Option<bool>, shut: bool) -> bool {
     was_shut == Some(true) && !shut
-}
-
-fn answered(verb: &str, answer: Result<Result<Value, CmdError>, RecvError>) -> Option<Value> {
-    match answer {
-        Ok(Ok(value)) => Some(value),
-        Ok(Err(error)) => {
-            log::warn!("claude: {verb}: {}", error.msg);
-            None
-        }
-        Err(error) => {
-            log::warn!("claude: {verb}: {error}");
-            None
-        }
-    }
-}
-
-impl Drop for Awake {
-    fn drop(&mut self) {
-        self.hub.drop_client(self.client);
-    }
 }
 
 #[cfg(test)]
@@ -154,12 +116,5 @@ mod tests {
         assert!(!opened(None, false));
         assert!(!opened(Some(false), false));
         assert!(!opened(Some(true), true));
-    }
-
-    #[test]
-    fn a_hold_counts_as_listed_only_by_its_own_id() {
-        assert!(listed(&json!({"held": [{"id": 8}, {"id": 7}]}), 7));
-        assert!(!listed(&json!({"held": [{"id": 8}]}), 7));
-        assert!(!listed(&json!({}), 7));
     }
 }

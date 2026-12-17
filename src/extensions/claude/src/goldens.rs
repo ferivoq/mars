@@ -10,7 +10,7 @@ use super::text::first_line;
 use super::text::last_step;
 use super::text::state_text;
 
-const GOLDENS: &str = include_str!("../../../../goldens/claude.jsonl");
+const GOLDENS: &str = include_str!("../goldens/claude.jsonl");
 const SHOWN_DIFFERENCES: usize = 15;
 
 fn session(file: &Value, unseen: bool) -> Session {

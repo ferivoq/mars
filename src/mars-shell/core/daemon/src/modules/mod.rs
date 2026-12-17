@@ -12,7 +12,6 @@ use mars_core_bluetooth::modules::bluetooth;
 use mars_core_calendar::modules::calendar;
 use mars_core_camera::modules::camera;
 use mars_core_capture::modules::capture;
-use mars_core_claude::modules::claude;
 use mars_core_clicks::modules::clicks;
 use mars_core_clipboard::modules::clipboard;
 use mars_core_core::modules::core;
@@ -80,7 +79,6 @@ use crate::util::arrivals::ArrivalBoard;
 use crate::util::trash_news::TrashNews;
 use files::archive::unlocked::Unlocked;
 use files::renaming::ShownPlans;
-use notify::Quieters;
 
 pub(super) fn mark_modules_of_off_features(opts: &Options) {
     if opts.wants("activity") && opts.may_act("activity") {
@@ -94,7 +92,7 @@ pub(super) async fn put_back_before_exit(opts: &Options) {
     }
 }
 
-fn every_module(quieters: &Quieters, hooks: &Hooks) -> Vec<Arc<dyn Module>> {
+fn every_module(hooks: &Hooks) -> Vec<Arc<dyn Module>> {
     let mut modules: Vec<Arc<dyn Module>> = vec![
         Arc::new(theme::Theme),
         Arc::new(portal::Portal),
@@ -103,8 +101,7 @@ fn every_module(quieters: &Quieters, hooks: &Hooks) -> Vec<Arc<dyn Module>> {
         Arc::new(settings::Settings),
         Arc::new(store::Store),
         Arc::new(hypr::Hypr),
-        Arc::new(claude::Claude(quieters.clone())),
-        Arc::new(notify::Notify(quieters.clone(), hooks.clone())),
+        Arc::new(notify::Notify(hooks.clone())),
         Arc::new(undone::UndoneNotice),
         Arc::new(launcher::Launcher),
         Arc::new(lens::Lens),
@@ -212,16 +209,11 @@ fn file_modules() -> Vec<Arc<dyn Module>> {
 }
 
 pub(super) fn for_profile(opts: &Options) -> anyhow::Result<Vec<Arc<dyn Module>>> {
-    let quieters = Quieters::default();
     let hooks = Hooks::default();
-    let mut all = every_module(&quieters, &hooks);
+    let mut all = every_module(&hooks);
     if opts.profile == Profile::Test {
-        all.push(Arc::new(test::Test::new(
-            "test",
-            quieters.clone(),
-            hooks.clone(),
-        )));
-        all.push(Arc::new(test::Test::new("test2", quieters, hooks)));
+        all.push(Arc::new(test::Test::new("test", hooks.clone())));
+        all.push(Arc::new(test::Test::new("test2", hooks)));
     }
     if let Some(wanted) = &opts.modules {
         for id in wanted {

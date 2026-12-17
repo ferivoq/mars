@@ -6,6 +6,8 @@ use serde_json::Value;
 
 use super::session::Session;
 
+pub(super) const CLIENTS_TOPIC: &str = "hypr.clients";
+pub(super) const ACTIVE_TOPIC: &str = "hypr.active";
 const VSCODE_CLASSES: [&str; 4] = ["com.microsoft.vscode", "code", "code-oss", "vscodium"];
 const TITLE_SEPARATOR: &str = " · ";
 const DEFAULT_TITLE_SUFFIX: &str = " - Visual Studio Code";
@@ -92,14 +94,14 @@ fn same_tab(tab: &str, title: &str) -> bool {
 
 fn window_of_value(window: &Value) -> Option<Window> {
     Some(Window {
-        address: window.get("address")?.as_str()?.to_string(),
+        address: window.get("id")?.as_str()?.to_string(),
         pid: window.get("pid").and_then(Value::as_i64).unwrap_or(0),
     })
 }
 
 fn focus_order(window: &Value) -> i64 {
     window
-        .get("focusHistoryID")
+        .get("focus_history")
         .and_then(Value::as_i64)
         .unwrap_or(NEVER_FOCUSED)
 }
@@ -108,7 +110,7 @@ pub(super) fn window_title(window: &Value) -> &str {
     window.get("title").and_then(Value::as_str).unwrap_or("")
 }
 
-pub(super) fn is_vscode_class(class: &str) -> bool {
+fn is_vscode_class(class: &str) -> bool {
     VSCODE_CLASSES.contains(&class.to_lowercase().as_str())
 }
 
@@ -205,7 +207,7 @@ pub(super) fn in_view(
     home: &str,
 ) -> InView {
     let Some(address) = active
-        .get("address")
+        .get("window")
         .and_then(Value::as_str)
         .filter(|address| !address.is_empty())
     else {

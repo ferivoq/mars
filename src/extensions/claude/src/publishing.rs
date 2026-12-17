@@ -1,14 +1,19 @@
+use std::collections::HashMap;
 use std::mem;
 use std::path::PathBuf;
 
+use serde_json::Value;
+
 use super::Watcher;
 use super::files;
+use super::jump::{ACTIVE_TOPIC, CLIENTS_TOPIC};
 use super::popup;
 use super::popup::Spell;
 use super::remotes::RemoteTail;
 use super::session::Session;
 use super::session::Status;
 use super::view;
+use crate::util::clock;
 use crate::util::inotify::Watch;
 
 impl Watcher {
@@ -50,14 +55,14 @@ impl Watcher {
             })
             .collect();
         let unnoticed = self.unnoticed(&shown);
-        let now = crate::util::now_s();
-        self.ctx.list(
-            "claude.sessions",
-            view::rows(&shown, now, &self.vscode_icons),
+        let now = clock::now_s();
+        self.core.publish(
+            "sessions",
+            Value::Array(view::rows(&shown, now, &self.vscode_icons)),
         );
         let mut summary = view::summary(&shown, now, self.needed_you, self.questions);
         summary["lid_awake"] = self.awake.lid_awake().into();
-        self.ctx.state("claude.summary", summary);
+        self.core.publish("summary", summary);
         let working_transcripts: Vec<PathBuf> = if self.shown {
             self.list
                 .iter()
@@ -69,11 +74,17 @@ impl Watcher {
             Vec::new()
         };
         self.follow(working_transcripts);
-        self.notice_asks(&unnoticed).await;
+        self.notice_asks(&unnoticed);
     }
 
-    pub(super) async fn notice_asks(&mut self, unnoticed: &[(Session, String)]) {
-        let views = popup::views_of(unnoticed).await;
+    pub(super) fn notice_asks(&mut self, unnoticed: &[(Session, String)]) {
+        let views = if unnoticed.is_empty() {
+            HashMap::new()
+        } else {
+            let active = self.core_topics.get(ACTIVE_TOPIC).unwrap_or(&Value::Null);
+            let clients = self.core_topics.get(CLIENTS_TOPIC).unwrap_or(&Value::Null);
+            popup::views_of(unnoticed, active, clients, &self.paths.home)
+        };
         self.popup.notice(&self.list, &views, self.panel_open);
         self.publish_popup();
     }

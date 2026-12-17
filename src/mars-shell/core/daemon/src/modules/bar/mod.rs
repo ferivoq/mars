@@ -256,7 +256,7 @@ mod tests {
             json!({"logo": "middle"}),
             json!({"workspaces": "left", "logo": "top"}),
             json!({"items": {"start": [], "end": []}}),
-            json!({"shape": "floating", "items": {"start": ["claude"]}}),
+            json!({"shape": "floating", "items": {"start": ["calendar"]}}),
             json!({"shortcuts": "off"}),
         ] {
             assert_eq!(
@@ -341,14 +341,11 @@ mod tests {
             ..BarSetting::default()
         };
         let state = shown(&chosen, &ItemRuns::default());
-        assert_eq!(
-            state["items"]["start"],
-            json!(["media", "claude", "calendar"])
-        );
+        assert_eq!(state["items"]["start"], json!(["media", "calendar"]));
         assert_eq!(state["moved"], json!(true));
         assert_eq!(
-            state["places"]["right"][0].as_array().unwrap()[..3],
-            [json!("media"), json!("claude"), json!("calendar")]
+            state["places"]["right"][0].as_array().unwrap()[..2],
+            [json!("media"), json!("calendar")]
         );
     }
 }
