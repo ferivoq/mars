@@ -28,7 +28,17 @@ pub type TogetherRow = (Vec<String>, String);
 
 pub type DisplayRow = (String, bool, String, String);
 pub type CameraRow = (String, String, String, String, Vec<String>);
-pub type TransferRow = (u64, String, bool, String, u64, u64, String);
+pub type TransferRow = (
+    u64,
+    String,
+    bool,
+    String,
+    u64,
+    u64,
+    String,
+    String,
+    Vec<(String, u64)>,
+);
 pub const SENT_ID: u64 = 41;
 
 pub type PointerRow = (

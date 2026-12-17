@@ -78,8 +78,9 @@ builds them is in `core/daemon/src/modules/link/CONTEXT.md`.
   `path` (a received `done` file) opens on click (`handlers.open`, as the explorer opens a
   file), drags out as a `text/uri-list`, and has two icon buttons:
   Copy (`fileops.clip` + `Shell.offerFiles`, as the explorer copies, so a picture also pastes
-  as an image) and Show in Folder (`link.reveal {id}`). A received file has no name while it
-  runs; the row says "Incoming File". The list scrolls past `Tokens.transferListMax`; core
+  as an image) and Show in Folder (`link.reveal {id, file}`). A transfer of several files is
+  one row while it runs ("3 videos", one bar, one cancel); once received, core lists a row
+  per saved file, each with its `file` index. The list scrolls past `Tokens.transferListMax`; core
   keeps every row until Clear, so the panel must not grow with it.
 - Not shown on purpose: battery health, signal strength, a panel-wide
   Send Files button.

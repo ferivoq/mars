@@ -12,9 +12,9 @@ Popover {
         close()
         Core.call("link.send", { key: key }, Core.logged("link.send"))
     }
-    function reveal(id: var): void {
+    function reveal(id: var, file: int): void {
         close()
-        Launch.call("link.reveal", { id: id }, Core.logged("link.reveal"))
+        Launch.call("link.reveal", { id: id, file: file }, Core.logged("link.reveal"))
     }
 
     function openFile(path: string): void {
@@ -32,7 +32,7 @@ Popover {
             view: info.data
             dropping: drag.data.active === true && drag.data.sendable === true
             onFilesAsked: key => devices.sendFiles(key)
-            onFolderAsked: id => devices.reveal(id)
+            onFolderAsked: (id, file) => devices.reveal(id, file)
             onFileAsked: path => devices.openFile(path)
         }
     }

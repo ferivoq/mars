@@ -1,11 +1,20 @@
-use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
 use crate::util::now_ms;
 
-pub(in crate::modules) type Row = (u64, String, bool, String, u64, u64, String);
+pub(in crate::modules) type Row = (
+    u64,
+    String,
+    bool,
+    String,
+    u64,
+    u64,
+    String,
+    String,
+    Vec<(String, u64)>,
+);
 
 const SERVICE_STOPPED: &str = "mars-link stopped";
 const NO_PROGRESS: f64 = -1.0;
@@ -58,11 +67,12 @@ struct Transfer {
     total: u64,
     detail: String,
     name: String,
+    saved: Vec<(PathBuf, u64)>,
     ended_at: Option<i64>,
 }
 
 impl Transfer {
-    fn from_row((id, key, sending, state, done, total, detail): Row) -> Transfer {
+    fn from_row((id, key, sending, state, done, total, detail, name, saved): Row) -> Transfer {
         Transfer {
             id,
             key,
@@ -71,7 +81,11 @@ impl Transfer {
             done,
             total,
             detail,
-            name: String::new(),
+            name,
+            saved: saved
+                .into_iter()
+                .map(|(path, size)| (PathBuf::from(path), size))
+                .collect(),
             ended_at: None,
         }
     }
@@ -80,19 +94,12 @@ impl Transfer {
         before.or_else(|| (!self.stage.is_running()).then(now_ms))
     }
 
-    fn saved_file(&self) -> Option<&Path> {
-        (!self.sending && self.stage == Stage::Done && !self.detail.is_empty())
-            .then(|| Path::new(&self.detail))
-    }
-
-    fn shown_name(&self) -> String {
-        if !self.name.is_empty() {
-            return self.name.clone();
+    fn arrived(&self) -> &[(PathBuf, u64)] {
+        if !self.sending && self.stage == Stage::Done {
+            &self.saved
+        } else {
+            &[]
         }
-        self.saved_file()
-            .and_then(Path::file_name)
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default()
     }
 
     fn shows_size(&self) -> bool {
@@ -120,21 +127,45 @@ impl Transfer {
         }
     }
 
-    fn json(&self, device: &str) -> Value {
-        json!({
-            "id": self.id,
-            "key": self.key,
-            "device": device,
-            "sending": self.sending,
-            "state": self.stage.word(),
-            "done": self.done,
-            "total": self.total,
-            "name": self.shown_name(),
-            "detail": self.line(device),
-            "sized": self.shows_size(),
-            "path": self.saved_file(),
-            "ended": self.ended_at,
-        })
+    fn json(&self, device: &str) -> Vec<Value> {
+        let arrived = self.arrived();
+        if arrived.is_empty() {
+            return vec![json!({
+                "id": self.id,
+                "key": self.key,
+                "device": device,
+                "sending": self.sending,
+                "state": self.stage.word(),
+                "done": self.done,
+                "total": self.total,
+                "name": self.name,
+                "detail": self.line(device),
+                "sized": self.shows_size(),
+                "path": null,
+                "ended": self.ended_at,
+            })];
+        }
+        arrived
+            .iter()
+            .enumerate()
+            .map(|(file, (path, size))| {
+                json!({
+                    "id": self.id,
+                    "file": file,
+                    "key": self.key,
+                    "device": device,
+                    "sending": false,
+                    "state": self.stage.word(),
+                    "done": size,
+                    "total": size,
+                    "name": path.file_name().map(|name| name.to_string_lossy()),
+                    "detail": "",
+                    "sized": true,
+                    "path": path,
+                    "ended": self.ended_at,
+                })
+            })
+            .collect()
     }
 }
 
@@ -147,7 +178,6 @@ pub(super) enum Arrival {
 #[derive(Debug, Default)]
 pub(super) struct Transfers {
     newest_first: Vec<Transfer>,
-    names_before_rows: BTreeMap<u64, String>,
     finished: u64,
 }
 
@@ -155,7 +185,6 @@ impl Transfers {
     pub(super) fn merge(&mut self, row: Row) -> Arrival {
         let mut came = Transfer::from_row(row);
         let Some(held) = self.newest_first.iter_mut().find(|held| held.id == came.id) else {
-            came.name = self.names_before_rows.remove(&came.id).unwrap_or_default();
             came.ended_at = came.ended_at(None);
             if came.stage == Stage::Done {
                 self.finished += 1;
@@ -166,7 +195,6 @@ impl Transfers {
         if came.stage == Stage::Done && held.stage != Stage::Done {
             self.finished += 1;
         }
-        came.name = std::mem::take(&mut held.name);
         came.ended_at = came.ended_at(held.ended_at);
         *held = came;
         Arrival::Known
@@ -188,15 +216,6 @@ impl Transfers {
             .collect()
     }
 
-    pub(super) fn name(&mut self, id: u64, name: String) {
-        match self.newest_first.iter_mut().find(|held| held.id == id) {
-            Some(held) => held.name = name,
-            None => {
-                self.names_before_rows.insert(id, name);
-            }
-        }
-    }
-
     pub(super) fn clear_finished(&mut self) {
         self.newest_first.retain(|held| held.stage.is_running());
     }
@@ -209,11 +228,12 @@ impl Transfers {
     }
 
     #[must_use]
-    pub(super) fn saved_file(&self, id: u64) -> Option<&Path> {
+    pub(super) fn saved_file(&self, id: u64, file: usize) -> Option<&Path> {
         self.newest_first
             .iter()
             .find(|held| held.id == id)
-            .and_then(Transfer::saved_file)
+            .and_then(|held| held.arrived().get(file))
+            .map(|(path, _)| path.as_path())
     }
 
     #[must_use]
@@ -244,7 +264,7 @@ impl Transfers {
     pub(super) fn json(&self, device_name: &dyn Fn(&str) -> String) -> Vec<Value> {
         self.newest_first
             .iter()
-            .map(|held| held.json(&device_name(&held.key)))
+            .flat_map(|held| held.json(&device_name(&held.key)))
             .collect()
     }
 }

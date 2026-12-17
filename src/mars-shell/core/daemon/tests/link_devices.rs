@@ -53,6 +53,8 @@ fn the_bar_icon_shows_only_while_a_device_is_linked_and_follows_transfers() {
         25,
         100,
         String::new(),
+        String::new(),
+        Vec::new(),
     )));
     eventually(LONG_WAIT, || bar()["progress"] == 0.25);
     rt.block_on(fake.report_transfer(&(
@@ -63,6 +65,8 @@ fn the_bar_icon_shows_only_while_a_device_is_linked_and_follows_transfers() {
         100,
         100,
         String::new(),
+        String::new(),
+        Vec::new(),
     )));
     eventually(LONG_WAIT, || bar()["finished"] == 1);
     assert_eq!(bar()["progress"], -1.0);
@@ -116,6 +120,8 @@ fn the_panels_commands_become_the_services_calls() {
         1,
         9,
         String::new(),
+        String::new(),
+        Vec::new(),
     )));
     eventually(LONG_WAIT, || {
         snap(&core.socket(), "link.bar")["progress"] != -1.0
@@ -163,6 +169,8 @@ fn the_devices_topic_is_built_only_while_the_panel_or_shelf_shows() {
         3,
         3,
         String::new(),
+        String::new(),
+        Vec::new(),
     )));
     eventually(LONG_WAIT, || devices()["transfers"][0]["state"] == "done");
     assert_eq!(devices()["transfers"][0]["device"], "Phone");
@@ -180,6 +188,8 @@ fn the_devices_topic_is_built_only_while_the_panel_or_shelf_shows() {
         0,
         9,
         String::new(),
+        String::new(),
+        Vec::new(),
     )));
     eventually(LONG_WAIT, || {
         snap(&core.socket(), "link.bar")["progress"] == 0.0

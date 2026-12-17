@@ -1,5 +1,5 @@
 use std::collections::{BTreeSet, HashMap};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde_json::{Value, json};
 use tokio::sync::mpsc::UnboundedSender;
@@ -49,10 +49,6 @@ pub(super) enum Came {
         rows: Result<Vec<CameraRow>, CallError>,
     },
     Microphone(Result<String, CallError>),
-    Named {
-        id: u64,
-        name: String,
-    },
 }
 
 pub(super) struct Reach {
@@ -237,10 +233,6 @@ impl Reach {
                 self.microphone = key;
                 self.publish_panel();
             }
-            Came::Named { id, name } => {
-                self.transfers.name(id, name);
-                self.publish_panel();
-            }
             Came::Transfers(Err(error)) | Came::Info(Err(error)) | Came::Microphone(Err(error)) => {
                 log::info!("link: reading what the devices panel shows: {error}");
             }
@@ -376,10 +368,10 @@ impl Reach {
         let deliveries = send::deliveries(args, offered)?;
         self.used_now(device.key.clone());
         self.publish_panel();
-        let (service, came) = (self.service.clone(), self.came.clone());
+        let service = self.service.clone();
         Ok(Box::pin(async move {
             for delivery in deliveries {
-                deliver(&service, &came, &device, delivery).await?;
+                deliver(&service, &device, delivery).await?;
             }
             Ok(json!({}))
         }))
@@ -388,12 +380,12 @@ impl Reach {
     fn send_chosen(&mut self, device: Device) -> Answer {
         self.used_now(device.key.clone());
         self.publish_panel();
-        let (service, came) = (self.service.clone(), self.came.clone());
+        let service = self.service.clone();
         let hub = self.ctx.hub.clone();
         Box::pin(async move {
             let chosen = chosen_files(&hub, &device.name).await?;
             if !chosen.is_empty() {
-                send_files(&service, &came, &device.key, &chosen).await?;
+                send_files(&service, &device.key, &chosen).await?;
             }
             Ok(json!({}))
         })
@@ -401,14 +393,19 @@ impl Reach {
 
     fn reveal(&self, args: &Value) -> Result<Answer, CmdError> {
         let id = args.get("id").and_then(Value::as_u64);
-        let saved = id
-            .and_then(|id| self.transfers.saved_file(id))
+        let file = args
+            .get("file")
+            .and_then(Value::as_u64)
+            .and_then(|file| usize::try_from(file).ok())
+            .unwrap_or(0);
+        let folder = id
+            .and_then(|id| self.transfers.saved_file(id, file))
+            .and_then(Path::parent)
             .map(Path::to_path_buf)
             .ok_or_else(|| CmdError::not_found(NO_SAVED_FILE.into()))?;
         let token = args::activation_token(args)?;
         let hub = self.ctx.hub.clone();
         Ok(Box::pin(async move {
-            let folder = folder_of(saved).await;
             spawn::open_as_app(&hub, &folder.to_string_lossy(), token).await?;
             Ok(json!({}))
         }))
@@ -473,16 +470,15 @@ fn reached(answer: Result<bool, CallError>, name: &str) -> Result<Value, CmdErro
 
 async fn deliver(
     service: &Service,
-    came: &UnboundedSender<Came>,
     device: &Device,
     delivery: Delivery,
 ) -> Result<(), CmdError> {
     let key = device.key.as_str();
     match delivery {
-        Delivery::Files(paths) => send_files(service, came, key, &paths).await,
+        Delivery::Files(paths) => send_files(service, key, &paths).await,
         Delivery::Picture(url) => {
             let path = downloaded_picture(&url).await?;
-            send_files(service, came, key, &[path]).await
+            send_files(service, key, &[path]).await
         }
         Delivery::Link(url) => reached(service.open_url(key, &url).await, &device.name).map(drop),
         Delivery::Text(text) => {
@@ -493,17 +489,14 @@ async fn deliver(
 
 async fn send_files(
     service: &Service,
-    came: &UnboundedSender<Came>,
     key: &str,
     paths: &[String],
 ) -> Result<(), CmdError> {
-    let id = service
+    service
         .send_files(key, paths)
         .await
-        .map_err(|error| refused(&error))?;
-    let name = send::files_name(paths);
-    send_if_listening(came, Came::Named { id, name });
-    Ok(())
+        .map(drop)
+        .map_err(|error| refused(&error))
 }
 
 async fn chosen_files(hub: &Hub, device_name: &str) -> Result<Vec<String>, CmdError> {
@@ -552,16 +545,6 @@ fn picture_name(url: &str) -> String {
     } else {
         safe
     }
-}
-
-async fn folder_of(saved: PathBuf) -> PathBuf {
-    let is_folder = tokio::fs::metadata(&saved)
-        .await
-        .is_ok_and(|meta| meta.is_dir());
-    if is_folder {
-        return saved;
-    }
-    saved.parent().map_or(saved.clone(), Path::to_path_buf)
 }
 
 #[cfg(test)]

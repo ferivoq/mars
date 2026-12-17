@@ -20,7 +20,7 @@ SettingsRow {
 
     size: "tall"
     lead: Tokens.glyphFile
-    title: modelData.name || "Incoming File"
+    title: modelData.name
     titleLines: 2
     sub: [modelData.detail ?? "", amount, ended].filter(part => part !== "").join(" · ")
     subNum: true

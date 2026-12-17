@@ -10,7 +10,7 @@ Column {
     property Menu moreMenu: Menu {}
 
     signal filesAsked(string key)
-    signal folderAsked(var id)
+    signal folderAsked(var id, int file)
     signal fileAsked(string path)
 
     readonly property var listed: view.devices ?? []
@@ -84,7 +84,7 @@ Column {
             Repeater {
                 model: body.transfers
                 TransferRow {
-                    onFolderAsked: body.folderAsked(modelData.id)
+                    onFolderAsked: body.folderAsked(modelData.id, modelData.file ?? 0)
                     onOpenAsked: body.fileAsked(modelData.path)
                 }
             }

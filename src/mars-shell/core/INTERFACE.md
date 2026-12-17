@@ -1180,7 +1180,10 @@ Glyphs are sent as Nerd Font code points.
   blocked: {sound: s?, webcam: s?, microphone: s?, pointer: s?, extend: s?}, used: unix s?}],
   transfers: [{id: i, key, device, sending: b,
   state: "sending"|"receiving"|"done"|"canceled"|"refused"|"failed", done, total (bytes),
-  sized: b, name, detail, path: s?, ended: ts?}]}`. Devices: the linked ones (`reachable` true), last used first
+  sized: b, name, detail, path: s?, file: i?, ended: ts?}]}`. A transfer is one row (`name`: the
+  file's, or "3 photos" / "3 videos" / "3 files"); a received one that is `done` becomes a row per
+  saved file instead, all with its `id`, each with `file` (its index), its own `name`, `path` and
+  size as `done` and `total`. Devices: the linked ones (`reachable` true), last used first
   (`used`: last send or transfer, memory only), then the paired ones out of reach, last seen
   first: those have `link` "", every info field null (as never told), and no `extend`, `sound`,
   `webcam`, `microphone`, `pointer`, `blocked` or `used`. `seen`: unix seconds the device was
@@ -1225,8 +1228,8 @@ Glyphs are sent as Nerd Font code points.
     `arrangement.device {id, pointer}`.
   - `link.cancel_transfer {id}`: `CancelTransfer`; `not_found` unless it is running.
   - `link.clear_transfers {}`: drops finished rows.
-  - `link.reveal {id, token?}`: opens the folder of a received file (the folder itself when one was
-    received); `not_found` for anything else.
+  - `link.reveal {id, file?, token?}`: opens the folder of a received file (`file`: its index in
+    that transfer, 0 when left out); `not_found` for anything else.
 
 ### 3.1l `files`
 

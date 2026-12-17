@@ -86,18 +86,6 @@ fn delivery_of(url: &str, offered: Offered) -> Option<Delivery> {
     Some(Delivery::Link(url.to_string()))
 }
 
-#[must_use]
-pub(super) fn files_name(paths: &[String]) -> String {
-    let first = paths
-        .first()
-        .and_then(|path| path.rsplit('/').next())
-        .unwrap_or_default();
-    match paths.len() {
-        0 | 1 => first.to_string(),
-        count => format!("{first} and {} more", count - 1),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -149,14 +137,5 @@ mod tests {
         assert!(chooses_files(&json!({"key": "k", "urls": [], "text": ""})));
         assert!(!chooses_files(&json!({"key": "k", "text": "hi"})));
         assert!(!chooses_files(&json!({"key": "k", "urls": ["mailto:a@b"]})));
-    }
-
-    #[test]
-    fn several_files_are_named_by_the_first() {
-        assert_eq!(files_name(&["/a/x.jpg".into()]), "x.jpg");
-        assert_eq!(
-            files_name(&["/a/x.jpg".into(), "/b/y".into(), "/c/z".into()]),
-            "x.jpg and 2 more"
-        );
     }
 }

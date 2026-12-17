@@ -1,6 +1,10 @@
 use super::*;
 
 fn row(id: u64, state: &str, done: u64, total: u64) -> Row {
+    sent(id, state, done, total, "")
+}
+
+fn sent(id: u64, state: &str, done: u64, total: u64, detail: &str) -> Row {
     (
         id,
         "phone-key".into(),
@@ -8,7 +12,27 @@ fn row(id: u64, state: &str, done: u64, total: u64) -> Row {
         state.into(),
         done,
         total,
+        detail.into(),
+        "big.bin".into(),
+        Vec::new(),
+    )
+}
+
+fn received(id: u64, state: &str, name: &str, saved: &[(&str, u64)]) -> Row {
+    let total = saved.iter().map(|(_, size)| size).sum();
+    (
+        id,
+        "k".into(),
+        false,
+        state.into(),
+        total,
+        total,
         String::new(),
+        name.into(),
+        saved
+            .iter()
+            .map(|(path, size)| ((*path).to_owned(), *size))
+            .collect(),
     )
 }
 
@@ -41,42 +65,10 @@ fn rows_merge_by_id_and_the_newest_comes_first() {
 #[test]
 fn each_transfer_has_its_second_line_ready() {
     let mut transfers = Transfers::default();
-    transfers.merge((
-        1,
-        "k".into(),
-        true,
-        "sending".into(),
-        312_000_000,
-        840_000_000,
-        String::new(),
-    ));
-    transfers.merge((
-        2,
-        "k".into(),
-        false,
-        "done".into(),
-        6_100_000,
-        6_100_000,
-        "/d/a.jpg".into(),
-    ));
-    transfers.merge((
-        3,
-        "k".into(),
-        true,
-        "canceled".into(),
-        1_000_000,
-        4_000_000,
-        String::new(),
-    ));
-    transfers.merge((
-        4,
-        "k".into(),
-        true,
-        "failed".into(),
-        0,
-        9,
-        "the link dropped".into(),
-    ));
+    transfers.merge(sent(1, "sending", 312_000_000, 840_000_000, ""));
+    transfers.merge(received(2, "done", "a.jpg", &[("/d/a.jpg", 6_100_000)]));
+    transfers.merge(sent(3, "canceled", 1_000_000, 4_000_000, ""));
+    transfers.merge(sent(4, "failed", 0, 9, "the link dropped"));
     let lines: Vec<(Value, Value)> = transfers
         .json(&|_| "Tab".into())
         .iter()
@@ -91,22 +83,20 @@ fn each_transfer_has_its_second_line_ready() {
             (json!("To Tab"), json!(true)),
         ]
     );
+    let names: Vec<Value> = transfers
+        .json(&|_| "Tab".into())
+        .iter()
+        .map(|t| t["name"].clone())
+        .collect();
+    assert_eq!(names, ["big.bin", "big.bin", "a.jpg", "big.bin"]);
 }
 
 #[test]
 fn only_a_received_file_names_where_it_was_saved() {
     let mut transfers = Transfers::default();
-    transfers.merge((1, "k".into(), false, "done".into(), 9, 9, "/d/a.jpg".into()));
-    transfers.merge((
-        2,
-        "k".into(),
-        false,
-        "receiving".into(),
-        1,
-        9,
-        String::new(),
-    ));
-    transfers.merge(row(3, "done", 9, 9));
+    transfers.merge(received(1, "done", "a.jpg", &[("/d/a.jpg", 9)]));
+    transfers.merge(received(2, "receiving", "b.jpg", &[]));
+    transfers.merge(sent(3, "done", 9, 9, "Sent big.bin to Tab"));
     let paths: Vec<Value> = transfers
         .json(&|_| "Tab".into())
         .iter()
@@ -139,31 +129,68 @@ fn progress_spans_the_running_transfers_only() {
 }
 
 #[test]
-fn a_name_told_before_the_first_row_is_kept_for_it() {
+fn a_received_file_is_named_after_where_it_was_saved() {
     let mut transfers = Transfers::default();
-    transfers.name(7, "photo.jpg".into());
-    transfers.merge(row(7, "sending", 0, 10));
-    transfers.merge(row(7, "sending", 5, 10));
-    assert_eq!(transfers.json(&|_| String::new())[0]["name"], "photo.jpg");
+    transfers.merge(received(
+        4,
+        "done",
+        "a b.pdf",
+        &[("/home/x/Downloads/a b (2).pdf", 9)],
+    ));
+    assert_eq!(
+        transfers.json(&|_| String::new())[0]["name"],
+        "a b (2).pdf"
+    );
+    assert_eq!(
+        transfers.saved_file(4, 0),
+        Some(Path::new("/home/x/Downloads/a b (2).pdf"))
+    );
 }
 
 #[test]
-fn a_received_file_is_named_after_where_it_was_saved() {
+fn several_received_files_run_as_one_row_and_arrive_as_one_row_each() {
     let mut transfers = Transfers::default();
-    transfers.merge((
-        4,
-        "k".into(),
-        false,
-        "done".into(),
-        9,
-        9,
-        "/home/x/Downloads/a b.pdf".into(),
+    transfers.merge(received(
+        6,
+        "receiving",
+        "3 videos",
+        &[("/d/a.mp4", 100)],
     ));
-    assert_eq!(transfers.json(&|_| String::new())[0]["name"], "a b.pdf");
+    let running = transfers.json(&|_| "Phone".into());
+    assert_eq!(running.len(), 1);
+    assert_eq!(running[0]["name"], "3 videos");
+    assert_eq!(running[0]["path"], Value::Null);
+    assert_eq!(transfers.saved_file(6, 0), None);
+
+    transfers.merge(received(
+        6,
+        "done",
+        "3 videos",
+        &[("/d/a.mp4", 100), ("/d/b.mp4", 20), ("/d/c (2).mp4", 3)],
+    ));
+    let arrived: Vec<(Value, Value, Value, Value)> = transfers
+        .json(&|_| "Phone".into())
+        .iter()
+        .map(|t| {
+            (
+                t["file"].clone(),
+                t["name"].clone(),
+                t["path"].clone(),
+                t["total"].clone(),
+            )
+        })
+        .collect();
     assert_eq!(
-        transfers.saved_file(4),
-        Some(Path::new("/home/x/Downloads/a b.pdf"))
+        arrived,
+        [
+            (json!(0), json!("a.mp4"), json!("/d/a.mp4"), json!(100)),
+            (json!(1), json!("b.mp4"), json!("/d/b.mp4"), json!(20)),
+            (json!(2), json!("c (2).mp4"), json!("/d/c (2).mp4"), json!(3)),
+        ]
     );
+    assert_eq!(transfers.saved_file(6, 2), Some(Path::new("/d/c (2).mp4")));
+    assert_eq!(transfers.saved_file(6, 3), None);
+    assert_eq!(transfers.finished(), 1);
 }
 
 #[test]
