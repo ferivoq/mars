@@ -13,7 +13,8 @@ QML module of its own, compiled into `mars-ui` as a static plugin (`Q_IMPORT_QML
   file lives in: the segment after `/share/mars/extensions/` in its context's base URL, read in `classBegin` so a
   binding on `topic(name)` already has it. So an
   extension can't name itself as another. `call(verb)` sends `ext.ID.verb`, `topic(name)` gives
-  `ext.ID.name`, and `toggle()`, `setShown(part)` and `iconSpan(output)` act on `ext.ID`. Parts it set shown are
+  `ext.ID.name`, `toggle(part)` and `setShown(part)` act on `ext.ID.part`, and `iconSpan(output)` on `ext.ID`
+  (the bar item registers its icon under `ext.ID` and each of its panels' and cards' names). Parts it set shown are
   cleared when it goes. A
   call with no reply function has its failures logged.
 - There is no `Core` and no `Shell` here. Extension UI calls only its own verbs. A core command

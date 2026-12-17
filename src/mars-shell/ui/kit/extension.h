@@ -25,7 +25,7 @@ public:
     Q_INVOKABLE QString topic(const QString &name) const;
     Q_INVOKABLE void call(const QString &verb, const QVariantMap &args = {},
                           const QJSValue &onReply = QJSValue()) const;
-    Q_INVOKABLE void toggle() const;
+    Q_INVOKABLE void toggle(const QString &part) const;
     Q_INVOKABLE void setShown(const QString &part, bool on);
     Q_INVOKABLE QVariantMap iconSpan(const QString &output) const;
 

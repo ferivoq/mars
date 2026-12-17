@@ -16,7 +16,7 @@ DelegateChooser {
     }
 
     function atEnd(id: string): bool {
-        return ends.includes(id)
+        return ends.some(end => id === end || id.startsWith(end + "."))
     }
 
     function of(id: string): Component {
@@ -221,7 +221,11 @@ DelegateChooser {
         id: extensionChoice
         ExtensionBarItem {
             id: extensionItem
-            Component.onCompleted: barItems.anchorPlaced(key, extensionItem)
+            function placeAnchors(): void {
+                [extensionItem.key, ...extensionItem.hungFromIt].forEach(panel => barItems.anchorPlaced(panel, extensionItem))
+            }
+            Component.onCompleted: placeAnchors()
+            onHungFromItChanged: placeAnchors()
         }
     }
 }

@@ -39,11 +39,12 @@ QtObject {
         PanelSlot { id: openWithSlot; name: "openwith"; OpenWith {} },
         Topic { id: extensions; name: "ext" },
         Instantiator {
-            model: (extensions.data.installed ?? []).filter(extension => extension.panel)
+            model: (extensions.data.installed ?? []).reduce((parts, extension) => parts.concat(extension.parts ?? []), []).filter(part => part.layer !== "bar")
             delegate: PanelSlot {
                 required property var modelData
                 name: modelData.surface
-                source: Shell.fileUrl(modelData.panel)
+                warm: modelData.layer === "card"
+                source: Shell.fileUrl(modelData.file)
             }
             onObjectAdded: (index, object) => desktop.main.register(object.name, object)
             onObjectRemoved: (index, object) => desktop.main.unregister(object.name, object)

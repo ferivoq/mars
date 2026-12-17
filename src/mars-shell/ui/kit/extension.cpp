@@ -74,10 +74,10 @@ Shell *Extension::shell() const
     return engine ? engine->singletonInstance<Shell *>(u"Mars"_s, u"Shell"_s) : nullptr;
 }
 
-void Extension::toggle() const
+void Extension::toggle(const QString &part) const
 {
     if (Shell *s = shell(); s && !m_surface.isEmpty())
-        s->dispatch(u"toggle"_s, m_surface);
+        s->dispatch(u"toggle"_s, own(part));
 }
 
 void Extension::setShown(const QString &part, bool on)
