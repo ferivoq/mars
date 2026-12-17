@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::super::sponsor::Cut;
 use super::parse::{credit, parse_lrc, parse_yrc, song_name, spread_evenly, sung, tidy};
-use super::rows::{another_version, lines_agree, synced_of, word_rows};
+use super::rows::{another_version, lines_agree, outlast_song, synced_of, word_rows};
 use super::types::{Fail, TimedLine, Timing, Word};
 use super::wanted::{NETEASE_ARTIST_MIN_LETTERS, Wanted, fits, nearest_miss};
 use super::{LENGTH_SLACK_SECS, MS_PER_SECOND};
@@ -95,6 +95,12 @@ pub(super) struct SongLines {
     timing: Timing,
 }
 
+impl SongLines {
+    fn fit_in(&self, length: f64) -> bool {
+        !self.lines.is_empty() && !outlast_song(self.lines.iter().map(|l| l.start), length)
+    }
+}
+
 struct WordTimed {
     lines: Vec<TimedLine>,
     duration: f64,
@@ -169,7 +175,7 @@ impl NetEase<'_> {
         });
         for (named, version) in songs.into_iter().take(NETEASE_TRIES) {
             let song = self.song_lines(version.id)?;
-            if song.timing == Timing::Words {
+            if song.timing == Timing::Words && song.fit_in(version.length) {
                 return Ok(Some(WordTimed {
                     lines: song.lines,
                     duration: version.length,
@@ -219,17 +225,29 @@ impl NetEase<'_> {
         if lines_agree(&lrc, &song.lines, cuts) || !another_version(&lrc, &song.lines) {
             return Ok(None);
         }
-        let fit = fits(version.length, &self.wanted.targets, LENGTH_SLACK_SECS);
+        let rows = self.rows_fitting_track(version, &song);
         log::info!(
             "lyrics: LRCLIB's sync is another version than {}'s; NetEase's shown {}",
             version.artists.join(" & "),
-            if fit { "synced" } else { "plain" }
+            if rows.is_some() { "synced" } else { "plain" }
         );
-        Ok(Some(if fit {
-            word_rows(&song.lines, version.length, &[], song.timing)
-        } else {
-            json!({"plain": sung(&song.lines)})
-        }))
+        Ok(Some(
+            rows.unwrap_or_else(|| json!({"plain": sung(&song.lines)})),
+        ))
+    }
+
+    fn rows_fitting_track(&self, version: &Version, song: &SongLines) -> Option<Value> {
+        let fit = fits(version.length, &self.wanted.targets, LENGTH_SLACK_SECS)
+            && song.fit_in(version.length);
+        fit.then(|| word_rows(&song.lines, version.length, &[], song.timing))
+    }
+
+    fn line_timed(&mut self, versions: &[Version]) -> Result<Option<Value>, Fail> {
+        let Some(version) = self.by_all_artists(versions) else {
+            return Ok(None);
+        };
+        let song = self.song_lines(version.id)?;
+        Ok(self.rows_fitting_track(version, &song))
     }
 
     pub(super) fn better_lyrics(
@@ -242,7 +260,12 @@ impl NetEase<'_> {
             return Ok(Some(other));
         }
         let found = self.word_timed(&versions)?;
-        Ok(with_words(lyrics.cloned(), found, cuts))
+        let lyrics = with_words(lyrics.cloned(), found, cuts);
+        let synced = lyrics.as_ref().is_some_and(|l| l.get("synced").is_some());
+        if synced {
+            return Ok(lyrics);
+        }
+        Ok(self.line_timed(&versions)?.or(lyrics))
     }
 }
 

@@ -191,6 +191,13 @@ Lyrics are cached as JSON, and the goldens compare them:
 timing where it has the song. A NetEase line whose words all last the same is spread evenly:
 a guess, not the singing; a song with more than a quarter of such lines is taken as lines only.
 
+Lyrics with a line later than their own song's end are mistimed and never shown synced, cached
+ones included (LRCLIB has songs whose every entry shares one bad timing). The next LRCLIB entry
+that holds together is taken; with none, or none synced at all, NetEase's lines if its version
+fits the track's length, and otherwise the words stay as plain text. While offline, a mistimed
+cached answer shows its words as plain text. Wrong times that fit in the
+song aren't noticed.
+
 A failed lookup (offline, an HTTP error, an answer of another shape) is not cached, so it is asked again next time; a miss is
 cached and retried after a day. Network goes only through `util::http::Http`.
 

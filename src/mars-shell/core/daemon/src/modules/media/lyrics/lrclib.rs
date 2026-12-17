@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use super::LENGTH_SLACK_SECS;
 use super::parse::{parse_lrc, pattern};
+use super::rows::mistimed;
 use super::types::Fail;
 use super::wanted::{Wanted, fits};
 use crate::util::py;
@@ -62,6 +63,19 @@ pub(super) fn search_lrclib(http: &dyn Http, wanted: &Wanted) -> Result<Vec<Valu
     Ok(results)
 }
 
+fn synced_lyrics(result: &Value) -> Value {
+    let lines: Vec<Value> = parse_lrc(result["syncedLyrics"].as_str().unwrap_or(""))
+        .into_iter()
+        .map(|l| json!([l.at, l.text]))
+        .collect();
+    let duration = result
+        .get("duration")
+        .filter(|d| py::truthy(d))
+        .cloned()
+        .unwrap_or(json!(0));
+    json!({"synced": lines, "duration": duration})
+}
+
 pub(super) fn lrclib_lyrics(wanted: &Wanted, results: &[Value]) -> Option<Value> {
     let mut synced: Vec<&Value> = results
         .iter()
@@ -76,17 +90,12 @@ pub(super) fn lrclib_lyrics(wanted: &Wanted, results: &[Value]) -> Option<Value>
             .cmp(&wanted.lrclib_artists_named(a))
             .then(wanted.length_miss(a).total_cmp(&wanted.length_miss(b)))
     });
-    if let Some(best) = synced.first() {
-        let lines: Vec<Value> = parse_lrc(best["syncedLyrics"].as_str().unwrap_or(""))
-            .into_iter()
-            .map(|l| json!([l.at, l.text]))
-            .collect();
-        let duration = best
-            .get("duration")
-            .filter(|d| py::truthy(d))
-            .cloned()
-            .unwrap_or(json!(0));
-        return Some(json!({"synced": lines, "duration": duration}));
+    if let Some(best) = synced
+        .into_iter()
+        .map(synced_lyrics)
+        .find(|lyrics| !mistimed(lyrics))
+    {
+        return Some(best);
     }
     let mut by_named: Vec<&Value> = results.iter().collect();
     by_named.sort_by_key(|r| Reverse(wanted.lrclib_artists_named(r)));

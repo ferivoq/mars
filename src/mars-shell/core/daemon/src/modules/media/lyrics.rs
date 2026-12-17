@@ -28,6 +28,7 @@ pub(super) use parse::{credit, parse_lrc, parse_yrc, song_name, spread_evenly, s
 pub(super) use rows::synced_of;
 #[cfg(test)]
 pub(super) use rows::{another_version, lines_agree, squash, word_rows};
+use rows::{mistimed, words_only};
 use types::Fail;
 pub(super) use types::{FoundLyrics, Track};
 #[cfg(test)]
@@ -61,9 +62,11 @@ fn fetch_lyrics(
     query: text::SongQuery,
     cached: &Path,
 ) -> Option<Value> {
-    if let Some(CacheHit(lyrics)) = read_cache(cached, lookup.now) {
-        return lyrics;
-    }
+    let mistimed_words = match read_cache(cached, lookup.now) {
+        Some(CacheHit(Some(lyrics))) if mistimed(&lyrics) => Some(words_only(&lyrics)),
+        Some(CacheHit(lyrics)) => return lyrics,
+        None => None,
+    };
     let text::SongQuery { artist, title } = query;
     let wanted = Wanted {
         said: format!("{} {}", track.names.title, track.names.artist).to_lowercase(),
@@ -79,7 +82,7 @@ fn fetch_lyrics(
         Ok(results) => results,
         Err(Fail(e)) => {
             log::info!("lyrics lookup failed: {e}");
-            return None;
+            return mistimed_words;
         }
     };
     let lyrics = lrclib_lyrics(&wanted, &results);

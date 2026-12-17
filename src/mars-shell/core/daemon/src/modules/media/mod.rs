@@ -9,6 +9,8 @@ mod hidden;
 mod lyrics;
 mod lyrics_jobs;
 mod lyrics_lookup;
+#[cfg(test)]
+mod mistimed_lyrics_tests;
 pub(crate) mod mpris;
 mod players;
 mod publishing;

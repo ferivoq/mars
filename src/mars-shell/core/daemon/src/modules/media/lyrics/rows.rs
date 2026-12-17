@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use super::super::sponsor::{Cut, to_video};
 use super::super::unicode;
+use super::SUNG_PAST_END_SECS;
 use super::parse::{line_text, pattern, spread_evenly, sung, vocabulary};
 use super::types::{Line, TimedLine, Timing, Word};
 use crate::util::py;
@@ -133,6 +134,36 @@ pub(crate) fn word_rows(timed: &[TimedLine], duration: f64, lrc: &[Line], timing
         }
     }
     json!({"synced": synced, "words": words, "duration": duration})
+}
+
+#[must_use]
+pub(super) fn outlast_song(starts: impl IntoIterator<Item = f64>, duration: f64) -> bool {
+    duration > 0.0
+        && starts
+            .into_iter()
+            .any(|start| start > duration + SUNG_PAST_END_SECS)
+}
+
+#[must_use]
+pub(super) fn mistimed(lyrics: &Value) -> bool {
+    let duration = lyrics
+        .get("duration")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0);
+    let sung = synced_of(lyrics)
+        .into_iter()
+        .filter(|line| !line.text.is_empty());
+    outlast_song(sung.map(|line| line.at), duration)
+}
+
+#[must_use]
+pub(super) fn words_only(lyrics: &Value) -> Value {
+    let sung: Vec<String> = synced_of(lyrics)
+        .into_iter()
+        .map(|line| line.text)
+        .filter(|text| !text.is_empty())
+        .collect();
+    json!({"plain": sung})
 }
 
 #[must_use]
