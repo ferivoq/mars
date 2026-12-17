@@ -295,7 +295,7 @@ pub fn shut_alone(hub: &Hub, core_dir: &Path) -> ShutAlone {
     }
 }
 
-pub async fn starting_battery_levels(ctx: &Ctx) -> Levels {
+async fn starting_battery_levels(ctx: &Ctx) -> Levels {
     let (hub, dir) = (ctx.hub.clone(), ctx.opts.dir.clone());
     tokio::task::spawn_blocking(move || chosen_battery_levels(&hub, &dir))
         .await

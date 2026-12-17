@@ -55,7 +55,8 @@ and sleeps, and what a shut lid does with no other screen.
   steps file changes only through core, which has restarted it already.
 - The listeners keep the commands the hand-written file had: the keyboard dims 3 s after the
   screen; lock and screen off skip while a player plays; sleep is `mars-idle-sleep`, which waits
-  for the music and for a Claude session at work.
+  for the music and tells power sleep is due (`send power idle-sleep`; power/CONTEXT.md, "Holds");
+  coming back tells it `back`.
 - The lid is the arrangement module's (arrangement/CONTEXT.md, "The lid"; autostart.lua holds
   logind's handle-lid-switch inhibitor). This module only keeps `lid`; arrangement asks
   `shut_alone` at each lid event. With another screen connected, Settings > Arrangement's own
@@ -63,12 +64,10 @@ and sleeps, and what a shut lid does with no other screen.
 - Battery levels live in `[battery]`, not `[idle]`, and publish only where `charge::has_battery`
   (read once at start), with `choices` (`charge::WARN_AT_CHOICES`, `SAVER_BELOW_CHOICES`), the
   lists Settings offers. `starting_battery_levels` reads the topic, else settings.toml by the
-  same rule, off the runtime (claude's sleep rule asks it at each check). `ChosenLevel` follows
+  same rule, off the runtime. `ChosenLevel` follows
   them for power (all levels: watch, bar `low`) and for the `low` of Bluetooth and link device
   rows (`warn_at` only): a start read, then `changed()` yields a level only when it differs, so
   a change needs no restart and the first minutes never use the wrong level. Bluetooth and link
   re-publish on a `warn_at` change only when a device with a battery is held. "Save power below" is 0 (off), 20 or 30: 10 is
-  critical's level. mars-idle-sleep's "low
-  battery sleeps anyway" is the same rule as claude's, so it reads `warn_at` from settings.toml
-  itself and asks `mars-powered-by battery` for the source; it keeps no list (core writes only listed levels), taking any whole 1-100, else 20. Critical stays `charge::CRITICAL_AT`; the warning's list starts
+  critical's level. Critical stays `charge::CRITICAL_AT`; the warning's list starts
   above it. Devices use only `warn_at`, never the saver: one level, no setting of their own.

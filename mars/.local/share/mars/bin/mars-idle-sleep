@@ -1,34 +1,8 @@
 #!/bin/sh
-# hypridle's last step (hypridle.conf): sleep after a while away, but not on the music, and
-# not while Claude is still at work. mars-shell keeps $dir/claude-busy while a Claude Code
-# session works (mars-core's claude module); then
-# this only notes that sleep is due, and the shell sleeps once the work is done, if you're
-# still away. A low battery (at or under Settings > Lock & Sleep's "Warn at", settings.toml
-# [battery] warn_at, the level mars-core's own Claude check uses) sleeps anyway. mars-core
-# keeps the list of levels and writes only those; here any whole number 1-100 counts, else 20 %.
-# On battery is mars-powered-by's rule (no Mains supply online); a battery is any supply of type
-# Battery that isn't a device's own (scope Device), by any name.
-# (Only the idle sleep waits: the lid, the power key and Sleep in the session panel don't.)
-dir=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/mars-shell
+# hypridle's last step (hypridle.conf): sleep after a while away, but not on the music. Core's
+# power module decides the rest (power.inhibitors: a hold on sleep waits, within its limits);
+# with no core to tell, this sleeps.
+# (Only the idle sleep asks: the lid, the power key and Sleep in the session panel don't.)
 playerctl -a status 2>/dev/null | grep -q Playing && exit 0
-warn_at=$(awk -F= '/^[[:space:]]*\[/ { table = $0 } table ~ /^[[:space:]]*\[battery\]/ && $1 ~ /^[[:space:]]*warn_at[[:space:]]*$/ { sub(/#.*/, "", $2); gsub(/[[:space:]]/, "", $2); print $2; exit }' \
-    "${XDG_CONFIG_HOME:-$HOME/.config}/mars/settings.toml" 2>/dev/null)
-case $warn_at in '' | *[!0-9]* | ????*) warn_at=20 ;; esac
-[ "$warn_at" -ge 1 ] && [ "$warn_at" -le 100 ] || warn_at=20
-low() {
-    "${MARS_PREFIX:-/usr}/lib/mars/libexec/mars-powered-by" battery || return 1
-    for b in /sys/class/power_supply/*; do
-        [ "$(cat "$b/type" 2>/dev/null)" = Battery ] && [ "$(cat "$b/scope" 2>/dev/null)" != Device ] || continue
-        [ "$(cat "$b/capacity" 2>/dev/null || echo 100)" -le "$warn_at" ] && return 0
-    done
-    return 1
-}
-# (the file counts only while mars-core, which keeps it, runs; one left behind holds nothing)
-alive() {
-    kill -0 "$(cat "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/mars-core.pid" 2>/dev/null)" 2>/dev/null
-}
-if [ -e "$dir/claude-busy" ] && alive && ! low; then
-    touch "$dir/sleep-due"
-    exit 0
-fi
+"${MARS_PREFIX:-/usr}/bin/mars-shell-send" send power idle-sleep 2>/dev/null && exit 0
 exec mars-sleep

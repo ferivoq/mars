@@ -24,8 +24,8 @@ const SCREEN_OFF_UNLESS_PLAYING: &str = "playerctl -a status 2>/dev/null | grep 
                                          hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'";
 const SCREEN_BACK_ON: &str =
     "hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })' && mars-idle-dim undim";
-const SLEEP_UNLESS_BUSY: &str = "mars-idle-sleep";
-const SLEEP_NO_LONGER_DUE: &str = "rm -f \"$XDG_RUNTIME_DIR/mars-shell/sleep-due\"";
+const SLEEP_UNLESS_HELD: &str = "mars-idle-sleep";
+const SLEEP_NO_LONGER_DUE: &str = "mars-shell-send send power back";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum PoweredBy {
@@ -157,7 +157,7 @@ impl Step {
             )],
             Step::Sleep => vec![listener(
                 after,
-                SLEEP_UNLESS_BUSY,
+                SLEEP_UNLESS_HELD,
                 Some(SLEEP_NO_LONGER_DUE),
             )],
         }

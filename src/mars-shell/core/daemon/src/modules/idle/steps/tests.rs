@@ -28,7 +28,7 @@ listener {
 listener {
     timeout = 1800
     on-timeout = mars-idle-sleep
-    on-resume = rm -f \"$XDG_RUNTIME_DIR/mars-shell/sleep-due\"
+    on-resume = mars-shell-send send power back
 }
 ";
 
@@ -105,7 +105,7 @@ fn the_sooner_time_waits_for_its_own_source_and_the_later_for_either() {
         [DIM_SCREEN.to_string(), on_battery_only(LOCK_UNLESS_PLAYING)]
     );
     assert_eq!(at(600), [LOCK_UNLESS_PLAYING]);
-    assert_eq!(at(900), [on_battery_only(SLEEP_UNLESS_BUSY)]);
+    assert_eq!(at(900), [on_battery_only(SLEEP_UNLESS_HELD)]);
     assert_eq!(at(1800), ["mars-idle-sleep"]);
     assert_eq!(found.len(), 10);
 }
@@ -147,7 +147,7 @@ fn a_step_never_taken_on_one_source_waits_for_the_other() {
         .iter()
         .filter(|(_, command)| command.contains("mars-idle-sleep"))
         .collect();
-    assert_eq!(sleeps, [&(900, on_battery_only(SLEEP_UNLESS_BUSY))]);
+    assert_eq!(sleeps, [&(900, on_battery_only(SLEEP_UNLESS_HELD))]);
 }
 
 #[test]
