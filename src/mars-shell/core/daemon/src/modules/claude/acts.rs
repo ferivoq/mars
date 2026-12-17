@@ -132,6 +132,7 @@ impl Watcher {
         self.awake
             .set_lid_awake(on)
             .map_err(|error| CmdError::new("failed", format!("lid-awake: {error}")))?;
+        self.refresh_awake().await;
         self.publish().await;
         Ok(json!({}))
     }

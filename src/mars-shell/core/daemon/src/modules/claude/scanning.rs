@@ -5,6 +5,7 @@ use rustix::process::Pid;
 use rustix::process::PidfdFlags;
 
 use super::Watcher;
+use super::awake::{INHIBITORS_TOPIC, LID_TOPIC};
 use super::files;
 use super::session::Session;
 use super::session::Status;
@@ -21,14 +22,25 @@ impl Watcher {
             .count()
     }
 
-    pub(super) fn grace_over(&mut self) {
-        let busy_here = self.busy_here();
-        self.awake.grace_over(&self.ctx, busy_here);
+    pub(super) async fn refresh_awake(&mut self) {
+        let why = view::busy_text(self.busy_here());
+        self.awake.held_for(why).await;
     }
 
-    pub(super) fn refresh_awake(&mut self) {
-        let busy_here = self.busy_here();
-        self.awake.update(busy_here, view::busy_text(busy_here));
+    pub(super) async fn holds_or_lid_changed(&mut self) {
+        if let Some(inhibitors) = self.ctx.hub.get(INHIBITORS_TOPIC) {
+            self.awake.forget_unlisted_hold(&inhibitors);
+        }
+        let opened = (self.ctx.hub.get(LID_TOPIC))
+            .is_some_and(|lid| self.awake.lid_seen(lid["shut"] == true));
+        let lid_awake_ended = opened && self.awake.lid_awake();
+        if lid_awake_ended && let Err(error) = self.awake.set_lid_awake(false) {
+            log::warn!("claude: lid-awake: {error}");
+        }
+        self.refresh_awake().await;
+        if lid_awake_ended {
+            self.publish().await;
+        }
     }
 
     pub(super) async fn reload_seen(&mut self) {
@@ -83,7 +95,7 @@ impl Watcher {
         self.last_status = list.iter().map(|s| (s.id.clone(), s.status)).collect();
         list.sort_by(Session::order);
         self.list = list;
-        self.refresh_awake();
+        self.refresh_awake().await;
         self.wait_for_exits();
         self.titles.keep(&self.list);
         self.publish().await;

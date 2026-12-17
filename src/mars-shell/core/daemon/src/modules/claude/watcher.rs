@@ -9,7 +9,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
-use super::awake::Awake;
+use super::awake::{Awake, INHIBITORS_TOPIC, LID_TOPIC};
 use super::files;
 use super::paths::Paths;
 use super::paths::SEEN_FILE_NAME;
@@ -27,7 +27,6 @@ use crate::util::desktop;
 use crate::util::inotify::Event;
 use crate::util::inotify::Inotify;
 use crate::util::inotify::dir_changes;
-use crate::util::kept_awake;
 
 const RESCAN_SETTLE: Duration = Duration::from_millis(40);
 const STEP_SETTLE: Duration = Duration::from_millis(400);
@@ -43,7 +42,6 @@ pub(super) struct Watcher {
     pub(super) sessions_watch: Option<i32>,
     pub(super) seen_watch: Option<i32>,
     pub(super) awake: Awake,
-    pub(super) awake_watch: Option<i32>,
     pub(super) transcript_watches: Inotify,
     pub(super) followed: HashMap<PathBuf, i32>,
     pub(super) exits_tx: UnboundedSender<i32>,
@@ -75,8 +73,7 @@ impl Watcher {
             dir_watches: Inotify::new()?,
             sessions_watch: None,
             seen_watch: None,
-            awake: Awake::new(ctx.opts.shell_runtime_dir()),
-            awake_watch: None,
+            awake: Awake::new(ctx.opts.shell_runtime_dir(), ctx.hub.clone()),
             transcript_watches: Inotify::new()?,
             followed: HashMap::new(),
             exits_tx,
@@ -104,13 +101,13 @@ impl Watcher {
         let mut shown_rx = self.ctx.shown();
         self.shown = panel_or_tooltip_shown(&shown_rx.borrow());
         self.panel_open = shown_rx.borrow().contains(PANEL);
-        self.watch_dirs();
-        self.reload_seen().await;
-        self.rescan().await;
+        self.first_scan().await;
+        let mut holds_and_lid = self.ctx.hub.follow(&[INHIBITORS_TOPIC, LID_TOPIC]);
+        self.holds_or_lid_changed().await;
         let mut times = tokio::time::interval_at(Instant::now() + TIMES_REFRESH, TIMES_REFRESH);
         let mut watch_retry = tokio::time::interval_at(Instant::now() + WATCH_RETRY, WATCH_RETRY);
         loop {
-            let watching = self.sessions_watch.is_some() && self.awake_watch.is_some();
+            let watching = self.sessions_watch.is_some();
             tokio::select! {
                 events = self.dir_watches.events() => self.dirs_changed(&events?).await,
                 Some(_) = self.exits.recv() => self.rescan_soon(),
@@ -133,8 +130,7 @@ impl Watcher {
                     let effect = self.remotes.look(&self.ctx).await;
                     self.remote_changed(&effect);
                 }
-                () = sleep_until(self.awake.grace_at) => self.grace_over(),
-                () = sleep_until(self.awake.check_at) => self.awake.check_while_held(&self.ctx).await,
+                _ = holds_and_lid.changed_topics() => self.holds_or_lid_changed().await,
                 () = sleep_until(self.step_at) => {
                     self.step_at = None;
                     self.publish().await;
@@ -159,6 +155,12 @@ impl Watcher {
                 cmd = self.ctx.cmd() => self.answer(cmd).await,
             }
         }
+    }
+
+    async fn first_scan(&mut self) {
+        self.watch_dirs();
+        self.reload_seen().await;
+        self.rescan().await;
     }
 
     pub(super) fn panel_shown(&mut self, open: bool) {
@@ -191,7 +193,6 @@ impl Watcher {
 
     pub(super) async fn dirs_changed(&mut self, events: &[Event]) {
         let mut seen_changed = false;
-        let mut awake_changed = false;
         for event in events {
             let name = event.name_text();
             if Some(event.wd) == self.sessions_watch {
@@ -200,22 +201,11 @@ impl Watcher {
             if Some(event.wd) == self.seen_watch && name == Some(SEEN_FILE_NAME) {
                 seen_changed = true;
             }
-            if Some(event.wd) == self.awake_watch
-                && matches!(
-                    name,
-                    Some(kept_awake::SLEEP_DUE | kept_awake::LID_AWAKE)
-                )
-            {
-                awake_changed = true;
-            }
         }
         if seen_changed {
             self.reload_seen().await;
         }
-        if awake_changed {
-            self.refresh_awake();
-        }
-        if seen_changed || awake_changed {
+        if seen_changed {
             self.publish().await;
         }
     }
@@ -243,9 +233,6 @@ impl Watcher {
             && let Some(dir) = self.paths.seen.parent()
         {
             self.seen_watch = self.dir_watches.add(dir, dir_changes()).ok();
-        }
-        if self.awake_watch.is_none() {
-            self.awake_watch = self.dir_watches.add(&self.awake.dir, dir_changes()).ok();
         }
     }
 }

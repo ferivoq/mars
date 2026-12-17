@@ -1,69 +1,54 @@
 use std::fs;
 use std::io;
-use std::path::Path;
 use std::path::PathBuf;
-use std::process::Command;
-use std::time::Duration;
-use std::time::SystemTime;
 
-use tokio::time::Instant;
+use serde_json::{Value, json};
+use tokio::sync::oneshot::error::RecvError;
 
-use crate::module::Ctx;
-use crate::modules::idle;
-use crate::util::battery;
-use crate::util::battery::Batteries;
-use crate::util::charge::Levels;
-use crate::util::cpu_sensor::cpu_celsius;
-use crate::util::kept_awake;
-use crate::util::lid;
+use mars_core_proto::Role;
+
+use crate::hub::{ClientId, Hub};
+use crate::mailbox::CmdError;
 use crate::util::remove_if_present;
-use crate::util::spawn_detached;
 
-const SLEEP_PROGRAM: &str = "mars-sleep";
-const GRACE: Duration = Duration::from_mins(1);
-const CHECK_EVERY: Duration = Duration::from_secs(30);
-const HOLD_AT_MOST: Duration = Duration::from_hours(3);
-const HOT_CELSIUS: f64 = 90.0;
-const HOT_CHECKS_IN_A_ROW: u32 = 3;
-const SYSTEM_ROOT: &str = "/";
+const LID_AWAKE: &str = "lid-awake";
+pub(super) const INHIBITORS_TOPIC: &str = "power.inhibitors";
+pub(super) const LID_TOPIC: &str = "arrangement.lid";
 
-#[derive(PartialEq, Eq)]
-enum BusyFile {
-    NotWrittenYet,
-    Absent,
-    Says(String),
+#[derive(Clone, PartialEq, Eq)]
+struct Asked {
+    lid: bool,
+    why: String,
 }
 
 pub(super) struct Awake {
-    pub dir: PathBuf,
-    busy_file: BusyFile,
-    pub grace_at: Option<Instant>,
-    pub check_at: Option<Instant>,
-    hot_checks: u32,
+    dir: PathBuf,
+    hub: Hub,
+    client: ClientId,
+    hold: Option<u64>,
+    asked: Option<Asked>,
+    lid_shut: Option<bool>,
 }
 
 impl Awake {
-    pub(super) fn new(dir: PathBuf) -> Awake {
-        fs::create_dir_all(&dir).ok();
+    pub(super) fn new(dir: PathBuf, hub: Hub) -> Awake {
+        let (client, _) = hub.add_client(Role::Ctl);
         Awake {
             dir,
-            busy_file: BusyFile::NotWrittenYet,
-            grace_at: None,
-            check_at: None,
-            hot_checks: 0,
+            hub,
+            client,
+            hold: None,
+            asked: None,
+            lid_shut: None,
         }
     }
 
-    fn sleep_due(&self) -> PathBuf {
-        self.dir.join(kept_awake::SLEEP_DUE)
-    }
-
     pub(super) fn lid_awake(&self) -> bool {
-        self.dir.join(kept_awake::LID_AWAKE).exists()
+        self.dir.join(LID_AWAKE).exists()
     }
 
     pub(super) fn set_lid_awake(&self, on: bool) -> io::Result<()> {
-        let armed = self.dir.join(kept_awake::LID_AWAKE);
+        let armed = self.dir.join(LID_AWAKE);
         if on {
             fs::create_dir_all(&self.dir)?;
             fs::write(armed, b"")
@@ -72,92 +57,109 @@ impl Awake {
         }
     }
 
-    pub(super) fn update(&mut self, busy_here: usize, lock_line: Option<String>) {
-        self.write_lock_line(lock_line);
-        let due = self.sleep_due().exists();
-        let busy = busy_here > 0;
-        if due && !busy {
-            self.grace_at.get_or_insert(Instant::now() + GRACE);
-        } else {
-            self.grace_at = None;
+    pub(super) async fn held_for(&mut self, why: Option<String>) {
+        let wanted = why.map(|why| Asked {
+            lid: self.lid_awake(),
+            why,
+        });
+        if wanted == self.asked {
+            return;
         }
-        if due && busy {
-            if self.check_at.is_none() {
-                self.hot_checks = 0;
-                self.check_at = Some(Instant::now() + CHECK_EVERY);
+        let done = match (&wanted, self.hold) {
+            (None, Some(id)) => {
+                let released = self.ask("power.release", json!({"id": id})).await.is_some();
+                if released {
+                    self.hold = None;
+                }
+                released
             }
-        } else {
-            self.check_at = None;
-        }
-    }
-
-    fn write_lock_line(&mut self, line: Option<String>) {
-        let wanted = line.map_or(BusyFile::Absent, BusyFile::Says);
-        if self.busy_file == wanted {
-            return;
-        }
-        let path = self.dir.join(kept_awake::CLAUDE_BUSY);
-        let result = match &wanted {
-            BusyFile::Says(text) => replace_file(&path, &format!("{text}\n")),
-            BusyFile::Absent | BusyFile::NotWrittenYet => remove_if_present(&path),
+            (Some(asked), held) => {
+                let what = if asked.lid {
+                    json!(["sleep", "lid"])
+                } else {
+                    json!(["sleep"])
+                };
+                let mut args = json!({"what": what, "why": asked.why});
+                if let Some(id) = held {
+                    args["id"] = id.into();
+                }
+                let made = self.ask("power.inhibit", args).await;
+                let made = made.and_then(|answer| answer["id"].as_u64());
+                if made.is_some() {
+                    self.hold = made;
+                }
+                made.is_some()
+            }
+            (None, None) => true,
         };
-        match result {
-            Ok(()) => self.busy_file = wanted,
-            Err(error) => log::warn!("{}: {error}", path.display()),
-        }
+        self.asked = if done { wanted } else { None };
     }
 
-    pub(super) fn grace_over(&mut self, ctx: &Ctx, busy_here: usize) {
-        self.grace_at = None;
-        if self.sleep_due().exists() && busy_here == 0 {
-            self.sleep(ctx);
-        }
+    async fn ask(&self, verb: &str, args: Value) -> Option<Value> {
+        answered(verb, self.hub.ask_from(self.client, verb, args).await)
     }
 
-    pub(super) async fn check_while_held(&mut self, ctx: &Ctx) {
-        let Some(held) = self.held_for() else {
-            self.check_at = None;
+    pub(super) fn forget_unlisted_hold(&mut self, inhibitors: &Value) {
+        let Some(id) = self.hold else {
             return;
         };
-        let root = Path::new(SYSTEM_ROOT);
-        let hot = lid::is_shut(root) && cpu_celsius(root).is_some_and(|c| c >= HOT_CELSIUS);
-        self.hot_checks = if hot { self.hot_checks + 1 } else { 0 };
-        let levels = idle::starting_battery_levels(ctx).await;
-        if held > HOLD_AT_MOST || battery_low(levels) || self.hot_checks >= HOT_CHECKS_IN_A_ROW {
-            self.check_at = None;
-            self.sleep(ctx);
-            return;
+        if !listed(inhibitors, id) {
+            self.hold = None;
+            self.asked = None;
         }
-        self.check_at = Some(Instant::now() + CHECK_EVERY);
     }
 
-    fn held_for(&self) -> Option<Duration> {
-        let since = fs::metadata(self.sleep_due()).ok()?.modified().ok()?;
-        Some(SystemTime::now().duration_since(since).unwrap_or_default())
+    pub(super) fn lid_seen(&mut self, shut: bool) -> bool {
+        opened(self.lid_shut.replace(shut), shut)
     }
+}
 
-    fn sleep(&mut self, ctx: &Ctx) {
-        if ctx.acting().is_err() {
-            log::info!("sleep is due and Claude is done: an observing core leaves it");
-            return;
+fn listed(inhibitors: &Value, id: u64) -> bool {
+    inhibitors["held"]
+        .as_array()
+        .is_some_and(|held| held.iter().any(|hold| hold["id"] == id))
+}
+
+fn opened(was_shut: Option<bool>, shut: bool) -> bool {
+    was_shut == Some(true) && !shut
+}
+
+fn answered(verb: &str, answer: Result<Result<Value, CmdError>, RecvError>) -> Option<Value> {
+    match answer {
+        Ok(Ok(value)) => Some(value),
+        Ok(Err(error)) => {
+            log::warn!("claude: {verb}: {}", error.msg);
+            None
         }
-        if let Err(error) = remove_if_present(&self.sleep_due()) {
-            log::warn!("{}: {error}", kept_awake::SLEEP_DUE);
-        }
-        if let Err(error) = spawn_detached(Command::new(SLEEP_PROGRAM)) {
-            log::warn!("starting {SLEEP_PROGRAM}: {error}");
+        Err(error) => {
+            log::warn!("claude: {verb}: {error}");
+            None
         }
     }
 }
 
-fn replace_file(path: &Path, text: &str) -> io::Result<()> {
-    let partial = path.with_extension("tmp");
-    fs::write(&partial, text)?;
-    fs::rename(partial, path)
+impl Drop for Awake {
+    fn drop(&mut self) {
+        self.hub.drop_client(self.client);
+    }
 }
 
-fn battery_low(levels: Levels) -> bool {
-    Batteries::read(Path::new(battery::POWER_SUPPLIES)).is_some_and(|batteries| {
-        batteries.status() == battery::DISCHARGING && levels.is_low(batteries.percent())
-    })
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_lid_opens_only_after_it_was_seen_shut() {
+        assert!(opened(Some(true), false));
+        assert!(!opened(None, false));
+        assert!(!opened(Some(false), false));
+        assert!(!opened(Some(true), true));
+    }
+
+    #[test]
+    fn a_hold_counts_as_listed_only_by_its_own_id() {
+        assert!(listed(&json!({"held": [{"id": 8}, {"id": 7}]}), 7));
+        assert!(!listed(&json!({"held": [{"id": 8}]}), 7));
+        assert!(!listed(&json!({}), 7));
+    }
 }

@@ -8,7 +8,6 @@ publish.workspace = true
 [dependencies]
 mars-core-kit.workspace = true
 mars-core-hypr-socket.workspace = true
-mars-core-idle.workspace = true
 mars-core-notify.workspace = true
 anyhow.workspace = true
 log.workspace = true

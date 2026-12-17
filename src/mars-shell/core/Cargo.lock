@@ -1402,7 +1402,6 @@ dependencies = [
  "anyhow",
  "log",
  "mars-core-hypr-socket",
- "mars-core-idle",
  "mars-core-kit",
  "mars-core-notify",
  "mars-core-proto",

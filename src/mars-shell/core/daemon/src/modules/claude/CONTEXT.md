@@ -85,24 +85,16 @@ Goldens in `core/goldens/claude.jsonl`.
 
 ## Keeping the laptop awake (awake.rs)
 
-Files in `$XDG_RUNTIME_DIR/mars-shell` (live; a dev or test core uses `mars-shell/` in its own
-dir), scripts read them:
-
-- `claude-busy`: one line while a session on this machine works (a Remote-SSH one doesn't keep
-  this laptop up), the text `claude.summary.busy_text` has for that count; gone when none does.
-  The lock screen shows it under the clock; mars-idle-sleep and the arrangement module's lid
-  test for it. Written at start too, so a stale file is corrected at once. The names are
-  `util::kept_awake`'s, which arrangement reads too.
-- `sleep-due`: left by mars-idle-sleep (hypridle's last step) or by a shut lid (arrangement)
-  instead of sleeping while Claude works. Watched: once due and nothing works here, sleep 60 s later unless
-  you came back (hypridle's on-resume removes the file). While due and working, every 30 s: a
-  battery at or under Settings > Lock & Sleep's "Warn at" (`idle::starting_battery_levels`, off the runtime: the topic, or settings.toml before it is up; 20% by default) discharging, 3 h held (the file's mtime), or with the lid shut the CPU
-  package at 90 °C three checks running, sleeps anyway. Sleeping removes the file and starts
-  `mars-sleep`; an observing core only logs it.
-- `lid-awake`: the lid toggle (`claude.lid_awake {on}`, shown as `claude.summary.lid_awake`).
-  The arrangement module's lid reads it and removes it when the lid opens.
-
-mars-idle-sleep trusts `claude-busy` only while `mars-core.pid` names a live process.
+- While a session on this machine works (a Remote-SSH one doesn't keep this laptop up), claude
+  holds sleep (`power.inhibit`, power/holds/CONTEXT.md) with `busy_text` as its why, which the
+  lock screen shows; the hold ends when none works. Its hub client is its own and is dropped with
+  the module, so a crash ends the hold.
+- `lid-awake` in `$XDG_RUNTIME_DIR/mars-shell` (a dev or test core: `mars-shell/` in its own dir)
+  is the lid toggle (`claude.lid_awake {on}`, shown as `claude.summary.lid_awake`): with it on,
+  the hold covers the lid too. It lasts one shut: when `arrangement.lid` goes from shut to open,
+  the toggle goes off, held or not. A hold power no longer lists is forgotten; an ask or a
+  release that failed keeps the hold it had and is tried again at the next `power.inhibitors`
+  change.
 
 ## The pop-up (`popup.rs`)
 
