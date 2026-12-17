@@ -247,7 +247,7 @@ signal of the inbox daemons).
 - `ui.shown {"surfaces":["bar","wifi","notifications"]}`: the full set, sent on every change and
   after every (re)connect. Released when the connection closes. Core uses it for every rule
   that says "while the panel is open": Wi-Fi passphrase asks, Bluetooth discovery and pairing
-  prompts, toasts held back while the notification center is open, the Claude pop-up "covered",
+  prompts, toasts held back while the notification center is open, an extension's parts (`ext.ID.PART`),
   power's details, media stream
   tracking and auto-sync, refresh of clock-dependent text.
 - `ui.pref.set {key, value}`: the few view preferences that are stored
@@ -2416,9 +2416,9 @@ placeholder. Nothing runs while the list is empty.
   scale: f, logical_width, logical_height: i, active_ws: i}` (`width`/`height` are Hyprland's
   pixel mode; `logical_*` are the size in layout pixels, rotated and scaled, rounded as Hyprland
   does), `hypr.workspaces {id: s(num), num: i, name: s, monitor: s, windows: i}` (special
-  workspaces without an id skipped), `hypr.clients` (subscribed only while needed: launcher, claude
-  jump) `{id: address, class, initial_class, title, pid: i, workspace: s, focus_history: i,
-  fullscreen: i, mapped: b}`. State `hypr.active {window: address?, class, title, fullscreen: i, pid: i?, opaque: b}` (`opaque`: Hyprland's prop, read again on `custom>>mars-opaque`).
+  workspaces without an id skipped), `hypr.clients` (made only while followed; read again 250 ms
+  after window, focus and layout events) `{id: address, class, initial_class, title, pid: i, workspace: s,
+  focus_history: i, fullscreen: i, mapped: b}`. State `hypr.active {window: address?, class, title, fullscreen: i, pid: i?, opaque: b}` (`opaque`: Hyprland's prop, read again on `custom>>mars-opaque`).
   State `hypr.plugins {NAME: {FIELD: b}}`: each loaded Hyprland plugin by the name Hyprland lists,
   with what its `status()` says (mars-glass: `drawing`, its lens hooks are in); read again on each
   config reload and each `marsstatus>>NAME` line, `{}` while Hyprland can't be reached.
@@ -2511,7 +2511,7 @@ placeholder. Nothing runs while the list is empty.
   needs a Wayland surface), `notify.copy_code {id}` (wl-copy + OSD "Copied CODE"), `notify.hold {on}`.
 - Internal API for other modules (no bus round trip, and no deadlock on our own server):
   `post(app, summary, body, icon, urgency, key, actions) -> id`, `on_action(id, fn)`,
-  `quiet(fn)` (claude's hook, with the 300 ms "maybe"). Replaces `notify-send` in the power and VPN
+  `notify.incoming` hooks (`hooks.rs`, with the 300 ms "maybe"). Replaces `notify-send` in the power and VPN
   daemons, setup, timers, Bluetooth errors, the doorbell.
 - Stored: `~/.local/state/mars/notifications.json {"dnd": b}`. History is not stored.
 - **Acting:** the real name is served by the live profile and by a dev or
@@ -2981,15 +2981,16 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
 - `items` are the two runs of item ids in effect, read from `start` and `end` so that no item is
   lost or shown twice: an unknown id is dropped, an id listed twice keeps its first place
   (`start` is read before `end`), and an item in neither list joins the run it belongs to by
-  default, after the saved ones. Nothing saved: `{start: ["claude", "calendar", "media"], end:
+  default, after the saved ones. Nothing saved: `{start: [extension items…, "calendar", "media"], end:
   ["recording", …, "power"]}`. `moved` is true while `workspaces`, `logo` or `items` differ
   from what nothing saved gives.
 - `places` is the bar's layout, derived by core from `workspaces`, `logo` and `items`: each place
   a list of item groups in reading order, each group a list of item ids ("notifications" is the
-  Mars logo, "workspaces" the strip; the others are "claude", "calendar", "media", "recording",
-  "inbox", "fileops", "devices", "vpn", "wifi", "sound", "bluetooth", "cpu", "power"). The strip
+  Mars logo, "workspaces" the strip; the others are "calendar", "media", "recording",
+  "inbox", "fileops", "devices", "vpn", "wifi", "sound", "bluetooth", "cpu", "power", and
+  `ext.ID` for an extension's item). The strip
   is always a group of its own; a place may have no group (`[]`). Nothing saved:
-  `{left: [["notifications", "claude", "calendar", "media"]], middle: [["workspaces"]],
+  `{left: [["notifications", "calendar", "media"]], middle: [["workspaces"]],
   right: [["recording", …, "power"]]}`. With the workspaces in the middle `start` is drawn left of
   them and `end` right; at a side both runs are one group, `start` first. The rules are in
   `modules/bar/CONTEXT.md`.
@@ -3228,7 +3229,7 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   `mars-core --print-idle-steps`). `lid` is read by
   the arrangement module at each lid event (a shut lid with no other screen: sleep, lock and
   screen off, or screen off only). `battery` off the lists, or on a machine without one, is
-  `bad_request`. power, claude, bluetooth and link read `[battery]` from settings.toml until the
+  `bad_request`. power, bluetooth and link read `[battery]` from settings.toml until the
   topic is up, then follow it at once: `power.battery`'s `low` is at or under `warn_at`, its watch
   warns there and turns the saver on at or under `saver_below`; a held sleep's limit uses
   `warn_at` too, and so does `low` on `bluetooth.devices` and
@@ -3351,27 +3352,8 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
 - `capture.shot {output, path}` -> `{}` once grim has written the PPM: Lens's shot. Only core's
   own modules (hub.ask) may; a client gets `denied`.
 
-### 3.18 `claude`
-- Owns: inotify on `~/.claude/sessions/` (or `$CLAUDE_CONFIG_DIR`; created if missing; 40 ms settle),
-  a pidfd per session pid (`procStart` guard), transcript tails (256 KiB, cached by size+mtime;
-  followed while `claude` is shown, 400 ms), `$XDG_RUNTIME_DIR/mars-shell/claude-seen.json`,
-  a hold on sleep while a session here is at work (`power.inhibit`, why: `busy_text`; with the
-  lid too while the panel's lid toggle, `lid-awake`, is on; the toggle ends when
-  `arrangement.lid` shows the lid opening), the jump (via `hypr`; `code --open-url
-  vscode://anthropic.claude-code/open?session=ID` only when the running VS Code's socket matches),
-  the notification `quiet` hook.
-- List `claude.sessions {id: sessionId, pid: i, title, project, status: "busy"|"waiting"|"idle",
-  permission: b, vscode: b, unseen: b, needs_you: b, sub: s, short: s (timed=False form),
-  prompt: s?, badge: s?, icons: [s]}` in order. State `claude.summary {state:
-  "needs"|"working"|"quiet", count: i, summary: s, unseen: b, asked: i, questions: i,
-  busy_text: s?, tooltip: s}` (the ui hops Clawd when `asked` rises, waves when `questions` also
-  rises). State `claude.popup {rows: [id], summary: s, seq: i}` (core decides spells, covered,
-  fullscreen, "already waiting at start"); `rows` empty means no card.
-- Commands: `claude.jump {id}` -> `{found: b}` (on not found the row's `sub` says "Its window
-  wasn't found" for 2.5 s), `claude.mark_seen {ids}`, `claude.later`.
-- Files kept: `lid-awake`, `claude-seen.json` in `$XDG_RUNTIME_DIR/mars-shell/`. The locker
-  shows each hold's `why` from `power.inhibitors`.
-- As built: `claude.jump` (focuses the local VS Code or terminal window, opens the chat link) and `claude.mark_seen` (writes the seen file) act with `--allow claude`; `claude.later` clears the pop-up card. Remote-SSH sessions (one ssh per `[SSH: host]` VS Code window, merged into `claude.sessions`, jumped to via that window) act only with `--allow claude`.
+### 3.18 Claude
+- An extension (`ext.claude.*`, its topics and commands): `src/extensions/claude/CONTEXT.md`.
 
 ### 3.19 `launcher`
 - Owns: the app index (via `apps`), frecency `~/.local/state/mars/launcher.json` (12·log2(1+score),
@@ -4224,7 +4206,7 @@ LABEL`, `emoji build-data FILE|update-kitchen`. `mars-shell-send` (C) stays for 
 
 ### 4.1 By design
 - All drawing, layout, layer-shell surfaces, per-monitor bars, frost, glass, blur, shadows.
-- All motion: springs, Presence, Grow, Glide, marquees, Clawd poses, the OSD pill's art and touch
+- All motion: springs, Presence, Grow, Glide, marquees, the OSD pill's art and touch
   (drag, scroll, rubber band), the dictation pill's bars and ripple, the wave's easing and hills,
   the media backdrop, the lock-screen Now Bar's springs (in the locker).
 - Hit testing, focus, keyboard navigation inside panels, pages, scroll positions, selection,

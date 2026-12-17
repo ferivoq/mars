@@ -120,7 +120,7 @@ commands; its drag uses its own copy of `snap` (geometry.rs), and both copies ar
 - An opened lid turns the screens on when this shut darkened them for a hold, or power still
   shows the lid due (`power.inhibitors.due`, which outlives an arrangement restart); else it turns them on unless `[idle] lid`
   is sleep (the screens were only turned off). `arrangement.lid {shut}` is published with the
-  layout; power follows it to end a due shut lid, and so does claude's one-shut lid toggle. Then the layout is applied for an open lid: the panel comes back unless it was turned
+  layout; power follows it to end a due shut lid, and so does any client that follows `arrangement.lid` (claude's one-shut lid toggle). Then the layout is applied for an open lid: the panel comes back unless it was turned
   off in Settings.
 
 ## Trials

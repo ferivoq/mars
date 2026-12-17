@@ -68,16 +68,14 @@ $T/mars-core --profile dev &                     # everything in $XDG_RUNTIME_DI
 $T/mars-core-ctl --dev topics                    # the catalog
 $T/mars-core-ctl --dev snap theme
 $T/mars-core-ctl --dev sub hypr.workspaces       # snapshot, then list ops as they come
-$T/mars-core-ctl --dev sub --values claude.sessions   # the whole list after each change
+$T/mars-core-ctl --dev sub --values hypr.clients   # the whole list after each change
 $T/mars-core-ctl --dev call core.ping
 kill $(cat $XDG_RUNTIME_DIR/mars-dev/core.pid)   # stop it (never pkill)
 ```
 
 The dev core claims nothing: no bus names, no front door at the live path, no writes to the
-live shell's files, only `j/` queries and the event stream of Hyprland, read-only on
-`~/.claude`. It is in observe mode: commands that would change the system answer
-`err denied` (`--allow MOD,...` lifts that per module, with the user there). Times and the
-Claude step refresh only while a ui says `claude` is shown (`ui.shown`), as the design asks.
+live shell's files, only `j/` queries and the event stream of Hyprland, and it starts no extensions. It is in observe mode: commands that would change the system answer
+`err denied` (`--allow MOD,...` lifts that per module, with the user there).
 
 Notifications to the dev core's server (it never touches the live shell's):
 
@@ -108,7 +106,7 @@ The front door (the old datagram words) of the dev core is `$XDG_RUNTIME_DIR/mar
 `mars-core-ctl --dev sub core.front` shows where each datagram went:
 
 ```sh
-python3 -c 'import os, socket, sys; socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM).sendto("\0".join(sys.argv[1:]).encode(), os.environ["XDG_RUNTIME_DIR"] + "/mars-dev/front.sock")' toggle claude
+python3 -c 'import os, socket, sys; socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM).sendto("\0".join(sys.argv[1:]).encode(), os.environ["XDG_RUNTIME_DIR"] + "/mars-dev/front.sock")' toggle calendar
 ```
 
 ## Profiles
@@ -120,7 +118,7 @@ python3 -c 'import os, socket, sys; socket.socket(socket.AF_UNIX, socket.SOCK_DG
 | `test` | `--dir PATH` | `test,test2` (or `--modules`) | yes (`--observe` to try observe mode) |
 
 `MARS_CORE_PROFILE` sets the profile; `MARS_CORE_DIR` moves the live socket. Modules read
-`XDG_CONFIG_HOME` (theme), `HYPRLAND_INSTANCE_SIGNATURE` (hypr), `CLAUDE_CONFIG_DIR` (claude). Under systemd (`mars-core.service`): `Type=notify` (READY, WATCHDOG at half of
+`XDG_CONFIG_HOME` (theme), `HYPRLAND_INSTANCE_SIGNATURE` (hypr). Under systemd (`mars-core.service`): `Type=notify` (READY, WATCHDOG at half of
 `WatchdogSec`); sockets passed with fd names `core` and `front` also work (INTERFACE 2.1).
 
 Core keeps the environment it started with, and D-Bus can start it at any moment. So

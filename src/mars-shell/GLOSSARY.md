@@ -126,7 +126,7 @@ every acting command (observe mode), so it can run without touching the live des
 _Avoid_: test core (the `test` profile tests start), sandbox core
 
 **Front door**:
-The socket key bindings, `setup.sh` and scripts write plain words to (`toggle claude`);
+The socket key bindings, `setup.sh` and scripts write plain words to (`toggle calendar`);
 core turns each into a command or a UI event. `mars-shell-send` writes to it.
 _Avoid_: control socket, IPC
 
@@ -1179,12 +1179,12 @@ who started the process, never by its name or its unit's.
 _Avoid_: system capture, trusted capture
 
 **Clawd**:
-The pixel crab on the Claude bar item. It hops when a Claude Code session asks something and
+The pixel crab on the Claude extension's bar item (`src/extensions/claude`). It hops when a Claude Code session asks something and
 stays orange until it is answered.
 _Avoid_: Claude icon, mascot
 
 **Claude pop-up**:
-The card that comes down from the Claude bar item when a session needs the user, naming the
+The card (a `BarCard`) that comes down from the Claude extension's bar item when a session needs the user, naming the
 sessions that wait.
 _Avoid_: toast, notification
 

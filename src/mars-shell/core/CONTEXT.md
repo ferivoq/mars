@@ -43,7 +43,7 @@ How they fit together:
   uses it: `helper_child_test!` (kit) and `dead_mount_holder_test!` (testkit) define it at a
   crate's root, under one name everywhere.
 - State modules share is made by the registry and handed to each module that uses it when it
-  is constructed (`Quieters`, `ArrivalBoard`), never through `Ctx`: the kit can't name a
+  is constructed (`Hooks`, `ArrivalBoard`), never through `Ctx`: the kit can't name a
   module's types.
 - `tests/fixtures` stays in `daemon/`. A module crate's tests reach it from their own
   `CARGO_MANIFEST_DIR` (`../../daemon/tests/fixtures`); goldens are `include_str!`, relative to
@@ -59,8 +59,7 @@ How they fit together:
 - Versions match `src/mars-inbox/Cargo.lock`, so both daemons build the same crates.
 - `mars-core-proto` and `mars-core-ctl` depend on std and serde only: ctl runs from key
   bindings and timers and has to start fast.
-- `serde_json` with `float_roundtrip`: Claude's seen times are compared as floats with what the
-  Python wrote.
+- `serde_json` with `float_roundtrip`: a float read from a file and written back keeps every digit.
 - `rustix`: inotify, pidfd, the parent-death signal, the uid; thin syscalls with no libc
   wrappers to own.
 - `zbus` (+ `futures-util` for its signal streams' `StreamExt::next`): notify's D-Bus server on

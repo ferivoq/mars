@@ -5,7 +5,7 @@ Each file here is its own test crate, run against a real `mars-core` binary star
 parent-death signal, so a core never outlives the test that started it. Its `MARS_PREFIX` is an
 empty folder unless the test passes its own: a test core never reads the machine's installed
 data (`/usr/share/mars`), and a test that needs some builds a prefix holding just that. Its `HOME`
-is an empty folder too, with the session's `XDG_*_HOME`, `CLAUDE_CONFIG_DIR` and `HYPRSHOT_DIR`
+is an empty folder too, with the session's `XDG_*_HOME` and `HYPRSHOT_DIR`
 removed (they would win over `HOME`), unless the test passes its own: a test core acts, so on the user's folders it
 would change their files. `XDG_RUNTIME_DIR` is still the session's unless the test passes one.
 
@@ -225,9 +225,7 @@ the core restarted, which is when it sets them again.
 
 The read-only modules against fakes: a colours file (written beside and renamed over, as
 mars-theme does), a fake Hyprland (`.socket.sock` answers `j/` queries from a table and counts
-the workspace queries; `.socket2.sock` sends what the test pushes, `CLOSE` drops it), and a fake
-`~/.claude` with a real `sleep` process to hold. `procStart` is field 22 of `/proc/PID/stat`, as
-Claude Code writes it.
+the workspace queries; `.socket2.sock` sends what the test pushes, `CLOSE` drops it).
 
 ## net.rs
 

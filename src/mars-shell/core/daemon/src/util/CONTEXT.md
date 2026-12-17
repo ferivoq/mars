@@ -54,8 +54,6 @@ asks; an edit inside a subfolder waits for the next top-level change). `forget_i
 drops it: the handlers module's watch does that while Settings shows the default apps, so an
 in-place edit counts there too. `App` has both `name` (short, for
 labels) and `display_name` (`X-GNOME-FullName`, as notifications and the camera notice show).
-`find` is the older lookup by exact desktop ids (with dash-as-folder variants); only claude still
-uses it.
 - `should_show` is GLib's: not NoDisplay, and shown in `XDG_CURRENT_DESKTOP`.
 - `AppIndex` also keeps every `Entry` by its exact id (`entry`, `entries`, in data-dir order),
   with `mime_types` (`MimeType=`) and `data_dir` (where the winning file was): the handlers
@@ -247,7 +245,7 @@ the cache folders on its daily run.
 
 ## Ages (age.rs)
 - Core publishes timestamps and the ui words them with `Format.ago` (ui/qml/design/base/Format.qml).
-  `age::ago` / `elapsed` exist only for text the ui cannot compose (a claude tooltip, launcher
+  `age::ago` exists only for text the ui cannot compose (launcher
   row subtitles); a test pins their wording to Format.ago. Change both together. From 7 days on
   `ago` is a date ("3 Nov" this year, "Mar 2025" older), in local time.
 - `age::clock` (m:ss, h:mm:ss) is the daemon-only twin of `Format.clock`, for composite strings
@@ -383,13 +381,13 @@ The one home of "critical" (10), the laptop's `Levels` (warn at, save power belo
 and defaults, 20 and 20, for settings.toml `[battery]`; the idle topic publishes the lists for Settings), and `shown()`, the fields every topic carrying a battery publishes: `battery` (0-100
 or null), `charging`, `low` (at or under the `low_at` given), `critical` (false while charging),
 `seconds` (to full, when known). Power, link devices and Bluetooth rows pass the chosen
-`warn_at`; claude's keep-awake guard asks `Levels::is_low`. The ui words the rest (`Format.charge`) and colours it
+`warn_at`; power's hold guard asks `Levels::is_low`. The ui words the rest (`Format.charge`) and colours it
 (`Tokens.batteryTone`).
 
 ## battery (battery.rs)
 
 The one reader of the machine's own batteries under `/sys/class/power_supply`, for power,
-Activity, the idle levels and claude's keep-awake guard.
+Activity, the idle levels and power's hold guard.
 
 - A battery is a supply whose `type` is Battery, whose `scope` isn't Device (a mouse's or a
   phone's own) and that has a `capacity`, `charge_now` or `energy_now` file; `present` 0 (an

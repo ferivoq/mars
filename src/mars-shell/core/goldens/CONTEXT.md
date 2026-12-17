@@ -114,13 +114,6 @@ and folds, floating times, X-WR-TIMEZONE, declined invitations, meeting links, e
 lines), for several "today"s and two local zones. Also: the configured calendars over config
 texts, where a calendar is, and the cache file name.
 
-## claude.jsonl
-
-A corpus (hand-picked edge cases, then seeded random inputs) of the Claude panel's functions,
-one line per case
-`{"fn": NAME, "in": INPUT, "out": OUTPUT}`; `daemon/src/modules/claude/goldens.rs` must give
-the same outputs.
-
 ## bar.jsonl, net.jsonl
 
 - `bar.jsonl` hand-picked cases: a laptop, a second monitor taking the persistent
@@ -137,7 +130,7 @@ The recordings were cut down once, after the old shell was gone (nothing can rec
 again):
 
 - Every line is compact JSON (no spaces outside strings). Where each line is checked on its
-  own (launcher, claude, clipboard, emoji, inbox_look, bar, notify, inbox, calendar), a line
+  own (launcher, clipboard, emoji, inbox_look, bar, notify, inbox, calendar), a line
   that repeats an earlier one exactly is dropped.
 - The random runs of audio, dictate, emoji_place (`place`), inbox_chats, inbox_status,
   inbox_thread, media (the players' runs), power (the scenarios), power_daemon, setup, swipe and

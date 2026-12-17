@@ -473,5 +473,5 @@ flood (each value differs so every patch carries it), `sleep` (holds the module,
 fills, without holding the loop), `block` (holds the loop thread: the stall detector's case),
 panic, a prompt of the fake kind `test` ("right" ends it; anything else is a wrong password),
 act (observe mode), and `hang` (answered only by `release`, after the 300 ms timeout). `count` is
-latest-wins per `target`, as a slider is per control. It registers a quieter for notify:
-"[quiet]" in a summary is shown elsewhere, "[maybe]" isn't sure yet.
+latest-wins per `target`, as a slider is per control. It hooks `notify.incoming`
+for the app "Test App": "[quiet]" in a summary is shown elsewhere, "[maybe]" isn't sure yet.

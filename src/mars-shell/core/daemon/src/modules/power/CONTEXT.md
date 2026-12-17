@@ -77,8 +77,8 @@ read runs on the blocking pool.
   reports the PD contract and the current, not the voltage, so the label carries amps
   (`ucsi-source-psy-*:00N`, N = port + 1) and no wattage. On AC without such a port, it's the
   barrel adapter ("Adapter", counted as PD).
-- CPU temperature (`util/cpu_sensor.rs`, shared with the lid-closed heat guard in
-  `claude/awake.rs`): the first hwmon named `coretemp` (Intel), `k10temp` or `zenpower` (AMD),
+- CPU temperature (`util/cpu_sensor.rs`, shared with the shut-lid heat guard of holds,
+  `watcher/holding.rs`): the first hwmon named `coretemp` (Intel), `k10temp` or `zenpower` (AMD),
   `cpu_thermal` (ARM) or `via_cputemp`. It reads the channel labelled `Tdie` when there is
   one, else `temp1_input` (the package on Intel; Tctl on AMD, which some first Ryzens report
   10 to 27 °C above the die). `fam15h_power` sits beside k10temp on old AMD and is a power
