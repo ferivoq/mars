@@ -54,6 +54,7 @@ impl Module for Hypr {
             (rise::TOPIC.into(), Kind::Stream),
             (swipe::TOPIC.into(), Kind::Stream),
             (layout::TOUCHPAD_TOPIC.into(), Kind::State),
+            (layout::CLIENTS_TOPIC.into(), Kind::List),
         ]
     }
 

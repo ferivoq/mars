@@ -4,6 +4,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::io::BufReader;
 use tokio::net::UnixStream;
+use tokio::time::Instant;
 
 use super::changed::{Changed, take_arrived_events};
 use super::drag::{self, Drag, DragEvent};
@@ -22,10 +23,13 @@ use crate::modules::input;
 use crate::modules::launch::WindowEvent;
 use crate::modules::windows;
 use crate::util::lines::read_line;
+use crate::util::sleep_until;
 
 const EVENT_BUFFER_BYTES: usize = 16 * 1024;
 const READ_AGAIN_AFTER: Duration = Duration::from_secs(1);
+const CLIENTS_SETTLE: Duration = Duration::from_millis(250);
 pub(super) const TOUCHPAD_TOPIC: &str = "hypr.touchpad";
+pub(super) const CLIENTS_TOPIC: &str = "hypr.clients";
 
 pub(super) struct Layout {
     workspaces: Value,
@@ -39,6 +43,13 @@ pub(super) struct Layout {
     workspaces_unread: bool,
     active_unread: bool,
     plugins_unread: bool,
+    clients: ClientsRead,
+}
+
+#[derive(Default)]
+struct ClientsRead {
+    followed: bool,
+    read_at: Option<Instant>,
 }
 
 impl Layout {
@@ -55,6 +66,7 @@ impl Layout {
             workspaces_unread: false,
             active_unread: false,
             plugins_unread: false,
+            clients: ClientsRead::default(),
         }
     }
 
@@ -103,6 +115,11 @@ impl Layout {
         stream: UnixStream,
         bar_changes: &mut Follower,
     ) {
+        let mut clients_followed = ctx
+            .hub
+            .subscribed(CLIENTS_TOPIC)
+            .expect("the module declares its topic before it runs");
+        self.clients.followed = *clients_followed.borrow_and_update();
         self.refresh(ctx, Changed::EVERYTHING).await;
         let mut events = BufReader::with_capacity(EVENT_BUFFER_BYTES, stream);
         let mut line = Vec::new();
@@ -116,6 +133,14 @@ impl Layout {
                     self.refresh(ctx, changed).await;
                 }
                 _ = bar_changes.changed_topics() => self.publish_bars(ctx),
+                Ok(()) = clients_followed.changed() => {
+                    self.clients.followed = *clients_followed.borrow_and_update();
+                    self.clients.read_at = self.clients.followed.then(Instant::now);
+                }
+                () = sleep_until(self.clients.read_at) => {
+                    self.clients.read_at = None;
+                    self.read_clients(ctx).await;
+                }
                 () = tokio::time::sleep(READ_AGAIN_AFTER), if self.workspaces_unread || self.active_unread || self.plugins_unread => {
                     let again = Changed::reading(self.workspaces_unread, self.active_unread, self.plugins_unread);
                     self.refresh(ctx, again).await;
@@ -188,6 +213,11 @@ impl Layout {
             self.read_active_window(ctx).await;
         }
         publish_swipes(ctx, swipe_over_and_after);
+        if self.clients.followed && (changed.layout || changed.active_window) {
+            self.clients
+                .read_at
+                .get_or_insert(Instant::now() + CLIENTS_SETTLE);
+        }
     }
 
     async fn read_workspaces(&mut self, ctx: &Ctx, window_events: &[WindowEvent]) {
@@ -219,6 +249,19 @@ impl Layout {
             Err(error) => {
                 log::warn!("Hyprland: {error}");
                 self.active_unread = true;
+            }
+        }
+    }
+
+    async fn read_clients(&mut self, ctx: &Ctx) {
+        if !self.clients.followed {
+            return;
+        }
+        match query("clients").await {
+            Ok(clients) => ctx.list(CLIENTS_TOPIC, rows::clients(&clients)),
+            Err(error) => {
+                log::warn!("Hyprland: {error}");
+                self.clients.read_at = Some(Instant::now() + READ_AGAIN_AFTER);
             }
         }
     }

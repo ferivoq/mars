@@ -34,6 +34,36 @@ pub(super) fn workspaces(answer: &Value) -> Vec<Value> {
 }
 
 #[must_use]
+pub(super) fn clients(answer: &Value) -> Vec<Value> {
+    let text = |window: &Value, key: &str| {
+        window
+            .get(key)
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string()
+    };
+    answer
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|w| {
+            let address = w.get("address").and_then(Value::as_str)?;
+            Some(json!({
+                "id": address,
+                "class": text(w, "class"),
+                "initial_class": text(w, "initialClass"),
+                "title": text(w, "title"),
+                "pid": py::int_of(w.get("pid")),
+                "workspace": w.pointer("/workspace/name").and_then(Value::as_str).unwrap_or(""),
+                "focus_history": py::int_of(w.get("focusHistoryID")),
+                "fullscreen": py::int_of(w.get("fullscreen")),
+                "mapped": w.get("mapped").and_then(Value::as_bool).unwrap_or(false),
+            }))
+        })
+        .collect()
+}
+
+#[must_use]
 pub(super) fn monitors(answer: &Value) -> Vec<Value> {
     Monitor::all(answer)
         .iter()
@@ -235,6 +265,24 @@ mod tests {
         assert_eq!(row["window"], Value::Null);
         assert_eq!(row["pid"], Value::Null);
         assert_eq!(row["opaque"], false);
+    }
+
+    #[test]
+    fn a_client_row_is_named_by_its_address_with_hyprlands_fields_renamed() {
+        let answer = json!([
+            {"address": "0xa1", "class": "code", "initialClass": "code", "title": "proj",
+             "pid": 7, "workspace": {"id": 2, "name": "2"}, "focusHistoryID": 1,
+             "fullscreen": 2, "mapped": true},
+            {"class": "nameless"},
+        ]);
+        assert_eq!(
+            clients(&answer),
+            [
+                json!({"id": "0xa1", "class": "code", "initial_class": "code", "title": "proj",
+                    "pid": 7, "workspace": "2", "focus_history": 1, "fullscreen": 2,
+                    "mapped": true})
+            ]
+        );
     }
 
     #[test]

@@ -254,6 +254,10 @@ modifiers, added }` that hypr/shortcuts.lua reads with `loadfile(path, "t", {})`
   prop sends no event, so SUPER+Backspace sends `custom>>mars-opaque` (`hl.dsp.event`) after its
   toggle and that line reads the active window again. Shell app windows draw their own glass and
   follow it (ui `AppWindow`, docs/adr/0005).
+- `hypr.clients`, Hyprland's clients one row each (id = address), queried only while someone
+  follows it (the claude extension does): once when followed, then 250 ms after the first event
+  that reads layout or the active window (a burst or a retitling terminal costs one read), and
+  again a second after a failed read.
 - `hypr.bar/CONNECTOR`, computed from the same two queries while some bar follows it: the slots
   the bar on that monitor shows: its own workspaces above 0,
   the persistent 1-5 unless another monitor has them, and its active one, in number order.
