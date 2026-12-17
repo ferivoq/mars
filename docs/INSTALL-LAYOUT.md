@@ -58,7 +58,8 @@ foot and Ghostty a small file that loads the prefix's, their own lines after it 
 `foot.ini` with `include=`; Ghostty's `config` names the prefix's and then `user` beside it, as
 Ghostty reads named files after the one naming them), for a dev prefix a `makepkg.conf` that
 sources its etc's, and a copy of btop's, VS Code's `settings.json` and the code and Electron flags
-files (those apps read only their own file). Mars's aliases are in `share/mars/zsh/aliases.zsh`;
+files (those apps read only their own file). herdr gets a `config.toml` that draws it in the
+terminal's colours, which follow the theme. Mars's aliases are in `share/mars/zsh/aliases.zsh`;
 a person's own go in `~/.zshrc` or `$ZSH_CUSTOM`. It never writes over a file that exists. It runs again at every session
 start (`graphical-session-pre.target`), also when the user manager outlived the last session. It also links each file of
 `share/mars/dbus` into `~/.local/share/dbus-1/services` where nothing is there (a link, so an

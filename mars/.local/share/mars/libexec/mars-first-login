@@ -14,6 +14,7 @@
 #                                   file manager ([files] file_manager)
 #   ~/.zshrc, foot's and Ghostty's   a small file that loads Mars's settings, the person's own after
 #   config, makepkg.conf (dev prefix)
+#   herdr's config.toml              herdr's colours taken from the terminal's, so they follow the theme
 #   btop.conf, VS Code's settings,   a copy of Mars's, the app's and the person's from then on
 #   the Electron and code flags
 # An account new to Mars (no state folder yet) also gets the Welcome at its first login, and
@@ -190,6 +191,18 @@ if [ -f "$mars/ghostty/config" ]; then
   printf '%s\n' "# Loads Mars's Ghostty settings, then yours: they go in \"user\" next to this file." \
     "config-file = $mars/ghostty/config" 'config-file = ?user' | create "$config/ghostty/config"
 fi
+# herdr reads only its own file and writes its settings into it. Its "terminal" theme draws with
+# the terminal's 16 colours, which follow Mars's theme live; cyan is Mars's accent there.
+create "$config/herdr/config.toml" <<'EOF'
+[theme]
+name = "terminal"
+
+[theme.custom]
+accent = "cyan"
+panel_bg = "black"
+active_row_bg = "black"
+selection_bg = "darkgray"
+EOF
 copy "$mars/btop/btop.conf" "$config/btop/btop.conf"
 copy "$mars/vscode/settings.json" "$config/Code/User/settings.json"
 copy "$mars/vscode/code-flags.conf" "$config/code-flags.conf"
