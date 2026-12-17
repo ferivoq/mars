@@ -182,7 +182,7 @@ impl Outbox {
         !self.lock().dirty.is_empty()
     }
 
-    fn fill(&self, batch: &mut Vec<u8>) -> Option<String> {
+    pub(super) fn fill(&self, batch: &mut Vec<u8>) -> Option<String> {
         while batch.len() < BATCH {
             match self.next_piece() {
                 Piece::Bytes(bytes) => batch.extend_from_slice(&bytes),

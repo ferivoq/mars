@@ -7,6 +7,7 @@ use serde_json::json;
 use tokio::sync::watch;
 
 use super::client::{Client, ClientId, remove_client};
+use super::follower::{Follower, add_follower};
 use super::held_ui_event::flush_held_ui;
 use super::hub_handle::Hub;
 use super::inner::{Shown, catalog, close_unfollowed, open_dynamic};
@@ -36,6 +37,7 @@ impl Hub {
                 role,
                 out: Arc::clone(&out),
                 subs: BTreeSet::new(),
+                watching: BTreeSet::new(),
                 shown: Vec::new(),
             },
         );
@@ -122,6 +124,41 @@ impl Hub {
         } else {
             reply.ok(json!({}));
         }
+    }
+
+    #[must_use]
+    pub fn watch(&self, client: ClientId, topics: &[String]) -> (Follower, Vec<String>) {
+        let mut hub = self.lock();
+        let hub = &mut *hub;
+        let mut watched = BTreeSet::new();
+        let mut unwatched = Vec::new();
+        let mut opened = Vec::new();
+        for name in topics {
+            if name == "ui" || !hub.clients.contains_key(&client) {
+                unwatched.push(name.clone());
+                continue;
+            }
+            if !hub.topics.contains_key(name) {
+                let Some(note) = open_dynamic(hub, name) else {
+                    unwatched.push(name.clone());
+                    continue;
+                };
+                opened.push(note);
+            }
+            if let Some(entry) = hub.topics.get_mut(name) {
+                entry.add_watcher(client);
+            }
+            if let Some(connection) = hub.clients.get_mut(&client) {
+                connection.watching.insert(name.clone());
+            }
+            watched.insert(name.clone());
+        }
+        for (owner, cmd) in opened {
+            if let Some(mailbox) = hub.mailboxes.get(&owner) {
+                mailbox.push_internal(cmd);
+            }
+        }
+        (add_follower(&mut hub.followers, watched), unwatched)
     }
 
     pub fn subscribed(&self, topic: &str) -> Option<watch::Receiver<bool>> {
@@ -260,6 +297,36 @@ mod tests {
         hub.drop_client(second);
         assert!(subscribed.has_changed().unwrap());
         assert!(!*subscribed.borrow_and_update());
+    }
+
+    #[tokio::test]
+    async fn a_watcher_counts_as_following_and_hears_changes_without_snapshots() {
+        let hub = hub();
+        let mut subscribed = hub.subscribed("watched").unwrap();
+        let (client, out) = hub.add_client(Role::Ctl);
+        let (mut follower, unwatched) = hub.watch(client, &["watched".to_string()]);
+        assert!(unwatched.is_empty());
+        assert!(*subscribed.borrow_and_update());
+        hub.set_state("watched", json!({"n": 1}));
+        assert_eq!(
+            follower.changed_topics().await,
+            BTreeSet::from(["watched".to_string()])
+        );
+        let mut written = Vec::new();
+        out.fill(&mut written);
+        assert!(!String::from_utf8_lossy(&written).contains("\"n\""));
+        hub.drop_client(client);
+        assert!(!*subscribed.borrow_and_update());
+    }
+
+    #[test]
+    fn a_watcher_watches_all_it_may_and_names_the_rest() {
+        let hub = hub();
+        let (client, _) = hub.add_client(Role::Ctl);
+        let asked = ["ui", "nothing", "watched"].map(String::from);
+        let (_, unwatched) = hub.watch(client, &asked);
+        assert_eq!(unwatched, ["ui", "nothing"]);
+        assert!(*hub.subscribed("watched").unwrap().borrow());
     }
 
     #[tokio::test]

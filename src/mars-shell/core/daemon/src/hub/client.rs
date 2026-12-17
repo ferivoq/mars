@@ -12,6 +12,7 @@ pub(super) struct Client {
     pub(super) role: Role,
     pub(super) out: Arc<Outbox>,
     pub(super) subs: BTreeSet<String>,
+    pub(super) watching: BTreeSet<String>,
     pub(super) shown: Vec<String>,
 }
 
@@ -24,7 +25,16 @@ pub(super) fn remove_client(hub: &mut Inner, id: ClientId, why: &str) {
             entry.remove_subscriber(id);
         }
     }
-    let followed: Vec<String> = connection.subs.iter().cloned().collect();
+    for name in &connection.watching {
+        if let Some(entry) = hub.topics.get_mut(name) {
+            entry.remove_watcher(id);
+        }
+    }
+    let followed: Vec<String> = connection
+        .subs
+        .union(&connection.watching)
+        .cloned()
+        .collect();
     close_unfollowed(hub, &followed);
     if hub.ui == Some(id) {
         hub.ui = None;

@@ -59,6 +59,10 @@ latest-wins command in place and is drained when its module restarts.
 - `Hub::subscribed(topic)` is a watch that is true while any client follows the topic, for a
   module whose work only matters while someone looks (activity). Topics with arguments get
   `topic.open`/`topic.close` instead.
+- `Hub::watch(client, topics)` follows topics inside core for a client (an extension's session):
+  it counts toward `subscribed` and opens topics with arguments, like a subscription, but sends the
+  client nothing; changes come through the returned `Follower`, values through `published`. It
+  hands back the names it couldn't watch (`ui`, and topics core lacks).
 - A closed connection takes its subscriptions and its part of `ui.shown` with it; prompts stay
   (they live in core, not in the module or the ui, so a restart or reconnect loses none).
 - Only the active ui may follow `ui` (INTERFACE 2.5). A `ui.*` event with no ui connected waits

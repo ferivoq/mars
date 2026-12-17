@@ -16,6 +16,7 @@ pub(super) struct Topic {
     pub(super) value: Arc<Value>,
     pub(super) seq: u64,
     pub(super) subs: BTreeSet<ClientId>,
+    pub(super) watchers: BTreeSet<ClientId>,
     pub(super) owner: String,
     pub(super) published: bool,
     pub(super) dynamic: bool,
@@ -34,6 +35,7 @@ impl Topic {
             value: Arc::new(value),
             seq: 0,
             subs: BTreeSet::new(),
+            watchers: BTreeSet::new(),
             owner: owner.to_string(),
             published,
             dynamic,
@@ -43,13 +45,30 @@ impl Topic {
 
     pub(super) fn add_subscriber(&mut self, client: ClientId) {
         self.subs.insert(client);
-        self.subscribed
-            .send_if_modified(|any| !mem::replace(any, true));
+        self.note_watched();
     }
 
     pub(super) fn remove_subscriber(&mut self, client: ClientId) {
         self.subs.remove(&client);
-        let any = !self.subs.is_empty();
+        self.note_watched();
+    }
+
+    pub(super) fn add_watcher(&mut self, client: ClientId) {
+        self.watchers.insert(client);
+        self.note_watched();
+    }
+
+    pub(super) fn remove_watcher(&mut self, client: ClientId) {
+        self.watchers.remove(&client);
+        self.note_watched();
+    }
+
+    pub(super) fn is_watched(&self) -> bool {
+        !self.subs.is_empty() || !self.watchers.is_empty()
+    }
+
+    fn note_watched(&mut self) {
+        let any = self.is_watched();
         self.subscribed
             .send_if_modified(|was| mem::replace(was, any) != any);
     }

@@ -32,6 +32,16 @@ impl Follower {
     }
 }
 
+pub(super) fn add_follower(
+    followers: &mut Vec<FollowedTopics>,
+    names: BTreeSet<String>,
+) -> Follower {
+    let (changes, receiver) = mpsc::unbounded_channel();
+    followers.retain(|follower| !follower.changes.is_closed());
+    followers.push(FollowedTopics { names, changes });
+    Follower { changes: receiver }
+}
+
 pub(super) fn followed(followers: &[FollowedTopics], topic: &str) {
     for follower in followers {
         follower.mark(topic);

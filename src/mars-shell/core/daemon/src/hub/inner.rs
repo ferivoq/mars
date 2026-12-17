@@ -76,7 +76,7 @@ pub(super) fn close_unfollowed(hub: &mut Inner, names: &[String]) {
         let Some(entry) = hub.topics.get(name) else {
             continue;
         };
-        if !entry.dynamic || !entry.subs.is_empty() {
+        if !entry.dynamic || entry.is_watched() {
             continue;
         }
         let owner = entry.owner.clone();

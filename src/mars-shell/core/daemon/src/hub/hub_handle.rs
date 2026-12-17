@@ -3,11 +3,10 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use mars_core_proto::{Kind, PROTO};
 use serde_json::{Value, json};
-use tokio::sync::mpsc;
 use tokio::sync::watch;
 
 use super::build_id::build_id;
-use super::follower::{FollowedTopics, Follower};
+use super::follower::{Follower, add_follower};
 use super::inner::{Inner, Shown};
 use super::prompts;
 use super::topic::Topic;
@@ -108,14 +107,7 @@ impl Hub {
 
     #[must_use]
     pub fn follow(&self, topics: &[&str]) -> Follower {
-        let (changes, receiver) = mpsc::unbounded_channel();
-        let mut hub = self.lock();
-        hub.followers
-            .retain(|follower| !follower.changes.is_closed());
-        hub.followers.push(FollowedTopics {
-            names: topics.iter().map(ToString::to_string).collect(),
-            changes,
-        });
-        Follower { changes: receiver }
+        let names = topics.iter().map(ToString::to_string).collect();
+        add_follower(&mut self.lock().followers, names)
     }
 }
