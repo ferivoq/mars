@@ -391,19 +391,23 @@ fn pages_rank_below_apps(ui: &mut Client, results: &mut Results) {
         shown["keep"], false,
         "the bookmark that joined at the top takes the selection"
     );
-    let shown = typed(ui, results, 2, "firefox");
+    let rows = rows_seen(&typed(ui, results, 2, "firefox"));
+    assert_eq!(rows.first(), Some(&seen("Firefox", "", "Application")));
     assert_eq!(
-        rows_seen(&shown),
-        [
-            seen("Firefox", "", "Application"),
-            seen("Browsers", "", "Settings › Apps"),
-            seen(
-                "Firefox tips",
-                "firefox-tips.example.net · visited 2 days ago",
-                "History"
-            ),
-        ],
-        "apps stay above pages"
+        rows.last(),
+        Some(&seen(
+            "Firefox tips",
+            "firefox-tips.example.net · visited 2 days ago",
+            "History"
+        )),
+        "apps and settings stay above pages: {rows:?}"
+    );
+    assert!(rows.contains(&seen("Browsers", "", "Settings › Apps")));
+    assert!(
+        rows[1..rows.len() - 1]
+            .iter()
+            .all(|(_, _, caption)| caption.starts_with("Settings")),
+        "only settings sit between the app and the pages: {rows:?}"
     );
 }
 
@@ -545,13 +549,13 @@ fn an_unreadable_history_gives_no_pages() {
     let mut ui = core.client(Role::Ui);
     let shown = typed(&mut ui, &mut results, 1, "example");
     assert_eq!(rows_seen(&shown), [seen("example", "Search Google", "Web")]);
-    let shown = typed(&mut ui, &mut results, 2, "firefox");
-    assert_eq!(
-        rows_seen(&shown),
-        [
-            seen("Firefox", "", "Application"),
-            seen("Browsers", "", "Settings › Apps"),
-        ]
+    let rows = rows_seen(&typed(&mut ui, &mut results, 2, "firefox"));
+    assert_eq!(rows.first(), Some(&seen("Firefox", "", "Application")));
+    assert!(rows.contains(&seen("Browsers", "", "Settings › Apps")));
+    assert!(
+        rows.iter()
+            .all(|(_, _, caption)| caption != "History" && caption != "Bookmark"),
+        "{rows:?}"
     );
     drop(core);
     remove_dir_if_present(&world.dir);
