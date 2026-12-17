@@ -97,6 +97,11 @@
   BlurArea, and Hyprland blurs only those (AppSurface `blurAreasOnly`). Such a window never
   changes its own size after mapping: its card grows inside the fixed box (the file picker),
   because Hyprland's resize stretches the old buffer and a min/max change re-centres it.
+- BarCard is a card that comes down under a bar item without taking the keyboard (an
+  extension's notice). Its window spans the output's top, so only the card takes clicks
+  (`setInputItems`); the rest of the strip passes them through to what is under it. It aims at
+  the item's icon (`iconSpan`); before the bar has drawn that icon it sits at the bar's end the
+  item belongs to.
 
 ## Cards fit their content
 

@@ -4,11 +4,16 @@
 
 using namespace Qt::StringLiterals;
 
-void ReplyLog::report(bool ok, const QVariantMap &error) const
+void logFailedReply(const QString &what, bool ok, const QVariantMap &error)
 {
     if (ok)
         return;
-    std::fprintf(stderr, "mars-ui: %s: %s %s\n", qPrintable(m_what),
+    std::fprintf(stderr, "mars-ui: %s: %s %s\n", qPrintable(what),
                  qPrintable(error.value(u"code"_s).toString()),
                  qPrintable(error.value(u"msg"_s).toString()));
+}
+
+void ReplyLog::report(bool ok, const QVariantMap &error) const
+{
+    logFailedReply(m_what, ok, error);
 }

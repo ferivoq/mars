@@ -4,6 +4,8 @@
 #include <QString>
 #include <QVariantMap>
 
+void logFailedReply(const QString &what, bool ok, const QVariantMap &error);
+
 class ReplyLog : public QObject
 {
     Q_OBJECT

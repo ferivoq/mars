@@ -7,8 +7,16 @@ QML module of its own, compiled into `mars-ui` as a static plugin (`Q_IMPORT_QML
 - Each `.qml` here is the Kit's public name for one design part (`Internal.PanelCard {}`). The
   names are the promise. The part itself may change under it, as long as what an extension sets
   keeps working.
-- `Kit.theme` and `Kit.tokens` hand out the shell's own `Theme` and `Tokens` for now. Which of
-  their members the Kit promises gets settled when Claude moves out of core.
+- `Kit.theme` and `Kit.tokens` hand out the shell's own `Theme` and `Tokens`. The promise is
+  `Theme`'s colour roles and `alpha()`, `shade()`, `mix()`, and of `Tokens` the shared kinds:
+  `barSized`, the gaps and paddings, the text alphas (`secondaryAlpha`, `tertiaryAlpha`,
+  `quietAlpha`), the motion times (`stateMs`) and the `glyph*` names. A token named for one
+  panel or part is that part's, not the Kit's; an extension keeps its own numbers in a file of
+  its own (claude's `Look.qml`).
+- A bar item may set `roomBefore` (on `Reveal`) for room before it, which the bar drops when it
+  is first in its group, and gets `slideRight` when it has the property (true unless it is at
+  its place's end). `BarCard` is the card that comes down under the item: it places itself under
+  `iconSpan`, and `up` shows it.
 - `Extension` (C++) gives a file its extension's names. It takes the id from the folder that
   file lives in: the segment after `/share/mars/extensions/` in its context's base URL, read in `classBegin` so a
   binding on `topic(name)` already has it. So an

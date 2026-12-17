@@ -42,17 +42,6 @@ DelegateChooser {
     }
 
     DelegateChoice {
-        roleValue: "claude"
-        ClaudeModule {
-            id: claude
-            summary: Topic { name: "claude.summary" }
-            sessions: Topic { name: "claude.sessions" }
-            slideRight: !barItems.atEnd("claude")
-            Component.onCompleted: barItems.anchorPlaced("claude", claude.module)
-        }
-    }
-
-    DelegateChoice {
         roleValue: "calendar"
         ClockModule {
             id: clock
@@ -221,6 +210,7 @@ DelegateChooser {
         id: extensionChoice
         ExtensionBarItem {
             id: extensionItem
+            slideRight: !barItems.atEnd(key)
             function placeAnchors(): void {
                 [extensionItem.key, ...extensionItem.hungFromIt].forEach(panel => barItems.anchorPlaced(panel, extensionItem))
             }

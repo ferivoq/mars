@@ -5,6 +5,7 @@
 #include <QUrl>
 
 #include "core/corehandle.h"
+#include "core/replylog.h"
 #include "shell/shell.h"
 
 using namespace Qt::StringLiterals;
@@ -61,11 +62,14 @@ void Extension::call(const QString &verb, const QVariantMap &args, const QJSValu
     QQmlEngine *engine = qmlEngine(this);
     if (m_surface.isEmpty() || !engine)
         return;
-    auto *core = engine->singletonInstance<CoreHandle *>(u"Mars"_s, u"Core"_s);
-    if (!core)
-        return;
     const QString command = own(verb);
-    core->call(command, args, onReply.isCallable() ? onReply : core->logged(command));
+    CoreClient::instance()->call(
+        command, args,
+        [command, reply = scriptReply(engine, onReply)](bool ok, const QVariant &data) {
+            logFailedReply(command, ok, data.toMap());
+            if (reply)
+                reply(ok, data);
+        });
 }
 
 Shell *Extension::shell() const

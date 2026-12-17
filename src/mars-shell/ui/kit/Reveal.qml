@@ -1,3 +1,5 @@
 import Mars as Internal
 
-Internal.Reveal {}
+Internal.Reveal {
+    property real roomBefore: 0
+}
