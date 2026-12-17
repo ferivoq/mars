@@ -340,7 +340,7 @@ mkdir -p "$checkout/hypr/.config/hypr/bindings" "$stowed/.config/hypr/bindings"
 echo '-- Mars' >"$checkout/hypr/.config/hypr/hyprland.lua"
 echo '-- binds' >"$checkout/hypr/.config/hypr/bindings/keys.lua"
 git -C "$checkout" init -q && git -C "$checkout" add hypr &&
-  git -C "$checkout" -c user.name=Alice -c user.email=alice@example.com commit -qm init
+  git -C "$checkout" -c user.name=Alice -c user.email=alice@example.com -c commit.gpgsign=false commit -qm init
 echo '-- my screens' >"$checkout/hypr/.config/hypr/monitors.lua"
 for f in hyprland.lua bindings/keys.lua monitors.lua; do
   ln -s "$checkout/hypr/.config/hypr/$f" "$stowed/.config/hypr/$f"
@@ -411,7 +411,7 @@ for f in "${mv_files[@]}"; do
   ln -s "$mv_repo/$f" "$mv_home/${f#*/}"
 done
 git -C "$mv_repo" init -q && git -C "$mv_repo" add . &&
-  git -C "$mv_repo" -c user.name=Alice -c user.email=alice@example.com commit -qm init
+  git -C "$mv_repo" -c user.name=Alice -c user.email=alice@example.com -c commit.gpgsign=false commit -qm init
 # written through the links: an installer's lines in .zshrc, an alias, btop's rewrite, foot's edited
 echo 'export PATH="$HOME/.bun/bin:$PATH"' >>"$mv_repo/zsh/.zshrc"
 echo "alias gs='git status'" >>"$mv_repo/zsh/.oh-my-zsh/custom/aliases.zsh"
