@@ -75,3 +75,6 @@ dotfiles); its line protocol is the contract this folder follows.
 - `outcome.hook_errors` names the hook whose description pacman printed last before "error:
   command failed to execute correctly"; `pacnew` counts pacman's "installed as ….pacnew"
   warnings; `lines` keeps the first 20 warnings.
+- `error.lines` is the tail of what the step that failed printed, kept from its stage line on:
+  the helper's own `failed` message only names the step, so this is the one place the cause
+  (makepkg's error, systemd-run refusing the sandbox) reaches the person.

@@ -1,8 +1,12 @@
+use std::collections::VecDeque;
+
 use jiff::Timestamp;
 use serde_json::Value;
 use serde_json::json;
 
 const MOST_WARNINGS: usize = 20;
+const MOST_STEP_LINES: usize = 60;
+const BUILD_PREFIX: &str = "build: ";
 const WARNING_PREFIX: &str = "warning: ";
 const PACNEW_SUFFIX: &str = ".pacnew";
 const HOOK_FAILED: &str = "error: command failed to execute correctly";
@@ -68,6 +72,7 @@ pub(crate) struct Progress {
     bytes_total: u64,
     changing: bool,
     notes: LogNotes,
+    step_lines: StepLines,
     error: Option<Failure>,
     started: i64,
     end: Option<End>,
@@ -77,6 +82,9 @@ struct End {
     unchanged: bool,
     at: i64,
 }
+
+#[derive(Default)]
+struct StepLines(VecDeque<String>);
 
 #[derive(Default)]
 struct LogNotes {
@@ -208,6 +216,7 @@ impl Progress {
                 .unwrap_or_default(),
             changing: false,
             notes: LogNotes::default(),
+            step_lines: StepLines::default(),
             error: None,
             started: Timestamp::now().as_second(),
             end: None,
@@ -227,11 +236,15 @@ impl Progress {
             HelperLine::Stage(stage) => {
                 self.stage = stage;
                 self.step = None;
+                self.step_lines = StepLines::default();
             }
             HelperLine::BytesDone(bytes) => self.bytes_done = bytes,
             HelperLine::Step(step) => self.step = Some(step),
             HelperLine::Changing => self.changing = true,
-            HelperLine::Log(text) => self.notes.heard(&text),
+            HelperLine::Log(text) => {
+                self.notes.heard(&text);
+                self.step_lines.heard(text);
+            }
             HelperLine::Done { unchanged } => self.ended(Stage::Done, unchanged, None),
             HelperLine::Failed(failure) => {
                 let stage = if failure.code == CANCELED {
@@ -294,7 +307,7 @@ impl Progress {
             "cancellable": !self.changing && self.end.is_none(),
             "outcome": self.end.as_ref().map(|end| self.outcome(end)),
             "error": self.error.as_ref().map(|failure| {
-                json!({"code": failure.code, "msg": failure.msg})
+                json!({"code": failure.code, "msg": failure.msg, "lines": self.step_lines.0})
             }),
             "started": self.started,
             "ended": self.end.as_ref().map(|end| end.at),
@@ -336,6 +349,19 @@ impl Progress {
             "pacnew": self.notes.pacnew,
             "lines": self.notes.warnings,
         })
+    }
+}
+
+impl StepLines {
+    fn heard(&mut self, line: String) {
+        if self.0.len() == MOST_STEP_LINES {
+            self.0.pop_front();
+        }
+        let shown = match line.strip_prefix(BUILD_PREFIX) {
+            Some(built) => built.to_string(),
+            None => line,
+        };
+        self.0.push_back(shown);
     }
 }
 

@@ -142,3 +142,42 @@ fn the_helpers_own_failure_is_kept_when_it_exits() {
     progress.helper_exited(Some(1));
     assert_eq!(progress.to_json()["error"]["code"], "busy");
 }
+
+#[test]
+fn a_failed_build_shows_the_lines_of_its_own_step_as_it_printed_them() {
+    let progress = progress_after(&[
+        r#"{"started": true}"#,
+        r#"{"stage": "download"}"#,
+        r#"{"log": "downloading bob..."}"#,
+        r#"{"stage": "build"}"#,
+        r#"{"log": "build: ==> Making package: bob 1-1"}"#,
+        r#"{"log": "build: Failed to parse IP address prefix 'localhost': Invalid argument"}"#,
+        r#"{"failed": {"code": "build_failed", "msg": "Couldn't build bob. Your system is unchanged.", "unchanged": true}}"#,
+    ]);
+    assert_eq!(
+        progress.to_json()["error"]["lines"],
+        json!([
+            "==> Making package: bob 1-1",
+            "Failed to parse IP address prefix 'localhost': Invalid argument",
+        ])
+    );
+}
+
+#[test]
+fn a_failure_keeps_only_the_last_lines_of_a_long_step() {
+    let mut lines = vec![r#"{"stage": "build"}"#.to_string()];
+    lines.extend((0..MOST_STEP_LINES + 5).map(|n| format!(r#"{{"log": "build: line {n}"}}"#)));
+    lines.push(
+        r#"{"failed": {"code": "build_failed", "msg": "Couldn't build bob.", "unchanged": true}}"#
+            .to_string(),
+    );
+    let heard: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let shown = progress_after(&heard).to_json();
+    let kept = shown["error"]["lines"].as_array().unwrap();
+    assert_eq!(kept.len(), MOST_STEP_LINES);
+    assert_eq!(kept[0], "line 5");
+    assert_eq!(
+        kept[MOST_STEP_LINES - 1],
+        format!("line {}", MOST_STEP_LINES + 4)
+    );
+}
