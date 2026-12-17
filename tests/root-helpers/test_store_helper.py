@@ -1,6 +1,7 @@
 import contextlib
 import fcntl
 import io
+import ipaddress
 import json
 import os
 import shutil
@@ -1213,9 +1214,12 @@ class BuildUnit(StoreCase):
                                  "nameserver bob; x\nnameserver not-an-address\nsearch lan\n")
         box = helper.build_command(1, "bob", TOOL)
         denied = next(word for word in box if word.startswith("--property=IPAddressDeny="))
-        for local in ("127.0.0.0/8", "::1/128", "169.254.0.0/16", "fe80::/10", "224.0.0.0/4", "10.0.0.0/8",
-                      "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"):
-            self.assertIn(local, denied.split("=", 2)[2].split())
+        prefixes = denied.split("=", 2)[2].split()
+        self.assertEqual(sorted(prefixes), sorted(
+            ["127.0.0.0/8", "::1/128", "169.254.0.0/16", "fe80::/10", "224.0.0.0/4", "ff00::/8",
+             "10.0.0.0/8", "100.64.0.0/10", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"]))
+        for prefix in prefixes:
+            ipaddress.ip_network(prefix, strict=True)
         self.assertIn("--property=IPAddressAllow=127.0.0.53 fe80::1", box)
         helper.RESOLV.write_text("search lan\n")
         self.assertFalse([word for word in helper.build_command(1, "bob", TOOL) if "IPAddressAllow" in word])
