@@ -17,7 +17,7 @@ use common::eventually;
 use common::snap;
 use mars_core_proto::Role;
 use mars_core_proto::client::Client;
-use mars_core_proto::extension::{FromExtension, ToExtension};
+use mars_ext::wire::{FromExtension, ToExtension};
 use serde_json::{Value, json};
 
 const WAIT: Duration = Duration::from_secs(10);
@@ -34,12 +34,19 @@ items = "list"
 [uses]
 commands = ["test.get", "test.caller"]
 
-[bar]
-item = "ProbeItem.qml"
+[hooks]
+"notify.incoming" = { apps = ["probe-app"] }
+
+[[ui]]
+name = "item"
+file = "ProbeItem.qml"
+layer = "bar"
 run = "start"
 
-[panel]
+[[ui]]
+name = "panel"
 file = "Probe.qml"
+layer = "panel"
 "#;
 
 struct Folders {
@@ -238,8 +245,10 @@ fn an_extensions_bar_item_and_panel_are_published_and_its_item_joins_the_bar() {
             "id": "probe",
             "surface": "ext.probe",
             "name": "Probe",
-            "bar": {"file": extension.join("ProbeItem.qml"), "run": "start"},
-            "panel": extension.join("Probe.qml"),
+            "parts": [
+                {"name": "item", "surface": "ext.probe", "file": extension.join("ProbeItem.qml"), "layer": "bar"},
+                {"name": "panel", "surface": "ext.probe.panel", "file": extension.join("Probe.qml"), "layer": "panel"},
+            ],
         }]})
     );
     let bar = snap(&core.socket(), "bar");
@@ -302,5 +311,74 @@ fn an_extensions_core_call_comes_from_a_ctl_client_of_its_own() {
     assert_eq!(
         (id, body),
         (4, json!({"role": "ctl", "core_itself": false}))
+    );
+}
+
+#[test]
+fn a_hook_reaches_the_running_extension_for_the_apps_it_named_and_its_answer_counts() {
+    let folders = folders("hook");
+    let (core, listener) = started(&folders);
+    let mut extension = Extension::accepted(&listener);
+    extension.heard();
+    let socket = core.socket();
+    let asking = thread::spawn(move || {
+        let mut client = Client::connect(&socket, Role::Ctl).unwrap();
+        client
+            .call("test.hook", json!({"app": "probe-app"}))
+            .unwrap()
+    });
+    let ToExtension::Hook { id, hook, event } = extension.heard() else {
+        panic!("a hook for the extension");
+    };
+    assert_eq!(
+        (hook.as_str(), &event),
+        (
+            "notify.incoming",
+            &json!({"app": "probe-app", "app_id": ""})
+        )
+    );
+    extension.say(&FromExtension::Done {
+        id,
+        body: json!("cancel"),
+    });
+    assert_eq!(asking.join().unwrap(), Ok(json!({"answer": "cancel"})));
+    let mut client = Client::connect(&core.socket(), Role::Ctl).unwrap();
+    assert_eq!(
+        client
+            .call("test.hook", json!({"app": "other-app"}))
+            .unwrap(),
+        Ok(json!({"answer": "pass"}))
+    );
+    let socket = core.socket();
+    thread::spawn(move || call(&socket, "ext.probe.ping"));
+    assert!(matches!(extension.heard(), ToExtension::Call { op, .. } if op == "ping"));
+}
+
+#[test]
+fn a_followed_core_topic_is_sent_at_the_start_and_again_when_it_changes() {
+    let folders = folders("follow");
+    let following = MANIFEST.replace(
+        "commands = [\"test.get\", \"test.caller\"]",
+        "commands = [\"test.get\", \"test.caller\"]\ntopics = [\"test.state\"]",
+    );
+    fs::write(folders.extension().join("manifest.toml"), following).unwrap();
+    let (core, listener) = started(&folders);
+    let mut extension = Extension::accepted(&listener);
+    extension.heard();
+    assert!(matches!(
+        extension.heard(),
+        ToExtension::Topic { topic, .. } if topic == "test.state"
+    ));
+    let mut client = Client::connect(&core.socket(), Role::Ctl).unwrap();
+    client
+        .call("test.state", json!({"value": {"n": 1}}))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        extension.heard(),
+        ToExtension::Topic {
+            topic: "test.state".into(),
+            value: json!({"n": 1}),
+        }
     );
 }

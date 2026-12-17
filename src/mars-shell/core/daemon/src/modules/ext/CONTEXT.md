@@ -1,7 +1,8 @@
 # ext: the installed extensions
 
-Words: Extension, Manifest, Trigger (src/mars-shell/GLOSSARY.md). Decisions: docs/adr/0004 (pacman
-packages), 0005 (a unit core starts, on a socket core makes). The wire: INTERFACE 3.25i.
+Words: Extension, Manifest, Trigger, Hook (src/mars-shell/GLOSSARY.md). Decisions: docs/adr/0004
+(pacman packages), 0005 (a unit core starts, on a socket core makes), 0007 (topics, commands and
+hooks). The wire: INTERFACE 3.25i; an extension's program links `core/mars-ext` for it.
 
 ## Where an extension is
 
@@ -53,16 +54,31 @@ packages), 0005 (a unit core starts, on a socket core makes). The wire: INTERFAC
   user may connect to `%t/mars-ext/ID.sock` and speak as that extension, which gains it nothing
   over being a `ctl`.
 
-## Its bar item and panel
+## Its UI parts
 
-`[bar] item = "FILE.qml"`, `run = "start" | "end"` and `[panel] file = "FILE.qml"` name QML files
-beside the manifest (a bare name, `[A-Za-z][A-Za-z0-9_-]*.qml`, so nothing outside its folder).
-The `ext` topic lists every installed extension with those files' whole paths; the ui loads them.
-Its `surface`, `ext.ID`, is its one name in the ui: its bar item's id in the bar's default order
-(bar/CONTEXT.md, "Item runs"), its panel's name (PanelSlot gives the panel that `name`, whatever
-the file says), so `toggle ext.ID` opens it and `ui.shown` tells the extension. No built-in id
-has a dot, so none can clash. Settings > Bar draws an extension's item as its stand-in. The topic is published on dev cores
-too: it starts nothing.
+`[[ui]] name, file, layer` (`layer` `bar` with `run = "start" | "end"`, `panel` or `card`) name
+QML files beside the manifest (a bare name, `[A-Za-z][A-Za-z0-9_-]*.qml`, so nothing outside its
+folder); at most one is on the bar. The `ext` topic lists every installed extension's parts with
+those files' whole paths; the ui loads them. The bar part's surface is `ext.ID`, the extension's
+id in the bar's default order (bar/CONTEXT.md, "Item runs"); a panel's or card's is
+`ext.ID.NAME` (PanelSlot gives it that `name`, whatever the file says; a card is kept warm), so
+`toggle ext.ID.panel` opens it and `ui.shown` tells the extension. No built-in id has a dot, so
+none can clash. Settings > Bar draws an extension's item as its stand-in. The topic is published
+on dev cores too: it starts nothing.
+
+## Hooks and followed topics
+
+- `[hooks] "POINT" = { KEY = [...] }`: each hook point (`hooks.rs`) names the keys that narrow
+  what it sends, and a manifest must give each at least one value (`notify.incoming`: `apps`,
+  matched against a notification's app name or desktop id, case aside), so an extension sees
+  only what it named. Hooks belong to a live connection: hooked when it starts, unhooked when it
+  ends, so an extension that isn't running is skipped, not started; a manifest with hooks must say
+  `wake = "while-on"`, since waking a program takes longer than a hook is waited for. A hook asked
+  but answered too late is forgotten at the next ask.
+- `[uses] topics`: core topics (never `ext` or `ext.*`) sent whole on connecting and after each
+  change. The session's own client watches them (`Hub::watch`), which counts as following: a topic
+  made only while followed is made, and one with arguments is opened. A name core lacks is left out,
+  with a warning.
 
 ## Shown
 

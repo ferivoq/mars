@@ -14,6 +14,7 @@ use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
 use tokio::task::JoinSet;
 
+use crate::hooks::Hooks;
 use crate::mailbox::{CAPACITY, Cmd, CmdError};
 use crate::module::{BoxFuture, Ctx, Module};
 use crate::modules::bar::ExtensionItem;
@@ -21,20 +22,22 @@ use link::Link;
 use manifest::Manifest;
 
 const ID: &str = "ext";
-const TOPIC: &str = "ext";
+pub(super) const TOPIC: &str = "ext";
 
 pub struct Extensions {
     installed: Vec<Arc<Manifest>>,
+    hooks: Hooks,
 }
 
 impl Extensions {
     #[must_use]
-    pub fn installed() -> Extensions {
+    pub fn installed(hooks: Hooks) -> Extensions {
         Extensions {
             installed: manifest::read_installed(&manifest::folder())
                 .into_iter()
                 .map(Arc::new)
                 .collect(),
+            hooks,
         }
     }
 
@@ -43,10 +46,9 @@ impl Extensions {
         self.installed
             .iter()
             .filter_map(|manifest| {
-                let bar = manifest.bar.as_ref()?;
                 Some(ExtensionItem {
                     id: manifest.surface(),
-                    run: bar.run,
+                    run: manifest.bar()?,
                 })
             })
             .collect()
@@ -58,15 +60,23 @@ fn shown(installed: &[Arc<Manifest>]) -> Value {
     let rows: Vec<Value> = installed
         .iter()
         .map(|manifest| {
+            let parts: Vec<Value> = manifest
+                .parts
+                .iter()
+                .map(|part| {
+                    json!({
+                        "name": part.name,
+                        "surface": manifest.part_surface(part),
+                        "file": part.file,
+                        "layer": part.layer.word(),
+                    })
+                })
+                .collect();
             json!({
                 "id": manifest.id,
                 "surface": manifest.surface(),
                 "name": manifest.name,
-                "bar": manifest.bar.as_ref().map(|bar| json!({
-                    "file": bar.file,
-                    "run": bar.run.word(),
-                })),
-                "panel": manifest.panel,
+                "parts": parts,
             })
         })
         .collect();
@@ -96,6 +106,7 @@ impl Module for Extensions {
 
     fn run(&self, ctx: Ctx) -> BoxFuture {
         let installed = self.installed.clone();
+        let hooks = self.hooks.clone();
         Box::pin(async move {
             ctx.state(TOPIC, shown(&installed));
             if ctx.acting().is_err() {
@@ -109,6 +120,7 @@ impl Module for Extensions {
                 links.spawn(
                     Link {
                         ctx: ctx.clone(),
+                        hooks: hooks.clone(),
                         manifest,
                         commands,
                     }

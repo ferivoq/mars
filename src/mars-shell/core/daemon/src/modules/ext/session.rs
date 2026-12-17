@@ -4,17 +4,19 @@ use std::mem;
 use std::sync::Arc;
 use std::time::Duration;
 
-use mars_core_proto::extension::{FromExtension, ToExtension};
 use mars_core_proto::{Kind, Role};
+use mars_ext::Answer;
+use mars_ext::wire::{FromExtension, ToExtension};
 use serde_json::{Value, json};
 use tokio::io::{AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinSet;
 use tokio::time;
 
-use crate::hub::{ClientId, Shown};
+use crate::hooks::{Asked, Hooks};
+use crate::hub::{ClientId, Follower, Shown};
 use crate::mailbox::{Cmd, CmdError, Reply};
 use crate::module::Ctx;
 use crate::util::lines::read_line;
@@ -45,6 +47,7 @@ pub(super) enum Ended {
 
 pub(super) struct Session<'link> {
     ctx: &'link Ctx,
+    hooks: &'link Hooks,
     manifest: &'link Manifest,
     client: ClientId,
     reader: BufReader<OwnedReadHalf>,
@@ -52,17 +55,30 @@ pub(super) struct Session<'link> {
     writer: OwnedWriteHalf,
     triggered: bool,
     asked: HashMap<u64, Reply>,
+    hook_asks: mpsc::UnboundedReceiver<Asked>,
+    hooked: HashMap<u64, oneshot::Sender<Answer>>,
+    followed: Option<Follower>,
+    watched: BTreeSet<String>,
     next_id: u64,
     answering: JoinSet<ToExtension>,
     shown: watch::Receiver<Shown>,
 }
 
 impl<'link> Session<'link> {
-    pub(super) fn new(ctx: &'link Ctx, manifest: &'link Manifest, stream: UnixStream) -> Self {
+    pub(super) fn new(
+        ctx: &'link Ctx,
+        hooks: &'link Hooks,
+        manifest: &'link Manifest,
+        stream: UnixStream,
+    ) -> Self {
         let (reader, writer) = stream.into_split();
         let (client, _) = ctx.hub.add_client(Role::Ctl);
+        let (asks, hook_asks) = mpsc::unbounded_channel();
+        let (followed, watched) = watch_followed(ctx, client, manifest);
+        hooks.hook(&manifest.id, &manifest.hooks, &asks);
         Session {
             ctx,
+            hooks,
             manifest,
             client,
             reader: BufReader::new(reader),
@@ -70,6 +86,10 @@ impl<'link> Session<'link> {
             writer,
             triggered: false,
             asked: HashMap::new(),
+            hook_asks,
+            hooked: HashMap::new(),
+            followed,
+            watched,
             next_id: 1,
             answering: JoinSet::new(),
             shown: ctx.shown(),
@@ -100,6 +120,10 @@ impl<'link> Session<'link> {
     ) -> Ended {
         let shown_now = self.shown.borrow_and_update().clone();
         if self.tell_shown(&shown_now).await.is_err() {
+            return self.stopped();
+        }
+        let watched = self.watched.clone();
+        if self.tell_topics(watched).await.is_err() {
             return self.stopped();
         }
         if let Some(cmd) = first
@@ -139,6 +163,8 @@ impl<'link> Session<'link> {
                     self.triggered = true;
                     Ok(())
                 }
+                Some(asked) = self.hook_asks.recv() => self.ask_hook(asked).await,
+                changed = changed_topics(self.followed.as_mut()) => self.tell_topics(changed).await,
             };
             if let Err(error) = sent {
                 log::info!("extension {} hung up: {error}", self.manifest.id);
@@ -162,9 +188,47 @@ impl<'link> Session<'link> {
         heard
     }
 
-    async fn ask(&mut self, cmd: Cmd) -> io::Result<()> {
+    fn take_id(&mut self) -> u64 {
         let id = self.next_id;
         self.next_id += 1;
+        id
+    }
+
+    async fn ask_hook(&mut self, asked: Asked) -> io::Result<()> {
+        self.hooked.retain(|_, answer| !answer.is_closed());
+        if asked.answer.is_closed() {
+            return Ok(());
+        }
+        let id = self.take_id();
+        self.hooked.insert(id, asked.answer);
+        self.send(&ToExtension::Hook {
+            id,
+            hook: asked.hook.to_string(),
+            event: asked.event,
+        })
+        .await
+    }
+
+    fn hook_answer(&self, body: &Value) -> Answer {
+        Answer::from_word(body).unwrap_or_else(|| {
+            log::debug!(
+                "extension {} answered a hook with {body}, which counts as pass",
+                self.manifest.id
+            );
+            Answer::Pass
+        })
+    }
+
+    async fn tell_topics(&mut self, topics: BTreeSet<String>) -> io::Result<()> {
+        for topic in topics {
+            let value = self.ctx.hub.published(&topic).unwrap_or(Value::Null);
+            self.send(&ToExtension::Topic { topic, value }).await?;
+        }
+        Ok(())
+    }
+
+    async fn ask(&mut self, cmd: Cmd) -> io::Result<()> {
+        let id = self.take_id();
         let op = own_verb(&cmd.verb, self.manifest).to_string();
         self.asked.insert(id, cmd.reply);
         self.send(&ToExtension::Call {
@@ -186,13 +250,17 @@ impl<'link> Session<'link> {
         match message {
             FromExtension::Note { .. } => Ok(()),
             FromExtension::Done { id, body } => {
-                if let Some(reply) = self.asked.remove(&id) {
+                if let Some(answer) = self.hooked.remove(&id) {
+                    answer.send(self.hook_answer(&body)).ok();
+                } else if let Some(reply) = self.asked.remove(&id) {
                     reply.ok(body);
                 }
                 Ok(())
             }
             FromExtension::Failed { id, code, msg } => {
-                if let Some(reply) = self.asked.remove(&id) {
+                if let Some(answer) = self.hooked.remove(&id) {
+                    answer.send(Answer::Pass).ok();
+                } else if let Some(reply) = self.asked.remove(&id) {
                     reply.err(CmdError::new(known_code(&code), msg));
                 }
                 Ok(())
@@ -284,7 +352,41 @@ impl<'link> Session<'link> {
 
 impl Drop for Session<'_> {
     fn drop(&mut self) {
+        self.hooks.unhook(&self.manifest.id);
         self.ctx.hub.drop_client(self.client);
+    }
+}
+
+fn watch_followed(
+    ctx: &Ctx,
+    client: ClientId,
+    manifest: &Manifest,
+) -> (Option<Follower>, BTreeSet<String>) {
+    if manifest.follows.is_empty() {
+        return (None, BTreeSet::new());
+    }
+    let follows: Vec<String> = manifest.follows.iter().cloned().collect();
+    let (follower, unwatched) = ctx.hub.watch(client, &follows);
+    if !unwatched.is_empty() {
+        log::warn!(
+            "extension {} follows topics core doesn't have: {}",
+            manifest.id,
+            unwatched.join(", ")
+        );
+    }
+    let watched = manifest
+        .follows
+        .iter()
+        .filter(|topic| !unwatched.contains(topic))
+        .cloned()
+        .collect();
+    (Some(follower), watched)
+}
+
+async fn changed_topics(followed: Option<&mut Follower>) -> BTreeSet<String> {
+    match followed {
+        Some(follower) => follower.changed_topics().await,
+        None => std::future::pending().await,
     }
 }
 

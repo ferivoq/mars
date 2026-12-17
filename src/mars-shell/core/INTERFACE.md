@@ -2922,8 +2922,9 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   State `store.job` (`{}` when none): `{id, kind, title, apps, stage:
   waiting_lock|waiting_other|auth|plan|download|build|install|remove|done|failed|canceled|elsewhere,
   step: {n, of, package}|null, fraction|null, bytes_done, bytes_total, cancellable, outcome,
-  error: {code, msg}|null, started, ended|null}`. Codes: `auth_refused`, `download_failed`,
-  `build_failed`, `no_space`, `conflict`, `news_unread`, `pacman_failed`. A dismissed password
+  error: {code, msg, lines}|null, started, ended|null}`. Codes: `auth_refused`, `download_failed`,
+  `build_failed`, `no_space`, `conflict`, `news_unread`, `pacman_failed`. `lines`: the last 60
+  lines the failing step printed (a build's without its `build: `), for the Store's Details. A dismissed password
   prompt (`auth_refused`) ends `canceled`, as a Cancel does; `failed` is only a real failure.
 
 ### 3.1x `pointer`
@@ -4169,10 +4170,10 @@ after `history.undo_to` or `history.cancel` finishes; nothing polls (modules/his
 ### 3.25i `ext` (the installed extensions)
 Each installed extension's own topics and verbs, passed between clients and the extension's
 program (modules/ext/CONTEXT.md). Its manifest names them; nothing else of its is reachable.
-- Topic `ext` (state): `{installed: [{id, surface, name, bar: {file, run} | null, panel: FILE |
-  null}]}`, the installed extensions as read at core start, with whole paths of the bar item's
-  and panel's QML files. `surface` (`ext.ID`) is the bar item's id in the `bar` topic's `items`
-  (3.1y) and the panel's name.
+- Topic `ext` (state): `{installed: [{id, surface, name, parts: [{name, surface, file, layer}]}]}`,
+  the installed extensions as read at core start, with each UI part's whole QML path. `layer` is
+  `bar`, `panel` or `card`. `surface` (`ext.ID`) is the bar item's id in the `bar` topic's
+  `items` (3.1y) and a bar part's surface; a panel's or card's is `ext.ID.NAME`.
 - Topics `ext.ID.NAME`, state or list as the manifest's `[topics]` says, published by the
   extension (`ready: false` until it first does). They keep their value while the extension
   isn't running.
@@ -4183,10 +4184,16 @@ program (modules/ext/CONTEXT.md). Its manifest names them; nothing else of its i
 
 The extension's wire, one JSON object per line on `%t/mars-ext/ID.sock` (core connects; the
 child wire's shapes, 3.1w, in both directions):
-- core → extension: `{id, op, args}` a call of its own verb (op without `ext.ID.`), `{tell:
-  {shown: [SURFACE...]}}` the shown surfaces named `ext.ID` or `ext.ID.*` (on connecting and on
-  every change), `{id, done}` / `{id, failed: {code, msg}}` the answer to its call.
-- extension → core: `{id, done}` / `{id, failed: {code, msg}}` its answer (`note`s are dropped),
+- core → extension: `{id, op, args}` a call of its own verb (op without `ext.ID.`), `{id, hook,
+  event}` a hook its manifest's `[hooks]` names (`notify.incoming`: `{id, again, app, app_id,
+  summary, body}`, `again` when asked a second time after a `wait`), `{tell: {shown: [SURFACE...]}}` the shown
+  surfaces named `ext.ID` or `ext.ID.*` (on connecting and on every change), `{topic, value}` a
+  core topic its `[uses] topics` names (on connecting and on every change; `null` while
+  unpublished; followed as any client following it would be, so a topic made only while followed
+  is made), `{id, done}` / `{id, failed: {code, msg}}` the answer to its call.
+- extension → core: `{id, done}` / `{id, failed: {code, msg}}` its answer (`note`s are dropped);
+  to a hook `done` is `"pass"`, `"cancel"` or `"wait"`, and anything else, a failure, or no
+  answer within 200 ms is `pass`;
   `{id, op, args}` a call of a core command its manifest's `[uses] commands` names, made as a
   `ctl` caller (`failed` `denied` otherwise, `bad_request` when args isn't an object), `{publish: NAME, value}` a whole new value of `ext.ID.NAME` (dropped
   unless the manifest names it with that kind).

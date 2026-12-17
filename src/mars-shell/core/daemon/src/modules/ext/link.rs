@@ -8,6 +8,7 @@ use tokio::sync::mpsc;
 use tokio::time;
 use tokio::time::Instant;
 
+use crate::hooks::Hooks;
 use crate::mailbox::{Cmd, CmdError};
 use crate::module::Ctx;
 use crate::util::user_manager::UserManager;
@@ -29,6 +30,7 @@ const RETRY_AFTER: [Duration; 5] = [
 
 pub(super) struct Link {
     pub ctx: Ctx,
+    pub hooks: Hooks,
     pub manifest: Arc<Manifest>,
     pub commands: mpsc::Receiver<Cmd>,
 }
@@ -54,7 +56,7 @@ impl Link {
             let began = Instant::now();
             let ended = match self.connected().await {
                 Ok(stream) => {
-                    Session::new(&self.ctx, &self.manifest, stream)
+                    Session::new(&self.ctx, &self.hooks, &self.manifest, stream)
                         .run(first, &mut self.commands, &triggers)
                         .await
                 }

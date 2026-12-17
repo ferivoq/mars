@@ -6,7 +6,7 @@ use std::time::Duration;
 use mars_core_proto::Kind;
 
 use super::link::retry_pause;
-use super::manifest::{self, ManifestError, Wake};
+use super::manifest::{self, Layer, ManifestError, Wake};
 use crate::modules::bar::Run;
 
 fn scratch(name: &str) -> PathBuf {
@@ -115,35 +115,147 @@ fn a_trigger_under_home_is_found_there() {
     assert_eq!(installed[0].triggers, [home.join(".claude/sessions")]);
 }
 
+const PARTS: &str = r#"
+wake = "while-on"
+
+[[ui]]
+name = "item"
+file = "NotesItem.qml"
+layer = "bar"
+run = "end"
+
+[[ui]]
+name = "panel"
+file = "Notes.qml"
+layer = "panel"
+
+[[ui]]
+name = "popup"
+file = "Popup.qml"
+layer = "card"
+"#;
+
 #[test]
-fn a_bar_item_and_a_panel_are_files_beside_the_manifest() {
+fn ui_parts_are_files_beside_the_manifest_on_their_layers() {
     let folder = scratch("files");
-    install(
-        &folder,
-        "notes",
-        "wake = \"while-on\"\n[bar]\nitem = \"NotesItem.qml\"\nrun = \"end\"\n[panel]\nfile = \"Notes.qml\"\n",
-    );
+    install(&folder, "notes", PARTS);
     let installed = manifest::read_installed(&folder);
-    let bar = installed[0].bar.as_ref().unwrap();
-    assert_eq!(bar.file, folder.join("notes/NotesItem.qml"));
-    assert_eq!(bar.run, Run::End);
-    assert_eq!(installed[0].panel, Some(folder.join("notes/Notes.qml")));
+    let notes = &installed[0];
+    let layers: Vec<(&str, Layer)> = notes
+        .parts
+        .iter()
+        .map(|part| (part.name.as_str(), part.layer))
+        .collect();
+    assert_eq!(
+        layers,
+        [
+            ("item", Layer::Bar(Run::End)),
+            ("panel", Layer::Panel),
+            ("popup", Layer::Card)
+        ]
+    );
+    assert_eq!(notes.parts[1].file, folder.join("notes/Notes.qml"));
+    assert_eq!(notes.bar(), Some(Run::End));
+    let surfaces: Vec<String> = notes
+        .parts
+        .iter()
+        .map(|part| notes.part_surface(part))
+        .collect();
+    assert_eq!(
+        surfaces,
+        ["ext.notes", "ext.notes.panel", "ext.notes.popup"]
+    );
 }
 
 #[test]
-fn a_bar_item_or_panel_outside_the_manifests_folder_is_refused() {
-    for (text, field) in [
+fn a_ui_part_that_is_unclear_or_outside_the_manifests_folder_is_refused() {
+    for (part, field) in [
         (
-            "[bar]\nitem = \"../Other.qml\"\nrun = \"end\"\n",
-            "bar.item",
+            "name = \"item\"\nfile = \"../Other.qml\"\nlayer = \"panel\"",
+            "file",
         ),
-        ("[bar]\nitem = \"Item.js\"\nrun = \"end\"\n", "bar.item"),
-        ("[bar]\nitem = \"Item.qml\"\n", "bar.run"),
-        ("[panel]\nfile = \"/usr/share/Panel.qml\"\n", "panel.file"),
-        ("[panel]\n", "panel.file"),
+        (
+            "name = \"item\"\nfile = \"Item.js\"\nlayer = \"panel\"",
+            "file",
+        ),
+        (
+            "name = \"item\"\nfile = \"Item.qml\"\nlayer = \"bar\"",
+            "run",
+        ),
+        (
+            "name = \"item\"\nfile = \"Item.qml\"\nlayer = \"desk\"",
+            "layer",
+        ),
+        (
+            "name = \"Item\"\nfile = \"Item.qml\"\nlayer = \"panel\"",
+            "name",
+        ),
+        ("file = \"/usr/share/Panel.qml\"\nlayer = \"panel\"", "name"),
     ] {
-        let why = refusal(&format!("wake = \"while-on\"\n{text}"));
-        assert!(why.contains(field), "{text}: {why}");
+        let why = refusal(&format!("wake = \"while-on\"\n[[ui]]\n{part}\n"));
+        assert!(why.contains(field), "{part}: {why}");
+    }
+}
+
+#[test]
+fn an_extension_has_one_bar_item_and_parts_of_distinct_names() {
+    let two_bars = "[[ui]]\nname = \"a\"\nfile = \"A.qml\"\nlayer = \"bar\"\nrun = \"end\"\n";
+    let why = refusal(&format!(
+        "wake = \"while-on\"\n{two_bars}{}",
+        two_bars.replace("\"a\"", "\"b\"")
+    ));
+    assert!(why.contains("bar"), "{why}");
+    let twice = "[[ui]]\nname = \"a\"\nfile = \"A.qml\"\nlayer = \"panel\"\n";
+    let why = refusal(&format!("wake = \"while-on\"\n{twice}{twice}"));
+    assert!(why.contains("two"), "{why}");
+}
+
+#[test]
+fn a_hook_is_one_core_has_and_names_what_it_is_narrowed_to() {
+    let folder = scratch("hooks");
+    install(
+        &folder,
+        "notes",
+        "wake = \"while-on\"\n[hooks]\n\"notify.incoming\" = { apps = [\"code\"] }\n",
+    );
+    let installed = manifest::read_installed(&folder);
+    assert_eq!(
+        installed[0].hooks["notify.incoming"]["apps"],
+        ["code".to_string()]
+    );
+    for (hooks, why_has) in [
+        ("\"notify.outgoing\" = { apps = [\"code\"] }", "no hook"),
+        ("\"notify.incoming\" = {}", "apps"),
+        ("\"notify.incoming\" = { apps = [] }", "at least one"),
+        (
+            "\"notify.incoming\" = { apps = [\"code\"], urgency = [\"low\"] }",
+            "urgency",
+        ),
+    ] {
+        let why = refusal(&format!("wake = \"while-on\"\n[hooks]\n{hooks}\n"));
+        assert!(why.contains(why_has), "{hooks}: {why}");
+    }
+    let asleep = refusal(
+        "wake = \"triggers\"\n[[trigger]]\npath = \"/tmp/notes\"\n[hooks]\n\"notify.incoming\" = { apps = [\"code\"] }\n",
+    );
+    assert!(asleep.contains("while-on"), "{asleep}");
+}
+
+#[test]
+fn an_extension_follows_core_topics_but_not_extensions() {
+    let folder = scratch("follows");
+    install(
+        &folder,
+        "notes",
+        "wake = \"while-on\"\n[uses]\ntopics = [\"focus\", \"power.battery\"]\n",
+    );
+    let installed = manifest::read_installed(&folder);
+    assert!(installed[0].follows.contains("power.battery"));
+    for topic in ["ext", "ext.other.items"] {
+        let why = refusal(&format!(
+            "wake = \"while-on\"\n[uses]\ntopics = [\"{topic}\"]\n"
+        ));
+        assert!(why.contains("follow"), "{topic}: {why}");
     }
 }
 
@@ -158,8 +270,7 @@ wake = "triggers"
 trigger = [{ path = "/tmp/notes" }]
 topics = { pages = "list" }
 uses = { commands = ["windows.focus"] }
-bar = { item = "NotesItem.qml", run = "start" }
-panel = { file = "Notes.qml" }
+ui = [{ name = "item", file = "NotesItem.qml", layer = "bar", run = "start" }]
 "#,
     );
     let installed = manifest::read_installed(&folder);
@@ -169,8 +280,7 @@ panel = { file = "Notes.qml" }
     assert_eq!(notes.triggers, [PathBuf::from("/tmp/notes")]);
     assert_eq!(notes.topics.get("pages"), Some(&Kind::List));
     assert!(notes.uses.contains("windows.focus"));
-    assert_eq!(notes.bar.as_ref().map(|bar| bar.run), Some(Run::Start));
-    assert_eq!(notes.panel, Some(folder.join("notes/Notes.qml")));
+    assert_eq!(notes.bar(), Some(Run::Start));
 }
 
 #[test]
