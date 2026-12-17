@@ -36,6 +36,21 @@ is a separate program Mars only launches; a **Feature** comes with Mars and is s
 not removed.
 _Avoid_: plugin (that is Hyprland's), add-on, app, integration
 
+**Manifest**:
+The file in an extension's package that names its program, its UI files, its topics, the core
+commands it may use, and how it wakes. Core refuses anything the manifest does not list.
+_Avoid_: plugin.json, descriptor
+
+**Trigger**:
+Something core watches on an extension's behalf (for now, a path changing) that starts the
+extension when it happens. An extension either wakes on triggers or runs while it is on.
+_Avoid_: activation event, hook
+
+**Kit**:
+The public, versioned part of the design system that an extension's UI may use (`Mars.Kit`);
+the rest of the shell's QML is out of its reach.
+_Avoid_: SDK, API (on its own)
+
 **Off list**:
 The features the user switched off. An update never turns them back on.
 _Avoid_: disabled list, blocklist
