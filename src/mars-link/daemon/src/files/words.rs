@@ -147,7 +147,7 @@ fn plain(summary: String, body: &str) -> Ending {
 
 fn saved(job: &Job, what: &str) -> Ending {
     let from = format!("From {}", job.device);
-    if let [only] = job.saved.as_slice() {
+    if let [(only, _)] = job.saved.as_slice() {
         let path = PathBuf::from(only);
         let name = path.file_name().map_or_else(
             || what.to_owned(),

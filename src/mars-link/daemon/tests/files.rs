@@ -54,7 +54,17 @@ fn start(test: &str) -> (Running, String, PathBuf) {
     (running, address, downloads.join("mars-link"))
 }
 
-type TransferRow = (u64, String, bool, String, u64, u64, String);
+type TransferRow = (
+    u64,
+    String,
+    bool,
+    String,
+    u64,
+    u64,
+    String,
+    String,
+    Vec<(String, u64)>,
+);
 
 const CHUNK_TAG: u8 = 0;
 const CHUNK_HEADER_LEN: usize = 21;
@@ -209,6 +219,10 @@ async fn send_two_files(
     let row = ended(changes, transfer).await;
     assert_eq!(row.3, "done");
     assert!(!row.2);
+    assert_eq!(row.7, "2 files");
+    let sizes: Vec<u64> = row.8.iter().map(|(_, size)| *size).collect();
+    assert_eq!(sizes, [pdf.len() as u64, 0]);
+    assert!(row.8.iter().all(|(path, _)| Path::new(path).is_file()));
 }
 
 async fn refused_for_space(device: &mut Device) {

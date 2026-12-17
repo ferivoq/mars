@@ -366,10 +366,12 @@ known, linked or not, so an offline device can be drawn; `PointersChanged` cover
 
 Files: `SendFiles(s device, as paths) -> t` (absolute paths of regular files; refused with
 words when the device isn't linked or a path isn't a file), `CancelTransfer(t) -> b`,
-`Transfers() -> a(tsbsttss)` (the running ones) and the signal `TransferChanged((tsbsttss))`:
-transfer, device key, sending, state ("sending", "receiving", "done", "canceled", "refused",
-"failed"), done and total bytes, detail (at the end: the sentence for "done" when sending, the
-saved file or folder when receiving, why otherwise).
+`Transfers() -> a(tsbsttssa(st))` (the running ones) and the signal
+`TransferChanged((tsbsttssa(st)))`: transfer, device key, sending, state ("sending",
+"receiving", "done", "canceled", "refused", "failed"), done and total bytes, detail (at the
+end: the sentence for "done" when sending, the saved file or folder when receiving, why
+otherwise), what it is (the one file's name, or "3 photos" / "3 videos" / "3 files"), and the
+files saved so far when receiving (path and size, in the order they arrived).
 
 `SendText(s device, s text) -> b` puts text on that device's clipboard (`mars.text`: the app says "Copied from <laptop>"; the laptop's clipboard is left alone; a
 linked device without `mars.text` is refused "has an app that can't take text yet");

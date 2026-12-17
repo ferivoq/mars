@@ -129,7 +129,7 @@ async fn send(request: Request) -> anyhow::Result<i32> {
         let Ok((row,)) = message.body().deserialize::<(TransferRow,)>() else {
             continue;
         };
-        let (which, _, _, state, done, total, detail) = row;
+        let (which, _, _, state, done, total, detail, _, _) = row;
         if which != transfer {
             continue;
         }

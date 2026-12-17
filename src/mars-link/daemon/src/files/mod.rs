@@ -53,7 +53,17 @@ pub(crate) const CANCELED: &str = "canceled";
 pub(crate) const REFUSED: &str = "refused";
 pub(crate) const FAILED: &str = "failed";
 
-pub(crate) type TransferRow = (u64, String, bool, String, u64, u64, String);
+pub(crate) type TransferRow = (
+    u64,
+    String,
+    bool,
+    String,
+    u64,
+    u64,
+    String,
+    String,
+    Vec<(String, u64)>,
+);
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum SendRefused {
@@ -86,7 +96,7 @@ struct Job {
     device: String,
     sending: bool,
     files: Vec<FileInfo>,
-    saved: Vec<String>,
+    saved: Vec<(String, u64)>,
     folder: Option<PathBuf>,
     started: Instant,
     note: Option<u32>,
@@ -265,10 +275,13 @@ impl FileTransfers {
                 total,
             } => self.progressed(transfer, done, total, notifier).await,
             TransferEvent::Saved {
-                transfer, location, ..
+                transfer,
+                index,
+                location,
             } => {
                 if let Some(job) = self.jobs().get_mut(&transfer) {
-                    job.saved.push(location);
+                    let size = job.files.get(index).map_or(0, |file| file.size);
+                    job.saved.push((location, size));
                 }
                 None
             }
@@ -451,6 +464,8 @@ fn row(transfer: TransferId, job: &Job, state: &str, detail: String) -> Transfer
         job.done,
         job.total,
         detail,
+        words::what(&job.files),
+        job.saved.clone(),
     )
 }
 
