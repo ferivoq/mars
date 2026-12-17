@@ -392,3 +392,5 @@ a minute, so a suspend can't stretch a timed one (the same rule as notify's time
 kept in `power-awake.json` in core's runtime dir, so a core restart or redeploy takes it back,
 and a reboot forgets it: an "until turned off" left on must not keep the next boot from
 sleeping. Only a core that may act takes it or restores it.
+
+Holds on sleep (`power.inhibit`, `power.inhibitors`): holds/CONTEXT.md.

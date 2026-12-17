@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::mem;
 use std::sync::Arc;
 use std::time::Duration;
@@ -10,6 +11,7 @@ use super::PANEL;
 use super::awake::Awake;
 use super::daemon::{Background, Effects};
 use super::events::{BAR_READ_EVERY, open_uevents, power_event, profile_changed, sleep_logged};
+use super::holds::{Holds, KeptHolds};
 use super::info::{Eta, ReadTime};
 use super::profile;
 use super::reading::{ModeContext, Want, read_all};
@@ -25,11 +27,15 @@ use crate::util::state_file_watch::StateFileWatch;
 use crate::util::{mono, now_s, now_whole_s, sleep_until};
 
 mod commands;
+mod holding;
+
+use holding::next_holds_wake;
 
 const REREAD_AFTER_PLUG: Duration = Duration::from_secs(5);
 const PANEL_READ_EVERY: Duration = Duration::from_secs(2);
 const PANEL_FIRST_WATTS_AFTER: Duration = Duration::from_millis(700);
 const GAME_MODE_TOPIC: &str = "gamemode";
+const LID_TOPIC: &str = "arrangement.lid";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Reader {
@@ -48,10 +54,12 @@ pub(super) struct Watcher {
     details: Option<bool>,
     awake: Awake,
     levels: Levels,
+    holds: Holds,
+    kept: KeptHolds,
 }
 
 impl Watcher {
-    pub(super) fn new(ctx: Ctx) -> Watcher {
+    pub(super) fn new(ctx: Ctx, kept: KeptHolds) -> Watcher {
         let sys = Arc::new(Sys::from_env(ctx.opts.dir.clone()));
         Watcher {
             ctx,
@@ -64,6 +72,8 @@ impl Watcher {
             details: None,
             awake: Awake::off(),
             levels: Levels::default(),
+            holds: kept.taken(),
+            kept,
         }
     }
 
@@ -72,11 +82,10 @@ impl Watcher {
         let mut profile = self.mode_watch();
         let mut shown_rx = self.ctx.shown();
         self.shown = shown_rx.borrow().contains(PANEL);
-        let mut chosen_levels = idle::ChosenLevel::follow(&self.ctx, |levels| levels).await;
-        self.levels = chosen_levels.now();
+        let mut chosen_levels = self.follow_chosen_levels().await;
         self.first_read().await;
         self.restore_awake().await;
-        let mut game_mode = self.ctx.hub.follow(&[GAME_MODE_TOPIC]);
+        let mut followed = self.ctx.hub.follow(&[GAME_MODE_TOPIC, LID_TOPIC]);
         let mut background = self.start_background().await?;
         let mut sleep_log = self.sleep_log_watch();
         let mut next = Some(Instant::now() + BAR_READ_EVERY);
@@ -121,11 +130,18 @@ impl Watcher {
                     background.turn(woke).await?;
                 }
                 () = sleep_until(self.awake.next_check(now_whole_s())) => self.end_awake_if_due().await,
-                _ = game_mode.changed_topics() => self.follow_game_mode(&mut background).await?,
+                wake = next_holds_wake(&mut self.holds) => self.holds_woke(wake).await,
+                changed = followed.changed_topics() => self.followed(&mut background, &changed).await?,
                 Some(levels) = chosen_levels.changed() => self.follow_levels(&mut background, levels).await,
                 cmd = self.ctx.cmd() => self.command(cmd).await,
             }
         }
+    }
+
+    async fn follow_chosen_levels(&mut self) -> idle::ChosenLevel<Levels> {
+        let chosen = idle::ChosenLevel::follow(&self.ctx, |levels| levels).await;
+        self.levels = chosen.now();
+        chosen
     }
 
     fn mode_watch(&self) -> Option<profile::ProfileWatch> {
@@ -164,14 +180,34 @@ impl Watcher {
         self.read(Reader::Bar).await;
     }
 
-    async fn follow_game_mode(&self, background: &mut Background) -> anyhow::Result<()> {
-        let flag = performance_flag(&self.ctx.hub);
-        background.follow_performance_flag(flag).await
+    async fn followed(
+        &mut self,
+        background: &mut Background,
+        changed: &BTreeSet<String>,
+    ) -> anyhow::Result<()> {
+        if changed.contains(LID_TOPIC) {
+            self.lid_followed();
+        }
+        if changed.contains(GAME_MODE_TOPIC) {
+            let flag = performance_flag(&self.ctx.hub);
+            background.follow_performance_flag(flag).await?;
+        }
+        Ok(())
+    }
+
+    fn lid_followed(&mut self) {
+        let opened = (self.ctx.hub.get(LID_TOPIC)).is_some_and(|lid| lid["shut"] == false);
+        if opened {
+            self.holds.sleep.lid_opened();
+            self.publish_inhibitors();
+        }
     }
 
     async fn first_read(&mut self) {
         self.ctx.state("power.cpu", json!({"text": ""}));
         self.ctx.state("power.details", json!({"open": false}));
+        self.lid_followed();
+        self.publish_inhibitors();
         let reader = if self.shown {
             Reader::Panel
         } else {
@@ -269,5 +305,11 @@ fn performance_flag(hub: &Hub) -> PerformanceFlag {
         PerformanceFlag::Up
     } else {
         PerformanceFlag::Down
+    }
+}
+
+impl Drop for Watcher {
+    fn drop(&mut self) {
+        self.kept.put_back(&mut self.holds);
     }
 }

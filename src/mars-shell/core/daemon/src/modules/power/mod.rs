@@ -5,6 +5,7 @@ mod daemon;
 mod events;
 #[cfg(test)]
 mod goldens;
+mod holds;
 mod info;
 mod input_use;
 mod profile;
@@ -27,7 +28,8 @@ use watcher::Watcher;
 
 const PANEL: &str = "power";
 
-pub struct Power;
+#[derive(Default)]
+pub struct Power(holds::KeptHolds);
 
 impl Module for Power {
     fn id(&self) -> &'static str {
@@ -43,10 +45,12 @@ impl Module for Power {
             ("power.details".into(), Kind::State),
             ("power.cpu".into(), Kind::State),
             ("power.awake".into(), Kind::State),
+            ("power.inhibitors".into(), Kind::State),
         ]
     }
 
     fn run(&self, ctx: Ctx) -> BoxFuture {
-        Box::pin(async move { Watcher::new(ctx).run().await })
+        let kept = self.0.clone();
+        Box::pin(async move { Watcher::new(ctx, kept).run().await })
     }
 }

@@ -352,6 +352,7 @@ bindings, setup.sh and mars-dictate send to.
 | `send dictate state\|level\|live\|learned\|done\|hide …` | core `dictate` | state kept; the pill shows if a ui connects while it is still live |
 | `send setup step\|pause\|done\|problems EPOCH [TEXT]` | core `setup` | state kept; the ending becomes a notification if no ui showed it |
 | `send sounds play EVENT` | core `sounds` | plays |
+| `send power idle-sleep\|back` | core `power` (hypridle's sleep step and its resume) | acts |
 | `lid` | core `arrangement` (`arrangement.front`; Hyprland's lid switch binds) | acts |
 | `open setup` | core clears `setup.dismissed`, then ui | as `open` |
 | `toggle\|open\|close settings` | core `settings` (starts, raises or closes the Settings process) | same |
@@ -910,10 +911,10 @@ Glyphs are sent as Nerd Font code points.
   layout for it. Under a shut lid with `choices.lid` `keep`, the built-in panel goes dark while
   another screen is lit, and a screen mirroring it stands alone; then, unless another screen
   carries on, a shut lid (or a screen unplugged under it) locks and darkens the screens and
-  leaves `sleep-due` when the Claude panel keeps the laptop awake, else sleeps (`choices.lid`
+  tells power sleep is due when a hold keeps the lid (3.14), else sleeps (`choices.lid`
   `sleep`, or `idle`'s `lid` `sleep`), locks and darkens (`lock`) or darkens (`nothing`). An
-  opened lid ends the keep-awake toggle and lights the screens. Only a live core locks or
-  sleeps.
+  opened lid lights the screens it darkened for a hold (or while `power.inhibitors.due` is
+  "lid"). State `arrangement.lid {shut: b}`, which power follows. Only a live core locks or sleeps.
 - Followers: `notify` holds new notes, as for game mode's `holds_notifications` (3.1e), while
   `mirroring` and `choices.quiet_while_mirroring` are both true.
 - Devices: `devices: [Device]` beside `things`, every device mars-link (3.1j's
@@ -3168,7 +3169,19 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   sub, glyph, on: b}`. State `power.details` (subscribed while details are open) `{history:
   [{t, c, ac, chg}], charger: s?, last_sleep: s?, capacity: s?}`. State `power.cpu` (while shown,
   every 2 s) `{text: s}` ("CPU  4.2 W · 51 °C"). State `power.awake {on: b, until: i?}` (Stay
-  Awake; `until` in epoch seconds, null for until turned off).
+  Awake; `until` in epoch seconds, null for until turned off). State `power.inhibitors {held:
+  [{id: i, what: ["sleep"] | ["sleep", "lid"], why: s}], lid: b, due: "idle"|"lid"?}`
+  (`lid`: any hold on the lid; `due`: what sleep waits on, absent when nothing is due).
+- Holds: `power.inhibit {what, why, id?}` -> `{id}` (any client, at most 8 holds at once; `id`
+  of one of its own holds changes it; core's own `hub.ask` is `denied`, a hold ends with its
+  connection) and `power.release {id}`. A hold keeps idle sleep waiting; only a hold with `lid`
+  keeps a shut lid awake. Holds outlive a power module restart. Sleep due (`send power
+  idle-sleep`, or arrangement's `power.lid_shut_held`) sleeps at once with nothing held for it
+  or the battery at or under `warn_at` and discharging; else 60 s after the last such hold ends,
+  or at a 30 s check: 3 h since it was due, a low battery, or 3 checks in a row at 90 °C with the
+  lid shut. `send power back` (hypridle's resume) ends a due idle sleep, and `arrangement.lid`
+  showing the lid open ends a due shut lid. Only core's modules may send `power.lid_shut_held`.
+  Only a live, acting core starts `mars-sleep`.
 - Commands: `power.mode {name}`, `power.limit {value}` (50-100 step 5; ctl checks the range too),
   `power.full_once {on}`, `power.firmware {id, on}`, `power.cpu_now` -> `{load, temp}` (bar tooltip),
   `power.awake {on, for_s?}` (acting only; `failed` when logind refuses the inhibitor).
@@ -3217,8 +3230,8 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   screen off, or screen off only). `battery` off the lists, or on a machine without one, is
   `bad_request`. power, claude, bluetooth and link read `[battery]` from settings.toml until the
   topic is up, then follow it at once: `power.battery`'s `low` is at or under `warn_at`, its watch
-  warns there and turns the saver on at or under `saver_below`; claude's keep-awake guard and
-  `mars-idle-sleep` use `warn_at` too, and so does `low` on `bluetooth.devices` and
+  warns there and turns the saver on at or under `saver_below`; a held sleep's limit uses
+  `warn_at` too, and so does `low` on `bluetooth.devices` and
   `link.devices`.
 
 ### 3.15 `vpn`
@@ -3342,8 +3355,9 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
 - Owns: inotify on `~/.claude/sessions/` (or `$CLAUDE_CONFIG_DIR`; created if missing; 40 ms settle),
   a pidfd per session pid (`procStart` guard), transcript tails (256 KiB, cached by size+mtime;
   followed while `claude` is shown, 400 ms), `$XDG_RUNTIME_DIR/mars-shell/claude-seen.json`,
-  the awake logic (`claude-busy` file text, watch of `sleep-due`, 60 s grace, 5 min checks, 3 h and
-  15 % limits, `mars-sleep`), the jump (via `hypr`; `code --open-url
+  a hold on sleep while a session here is at work (`power.inhibit`, why: `busy_text`; with the
+  lid too while the panel's lid toggle, `lid-awake`, is on; the toggle ends when
+  `arrangement.lid` shows the lid opening), the jump (via `hypr`; `code --open-url
   vscode://anthropic.claude-code/open?session=ID` only when the running VS Code's socket matches),
   the notification `quiet` hook.
 - List `claude.sessions {id: sessionId, pid: i, title, project, status: "busy"|"waiting"|"idle",
@@ -3355,9 +3369,8 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   fullscreen, "already waiting at start"); `rows` empty means no card.
 - Commands: `claude.jump {id}` -> `{found: b}` (on not found the row's `sub` says "Its window
   wasn't found" for 2.5 s), `claude.mark_seen {ids}`, `claude.later`.
-- Files kept (scripts read them): `claude-busy`, `sleep-due`, `claude-seen.json` in
-  `$XDG_RUNTIME_DIR/mars-shell/`. `mars-idle-sleep`'s "alive" check reads
-  `$XDG_RUNTIME_DIR/mars-core.pid`. The locker shows `busy_text` from the topic.
+- Files kept: `lid-awake`, `claude-seen.json` in `$XDG_RUNTIME_DIR/mars-shell/`. The locker
+  shows each hold's `why` from `power.inhibitors`.
 - As built: `claude.jump` (focuses the local VS Code or terminal window, opens the chat link) and `claude.mark_seen` (writes the seen file) act with `--allow claude`; `claude.later` clears the pop-up card. Remote-SSH sessions (one ssh per `[SSH: host]` VS Code window, merged into `claude.sessions`, jumped to via that window) act only with `--allow claude`.
 
 ### 3.19 `launcher`
@@ -4344,7 +4357,7 @@ shell with nc") has the commands.
 - **claims nothing**: no `org.freedesktop.Notifications` (`notify` serves
   `org.mars.DevNotifications` instead, for tests with `gdbus call --dest`), no polkit agent, no iwd
   agent or signal-level agent, no BlueZ agent, no discovery, no front door at the live path, no
-  `claude-busy`/`sleep-due` writes (`mars-idle-sleep` reads them), no D-Bus activation;
+  D-Bus activation;
 - **observe mode** by default: modules read and publish but answer every command that would change
   the system with `err denied` (sysfs writes, EPP boost, systemctl, systemd-run, launching, typing,
   pasting, volume, Hyprland dispatches). `--allow audio,launcher` lifts it per module when the user

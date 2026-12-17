@@ -67,7 +67,7 @@ impl Watcher {
                     Err(e) => Err(CmdError::new("internal", e.to_string())),
                 }
             }
-            other => Err(CmdError::unknown(format!("no command {other}"))),
+            _ => self.holding_command(&cmd).await,
         };
         cmd.reply.send(r);
     }

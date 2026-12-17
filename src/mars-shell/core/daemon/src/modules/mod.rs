@@ -109,7 +109,7 @@ fn every_module(quieters: &Quieters, hooks: &Hooks) -> Vec<Arc<dyn Module>> {
         Arc::new(launcher::Launcher),
         Arc::new(lens::Lens),
         Arc::new(media::Media),
-        Arc::new(power::Power),
+        Arc::new(power::Power::default()),
         Arc::new(record::Record),
         Arc::new(capture::Capture),
         Arc::new(setup::Setup),

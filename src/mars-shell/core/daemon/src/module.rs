@@ -9,7 +9,7 @@ use tokio::sync::watch;
 
 use crate::hub::{Hub, RowEdit, Shown};
 use crate::mailbox::{Cmd, CmdError, Mailbox};
-use crate::options::Options;
+use crate::options::{Options, Profile};
 
 pub const DEFAULT_COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -69,6 +69,11 @@ impl Ctx {
                 self.id
             )))
         }
+    }
+
+    #[must_use]
+    pub fn reaches_the_session(&self) -> bool {
+        self.opts.profile == Profile::Live
     }
 
     pub async fn observe_only(&self, topic: &str, value: Value) -> anyhow::Result<()> {

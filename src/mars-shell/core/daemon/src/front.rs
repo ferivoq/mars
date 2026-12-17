@@ -115,6 +115,7 @@ fn route(hub: &Hub, words: &[String]) -> String {
             "dictate" => to_module(hub, "dictate", rest),
             "setup" => to_module(hub, "setup", rest),
             "sounds" => to_module(hub, "sounds", rest),
+            "power" => to_module(hub, "power", rest),
             _ => unknown(&words),
         },
         _ => unknown(&words),
