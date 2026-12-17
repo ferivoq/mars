@@ -5,7 +5,6 @@ QtObject {
     readonly property var byId: ({
         notifications: { name: "Mars logo" },
         workspaces: { name: "Workspaces" },
-        claude: { name: "Claude", clawd: true },
         calendar: { name: "Clock" },
         media: { name: "Now Playing", glyph: Tokens.glyphMusic, text: "Now Playing" },
         privacy: { name: "Camera, microphone and screen use", glyph: Tokens.glyphCamera },

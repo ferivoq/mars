@@ -44,7 +44,7 @@ never changes how it is used. New parts go in the folder whose first line fits t
   multiplies; the per-window `TextZoom` is on top. A text size or line box is a token or
   `Tokens.textSized(n)`, never a bare number (the `parts/demo/Desk*` pictures excepted).
   Everything in the bar (`barHeight`, `barModuleHeight`, `barIslandHeight`, `barText`, `barLogoSize`,
-  `barClawdSize`, `barCupSize`, `barRingSize`) is `barSized`, from the saved `size.factor`: its
+  `barCupSize`, `barRingSize`) is `barSized`, from the saved `size.factor`: its
   exclusive zone changes once, on release, and its text never outgrows it mid-drag. Bar pieces
   use `barText`, never `secondary`. `barHeight` is the bar's band; `barReach` is the room the bar
   takes at the top of a screen (the band plus `barTop`, the windows' outer gap while the `bar`
@@ -65,7 +65,6 @@ never changes how it is used. New parts go in the folder whose first line fits t
   Its list takes `acceptedButtons: Qt.NoButton`: a mouse drag between rows doesn't scroll it.
   It styles `img { vertical-align: middle }`: core's inline custom emoji carry only a size, and
   QTextDocument sits an image on the baseline, which raised the line.
-- `clawdColour` (#D97757) is Clawd's own colour, fixed, not a theme role.
 - `fieldHeight` 32 is a min-height 30 plus the 1 px border on each side. `heroIconGap` 12 is
   the hero image's own 6 px margin plus 6.
 - `caretBlinkMs` 1200, `caretBlinkTimeoutMs` 10000: on 2/3 of a blink, off 1/3, on after the timeout.
@@ -291,7 +290,7 @@ the keys, under the row's middle.
   pointer less 4 instead; the tip hangs centred under it, pushed sideways to stay within 32 px
   of the pointer, flipped above or slid sideways when it doesn't fit. A tip shown without a
   pointer position takes the widget's middle. Its words wrap at 50 average characters and stop
-  at 8 lines with an ellipsis (8 fits the bar's Claude list, the longest tip on purpose). A
+  at 8 lines with an ellipsis (8 fits the longest list a bar item shows). A
   shortcut goes in `keys` (`TipHover.keys`, GlyphButton's `tipKeys`),
   drawn after the words in the tertiary tone; it is not written into the tip in brackets.
 - Tip is an xdg_popup of the owner's window (`TipWindow`, Qt's `_q_waylandPopup*` window
@@ -356,7 +355,7 @@ the keys, under the row's middle.
   first (then passes on); arrows and Ctrl+J/K/N/P become `stepped` while something is typed,
   and Tab leaves the field.
 - `EmptyState` is every "nothing here" and "unavailable": `text`, an optional `glyph` or
-  `picture` (a Component, Claude's sleeping mascot), an optional `heading` over the text and
+  `picture` (a Component), an optional `heading` over the text and
   `actions` (buttons) under it, `tone: "danger"` for failures (red text, an
   alert glyph when none is given). With no glyph or picture it is a short block (padding
   `emptyInline`, the failure's own alert glyph included); with one it is a page-sized state

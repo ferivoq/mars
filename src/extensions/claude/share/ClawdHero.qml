@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Mars.Kit
 
 Item {
     id: hero
@@ -8,28 +9,30 @@ Item {
     property bool compact: false
     property bool lively: false
     property Component trail: null
-    readonly property real above: compact ? Tokens.heroCompactAbove : Tokens.heroAbove
-    readonly property real below: compact ? Tokens.heroCompactBelow : Tokens.heroBelow
+    readonly property real above: compact ? look.heroCompactAbove : Kit.tokens.heroAbove
+    readonly property real below: compact ? Kit.tokens.heroCompactBelow : look.heroBelow
     function wave(): void { clawd.wave() }
     function hop(): void { clawd.hop() }
 
     width: parent ? parent.width : implicitWidth
     height: Math.max(clawd.height, words.implicitHeight, trailer.height) + above + below
 
+    Look { id: look }
+
     Clawd {
         id: clawd
-        x: Tokens.heroInset
+        x: Kit.tokens.heroInset
         y: hero.above + (hero.height - hero.above - hero.below - height) / 2
-        size: hero.compact ? Tokens.clawdCompact : Tokens.clawdHero
+        size: hero.compact ? look.clawdCompact : look.clawdHero
         lively: hero.lively
         mode: hero.mode
-        color: mode === "needs" ? Tokens.clawdColour : mode === "quiet" ? Theme.alpha(Theme.fg, Tokens.tertiaryAlpha) : Theme.fg
-        Behavior on color { ColorAnimation { duration: Tokens.stateMs } }
+        color: mode === "needs" ? look.clawdColour : mode === "quiet" ? Kit.theme.alpha(Kit.theme.fg, Kit.tokens.tertiaryAlpha) : Kit.theme.fg
+        Behavior on color { ColorAnimation { duration: Kit.tokens.stateMs } }
     }
     Column {
         id: words
-        x: clawd.x + clawd.width + Tokens.heroClawdGap
-        width: hero.width - x - (trailer.width > 0 ? trailer.width + Tokens.heroEnd : Tokens.heroEnd)
+        x: clawd.x + clawd.width + look.heroClawdGap
+        width: hero.width - x - (trailer.width > 0 ? trailer.width + Kit.tokens.heroEnd : Kit.tokens.heroEnd)
         y: hero.above + (hero.height - hero.above - hero.below - height) / 2
         Txt { role: "headline"; text: "Claude" }
         Txt { width: parent.width; role: "sub"; elide: Text.ElideRight; text: hero.summary }
@@ -37,7 +40,7 @@ Item {
     Loader {
         id: trailer
         anchors.right: parent.right
-        anchors.rightMargin: Tokens.heroEnd
+        anchors.rightMargin: Kit.tokens.heroEnd
         y: hero.above + (hero.height - hero.above - hero.below - height) / 2
         sourceComponent: hero.trail
         active: hero.trail !== null

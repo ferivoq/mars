@@ -211,14 +211,15 @@ Item {
                 id: line
                 opacity: face.lineAlpha
                 spacing: busy.font.pixelSize * face.markGap
-                Clawd {
+                CoffeeCup {
                     anchors.verticalCenter: parent.verticalCenter
                     size: Math.round(busy.font.pixelSize)
-                    mode: "working"
-                    color: Tokens.clawdColour
+                    color: "white"
                 }
                 Txt {
                     id: busy
+                    width: Math.min(implicitWidth, face.width * Tokens.lockLineWidest)
+                    elide: Text.ElideRight
                     text: face.busyText
                     color: "white"
                     size: face.height * Tokens.lockLineShare

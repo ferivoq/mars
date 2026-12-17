@@ -4,14 +4,6 @@ Painted items and the singletons QML styles itself with.
 
 ## Parts
 
-- `Clawd` (clawd.cpp): the pixel crab. The grid and box (47 x 38) are
-  the mascot's own SVG coordinates. It moves only by stepping through poses on timers, a frame
-  at a time like pixel art; nothing runs between steps or off screen. The bar's (`lively`
-  false): a blink every 10-16 s, a leg shuffle every 6-9 s while working. The panel's: blinks
-  and glances, walks while working, lifts a claw when a session needs you, snores while
-  sleeping. `hop()` = a session finished, `wave()` = one asks you. `mode` is one of `quiet`,
-  `working`, `needs`, `sleeping`. Antialiasing is on although it is pixel art: at scale 1.6 the
-  cell edges fall between device pixels.
 - `OsdIcon` (osdicon.cpp): the OSD pill's icon, 22 px. Paths copy
   cairo's: `cairoArc` reproduces cairo_arc (radians, clockwise on screen, a line to the start
   when the path has a current point). The slash cuts a gap through the icon, so everything is

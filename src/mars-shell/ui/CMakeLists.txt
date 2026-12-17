@@ -141,7 +141,6 @@ set(MARS_UI_SHARED_SOURCES
     src/design/savedlook.h src/design/savedlook.cpp
     src/design/wallclock.h src/design/wallclock.cpp
     src/design/textzoom.h src/design/textzoom.cpp
-    src/design/clawd.h src/design/clawd.cpp
     src/design/coffeecup.h src/design/coffeecup.cpp
     src/design/arc.h src/design/arc.cpp
     src/design/fingerprintprint.h src/design/fingerprintprint.cpp

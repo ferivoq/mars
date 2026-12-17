@@ -1,9 +1,9 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Mars.Kit
 
 Popover {
     id: claude
-    name: "claude"
     contentReady: sessions.ready
 
     readonly property var summaryData: summary.data
@@ -11,22 +11,20 @@ Popover {
     property string missed: ""
 
     function jumpTo(session: var): void {
-        Core.call("claude.jump", { id: session.id }, (ok, r) => {
+        ext.call("jump", { id: session.id }, (ok, r) => {
             if (ok && r.found) {
-                Core.call("claude.mark_seen", { ids: [session.id] }, claude.reply("mark_seen"))
+                ext.call("mark_seen", { ids: [session.id] })
                 claude.close()
                 return
             }
-            claude.reply("jump")(ok, r)
             if (ok) {
                 claude.missed = session.id
                 missedTimer.restart()
             }
         })
     }
-    function reply(what: string): var { return Core.logged(`claude: ${what}`) }
     function markSeen(ids: var): void {
-        Core.call("claude.mark_seen", { ids: ids }, reply("mark_seen"))
+        ext.call("mark_seen", { ids: ids })
     }
 
     onKeyPressed: event => {
@@ -56,9 +54,11 @@ Popover {
         seenQuestions = questions
     }
 
-    Timer { id: missedTimer; interval: Tokens.windowMissedMs; onTriggered: claude.missed = "" }
-    Topic { id: summary; name: "claude.summary" }
-    Topic { id: sessions; name: claude.inUse ? "claude.sessions" : "" }
+    Extension { id: ext }
+    Look { id: look }
+    Timer { id: missedTimer; interval: look.windowMissedMs; onTriggered: claude.missed = "" }
+    Topic { id: summary; name: ext.topic("summary") }
+    Topic { id: sessions; name: claude.inUse ? ext.topic("sessions") : "" }
 
     PanelCard {
         id: card
@@ -72,7 +72,6 @@ Popover {
             Component {
                 id: clearButton
                 Button {
-                    id: clear
                     objectName: "claude.clear"
                     kind: "plain"
                     text: "Clear"
@@ -87,7 +86,7 @@ Popover {
             ScrollBox {
                 id: sessionScroll
                 width: parent.width
-                maxHeight: Tokens.sessionsListMax
+                maxHeight: look.sessionsListMax
                 Group {
                     width: parent.width
                     visible: claude.sessionList.length > 0
@@ -135,29 +134,29 @@ Popover {
                     text: "No sessions running"
                     picture: Component {
                         Clawd {
-                            size: Tokens.clawdVacant
+                            size: look.clawdVacant
                             lively: true
-                            headroom: Tokens.clawdHeadroom
+                            headroom: look.clawdHeadroom
                             mode: "sleeping"
-                            color: Theme.alpha(Theme.fg, Tokens.quietAlpha)
+                            color: Kit.theme.alpha(Kit.theme.fg, Kit.tokens.quietAlpha)
                         }
                     }
                 }
             }
         }
 
-        Item { width: 1; height: Tokens.gap }
+        Item { width: 1; height: Kit.tokens.gap }
         Group {
             width: parent.width
             SettingsRow {
                 title: "Keep working with the lid closed"
-                lead: Tokens.glyphLaptop
+                lead: Kit.tokens.glyphLaptop
                 sub: claude.summaryData.lid_awake ? "On · sleeps once Claude is done" : "Only for the next close"
                 trail: Component {
                     Switch {
                         objectName: "claude.lid"
                         checked: !!claude.summaryData.lid_awake
-                        act: (on, done) => Core.call("claude.lid_awake", { on: on }, (ok, r) => { claude.reply("lid_awake")(ok, r); done(ok, r) })
+                        act: (on, done) => ext.call("lid_awake", { on: on }, (ok, r) => done(ok, r))
                     }
                 }
             }

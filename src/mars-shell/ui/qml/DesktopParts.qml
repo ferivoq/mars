@@ -24,8 +24,6 @@ QtObject {
         },
         PanelSlot { name: "emoji"; warm: true; keepsWindow: true; Emoji {} },
         PanelSlot { name: "privacy"; Privacy {} },
-        PanelSlot { name: "claude"; Claude {} },
-        PanelSlot { name: "claude-popup"; warm: true; ClaudePopup {} },
         PanelSlot { name: "dictate"; warm: true; DictatePill {} },
         PanelSlot { name: "dictation"; Dictation {} },
         PanelSlot { name: "inbox"; InboxPeek {} },

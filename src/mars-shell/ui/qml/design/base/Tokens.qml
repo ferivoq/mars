@@ -205,9 +205,7 @@ QtObject {
     readonly property int barIslandHeight: barSized(24)
     readonly property int barText: barSized(12)
     readonly property int barLogoSize: barSized(18)
-    readonly property int barClawdSize: barSized(13)
     readonly property int barCupSize: barSized(13)
-    readonly property int barClawdGap: 2
     readonly property int barBatteryGap: 4
     readonly property real barStripEdgeShare: 0.3
     readonly property int barPreviewRows: 3
@@ -337,30 +335,18 @@ QtObject {
     readonly property int qrCaptionGap: 8
     readonly property int qrAbove: 12
     readonly property int placesSearchFrom: 8
-    readonly property int sessionsListMax: 430
     readonly property int popupWidth: 320
-    readonly property int windowMissedMs: 2500
-    readonly property int waveAfterMs: 320
     readonly property int noSeq: -1
     readonly property int overlaysBar: -1
-    readonly property int workingMark: 18
     readonly property int subLeadGap: 4
-    readonly property color clawdColour: "#D97757"
     readonly property color inUseGround: "#4FBE60"
     readonly property color inUseInk: "white"
     readonly property int inUseInset: 4
     readonly property int inUseGap: 4
     readonly property int heroAbove: 4
-    readonly property int heroBelow: 12
-    readonly property int heroCompactAbove: 2
     readonly property int heroCompactBelow: 10
     readonly property int heroInset: 8
     readonly property int heroEnd: 4
-    readonly property int heroClawdGap: 12
-    readonly property int clawdHero: 20
-    readonly property int clawdCompact: 18
-    readonly property int clawdVacant: 24
-    readonly property real clawdHeadroom: 1.1
     readonly property int copiedMs: 1400
     readonly property int dictationWidth: 600
     readonly property int dictationHeight: 720
@@ -802,6 +788,7 @@ QtObject {
     readonly property real lockDateShare: 0.0196
     readonly property real lockLineTop: 0.6
     readonly property real lockLineShare: 0.0142
+    readonly property real lockLineWidest: 0.6
     readonly property real lockFieldMiddle: 0.668
     readonly property real lockDotShare: 0.0116
     readonly property real lockFailureTop: 0.7

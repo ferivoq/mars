@@ -11,32 +11,13 @@ Item {
     width: look.width
     height: Tokens.barModuleHeight
 
-    Loader {
+    BarModule {
         id: look
-        sourceComponent: standIn.face.clawd ? clawdLook : glyphLook
-    }
-
-    Component {
-        id: clawdLook
-        BarModule {
-            status: false
-            icon: Component {
-                Clawd {
-                    size: Tokens.barClawdSize
-                    color: standIn.tone
-                }
-            }
-        }
-    }
-    Component {
-        id: glyphLook
-        BarModule {
-            status: standIn.glyph !== "" && text === ""
-            glyph: standIn.glyph
-            glyphColor: standIn.tone
-            text: standIn.face.text ?? (standIn.glyph === "" ? standIn.face.name : "")
-            textColor: standIn.tone
-            hasText: text !== ""
-        }
+        status: standIn.glyph !== "" && text === ""
+        glyph: standIn.glyph
+        glyphColor: standIn.tone
+        text: standIn.face.text ?? (standIn.glyph === "" ? standIn.face.name : "")
+        textColor: standIn.tone
+        hasText: text !== ""
     }
 }

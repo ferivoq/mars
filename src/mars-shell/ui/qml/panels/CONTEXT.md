@@ -1,4 +1,4 @@
-# Wi-Fi, VPN, Claude, Dictation panels
+# Wi-Fi, VPN, Dictation panels
 
 ## What core gives
 
@@ -35,8 +35,6 @@
   every line is core's again. "Add Servers…" closes the panel and calls `vpn.import {}`
   without paths: core opens the portal's file chooser, since a picker opened from an
   overlay layer would be hidden behind it.
-- The Claude pop-up only shows when core publishes `claude.popup`. Core decides when (covered,
-  fullscreen, already asking at start); the ui only draws the rows it names.
 - The dictation pill's state machine, timers and the level's noise floor are core's
   (`dictate.pill`, `dictate.level`); the springs and the painting are `design/parts/voice/VoicePill.qml`.
 - The Dictation window binds to `dictate.history` (rows carry `day`, `sub`, `icons`),
@@ -52,7 +50,6 @@
 - A wrong Wi-Fi password is reported through the prompt's `note`, shown in red under the
   field, not as a row error.
 - The VPN panel's pages all take the main page's height, so the card never resizes.
-- The Claude panel never sends `claude.later` on open: core sees `claude` in `ui.shown`.
 
 - Wi-Fi: `Wifi` is the popover (opening, closing, Escape); `WifiCard` holds the state, the
   pages and their actions, so the Settings preview shows the same card. `following` gates its

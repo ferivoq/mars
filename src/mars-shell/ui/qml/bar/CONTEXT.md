@@ -7,7 +7,7 @@ registering panel anchors.
 ## Items, groups and places
 
 - `BarItems` defines every item once, under its id (a `DelegateChoice` per id): notifications
-  (the logo), claude, calendar, media, workspaces, privacy, recording, inbox, fileops, devices, vpn, wifi,
+  (the logo), calendar, media, workspaces, privacy, recording, inbox, fileops, devices, vpn, wifi,
   sound, bluetooth, cpu, power. An item owns its topics, so an id left out of the layout costs
   nothing: no object, no subscription. `of(id)` hands out one item's component, for a place that
   is not a view (Settings > Bar's pieces), and nothing for an extension's id (Settings draws its
@@ -35,10 +35,10 @@ registering panel anchors.
   and takes it out again; a plain row adds the whole gap in the frame an item gets its first pixel,
   which shows as a pill's end popping. A hidden or empty item takes no room, and a group or place
   with none showing is not there. An item asks for more room before it with
-  `BarLayout.extraBefore` (Claude, the battery): it closes the same way and is left out when the
+  `BarLayout.extraBefore` (the battery; an extension's item through its `roomBefore`): it closes the same way and is left out when the
   item is first in its group, so no item keeps a margin outside itself.
 - Text size grows the bar at every step: everything in it (height, islands, fills, text, glyphs,
-  logo, Clawd, cup, rings) follows the saved size, never the preview, so the exclusive zone
+  logo, cup, rings) follows the saved size, never the preview, so the exclusive zone
   changes once, on release, and the text never outgrows the bar mid-drag. Shell's `panelAt`
   takes the bar's height from the bar window, so a click anywhere on a taller icon counts. When the three places don't fit the width (a 1280 px
   screen at Largest with many items), middle keeps its `spacing` after left and runs into the
@@ -105,8 +105,6 @@ registering panel anchors.
   (INTERFACE 2.8), and a topic core doesn't publish yet is empty, which hides its part.
 - Any mouse button on the clock opens the calendar, and any button on the recording pill stops
   the recording (no hand cursor there).
-- Claude's tooltip times are refreshed by core only while the tooltip shows,
-  hence `claude.tooltip` in `ui.shown` on hover. A right click jumps to the session at the top.
 - The media title's wheel takes every step: down is next, up previous.
 - The CPU tooltip is asked of core as the pointer comes (`power.cpu_now`).
 - Workspaces in the middle sit centred and are pushed aside if the ends would overlap them.
