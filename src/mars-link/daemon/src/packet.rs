@@ -21,6 +21,7 @@ pub(crate) const DEVICE_INFO: &str = "mars.device.info";
 pub(crate) const DEVICE_INFO_ASK: &str = "mars.device.info.ask";
 pub(crate) const URL_OPEN: &str = "mars.url.open";
 pub(crate) const DEBUG_LOG: &str = "mars.debug.log";
+pub(crate) const MARKER_SHOW: &str = "mars.marker.show";
 pub(crate) const NOTIFICATION: &str = "mars.notification";
 pub(crate) const NOTIFICATION_REMOVED: &str = "mars.notification.removed";
 pub(crate) const NOTIFICATION_ACTIVE: &str = "mars.notification.active";
@@ -67,6 +68,7 @@ pub(crate) const RECEIVED: &[&str] = &[
     DEVICE_INFO,
     URL_OPEN,
     DEBUG_LOG,
+    MARKER_SHOW,
     NOTIFICATION,
     NOTIFICATION_REMOVED,
     NOTIFICATION_ACTIVE,

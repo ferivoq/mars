@@ -81,7 +81,7 @@ impl Drop for FakeOpener {
 }
 
 struct NoticeServer {
-    shown: mpsc::UnboundedSender<(u32, String)>,
+    shown: mpsc::UnboundedSender<(u32, String, String)>,
     next_id: u32,
 }
 
@@ -96,14 +96,16 @@ impl NoticeServer {
         _app: &str,
         _replaces: u32,
         _icon: &str,
-        _summary: &str,
+        summary: &str,
         body: &str,
         _actions: Vec<String>,
         _hints: HashMap<String, OwnedValue>,
         _timeout: i32,
     ) -> u32 {
         self.next_id += 1;
-        self.shown.send((self.next_id, body.to_owned())).unwrap();
+        self.shown
+            .send((self.next_id, summary.to_owned(), body.to_owned()))
+            .unwrap();
         self.next_id
     }
 
@@ -113,7 +115,8 @@ impl NoticeServer {
 
 struct FakeNotices {
     connection: Connection,
-    shown: mpsc::UnboundedReceiver<(u32, String)>,
+    shown: mpsc::UnboundedReceiver<(u32, String, String)>,
+    last_summary: String,
 }
 
 impl FakeNotices {
@@ -132,11 +135,21 @@ impl FakeNotices {
             .build()
             .await
             .unwrap();
-        Self { connection, shown }
+        Self {
+            connection,
+            shown,
+            last_summary: String::new(),
+        }
     }
 
     async fn next_shown(&mut self) -> (u32, String) {
-        self.shown.recv().await.unwrap()
+        let (id, summary, body) = self.shown.recv().await.unwrap();
+        self.last_summary = summary;
+        (id, body)
+    }
+
+    fn last_summary(&self) -> &str {
+        &self.last_summary
     }
 
     async fn press(&self, id: u32, action: &str) {
@@ -316,33 +329,33 @@ async fn a_click_on_a_note_opens_the_link_the_device_reads_from_it() {
     send_packet(&mut stream, &mut session.sealer, "mars.notification", body).await;
     let (id, _) = time::timeout(WAIT, notices.next_shown()).await.unwrap();
 
-    for url in [Some(SHARED_LINK), None] {
+    let answers = [
+        serde_json::json!({ "url": SHARED_LINK }),
+        serde_json::json!({}),
+        serde_json::json!({ "opened": true }),
+        serde_json::json!({ "locked": true }),
+    ];
+    let tapped = serde_json::json!({ "key": key, "action": "tap", "label": "" });
+    for told in answers {
         notices.press(id, OPEN_ACTION).await;
         let pressed = next_press(&mut stream, &mut records, &mut session.opener).await;
-        assert_eq!(
-            pressed,
-            serde_json::json!({ "key": key, "action": "tap", "label": "" })
-        );
+        assert_eq!(pressed, tapped);
         let mut answer = serde_json::json!({ "key": key, "action": "tap" });
-        if let Some(url) = url {
-            answer["url"] = url.into();
-        }
-        send_packet(
-            &mut stream,
-            &mut session.sealer,
-            "mars.notification.pressed",
-            answer,
-        )
-        .await;
-        time::timeout(WAIT, async {
-            while opener.opened().is_empty() {
-                time::sleep(Duration::from_millis(50)).await;
-            }
-        })
-        .await
-        .unwrap();
+        answer.as_object_mut().unwrap().extend(told.as_object().unwrap().clone());
+        let kind = "mars.notification.pressed";
+        send_packet(&mut stream, &mut session.sealer, kind, answer).await;
     }
-    let (_, shown) = time::timeout(WAIT, notices.next_shown()).await.unwrap();
-    assert_eq!(shown, "This notification opens in Video there.");
+    for title in ["Continue on ", "Unlock "] {
+        let (_, shown) = time::timeout(WAIT, notices.next_shown()).await.unwrap();
+        assert_eq!(shown, "This notification opens in Video there.");
+        assert!(notices.last_summary().starts_with(title));
+    }
+    time::timeout(WAIT, async {
+        while opener.opened().is_empty() {
+            time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .unwrap();
     assert_eq!(opener.opened(), [SHARED_LINK]);
 }

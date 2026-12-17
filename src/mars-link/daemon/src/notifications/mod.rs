@@ -525,6 +525,10 @@ impl Mirror {
             desktop_notice::open(link.into());
             return;
         }
+        if body.get("opened").and_then(Value::as_bool) == Some(true) {
+            return;
+        }
+        let locked = body.get("locked").and_then(Value::as_bool) == Some(true);
         let Some(shown) = self.book.shown(&device, key) else {
             return;
         };
@@ -534,7 +538,12 @@ impl Mirror {
         let app = shown.note.as_ref().map(|note| note.app_name.as_str());
         let body = words::only_on_device(&known, app);
         let name = self.device_name(&device).await;
-        let notice = LaptopNote::plain(format!("Continue on {name}"), &body);
+        let title = if locked {
+            words::unlock_to_continue(&name)
+        } else {
+            words::continue_on(&name)
+        };
+        let notice = LaptopNote::plain(title, &body);
         self.server.show(&notice).await;
     }
 

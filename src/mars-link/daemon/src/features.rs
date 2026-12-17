@@ -28,6 +28,7 @@ use crate::packet::DEBUG_LOG;
 use crate::packet::DEVICE_INFO;
 use crate::packet::DISPLAY;
 use crate::packet::FACE;
+use crate::packet::MARKER_SHOW;
 use crate::packet::MPRIS_REQUEST;
 use crate::packet::PING;
 use crate::packet::Packet;
@@ -38,6 +39,7 @@ use crate::packet::UPDATE_LATEST;
 use crate::packet::URL_OPEN;
 use crate::pairing_request::Asker;
 use crate::pointers::Pointers;
+use crate::reach::Reach;
 use crate::sound::Sound;
 
 const PING_TEXT: &str = "Ping";
@@ -56,6 +58,7 @@ pub(crate) struct FeatureParts {
     pub(crate) devices: Devices,
     pub(crate) notifier: Notifier,
     pub(crate) notifications: Notifications,
+    pub(crate) reach: Reach,
 }
 
 pub(crate) struct Features {
@@ -71,6 +74,7 @@ pub(crate) struct Features {
     devices: Devices,
     notifier: Notifier,
     notifications: Notifications,
+    reach: Reach,
 }
 
 impl Features {
@@ -88,6 +92,7 @@ impl Features {
             devices: parts.devices,
             notifier: parts.notifier,
             notifications: parts.notifications,
+            reach: parts.reach,
         }
     }
 
@@ -137,6 +142,7 @@ impl Features {
             }
             URL_OPEN => self.link_sent(peer, &packet.body),
             DEBUG_LOG => app_log::write(peer, &packet.body),
+            MARKER_SHOW => self.reach.show_marker(),
             DISPLAY => {
                 self.display_told(emitter, peer, packet.body).await?;
             }

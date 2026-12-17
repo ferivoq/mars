@@ -66,7 +66,7 @@ _Avoid_: unpair, delete, unlink (unlinking is only a link ending)
 **Reach**:
 Everything that lets a paired device and the laptop find each other when they are not on one
 shared network: the direct group, the marker, the cable. The daemon runs it only while a pairing
-is open or a paired device has no network link.
+is open or a paired device has no network link (and the marker for 2 minutes when a device asks).
 _Avoid_: discovery (the beacon part only), connectivity
 
 **Out of reach / reachable**:
@@ -157,6 +157,12 @@ A device's notifications shown by the laptop's own notification server, grouped 
 device to laptop only. They are mars-shell's Notifications once shown (see **Notification** in
 [mars-shell](../mars-shell/GLOSSARY.md)).
 _Avoid_: mirroring, forwarding
+
+**Open notifications here**:
+The device's per-laptop switch (in its app's Settings) that lets a click on one of its
+notifications on the laptop open that screen on the device. Android's own word for what it
+asks once is a companion device; that word stays out of the app's and the laptop's text.
+_Avoid_: continue on device (the notice when it is off), remote open
 
 **Opens links**:
 The per-device switch for a link a device shares to the laptop: on, it opens at once; off, a

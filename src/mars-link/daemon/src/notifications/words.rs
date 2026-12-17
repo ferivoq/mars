@@ -8,6 +8,14 @@ pub(crate) fn no_answer(device_name: &str) -> String {
     format!("{device_name} didn't answer")
 }
 
+pub(crate) fn continue_on(device_name: &str) -> String {
+    format!("Continue on {device_name}")
+}
+
+pub(crate) fn unlock_to_continue(device_name: &str) -> String {
+    format!("Unlock {device_name} to continue")
+}
+
 pub(crate) fn not_pressed(action: &NoteAction) -> String {
     if action.is_tap() {
         return "Click the notification again once it's connected.".to_owned();

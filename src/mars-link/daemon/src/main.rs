@@ -217,6 +217,7 @@ async fn run(options: Options) -> anyhow::Result<()> {
         devices: devices.clone(),
         notifier,
         notifications,
+        reach: reach.clone(),
     });
     let _signalling = tokio::spawn(bus::signal_notices(
         bus,

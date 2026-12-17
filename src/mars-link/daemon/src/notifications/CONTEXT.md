@@ -22,9 +22,10 @@ Device → laptop:
   can't serve it; the ask is dropped. Saved only when that device was asked for that icon;
   refused over 128 KiB, not a PNG, or not matching its hash.
 - `mars.notification.replied {key, error?}`: what became of a reply.
-- `mars.notification.pressed {key, action, url?}`: what a pressed `screens` button turned out to
-  be: `url` when it was a web link or a map link (`geo:`, `google.navigation:`), none when its
-  screen is inside the app. Taken only within 15 s of a press this laptop sent for that key and
+- `mars.notification.pressed {key, action, url?, opened?, locked?}`: what a pressed `screens`
+  button turned out to be: `url` when it was a web link or a map link (`geo:`, `google.navigation:`),
+  none when its screen is inside the app; `opened` when the device opened that screen itself
+  (nothing is shown here), `locked` when it would have but was locked or asleep. Taken only within 15 s of a press this laptop sent for that key and
   action (`presses.rs`); otherwise a device could open links here unasked and go around **Opens
   links**.
 
@@ -61,7 +62,9 @@ active notification again, silent, then `.active`).
   in the background open another app's screen, whoever asks. The device reads the button
   instead of opening it (the app's CONTEXT, "Notifications on the laptop"): a web link opens
   here with `xdg-open`, the same check as a link a device shares (`open_url`); anything else
-  gets the notice "Continue on <device>", naming the button and the app.
+  gets the notice "Continue on <device>", naming the button and the app, unless the person let
+  the device open them (the app's CONTEXT, "Open notifications here"): then nothing, or "Unlock
+  <device> to continue" while it is locked.
 - A map link opens here as a Google Maps web address (`map_link.rs`), built from its parts and
   never passed on as it came: `geo:` becomes a search for its `q` (a `lat,lng(label)` loses the
   label), or for its point when there is no `q`; `google.navigation:` becomes directions to its

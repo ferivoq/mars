@@ -111,7 +111,10 @@ which laptop it is on and dials it (`open_cable`); the daemon answers (`accept_c
   Bluetooth channel (`bluetooth_channel.rs`). Registered again on every check (BlueZ answers
   AlreadyExists when it already is), so a BlueZ restart heals itself. The adapter lookup and the
   repeat-tolerant call come from the bluetooth crate (`adapter_with`, `tolerate_repeats`).
-- `reach.rs`: both are wanted while a pairing is open or a paired device has no network link;
+- `reach.rs`: both are wanted while a pairing is open or a paired device has no network link,
+  and the marker alone for 2 minutes after a device sends `mars.marker.show` (so Android's
+  companion prompt can find the laptop while it is linked; the app's CONTEXT, "Open
+  notifications here");
   checked on every `DevicesChanged`, at pairing's end, whenever the hotspot's or the group's unit
   becomes inactive or failed (`ap0_released`: systemd `Subscribe` plus the units'
   `PropertiesChanged`, so the group is back as soon as `ap0` is free), and every 30 s, which also

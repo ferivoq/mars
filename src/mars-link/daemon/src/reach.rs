@@ -2,6 +2,7 @@ use std::future;
 use std::future::Future;
 use std::mem;
 use std::sync::Arc;
+use std::sync::Mutex as StdMutex;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -11,9 +12,11 @@ use futures_lite::StreamExt;
 use mars_link_core::LinkKind;
 use mars_link_core::NodeHandle;
 use mars_link_core::Via;
+use mars_link_core::lock;
 use tokio::sync::Mutex;
 use tokio::sync::mpsc;
 use tokio::time;
+use tokio::time::Instant;
 
 use crate::group_check::GroupCheck;
 use crate::group_state::GroupState;
@@ -23,6 +26,7 @@ use crate::marker::Marker;
 
 const RECHECK: Duration = Duration::from_secs(30);
 const WAKE_QUEUE: usize = 1;
+const MARKER_SHOWN_FOR: Duration = Duration::from_mins(2);
 
 #[derive(Clone)]
 pub(crate) struct Reach {
@@ -30,6 +34,7 @@ pub(crate) struct Reach {
     group_state: GroupState,
     pairing: Arc<AtomicBool>,
     asked_again: Arc<AtomicBool>,
+    marker_shown_until: Arc<StdMutex<Option<Instant>>>,
     setup_running: Arc<Mutex<bool>>,
     wake: mpsc::Sender<()>,
 }
@@ -42,6 +47,7 @@ impl Reach {
             group_state: GroupState::new(user),
             pairing: Arc::new(AtomicBool::new(false)),
             asked_again: Arc::new(AtomicBool::new(true)),
+            marker_shown_until: Arc::new(StdMutex::new(None)),
             setup_running: Arc::new(Mutex::new(false)),
             wake,
         };
@@ -59,6 +65,20 @@ impl Reach {
     pub(crate) fn open_for_pairing(&self) {
         self.pairing.store(true, Ordering::Relaxed);
         self.ask_again();
+    }
+
+    pub(crate) fn show_marker(&self) {
+        *lock(&self.marker_shown_until) =
+            Some(Instant::now() + MARKER_SHOWN_FOR);
+        self.check_again();
+    }
+
+    fn marker_shown_until(&self) -> Option<Instant> {
+        let mut until = lock(&self.marker_shown_until);
+        if until.is_some_and(|until| until <= Instant::now()) {
+            *until = None;
+        }
+        *until
     }
 
     fn check_again(&self) {
@@ -151,8 +171,9 @@ pub(crate) async fn follow(
             return;
         }
         drop(setup_running);
+        let shown_until = reach.marker_shown_until();
         if let Some(marker) = &marker
-            && let Err(error) = marker.set(pairing || unreached).await
+            && let Err(error) = marker.set(pairing || unreached || shown_until.is_some()).await
         {
             log::debug!("the Bluetooth marker: {error}");
         }
@@ -160,9 +181,14 @@ pub(crate) async fn follow(
             woke = woken.recv() => if woke.is_none() { return },
             freed = next_release(&mut released) => if freed.is_none() { released = None },
             () = group.hold_lifted() => group.forget_gave_up(),
-            () = time::sleep(RECHECK) => {}
+            () = time::sleep_until(next_check(shown_until)) => {}
         }
     }
+}
+
+fn next_check(marker_shown_until: Option<Instant>) -> Instant {
+    let recheck = Instant::now() + RECHECK;
+    marker_shown_until.map_or(recheck, |until| until.min(recheck))
 }
 
 async fn ap0_released(

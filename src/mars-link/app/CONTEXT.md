@@ -272,6 +272,19 @@ its `mars.capabilities` answer lists `mars.notification` (`LaptopNotifications.l
     one that runs the app's own code would run it. Never for a secret notification.
   - An app built for Android 13 or older that is on screen itself still opens the link on the
     device as well: its own leave counts whatever the sender asks.
+  - **Open notifications here** (Settings, per laptop, Android 14 and later, off by default): a
+    companion association lets the app open screens from the background (tried on Android 16,
+    SM-X820: blocked without one, opened with one; drawing over other apps was not needed for
+    this, and an association made by the app itself, `setSelfManaged`, is for system apps only).
+    Turning it on sends `mars.marker.show` (the laptop advertises its marker for 2 minutes,
+    whether or not the device is linked over the network) and asks Android once, filtered on that
+    laptop's presence id, so the prompt finds it without Bluetooth pairing or the laptop being
+    discoverable. Offered only to a laptop that lists `mars.marker.show`, which also means it
+    reads the answers below. A screen read with no laptop link is then sent again, allowed to
+    start, while the device is awake and unlocked: `.pressed {opened: true}`; locked or asleep,
+    nothing opens: `{locked: true}`. A `FLAG_ONE_SHOT` one, spent by the read, gets the plain
+    answer. Turning it off for the last laptop, or forgetting that laptop, ends the
+    association; the permission is the app's, not one laptop's, so the per-laptop switch is ours.
   - A `FLAG_ONE_SHOT` PendingIntent is spent by the read; that button, or
     a tap on that notification, is dead on the device after.
 - `silent`: importance LOW, an update with `FLAG_ONLY_ALERT_ONCE`, or the batch a link opens
