@@ -5,9 +5,10 @@ use std::path::{Path, PathBuf};
 
 use tokio::task::JoinSet;
 
-use super::catalog::{PICKED_FILE_ID, RemoteFile};
+use super::catalog::RemoteFile;
 use super::font_kind::FontKind;
 use super::install_error::InstallError;
+use super::yours;
 use crate::modules::theme::settings_file::{Entry, FONT_FAMILY, FONT_ID, FontChoice};
 use crate::modules::theme::trial::{Mode, SettingsFiles};
 use crate::util::fontconfig;
@@ -33,7 +34,10 @@ pub(super) enum Wanted {
         choice: FontChoice,
         files: Vec<RemoteFile>,
     },
-    Picked(PathBuf),
+    Picked {
+        id: String,
+        file: PathBuf,
+    },
 }
 
 pub(super) struct Job {
@@ -80,12 +84,9 @@ pub(super) async fn installed(job: Job) -> Result<Installed, InstallError> {
             }
             (Some(choice), staged)
         }
-        Wanted::Picked(source) => {
-            let (family, staged) = copied_in(&job.folder, &source).await?;
-            let choice = FontChoice {
-                id: PICKED_FILE_ID.to_string(),
-                family,
-            };
+        Wanted::Picked { id, file } => {
+            let (family, staged) = copied_in(&job.folder, &file).await?;
+            let choice = FontChoice { id, family };
             (Some(choice), vec![staged])
         }
     };
@@ -151,7 +152,7 @@ async fn copied_in(folder: &Path, source: &Path) -> Result<(String, Staged), Ins
     Ok((family, staged))
 }
 
-async fn settings_written(
+pub(super) async fn settings_written(
     settings: SettingsFiles,
     kind: FontKind,
     choice: Option<FontChoice>,
@@ -206,7 +207,7 @@ pub(super) fn placed_upright(
     choice: &FontChoice,
     catalog_upright: Option<&str>,
 ) -> Option<PathBuf> {
-    if choice.id == PICKED_FILE_ID {
+    if yours::is_picked_id(&choice.id) {
         let entries = fs::read_dir(folder).ok()?;
         return entries
             .filter_map(Result::ok)

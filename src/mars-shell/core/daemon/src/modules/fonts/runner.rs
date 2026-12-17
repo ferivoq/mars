@@ -5,17 +5,18 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::task::JoinSet;
 
-use super::catalog::{Catalog, Font};
+use super::catalog::{Catalog, Font, PICKED_FILE_ID};
 use super::choosing;
 use super::font_kind::FontKind;
 use super::install_error::InstallError;
 use super::installing::{self, Installed, Job, Wanted};
 use super::text_size::TextSize;
+use super::yours::{self, YourFont};
 use crate::mailbox::{CmdError, Reply};
 use crate::module::Ctx;
 use crate::modules::settings::SettingsWindow;
 use crate::modules::theme::schemes;
-use crate::modules::theme::settings_file::{Entry, FONT_SIZE, FONTS, FontsSetting};
+use crate::modules::theme::settings_file::{Entry, FONT_SIZE, FONTS, FontChoice, FontsSetting};
 use crate::modules::theme::trial::{Mode, SettingsFiles};
 use crate::util::fontconfig;
 use crate::util::inotify::{Inotify, dir_changes};
@@ -61,6 +62,7 @@ pub(super) struct Chosen {
     pub kind: FontKind,
     pub reply: Reply,
     pub file: Result<Option<PathBuf>, CmdError>,
+    pub yours: Vec<YourFont>,
 }
 
 pub(super) struct Runner {
@@ -70,6 +72,7 @@ pub(super) struct Runner {
     fonts_folder: PathBuf,
     settings: SettingsFiles,
     setting: FontsSetting,
+    yours: BTreeMap<FontKind, Vec<YourFont>>,
     preview: Option<Preview>,
     uprights: BTreeMap<FontKind, PathBuf>,
     busy: Option<FontKind>,
@@ -123,13 +126,14 @@ impl Runner {
             (catalog, setting, uprights)
         })
         .await?;
-        let runner = Runner {
+        let mut runner = Runner {
             ctx,
             catalog_file,
             catalog,
             fonts_folder,
             settings,
             setting,
+            yours: BTreeMap::new(),
             preview: None,
             uprights,
             busy: None,
@@ -137,9 +141,66 @@ impl Runner {
             installing: JoinSet::new(),
             choosing: JoinSet::new(),
         };
+        runner.picks_adopted().await;
+        for kind in FontKind::ALL {
+            let listed = yours::listed(yours::yours_folder(kind)).await;
+            runner.yours.insert(kind, listed);
+        }
         runner.publish_catalog();
         runner.publish();
         Ok(runner)
+    }
+
+    async fn picks_adopted(&mut self) {
+        if self.ctx.acting().is_err() {
+            return;
+        }
+        for kind in FontKind::ALL {
+            let Some(choice) = kind.chosen(&self.setting).cloned() else {
+                continue;
+            };
+            let Some(upright) = self.uprights.get(&kind).cloned() else {
+                continue;
+            };
+            if choice.id != PICKED_FILE_ID {
+                continue;
+            }
+            let adopted = match yours::kept(&yours::yours_folder(kind), &upright).await {
+                Ok(kept) => FontChoice {
+                    id: yours::id_of(&kept),
+                    family: choice.family,
+                },
+                Err(error) => {
+                    log::warn!("keeping {}: {error}", upright.display());
+                    continue;
+                }
+            };
+            let written =
+                installing::settings_written(self.settings.clone(), kind, Some(adopted.clone()))
+                    .await;
+            match written {
+                Ok(()) => kind.set_chosen(&mut self.setting, Some(adopted)),
+                Err(error) => log::warn!("fonts: {error}"),
+            }
+        }
+    }
+
+    #[must_use]
+    pub(super) fn your_font(&self, kind: FontKind, id: &str) -> Option<&YourFont> {
+        self.yours.get(&kind)?.iter().find(|font| font.id == id)
+    }
+
+    pub(super) fn your_font_forgotten(&mut self, kind: FontKind, id: &str) {
+        if let Some(listed) = self.yours.get_mut(&kind) {
+            listed.retain(|font| font.id != id);
+        }
+        self.publish();
+    }
+
+    #[must_use]
+    pub(super) fn in_use(&self, kind: FontKind, id: &str) -> bool {
+        kind.chosen(&self.setting)
+            .is_some_and(|choice| choice.id == id)
     }
 
     pub(super) async fn run(mut self) -> anyhow::Result<()> {
@@ -273,10 +334,15 @@ impl Runner {
     }
 
     fn chosen(&mut self, chosen: Chosen) {
+        self.yours.insert(chosen.kind, chosen.yours);
+        self.publish();
         match chosen.file {
             Ok(Some(file)) => self.queued(Change {
                 kind: chosen.kind,
-                wanted: Wanted::Picked(file),
+                wanted: Wanted::Picked {
+                    id: yours::id_of(&file),
+                    file,
+                },
                 answer: Answer::Family,
                 reply: chosen.reply,
             }),
@@ -285,13 +351,26 @@ impl Runner {
         }
     }
 
-    pub(super) fn start_choosing(&mut self, kind: FontKind, reply: Reply) {
+    pub(super) fn start_choosing(&mut self, kind: FontKind, given: Option<PathBuf>, reply: Reply) {
         let hub = self.ctx.hub.clone();
         self.choosing.spawn(async move {
+            let folder = yours::yours_folder(kind);
+            let chosen = match given {
+                Some(given) => Ok(Some(given)),
+                None => choosing::file_chosen(hub).await,
+            };
+            let file = match chosen {
+                Ok(Some(chosen)) => yours::kept(&folder, &chosen)
+                    .await
+                    .map(Some)
+                    .map_err(CmdError::from),
+                other => other,
+            };
             Chosen {
                 kind,
                 reply,
-                file: choosing::file_chosen(hub).await,
+                file,
+                yours: yours::listed(folder).await,
             }
         });
     }
@@ -358,6 +437,16 @@ impl Runner {
         }
     }
 
+    fn yours_json(&self) -> Value {
+        let listed = |kind: FontKind| -> Vec<Value> {
+            self.yours
+                .get(&kind)
+                .map(|fonts| fonts.iter().map(YourFont::json).collect())
+                .unwrap_or_default()
+        };
+        json!({"text": listed(FontKind::Text), "code": listed(FontKind::Code)})
+    }
+
     fn publish(&self) {
         let saved = self.setting.size;
         self.ctx.state(
@@ -366,6 +455,7 @@ impl Runner {
                 "text": self.applied_json(FontKind::Text),
                 "code": self.applied_json(FontKind::Code),
                 "busy": self.busy.map(FontKind::as_str),
+                "yours": self.yours_json(),
                 "size": TextSize::state(saved, self.preview.map_or(saved, |preview| preview.size)),
             }),
         );

@@ -1684,6 +1684,7 @@ dependencies = [
  "mars-core-theme-settings",
  "mars-fetch",
  "serde_json",
+ "sha1",
  "thiserror",
  "tokio",
  "toml_edit",

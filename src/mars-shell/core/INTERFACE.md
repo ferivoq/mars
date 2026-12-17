@@ -690,11 +690,13 @@ Glyphs are sent as Nerd Font code points.
 - State `fonts.catalog {text: [{id, family, preview: url|null}], code: [...]}`, in the file's
   order, the default first. `preview` is the raw URL of the font's upright face (its first
   file); null for a font with no files.
-- State `fonts {text: {id, family, file: path?}, code: {...}, busy: "text"|"code"?, size:
-  {factor, shown, steps: [{factor, name}]}}`. `file` is
+- State `fonts {text: {id, family, file: path?}, code: {...}, busy: "text"|"code"?, yours:
+  {text: [{id, family, file}], code: [...]}, size: {factor, shown, steps: [{factor, name}]}}`.
+  `yours` is the font files added under each kind, newest first: kept in
+  `~/.local/share/mars/fonts/<kind>/SHA1.EXT` (fontconfig doesn't read it), id `file:SHA1`. `file` is
   the applied upright face in `~/.local/share/fonts/mars/<kind>/`; missing for a font installed
   system-wide (the default) or when the file isn't on disk. id `"file"` is a font picked from
-  disk. `busy` is the kind being installed, missing when idle. Nothing chosen (no table in
+  disk before files were kept (adopted into `yours` at the next acting start). `busy` is the kind being installed, missing when idle. Nothing chosen (no table in
   settings.toml) shows the catalog's default. `size` is Text size: `factor` the saved one,
   `shown` what the shell draws now (a preview, else `factor`), `steps` the five stops in order
   (0.9 Smaller, 1 Default, 1.15 Large, 1.3 Larger, 1.5 Largest).
@@ -709,21 +711,28 @@ Glyphs are sent as Nerd Font code points.
   removed), then `fc-cache --force` runs on `~/.local/share/fonts/mars`, then a theme apply runs
   (theme/CONTEXT.md); the state changes, then the answer comes. A failed fetch or check, or a
   settings.toml that can't be written, changes nothing. Changes run one at a time, in order.
-  Errors: `bad_request` `kind: "text" or "code"`, `id: a font id from fonts.catalog`;
+  An id from `yours` installs that kept file as `fonts.choose` does.
+  Errors: `bad_request` `kind: "text" or "code"`, `id: a font id from fonts.catalog or from
+  yours in fonts`;
   `not_found` `no KIND font ID`; `unavailable` `Offline`; `failed` `Couldn't download FAMILY`,
   `FAMILY: FILE isn't a font file`, a settings.toml error, or an fc-cache or theme apply
   failure (after one of those last two the font is in place and the state shows it).
-- Command `fonts.choose {kind}` → `{family}` or `{cancelled: true}`, acting, no timeout (the
-  portal file chooser, `.ttf`/`.otf`, as `wallpaper.choose`). The picked file is copied in under
-  its own name (the source may move) and checked as above, then installed as `fonts.set` does
-  with id `"file"` and `fc-scan`'s family. Error: `failed` `NAME isn't a font file`.
+- Command `fonts.choose {kind, path?}` → `{family}` or `{cancelled: true}`, acting, no timeout
+  (the portal file chooser, `.ttf`/`.otf`, as `wallpaper.choose`; `path`, a dropped file, skips
+  it). The file is kept in `yours` (checked as above; a file already kept is only moved first),
+  then installed as `fonts.set` does with id `file:SHA1` and `fc-scan`'s family. Error: `failed`
+  `NAME isn't a font file`.
+- Command `fonts.yours_remove {kind, id}` → `{}`, acting. Deletes the kept file; when it is the
+  font in use, the kind goes back to the default as `fonts.set` of the default does, and the
+  answer comes after. Error: `not_found` `no KIND font ID of yours`.
 - Command `fonts.size {factor}` → `{}`, acting. Writes `[fonts] size` (removes it at 1), drops
   any preview, publishes, answers, then asks a theme apply. Not queued behind font installs.
   Error: `bad_request` `factor: one of 0.9, 1, 1.15, 1.3, 1.5`.
 - Command `fonts.size.preview {factor}` → `{}`. Changes only `size.shown`: no file, no apply.
   Not acting. The preview ends at the next `fonts.size` or when the Settings window's
   generation changes (closed or crashed mid-drag). Error: as `fonts.size`.
-- A dev core answers `denied` to `fonts.set`, `fonts.choose` and `fonts.size`. fonts/CONTEXT.md
+- A dev core answers `denied` to `fonts.set`, `fonts.choose`, `fonts.yours_remove` and
+  `fonts.size`. fonts/CONTEXT.md
   has the why.
 
 ### 3.1g `camera`

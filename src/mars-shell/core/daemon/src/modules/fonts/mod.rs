@@ -7,6 +7,7 @@ mod installing;
 mod runner;
 #[cfg(test)]
 mod tests;
+mod yours;
 
 use std::time::Duration;
 
@@ -34,7 +35,7 @@ impl Module for Fonts {
 
     fn timeout(&self, verb: &str) -> Option<Duration> {
         match verb {
-            "fonts.set" => Some(SET_TIMEOUT),
+            "fonts.set" | "fonts.yours_remove" => Some(SET_TIMEOUT),
             "fonts.choose" => None,
             _ => Some(DEFAULT_COMMAND_TIMEOUT),
         }

@@ -147,7 +147,7 @@ fn fonts_in(document: &DocumentMut, kind: FontKind) -> Result<Vec<Font>, String>
     let mut fonts = Vec::new();
     for (index, table) in listed.enumerate() {
         let font = font_in(table).map_err(|what| format!("{kind} font {index}: {what}"))?;
-        if font.id == PICKED_FILE_ID || !ids.insert(font.id.clone()) {
+        if super::yours::is_picked_id(&font.id) || !ids.insert(font.id.clone()) {
             return Err(format!("{kind} font {index}: id {} is taken", font.id));
         }
         fonts.push(font);

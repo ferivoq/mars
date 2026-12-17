@@ -10,6 +10,7 @@ use super::install_error::InstallError;
 use super::installing::{self, Installed, Job, Wanted};
 use super::runner::placed_uprights;
 use super::text_size::TextSize;
+use super::yours;
 use crate::modules::theme::settings_file::{self, FontChoice, FontsSetting};
 use crate::modules::theme::trial::SettingsFiles;
 
@@ -77,6 +78,13 @@ fn folder_with_old_fonts(dir: &Path) -> PathBuf {
     )
     .unwrap();
     folder
+}
+
+fn picked(file: &Path) -> Wanted {
+    Wanted::Picked {
+        id: yours::id_of(file),
+        file: file.to_path_buf(),
+    }
 }
 
 async fn installed_with(
@@ -165,11 +173,11 @@ fn the_repo_catalog_reads_with_its_defaults_first() {
 async fn a_picked_file_is_copied_in_and_every_other_file_of_its_kind_goes() {
     let dir = scratch("picked");
     let folder = folder_with_old_fonts(&dir);
-    let installed = installed_with(&dir, &folder, Wanted::Picked(PathBuf::from(SYSTEM_FONT)))
+    let installed = installed_with(&dir, &folder, picked(Path::new(SYSTEM_FONT)))
         .await
         .unwrap();
     let choice = FontChoice {
-        id: "file".into(),
+        id: "file:Geist-Regular".into(),
         family: "Geist".into(),
     };
     assert_eq!(installed.choice.as_ref(), Some(&choice));
@@ -193,7 +201,7 @@ async fn a_file_that_isnt_a_font_changes_nothing() {
     let folder = folder_with_old_fonts(&dir);
     let fake = dir.join("fake.ttf");
     fs::write(&fake, "<html>not found</html>").unwrap();
-    let refused = installed_with(&dir, &folder, Wanted::Picked(fake)).await;
+    let refused = installed_with(&dir, &folder, picked(&fake)).await;
     assert_eq!(
         refused.unwrap_err().to_string(),
         "fake.ttf isn't a font file"
@@ -237,7 +245,7 @@ async fn a_settings_file_that_cant_be_written_leaves_the_fonts_as_they_were() {
     let folder = folder_with_old_fonts(&dir);
     fs::create_dir_all(dir.join("config")).unwrap();
     fs::write(dir.join("config/settings.toml"), "[fonts\n").unwrap();
-    let refused = installed_with(&dir, &folder, Wanted::Picked(PathBuf::from(SYSTEM_FONT))).await;
+    let refused = installed_with(&dir, &folder, picked(Path::new(SYSTEM_FONT))).await;
     assert!(matches!(refused, Err(InstallError::Settings(_))));
     assert_eq!(
         names_in(&folder),
@@ -305,5 +313,59 @@ fn a_catalog_font_is_found_by_its_upright_file_once_placed() {
         Some(&code.join("SpaceMono-Regular.ttf"))
     );
     assert_eq!(uprights.get(&FontKind::Text), None, "inter isn't on disk");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_font_kept_twice_is_one_copy_listed_first() {
+    let dir = scratch("kept");
+    let folder = dir.join("yours/text");
+    let other = dir.join("Other.otf");
+    fs::copy(SYSTEM_FONT, &other).unwrap();
+    fs::OpenOptions::new()
+        .append(true)
+        .open(&other)
+        .unwrap()
+        .set_len(fs::metadata(SYSTEM_FONT).unwrap().len() + 4)
+        .unwrap();
+    let first = yours::kept(&folder, Path::new(SYSTEM_FONT)).await.unwrap();
+    let second = yours::kept(&folder, &other).await.unwrap();
+    filetime_back(&second);
+    let again = yours::kept(&folder, Path::new(SYSTEM_FONT)).await.unwrap();
+    assert_eq!(first, again);
+    assert_eq!(names_in(&folder).len(), 2);
+    let listed = yours::listed(folder.clone()).await;
+    let files: Vec<&Path> = listed.iter().map(|font| font.file.as_path()).collect();
+    assert_eq!(files, [first.as_path(), second.as_path()]);
+    assert_eq!(listed[0].family, "Geist");
+    assert_eq!(listed[0].id, yours::id_of(&first));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+fn filetime_back(file: &Path) {
+    let an_hour_ago = std::time::SystemTime::now() - std::time::Duration::from_hours(1);
+    fs::File::options()
+        .append(true)
+        .open(file)
+        .unwrap()
+        .set_modified(an_hour_ago)
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_file_that_isnt_a_font_is_not_kept() {
+    let dir = scratch("kept-not-a-font");
+    let folder = dir.join("yours/text");
+    let fake = dir.join("fake.ttf");
+    fs::write(&fake, "<html>not found</html>").unwrap();
+    let refused = yours::kept(&folder, &fake).await;
+    assert_eq!(
+        refused.unwrap_err().to_string(),
+        "fake.ttf isn't a font file"
+    );
+    assert!(names_in(&folder).is_empty());
+    let picture = dir.join("photo.png");
+    fs::write(&picture, "png").unwrap();
+    assert!(yours::kept(&folder, &picture).await.is_err());
     fs::remove_dir_all(dir).unwrap();
 }
