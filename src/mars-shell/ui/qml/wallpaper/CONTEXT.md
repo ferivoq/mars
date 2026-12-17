@@ -62,3 +62,9 @@ triggers; each output's layer moves on its own.
 - Workspace switches (`hypr.monitors`) and `hypr.swipe` are followed only while a depth map is
   in use, so a flat or missing map costs nothing. (`hypr.monitors` itself is always held: the
   shell reads the focused output from it, and `OutputPixels` the decode size.)
+- The music wallpaper (`media.now.music_wallpaper`, core's media CONTEXT.md) breathes the picture
+  toward you with the bass: `MusicBreath` eases `media.wave`'s bass on `Feels.voice`, a
+  `BREATH` spring follows a share of it and each `media.beat` event kicks the spring's speed. Its value
+  is added to the pose's `back`, so it rides on every other motion. It listens only while the
+  depth map is in use and the song plays, and not while the overview or the lock covers the
+  desktop; when it stops listening the spring settles back to rest.

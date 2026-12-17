@@ -72,8 +72,19 @@ LayerSurface {
         onReleased: depthMotion.letGo()
     }
 
+    Topic {
+        id: nowTopic
+        name: depthMotion.moves ? "media.now" : ""
+    }
+    MusicBreath {
+        id: musicBreath
+        listening: depthMotion.moves && nowTopic.data.music_wallpaper === true && nowTopic.data.status === "Playing" && !surface.covered()
+        precision: depthMotion.inPlaceGrowth
+    }
+
     Parallax {
         id: depthMotion
+        breath: musicBreath.value
         width: surface.screenSize.width
         restDepth: surface.launcherShown && !surface.covered() ? -0.5 : 0
         hasDepthMap: picture.depthMapSource.toString() !== ""

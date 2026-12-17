@@ -16,9 +16,10 @@ DepthPose {
     readonly property real inPlaceGrowth: 2 * inPlacePx / (stepBackGrowth * width)
 
     offset: Qt.vector2d(across.value * reach, 0)
-    back: forward.value
+    back: forward.value + breath
 
     property real restDepth: 0
+    property real breath: 0
     property int motion: Parallax.Resting
     property bool fingersOn: false
     property real pathAt: 0

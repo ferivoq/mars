@@ -503,6 +503,12 @@ swipe, an unlock or while the overview zooms, near things in the picture move ag
 then it rests as the plain picture.
 _Avoid_: tilt, 3D effect
 
+**Music wallpaper**:
+The desktop wallpaper moving with the music that plays, through its depth map, turned on from the
+Now Playing card until the song stops. Its one look so far is **breathing**: near things push
+toward you with the bass and each beat.
+_Avoid_: visualizer (that is the card's wave), dancing wallpaper, beat mode
+
 **Still plane**:
 The depth that doesn't move in the parallax: the far background. Nearer things move more.
 _Avoid_: focus, anchor plane
