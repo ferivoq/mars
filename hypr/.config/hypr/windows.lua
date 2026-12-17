@@ -69,10 +69,11 @@ hl.layer_rule({ match = { namespace = "mars-wallpaper" }, no_anim = true })
 -- glass with it; the cards themselves spring in and out on their own.
 for _, layer in ipairs({ "mars-session", "mars-power", "mars-clipboard", "mars-emoji", "mars-wifi",
     "mars-bluetooth", "mars-sound", "mars-vpn", "mars-osd", "mars-dictate", "mars-media", "mars-notifications",
-    "mars-toasts", "mars-claude-popup", "mars-polkit", "mars-setup", "mars-launcher", "mars-lightbox", "mars-calendar",
+    "mars-toasts", "mars-polkit", "mars-setup", "mars-launcher", "mars-lightbox", "mars-calendar",
     "mars-frost", "mars-inbox", "mars-inbox-call", "mars-welcome", "mars-welcome-aside", "mars-privacy", "mars-privacy-corner" }) do
     hl.layer_rule({ match = { namespace = layer }, animation = "fade" })
 end
+hl.layer_rule({ match = { namespace = "^mars-ext\\..+" }, animation = "fade" })
 
 -- Float LocalSend and fzf file picker
 hl.window_rule({ match = { class = "(Share|localsend)" }, float = true, center = true })

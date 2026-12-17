@@ -3,8 +3,8 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-CHECKED_TREES = ["core", "ui", "tools"]
+SOURCES = Path(__file__).resolve().parent.parent.parent
+CHECKED_TREES = ["mars-shell/core", "mars-shell/ui", "mars-shell/tools", "extensions"]
 SKIPPED_DIRS = {"target", "build", "node_modules", "__pycache__", "spikes"}
 SLASH_LANGUAGES = {".rs", ".cpp", ".h", ".qml", ".js", ".frag", ".vert", ".glsl"}
 HASH_LANGUAGES = {".py", ".sh", ".toml", ".cmake"}
@@ -68,8 +68,8 @@ def hash_comments(lines):
 
 def checked_files():
     for tree in CHECKED_TREES:
-        for path in sorted((ROOT / tree).rglob("*")):
-            if not path.is_file() or SKIPPED_DIRS & set(path.relative_to(ROOT).parts):
+        for path in sorted((SOURCES / tree).rglob("*")):
+            if not path.is_file() or SKIPPED_DIRS & set(path.relative_to(SOURCES).parts):
                 continue
             if path.suffix in SLASH_LANGUAGES:
                 yield path, slash_comments
@@ -86,7 +86,7 @@ def main():
         for number in find_comments(scanned):
             found += 1
             if "--count" not in sys.argv:
-                print(f"{path.relative_to(ROOT)}:{number}: {lines[number - 1].strip()}")
+                print(f"{path.relative_to(SOURCES)}:{number}: {lines[number - 1].strip()}")
     if found:
         print(f"{found} comment lines (only `// SAFETY:` is allowed; see AGENTS.md)")
     return 1 if found else 0

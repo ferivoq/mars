@@ -11,4 +11,6 @@ Type=simple
 ExecStart=@MARS_PREFIX@/lib/mars/extensions/%i/run
 Restart=on-failure
 RestartSec=2
+RuntimeDirectory=mars-ext-%i
+RuntimeDirectoryPreserve=yes
 InaccessiblePaths=-%t/mars -%t/mars-dev -%t/mars-shell -%t/mars-shell.sock -%t/mars-ext

@@ -15,6 +15,7 @@ Mars's programs and files through it (shell `${MARS_PREFIX:-/usr}`, Lua `mars_pr
 | `lib/systemd/user/` | user units, slices and drop-ins (`hypridle.service.d`, ...) | `mars/.config/systemd/user`, `ghostty/.config/systemd/user` |
 | `lib/systemd/user-preset/90-mars.preset` | the units on by default | `tools/90-mars.preset` |
 | `share/mars/hypr/` | Mars's Hyprland settings and `hypridle.conf` | `hypr/.config/hypr` |
+| `share/mars/extensions/ID/`, `lib/mars/extensions/ID/run` | an extension's manifest and ui parts, and its program; only from its own package (`mars-ext-ID`), never from `make install` | `src/extensions/ID/share`, its built program |
 | `share/mars/theme/` | schemes, templates, catalogs | `theme` |
 | `share/mars/{brand,browser,data,store,welcome}/`, `features.toml` | data | `mars/.local/share/mars` |
 | `share/mars/cleanup.toml` | the cleanup budgets' defaults | `mars/.config/mars` |
@@ -97,6 +98,8 @@ The same tree for a machine run from this checkout:
   and programs first on PATH, the prefix's `share` first in `XDG_DATA_DIRS` (uwsm's env file,
   desktop entries) and its `etc/xdg` first in `XDG_CONFIG_DIRS` (GTK's settings, the portals). It takes effect at the next login.
 - `share/mars/dev-checkout` holds the checkout's path, for tools that only make sense there.
+- Extensions aren't part of it: `make dev-install-ext ID=claude` builds one and links its
+  `share` folder and program into the prefix, as its package would put them.
 
 It never replaces a file it didn't make, outside the prefix; links to nothing or into the
 checkout (stow's) it does replace. Run again, it adds what is new and removes the links it made
