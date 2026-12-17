@@ -279,7 +279,8 @@ its `mars.capabilities` answer lists `mars.notification` (`LaptopNotifications.l
     Turning it on sends `mars.marker.show` (the laptop advertises its marker for 2 minutes,
     whether or not the device is linked over the network) and asks Android once, filtered on that
     laptop's presence id, so the prompt finds it without Bluetooth pairing or the laptop being
-    discoverable. Offered only to a laptop that lists `mars.marker.show`, which also means it
+    discoverable; and on its address once bonded (`BluetoothHid.bondedAddress`): while the
+    pointer's LE link to the laptop is up, the prompt's scan never sees the marker. Offered only to a laptop that lists `mars.marker.show`, which also means it
     reads the answers below. A screen read with no laptop link is then sent again, allowed to
     start, while the device is awake and unlocked: `.pressed {opened: true}`; locked or asleep,
     nothing opens: `{locked: true}`. A `FLAG_ONE_SHOT` one, spent by the read, gets the plain

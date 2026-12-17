@@ -23,11 +23,11 @@ Device → laptop:
   refused over 128 KiB, not a PNG, or not matching its hash.
 - `mars.notification.replied {key, error?}`: what became of a reply.
 - `mars.notification.pressed {key, action, url?, opened?, locked?}`: what a pressed `screens`
-  button turned out to be: `url` when it was a web link or a map link (`geo:`, `google.navigation:`),
-  none when its screen is inside the app; `opened` when the device opened that screen itself
-  (nothing is shown here), `locked` when it would have but was locked or asleep. Taken only within 15 s of a press this laptop sent for that key and
-  action (`presses.rs`); otherwise a device could open links here unasked and go around **Opens
-  links**.
+  button turned out to be: `url` when it was a web link or a map link (`geo:`,
+  `google.navigation:`), none when its screen is inside the app; `opened` when the device opened
+  that screen itself (nothing is shown here), `locked` when it would have but was locked or
+  asleep. Taken only within 15 s of a press this laptop sent for that key and action
+  (`presses.rs`); otherwise a device could open links here unasked and go around **Opens links**.
 
 Laptop → device: `mars.notification.action {key, action, label}`, `.reply {key, action, label,
 text}` (text at most 4000 characters; `action` is the index, `label` its title so the device can

@@ -295,6 +295,18 @@ async fn next_press(
     }
 }
 
+fn video_note(key: &str) -> serde_json::Value {
+    serde_json::json!({
+        "key": key,
+        "app": "com.example.video",
+        "appName": "Video",
+        "title": "A new video",
+        "text": "From a channel",
+        "opens": true,
+        "clearable": true,
+    })
+}
+
 #[tokio::test(flavor = "current_thread")]
 async fn a_click_on_a_note_opens_the_link_the_device_reads_from_it() {
     let name = format!("mars-link-click-on-note-test-{}", std::process::id());
@@ -316,32 +328,27 @@ async fn a_click_on_a_note_opens_the_link_the_device_reads_from_it() {
         announce_and_be_dialled(&device, &code, &paired).await;
     wait_until_linked(&proxy).await;
 
-    let key = "0|com.example.video|1|null|10001";
-    let body = serde_json::json!({
-        "key": key,
-        "app": "com.example.video",
-        "appName": "Video",
-        "title": "A new video",
-        "text": "From a channel",
-        "opens": true,
-        "clearable": true,
-    });
-    send_packet(&mut stream, &mut session.sealer, "mars.notification", body).await;
-    let (id, _) = time::timeout(WAIT, notices.next_shown()).await.unwrap();
-
     let answers = [
         serde_json::json!({ "url": SHARED_LINK }),
         serde_json::json!({}),
         serde_json::json!({ "opened": true }),
         serde_json::json!({ "locked": true }),
     ];
-    let tapped = serde_json::json!({ "key": key, "action": "tap", "label": "" });
-    for told in answers {
+    let mut notes = Vec::new();
+    for n in 0..answers.len() {
+        let key = format!("0|com.example.video|{n}|null|10001");
+        let note = video_note(&key);
+        send_packet(&mut stream, &mut session.sealer, "mars.notification", note).await;
+        let (id, _) = time::timeout(WAIT, notices.next_shown()).await.unwrap();
+        notes.push((id, key));
+    }
+    for ((id, key), mut answer) in notes.into_iter().zip(answers) {
         notices.press(id, OPEN_ACTION).await;
         let pressed = next_press(&mut stream, &mut records, &mut session.opener).await;
+        let tapped = serde_json::json!({ "key": key, "action": "tap", "label": "" });
         assert_eq!(pressed, tapped);
-        let mut answer = serde_json::json!({ "key": key, "action": "tap" });
-        answer.as_object_mut().unwrap().extend(told.as_object().unwrap().clone());
+        answer["key"] = key.into();
+        answer["action"] = "tap".into();
         let kind = "mars.notification.pressed";
         send_packet(&mut stream, &mut session.sealer, kind, answer).await;
     }

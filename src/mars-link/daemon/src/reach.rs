@@ -68,8 +68,7 @@ impl Reach {
     }
 
     pub(crate) fn show_marker(&self) {
-        *lock(&self.marker_shown_until) =
-            Some(Instant::now() + MARKER_SHOWN_FOR);
+        *lock(&self.marker_shown_until) = Some(Instant::now() + MARKER_SHOWN_FOR);
         self.check_again();
     }
 
@@ -173,7 +172,9 @@ pub(crate) async fn follow(
         drop(setup_running);
         let shown_until = reach.marker_shown_until();
         if let Some(marker) = &marker
-            && let Err(error) = marker.set(pairing || unreached || shown_until.is_some()).await
+            && let Err(error) = marker
+                .set(pairing || unreached || shown_until.is_some())
+                .await
         {
             log::debug!("the Bluetooth marker: {error}");
         }
