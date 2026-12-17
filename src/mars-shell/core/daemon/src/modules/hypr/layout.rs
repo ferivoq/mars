@@ -38,6 +38,7 @@ pub(super) struct Layout {
     shortcuts: Shortcuts,
     workspaces_unread: bool,
     active_unread: bool,
+    plugins_unread: bool,
 }
 
 impl Layout {
@@ -53,6 +54,7 @@ impl Layout {
             shortcuts,
             workspaces_unread: false,
             active_unread: false,
+            plugins_unread: false,
         }
     }
 
@@ -114,8 +116,8 @@ impl Layout {
                     self.refresh(ctx, changed).await;
                 }
                 _ = bar_changes.changed_topics() => self.publish_bars(ctx),
-                () = tokio::time::sleep(READ_AGAIN_AFTER), if self.workspaces_unread || self.active_unread => {
-                    let again = Changed::reading(self.workspaces_unread, self.active_unread);
+                () = tokio::time::sleep(READ_AGAIN_AFTER), if self.workspaces_unread || self.active_unread || self.plugins_unread => {
+                    let again = Changed::reading(self.workspaces_unread, self.active_unread, self.plugins_unread);
                     self.refresh(ctx, again).await;
                 }
                 cmd = ctx.cmd() => self.command(ctx, cmd),
@@ -146,9 +148,13 @@ impl Layout {
         }
         if changed.config_loads + changed.status_changes > 0 {
             match plugins::read().await {
-                Ok(loaded) => ctx.state(plugins::TOPIC, loaded),
+                Ok(loaded) => {
+                    self.plugins_unread = false;
+                    ctx.state(plugins::TOPIC, loaded);
+                }
                 Err(error) => {
                     log::warn!("Hyprland: {error}");
+                    self.plugins_unread = true;
                     none_known_yet(ctx);
                 }
             }

@@ -85,10 +85,11 @@ impl Changed {
         status_changes: 0,
     };
 
-    pub(super) fn reading(layout: bool, active_window: bool) -> Changed {
+    pub(super) fn reading(layout: bool, active_window: bool, plugins: bool) -> Changed {
         Changed {
             layout,
             active_window,
+            status_changes: usize::from(plugins),
             ..Changed::default()
         }
     }

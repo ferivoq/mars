@@ -222,7 +222,8 @@ modifiers, added }` that hypr/shortcuts.lua reads with `loadfile(path, "t", {})`
   monitor focus).
 - A read with no answer (each query gets 500 ms; Hyprland busy at login, or a slow machine
   starting every module at once) is read again every second until one answers, so the bar never
-  waits for the next event to show the workspaces.
+  waits for the next event to show the workspaces. The loaded plugins' list is read again the
+  same way, so a reload that keeps Hyprland busy never leaves Settings thinking a plugin is missing.
 
 - `openwindow` and `hyprskeleton>>reserved`, `claimed`, `released` and `cancelled` lines are
   told to the `launch` module as commands, in the order they came, before the queries that follow
