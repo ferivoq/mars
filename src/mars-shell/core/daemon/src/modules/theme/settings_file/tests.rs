@@ -60,6 +60,77 @@ fn a_missing_file_is_made_and_defaults_fill_the_rest() {
 }
 
 #[test]
+fn your_pictures_and_the_wallpaper_effects_round_trip_in_their_order() {
+    let path = scratch("yours");
+    let pictures = vec![
+        YourPicture {
+            path: PathBuf::from("/w/yours/b.jpg"),
+            name: "a \"quoted\" lake".into(),
+        },
+        YourPicture {
+            path: PathBuf::from("/w/yours/a.png"),
+            name: "dunes".into(),
+        },
+    ];
+    let settings = update_table(
+        &path,
+        WALLPAPER,
+        &[
+            (YOURS, your_pictures_entry(&pictures)),
+            ("darken", Entry::Integer(35)),
+            ("blur", Entry::Integer(140)),
+        ],
+    )
+    .unwrap();
+    assert_eq!(settings.wallpaper.yours, pictures);
+    assert_eq!(settings.wallpaper.effects.darken, 35);
+    assert_eq!(settings.wallpaper.effects.blur, 100);
+    assert_eq!(read_settings(&path).unwrap().wallpaper.yours, pictures);
+    let cleared = update_table(&path, WALLPAPER, &[(YOURS, your_pictures_entry(&[]))]).unwrap();
+    assert!(cleared.wallpaper.yours.is_empty());
+    assert!(!fs::read_to_string(&path).unwrap().contains("yours"));
+    fs::remove_dir_all(path.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn your_pictures_read_as_a_list_of_tables_and_an_unreadable_list_is_marked() {
+    let path = scratch("yours-tables");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let written = |text: &str| {
+        fs::write(&path, text).unwrap();
+        read_settings(&path).unwrap().wallpaper
+    };
+    let tables = written(
+        "[[wallpaper.yours]]\npath = \"/w/yours/b.jpg\"\nname = \"lake\"\n\n[[wallpaper.yours]]\npath = \"/w/yours/a.png\"\nname = \"dunes\"\n",
+    );
+    assert_eq!(
+        tables.yours,
+        [
+            YourPicture {
+                path: PathBuf::from("/w/yours/b.jpg"),
+                name: "lake".into(),
+            },
+            YourPicture {
+                path: PathBuf::from("/w/yours/a.png"),
+                name: "dunes".into(),
+            },
+        ]
+    );
+    assert!(!tables.yours_unreadable);
+    assert!(!written("[wallpaper]\nfollow = true\n").yours_unreadable);
+    for unreadable in [
+        "[wallpaper]\nyours = \"/w/yours/a.png\"\n",
+        "[wallpaper]\nyours = [{ path = \"/w/yours/a.png\" }]\n",
+        "[wallpaper]\nyours = [\"/w/yours/a.png\"]\n",
+    ] {
+        let wallpaper = written(unreadable);
+        assert!(wallpaper.yours_unreadable, "{unreadable}");
+        assert!(wallpaper.yours.is_empty(), "{unreadable}");
+    }
+    fs::remove_dir_all(path.parent().unwrap()).unwrap();
+}
+
+#[test]
 fn the_sounds_table_and_its_picks_round_trip_beside_the_others() {
     let path = scratch("sounds");
     fs::create_dir_all(path.parent().unwrap()).unwrap();

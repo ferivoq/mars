@@ -1,8 +1,10 @@
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
-use toml_edit::{Item, Table};
+use toml_edit::{Item, Table, TableLike};
 
-use super::keys::{FAVOURITES, PICK};
+use super::keys::{FAVOURITES, PICK, YOUR_PICTURE_NAME, YOUR_PICTURE_PATH, YOURS};
+use super::types::YourPicture;
 
 pub(super) fn text_in(table: Option<&Table>, key: &str) -> Option<String> {
     table?.get(key)?.as_str().map(String::from)
@@ -38,6 +40,30 @@ pub(super) fn favourites_in(wallpaper: Option<&Table>) -> BTreeMap<String, Vec<S
                 .collect();
             Some((scheme.to_string(), urls))
         })
+        .collect()
+}
+
+fn your_picture_of(picture: &dyn TableLike) -> Option<YourPicture> {
+    Some(YourPicture {
+        path: PathBuf::from(picture.get(YOUR_PICTURE_PATH)?.as_str()?),
+        name: picture.get(YOUR_PICTURE_NAME)?.as_str()?.to_string(),
+    })
+}
+
+pub(super) fn your_pictures_in(wallpaper: Option<&Table>) -> Option<Vec<YourPicture>> {
+    let Some(listed) = wallpaper.and_then(|table| table.get(YOURS)) else {
+        return Some(Vec::new());
+    };
+    if let Some(tables) = listed.as_array_of_tables() {
+        return tables
+            .iter()
+            .map(|picture| your_picture_of(picture))
+            .collect();
+    }
+    listed
+        .as_array()?
+        .iter()
+        .map(|picture| your_picture_of(picture.as_inline_table()?))
         .collect()
 }
 

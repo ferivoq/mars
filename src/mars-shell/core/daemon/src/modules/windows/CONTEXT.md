@@ -44,7 +44,8 @@ writes the numbers in effect to the `panel_*` keys with each choice, and while f
 them. A missing key reads as the chosen preset's number (Clear's for Custom or an unknown
 choice), or as the windows' own while `panel_glass` is "follow", in both core and the Lua; a
 missing windows' key reads as the chosen `glass` preset's (Frosted's for Custom or an unknown
-choice). Panels have no blur of their own: they use the windows'. The shell's glass ground (`ground`, `others_ground`,
+choice). Panels have no blur of their own: they use the windows', or Frosted's while the windows have none
+and the panels show glass (the Lua's rule, published as `panel_glass.blur` for pictures of the desktop). The shell's glass ground (`ground`, `others_ground`,
 `panel_glass.ground`) is derived here once, from the opacity, never in QML: below Frosted it falls
 fast to a floor of 10 with the mars-glass lens (it darkens what is behind) and 45 without it,
 where a light ground over little blur can't be read; a panel ground under the floor reads at it.

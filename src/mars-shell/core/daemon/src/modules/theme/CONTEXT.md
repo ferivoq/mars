@@ -139,7 +139,7 @@ Topics:
   `$XDG_STATE_HOME/mars/wallpaper` (see the wallpaper module).
 - `wallpaper` (state): `{"origin": s|null, "name": s|null, "recolour": b, "follow": b,
   "busy": b, "bytes": i}`. `origin` as in settings.toml (`owner/repo/path/in/repo.png`, or
-  `file:/abs/path` for "Yours", or the URL for any other https picture); `name` readable from the
+  `file:/abs/path` for "Yours": the kept copy's path, see `yours` below; or the URL for any other https picture); `name` readable from the
   file stem (`-`/`_` → spaces); both absent from the state (a merge patch drops nulls) when no
   wallpaper was set from Settings. `recolour`: whether the picture shown is a recolour
   (`[wallpaper] made_for` is set), so it changes when an apply recolours it or brings the
@@ -152,6 +152,13 @@ Topics:
   3.1a; the wallpaper module's CONTEXT.md).
   `"favourites": {scheme id: [{"url": s, "name": s, "origin": s, "made_for": [scheme id]}]}`,
   newest first, `{}` when none; `name`, `origin` and `made_for` as the catalog gives them.
+  `"darken": n, "blur": n`: the wallpaper effects, 0 (off) to 100 (`[wallpaper] darken`/`blur`,
+  absent while 0), drawn by the UI over the picture; core never renders them.
+  `"yours": [{"path": s, "name": s}]`: the pictures the person chose, newest first, `[]` when
+  none (`[wallpaper] yours`, the wallpaper module's CONTEXT.md, "Yours"). The picture in effect
+  is the one whose `"file:" + path` equals `origin`; `name` is the chosen file's stem as words.
+  The topic's own `name` is `[wallpaper] name` when set (a picture of yours, kept with `origin`
+  so it outlives a remove), else read from `origin`.
   `"recolours": {"made_for_scheme": b, "other": b}`: whether a picture picked now
   (`wallpaper.set`/`try`, or the scheme's own pick) is recoloured, for one made for the scheme
   in effect and for any other; Settings shows its tiles by it. The rule is the wallpaper
@@ -243,6 +250,15 @@ Commands (every one replies once; errors use the usual codes):
   topic shows it. Then the kept original is recoloured at that strength in the same
   coalesced apply as theme changes (with the current scheme when following, else with the
   palette the current file was made for). Outside 0..1 → `bad_request`. Acting.
+- `wallpaper.effects {"darken"?: n, "blur"?: n}` → `{}` (whole numbers 0..100, at least one,
+  else `bad_request`):
+  always saves them, during a trial too (as `wallpaper.favourite`): effects are not part of a
+  theme, so a reverted trial keeps them. No apply, no picture touched. Acting.
+- `wallpaper.yours_remove {"path": s}` → `{}`: takes a `yours` path out of the list (saved and
+  tried) and deletes the kept copy, both under the settings folder lock, so a pick at the same
+  time can't list it again. A path outside the yours folder → `bad_request`; one already gone is
+  done (`{}`). The picture on screen stays: its `STAMP-original` is a second link to
+  the same file, and it keeps its `name`. Acting.
 - `wallpaper.choose {}` → `{"path": "/abs/file"}` or `{"path": null}` when cancelled. The
   portal's chooser, one picture, filter *.jpg *.jpeg *.png. No timeout (waits on the user).
 - `wallpaper.thumb {"url": "https://…"}` → `{"path": "/abs/….jpg"}`. Core looks the URL's

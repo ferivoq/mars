@@ -144,6 +144,7 @@ pub(super) async fn shipped_recoloured(
         ("file", text_entry(&file)),
         ("original", text_entry(&shipped.picture)),
         ("origin", Entry::Text(shipped.origin.clone())),
+        ("name", Entry::Absent),
         ("strength", Entry::Number(recipe.strength)),
         ("made_for", Entry::Text(recipe.made_for())),
     ];

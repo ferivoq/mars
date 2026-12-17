@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::io;
+use std::ops::RangeInclusive;
 use std::path::PathBuf;
 
 use thiserror::Error;
@@ -24,16 +25,33 @@ pub struct ThemeChoice {
 }
 
 pub const DEFAULT_STRENGTH: f64 = 0.85;
+pub const EFFECT_PERCENTS: RangeInclusive<i64> = 0..=100;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WallpaperEffects {
+    pub darken: i64,
+    pub blur: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct YourPicture {
+    pub path: PathBuf,
+    pub name: String,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct WallpaperSetting {
     pub file: Option<PathBuf>,
     pub original: Option<PathBuf>,
     pub origin: Option<String>,
+    pub name: Option<String>,
     pub made_for: Option<String>,
     pub strength: f64,
     pub favourites: BTreeMap<String, Vec<String>>,
     pub follow: bool,
+    pub effects: WallpaperEffects,
+    pub yours: Vec<YourPicture>,
+    pub yours_unreadable: bool,
 }
 
 impl Default for WallpaperSetting {
@@ -42,10 +60,14 @@ impl Default for WallpaperSetting {
             file: None,
             original: None,
             origin: None,
+            name: None,
             made_for: None,
             strength: DEFAULT_STRENGTH,
             favourites: BTreeMap::new(),
             follow: true,
+            effects: WallpaperEffects::default(),
+            yours: Vec::new(),
+            yours_unreadable: false,
         }
     }
 }

@@ -7,6 +7,7 @@ pub mod common;
 
 use std::fmt::Write;
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::os::unix::fs::symlink;
 use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
@@ -188,13 +189,22 @@ fn scheme_ids(socket: &Path) -> Vec<String> {
         .collect()
 }
 
-fn wallpaper_files(core: &Core) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(core.dir.join("state/mars/wallpaper"))
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+fn files_in(folder: &Path) -> Vec<String> {
+    let Ok(entries) = fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .map(|entry| entry.unwrap())
+        .filter(|entry| entry.file_type().unwrap().is_file())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .collect();
     names.sort();
     names
+}
+
+fn wallpaper_files(core: &Core) -> Vec<String> {
+    assert!(core.dir.join("state/mars/wallpaper").is_dir());
+    files_in(&core.dir.join("state/mars/wallpaper"))
 }
 
 #[test]
@@ -1138,7 +1148,11 @@ fn an_observing_core_changes_nothing() {
 }
 
 fn sha1_hex(text: &str) -> String {
-    Sha1::digest(text.as_bytes())
+    bytes_sha1_hex(text.as_bytes())
+}
+
+fn bytes_sha1_hex(bytes: &[u8]) -> String {
+    Sha1::digest(bytes)
         .iter()
         .fold(String::new(), |mut hex, byte| {
             write!(hex, "{byte:02x}").unwrap();
@@ -1435,6 +1449,308 @@ fn a_favourite_stays_on_disk_and_is_downloaded_once() {
     let left = wallpaper_files(&core);
     assert_eq!(left.len(), 2, "{left:?}");
     assert!(!left.contains(&original), "{left:?}");
+}
+
+fn yours_dir(core: &Core) -> PathBuf {
+    core.dir.join("state/mars/wallpaper/yours")
+}
+
+fn picture_of_yours(home: &Home, name: &str, content: &str) -> PathBuf {
+    let picture = home.path(name);
+    fs::write(
+        &picture,
+        [b"\x89PNG\r\n\x1a\n".as_slice(), content.as_bytes()].concat(),
+    )
+    .unwrap();
+    picture
+}
+
+fn kept_copy_of(core: &Core, picture: &Path) -> PathBuf {
+    let sha = bytes_sha1_hex(&fs::read(picture).unwrap());
+    yours_dir(core).join(format!("{sha}.png"))
+}
+
+fn chosen(client: &mut Client, verb: &str, picture: &Path) {
+    let set = client
+        .call(verb, json!({"path": picture.to_str().unwrap()}))
+        .unwrap();
+    assert_eq!(set.unwrap(), json!({}));
+}
+
+fn yours_listed(socket: &Path) -> Vec<(PathBuf, String)> {
+    snap(socket, "wallpaper")["yours"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|picture| {
+            (
+                PathBuf::from(picture["path"].as_str().unwrap()),
+                picture["name"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect()
+}
+
+fn file_origin(file: &Path) -> Value {
+    json!(format!("file:{}", file.display()))
+}
+
+#[test]
+fn a_picture_of_your_own_is_kept_once_newest_first_until_removed() {
+    let home = Home::new("yours");
+    let core = home.core("theme,wallpaper");
+    let socket = core.socket();
+    let mut client = core.client(Role::Ctl);
+    let lake = picture_of_yours(&home, "a_lake.png", "lake");
+    let dunes = picture_of_yours(&home, "dunes.png", "dunes");
+    let lake_again = picture_of_yours(&home, "lake-copy.png", "lake");
+    for picture in [&lake, &dunes, &lake_again] {
+        chosen(&mut client, "wallpaper.set", picture);
+    }
+    let (kept_lake, kept_dunes) = (kept_copy_of(&core, &lake), kept_copy_of(&core, &dunes));
+    assert_eq!(
+        yours_listed(&socket),
+        [
+            (kept_lake.clone(), "lake copy".to_string()),
+            (kept_dunes.clone(), "dunes".to_string()),
+        ],
+        "the same picture chosen again moves to the front, kept once"
+    );
+    assert_eq!(files_in(&yours_dir(&core)).len(), 2);
+    let state = snap(&socket, "wallpaper");
+    assert_eq!(state["origin"], file_origin(&kept_lake));
+    assert_eq!(state["name"], "lake copy");
+    assert!(
+        [&lake, &dunes, &lake_again]
+            .iter()
+            .all(|picture| picture.is_file()),
+        "the user's own files stay"
+    );
+
+    chosen(&mut client, "wallpaper.set", &kept_dunes);
+    assert_eq!(yours_listed(&socket)[0].0, kept_dunes);
+    assert_eq!(yours_listed(&socket).len(), 2);
+    assert_eq!(files_in(&yours_dir(&core)).len(), 2, "no second copy");
+    let state = snap(&socket, "wallpaper");
+    assert_eq!(state["origin"], file_origin(&kept_dunes));
+    assert_eq!(state["name"], "dunes");
+    let shown = state["file"].clone();
+    let original = wallpaper_files(&core)
+        .into_iter()
+        .find(|file| file.ends_with("-original.png"))
+        .map(|file| core.dir.join("state/mars/wallpaper").join(file))
+        .unwrap();
+    let inode = |file: &Path| fs::metadata(file).unwrap().ino();
+    assert_eq!(
+        inode(&original),
+        inode(&kept_dunes),
+        "the original is the kept copy, linked, not a second copy"
+    );
+
+    removing_the_one_on_screen_keeps_it(
+        &home,
+        &socket,
+        &mut client,
+        (&kept_dunes, &shown, &original),
+        &kept_lake,
+    );
+    let outside = client
+        .call("wallpaper.yours_remove", json!({"path": dunes}))
+        .unwrap();
+    assert_eq!(outside.unwrap_err().code, "bad_request");
+    assert!(dunes.is_file());
+}
+
+fn removing_the_one_on_screen_keeps_it(
+    home: &Home,
+    socket: &Path,
+    client: &mut Client,
+    on_screen: (&Path, &Value, &Path),
+    kept_lake: &Path,
+) {
+    let (kept_dunes, shown, original) = on_screen;
+    let removed = client
+        .call("wallpaper.yours_remove", json!({"path": kept_dunes}))
+        .unwrap();
+    assert_eq!(removed.unwrap(), json!({}));
+    assert!(!kept_dunes.exists());
+    assert_eq!(
+        yours_listed(socket),
+        [(kept_lake.to_path_buf(), "lake copy".to_string())]
+    );
+    let state = snap(socket, "wallpaper");
+    assert_eq!(state["file"], *shown);
+    assert!(
+        Path::new(shown.as_str().unwrap()).is_file() && original.is_file(),
+        "the picture on screen stays"
+    );
+    assert_eq!(state["origin"], file_origin(kept_dunes));
+    assert_eq!(
+        state["name"], "dunes",
+        "the picture on screen keeps its name"
+    );
+    assert!(
+        !home
+            .settings()
+            .contains(&format!("path = \"{}\"", kept_dunes.display())),
+        "{}",
+        home.settings()
+    );
+
+    let again = client
+        .call("wallpaper.yours_remove", json!({"path": kept_dunes}))
+        .unwrap();
+    assert!(again.is_ok(), "removing it again is done already");
+}
+
+#[test]
+fn a_tried_picture_of_your_own_joins_yours_only_once_saved() {
+    let home = Home::new("yours-try");
+    let core = trying_core(&home, "30");
+    let socket = core.socket();
+    let mut client = core.client(Role::Ctl);
+    let lake = picture_of_yours(&home, "lake.png", "lake");
+    chosen(&mut client, "wallpaper.try", &lake);
+    eventually(SHORT_WAIT, || {
+        snap(&socket, "wallpaper")["saved"].is_object()
+    });
+    assert_eq!(yours_listed(&socket).len(), 1, "the trial shows it");
+    assert_eq!(snap(&socket, "wallpaper")["saved"]["yours"], json!([]));
+    assert!(!home.settings().contains("yours = "), "{}", home.settings());
+
+    client.call("settings.revert", json!({})).unwrap().unwrap();
+    eventually(SHORT_WAIT, || yours_listed(&socket).is_empty());
+    assert!(!home.settings().contains("yours = "), "{}", home.settings());
+
+    chosen(&mut client, "wallpaper.try", &lake);
+    client.call("settings.save", json!({})).unwrap().unwrap();
+    eventually(SHORT_WAIT, || snap(&socket, "wallpaper")["saved"].is_null());
+    assert_eq!(
+        yours_listed(&socket),
+        [(kept_copy_of(&core, &lake), "lake".to_string())]
+    );
+    assert!(home.settings().contains("yours = "), "{}", home.settings());
+}
+
+#[test]
+fn at_start_only_the_listed_pictures_of_yours_stay() {
+    let home = Home::new("yours-sweep");
+    let mut core = home.core("theme,wallpaper");
+    let mut client = core.client(Role::Ctl);
+    let lake = picture_of_yours(&home, "lake.png", "lake");
+    chosen(&mut client, "wallpaper.set", &lake);
+    let listed = files_in(&yours_dir(&core));
+    assert_eq!(listed.len(), 1, "{listed:?}");
+    for left_over in ["0000.png", "1700.part"] {
+        fs::write(yours_dir(&core).join(left_over), "").unwrap();
+    }
+    drop(client);
+    core.stop();
+    core.restart();
+    eventually(SHORT_WAIT, || files_in(&yours_dir(&core)) == listed);
+}
+
+#[test]
+fn an_unreadable_list_of_yours_keeps_every_kept_copy() {
+    let home = Home::new("yours-unreadable");
+    let mut core = home.core("theme,wallpaper");
+    let mut client = core.client(Role::Ctl);
+    let lake = picture_of_yours(&home, "lake.png", "lake");
+    chosen(&mut client, "wallpaper.set", &lake);
+    let kept = files_in(&yours_dir(&core));
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    drop(client);
+    core.stop();
+    let left_over = core.dir.join("state/mars/wallpaper/0000.jpg");
+    fs::write(&left_over, "").unwrap();
+    let settings = home.settings();
+    let start = settings.find("yours = ").unwrap();
+    let end = start + settings[start..].find('\n').unwrap();
+    let broken = format!("{}yours = \"lake\"{}", &settings[..start], &settings[end..]);
+    fs::write(home.path(".config/mars/settings.toml"), broken).unwrap();
+    core.restart();
+    eventually(SHORT_WAIT, || !left_over.exists());
+    assert_eq!(snap(&core.socket(), "wallpaper")["yours"], json!([]));
+    assert_eq!(files_in(&yours_dir(&core)), kept, "the sweep kept them");
+
+    let mut client = core.client(Role::Ctl);
+    let dunes = picture_of_yours(&home, "dunes.png", "dunes");
+    chosen(&mut client, "wallpaper.set", &dunes);
+    assert!(
+        home.settings().contains("yours = \"lake\""),
+        "a pick leaves the unreadable list as it was: {}",
+        home.settings()
+    );
+    drop(client);
+    core.stop();
+    fs::write(&left_over, "").unwrap();
+    core.restart();
+    eventually(SHORT_WAIT, || !left_over.exists());
+    let left = files_in(&yours_dir(&core));
+    assert!(kept.iter().all(|file| left.contains(file)), "{left:?}");
+}
+
+#[test]
+fn choosing_what_is_not_a_picture_copies_nothing() {
+    let home = Home::new("yours-refused");
+    let core = home.core("theme,wallpaper");
+    let mut client = core.client(Role::Ctl);
+    let fifo = home.path("pipe.png");
+    let made = std::process::Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap();
+    assert!(made.success());
+    for refused in [Path::new("/dev/zero"), fifo.as_path()] {
+        let answer = client
+            .call("wallpaper.set", json!({"path": refused.to_str().unwrap()}))
+            .unwrap();
+        assert_eq!(answer.unwrap_err().code, "failed", "{}", refused.display());
+    }
+    assert!(files_in(&yours_dir(&core)).is_empty());
+}
+
+#[test]
+fn the_wallpaper_effects_are_saved_and_kept_out_of_the_file_while_off() {
+    let home = Home::new("effects");
+    let core = home.core("wallpaper");
+    let socket = core.socket();
+    let mut client = core.client(Role::Ctl);
+    let effects = || {
+        let state = snap(&socket, "wallpaper");
+        (state["darken"].clone(), state["blur"].clone())
+    };
+    assert_eq!(effects(), (json!(0), json!(0)));
+    client
+        .call("wallpaper.effects", json!({"darken": 35}))
+        .unwrap()
+        .unwrap();
+    assert_eq!(effects(), (json!(35), json!(0)));
+    assert!(
+        home.settings().contains("darken = 35"),
+        "{}",
+        home.settings()
+    );
+    client
+        .call("wallpaper.effects", json!({"darken": 0, "blur": 60}))
+        .unwrap()
+        .unwrap();
+    assert_eq!(effects(), (json!(0), json!(60)));
+    let settings = home.settings();
+    assert!(
+        !settings.contains("darken") && settings.contains("blur = 60"),
+        "{settings}"
+    );
+    for wrong in [
+        json!({}),
+        json!({"blur": true}),
+        json!({"blur": 101}),
+        json!({"darken": -1}),
+        json!({"darken": 3.5}),
+    ] {
+        let answer = client.call("wallpaper.effects", wrong).unwrap();
+        assert_eq!(answer.unwrap_err().code, "bad_request");
+    }
 }
 
 #[test]

@@ -348,3 +348,20 @@ fn a_wrong_panel_choice_number_or_rim_is_a_bad_request() {
         );
     }
 }
+
+#[test]
+fn panels_publish_the_blur_the_compositor_gives_them() {
+    let blurred = saved_following(clear_windows());
+    let look = PanelLook::in_effect(&blurred, &in_the_repo(), true);
+    assert_eq!(look.published(&blurred, &in_the_repo(), true)["blur"], 50);
+
+    let unblurred = saved_following(Look {
+        blur: 0,
+        ..clear_windows()
+    });
+    let look = PanelLook::in_effect(&unblurred, &in_the_repo(), true);
+    assert_eq!(
+        look.published(&unblurred, &in_the_repo(), true)["blur"],
+        in_the_repo().windows.frosted.blur
+    );
+}

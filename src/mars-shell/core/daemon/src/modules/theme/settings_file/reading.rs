@@ -24,15 +24,16 @@ use super::keys::{
 };
 use super::table_values::{
     favourites_in, flag_in, flags_of, flags_under, integer_in, integers_in, number_in, picks_in,
-    text_in, texts_in,
+    text_in, texts_in, your_pictures_in,
 };
 use super::text_size::TextSize;
 use super::types::{
     AppsSetting, BarSetting, BatterySetting, BrowserSetting, CameraChoice, CameraSetting,
     ClockSetting, CornersSetting, DEFAULT_NOTIFICATIONS_VOLUME, DEFAULT_SYSTEM_VOLUME,
-    FilesSetting, FingerprintSetting, FontChoice, FontsSetting, GameModeSetting, IconColor,
-    IdleSetting, IdleTimes, NightlightSetting, PointerSetting, Settings, SettingsError,
-    SoundsSetting, TerminalSetting, ThemeChoice, WallpaperSetting, WindowsSetting,
+    EFFECT_PERCENTS, FilesSetting, FingerprintSetting, FontChoice, FontsSetting, GameModeSetting,
+    IconColor, IdleSetting, IdleTimes, NightlightSetting, PointerSetting, Settings, SettingsError,
+    SoundsSetting, TerminalSetting, ThemeChoice, WallpaperEffects, WallpaperSetting,
+    WindowsSetting,
 };
 
 pub fn read_settings(path: &Path) -> Result<Settings, SettingsError> {
@@ -41,26 +42,16 @@ pub fn read_settings(path: &Path) -> Result<Settings, SettingsError> {
 
 pub(super) fn settings_in(document: &DocumentMut) -> Settings {
     let theme = document.get(THEME).and_then(Item::as_table);
-    let wallpaper = document.get(WALLPAPER).and_then(Item::as_table);
     let sounds = document.get(SOUNDS).and_then(Item::as_table);
     let browser = document.get(BROWSER).and_then(Item::as_table);
     let game_mode = document.get(GAME_MODE).and_then(Item::as_table);
-    let defaults = WallpaperSetting::default();
     let browser_defaults = BrowserSetting::default();
     Settings {
         theme: ThemeChoice {
             scheme: text_in(theme, "scheme"),
             accent: text_in(theme, "accent"),
         },
-        wallpaper: WallpaperSetting {
-            file: text_in(wallpaper, "file").map(PathBuf::from),
-            original: text_in(wallpaper, "original").map(PathBuf::from),
-            origin: text_in(wallpaper, "origin"),
-            made_for: text_in(wallpaper, "made_for"),
-            strength: number_in(wallpaper, "strength").unwrap_or(defaults.strength),
-            favourites: favourites_in(wallpaper),
-            follow: flag_in(wallpaper, "follow").unwrap_or(defaults.follow),
-        },
+        wallpaper: wallpaper_in(document.get(WALLPAPER).and_then(Item::as_table)),
         sounds: SoundsSetting {
             theme: text_in(sounds, "theme"),
             notifications_volume: number_in(sounds, NOTIFICATIONS_VOLUME)
@@ -98,6 +89,32 @@ pub(super) fn settings_in(document: &DocumentMut) -> Settings {
         nightlight: nightlight_in(document.get(NIGHTLIGHT).and_then(Item::as_table)),
         fingerprint: fingerprint_in(document.get(FINGERPRINT).and_then(Item::as_table)),
     }
+}
+
+fn wallpaper_in(table: Option<&Table>) -> WallpaperSetting {
+    let defaults = WallpaperSetting::default();
+    let yours = your_pictures_in(table);
+    WallpaperSetting {
+        file: text_in(table, "file").map(PathBuf::from),
+        original: text_in(table, "original").map(PathBuf::from),
+        origin: text_in(table, "origin"),
+        name: text_in(table, "name"),
+        made_for: text_in(table, "made_for"),
+        strength: number_in(table, "strength").unwrap_or(defaults.strength),
+        favourites: favourites_in(table),
+        follow: flag_in(table, "follow").unwrap_or(defaults.follow),
+        effects: WallpaperEffects {
+            darken: effect_in(table, "darken").unwrap_or(defaults.effects.darken),
+            blur: effect_in(table, "blur").unwrap_or(defaults.effects.blur),
+        },
+        yours_unreadable: yours.is_none(),
+        yours: yours.unwrap_or_default(),
+    }
+}
+
+fn effect_in(table: Option<&Table>, key: &str) -> Option<i64> {
+    integer_in(table, key)
+        .map(|percent| percent.clamp(*EFFECT_PERCENTS.start(), *EFFECT_PERCENTS.end()))
 }
 
 fn apps_in(table: Option<&Table>) -> AppsSetting {

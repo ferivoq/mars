@@ -107,10 +107,19 @@ impl PanelLook {
         bend_installed: bool,
     ) -> Value {
         let mut shown = self.numbers();
+        shown["blur"] = json!(self.compositor_blur(saved, presets));
         shown["choice"] = json!(choice_in_effect(saved));
         shown["least_ground"] = json!(glass::least_ground(bend_installed));
         shown["presets"] = published_presets(presets, bend_installed);
         shown
+    }
+
+    fn compositor_blur(self, saved: &WindowsSetting, presets: &GlassPresets) -> i64 {
+        let windows_blur = Look::in_effect(saved, presets).blur;
+        if windows_blur == 0 && self.ground < MOST_GROUND {
+            return presets.windows.frosted.blur;
+        }
+        windows_blur
     }
 
     fn numbers(self) -> Value {

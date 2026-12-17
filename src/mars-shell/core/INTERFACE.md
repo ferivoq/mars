@@ -521,8 +521,8 @@ Glyphs are sent as Nerd Font code points.
   `portal.pulse {}` (the theme module sends it), also FileChooser (3.1l). modules/CONTEXT.md has why.
 
 ### 3.1a `wallpaper` and `settings` (Settings app)
-- State `wallpaper {origin, name, recolour, follow, strength, default_strength, busy, bytes, depth,
-  favourites, recolours: {made_for_scheme, other}, shipped, saved}`. `shipped` is the picture the scheme in
+- State `wallpaper {origin, name, recolour, follow, darken, blur, strength, default_strength, busy, bytes, depth,
+  favourites, yours, recolours: {made_for_scheme, other}, shipped, saved}`. `shipped` is the picture the scheme in
   effect ships, `{scheme, origin, made_for: [scheme], shown}` (`shown`: it is what is in effect, none
   picked), or null when that scheme ships none; `saved` has none. `strength` is the shown picture's; `default_strength` is what a pick that sends none is placed at. `saved` is the same shape (without `saved`, `busy`
   false) for the saved choice while one is tried, else null. `recolours` says whether a picture picked now is
@@ -542,7 +542,9 @@ Glyphs are sent as Nerd Font code points.
   made_for: [scheme id]}]}` (GitHub, one listing per repo cached an hour), `wallpaper.set
   {url|path, strength?}` (core decides the recolour, as `recolours` says; without `strength` the picture is placed at `default_strength`)
   or `{shipped: true}` (alone: back to no picture picked, the scheme in effect's own; `not_found` when it ships none), `wallpaper.follow {on}`, `wallpaper.choose {}` → `{path}` (portal),
-  `wallpaper.thumb {url}|{scheme}` → `{path}` (a small JPEG, kept in core's cache; `scheme` names that scheme's shipped picture, shrunk from disk), `wallpaper.strength {value}`, `wallpaper.favourite {scheme, url, on}` (references only).
+  `wallpaper.thumb {url}|{scheme}` → `{path}` (a small JPEG, kept in core's cache; `scheme` names that scheme's shipped picture, shrunk from disk), `wallpaper.strength {value}`, `wallpaper.favourite {scheme, url, on}` (references only),
+  `wallpaper.effects {darken?, blur?}` (each a strength from 0, off, to 100; always saved, even during a trial: effects are not part of a theme; the UI draws both), `wallpaper.yours_remove {path}`
+  (`yours` is `[{path, name}]`, newest first; a kept picture shown has `origin` `file:` + its `path`).
   Recolouring runs in the child `mars-recolour`. Exact shapes: modules/theme/CONTEXT.md, "Wire shapes".
 - `settings.open|close|toggle {}` and the front door's `open|close|toggle settings`: core starts
   `mars-ui --app settings` (it says hello as `ctl`) or sends it `settings.raise` /
@@ -983,11 +985,12 @@ Glyphs are sent as Nerd Font code points.
   s, inner: n?, outer: n?}, glass: {choice: s, focused: n, others: n, blur: n, darken: n, bend: n,
   ground: n, others_ground: n, rim: b, bend_installed: b, presets: {solid, frosted, clear:
   {focused, others, ground, others_ground, blur, darken, bend, rim}}}, panel_glass: {choice: s,
-  ground: n, darken: n, bend: n, rim: b, least_ground: n, presets: {solid, frosted,
+  ground: n, darken: n, bend: n, rim: b, blur: n, least_ground: n, presets: {solid, frosted,
   clear: {ground, darken, bend, rim}}}, lens_draws: b, solid_apps: [{class: s, name: s, icon:
   s}]}`.
   `ground`/`others_ground`: the ground the shell's own windows draw at that opacity (the panel
-  formula above); `least_ground`: the floor. `bend_installed`: `hypr.plugins` lists
+  formula above); `least_ground`: the floor; `panel_glass.blur`: the blur the compositor puts
+  behind panels and the bar (the windows', or Frosted's while they have none). `bend_installed`: `hypr.plugins` lists
   mars-glass. `lens_draws`: the plugin's lens is drawing (its status says `drawing`: its hooks are
   in), so it lights the rims; false while it falls back to Hyprland's plain blur. `presets`: the numbers each preset choice
   writes (the UI draws its samples from them). A `solid_apps` row is named as `apps` names a

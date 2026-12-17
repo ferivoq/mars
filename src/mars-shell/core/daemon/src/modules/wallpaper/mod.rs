@@ -5,6 +5,7 @@ mod depth_files;
 mod depth_maps;
 mod depth_shown;
 mod download;
+mod effects;
 mod fit;
 pub mod following;
 mod kept_favourites;
@@ -17,6 +18,7 @@ mod setting;
 mod shipped;
 mod state;
 mod thumbs;
+mod yours;
 
 use std::collections::VecDeque;
 use std::path::Path;
@@ -36,6 +38,7 @@ use crate::modules::theme::trial::{Mode, SettingsFiles, TRIAL_FILE};
 use crate::util;
 use crate::util::inotify::{Event, Inotify, dir_changes};
 use depth_maps::DepthMaps;
+use effects::Effects;
 use repo_listings::RepoListings;
 use scheme_collections::SchemeCollections;
 use setting::{Change, Pick, Picked};
@@ -298,6 +301,8 @@ async fn routed(
         }
         "wallpaper.favourite" => favourite_changed(ctx, &cmd.args).await,
         "wallpaper.strength" => strength_changed(ctx, &cmd.args).await,
+        "wallpaper.effects" => effects_changed(ctx, &cmd.args).await,
+        "wallpaper.yours_remove" => your_picture_removed(ctx, &cmd.args).await,
         "wallpaper.reread" => Ok(json!({})),
         "wallpaper.set" | "wallpaper.try" => return queued(ctx, cmd),
         "wallpaper.for_scheme" if cmd.from.role.is_none() => return queued(ctx, cmd),
@@ -355,6 +360,25 @@ async fn strength_changed(ctx: &Ctx, args: &Value) -> Result<Value, CmdError> {
         .ok_or_else(|| CmdError::bad_request("value: a number from 0 to 1".into()))?;
     changing(ctx, args)?.change().strength_set(strength).await?;
     ctx.hub.tell("theme", "theme.apply", json!({}));
+    Ok(json!({}))
+}
+
+async fn effects_changed(ctx: &Ctx, args: &Value) -> Result<Value, CmdError> {
+    ctx.acting()?;
+    let effects = Effects::from_args(args)?;
+    effects.saved(&SettingsFiles::of(&ctx.opts.dir)).await?;
+    Ok(json!({}))
+}
+
+async fn your_picture_removed(ctx: &Ctx, args: &Value) -> Result<Value, CmdError> {
+    ctx.acting()?;
+    let path = args
+        .get("path")
+        .and_then(Value::as_str)
+        .map(Path::new)
+        .filter(|path| yours::is_kept_copy(path))
+        .ok_or_else(|| CmdError::bad_request("path: one of your pictures".into()))?;
+    yours::forgotten(&SettingsFiles::of(&ctx.opts.dir), path).await?;
     Ok(json!({}))
 }
 

@@ -15,18 +15,19 @@ use super::repo_listings::RepoListings;
 use super::scheme_collections::SchemeCollections;
 use super::shipped::Shipped;
 use super::state::{self, file_origin, wallpaper_dir};
+use super::yours;
 use crate::mailbox::CmdError;
 use crate::module::Ctx;
 use crate::modules::theme::schemes;
 use crate::modules::theme::settings_file::{
-    DEFAULT_STRENGTH, Entry, Settings, SettingsError, WallpaperSetting,
+    DEFAULT_STRENGTH, Entry, Settings, SettingsError, WallpaperSetting, YourPicture,
 };
 use crate::modules::theme::trial::{Mode, SettingsFiles};
 use crate::util::now_ms;
 
 const WALLPAPER_TABLE: &str = "wallpaper";
 const FAVOURITES_TABLE: &str = "wallpaper.favourites";
-const PICTURE_KEYS: [&str; 5] = ["file", "original", "origin", "strength", "made_for"];
+const PICTURE_KEYS: [&str; 6] = ["file", "original", "origin", "name", "strength", "made_for"];
 const RETIRED_KEYS: [&str; 1] = ["recolour"];
 const PICKED_PICTURE_KEYS: [&str; 3] = ["url", "path", "strength"];
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
@@ -81,6 +82,22 @@ impl Request {
             Source::Local(path) => file_origin(path),
         }
     }
+
+    async fn kept_as_yours(
+        self,
+        listed: &[YourPicture],
+        stamp: i64,
+    ) -> Result<(Request, Option<YourPicture>), CmdError> {
+        let Source::Local(chosen) = &self.source else {
+            return Ok((self, None));
+        };
+        let picture = yours::kept(chosen, listed, stamp).await?;
+        let request = Request {
+            source: Source::Local(picture.path.clone()),
+            strength: self.strength,
+        };
+        Ok((request, Some(picture)))
+    }
 }
 
 pub(super) enum Pick {
@@ -112,19 +129,20 @@ fn not_a_picture() -> CmdError {
     CmdError::new("failed", "Not a JPEG or PNG picture".into())
 }
 
-async fn picture_extension(file: &Path) -> Result<&'static str, CmdError> {
-    let mut start = Vec::new();
-    let opened = tokio::fs::File::open(file)
+pub(super) async fn picture_extension(file: &Path) -> Result<&'static str, CmdError> {
+    let meta = tokio::fs::metadata(file)
         .await
-        .map_err(|error| CmdError::new("failed", error.to_string()))?;
-    if opened
-        .metadata()
-        .await
-        .is_ok_and(|meta| meta.len() > MAX_PICTURE_BYTES)
-    {
+        .map_err(|error| CmdError::new("failed", format!("{}: {error}", file.display())))?;
+    if !meta.is_file() {
+        return Err(not_a_picture());
+    }
+    if meta.len() > MAX_PICTURE_BYTES {
         return Err(CmdError::new("failed", "The picture is over 40 MB".into()));
     }
-    opened
+    let mut start = Vec::new();
+    tokio::fs::File::open(file)
+        .await
+        .map_err(|error| CmdError::new("failed", error.to_string()))?
         .take(SIGNATURE_BYTES)
         .read_to_end(&mut start)
         .await
@@ -145,15 +163,15 @@ pub(super) async fn removed(file: &Path) {
 }
 
 async fn fetched_original(source: &Source, folder: &Path, stamp: i64) -> Result<PathBuf, CmdError> {
+    match source {
+        Source::Web(url) => downloaded_original(url, folder, stamp).await,
+        Source::Local(kept) => linked_original(kept, folder, stamp).await,
+    }
+}
+
+async fn downloaded_original(url: &str, folder: &Path, stamp: i64) -> Result<PathBuf, CmdError> {
     let part = folder.join(format!("{stamp}.part"));
-    let got = match source {
-        Source::Web(url) => download::downloaded(url, &part).await,
-        Source::Local(path) => tokio::fs::copy(path, &part)
-            .await
-            .map(drop)
-            .map_err(|error| CmdError::new("failed", format!("{}: {error}", path.display()))),
-    };
-    let checked = match got {
+    let checked = match download::downloaded(url, &part).await {
         Ok(()) => picture_extension(&part).await,
         Err(error) => Err(error),
     };
@@ -164,14 +182,33 @@ async fn fetched_original(source: &Source, folder: &Path, stamp: i64) -> Result<
             return Err(error);
         }
     };
-    let stem = match source {
-        Source::Web(url) => kept_favourites::original_stem(url, stamp),
-        Source::Local(_) => format!("{stamp}{ORIGINAL_SUFFIX}"),
-    };
+    let stem = kept_favourites::original_stem(url, stamp);
     let original = folder.join(format!("{stem}.{extension}"));
     tokio::fs::rename(&part, &original)
         .await
         .map_err(|error| CmdError::new("failed", error.to_string()))?;
+    Ok(original)
+}
+
+async fn linked_original(kept: &Path, folder: &Path, stamp: i64) -> Result<PathBuf, CmdError> {
+    let extension = picture_extension(kept).await?;
+    let original = folder.join(format!("{stamp}{ORIGINAL_SUFFIX}.{extension}"));
+    let Err(error) = tokio::fs::hard_link(kept, &original).await else {
+        return Ok(original);
+    };
+    log::debug!("linking {}: {error}, copying it", kept.display());
+    let part = folder.join(format!("{stamp}.part"));
+    let copied = match tokio::fs::copy(kept, &part).await {
+        Ok(_) => tokio::fs::rename(&part, &original).await,
+        Err(error) => Err(error),
+    };
+    if let Err(error) = copied {
+        removed(&part).await;
+        return Err(CmdError::new(
+            "failed",
+            format!("{}: {error}", kept.display()),
+        ));
+    }
     Ok(original)
 }
 
@@ -190,7 +227,7 @@ pub(super) fn retired_keys_dropped(
     entries
 }
 
-async fn written(
+pub(super) async fn written(
     files: &SettingsFiles,
     mode: Mode,
     entries: Vec<(&'static str, Entry)>,
@@ -432,6 +469,9 @@ impl Change<'_> {
             .await
             .map_err(|error| CmdError::new("failed", format!("{}: {error}", folder.display())))?;
         let stamp = now_ms();
+        let (request, your_picture) = request
+            .kept_as_yours(&in_effect.wallpaper.yours, stamp)
+            .await?;
         let strength = request.strength.unwrap_or(DEFAULT_STRENGTH);
         let origin = request.origin();
         let recipe = if Fit::of(&origin, scheme_collections).recoloured(&in_effect) {
@@ -461,14 +501,21 @@ impl Change<'_> {
         let into = folder.join(format!("{stamp}.jpg"));
         let file = made_file(self.files, &original, into, recipe.as_ref()).await?;
         let made_for = recipe.map_or(Entry::Absent, |recipe| Entry::Text(recipe.made_for()));
+        let name = your_picture
+            .as_ref()
+            .map_or(Entry::Absent, |picture| Entry::Text(picture.name.clone()));
         let entries = vec![
             ("file", text_entry(&file)),
             ("original", text_entry(&original)),
             ("origin", Entry::Text(origin)),
+            ("name", name),
             ("strength", Entry::Number(strength)),
             ("made_for", made_for),
         ];
         written(self.files, self.mode, entries).await?;
+        if let Some(picture) = your_picture {
+            yours::put_first(self.files, self.mode, picture).await?;
+        }
         Ok(files_of(in_effect.wallpaper))
     }
 
@@ -519,6 +566,7 @@ pub(super) async fn unused_swept(files: &SettingsFiles) {
     let folder = wallpaper_dir();
     let files = files.clone();
     let swept = tokio::task::spawn_blocking(move || {
+        state::swept(&yours::yours_dir(), |file| yours::is_listed(&files, file));
         state::swept(&folder, |file| {
             kept_favourites::used_or_favourite(&files, file)
         });

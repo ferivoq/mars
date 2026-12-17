@@ -98,6 +98,40 @@ works it out again from the scheme in effect and swaps it.
   mars-theme succeeded, and an acting core deletes any other file there at start, so only the
   wallpaper in use and favourites stay on disk. A picture the user chose is copied in; their file is never
   touched.
+
+## Yours
+
+- A picture set from a `path` (`wallpaper.set|try`) is kept in `yours/` under the wallpaper
+  folder, named by the sha1 of its content and its extension. The chosen file is checked (a
+  regular file, at most 40 MB, a PNG or JPEG signature) and hashed before anything is copied, and
+  a `yours/SHA.EXT` already there is used as it is, so choosing the same picture twice copies it
+  once. `[wallpaper] yours = [{path, name}, ...]` lists them newest first (`[[wallpaper.yours]]`
+  tables read the same); `name` is stored because the kept copy's file name is a hash. A path
+  already in `yours/` is used as it is and moves to the front.
+- The STAMP-original is a hard link to the kept copy (a copy only where linking fails), so the
+  picture is stored once, and deleting either name never touches the other:
+  `wallpaper.yours_remove` of the picture in effect leaves it on screen.
+- `origin` of such a picture is `file:` + the kept path, never the person's file: that is how
+  the UI tells which of `yours` is shown. Its readable name goes in `[wallpaper] name`, written
+  with `origin` by every writer of the picture (cleared by those that place any other), so the
+  topic's `name` stays right after the picture leaves `yours` and before the list is written.
+  Without `name`, the topic's name comes from `origin`; settings from before keep `file:` + the
+  chosen path, named from it.
+- Only the list of the file being written changes: a set writes settings.toml's and the
+  trial's, a try only the trial's, so a reverted try adds nothing and `settings.save` brings
+  the trial's list over with the rest of `[wallpaper]`. Each list is changed from what the file
+  holds under its folder lock (`settings_file::edited_from`), so a set and a remove at once
+  can't bring back an entry the other took out. A tried picture's kept copy stays on disk until
+  the next start: the sweep there (before the wallpaper folder's) deletes every file in `yours/`
+  that neither list names. A `yours` key that can't be read shows no pictures and keeps every
+  file in `yours/`. Picks and removes leave such a list as it is (nothing listed, nothing
+  deleted) until someone fixes the file: writing over it would let the next sweep delete the
+  copies it named.
+- `darken` and `blur` (`wallpaper.effects`) are strengths from 0 (off) to 100, drawn by the UI;
+  core only stores them, absent from the file while 0, and reads a number out of range as the
+  nearest end. They always save, even during a theme trial (written to
+  settings.toml and the trial alike, as favourites are): effects are not part of a theme, so a
+  reverted trial keeps them.
 - A favourite once downloaded keeps its original and depth files (`kept_favourites.rs`), and
   picking it again downloads nothing. Un-favouriting deletes nothing at once: the next clean-up
   at start takes it.

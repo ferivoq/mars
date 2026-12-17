@@ -1,10 +1,12 @@
+use std::os::fd::OwnedFd;
 use std::path::Path;
 
-use toml_edit::{Item, Table};
+use toml_edit::{DocumentMut, Item, Table};
 
 use super::file_access::{document, locked_folder, replace_atomically};
+use super::keys::{YOUR_PICTURE_NAME, YOUR_PICTURE_PATH};
 use super::reading::settings_in;
-use super::types::{Settings, SettingsError};
+use super::types::{Settings, SettingsError, YourPicture};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Entry {
@@ -15,6 +17,7 @@ pub enum Entry {
     Integer(i64),
     Integers(Vec<(String, i64)>),
     TextTable(Vec<(String, String)>),
+    TextTables(Vec<Vec<(String, String)>>),
     Table(Vec<(String, Entry)>),
     Absent,
 }
@@ -43,6 +46,11 @@ fn entry_item(entry: &Entry) -> Option<Item> {
             }
             Item::Table(named)
         }
+        Entry::TextTables(tables) => {
+            let list: toml_edit::Array =
+                tables.iter().map(Vec::as_slice).map(inline_texts).collect();
+            toml_edit::value(list)
+        }
         Entry::Table(entries) => {
             let mut nested = Table::new();
             for (name, entry) in entries {
@@ -54,6 +62,34 @@ fn entry_item(entry: &Entry) -> Option<Item> {
         }
         Entry::Absent => return None,
     })
+}
+
+fn inline_texts(texts: &[(String, String)]) -> toml_edit::InlineTable {
+    let mut named = toml_edit::InlineTable::new();
+    for (name, text) in texts {
+        named.insert(name.as_str(), toml_edit::Value::from(text.as_str()));
+    }
+    named
+}
+
+#[must_use]
+pub fn your_pictures_entry(pictures: &[YourPicture]) -> Entry {
+    if pictures.is_empty() {
+        return Entry::Absent;
+    }
+    let tables = pictures
+        .iter()
+        .map(|picture| {
+            vec![
+                (
+                    YOUR_PICTURE_PATH.to_string(),
+                    picture.path.display().to_string(),
+                ),
+                (YOUR_PICTURE_NAME.to_string(), picture.name.clone()),
+            ]
+        })
+        .collect();
+    Entry::TextTables(tables)
 }
 
 pub fn update_table(
@@ -100,26 +136,30 @@ pub struct Edit<'edit> {
     pub entries: &'edit [(&'edit str, Entry)],
 }
 
-pub fn edited(
-    edit: &Edit<'_>,
-    still_wanted: impl FnOnce(&Settings) -> bool,
-) -> Result<Update, SettingsError> {
-    let Edit {
-        path,
-        when_missing,
-        table_name,
-        entries,
-    } = *edit;
+struct Opened {
+    folder_lock: OwnedFd,
+    document: DocumentMut,
+}
+
+fn opened(path: &Path, when_missing: WhenMissing<'_>) -> Result<Option<Opened>, SettingsError> {
     let folder_lock = locked_folder(path)?;
-    let mut document = match (path.exists(), when_missing) {
+    let document = match (path.exists(), when_missing) {
         (true, _) | (false, WhenMissing::StartEmpty) => document(path)?,
         (false, WhenMissing::StartFrom(seed)) => document(seed)?,
-        (false, WhenMissing::Leave) => return Ok(Update::Unchanged(Settings::default())),
+        (false, WhenMissing::Leave) => return Ok(None),
     };
-    let before = settings_in(&document);
-    if !still_wanted(&before) {
-        return Ok(Update::Unchanged(before));
-    }
+    Ok(Some(Opened {
+        folder_lock,
+        document,
+    }))
+}
+
+fn entries_written(
+    document: &mut DocumentMut,
+    path: &Path,
+    table_name: &str,
+    entries: &[(&str, Entry)],
+) -> Result<Settings, SettingsError> {
     let not_a_table = || SettingsError::NotATable {
         path: path.to_path_buf(),
         name: table_name.to_string(),
@@ -139,6 +179,44 @@ pub fn edited(
         };
     }
     replace_atomically(path, &document.to_string())?;
-    drop(folder_lock);
-    Ok(Update::Written(settings_in(&document)))
+    Ok(settings_in(document))
+}
+
+pub fn edited(
+    edit: &Edit<'_>,
+    still_wanted: impl FnOnce(&Settings) -> bool,
+) -> Result<Update, SettingsError> {
+    let Some(mut opened) = opened(edit.path, edit.when_missing)? else {
+        return Ok(Update::Unchanged(Settings::default()));
+    };
+    let before = settings_in(&opened.document);
+    if !still_wanted(&before) {
+        return Ok(Update::Unchanged(before));
+    }
+    let after = entries_written(
+        &mut opened.document,
+        edit.path,
+        edit.table_name,
+        edit.entries,
+    )?;
+    drop(opened.folder_lock);
+    Ok(Update::Written(after))
+}
+
+pub fn edited_from(
+    path: &Path,
+    when_missing: WhenMissing<'_>,
+    table_name: &str,
+    entries_of: impl FnOnce(&Settings) -> Option<Vec<(&'static str, Entry)>>,
+) -> Result<Update, SettingsError> {
+    let Some(mut opened) = opened(path, when_missing)? else {
+        return Ok(Update::Unchanged(Settings::default()));
+    };
+    let before = settings_in(&opened.document);
+    let Some(entries) = entries_of(&before) else {
+        return Ok(Update::Unchanged(before));
+    };
+    let after = entries_written(&mut opened.document, path, table_name, &entries)?;
+    drop(opened.folder_lock);
+    Ok(Update::Written(after))
 }

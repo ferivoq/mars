@@ -52,8 +52,20 @@ fn kept_bytes(setting: &WallpaperSetting) -> u64 {
     current + size_of(setting.original.as_deref())
 }
 
-fn name_of(origin: &str) -> String {
-    picture_name(origin.strip_prefix(FILE_ORIGIN).unwrap_or(origin))
+fn name_of(origin: &str, setting: &WallpaperSetting) -> String {
+    setting
+        .name
+        .clone()
+        .unwrap_or_else(|| picture_name(origin.strip_prefix(FILE_ORIGIN).unwrap_or(origin)))
+}
+
+fn yours_of(setting: &WallpaperSetting) -> Value {
+    let pictures: Vec<Value> = setting
+        .yours
+        .iter()
+        .map(|picture| json!({"path": picture.path, "name": picture.name}))
+        .collect();
+    json!(pictures)
 }
 
 fn linked_wallpaper() -> Option<PathBuf> {
@@ -80,10 +92,13 @@ fn state_of(
         .or_else(|| shipped.map(|shipped| shipped.picture.clone()));
     json!({
         "file": file.or_else(linked_wallpaper),
-        "name": origin.as_deref().map(name_of),
+        "name": origin.as_deref().map(|origin| name_of(origin, setting)),
         "origin": origin,
         "recolour": setting.made_for.is_some(),
         "follow": setting.follow,
+        "darken": setting.effects.darken,
+        "blur": setting.effects.blur,
+        "yours": yours_of(setting),
         "strength": setting.strength,
         "default_strength": settings_file::DEFAULT_STRENGTH,
         "favourites": favourites_of(setting, scheme_collections),
