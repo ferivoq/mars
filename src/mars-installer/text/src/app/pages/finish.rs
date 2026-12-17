@@ -131,7 +131,7 @@ impl Flow {
             let took = format::duration(done_at.saturating_duration_since(locked_at));
             rows.push(label_row(finish::TOOK, &took));
         }
-        rows.push(label_row(finish::CHECKED, finish::CHECKS));
+        rows.push(label_row(finish::CHECKED, finish::checks(self.encrypt())));
         rows.push(Row::blank());
         rows.push(Row::text(finish::PRIVATE, Tone::Quiet));
         Page {

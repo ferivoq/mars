@@ -393,7 +393,6 @@ pub(crate) mod finish {
     pub(crate) const READY: &str = "Mars is ready";
     pub(crate) const TOOK: &str = "Installed in";
     pub(crate) const CHECKED: &str = "Checked";
-    pub(crate) const CHECKS: &str = "Start-up entry, boot image, disk lock";
     pub(crate) const PRIVATE: &str =
         "Nothing about you or this computer was sent anywhere. Mars has no telemetry.";
     pub(crate) const SECURE_BOOT: &str = "Before Mars can start, turn off Secure Boot: as the computer restarts, open its firmware settings (often F2, F10, F12 or Del) and switch Secure Boot off. Settings can turn it back on later.";
@@ -412,6 +411,15 @@ pub(crate) mod finish {
     pub(crate) const KEPT: &str = "Kept";
     pub(crate) const HINT: &str =
         "If it stops again, try another USB port, or write the stick again.";
+
+    #[must_use]
+    pub(crate) fn checks(encrypted: bool) -> &'static str {
+        if encrypted {
+            "Start-up entry, boot image, disk lock"
+        } else {
+            "Start-up entry, boot image"
+        }
+    }
 
     #[must_use]
     pub(crate) fn ready_line(encrypted: bool) -> &'static str {

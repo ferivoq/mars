@@ -274,7 +274,7 @@ QtObject {
                                           : "Restart, then take out the USB stick when the screen goes dark.",
         took: "Installed in",
         checked: "Checked",
-        checks: "Start-up entry, boot image, disk lock",
+        checks: encrypted => encrypted ? "Start-up entry, boot image, disk lock" : "Start-up entry, boot image",
         private_: "Nothing about you or this computer was sent anywhere. Mars has no telemetry.",
         secureBoot: "Before Mars can start, turn off Secure Boot: as the computer restarts, open its firmware settings (often F2, F10, F12 or Del) and switch Secure Boot off. Settings can turn it back on later.",
         restart: "Restart",

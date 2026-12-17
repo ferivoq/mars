@@ -88,7 +88,7 @@ InstallStep {
             }
             SettingsRow {
                 title: InstallerWords.finish.checked
-                value: InstallerWords.finish.checks
+                value: InstallerWords.finish.checks(page.flow.plan?.encrypt === true)
             }
         }
         Txt {
