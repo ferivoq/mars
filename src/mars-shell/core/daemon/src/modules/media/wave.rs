@@ -12,11 +12,15 @@ use crate::util::lines::read_line;
 
 pub(super) const BANDS: usize = 5;
 const FULL_SCALE: u64 = 1000;
-const QUIET_LIFT: f64 = 0.65;
+pub(super) const QUIET_LIFT: f64 = 0.65;
 const CONFIG_FILE_NAME: &str = "mars-media-cava.conf";
+const WAVE_FRAMES_PER_SECOND: u32 = 20;
+const WAVE_NOISE_REDUCTION: u32 = 77;
+const BEAT_FRAMES_PER_SECOND: u32 = 60;
+const BEAT_NOISE_REDUCTION: u32 = 45;
 const CONFIG: &str = "[general]
 bars = 5
-framerate = 20
+framerate = FRAMES_PER_SECOND
 [input]
 method = pipewire
 source = auto
@@ -28,7 +32,38 @@ channels = mono
 ascii_max_range = 1000
 bar_delimiter = 59
 frame_delimiter = 10
+[smoothing]
+noise_reduction = NOISE_REDUCTION
 ";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Pace {
+    Wave,
+    Beat,
+}
+
+impl Pace {
+    fn frames_per_second(self) -> u32 {
+        match self {
+            Pace::Wave => WAVE_FRAMES_PER_SECOND,
+            Pace::Beat => BEAT_FRAMES_PER_SECOND,
+        }
+    }
+
+    pub(super) fn frame_secs(self) -> f64 {
+        f64::from(self.frames_per_second()).recip()
+    }
+
+    fn config(self) -> String {
+        let noise_reduction = match self {
+            Pace::Wave => WAVE_NOISE_REDUCTION,
+            Pace::Beat => BEAT_NOISE_REDUCTION,
+        };
+        CONFIG
+            .replace("FRAMES_PER_SECOND", &self.frames_per_second().to_string())
+            .replace("NOISE_REDUCTION", &noise_reduction.to_string())
+    }
+}
 
 pub(super) type Levels = [f64; BANDS];
 
@@ -53,18 +88,20 @@ pub(super) fn levels_of(line: &[u8]) -> Option<Levels> {
 }
 
 struct Cava {
+    pace: Pace,
     _process: Child,
     output: BufReader<ChildStdout>,
     line: Vec<u8>,
 }
 
 impl Cava {
-    fn start(runtime: &Path) -> io::Result<Cava> {
+    fn start(pace: Pace, runtime: &Path) -> io::Result<Cava> {
         let config = runtime.join(CONFIG_FILE_NAME);
-        fs::write(&config, CONFIG)?;
+        fs::write(&config, pace.config())?;
         let mut process = child::helper("cava").arg("-p").arg(&config).spawn()?;
         let output = process.stdout.take().expect("cava's stdout is piped");
         Ok(Cava {
+            pace,
             _process: process,
             output: BufReader::new(output),
             line: Vec::new(),
@@ -88,31 +125,45 @@ pub(super) struct Wave {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Change {
     None,
+    Started,
     Silenced,
 }
 
 impl Wave {
-    pub(super) fn run(&mut self, wanted: bool, runtime: &Path) -> Change {
+    pub(super) fn run(&mut self, wanted: Option<Pace>, runtime: &Path) -> Change {
         match (&self.state, wanted) {
-            (State::Off, true) => {
-                self.state = match Cava::start(runtime) {
-                    Ok(cava) => State::Running(Box::new(cava)),
-                    Err(e) => {
-                        log::info!("media: no wave, cava didn't start: {e}");
-                        State::Ended
-                    }
-                };
-                Change::None
-            }
-            (State::Running(_), false) => {
+            (State::Off, Some(pace)) => self.start(pace, runtime),
+            (State::Running(cava), Some(pace)) if cava.pace != pace => self.start(pace, runtime),
+            (State::Running(_), None) => {
                 self.state = State::Off;
                 Change::Silenced
             }
-            (State::Ended, false) => {
+            (State::Ended, None) => {
                 self.state = State::Off;
                 Change::None
             }
             _ => Change::None,
+        }
+    }
+
+    fn start(&mut self, pace: Pace, runtime: &Path) -> Change {
+        match Cava::start(pace, runtime) {
+            Ok(cava) => {
+                self.state = State::Running(Box::new(cava));
+                Change::Started
+            }
+            Err(e) => {
+                log::info!("media: no wave, cava didn't start: {e}");
+                self.state = State::Ended;
+                Change::None
+            }
+        }
+    }
+
+    pub(super) fn pace(&self) -> Option<Pace> {
+        match &self.state {
+            State::Running(cava) => Some(cava.pace),
+            State::Off | State::Ended => None,
         }
     }
 

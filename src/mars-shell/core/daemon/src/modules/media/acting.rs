@@ -62,6 +62,7 @@ impl Watcher {
                 Ok(()) => self.act(verb, &cmd.args).await,
                 Err(denied) => Err(denied),
             },
+            "media.music_wallpaper" => self.music_wallpaper_asked(&cmd.args).await,
             "media.lyrics_retry" => match self.ctx.acting() {
                 Ok(()) => {
                     self.retry_missing_lyrics().await;

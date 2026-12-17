@@ -23,6 +23,23 @@ subscribed" is read from `ui.shown`. Its config is written to `mars-media-cava.c
 runtime dir at each start. When it stops, one all-zero value is sent so a drawing sinks. A cava
 that fails or ends isn't started again until the wave is next not wanted.
 
+## Music wallpaper (music_wallpaper.rs, beat.rs)
+
+`media.music_wallpaper {on}` makes the desktop's wallpaper breathe with the music. It isn't
+saved and isn't an acting verb (it changes nothing outside the shell): it is on for the player shown
+when it was asked, and ends when that player stops, goes, or another is shown; a pause keeps it. Turning it on with nothing
+playing is refused. `media.now.music_wallpaper` says whether it is on.
+
+While it is on and the shown player plays, cava runs at the beat pace (60 fps, noise reduction
+45 instead of 20 fps and 77) whatever shows: at 20 fps and cava's usual smoothing a beat lands
+up to 50 ms late and soft. The panel's wave reads the same faster levels. A `media.beat
+{strength}` (0.45..1) event on the `media.now` channel marks each beat found in the bass (beat.rs:
+a quick average rising past a slow one by more than it usually does, once per rise, at least
+0.24 s apart), only while it is on. An event, not a stream value: a stream's last value comes
+back to a ui that subscribes again, and would kick the wallpaper once more. Beats step by cava's
+frame length, not by when a line is read: lines queue while the loop waits on D-Bus. A new cava
+starts the beats afresh.
+
 ## Hidden sources (streams.rs, hidden.rs)
 
 An app can play several sources behind one MPRIS endpoint (a browser's

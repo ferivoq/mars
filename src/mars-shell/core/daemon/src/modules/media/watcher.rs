@@ -7,6 +7,7 @@ use serde_json::json;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
+use super::beat::Beats;
 use super::cover::Covers;
 use super::hidden::EndpointPids;
 use super::lyrics_lookup::{LyricsAnswer, LyricsLookup, Prefetch};
@@ -16,7 +17,7 @@ use super::sent_position::SentPosition;
 use super::streams::Streams;
 use super::surfaces::Surfaces;
 use super::view::LyricsState;
-use super::wave::{self, Wave};
+use super::wave::{self, Pace, Wave};
 use crate::module::Ctx;
 use crate::options::Profile;
 use crate::util::inotify::{self, Inotify};
@@ -61,6 +62,8 @@ pub(super) struct Watcher {
     pub(super) peek: Option<String>,
     pub(super) covers: Covers,
     pub(super) prefs: SavedPrefs,
+    pub(super) music_wallpaper: Option<String>,
+    pub(super) beats: Beats,
 }
 
 impl Watcher {
@@ -101,6 +104,8 @@ impl Watcher {
             peek: None,
             covers,
             prefs,
+            music_wallpaper: None,
+            beats: Beats::default(),
         })
     }
 
@@ -153,7 +158,7 @@ impl Watcher {
                     let surfaces = Surfaces::of(&shown_rx.borrow());
                     self.surfaces_changed(surfaces).await;
                 }
-                levels = self.wave.next_levels() => self.ctx.val(WAVE_TOPIC, json!(levels)),
+                levels = self.wave.next_levels() => self.levels_heard(levels),
                 () = self.streams.changed() => self.publish().await,
                 () = self.covers.finished() => self.publish().await,
                 () = self.prefs.changed() => self.prefs.save_if_changed(&self.ctx.hub).await,
@@ -176,9 +181,16 @@ impl Watcher {
 
     fn run_wave(&mut self) {
         let drawn = self.surfaces.lock || (self.surfaces.panel && self.peek.is_none());
-        let wanted = drawn && self.chosen_is_playing();
-        if self.wave.run(wanted, &self.runtime) == wave::Change::Silenced {
-            self.ctx.val(WAVE_TOPIC, json!(wave::SILENT));
+        let pace = if self.music_wallpaper.is_some() {
+            Some(Pace::Beat)
+        } else {
+            drawn.then_some(Pace::Wave)
+        };
+        let wanted = pace.filter(|_| self.chosen_is_playing());
+        match self.wave.run(wanted, &self.runtime) {
+            wave::Change::Started => self.beats.forget(),
+            wave::Change::Silenced => self.ctx.val(WAVE_TOPIC, json!(wave::SILENT)),
+            wave::Change::None => {}
         }
     }
 

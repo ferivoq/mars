@@ -534,6 +534,92 @@ fn the_wave_follows_the_panel_while_the_track_plays() {
     drop(rt);
 }
 
+fn music_wallpaper_on(core: &Core) -> bool {
+    now(core)["music_wallpaper"] == true
+}
+
+#[test]
+fn the_music_wallpaper_lasts_until_the_song_stops() {
+    let bus = Bus::start(BusKind::Session);
+    let rt = runtime();
+    let player = rt.block_on(Fake::start(
+        &bus.address,
+        "fakeplayer.instance1",
+        "Mozilla zen",
+        despacito_playing(),
+    ));
+    let bin = FakeBin::new();
+    let core = media_core(&bus, &bin);
+    eventually(LONG_WAIT, || now(&core)["player"] == "fakeplayer.instance1");
+    let mut ui = panel_shown(&core, &["media"]);
+    eventually(LONG_WAIT, || cava_runs(&bin) == 1);
+    let config = core.dir.join("mars-media-cava.conf");
+    assert!(
+        fs::read_to_string(&config)
+            .unwrap()
+            .contains("framerate = 20")
+    );
+    assert!(!music_wallpaper_on(&core));
+
+    act(&mut ui, "media.music_wallpaper", json!({"on": true}));
+    eventually(LONG_WAIT, || music_wallpaper_on(&core));
+    eventually(LONG_WAIT, || cava_runs(&bin) == 2);
+    let written = fs::read_to_string(&config).unwrap();
+    assert!(written.contains("framerate = 60"), "{written}");
+
+    rt.block_on(player.set_status("Paused"));
+    eventually(LONG_WAIT, || now(&core)["status"] == "Paused");
+    assert!(music_wallpaper_on(&core), "a pause keeps it");
+
+    rt.block_on(player.set_status("Playing"));
+    rt.block_on(player.set_status("Stopped"));
+    eventually(LONG_WAIT, || !music_wallpaper_on(&core));
+
+    let refused = ui
+        .call("media.music_wallpaper", json!({"on": true}))
+        .unwrap();
+    assert!(refused.is_err(), "nothing plays: {refused:?}");
+    assert!(!music_wallpaper_on(&core));
+    drop(core);
+    drop(player);
+    drop(rt);
+}
+
+#[test]
+fn the_music_wallpaper_ends_when_its_player_goes() {
+    let bus = Bus::start(BusKind::Session);
+    let rt = runtime();
+    let first = rt.block_on(Fake::start(
+        &bus.address,
+        "fakeplayer.instance1",
+        "Mozilla zen",
+        despacito_playing(),
+    ));
+    let bin = FakeBin::new();
+    let core = media_core(&bus, &bin);
+    playing_at_start_is_chosen(&core);
+    let mut ui = core.client(Role::Ui);
+    act(&mut ui, "media.music_wallpaper", json!({"on": true}));
+    eventually(LONG_WAIT, || music_wallpaper_on(&core));
+
+    let second = rt.block_on(Fake::start(
+        &bus.address,
+        "spotify",
+        "Spotify",
+        hotel_california_playing(),
+    ));
+    rt.block_on(second.set_status("Paused"));
+    drop(rt.block_on(async { first.conn.close().await }));
+    eventually(LONG_WAIT, || now(&core)["player"] == "spotify");
+    assert!(
+        !music_wallpaper_on(&core),
+        "another player's song is not the one it was on for"
+    );
+    drop(core);
+    drop(second);
+    drop(rt);
+}
+
 struct CoverServer {
     port: u16,
     asked: Arc<Mutex<Vec<String>>>,

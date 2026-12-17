@@ -3122,9 +3122,13 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   tooltip, shift: f, caption: s?, caption_seq: i, plain: s?, lines: [{t: f, text, sub: s?,
   words: [{t, end, text}]?}]}`: **times already in the player's clock** (shift and SponsorBlock cuts
   applied), so the ui and locker only compare with the position (plus the 0.25 s lead).
-  Stream `media.wave [f; 5]` raw 0..1 at cava's 20 fps; easing (rise 18/s, fall 6/s) is drawing.
+  Stream `media.wave [f; 5]` raw 0..1 at cava's 20 fps (60 while the music wallpaper is on);
+  easing (rise 18/s, fall 6/s) is drawing. Event `media.beat {strength: f}` on the `media.now` channel on
+  each beat, only while the music wallpaper is on. `media.now.music_wallpaper: b`.
 - Commands: `media.control {cmd, player?}` (`next|previous` debounced 0.7 s), `media.seek {pos}`,
-  `media.pick {player}`, `media.shift {by}`, `media.mark_line {index}`, `media.lyrics_retry`.
+  `media.pick {player}`, `media.shift {by}`, `media.mark_line {index}`, `media.lyrics_retry`,
+  `media.music_wallpaper {on: b}` (not acting: on until the player it was asked for stops, goes or
+  is no longer shown; refused with nothing playing).
 - Files kept for restarts: `$XDG_RUNTIME_DIR/mars-media-player`, `mars-media-tracks.json`,
   `mars-media-clock.json`, `mars-media-offset.json`, `mars-media-cava.conf`; `media.json`
   (`lyrics_open`, via `ui.pref.set`); `~/.cache/mars-media/{lyrics,nonmusic,autosync}`.

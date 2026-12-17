@@ -77,6 +77,7 @@ impl Watcher {
     pub(super) async fn publish(&mut self) {
         let hidden = self.hidden_sources().await;
         let current = self.players.current();
+        self.music_wallpaper_ends_with(current.as_ref());
         let peeked = self.peeked(&hidden, current.is_some());
         let active = match (&peeked, &current) {
             (Some(source), _) => source.key.clone(),
@@ -93,10 +94,11 @@ impl Watcher {
             self.lyrics_for(None, false);
             view::now(None, None, 0)
         };
-        let now = match &peeked {
+        let mut now = match &peeked {
             Some(source) => view::peeked(now, source),
             None => now,
         };
+        now["music_wallpaper"] = Value::Bool(self.music_wallpaper.is_some());
         self.ctx.state("media.now", now);
     }
 

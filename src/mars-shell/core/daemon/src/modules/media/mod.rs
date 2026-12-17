@@ -1,4 +1,5 @@
 mod acting;
+mod beat;
 mod child;
 mod cover;
 #[cfg(test)]
@@ -12,6 +13,7 @@ mod lyrics_lookup;
 #[cfg(test)]
 mod mistimed_lyrics_tests;
 pub(crate) mod mpris;
+mod music_wallpaper;
 mod players;
 mod publishing;
 mod sent_position;
