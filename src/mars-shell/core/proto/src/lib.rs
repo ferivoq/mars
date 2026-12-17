@@ -1,5 +1,6 @@
 pub mod child;
 pub mod client;
+pub mod extension;
 pub mod line;
 pub mod list;
 pub mod mirror;
