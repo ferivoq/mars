@@ -17,6 +17,13 @@ SettingsPage {
     readonly property string accentRole: theme.accent === "accent" ? "" : (theme.accent ?? "")
     readonly property real strength: wallpaper.strength ?? Tokens.recolourStrength
     readonly property list<string> colours: theme.palette ?? []
+    readonly property string depthModel: depthTopic.data.model ?? ""
+    readonly property bool parallaxOn: depthModel !== "" && depthModel !== "off"
+    readonly property string effectsSummary: [
+        (wallpaper.darken ?? 0) > 0 ? `Darken ${wallpaper.darken}%` : "",
+        (wallpaper.blur ?? 0) > 0 ? `Blur ${wallpaper.blur}%` : "",
+        page.parallaxOn ? "Parallax" : ""
+    ].filter(part => part !== "").join(" · ") || "Off"
     readonly property bool shownRecoloured: wallpaper.busy === true && wallpaper.recolour === true && wallpaper.follow !== false
 
     function tryScheme(id: string): void {
@@ -39,6 +46,7 @@ SettingsPage {
     HeldPick { id: accentPick; inEffect: page.accentRole }
     InFlight { id: tryingPicture }
     Topic { id: wallpaperTopic; name: "wallpaper" }
+    Topic { id: depthTopic; name: "depth" }
 
     head: PreviewSection {
         id: preview
@@ -77,6 +85,16 @@ SettingsPage {
     }
 
     Header { text: "Wallpaper"; above: Tokens.groupGap }
+    SettingsGroup {
+        SettingsRow {
+            title: "Wallpaper effects"
+            value: page.effectsSummary
+            chevron: true
+            clickable: true
+            onClicked: page.enter("effects")
+        }
+    }
+    Gap { wide: false }
     WallpaperSection {
         id: wallpapers
         scheme: page.scheme
@@ -86,6 +104,18 @@ SettingsPage {
         pictureTry: tryingPicture
         box: page.scroller
         run: page.run
+        runFor: page.runFor
         onChosen: picture => page.tryPicture(picture)
+    }
+
+    subpages: WallpaperEffectsPage {
+        wallpaper: page.wallpaper
+        depthModel: page.depthModel
+        parallaxOn: page.parallaxOn
+        scheme: page.scheme
+        colours: page.colours
+        recolour: page.shownRecoloured
+        strength: page.strength
+        runFor: page.runFor
     }
 }

@@ -21,12 +21,13 @@ SettingsPage {
         id: group
 
         required property string kind
-        required property string sample
-        required property string fileFace
+        required property string paragraph
+        required property string letters
+        property bool asksWords: false
+        readonly property string words: asksWords ? ownWords.text.trim() : ""
         readonly property var entries: page.catalog[kind] ?? []
-        readonly property var applied: page.fonts[kind] ?? ({})
-        readonly property string appliedId: applied.id ?? ""
-        readonly property string shownId: fontPick.shown
+        readonly property var yours: page.fonts.yours?.[kind] ?? []
+        readonly property string appliedId: page.fonts[kind]?.id ?? ""
         readonly property bool elsewhereBusy: page.fonts.busy === kind && !fontPick.holding && !fileChoice.running
 
         function pick(id: string): void {
@@ -34,48 +35,85 @@ SettingsPage {
                 return
             fontPick.choose(id, (font, done) => page.run("fonts.set", { kind: group.kind, id: font }, done))
         }
-        function chooseFile(): void {
+        function add(path: string): void {
             if (fontPick.holding)
                 return
-            fileChoice.run("", done => page.run("fonts.choose", { kind: group.kind }, done))
+            const args = path === "" ? { kind: group.kind } : { kind: group.kind, path: path }
+            fileChoice.run(path, done => page.run("fonts.choose", args, done))
+        }
+        function remove(id: string): void {
+            removal.run(id, done => page.run("fonts.yours_remove", { kind: group.kind, id: id }, done))
         }
 
         HeldPick { id: fontPick; inEffect: group.appliedId; oneAtATime: true }
         InFlight { id: fileChoice }
+        InFlight { id: removal }
 
+        Item {
+            visible: group.asksWords
+            width: group.width
+            height: visible ? ownWords.height + Tokens.settingsCardPad + Tokens.pad : 0
+            Field {
+                id: ownWords
+                x: Tokens.settingsCardPad
+                y: Tokens.settingsCardPad
+                width: parent.width - 2 * Tokens.settingsCardPad
+                placeholder: "Type your own words to compare the fonts"
+            }
+        }
         Repeater {
             model: group.entries
             FontRow {
-                id: entry
+                id: listed
                 required property var modelData
                 required property int index
                 family: modelData.family
-                preview: modelData.preview ?? ""
-                sub: group.sample
-                value: index === 0 ? "Default" : ""
-                near: entryNear.near
-                check: group.shownId === modelData.id
+                source: modelData.preview ?? ""
+                words: group.words
+                paragraph: group.paragraph
+                letters: group.letters
+                note: index === 0 ? "Default" : ""
+                near: listedNear.near
+                chosen: fontPick.shown === modelData.id
                 applying: fontPick.holds(modelData.id)
                 onClicked: group.pick(modelData.id)
                 NearView {
-                    id: entryNear
+                    id: listedNear
                     box: page.scroller
-                    item: entry
+                    item: listed
                     ahead: Tokens.fontSeenAhead
                 }
             }
         }
-        FontRow {
-            readonly property bool inUse: group.shownId === "file"
-            family: inUse ? group.applied.family ?? "" : "Use a font file…"
-            face: inUse ? group.fileFace : ""
-            preview: ""
-            sub: inUse ? group.sample : ".ttf or .otf"
-            value: inUse ? "Change" : ""
-            near: false
-            check: inUse
-            applying: fileChoice.running && page.fonts.busy === group.kind
-            onClicked: group.chooseFile()
+        Repeater {
+            model: group.yours
+            FontRow {
+                required property var modelData
+                family: modelData.family
+                source: Tokens.fileUrl(modelData.file)
+                words: group.words
+                paragraph: group.paragraph
+                letters: group.letters
+                chosen: fontPick.shown === modelData.id
+                applying: fontPick.holds(modelData.id) || removal.runsFor(modelData.id)
+                removable: true
+                onClicked: group.pick(modelData.id)
+                onRemoved: group.remove(modelData.id)
+            }
+        }
+        Item {
+            width: group.width
+            height: fileZone.height + 2 * Tokens.settingsCardPad
+            DropZone {
+                id: fileZone
+                x: Tokens.settingsCardPad
+                y: Tokens.settingsCardPad
+                width: parent.width - 2 * Tokens.settingsCardPad
+                text: "Font file…"
+                busy: fileChoice.running
+                onClicked: group.add("")
+                onDropped: path => group.add(path)
+            }
         }
     }
 
@@ -100,14 +138,15 @@ SettingsPage {
     FontGroup {
         id: textGroup
         kind: "text"
-        sample: "Lunch moved to 12:30, so meet me by the window."
-        fileFace: Tokens.fontText
+        asksWords: true
+        paragraph: "Olympus Mons stands 21.9 km tall, about two and a half times the height of Everest. Its base is roughly the size of Arizona."
+        letters: "Aa Gg Jj Qq Rr   0123456789   & ? !"
     }
     Header { text: "Code"; above: Tokens.groupGap; busy: codeGroup.elsewhereBusy }
     FontGroup {
         id: codeGroup
         kind: "code"
-        sample: "\u{E0A0} main  if (count >= 10) return items[0];"
-        fileFace: Tokens.fontMono
+        paragraph: "if (count >= 10) => items[0]\nlet total = sizes.sum() / 2;"
+        letters: "0O 1lI {} [] != === -> =>"
     }
 }

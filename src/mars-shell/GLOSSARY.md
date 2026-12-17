@@ -149,7 +149,8 @@ _Avoid_: cached, preloaded, resident (everything in mars-ui is)
 
 **Sheet**:
 A card centred on the screen over a frost, closed by a press outside it: the Welcome, the
-password sheet, confirmations.
+password sheet, confirmations. In Settings, only a task that ends in a decision (adding an
+account, changing a password, confirming) is a sheet; a place to look around is a **Subpage**.
 _Avoid_: modal, dialog, overlay
 
 **Frost**:
@@ -590,6 +591,23 @@ _Avoid_: deep link, anchor, URL
 **Page** (of Settings):
 One entry of Settings' sidebar, under one of four headings: Look & Feel, Devices, System, Learn.
 _Avoid_: tab, pane, section (a header inside a page)
+
+**Subpage**:
+A page opened from a row ending in › inside a Settings page (Theme › Wallpaper effects). It
+slides in from the right in place of the page, with ‹ and the page's name to go back. Anything
+you look through or adjust is a subpage, never a sheet.
+_Avoid_: nested menu, detail page, drill-down, sheet (a task that ends)
+
+**Revealed rows**:
+The one or two rows that open under a switch while it is on (Throw's options), and close
+again when it is turned off. More than two is a subpage.
+_Avoid_: expander, accordion, disclosure, expand (a page opening out of an item)
+
+**Explainer**:
+The large card an ⓘ next to a setting opens while the pointer rests on it (or the ⓘ has keyboard
+focus), saying what it does, with an animation where one helps. It holds no control, so it
+closes as soon as the pointer leaves the ⓘ, or on Escape.
+_Avoid_: tooltip, popover, help, info popup
 
 **Trying**:
 A Settings choice shown on the real desktop but not yet saved, with Save and Cancel. Closing

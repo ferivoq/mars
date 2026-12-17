@@ -21,6 +21,9 @@ Hyprland must not animate it: `hl.layer_rule({ match = { namespace = "^mars-wall
   mapped there, so a size worked out from it differed between windows made at different times,
   and so did the cache key. Nothing is decoded until that row has arrived. It can't go stale: core names every new
   picture's file anew, and the fallback link's url carries the topic's fields.
+- Darken and Blur are the topic's `darken` and `blur`, drawn by the picture itself
+  (qml/design/pictures/CONTEXT.md, "Darken and Blur"), not by a layer over it: the overview's cards
+  and the Settings preview draw them the same way, and the lock faces leave them out.
 
 ## Parallax
 

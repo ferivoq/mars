@@ -123,9 +123,14 @@ SettingsPage {
         }
         SettingsRow {
             title: "Shake pointer to find it"
-            sub: page.shakeInstalled || !windowsTopic.ready
-                ? "Shake the mouse or touchpad quickly and the pointer grows for a moment."
-                : "The mars-shake plugin isn't loaded in Hyprland."
+            sub: page.shakeInstalled || !windowsTopic.ready ? "" : "The mars-shake plugin isn't loaded in Hyprland."
+            titleTrail: Component {
+                InfoMark {
+                    heading: "Shake pointer to find it"
+                    text: "Lost the pointer? Shake the mouse or swipe back and forth on the touchpad, and it grows for a moment."
+                    demo: Component { ShortcutDemo { binding: ({ combos: [], demo: "shake" }); inputs: false } }
+                }
+            }
             enabled: page.shakeInstalled
             trail: Component {
                 Switch {
@@ -136,9 +141,14 @@ SettingsPage {
         }
         SettingsRow {
             title: "Press in where you click"
-            sub: page.pressInstalled || !windowsTopic.ready
-                ? "A window gives a little under the pointer when you click or tap it, then springs back."
-                : "The mars-press plugin isn't loaded in Hyprland."
+            sub: page.pressInstalled || !windowsTopic.ready ? "" : "The mars-press plugin isn't loaded in Hyprland."
+            titleTrail: Component {
+                InfoMark {
+                    heading: "Press in where you click"
+                    text: "A window gives a little under the pointer when you click or tap it, then springs back, so you see every click land."
+                    demo: Component { ShortcutDemo { binding: ({ combos: [], demo: "press-in" }); inputs: false } }
+                }
+            }
             enabled: page.pressInstalled
             trail: Component {
                 Switch {

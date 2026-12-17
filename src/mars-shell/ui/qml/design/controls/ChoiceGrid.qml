@@ -5,7 +5,8 @@ Grid {
     id: grid
 
     required property int count
-    readonly property int fitting: Math.max(1, Math.floor((width + spacing) / (Tokens.schemeCardWidth + spacing)))
+    property real least: Tokens.schemeCardWidth
+    readonly property int fitting: Math.max(1, Math.floor((width + spacing) / (least + spacing)))
     readonly property real cardWidth: (width - (columns - 1) * spacing) / columns
 
     function lastRowShare(across: int): real {

@@ -71,14 +71,15 @@ QtObject {
         onTriggered: tip.browsing = false
     }
 
-    readonly property rect around: {
-        const o = owner
-        if (!o)
+    function boxAround(item: Item): rect {
+        if (!item)
             return Qt.rect(0, 0, 0, 0)
-        const r = o.mapToItem(null, 0, 0, o.width, o.height)
+        const r = item.mapToItem(null, 0, 0, item.width, item.height)
         const x = Math.floor(r.x) - roomAround, y = Math.floor(r.y) - roomAround
         return Qt.rect(x, y, Math.ceil(r.width) + 2 * roomAround, Math.ceil(r.height) + 2 * roomAround)
     }
+
+    readonly property rect around: boxAround(owner)
     readonly property point pointerInWindow: owner ? owner.mapToItem(null, pointer.x, pointer.y) : Qt.point(0, 0)
     readonly property rect anchor: around.height > tallest
                                    ? Qt.rect(Math.round(pointerInWindow.x) - cursorTip, Math.round(pointerInWindow.y) - cursorTip,

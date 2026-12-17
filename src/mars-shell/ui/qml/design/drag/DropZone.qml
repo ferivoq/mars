@@ -54,6 +54,7 @@ Item {
         spacing: Tokens.controlGap
         Glyph {
             anchors.horizontalCenter: parent.horizontalCenter
+            visible: zone.glyph !== ""
             font.pixelSize: Tokens.glyphVacant
             color: Theme.accent
             text: zone.glyph

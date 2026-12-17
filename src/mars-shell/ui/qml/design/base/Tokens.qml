@@ -934,6 +934,17 @@ QtObject {
     readonly property int demoBarHeight: 12
     readonly property int demoGapsOut: 6
     readonly property real demoLift: 0.04
+    readonly property real demoShakeMost: 4
+    readonly property real demoDent: 0.3
+    readonly property real demoDentRadius: 24
+    readonly property real demoDentShown: 0.002
+    readonly property int explainerMark: 18
+    readonly property int explainerGlyph: 15
+    readonly property int explainerHoverMs: 150
+    readonly property int explainerWidth: 320
+    readonly property int explainerPad: 14
+    readonly property int explainerGap: 6
+    readonly property int explainerDemoHeight: 160
     readonly property int detailKeepMs: 1200
     readonly property int wallpaperReach: 600
     readonly property real strengthStep: 0.05
@@ -941,8 +952,13 @@ QtObject {
     readonly property int previewBarRows: 5
     readonly property int previewFrameMargin: 24
     readonly property real previewShare: 0.4
+    readonly property real effectsPreviewShare: 0.575
+    readonly property int effectsControlsLeast: 320
     readonly property int choiceListMin: 120
     readonly property point wallpaperFeel: Feels.glide
+    readonly property real wallpaperDarkestBrightness: 0.3
+    readonly property real wallpaperBlurMostShare: 0.05
+    readonly property real wallpaperBlurTexels: 9
     readonly property var hyprGaps: windowsTopic.data.spacing ?? ({})
     readonly property int hyprGapsIn: hyprGaps.inner ?? 3
     readonly property int hyprGapsOut: hyprGaps.outer ?? 8

@@ -111,7 +111,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             role: "sub"
-            text: Scripts.said(demo.script, demo.caps)
+            text: demo.inputs ? Scripts.said(demo.script, demo.caps) : ""
         }
     }
 

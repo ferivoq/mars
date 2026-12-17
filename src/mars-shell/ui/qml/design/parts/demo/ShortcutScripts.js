@@ -1,15 +1,16 @@
 .pragma library
 
-const beat = { lead: 550, mod: 130, key: 300, tap: 260, between: 750, rest: 320, linger: 1700, type: 95 }
+const beat = { lead: 550, mod: 130, key: 300, tap: 260, between: 750, rest: 320, linger: 1700, type: 95, stroke: 140, dent: 120 }
+const shake = { strokesToGrow: 4, firstGrowth: 0.45, growthPerStroke: 0.12, holdMs: 700 }
 const fingerWords = ["", "one", "two", "three", "four", "five"]
 const directionWords = { "← →": "left or right", "↑ ↓": "up or down", "↑": "up", "↓": "down", "←": "left", "→": "right" }
-const windowDefaults = { ws: 0, shown: true, lifted: false, solid: false }
+const windowDefaults = { ws: 0, shown: true, lifted: false, solid: false, dented: false }
 const sceneDefaults = {
     windows: [], focus: 0, ws: 0, split: 0.5, splitY: 0.5, group: null, bar: true, cover: false, gaps: true,
     panel: "", query: 0, osd: "", level: 0.5, toasts: 0, toastKind: "message", night: false, dark: false,
     flash: false, flashWindow: false, thumb: "", swatch: false, overview: false, zoom: 1, pointer: null,
     pressed: false, cross: false, anchor: null, shoot: false, recording: false, lens: false, ring: false,
-    pill: false, typed: 0, marked: false
+    pill: false, typed: 0, marked: false, grow: 0, brisk: false
 }
 
 function tiles(split, splitY) {
@@ -92,6 +93,28 @@ function swipe(fingers, from, to, set) {
         { wait: beat.tap, slide: { x: to[0], y: to[1], spread: to[2] ?? 0 }, set: set },
         { wait: beat.between, untouch: true }
     ]
+}
+
+function shaking(strokes) {
+    const out = [{ wait: beat.lead, set: { brisk: true } }]
+    for (let stroke = 0; stroke < strokes; stroke++) {
+        const grown = stroke + 1 - shake.strokesToGrow
+        const set = { pointer: stroke % 2 === 0 ? [0.32, 0.42] : [0.68, 0.36] }
+        if (grown >= 0)
+            set.grow = Math.min(1, shake.firstGrowth + grown * shake.growthPerStroke)
+        out.push({ wait: beat.stroke, set: set })
+    }
+    return out.concat([{ wait: shake.holdMs, set: { grow: 0 } }, { wait: beat.linger, set: { brisk: false } }])
+}
+
+function pressing(spots) {
+    const out = []
+    spots.forEach(([window, spot]) => {
+        out.push({ wait: beat.between, set: { pointer: spot, focus: window } })
+        out.push({ wait: beat.between, set: also(at(window, { dented: true }), { pressed: true }) })
+        out.push({ wait: beat.dent, set: also(at(window, { dented: false }), { pressed: false }) })
+    })
+    return out.concat([{ wait: beat.linger }])
 }
 
 function gestured(base, swipes) {
@@ -193,6 +216,8 @@ const scripts = {
     "media-previous": { scene: scene(two), taps: [[null, { osd: "previous" }]], after: [{ wait: beat.linger, set: { osd: "" } }] },
     "media-play": toggled("play", "pause", "play"),
     "sleep": { scene: scene(two), taps: [[null, { dark: true }]] },
+    "shake": { scene: scene(two, { pointer: [0.5, 0.4] }), steps: () => shaking(9) },
+    "press-in": { scene: scene(two, { pointer: [0.5, 0.8] }), steps: () => pressing([[0, [0.18, 0.3]], [1, [0.6, 0.3]]]) },
     "swipe-workspace": gestured(scene(spread), [swipe(3, [0.72, 0.5], [0.28, 0.5], { ws: 1, focus: 2 }), swipe(3, [0.28, 0.5], [0.72, 0.5], { ws: 0, focus: 0 })]),
     "swipe-fullscreen": gestured(scene(two), [swipe(3, [0.5, 0.75], [0.5, 0.25], also(at(0, { tile: "fullscreen" }), { cover: true }))]),
     "pinch-zoom": gestured(scene(two, { pointer: [0.3, 0.3] }), [swipe(2, [0.5, 0.5, 0.08], [0.5, 0.5, 0.3], { zoom: 2 }), swipe(2, [0.5, 0.5, 0.3], [0.5, 0.5, 0.08], { zoom: 1 })]),

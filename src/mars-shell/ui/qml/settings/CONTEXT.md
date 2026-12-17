@@ -112,10 +112,8 @@ Facts the code can't show:
   the preview section since the page is `titled: false`.
 - Wallpaper rows live in a ListModel that each page is appended to (cleared on a tab or
   collection change); a JS array model would remake every tile per page, which stalled the
-  coast and made it leap. A row holds only the picture's URL; its tile reads the picture from the
-  grid's `rows`, a copy of `pictures` taken right after the model is cleared (so a new
-  `pictures` never reaches a tile about to go), and the thumbnail from the grid's
-  `CoreReplies` by URL, so a reply rebinds tiles and never remakes a row. Thumbnails are
+  coast and made it leap. A row holds the picture's URL and row; its tile reads the thumbnail
+  from the grid's `CoreReplies` by URL, so a reply rebinds tiles and never remakes a row. Thumbnails are
   `wallpaper.thumb` files (sent only the picture's URL; core finds its sha and decides where
   the thumbnail comes from), asked for by each
   tile's `AskWhenNear` once it comes within
@@ -124,6 +122,31 @@ Facts the code can't show:
   `disconnected` is not shown as an error, and on reconnect the catalogs are fetched again.
   Core deletes a thumbnail unused for 7 days, or the least recently used past 10 MB, while
   Settings keeps its path: that is the lost file a tile asks for once more.
+- The tabs are Made for <scheme>, Favourites, Recoloured, Your pictures, each only where it
+  applies. Until the user picks a tab, the page opens on the tab holding the picture in effect,
+  checked in this order: the scheme's Default shown, or no picture picked → Made for; a `file:`
+  origin → Your pictures; a picture made for the scheme (a favourite row's `made_for`, else found
+  in the scheme's catalogs, which are fetched for this whatever the tab; while they load, Made
+  for) → Made for; a favourite of the scheme → Favourites; any other → Recoloured. In that tab
+  the picture in effect is the first tile (before Default, unless Default is it): a reordering of
+  the list, nothing fetched. Both are held from the user's first act in the section (a pick, a
+  tab, a heart, a file), so a pick never moves a tile or the tab; another scheme lets go of the
+  hold and of a picked tab, unless it is Your pictures, so the page follows the new picture.
+- Wallpaper effects (the first row, its value what is on) opens a subpage (`WallpaperEffectsPage`):
+  a preview of the bare desktop (`PreviewScreen` with `windows: false`: wallpaper, bar, and the
+  dock while `dock.shown`, its slab drawn with input off) beside the controls (above them when the window is too narrow for
+  `Tokens.effectsControlsLeast`), Darken and Blur sliders 0..100 marked Off and Strong (`wallpaper.effects`, sent once a
+  slider rests, saved at once, not tried; the preview follows the drag) and Parallax, which is
+  the Depth effects feature (`activity.feature {id: "depth"}`; on unless `depth.model` is `off`).
+- Your pictures are core's kept copies (`wallpaper.yours`, newest first): an Add picture tile
+  (the portal's chooser or a drop, then the editor), then one tile per copy, recoloured as
+  `recolours.other` says, with × on hover or focus, or Delete (`wallpaper.yours_remove`, one call
+  per picture at a time through the page's `run`; core answers one already gone as done). A tap tries it by `path`, which
+  core reuses without a new copy and moves to the front of `yours`. No heart: a favourite is a URL.
+  The tiles are rows of a ListModel changed by path, not refilled: while the section is held
+  their order stays (a new copy enters first), so a pick or a removal moves no other tile; let go,
+  they take core's order. A tile decodes its file only while the tab is shown, once it has come
+  within `wallpaperSeenAhead` of view (`NearView`).
 - The scheme's default wallpaper is the "Default" tile, first under "Made for" (the tab shows
   for a scheme that ships one even with no collections). It reads the `wallpaper` topic's
   `shipped` (drawn only when its `scheme` is the page's), its thumbnail is `wallpaper.thumb
@@ -142,7 +165,7 @@ Facts the code can't show:
 - Every failed call shows its message in one line pinned under the preview, so it is in view
   wherever the pick was made; a core without a command answers `unknown`, which shows too.
 - There is no current-wallpaper card: the preview shows it. Follow stays as saved.
-  Strength is the placed picture's: only the Yours editor has a slider, and a tile or a scheme
+  Strength is the placed picture's: only the Your pictures editor has a slider, and a tile or a scheme
   pick sends none, so core places it at its default. That default is the `wallpaper` topic's
   `default_strength`: the tiles draw at it and the slider starts at it for each picture.
 
@@ -333,12 +356,21 @@ line, "Label: value", on the clipboard (`clipboard.copy`, logged as Commands' co
 
 ## Fonts
 
+- No preview of a desktop: Settings follows the text font and Text size live (`Tokens`), and so
+  do the bar, panels and apps behind it, so the window is the preview. Each font is a `FontRow`:
+  its name at `specimen` size in its own face, the catalog's first, then the files you added
+  (`fonts.yours`, newest first, × removes one through `fonts.yours_remove`), then a `DropZone` that
+  opens the file chooser or takes a dropped file (`fonts.choose` with `path`). The font in use is
+  marked by a filled radio dot (a tick at the far end was missed) and open, showing a paragraph
+  and a line of letters and digits in its face; a thumbnail-sized sample was too small to tell
+  fonts apart. Words typed in the Text group's field replace
+  every name, the name moving to the row's value, to compare fonts on a sentence.
 - A pick applies and saves at once through core (`fonts.set`, `fonts.choose`), as Sounds' do; a dev
   core answers `denied`. The header spins when `fonts.busy` is that kind and the pick came from
   elsewhere. One call per kind at a time: a pick or a file choice while one is out is ignored.
 - Text size is a `SliderRow` over the indexes of `fonts.size.steps` (the stops aren't evenly
   spaced): `fonts.size.preview` while it rests mid-drag, `fonts.size` on release, saved at once.
-- A row (`FontRow`) loads its catalog `preview` URL with `FontLoader` straight from the network
+- A row loads its catalog `preview` URL with `FontLoader` straight from the network
   into the Settings process's memory (no disk cache is set, nothing is written), only once the row
   comes within `fontSeenAhead` of view (`NearView`). Settings exits when its window closes, so the fonts go with
   it. This is the one place the UI fetches from the network: the bytes are only for display, and a
@@ -360,6 +392,9 @@ line, "Label: value", on the clipboard (`clipboard.copy`, logged as Commands' co
   (`windows.set`), as Windows' switches do, each greyed with its sub line saying why while
   `windows.shake.installed` / `windows.press.installed` is false.
 - The size slider's range is the `pointer` topic's `sizes`.
+- Only the chosen theme's card shows its colour dots; the others say how many they have, so the
+  grid no longer reads as eight rows of dots. Shake and Press explain themselves in an ⓘ
+  explainer with a demo (`shake`, `press-in` scripts) instead of a sub line.
 - A try can rebuild the pointer files, so the size slider and the colour pickers try only when
   a pick settles (let go, a full hex entered): the size row is a `SliderRow` with `settle`
   (`pointer.try`) and `preview` (`pointer.preview`, fire-and-forget, once the drag rests for

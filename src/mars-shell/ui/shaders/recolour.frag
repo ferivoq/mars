@@ -17,11 +17,14 @@ layout(std140, binding = 0) uniform buf {
     vec2 parallaxShift;
     float parallaxPush;
     vec2 depthMapSize;
+    float brightness;
+    float blurShare;
 };
 
 layout(binding = 1) uniform sampler2D source;
 layout(binding = 2) uniform sampler2D paletteStrip;
 layout(binding = 3) uniform sampler2D depthMap;
+layout(binding = 4) uniform sampler2D blurredSource;
 
 const int ROLES = 17;
 const float SIGMA = 42.0 / 255.0;
@@ -124,7 +127,10 @@ vec2 drawnFrom(vec2 screen)
 void main()
 {
     vec2 unmoved = pictureAt(qt_TexCoord0);
-    vec4 texel = textureGrad(source, pictureAt(drawnFrom(qt_TexCoord0)), dFdx(unmoved), dFdy(unmoved));
+    vec2 at = pictureAt(drawnFrom(qt_TexCoord0));
+    vec4 texel = textureGrad(source, at, dFdx(unmoved), dFdy(unmoved));
+    if (blurShare > 0.0)
+        texel = mix(texel, texture(blurredSource, at), blurShare);
     float a = texel.a * cover() * qt_Opacity;
     if (texel.a <= 0.0 || a <= 0.0) {
         fragColor = vec4(0.0);
@@ -132,5 +138,5 @@ void main()
     }
     vec3 c = texel.rgb / texel.a;
     vec3 shown = strength > 0.0 && qt_TexCoord0.x >= from ? recoloured(c) : c;
-    fragColor = vec4(shown * a, a);
+    fragColor = vec4(shown * brightness * a, a);
 }

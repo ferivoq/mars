@@ -54,6 +54,9 @@ batch's z order, so a material's vertex shader uses locations 0-6 only.
   landing matches them (`qml/design/MOTION.md`, Expand).
 - `tint.frag`: a symbolic icon in one colour. A QColor
   reaches a ShaderEffect premultiplied, so `tint` is used as is.
+- `dent.frag`: a demo window pressed in under a click, as mars-press bends a real one: inside
+  `radius` each pixel reads from `1 + amount * (1 - r²)²` times as far from `centre`, outside it
+  the face is copied untouched.
 - `grey.frag`: greyscale (Rec. 709 luminance, alpha kept): a picker tab that
   isn't chosen.
 - `pill.frag`: the workspaces' pill. The labels (the source) are drawn white, alpha only; inside
@@ -100,6 +103,8 @@ batch's z order, so a material's vertex shader uses locations 0-6 only.
   texture (`paletteStrip`, from `image://palette/...`, src/design/paletteimage.cpp) read at texel centres: legacy GLSL
   ES has no texelFetch. The texel is unpremultiplied before mapping. Pixels left of `from` (uv x)
   are left alone, which is the before/after compare. `radius` rounds the corners in the same pass.
+  `blurShare` mixes in `blurredSource` (a blurred copy of the same picture, read at the same
+  coordinate; skipped at 0) before the recolour, and `brightness` scales the result (1 leaves it).
   The wallpaper's parallax is in the same pass, a shift of where each pixel samples from: with
   `parallaxShift` and `parallaxPush` 0 it samples exactly where it always did, so the lock faces
   and every other picture stay the identity. Otherwise it zooms about the centre by 1 + 2.2 x the

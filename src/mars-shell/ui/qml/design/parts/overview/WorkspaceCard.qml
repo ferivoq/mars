@@ -80,6 +80,8 @@ Item {
         bare: true
         shared: true
         parallax: wallpaperDepth
+        darken: (card.wallpaper.darken ?? 0) / 100
+        blur: (card.wallpaper.blur ?? 0) / 100
     }
     Item {
         anchors.fill: parent

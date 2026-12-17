@@ -5,6 +5,8 @@ RoundedLayer {
     id: sample
 
     required property var wallpaper
+    property real darken: 0
+    property real blur: 0
     readonly property Item picture: photo
 
     radius: Tokens.control
@@ -16,5 +18,7 @@ RoundedLayer {
         source: Tokens.wallpaperUrl(sample.wallpaper)
         radius: 0
         shared: true
+        darken: sample.darken
+        blur: sample.blur
     }
 }

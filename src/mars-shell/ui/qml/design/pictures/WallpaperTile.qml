@@ -13,14 +13,52 @@ Nudge {
     property string name
     property bool favourite: false
     property bool favourable: false
+    property bool removable: false
     signal picked()
     signal favourited(bool on)
+    signal removed()
 
     readonly property bool ready: picture.status === Image.Ready
     readonly property bool lost: picture.status === Image.Error
     readonly property real labelAbove: 14
     readonly property real labelPad: 8
     readonly property real labelBelow: 5
+    readonly property real markInset: 6
+
+    component CornerMark: Item {
+        id: mark
+        property string glyph
+        property color tint: "white"
+        property bool pops: false
+        signal tapped()
+        x: tile.width - width - tile.markInset
+        y: tile.markInset
+        width: Tokens.iconButton
+        height: Tokens.iconButton
+        RoundedBox {
+            anchors.fill: parent
+            radius: width / 2
+            color: Qt.rgba(0, 0, 0, Tokens.pictureLabelAlpha)
+        }
+        InkGlyph {
+            anchors.fill: parent
+            size: Tokens.body
+            color: mark.tint
+            text: mark.glyph
+            scale: beat.value
+        }
+        Spring { id: beat; feel: Feels.pop; target: 1 }
+        TapHandler {
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: {
+                if (mark.pops) {
+                    beat.jump(Tokens.heartPopFrom)
+                    beat.target = 1
+                }
+                mark.tapped()
+            }
+        }
+    }
 
     pressed: tap.pressed
     activeFocusOnTab: true
@@ -28,6 +66,9 @@ Nudge {
         if (ListKeys.activates(event)) {
             event.accepted = true
             tile.picked()
+        } else if (event.key === Qt.Key_Delete && tile.removable) {
+            event.accepted = true
+            tile.removed()
         }
     }
 
@@ -97,35 +138,17 @@ Nudge {
         chosen: tile.chosen
     }
 
-    Item {
-        id: heart
-        readonly property real inset: 6
-        x: tile.width - width - inset
-        y: inset
-        width: Tokens.iconButton
-        height: Tokens.iconButton
-        visible: tile.favourable && (tile.favourite || hover.hovered)
-        RoundedBox {
-            anchors.fill: parent
-            radius: width / 2
-            color: Qt.rgba(0, 0, 0, Tokens.pictureLabelAlpha)
-        }
-        InkGlyph {
-            anchors.fill: parent
-            size: Tokens.body
-            color: tile.favourite ? Theme.red : "white"
-            text: tile.favourite ? Tokens.glyphHeart : Tokens.glyphHeartOutline
-            scale: beat.value
-        }
-        Spring { id: beat; feel: Feels.pop; target: 1 }
-        TapHandler {
-            gesturePolicy: TapHandler.ReleaseWithinBounds
-            onTapped: {
-                beat.jump(Tokens.heartPopFrom)
-                beat.target = 1
-                tile.favourited(!tile.favourite)
-            }
-        }
+    CornerMark {
+        visible: tile.favourable && !tile.removable && (tile.favourite || hover.hovered)
+        tint: tile.favourite ? Theme.red : "white"
+        glyph: tile.favourite ? Tokens.glyphHeart : Tokens.glyphHeartOutline
+        pops: true
+        onTapped: tile.favourited(!tile.favourite)
+    }
+    CornerMark {
+        visible: tile.removable && (hover.hovered || tile.activeFocus)
+        glyph: Tokens.glyphClose
+        onTapped: tile.removed()
     }
 
     Pending { id: waiting; active: tile.busy }

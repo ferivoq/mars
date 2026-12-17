@@ -103,6 +103,8 @@ Item {
                 tab: grouped ? screen.scene.group.active : 0
                 typed: screen.scene.focus === index ? screen.scene.typed : 0
                 marked: screen.scene.marked
+                dented: windowState.dented
+                onDentedChanged: if (dented) dentAt = mapFromItem(pointer, 0, 0)
                 z: (windowState.tile === "fullscreen" ? 4 : 0) + (windowState.lifted ? 2 : 0) + (focused ? 1 : 0)
             }
         }
@@ -212,6 +214,8 @@ Item {
         shown: screen.scene.pointer !== null
         pressed: screen.scene.pressed
         cross: screen.scene.cross
+        grow: screen.scene.grow
+        brisk: screen.scene.brisk
     }
     Rectangle {
         anchors.fill: parent

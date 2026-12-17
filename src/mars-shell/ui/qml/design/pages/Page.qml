@@ -9,13 +9,17 @@ Item {
     property string backTo
     property Pages pages: null
     property Component trail: null
+    property real navTop: 0
+    property real navInset: 0
     default property alias content: body.data
     implicitHeight: body.childrenRect.height
 
     Item {
         id: navbar
         visible: page.title !== ""
-        width: page.width
+        x: page.navInset
+        y: page.navTop
+        width: page.width - 2 * page.navInset
         height: page.title !== "" ? Tokens.navBarHeight : 0
         RoundedBox {
             id: backButton
@@ -52,7 +56,7 @@ Item {
     }
     Item {
         id: body
-        y: navbar.visible ? Tokens.navHeight : 0
+        y: navbar.visible ? page.navTop + Tokens.navHeight : 0
         width: page.width
         height: childrenRect.height
     }

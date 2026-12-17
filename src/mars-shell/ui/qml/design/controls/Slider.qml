@@ -135,7 +135,7 @@ Item {
                 color: Theme.alpha(Theme.fg, Tokens.indicatorAlpha)
             }
             Txt {
-                x: mark.at - implicitWidth / 2
+                x: Math.max(0, Math.min(slider.width - implicitWidth, mark.at - implicitWidth / 2))
                 y: slider.troughY + Tokens.sliderTrack + slider.tickGap + slider.tickHeight
                 text: mark.markData[1] ?? ""
                 num: true

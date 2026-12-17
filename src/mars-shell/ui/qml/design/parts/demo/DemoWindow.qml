@@ -17,6 +17,8 @@ Item {
     property int tab: 0
     property int typed: 0
     property bool marked: false
+    property bool dented: false
+    property point dentAt: Qt.point(width / 2, height / 2)
 
     readonly property real border: 1
     readonly property real corner: 5
@@ -51,6 +53,7 @@ Item {
     Spring { id: lit; feel: Feels.fade; target: window.focused ? 1 : 0 }
     Spring { id: lift; feel: Feels.glide; target: window.lifted ? 1 : 0 }
     Spring { id: hold; feel: Tokens.springy(Feels.thrown); target: window.held ? 1 : 0 }
+    Spring { id: dent; feel: Feels.press; target: window.dented ? 1 : 0 }
     Spring { id: flashing; feel: Feels.fade; target: window.flash ? 1 : 0 }
 
     Shadow {
@@ -60,40 +63,51 @@ Item {
         room: [14, 10, 20]
         opacity: window.restingShadow + (1 - window.restingShadow) * Tokens.unit(Math.max(lift.value, hold.value))
     }
-    RoundedLayer {
+    Item {
         anchors.fill: parent
-        radius: window.corner
-        color: Theme.alpha(Theme.bg, alpha.value)
-        layer.smooth: true
+        layer.enabled: dent.value > Tokens.demoDentShown
+        layer.effect: ShaderEffect {
+            property size size: Qt.size(window.width, window.height)
+            property point centre: window.dentAt
+            property real radius: Tokens.demoDentRadius
+            property real amount: Tokens.demoDent * dent.value
+            fragmentShader: "qrc:/shaders/dent.frag.qsb"
+        }
+        RoundedLayer {
+            anchors.fill: parent
+            radius: window.corner
+            color: Theme.alpha(Theme.bg, alpha.value)
+            layer.smooth: true
 
-        Row {
-            visible: window.tabs > 0
-            x: window.tabGap
-            y: (window.tabHeight - window.tabThick) / 2
-            spacing: window.tabGap
-            Repeater {
-                model: window.tabs
-                SketchLine {
-                    required property int index
-                    length: (window.width - (window.tabs + 1) * window.tabGap) / window.tabs
-                    thick: window.tabThick
-                    color: index === window.tab ? Theme.accent : Theme.alpha(Theme.fg, Tokens.selected)
-                    Behavior on color { ColorAnimation { duration: Tokens.stateMs } }
+            Row {
+                visible: window.tabs > 0
+                x: window.tabGap
+                y: (window.tabHeight - window.tabThick) / 2
+                spacing: window.tabGap
+                Repeater {
+                    model: window.tabs
+                    SketchLine {
+                        required property int index
+                        length: (window.width - (window.tabs + 1) * window.tabGap) / window.tabs
+                        thick: window.tabThick
+                        color: index === window.tab ? Theme.accent : Theme.alpha(Theme.fg, Tokens.selected)
+                        Behavior on color { ColorAnimation { duration: Tokens.stateMs } }
+                    }
                 }
             }
-        }
-        DemoApp {
-            y: window.tabs > 0 ? window.tabHeight : 0
-            width: parent.width
-            height: parent.height - y
-            app: window.app
-            typed: window.typed
-            marked: window.marked
-        }
-        Rectangle {
-            anchors.fill: parent
-            color: Theme.fgBright
-            opacity: flashing.value * window.flashAlpha
+            DemoApp {
+                y: window.tabs > 0 ? window.tabHeight : 0
+                width: parent.width
+                height: parent.height - y
+                app: window.app
+                typed: window.typed
+                marked: window.marked
+            }
+            Rectangle {
+                anchors.fill: parent
+                color: Theme.fgBright
+                opacity: flashing.value * window.flashAlpha
+            }
         }
     }
     RingEdge {

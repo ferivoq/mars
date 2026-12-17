@@ -38,6 +38,7 @@ Item {
     property Component detail: null
     property bool expanded: false
     property bool titleStrong: false
+    property string titleRole: titleStrong ? "strong" : ""
     property bool destructive: false
     property color titleColor: destructive ? Theme.red : Theme.fg
     property color mark: "transparent"
@@ -171,7 +172,7 @@ Item {
         y: row.sep + (row.bodyHeight - height) / 2 + row.evenRowNudge
         title: row.title
         titleColor: row.titleColor
-        titleStrong: row.titleStrong
+        titleRole: row.titleRole
         titleLines: row.titleLines
         titleElide: row.titleElide
         titleTrail: row.titleTrail

@@ -5,6 +5,9 @@ ShaderEffect {
     id: effect
 
     required property Item source
+    property Item blurredSource: source
+    property real blurShare: 0
+    property real brightness: 1
     property list<string> colours: []
     property real strength: Tokens.recolourStrength
     property real from: 0

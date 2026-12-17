@@ -33,6 +33,29 @@
   (Quick Look): Ctrl with the wheel or two fingers zooms, two fingers alone pan once zoomed and
   otherwise pass on, so a plain scroll never zooms. `zoomedByKey` is the shared + / − / 0.
 
+## Darken and Blur
+
+- `RecolouredPicture` (and `WallpaperPicture`, `WallpaperSample`, which pass them on) take
+  `darken` and `blur`, each a share from 0 (off) to 1 of its strongest (`wallpaperDarkestBrightness`,
+  `wallpaperBlurMostShare`); the topic holds them as 0..100. A change eases on `wallpaperFeel`:
+  the brightness uniform for darken, the sigma for blur, never a mix of a sharp and a blurred
+  copy (a half-way mix shows both). `WallpaperPicture`
+  takes them from the `wallpaper` state it is given, so every screen drawn with it (the desktop,
+  the Settings preview, the screen tiles) shows the user's effects; `RecolouredPicture` knows no
+  topic, so the overview's cards, which use it directly, pass the topic's two fields. The lock
+  turns them off (`LockBackdrop`): it has its own blur and dim.
+- Blur is drawn once per picture, not per frame: a `BlurredCopy` of the decoded `Image` (the whole
+  original, like the picture) is the effect's `blurredSource`, sampled at the same coordinate as
+  the picture, so parallax moves the blurred picture as it moves the sharp one. Its
+  ShaderEffectSources re-render only when the picture changes. The sigma is a share of the
+  picture's shown width, so a tile and the desktop look alike, and the copy is shrunk by a power
+  of two so the sigma is at least `wallpaperBlurTexels` texels: the shrink changes only at a
+  doubling while a strength eases, so the copy's textures are not made again every frame. That keeps the shrink near 1/8 on a laptop screen: fewer
+  texels shrank a full-size decode so far with plain bilinear that it left blotches. The `Image`
+  is not mipmapped for it: switching `mipmap` reloads the picture, which would knock the copy's
+  Loader off and on. The copy exists only while the eased blur is above 0 (a Loader); off,
+  nothing is made.
+
 ## Parallax
 
 - `WallpaperPicture`, `RecolouredPicture` and `RecolourEffect` take an optional `DepthPose`

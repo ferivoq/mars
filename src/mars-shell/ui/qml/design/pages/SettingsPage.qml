@@ -19,6 +19,7 @@ FocusScope {
     property alias head: headBox.data
     property alias titleTrail: titleTrailBox.data
     property alias aside: asideBox.data
+    property alias subpages: stack.pageItems
     readonly property ScrollBox scroller: list
     readonly property Item pin: pinBox
     readonly property real pinLine: edges.fade
@@ -51,28 +52,59 @@ FocusScope {
         failedThing = thing
         error = failure
     }
+    function enter(name: string): void {
+        stack.enter(name)
+    }
+    function stepBack(): bool {
+        return stack.stepBack()
+    }
+    function showMain(): void {
+        stopRevealing()
+        stack.startAt("main")
+    }
+    function subpageWith(rowTitle: string): SettingsSubpage {
+        for (let at = 0; at < stack.pageItems.length; ++at) {
+            const subpage = stack.pageItems[at] as SettingsSubpage
+            if (subpage && itemTitled(subpage.column, rowTitle) !== null)
+                return subpage
+        }
+        return null
+    }
     function reveal(rowTitle: string): void {
         stopRevealing()
         if (rowTitle === "")
             return
+        showHolderOf(rowTitle)
         revealState.title = rowTitle
         revealTimer.interval = revealWaitMs
         revealTimer.start()
         lookForRow()
     }
+    function showHolderOf(rowTitle: string): void {
+        const subpage = subpageWith(rowTitle)
+        if (subpage === null) {
+            stack.home()
+            return
+        }
+        revealState.column = subpage.column
+        revealState.scroller = subpage.scroller
+        stack.enter(subpage.name)
+    }
     function stopRevealing(): void {
         revealTimer.stop()
         revealState.title = ""
         revealState.following = null
+        revealState.column = content
+        revealState.scroller = list
     }
     function lookForRow(): void {
         if (!visible)
             return
-        const found = shownTitled(content, revealState.title)
+        const found = shownTitled(revealState.column, revealState.title)
         if (found === null)
             return
         revealState.following = found
-        list.reveal(found, true)
+        revealState.scroller.reveal(found, true)
         flashOver(found)
         revealTimer.interval = revealSteadyMs
         revealTimer.restart()
@@ -82,16 +114,16 @@ FocusScope {
             stopRevealing()
             return
         }
-        list.reveal(revealState.following, true)
+        revealState.scroller.reveal(revealState.following, true)
         revealTimer.restart()
     }
     function revealTimedOut(): void {
         if (revealState.following === null) {
             const near = nearestShown(revealState.title)
             if (near !== null)
-                list.reveal(near, true)
+                revealState.scroller.reveal(near, true)
             else
-                list.toTop()
+                revealState.scroller.toTop()
         }
         stopRevealing()
     }
@@ -100,8 +132,8 @@ FocusScope {
         flasher.play()
     }
     function nearestShown(rowTitle: string): Item {
-        const hidden = itemTitled(content, rowTitle)
-        for (let at = hidden?.parent ?? null; at !== null && at !== content; at = at.parent) {
+        const hidden = itemTitled(revealState.column, rowTitle)
+        for (let at = hidden?.parent ?? null; at !== null && at !== revealState.column; at = at.parent) {
             if (at.visible)
                 return at
         }
@@ -143,13 +175,15 @@ FocusScope {
         id: revealState
         property string title
         property Item following: null
+        property Item column: content
+        property ScrollBox scroller: list
     }
     Timer {
         id: revealTimer
         onTriggered: page.revealTimedOut()
     }
     Connections {
-        target: content
+        target: revealState.column
         enabled: revealTimer.running
         function onImplicitHeightChanged(): void {
             if (revealState.following === null)
@@ -176,77 +210,85 @@ FocusScope {
         bottomRightRadius: shape?.bottomRightRadius ?? 0
     }
 
-    PageTitle {
-        id: pageTitle
-        x: page.inset + Tokens.pad
-        y: Tokens.settingsPaneX
-        visible: page.titled && page.title !== ""
-        glyph: page.glyph
-        text: page.title
-    }
-    Item {
-        id: headBox
-        x: page.inset
-        y: pageTitle.visible ? pageTitle.y + pageTitle.height + (height > 0 ? Tokens.groupGap : 0) : Tokens.settingsPaneX
-        width: page.contentWidth
-        height: childrenRect.y + childrenRect.height
-    }
-    Txt {
-        id: banner
-        x: page.inset + Tokens.pad
-        y: headBox.y + headBox.height
-        width: Math.min(page.contentWidth - 2 * Tokens.pad, Tokens.readWidth)
-        topPadding: Tokens.pad
-        visible: text !== ""
-        role: "danger"
-        wrapMode: Text.Wrap
-        text: page.error
-    }
-    FadeEdges {
-        id: edges
-        y: banner.y + (banner.visible ? banner.implicitHeight : 0)
-        width: page.width
-        height: page.height - y
-        fade: Tokens.groupGap
-        hold: pinBox.height > 0 ? fade + pinBox.height : 0
-        ScrollBox {
-            id: list
-            anchors.fill: parent
-            maxHeight: height
-            visible: page.listShown
-            reach: page.reach
-            onEndReached: page.endReached()
-            Column {
-                id: content
+    Pages {
+        id: stack
+        anchors.fill: parent
+        mainName: page.title
+        Page {
+            height: stack.height
+            PageTitle {
+                id: pageTitle
+                x: page.inset + Tokens.pad
+                y: Tokens.settingsPaneX
+                visible: page.titled && page.title !== ""
+                glyph: page.glyph
+                text: page.title
+            }
+            Item {
+                id: headBox
                 x: page.inset
+                y: pageTitle.visible ? pageTitle.y + pageTitle.height + (height > 0 ? Tokens.groupGap : 0) : Tokens.settingsPaneX
                 width: page.contentWidth
-                topPadding: edges.fade
-                bottomPadding: Tokens.settingsPaneBottom + (page.saveBarShown ? Tokens.saveBarRoom : 0)
+                height: childrenRect.y + childrenRect.height
+            }
+            Txt {
+                id: banner
+                x: page.inset + Tokens.pad
+                y: headBox.y + headBox.height
+                width: Math.min(page.contentWidth - 2 * Tokens.pad, Tokens.readWidth)
+                topPadding: Tokens.pad
+                visible: text !== ""
+                role: "danger"
+                wrapMode: Text.Wrap
+                text: page.error
+            }
+            FadeEdges {
+                id: edges
+                y: banner.y + (banner.visible ? banner.implicitHeight : 0)
+                width: page.width
+                height: page.height - y
+                fade: Tokens.groupGap
+                hold: pinBox.height > 0 ? fade + pinBox.height : 0
+                ScrollBox {
+                    id: list
+                    anchors.fill: parent
+                    maxHeight: height
+                    visible: page.listShown
+                    reach: page.reach
+                    onEndReached: page.endReached()
+                    Column {
+                        id: content
+                        x: page.inset
+                        width: page.contentWidth
+                        topPadding: edges.fade
+                        bottomPadding: Tokens.settingsPaneBottom + (page.saveBarShown ? Tokens.saveBarRoom : 0)
+                    }
+                }
+            }
+            MouseArea {
+                y: edges.y
+                width: page.width
+                height: edges.hold
+                enabled: edges.hold > 0
+                acceptedButtons: Qt.AllButtons
+                hoverEnabled: true
+                Item {
+                    id: pinBox
+                    x: page.inset
+                    y: edges.fade
+                    width: page.contentWidth
+                    height: childrenRect.height
+                }
+            }
+            Item {
+                id: titleTrailBox
+                x: page.inset + page.contentWidth - width
+                y: pageTitle.y + (pageTitle.height - height) / 2
+                width: childrenRect.x + childrenRect.width
+                height: childrenRect.y + childrenRect.height
+                visible: pageTitle.visible
             }
         }
-    }
-    MouseArea {
-        y: edges.y
-        width: page.width
-        height: edges.hold
-        enabled: edges.hold > 0
-        acceptedButtons: Qt.AllButtons
-        hoverEnabled: true
-        Item {
-            id: pinBox
-            x: page.inset
-            y: edges.fade
-            width: page.contentWidth
-            height: childrenRect.height
-        }
-    }
-    Item {
-        id: titleTrailBox
-        x: page.inset + page.contentWidth - width
-        y: pageTitle.y + (pageTitle.height - height) / 2
-        width: childrenRect.x + childrenRect.width
-        height: childrenRect.y + childrenRect.height
-        visible: pageTitle.visible
     }
     Item {
         id: asideBox

@@ -19,7 +19,7 @@ Column {
     signal loaded()
 
     readonly property list<string> shapes: ["arrow", "hand", "text"]
-    readonly property real picture: 30
+    readonly property real picture: 36
     readonly property real padTop: 12
     readonly property real padBottom: 8
     readonly property real pictureGap: 10
@@ -111,7 +111,16 @@ Column {
         }
     }
 
+    Txt {
+        visible: !card.chosen
+        width: card.width
+        height: Tokens.swatch
+        verticalAlignment: Text.AlignVCenter
+        role: "sub"
+        text: card.colours.length === 1 ? "1 colour" : `${card.colours.length} colours`
+    }
     Flow {
+        visible: card.chosen
         width: card.width
         spacing: Tokens.controlGap
         Repeater {

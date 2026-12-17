@@ -11,6 +11,7 @@ Item {
     required property real strength
     required property string panel
     required property var scheme
+    property bool windows: true
 
     readonly property var note: ({ app: "WhatsApp", summary: "Mom", body: "Did you eat? Call me when you are free", ts: Clock.minute * 60000,
         actions: [["reply", "Reply"], ["read", "Mark read"]] })
@@ -35,45 +36,80 @@ Item {
     readonly property bool toastAtEnd: barTopic.data.logo === "right"
 
     Topic { id: barTopic; name: "bar" }
+    Topic { id: dockTopic; name: Core.catalog.indexOf("dock") >= 0 ? "dock" : "" }
 
-    WallpaperPicture {
-        id: picture
+    Item {
+        id: scene
         anchors.fill: parent
-        wallpaper: screen.wallpaper
-        colours: screen.colours
-        recolour: screen.recolour
-        strength: screen.strength
+
+        WallpaperPicture {
+            id: picture
+            anchors.fill: parent
+            wallpaper: screen.wallpaper
+            colours: screen.colours
+            recolour: screen.recolour
+            strength: screen.strength
+        }
+
+        DeskWindow {
+            visible: screen.windows
+            x: screen.codeRect.x
+            y: screen.codeRect.y
+            width: screen.codeRect.width
+            height: screen.codeRect.height
+            active: true
+            DeskEditor {
+                anchors.fill: parent
+                syntax: screen.scheme ? (screen.scheme.syntax ?? ({})) : ({})
+            }
+        }
+        DeskWindow {
+            visible: screen.windows
+            x: screen.termRect.x
+            y: screen.termRect.y
+            width: screen.termRect.width
+            height: screen.termRect.height
+            DeskTerminal {
+                anchors.fill: parent
+                ansi: screen.scheme ? (screen.scheme.ansi ?? []) : []
+                scheme: screen.scheme ? screen.scheme.id : ""
+            }
+        }
+        DeskWindow {
+            visible: screen.windows
+            x: screen.inboxRect.x
+            y: screen.inboxRect.y
+            width: screen.inboxRect.width
+            height: screen.inboxRect.height
+            DeskInbox {
+                anchors.fill: parent
+            }
+        }
     }
 
-    DeskWindow {
-        x: screen.codeRect.x
-        y: screen.codeRect.y
-        width: screen.codeRect.width
-        height: screen.codeRect.height
-        active: true
-        DeskEditor {
+    Item {
+        id: dock
+        visible: !!dockTopic.data.shown
+        x: Math.round((screen.width - dockSlab.width) / 2)
+        y: screen.height - Tokens.dockEdge - dockSlab.height
+        width: dockSlab.width
+        height: dockSlab.height
+        enabled: false
+
+        BackdropStandIn {
             anchors.fill: parent
-            syntax: screen.scheme ? (screen.scheme.syntax ?? ({})) : ({})
+            behind: scene
+            seen: Qt.rect(dock.x, dock.y, dock.width, dock.height)
+            corner: dockSlab.radius
+            look: Tokens.panelGlass
+            ground: Tokens.glassAlpha
         }
-    }
-    DeskWindow {
-        x: screen.termRect.x
-        y: screen.termRect.y
-        width: screen.termRect.width
-        height: screen.termRect.height
-        DeskTerminal {
-            anchors.fill: parent
-            ansi: screen.scheme ? (screen.scheme.ansi ?? []) : []
-            scheme: screen.scheme ? screen.scheme.id : ""
-        }
-    }
-    DeskWindow {
-        x: screen.inboxRect.x
-        y: screen.inboxRect.y
-        width: screen.inboxRect.width
-        height: screen.inboxRect.height
-        DeskInbox {
-            anchors.fill: parent
+        DockSlab {
+            id: dockSlab
+            blurred: false
+            apps: dockTopic.data.apps ?? []
+            pointedApp: ""
+            drag: DockDrag {}
         }
     }
 
@@ -92,9 +128,13 @@ Item {
         x: screen.hungX(face.centreOf("media"), musicCard.width, face.width)
         origin: Qt.point(0.5, 0)
         shown: screen.panel === "music"
-        MediaCard {
-            id: musicCard
-            following: screen.panel === "music"
+        PanelStandIn {
+            behind: scene
+            seen: Qt.rect(music.x, music.y, musicCard.width, musicCard.height)
+            MediaCard {
+                id: musicCard
+                following: screen.panel === "music"
+            }
         }
     }
     Appear {
@@ -103,9 +143,13 @@ Item {
         x: screen.hungX(face.centreOf("wifi"), wifiCard.width, face.width)
         origin: Qt.point(0.5, 0)
         shown: screen.panel === "wifi"
-        WifiCard {
-            id: wifiCard
-            following: screen.panel === "wifi"
+        PanelStandIn {
+            behind: scene
+            seen: Qt.rect(wifi.x, wifi.y, wifiCard.width, wifiCard.height)
+            WifiCard {
+                id: wifiCard
+                following: screen.panel === "wifi"
+            }
         }
     }
     Appear {
@@ -114,13 +158,17 @@ Item {
         y: Tokens.barReach + Tokens.gap
         origin: Qt.point(screen.toastAtEnd ? 1 : 0, 0)
         shown: screen.panel === "notif"
-        NoteCard {
-            id: noteCard
-            width: Tokens.toastWidth
-            glass: true
-            edgeWay: screen.toastAtEnd ? 1 : -1
-            lines: 3
-            note: screen.note
+        PanelStandIn {
+            behind: scene
+            seen: Qt.rect(toast.x, toast.y, noteCard.width, noteCard.height)
+            NoteCard {
+                id: noteCard
+                width: Tokens.toastWidth
+                glass: true
+                edgeWay: screen.toastAtEnd ? 1 : -1
+                lines: 3
+                note: screen.note
+            }
         }
     }
 }

@@ -6,7 +6,7 @@ Column {
 
     required property string title
     required property color titleColor
-    required property bool titleStrong
+    required property string titleRole
     required property int titleLines
     required property int titleElide
     required property Component titleTrail
@@ -31,7 +31,7 @@ Column {
             wrapMode: texts.titleLines > 1 ? Text.Wrap : Text.NoWrap
             maximumLineCount: texts.titleLines
             color: texts.titleColor
-            role: texts.titleStrong ? "strong" : ""
+            role: texts.titleRole
             font.family: texts.face !== "" ? texts.face : Tokens.fontText
             lineHeightMode: texts.face !== "" ? Text.FixedHeight : Text.ProportionalHeight
             lineHeight: texts.face !== "" ? Math.round(font.pixelSize * Tokens.faceLineHeight) : 1

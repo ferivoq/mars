@@ -1,10 +1,11 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-Grid {
+WallpaperTiles {
     id: grid
 
     required property var pictures
+    required property string front
     required property string shippedScheme
     required property bool shippedChosen
     required property bool shippedRecoloured
@@ -20,27 +21,63 @@ Grid {
     signal shippedPicked()
     signal favourited(var picture, bool on)
 
-    columns: Math.max(1, Math.floor((width + Tokens.wallpaperGap) / (Tokens.wallpaperThumbMin + Tokens.wallpaperGap)))
-    spacing: Tokens.wallpaperGap
-    topPadding: Tokens.settingsCardPad
-    bottomPadding: Tokens.settingsCardPad
-    readonly property real tileWidth: (width - (columns - 1) * spacing) / columns
-    readonly property real tileHeight: Math.round(tileWidth / Tokens.wallpaperAspect)
+    readonly property bool leadAhead: shippedScheme !== "" && pictures.length > 0 && pictures[0]?.origin === front
+    readonly property var rest: leadAhead ? pictures.slice(1) : pictures
+
+    component PictureTile: WallpaperTile {
+        id: tile
+        required property string pictureUrl
+        required property var picture
+        AskWhenNear {
+            id: thumb
+            box: grid.box
+            item: tile
+            ahead: Tokens.wallpaperSeenAhead
+            from: thumbs
+            args: ({ url: tile.pictureUrl })
+        }
+        onLostChanged: if (lost) thumb.lost()
+        onReadyChanged: if (ready) thumb.loaded()
+        width: grid.tileWidth
+        height: grid.tileHeight
+        source: thumb.reply ? "file://" + thumb.reply.path : ""
+        colours: grid.colours
+        recolour: grid.recolours(picture)
+        favourable: true
+        favourite: grid.favourites.indexOf(pictureUrl) >= 0
+        onFavourited: on => grid.favourited(picture, on)
+        strength: grid.defaultStrength
+        name: picture.name
+        chosen: picture.origin === grid.current
+        busy: grid.pictureTry.runsFor(pictureUrl)
+        onPicked: grid.picked(picture)
+    }
 
     function fill(): void {
-        const end = Math.min(shownCount, pictures.length)
+        const end = Math.min(shownCount, rest.length)
         for (let i = shown.count; i < end; ++i)
-            shown.append({ pictureUrl: pictures[i].url, picture: pictures[i] })
+            shown.append({ pictureUrl: rest[i].url, picture: rest[i] })
     }
     function refill(): void {
         shown.clear()
         fill()
     }
-    onPicturesChanged: refill()
+    onRestChanged: refill()
     onShownCountChanged: shownCount < shown.count ? refill() : fill()
 
     ListModel { id: shown }
     CoreReplies { id: thumbs; verb: "wallpaper.thumb" }
+
+    Loader {
+        active: grid.leadAhead
+        visible: active
+        width: grid.tileWidth
+        height: grid.tileHeight
+        sourceComponent: PictureTile {
+            pictureUrl: grid.pictures[0]?.url ?? ""
+            picture: grid.pictures[0]
+        }
+    }
 
     Loader {
         active: grid.shippedScheme !== ""
@@ -72,33 +109,6 @@ Grid {
 
     Repeater {
         model: shown
-        WallpaperTile {
-            id: tile
-            required property string pictureUrl
-            required property var picture
-            AskWhenNear {
-                id: thumb
-                box: grid.box
-                item: tile
-                ahead: Tokens.wallpaperSeenAhead
-                from: thumbs
-                args: ({ url: tile.pictureUrl })
-            }
-            onLostChanged: if (lost) thumb.lost()
-            onReadyChanged: if (ready) thumb.loaded()
-            width: grid.tileWidth
-            height: grid.tileHeight
-            source: thumb.reply ? "file://" + thumb.reply.path : ""
-            colours: grid.colours
-            recolour: grid.recolours(picture)
-            favourable: true
-            favourite: grid.favourites.indexOf(pictureUrl) >= 0
-            onFavourited: on => grid.favourited(picture, on)
-            strength: grid.defaultStrength
-            name: picture.name
-            chosen: picture.origin === grid.current
-            busy: grid.pictureTry.runsFor(pictureUrl)
-            onPicked: grid.picked(picture)
-        }
+        PictureTile {}
     }
 }

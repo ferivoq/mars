@@ -294,6 +294,7 @@ qt_add_shaders(mars-ui "shaders"
         shaders/roundmask.frag
         shaders/expand.frag
         shaders/grey.frag
+        shaders/dent.frag
         shaders/glow.frag
         shaders/fadeends.frag
         shaders/fadeedges.frag

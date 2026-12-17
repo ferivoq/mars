@@ -59,6 +59,14 @@ AppWindow {
         saving = true
         shownPage.run("settings.save", {}, () => app.saving = false)
     }
+    function backOut(): void {
+        if (shownPage && shownPage.stepBack())
+            return
+        if (trying)
+            revert()
+        else
+            Qt.quit()
+    }
     function revert(): void {
         shownPage.run("settings.revert", {}, null)
     }
@@ -231,7 +239,7 @@ AppWindow {
         width: app.width
         height: app.height
         focus: true
-        Keys.onEscapePressed: app.trying ? app.revert() : Qt.quit()
+        Keys.onEscapePressed: app.backOut()
         Keys.onPressed: event => {
             if (event.key === Qt.Key_F && (event.modifiers & Qt.ControlModifier)) {
                 side.focusSearch()
@@ -274,6 +282,8 @@ AppWindow {
                     readonly property SettingsPage page: pageLoader.item as SettingsPage
                     current: modelData.key === app.current
                     onCurrentChanged: {
+                        if (current && page)
+                            page.showMain()
                         visited = visited || current
                         shown()
                     }

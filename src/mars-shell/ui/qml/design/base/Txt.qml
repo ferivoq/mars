@@ -9,7 +9,7 @@ Text {
     readonly property int emptyPadding: 24
     property real size: role === "emoji" ? Math.round(Tokens.emojiLarge * Tokens.emojiScale)
                        : role === "figure" ? Tokens.figure
-                       : role === "display" ? Tokens.display
+                       : role === "display" || role === "specimen" ? Tokens.display
                        : role === "headline" ? Tokens.headline
                        : role === "title" || role === "empty" ? Tokens.title
                        : role === "sub" || role === "meta" || role === "header" || role === "minor" || role === "danger" ? Tokens.secondary

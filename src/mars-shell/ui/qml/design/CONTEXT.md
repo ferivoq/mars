@@ -374,6 +374,11 @@ the keys, under the row's middle.
   query) and then returns `pages.stepBack()`. State a page shows is cleared on `pageLeft(name)`, once
   that page is off screen, not when the move starts. A `Page.trail` is the one control at the nav
   bar's right end; the title stays centred and gives way to the wider of Back and the trail.
+- A Settings page's subpages (`SettingsPage.subpages`, each a `SettingsSubpage`) are the same
+  `Pages`: the page's own content is its main `Page`, so a subpage slides as a panel's does, with
+  the nav bar at the title's height and the content's inset. `reveal(title)` first shows the page
+  holding the row (entering its subpage, or main); Escape steps back before it reverts or quits,
+  and choosing the page in the sidebar again opens it on main (`showMain`).
 - A paged card that walks through a fixed list of pages (the Welcome) moves with
   `step(name, forward)` instead: no nav bar, no `backTo`, and `StepFooter` under it (a hairline,
   `PageDots` in the middle, Back and Continue on the right). `PageDots` moves its current pill on

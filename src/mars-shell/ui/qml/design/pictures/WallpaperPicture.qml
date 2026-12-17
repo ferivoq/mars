@@ -11,6 +11,8 @@ Item {
     property bool recolour: false
     property real strength: Tokens.recolourStrength
     property real radius: 0
+    property real darken: (wallpaper?.darken ?? 0) / 100
+    property real blur: (wallpaper?.blur ?? 0) / 100
     property DepthPose parallax: null
     property string output: ""
     readonly property OutputPixels outputPixels: OutputPixels { output: picture.output }
@@ -95,6 +97,8 @@ Item {
         recolour: picture.recolour
         strength: picture.strength
         parallax: picture.parallax
+        darken: picture.darken
+        blur: picture.blur
         pixelSize: picture.outputPixels.size
         load: picture.sized
         onStatusChanged: picture.arrived(slotA)
@@ -112,6 +116,8 @@ Item {
         recolour: picture.recolour
         strength: picture.strength
         parallax: picture.parallax
+        darken: picture.darken
+        blur: picture.blur
         pixelSize: picture.outputPixels.size
         load: picture.sized
         onStatusChanged: picture.arrived(slotB)

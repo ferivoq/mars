@@ -106,9 +106,10 @@ caption never moves the row.
 
 The Settings-only parts (`FlowTile`, `ScreenPreview`, `Desk*`, shortcut demos, `PromptRow`):
 qml/settings/CONTEXT.md; the arrangement's `ScreenStage`/`ScreenTile`: qml/settings/devices/CONTEXT.md.
-`ShortcutDemo.inputs: false` drops the keys and touchpad and lets the stage fill the demo's box
+`ShortcutDemo.inputs: false` drops the keys and touchpad and lets the stage fill the demo's box (an explainer's demo is one: `binding: ({ combos: [], demo: "shake" })`)
 (the Welcome's key pages): the scene lays out at that size, so a wide box is a wide desktop.
 `DemoStage` loads the wallpaper only while on screen (`OnScreen.shown`): pages hold many demos.
+Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-shake's `max_scale`) redraws the arrow at that size from its tip, `brisk` lets the pointer follow quick strokes, and a window's `dented` bends only a circle under the pointer (`shaders/dent.frag`, mars-press's falloff, strength and radius scaled up for a small desktop) with its layer on only while it dents.
 - `PageNote` is a page's line of words between groups: `Tokens.pad` in from the column, wrapping,
   `sub` (or `empty`/`caption`). `ListOrSegmented` shows `choices` as a `ChoiceList` under a
   `Header` (`label`) while `listed`, else as a `Segmented` strip; it fills `room` as a list and
@@ -133,6 +134,9 @@ qml/settings/CONTEXT.md; the arrangement's `ScreenStage`/`ScreenTile`: qml/setti
 - `BackdropStandIn` draws what the compositor puts behind glass where there is none (a picture
   of the desktop): blur is `behind` at `seen` rendered small and scaled up
   (`ShaderEffectSource.textureSize`, never a blur effect), darken a black layer.
+  `PanelStandIn` puts one, in the panels' own material and corner, under a panel card drawn on
+  a picture (the Theme preview's Music, Wi-Fi and notification), so it reads as it does on the
+  desktop instead of as a bare tint over the windows.
 - `GlassRow` is the Glass row of Settings > Windows and the Material row of Bar & Panels: the
   choice's sentence and `GlassChoices`, a `GlassSample` per look, led by Follow windows for the
   panels (`followsWindows`). A sample is two windows (core's `ground` on the front one,
@@ -190,6 +194,10 @@ qml/settings/CONTEXT.md; the arrangement's `ScreenStage`/`ScreenTile`: qml/setti
   `detailKeepMs` after closing, then `gc()`, so a closed row holds nothing. Rows inside a detail
   are `nested` (a lead one step in, at `textIndent`); under a Group's last row the last one
   rounds to its corners.
+- `SettingsRow.titleRole` names the title's `Txt` role (`strong` while `titleStrong`).
+  `FontRow` is a font's row in Settings > Fonts: its name (or the words given) at `specimen` size
+  in its own face, loaded from `source` once `near`, led by a `RadioDot`; while `chosen` it is
+  open on a paragraph and a line of letters in that face.
 - `PlayButton`: core answers a preview once playing (after any download): `busy` until then;
   nothing tells when it ends. `playing` swaps in the pause glyph (the voice note's button);
   `diameter` sizes the disc and the glyph with it.
@@ -207,6 +215,8 @@ qml/settings/CONTEXT.md; the arrangement's `ScreenStage`/`ScreenTile`: qml/setti
   `value` binding stays in charge and wins on release (`released`). A wheel over a slider inside
   an interactive Flickable scrolls the list instead. `SliderRow` sends through `act` or
   `settle`/`preview` (CONTEXT.md, "Controls"); its `slid` stays raw, for owners that map it.
+  A mark's label is centred on its tick but kept inside the slider, so labels at the ends
+  (`[[0, "Off"], [100, "Strong"]]`) line up with them.
 - Dragging into order (`Reorder`, worn through `Reordered`; rows take it by `ReorderGrip` or a
   `ReorderHandle` (⠿) at their end; a `PillRow` by `reorderable`; a Menu's choices styled
   `"movable"`, whose order comes back through `moved` and `rearranged(list)`): the owner's model
@@ -232,6 +242,12 @@ qml/settings/CONTEXT.md; the arrangement's `ScreenStage`/`ScreenTile`: qml/setti
   Menu opens over it, gives the keyboard back to what had it when it closes, and closes on a press
   outside after the press. `leading` holds what sits apart at the left of the button line (the
   clash question's "Compare…", the rename's summary), in a row as wide as the buttons leave.
+- `InfoMark` is the ⓘ beside a row's title (`titleTrail`): after `explainerHoverMs` of hover or
+  on keyboard focus it opens the explainer under it, a `TipWindow` (input passes through, so
+  nothing in it can be pressed) with `heading`, `text` and an optional `demo`, loaded only while
+  open. Escape or leaving the ⓘ closes it.
+- `RadioDot`: a pick-one mark, a ring whose accent centre springs in while `chosen`; `RoundCheck`
+  is its many-at-once counterpart.
 - `CheckTile`: a tickable card (RoundCheck at the left, any content beside it), filled while
   chosen; the clash compare list's two sides. `CheckLine` is its one-line form.
 

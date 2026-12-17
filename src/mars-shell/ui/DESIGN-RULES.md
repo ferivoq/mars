@@ -19,6 +19,17 @@ Where feels.json's `means` and a rule here disagree, `means` wins and this file 
 - A panel may compose its own choreography (the OSD, the dictation pill) from `Spring` +
   `Feels.<name>` only. The moment a second panel wants the same move, it moves to `design/`.
 - Never write inspirations into code or comments. Describe what the thing does.
+- More of a setting opens in one of three ways, picked by what is inside, never by taste
+  (`docs/adr/0012-settings-open-deeper-three-ways.md`):
+  - One or two rows that matter only while a switch is on are **revealed rows** under it.
+  - Anything to look through or adjust (several settings, a list, a preview) is a
+    **subpage**: a row ending in ›, sliding in from the right on `Pages` like a panel's pages,
+    ‹ and Escape going back.
+  - A task that ends in a decision (add, change a password, confirm) is a **sheet** with
+    Cancel and Done, opened from a button, never from a › row.
+  - An ⓘ opens an **explainer** while hovered or focused: a large card saying what the setting
+    does, animated where that helps, holding no control. It takes the place of a sub line that
+    only explains; a sub line saying the row's state stays. Nothing else pops over a page.
 
 ## 1. When to animate at all
 
@@ -216,7 +227,7 @@ Where feels.json's `means` and a rule here disagree, `means` wins and this file 
 
 ## 9. Type, spacing, colour
 
-- Every label is `Txt` with a `role` (figure, display, headline, title, strong, sub/meta, caption,
+- Every label is `Txt` with a `role` (figure, display, specimen, headline, title, strong, sub/meta, caption,
   header, minor, empty, error/danger, accent, body) or `Glyph`. A panel names what a line is; it
   never sets a pixel size or weight. Sizes are the seven tokens; nothing between them.
 - An icon the Nerd Font lacks (our own mark, a one-colour custom icon) joins Mars Icons

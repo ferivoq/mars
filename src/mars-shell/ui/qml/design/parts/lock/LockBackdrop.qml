@@ -25,6 +25,8 @@ Item {
             anchors.fill: parent
             wallpaper: backdrop.wallpaper
             output: backdrop.output
+            darken: 0
+            blur: 0
         }
         BlurredCopy {
             id: blur

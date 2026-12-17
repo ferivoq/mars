@@ -8,6 +8,8 @@ Item {
     property bool shown: false
     property bool pressed: false
     property bool cross: false
+    property real grow: 0
+    property bool brisk: false
 
     readonly property real tipX: px.value
     readonly property real tipY: py.value
@@ -15,6 +17,7 @@ Item {
     readonly property real crossArm: 7
     readonly property real arrowSize: 13
     readonly property real outline: 1
+    readonly property real grownBy: 1 + (Tokens.demoShakeMost - 1) * growth.value
 
     onShownChanged: {
         if (shown && fade.value < Tokens.hover)
@@ -29,9 +32,10 @@ Item {
     opacity: Math.max(0, fade.value)
     visible: opacity > 0.01
 
-    Spring { id: px; feel: Feels.glide; target: pointer.at.x }
-    Spring { id: py; feel: Feels.glide; target: pointer.at.y }
+    Spring { id: px; feel: pointer.brisk ? Feels.track : Feels.glide; target: pointer.at.x }
+    Spring { id: py; feel: pointer.brisk ? Feels.track : Feels.glide; target: pointer.at.y }
     Spring { id: fade; feel: Feels.fade; target: pointer.shown ? 1 : 0 }
+    Spring { id: growth; feel: pointer.grow > 0 ? Tokens.springy(Feels.snap) : Feels.glide; target: pointer.grow }
     Spring { id: ring; feel: Tokens.springy(Feels.pop); target: pointer.pressed ? 1 : 0 }
 
     RoundedBox {
@@ -47,12 +51,12 @@ Item {
     Glyph {
         visible: !pointer.cross
         text: Tokens.glyphPointer
-        font.pixelSize: pointer.arrowSize
+        font.pixelSize: pointer.arrowSize * pointer.grownBy
         color: Theme.fgBright
         style: Text.Outline
         styleColor: Theme.bg
-        x: -pointer.outline * 3
-        y: -pointer.outline * 2
+        x: -pointer.outline * 3 * pointer.grownBy
+        y: -pointer.outline * 2 * pointer.grownBy
     }
     Item {
         visible: pointer.cross
