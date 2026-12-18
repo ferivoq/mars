@@ -107,6 +107,7 @@ fn route(hub: &Hub, words: &[String]) -> String {
         ["send", "bar", rest @ ..] => ui_send(hub, "bar", rest),
         ["send", "polkit", "preview"] => ui_send(hub, "polkit", &["preview"]),
         ["send", "tripwire", "preview"] => ui_send(hub, "tripwire", &["preview"]),
+        ["send", "share", "preview"] => ui_send(hub, "share", &["preview"]),
         ["send", panel, rest @ ..] => match *panel {
             "capture" => to_module(hub, "capture", rest),
             "osd" => to_module(hub, "osd", rest),

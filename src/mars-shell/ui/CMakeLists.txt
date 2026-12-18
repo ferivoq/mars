@@ -87,7 +87,7 @@ file(GLOB MARS_QML RELATIVE ${CMAKE_SOURCE_DIR} CONFIGURE_DEPENDS
      qml/*.qml qml/design/*/*.qml qml/design/parts/*/*.qml qml/design/parts/*/*.js qml/bar/*.qml qml/dev/*.qml
      qml/osd/*.qml qml/sound/*.qml qml/notifications/*.qml qml/calendar/*.qml qml/bluetooth/*.qml
      qml/emoji/*.qml qml/launcher/*.qml qml/power/*.qml qml/lock/*.qml qml/panels/*/*.qml
-     qml/panels/*/*/*.qml qml/panels/*/*/*/*.qml qml/clipboard/*.qml qml/session/*.qml qml/polkit/*.qml qml/tripwire/*.qml qml/openwith/*.qml qml/lens/*.qml qml/overview/*.qml qml/dock/*.qml qml/settings/*.qml qml/settings/*/*.qml qml/settings/*/*/*.qml qml/setup/*.qml qml/store/*.qml qml/welcome/*.qml qml/wallpaper/*.qml qml/calculator/*.qml qml/viewer/*.qml qml/installer/*.qml)
+     qml/panels/*/*/*.qml qml/panels/*/*/*/*.qml qml/clipboard/*.qml qml/session/*.qml qml/polkit/*.qml qml/tripwire/*.qml qml/openwith/*.qml qml/lens/*.qml qml/overview/*.qml qml/dock/*.qml qml/settings/*.qml qml/settings/*/*.qml qml/settings/*/*/*.qml qml/setup/*.qml qml/store/*.qml qml/welcome/*.qml qml/wallpaper/*.qml qml/calculator/*.qml qml/viewer/*.qml qml/installer/*.qml qml/share/*.qml)
 if(EMSCRIPTEN)
     file(GLOB MARS_BROWSER_QML RELATIVE ${CMAKE_SOURCE_DIR} CONFIGURE_DEPENDS qml/browser/*.qml)
     list(APPEND MARS_QML ${MARS_BROWSER_QML})

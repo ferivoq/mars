@@ -35,6 +35,7 @@ QtObject {
         PanelSlot { id: polkitSlot; name: "polkit"; Polkit {} },
         PanelSlot { id: tripwireSlot; name: "tripwire"; Tripwire {} },
         PanelSlot { id: openWithSlot; name: "openwith"; OpenWith {} },
+        PanelSlot { id: shareSlot; name: "share"; SharePicker {} },
         Topic { id: extensions; name: "ext" },
         Instantiator {
             model: (extensions.data.installed ?? []).filter(extension => extension.on === true).reduce((parts, extension) => parts.concat(extension.parts ?? []), []).filter(part => part.layer !== "bar")
@@ -77,6 +78,8 @@ QtObject {
                     tripwireSlot.open([])
                 if (list.some(p => p.kind === "open.install"))
                     openWithSlot.open([])
+                if (list.some(p => p.kind === "share"))
+                    shareSlot.open([])
                 pickNext()
             }
         },

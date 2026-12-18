@@ -64,6 +64,13 @@ opaque shade rounds a card's corners from outside; `TextOverPicture` is QtRender
 drawn scaled; `Field` kind `bare` is a hero's text with no ground or icons, inside a pill that
 draws its own.
 
+## Picking what to share (parts/share)
+
+`ShareFrame` is the accent ring and centred label pill on a window or the whole screen: faint on
+hover, full once chosen. `ShareArea` shades outside a drawn area (`Spotlight`, no aura) and rings
+it. `WorkspaceDots` is one workspace in the picker's strip: its label over a dot per window (six at
+most), the current one filled, the dots in the accent when the chosen window is there.
+
 ## The workspace overview's pieces
 
 `WorkspaceCard`: the wallpaper cover-fit with the depth effect (`steppedBack`), the screenshot
