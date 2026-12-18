@@ -165,7 +165,7 @@ packages = ["proton-ge-custom-bin"]
 
 [[list]]
 title = "Play games"
-apps = ["com.valvesoftware.Steam", "com.heroicgameslauncher.hgl", "net.lutris.Lutris", "com.usebottles.bottles", "com.vysp3r.ProtonPlus", "org.prismlauncher.PrismLauncher", "com.libretro.RetroArch", "org.DolphinEmu.dolphin-emu", "com.moonlight_stream.Moonlight", "mangohud"]
+apps = ["com.valvesoftware.Steam", "com.heroicgameslauncher.hgl", "net.lutris.Lutris", "com.usebottles.bottles", "com.vysp3r.ProtonPlus", "org.prismlauncher.PrismLauncher", "org.libretro.RetroArch", "org.DolphinEmu.dolphin-emu", "com.moonlight_stream.Moonlight", "mangohud"]
 
 [[link]]
 app = "org.firestormviewer.FirestormViewer"
@@ -354,3 +354,67 @@ packages = ["lib32-mangohud"]
 [[with]]
 app = "gamemode"
 packages = ["lib32-gamemode"]
+
+[[list]]
+title = "Free games"
+apps = ["net.supertuxkart.SuperTuxKart", "com.play0ad.zeroad", "org.luanti.luanti", "net.veloren.veloren", "org.xonotic.Xonotic", "info.beyondallreason.bar", "org.wesnoth.Wesnoth", "org.openttd.OpenTTD", "com.github.Anuken.Mindustry", "io.github.endless_sky.endless_sky"]
+
+[[link]]
+app = "org.libretro.RetroArch"
+package = "retroarch"
+
+[[link]]
+app = "com.dosbox.DOSBox"
+package = "dosbox"
+
+[[link]]
+app = "io.sourceforge.pysolfc.PySolFC"
+package = "pysolfc"
+
+[[link]]
+app = "net.sourceforge.ExtremeTuxRacer"
+package = "extremetuxracer"
+
+[[link]]
+app = "org.frozen_bubble.frozen-bubble"
+package = "frozen-bubble"
+
+[[link]]
+app = "com.vba_m.visualboyadvance-m"
+package = "vbam-wx"
+
+[[link]]
+app = "io.mrarm.mcpelauncher"
+package = "mcpelauncher-ui"
+
+[[link]]
+app = "org.quadrahq.Quadra"
+package = "quadrahq-bin"
+
+[[link]]
+app = "org.zdoom.UZDoom"
+package = "uzdoom-bin"
+
+[[link]]
+app = "com.fightcade.Fightcade"
+package = "fightcade2-bin"
+
+[[link]]
+app = "org.vinegarhq.Sober"
+package = "sober-bin"
+
+[[link]]
+app = "com.modrinth.ModrinthApp"
+package = "modrinth-app-bin"
+
+[[link]]
+app = "app.xmcl.voxelum"
+package = "xmclauncher-bin"
+
+[[link]]
+app = "net.labymod.LabyMod"
+package = "labymodlauncher-bin"
+
+[[link]]
+app = "com.supermodel3.Supermodel"
+package = "supermodel"
