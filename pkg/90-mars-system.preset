@@ -23,3 +23,5 @@ enable linux-modules-cleanup.service
 enable systemd-networkd.service
 enable systemd-resolved.service
 enable iwd.service
+# bluez ships bluetoothd off; the Bluetooth panel and mars-link talk to it
+enable bluetooth.service
