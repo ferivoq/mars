@@ -280,11 +280,10 @@ QtObject {
         restart: "Restart",
         failCopy: "Mars couldn't finish copying",
         failOther: "Mars couldn't finish installing",
-        saveLog: "Save the log",
         actions: {
             retry: "Retry",
             cancel: "Cancel the install",
-            save_log: "Save the log",
+            show_log: "Show the log",
             power_off: "Power off"
         },
         target: (label, device, size) => label !== "" ? `${label} (${size})` : `${device} · ${size}`,
@@ -294,7 +293,17 @@ QtObject {
         logFailed: "Couldn't save the log there.",
         answersKept: "Your answers",
         kept: "Kept",
-        hint: "If it stops again, try another USB port, or write the stick again."
+        hint: "If it stops again, try another USB port, or write the stick again.",
+        stopped: "What stopped",
+        exited: code => `Exited with ${code}`,
+        logTitle: "The install log",
+        logLine: "Scan the code with your phone to read this there and send it to us. Nothing leaves this computer unless you share it.",
+        reading: "Reading the log…",
+        unreadable: "Couldn't read the log.",
+        code: "A code that opens this report on your phone",
+        codeCaption: "Opens getmars.dev on your phone",
+        saveToStick: "Save to a USB stick",
+        done: "Done"
     })
 
     readonly property var unfinished: ({

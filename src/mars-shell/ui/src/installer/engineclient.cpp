@@ -23,7 +23,8 @@ constexpr std::chrono::milliseconds kLongestRetry{1000};
 constexpr std::chrono::milliseconds kLongestReadTurn{8};
 constexpr qint64 kLongestLineBytes = 16 * 1024 * 1024;
 constexpr QLatin1StringView kRepliesWithData[] = {QLatin1StringView("passphrase_strength"),
-                                                  QLatin1StringView("suggested_names")};
+                                                  QLatin1StringView("suggested_names"),
+                                                  QLatin1StringView("log_report")};
 
 void engineLog(const QString &message)
 {

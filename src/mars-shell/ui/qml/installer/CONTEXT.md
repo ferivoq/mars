@@ -161,8 +161,18 @@ What decides each screen:
   with a spinner, shown only after 300 ms. No percentage, and no word about copying except on the
   failure screen, whose title names copying only when the failed step is `write_image`; its line
   names the error, the step, the failed check and the disk effect. Every failure action has a
-  control: Continue is Retry, else Cancel, else Power off; the others are footer buttons. Save the
-  log offers only the engine's `log_targets`.
+  control: Continue is Retry, else Cancel, else Power off; the others are footer buttons. A
+  failure with `detail.tool` shows a "What stopped" row (the tool and its exit code) and the last
+  `installerErrorLinesShown` lines of `stderr_tail`, since the step name alone told the person
+  nothing they could pass on.
+- "Show the log" is offered on every failure, not Save the log: a person whose install failed
+  rarely has a second USB stick at hand. It asks `log_report` and shows the redacted log beside
+  a QR code of the report link (`getmars.dev/r#1.…`, decoded by the page in the browser, so the
+  report reaches no server until the person sends it). The engine keeps the link under 600 bytes,
+  which is a version 20 code at level M: `installerReportQrSize` gives each module 3 px; at 2 px a
+  phone misses it off a screen. Save the log (only the engine's `log_targets`) moves into that
+  view, and Done goes back to the failure. A failed repair task offers the same view
+  (`InstallLogView`), since the engine's report names a repair task's failure too.
 
 **Repair** has its own steps: while the phase is `repairing` (or a repair step is shown) the step
 list is the repair one, with no dots. Back follows the repair, not the list: unlock goes to

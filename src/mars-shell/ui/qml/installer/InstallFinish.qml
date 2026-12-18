@@ -11,26 +11,46 @@ InstallStep {
     readonly property bool copyStopped: failure.step === "write_image"
     readonly property var changes: (failure.disk_effect?.changes ?? [])
         .filter(change => InstallerCodeWords.change(change) !== "")
+    readonly property var detail: failure.detail ?? ({})
+    readonly property var errorLines: (detail.stderr_tail ?? []).slice(-Tokens.installerErrorLinesShown)
+    readonly property var report: flow.logReport
+    property bool reading: false
+    readonly property bool failing: shows === "fail" && !reading
 
-    title: shows === "fail" ? (copyStopped ? InstallerWords.finish.failCopy : InstallerWords.finish.failOther)
+    title: reading ? InstallerWords.finish.logTitle
+         : shows === "fail" ? (copyStopped ? InstallerWords.finish.failCopy : InstallerWords.finish.failOther)
          : shows === "ready" ? InstallerWords.finish.ready : ""
-    line: shows === "fail" ? InstallerCodeWords.failureLine(failure)
+    line: reading ? InstallerWords.finish.logLine
+        : shows === "fail" ? InstallerCodeWords.failureLine(failure)
         : shows === "ready" ? InstallerWords.finish.readyLine(flow.plan?.encrypt === true) : ""
     backShown: false
     nextShown: shows !== "wait"
-    nextText: shows === "ready" ? InstallerWords.finish.restart : InstallerWords.finish.actions[primary]
-    nextTone: shows === "fail" && primary === "cancel" ? "danger" : ""
-    actions: shows !== "fail" ? []
-        : ["cancel", "save_log"].filter(action => page.offered.includes(action) && action !== page.primary)
+    nextText: reading ? InstallerWords.finish.done
+            : shows === "ready" ? InstallerWords.finish.restart : InstallerWords.finish.actions[primary]
+    nextTone: failing && primary === "cancel" ? "danger" : ""
+    actions: reading ? (offered.includes("save_log") ? [{ id: "save_log", text: InstallerWords.finish.saveToStick }] : [])
+        : shows !== "fail" ? []
+        : ["cancel", "show_log"].filter(action => (action === "show_log" || page.offered.includes(action)) && action !== page.primary)
             .map(action => ({ id: action, text: InstallerWords.finish.actions[action] }))
     onActed: (action, button) => {
         if (action === "save_log")
             flow.saveLogFrom(button)
+        else if (action === "show_log")
+            showLog()
         else
             flow.request(step, action, {}, "")
     }
+    onShowsChanged: reading = false
+
+    function showLog(): void {
+        reading = true
+        flow.readLog()
+    }
+
     onProceeded: {
-        if (shows === "ready")
+        if (reading)
+            reading = false
+        else if (shows === "ready")
             flow.sendFinal("restart")
         else if (primary === "power_off")
             flow.sendFinal("power_off")
@@ -100,7 +120,7 @@ InstallStep {
         }
         Group {
             width: parent.width
-            visible: page.shows === "fail"
+            visible: page.failing
             SettingsRow {
                 title: InstallerWords.finish.answersKept
                 value: InstallerWords.finish.kept
@@ -114,12 +134,38 @@ InstallStep {
                 }
             }
         }
+        Group {
+            width: parent.width
+            visible: page.failing && (page.detail.tool ?? "") !== ""
+            SettingsRow {
+                title: InstallerWords.finish.stopped
+                sub: page.detail.tool ?? ""
+                value: page.detail.exit_code !== undefined && page.detail.exit_code !== null ? InstallerWords.finish.exited(page.detail.exit_code) : ""
+                valueNum: true
+            }
+        }
         Txt {
             width: parent.width
-            visible: page.shows === "fail"
+            visible: page.failing && page.errorLines.length > 0
+            role: "caption"
+            mono: true
+            wrapMode: Text.WrapAnywhere
+            maximumLineCount: 2 * Tokens.installerErrorLinesShown
+            elide: Text.ElideRight
+            text: page.errorLines.join("\n")
+        }
+        Txt {
+            width: parent.width
+            visible: page.failing
             role: "caption"
             wrapMode: Text.Wrap
             text: InstallerWords.finish.hint
+        }
+        InstallLogView {
+            width: parent.width
+            visible: page.reading
+            report: page.report
+            maxHeight: page.bodyHeight
         }
         Txt {
             width: parent.width

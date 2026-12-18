@@ -29,6 +29,7 @@ QtObject {
         : Engine.elsewhere ? "elsewhere" : ""
     property bool everConnected: false
     property bool placed: false
+    property var logReport: ({})
 
     readonly property var disks: Engine.machine.disks ?? []
     readonly property bool scanned: Engine.machine.disks !== undefined
@@ -360,6 +361,13 @@ QtObject {
             return
         }
         menu.under(button, logTargets.map(target => [target.name, () => installerFlow.saveLog(target)]), InstallerWords.finish.saveTo)
+    }
+    function readLog(): void {
+        logReport = ({ asked: true })
+        Engine.send("log_report", {}, (ok, reply) => {
+            installerFlow.logReport = ok ? ({ asked: true, text: reply.data?.text ?? "", link: reply.data?.link ?? "" })
+                                         : ({ asked: true, failed: true })
+        })
     }
     function saveLog(target: var): void {
         Engine.send("save_log", { to: target.device }, ok => {
