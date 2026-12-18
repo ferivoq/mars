@@ -60,9 +60,15 @@ ListRow {
 
     Item {
         id: under
+        readonly property real shown: {
+            let bottom = 0
+            for (const item of visibleChildren)
+                bottom = Math.max(bottom, item.y + item.height)
+            return bottom
+        }
         x: pick.textX
-        y: head.height + (childrenRect.height > 0 ? pick.belowGap : 0)
+        y: head.height + (shown > 0 ? pick.belowGap : 0)
         width: parent.width - x
-        height: childrenRect.height
+        height: shown
     }
 }

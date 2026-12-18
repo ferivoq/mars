@@ -48,7 +48,7 @@ InstallStep {
             note: InstallerWords.account.home(page.flow.userName)
             onEdited: text => {
                 page.flow.userName = text
-                page.flow.userNameEdited = text !== ""
+                page.flow.userNameEdited = true
                 naming.restart()
             }
         }
