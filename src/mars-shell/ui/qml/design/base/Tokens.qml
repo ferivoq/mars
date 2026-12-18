@@ -26,6 +26,9 @@ QtObject {
     readonly property string tintedIconsFile: tintedAppIcons ? appsTopic.data.tinted_icons ?? "" : ""
     onTintedIconsFileChanged: IconTheme.readTintedIcons(tintedIconsFile)
     readonly property int appIconSmall: 24
+    readonly property int appIconStack: 20
+    readonly property int appIconStackOverlap: 5
+    readonly property int appIconStackMost: 3
     readonly property real appIconTintTop: 0.34
     readonly property real appIconTintBottom: 0.2
     readonly property real appIconDarkShare: 0.28

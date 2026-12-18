@@ -272,7 +272,7 @@ Item {
         }
     }
 
-    TipHover { text: row.tip; muted: mouse.pressed }
+    TipHover { text: row.tip !== "" ? row.tip : texts.cutText; muted: mouse.pressed }
 
     MouseArea {
         id: mouse

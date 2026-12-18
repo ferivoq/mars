@@ -19,6 +19,7 @@ Column {
     required property bool subNum
     required property string subTone
     readonly property real titleAdvance: titleMetrics.advanceWidth
+    readonly property string cutText: [titleText.truncated ? title : "", subText.truncated ? sub : ""].filter(line => line !== "").join("\n")
 
     TextMetrics { id: titleMetrics; font: titleText.font; text: texts.title }
     Item {

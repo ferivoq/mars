@@ -229,6 +229,7 @@ the keys, under the row's middle.
 - SettingsRow: its hover fill rounds at a Group's ends; an inline-edited title keeps at most half the row, or with `editReplacesTitle` gives its place to the field (a rename). Disabled, only its
   words and value fade (controls fade themselves). Settings pages put rows in a `SettingsGroup`
   (at least `roomyRow` tall, `roomyRowRoom` around the words; details inherit it). Panels stay dense.
+  A title or sub line cut off by its room shows whole in the row's Tip, unless the row gives its own `tip`.
   `fitsTrail` grows the row to its trailing control plus `roomyRowRoom` above and below (a row
   of pictures); otherwise a trail is centred in the row as it is.
 - SwitchRow: every keyed switch row; its Switch shows `values[key]`, sends `act({[key]: on},
@@ -400,6 +401,9 @@ the keys, under the row's middle.
   bar is translucent, so the gap can't be painted in a ground colour: the glyph behind is drawn
   as two clipped pieces (left of the cut, and above it to the right), as crisp as a plain glyph
   and with no layer. The cut is rectangular around the front glyph's ink.
+- `AppIconStack`: up to `appIconStackMost` app icons overlapping by `appIconStackOverlap`, at
+  `appIconStack` size, as a row's trail (the VPN panel's VPN Apps row). No ring is cut around
+  them: groups are translucent, so a ring in a ground colour would show.
 - `AppBadge`: an app's icon at the large badge's size, a large glyph badge when there is no icon,
   and a small badge on its lower right corner (`authMarkOverhang` past the edge) saying what it asks.
 - `Badge` places its glyph by the font's own line box (ascent + descent), not `centerIn`: Qt
