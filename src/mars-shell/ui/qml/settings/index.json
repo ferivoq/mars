@@ -138,6 +138,7 @@
   {"page": "drivers", "title": "Trying a driver", "words": ["keep driver", "go back to built-in driver", "driver trial"]},
   {"page": "drivers", "title": "NVIDIA's driver is off", "words": ["nvidia off", "black screen", "driver went back"]},
   {"page": "activity", "title": "Activity", "words": ["task manager", "processes", "cpu", "memory", "ram", "kill app", "background services"]},
+  {"page": "extensions", "title": "Extensions", "words": ["extension", "add-ons", "addons", "plugins", "turn off extension", "remove extension", "get extensions", "claude", "what extensions can do"]},
   {"page": "game", "title": "Play", "words": ["games", "gaming", "game mode", "steam"]},
   {"page": "game", "title": "Picture", "words": ["game picture", "upscaling"]},
   {"page": "game", "title": "Render scale", "words": ["resolution scale", "fsr", "upscale"]},

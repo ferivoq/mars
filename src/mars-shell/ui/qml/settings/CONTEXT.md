@@ -194,6 +194,10 @@ Facts the code can't show:
   dialog (`AddStartupAppDialog`) lists `startup.apps` fresh on each open and calls core itself,
   showing a failure in its own line. Mars's own daemons are not listed here: "Mars services"
   opens Activity (`settings.open`), which switches them.
+- An extension is switched in two places, Settings > Extensions and Activity (its row there is a
+  feature with glyph `extensions`, which `ActivityFormat.glyphOf` names `Tokens.glyphExtensions`
+  as it does every feature glyph). Both end in core's `ext.switch` and show the `ext` topic's
+  `on`, so neither page keeps its own copy (system/CONTEXT.md, "Extensions").
 
 ## Terminal
 

@@ -13,7 +13,9 @@ registering panel anchors.
   is not a view (Settings > Bar's pieces), and nothing for an extension's id (Settings draws its
   stand-in). Any other id is an extension's (`ext.ID`): the last choice, `ExtensionBarItem`,
   loads the QML file the `ext` topic names for that `surface` (its `bar.file`), and draws nothing
-  for an id it doesn't know.
+  for an id it doesn't know, or for an extension that is off (the row's `on`; DesktopParts makes
+  no panel or card of one either). Settings > Bar then draws its stand-in, as for any item not
+  showing, so its place is kept for when it's on again.
 - The layout is core's: the `bar` topic's `places` (`left`, `middle`, `right`, each a list of
   groups, each group a list of ids), made from its `workspaces` and `logo` picks and its `items`
   (the start and end item runs). The UI keeps none of its own, so until the topic arrives the bar

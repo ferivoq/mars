@@ -42,7 +42,7 @@ Item {
             Loader {
                 id: real
                 anchors.verticalCenter: parent.verticalCenter
-                sourceComponent: piece.editor.items.of(piece.key)
+                sourceComponent: piece.editor.items.of(piece.key) ?? extensionItem
             }
             BarStandIn {
                 id: standIn
@@ -51,6 +51,11 @@ Item {
                 face: piece.face
             }
         }
+    }
+
+    Component {
+        id: extensionItem
+        ExtensionBarItem { key: piece.key }
     }
 
     TipHover {

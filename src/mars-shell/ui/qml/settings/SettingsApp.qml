@@ -41,6 +41,7 @@ AppWindow {
         { key: "shortcuts", name: "Shortcuts", glyph: Tokens.glyphKeyboard, heading: "Devices", page: shortcutsPage },
         { key: "drivers", name: "Drivers", glyph: Tokens.glyphChip, heading: "Devices", page: driversPage },
         { key: "activity", name: "Activity", glyph: Tokens.glyphActivity, heading: "System", page: activityPage },
+        { key: "extensions", name: "Extensions", glyph: Tokens.glyphExtensions, heading: "System", page: extensionsPage },
         { key: "game", name: "Play", glyph: Tokens.glyphGame, heading: "System", page: gamePage },
         { key: "lock", name: "Lock & Sleep", glyph: Tokens.glyphLocked, heading: "System", page: lockPage },
         { key: "region", name: "Date & Language", glyph: Tokens.glyphEarth, heading: "System", page: regionPage },
@@ -198,6 +199,11 @@ AppWindow {
     Component {
         id: activityPage
         ActivityPage {}
+    }
+
+    Component {
+        id: extensionsPage
+        ExtensionsPage {}
     }
 
     Component {

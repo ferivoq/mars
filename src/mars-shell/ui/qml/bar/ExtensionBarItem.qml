@@ -7,7 +7,8 @@ Loader {
     required property string key
     property bool slideRight: true
     readonly property var extension: (installed.data.installed ?? []).find(each => each.surface === key) ?? null
-    readonly property var parts: extension?.parts ?? []
+    readonly property bool turnedOn: extension?.on === true
+    readonly property var parts: turnedOn ? extension.parts ?? [] : []
     readonly property var barPart: parts.find(part => part.layer === "bar") ?? null
     readonly property var hungFromIt: parts.filter(part => part.layer !== "bar").map(part => part.surface)
     readonly property bool iconShown: status === Loader.Ready && (extensionItem.item.revealed ?? extensionItem.item.visible)

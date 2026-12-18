@@ -37,7 +37,7 @@ QtObject {
         PanelSlot { id: openWithSlot; name: "openwith"; OpenWith {} },
         Topic { id: extensions; name: "ext" },
         Instantiator {
-            model: (extensions.data.installed ?? []).reduce((parts, extension) => parts.concat(extension.parts ?? []), []).filter(part => part.layer !== "bar")
+            model: (extensions.data.installed ?? []).filter(extension => extension.on === true).reduce((parts, extension) => parts.concat(extension.parts ?? []), []).filter(part => part.layer !== "bar")
             delegate: PanelSlot {
                 required property var modelData
                 name: modelData.surface

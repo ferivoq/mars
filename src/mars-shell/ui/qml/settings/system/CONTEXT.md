@@ -51,3 +51,24 @@ About and Play are in `../CONTEXT.md`, About's Update History below.
   the switches and the allowances: the Welcome's row in a Settings frame
   (design/parts/secureboot). It lives here because this is Settings' security page
   (its search words name security); there is no page of its own for one row.
+
+- Extensions (`ExtensionsPage`, core `ext`, INTERFACE 3.25i): one row per installed
+  extension in core's order, made by index. Its package name is the row's `package`, never built
+  in QML; its icon is the theme icon of that name (the package installs it into hicolor), the
+  puzzle glyph when the theme has none. The summary is the sub line while the row is closed and
+  the detail's first line while it is open, never both. The switch is
+  `ext.switch`, its own `runFor` thing (`ext.ID`); Activity switches the same extension through
+  `activity.feature`, which core hands to `ext.switch`, so the two never disagree. What it may
+  use is the manifest's `uses`, named in plain words by `ExtensionUses` (one table; a name
+  missing from it shows as written) in the row's detail.
+- Remove shows only while `store.app/pkg:mars-ext-ID` says `removable` (followed while the page
+  is on screen), and asks first under the button. While one removal is asked or runs, the other
+  rows' Remove is blocked ("Another removal is under way"). It is the Store's flow (`ExtensionRemoval`:
+  `store.plan {kind: packages, title: NAME, remove: [mars-ext-ID]}` through `PlanFlow.askWith`,
+  `jobTitles` being every installed extension's name), as Drivers does. It is `kind: packages`,
+  not `kind: remove` with a `pkg:` id: a packages job is found again by its title, so a Settings
+  window opened mid-job (or after Settings restarts) still shows and ends its removal. Once pacman takes the
+  folder away core restarts itself, so the row goes with the new `ext` topic, not with the job's
+  end; a job's failure is the page's banner (`ext.remove`).
+- "Get Extensions" (beside the page title, there with or without extensions) is
+  `store.open {page: "extensions"}`.
