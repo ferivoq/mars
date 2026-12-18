@@ -1,5 +1,6 @@
 mod editing;
 mod file_access;
+mod id_set;
 mod keys;
 mod reading;
 mod table_values;
@@ -12,6 +13,7 @@ pub use editing::{
 };
 pub use file_access::settings_path;
 pub use file_access::{copied_tables, locked_folder};
+pub use id_set::{read_id_set, write_id_set};
 pub use keys::{
     APPS, BAR, BAR_BACKGROUND, BAR_END, BAR_LOGO, BAR_NUMBERING, BAR_SHAPE, BAR_SHORTCUTS,
     BAR_SOLID, BAR_START, BAR_WORKSPACES, BAR_ZERO_ICON, BATTERY, BATTERY_SAVER_BELOW,

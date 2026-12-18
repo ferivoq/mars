@@ -6,7 +6,7 @@
 pub mod common;
 
 use std::fs;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::thread;
@@ -52,6 +52,7 @@ layer = "panel"
 struct Folders {
     prefix: PathBuf,
     runtime: PathBuf,
+    config: PathBuf,
 }
 
 impl Folders {
@@ -71,6 +72,7 @@ fn folders(name: &str) -> Folders {
     Folders {
         prefix: root.join("prefix"),
         runtime,
+        config: root.join("config"),
     }
 }
 
@@ -111,17 +113,31 @@ fn started_with(folders: &Folders, modules: &str) -> (Core, UnixListener) {
         &[
             ("MARS_PREFIX", folders.prefix.to_str().unwrap()),
             ("XDG_RUNTIME_DIR", folders.runtime.to_str().unwrap()),
+            ("XDG_CONFIG_HOME", folders.config.to_str().unwrap()),
         ],
     );
     (core, listener)
 }
 
 fn call(socket: &Path, verb: &str) -> Result<Value, String> {
+    call_with(socket, verb, json!({}))
+}
+
+fn call_with(socket: &Path, verb: &str, args: Value) -> Result<Value, String> {
     let mut client = Client::connect(socket, Role::Ctl).unwrap();
-    client
-        .call(verb, json!({}))
-        .unwrap()
-        .map_err(|error| error.code)
+    client.call(verb, args).unwrap().map_err(|error| error.code)
+}
+
+fn switch(core: &Core, id: &str, on: bool) -> Result<Value, String> {
+    call_with(&core.socket(), "ext.switch", json!({"id": id, "on": on}))
+}
+
+fn settings(folders: &Folders) -> PathBuf {
+    folders.config.join("mars/settings.toml")
+}
+
+fn is_on(core: &Core) -> Value {
+    snap(&core.socket(), "ext")["installed"][0]["on"].clone()
 }
 
 #[test]
@@ -245,14 +261,27 @@ fn an_extensions_bar_item_and_panel_are_published_and_its_item_joins_the_bar() {
             "id": "probe",
             "surface": "ext.probe",
             "name": "Probe",
+            "summary": "",
+            "on": true,
+            "unit": "mars-ext@probe.service",
+            "slice": "app-mars\\x2dextensions-probe.slice",
+            "package": "mars-ext-probe",
             "parts": [
                 {"name": "item", "surface": "ext.probe", "file": extension.join("ProbeItem.qml"), "layer": "bar"},
                 {"name": "panel", "surface": "ext.probe.panel", "file": extension.join("Probe.qml"), "layer": "panel"},
             ],
+            "uses": {
+                "topics": [],
+                "commands": ["test.caller", "test.get"],
+                "hooks": [{"point": "notify.incoming", "apps": ["probe-app"]}],
+            },
         }]})
     );
     let bar = snap(&core.socket(), "bar");
-    assert_eq!(bar["items"]["start"][0], json!("ext.probe"));
+    assert_eq!(
+        bar["items"]["start"],
+        json!(["calendar", "media", "ext.probe"])
+    );
     assert_eq!(bar["moved"], json!(false));
 }
 
@@ -380,5 +409,88 @@ fn a_followed_core_topic_is_sent_at_the_start_and_again_when_it_changes() {
             topic: "test.state".into(),
             value: json!({"n": 1}),
         }
+    );
+}
+
+#[test]
+fn switching_an_extension_off_and_on_again_writes_the_off_list_and_connects_again() {
+    let folders = folders("switch");
+    let (core, listener) = started(&folders);
+    let mut extension = Extension::accepted(&listener);
+    extension.heard();
+    assert_eq!(switch(&core, "probe", false), Ok(json!({"on": false})));
+    assert_eq!(is_on(&core), json!(false));
+    let written = fs::read_to_string(settings(&folders)).unwrap();
+    assert!(
+        written.contains("[extensions]") && written.contains("probe"),
+        "{written}"
+    );
+    let mut line = String::new();
+    assert_eq!(extension.lines.read_line(&mut line).unwrap(), 0, "{line}");
+    assert_eq!(
+        call(&core.socket(), "ext.probe.ping"),
+        Err("unavailable".into())
+    );
+    assert_eq!(switch(&core, "nobody", false), Err("bad_request".into()));
+    assert_eq!(switch(&core, "probe", true), Ok(json!({"on": true})));
+    assert_eq!(is_on(&core), json!(true));
+    let mut again = Extension::accepted(&listener);
+    again.heard();
+    let written = fs::read_to_string(settings(&folders)).unwrap();
+    assert!(!written.contains("probe"), "{written}");
+}
+
+#[test]
+fn an_extension_off_at_start_is_never_connected() {
+    let folders = folders("off");
+    fs::create_dir_all(folders.config.join("mars")).unwrap();
+    fs::write(settings(&folders), "[extensions]\noff = [\"probe\"]\n").unwrap();
+    let (core, listener) = started(&folders);
+    assert_eq!(is_on(&core), json!(false));
+    assert_eq!(
+        call(&core.socket(), "ext.probe.ping"),
+        Err("unavailable".into())
+    );
+    listener.set_nonblocking(true).unwrap();
+    thread::sleep(Duration::from_millis(500));
+    assert_eq!(
+        listener.accept().map(drop).unwrap_err().kind(),
+        ErrorKind::WouldBlock
+    );
+}
+
+#[test]
+fn activity_lists_each_extension_as_a_feature_and_hands_its_switch_to_ext() {
+    let folders = folders("activity");
+    let (core, listener) = started_with(&folders, "ext,activity,test");
+    let mut extension = Extension::accepted(&listener);
+    extension.heard();
+    assert_eq!(
+        call_with(
+            &core.socket(),
+            "activity.feature",
+            json!({"id": "ext.probe", "on": false})
+        ),
+        Ok(json!({"off": ["ext.probe"], "on": []}))
+    );
+    assert_eq!(is_on(&core), json!(false));
+    let feature = |activity: &Value| {
+        activity["groups"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|group| group["rows"].as_array().into_iter().flatten())
+            .find(|row| row["id"] == "ext.probe")
+            .cloned()
+    };
+    let mut row = None;
+    eventually(WAIT, || {
+        row = feature(&snap(&core.socket(), "activity"));
+        row.is_some()
+    });
+    let row = row.unwrap();
+    assert_eq!(
+        (&row["name"], &row["glyph"], &row["state"]),
+        (&json!("Probe"), &json!("extensions"), &json!("off"))
     );
 }

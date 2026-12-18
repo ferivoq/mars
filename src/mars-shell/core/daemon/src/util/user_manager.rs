@@ -11,6 +11,7 @@ use zbus::zvariant::Value;
 
 use crate::util::objmgr;
 
+pub const CORE_UNIT: &str = "mars-core.service";
 const SERVICE: &str = "org.freedesktop.systemd1";
 const PATH: &str = "/org/freedesktop/systemd1";
 const MANAGER: &str = "org.freedesktop.systemd1.Manager";
@@ -103,6 +104,21 @@ impl UserManager {
         match stopping {
             Ok(_job) => Ok(Stopped::Now),
             Err(zbus::Error::MethodError(name, _, _)) if name.as_str() == NO_SUCH_UNIT => {
+                Ok(Stopped::AlreadyGone)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    pub async fn stopped(&self, unit: &str) -> Result<Stopped, JobError> {
+        let stopping = self
+            .job_ended(unit, "StopUnit", &(unit, REPLACE_QUEUED_JOBS))
+            .await;
+        match stopping {
+            Ok(()) => Ok(Stopped::Now),
+            Err(JobError::Bus(zbus::Error::MethodError(name, _, _)))
+                if name.as_str() == NO_SUCH_UNIT =>
+            {
                 Ok(Stopped::AlreadyGone)
             }
             Err(error) => Err(error),

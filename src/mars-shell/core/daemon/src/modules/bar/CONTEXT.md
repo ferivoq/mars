@@ -67,8 +67,9 @@ choice too, and will reach the same derivation. The rules are the user's:
 
 `ItemRuns` is the order of the items, as two runs: `start` (before the workspace strip) and
 `end` (after it), kept in `[bar]` as two lists of ids. Its default (`ItemRuns::defaults`) is the
-one list of the ids that exist: each installed extension's item (`ExtensionItem`, its id, from its
-manifest's `[bar]`, `ext.ID`) first in the run it names, then the built-in `START`, `END`. An
+one list of the ids that exist: each installed extension's item (`ExtensionItem`, `ext.ID`, with
+the `Spot` its manifest's bar part gives: a run and `first` or `last`) at that end of its run,
+around the built-in `START`, `END`. An
 extension id that is a built-in item's, the logo's or the strip's is left out (logged). The defaults are a value `Bar` makes once at start,
 so `in_effect`, `entries` and `known` all read the same list; the logo and the strip are not items
 and are never in a run. The two
@@ -76,7 +77,7 @@ ways in take two policies on purpose:
 - Reading a saved file (`ItemRuns::in_effect`) is tolerant, since a hand-edited or older file
   must never break the bar or lose an item: unknown ids are dropped, an id listed twice keeps its
   first place (`start` is read before `end`), and a known id in neither list joins its default
-  run after the saved ones. So a missing key reads as an empty list, and only one key saved
+  run after the saved ones, or before them for an extension placed `first`. So a missing key reads as an empty list, and only one key saved
   gives the other run its default minus the ids already taken.
 - A command (`ItemRuns::entries`, `bar.set {items}`) is strict: both lists, every id once, or
   `bad_request` with nothing written. The ui sends the whole order after a drag, so a short list

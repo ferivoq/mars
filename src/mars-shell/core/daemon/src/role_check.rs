@@ -65,7 +65,8 @@ mod tests {
     #[test]
     fn only_a_mars_ext_unit_counts_as_an_extension() {
         let extension = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/\
-                         app-mars\\x2dextensions.slice/mars-ext@claude.service\n";
+                         app-mars\\x2dextensions.slice/app-mars\\x2dextensions-claude.slice/\
+                         mars-ext@claude.service\n";
         let terminal = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/\
                         app-com.mitchellh.ghostty.slice/app-ghostty-1.scope\n";
         assert!(names_an_extension_unit(extension));

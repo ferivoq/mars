@@ -196,6 +196,8 @@ when the service's name changes owner. A burst of signals within 5 ms is one upd
 the folder and the nearest of its ancestors that exists (normally its parent). When the next
 folder on the way comes, or that ancestor goes, it moves along the path, so a state folder made
 after core started (the first tripwire scan, a first install) is still picked up.
+`StateFileWatch::any_entry` follows every entry of the folder instead of one file (an entry
+coming, going or being written), its `path` being the folder.
 
 ## Loading C libraries (dynamic_library.rs)
 

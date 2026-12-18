@@ -33,7 +33,7 @@ in. Goldens in `goldens/claude.jsonl`.
 ## Places (`Places::from_env`)
 
 - Claude's folder: `$CLAUDE_CONFIG_DIR`, else `~/.claude`.
-- Its own folder (`state`): `$RUNTIME_DIRECTORY` (the unit's `RuntimeDirectory=mars-ext-%i`,
+- Its own folder (`state`): `$RUNTIME_DIRECTORY` (the unit's `RuntimeDirectory=mars-ext-%I`,
   kept between runs), else `$XDG_RUNTIME_DIR/mars-ext-claude`; made when missing. It holds
   `claude-seen.json` and `lid-awake`. The unit can't see `%t/mars-shell`, so nothing goes there.
 - The runtime dir (`$XDG_RUNTIME_DIR`): where VS Code's `vscode-*-main.sock` files are.

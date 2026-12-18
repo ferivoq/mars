@@ -1594,6 +1594,7 @@ dependencies = [
  "mars-core-bar",
  "mars-core-kit",
  "mars-core-proto",
+ "mars-core-theme-settings",
  "mars-ext",
  "mars-prefix",
  "serde_json",

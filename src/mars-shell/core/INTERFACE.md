@@ -1569,7 +1569,9 @@ comes from.
   CPU: mean of the last 3 s, exactly 0 on a tick with no work. GPU (also `summary.gpu`):
   read every 3 s, the mean over those 3 s, held between reads, 0 once a read finds no work.
   Memory: private memory (anon + kernel), not file cache, read every 3 s. Ids: a feature's catalog id, `core`, `shell`,
-  `app/<name>`, `desktop`, `sound`, `portals`, `background`, `system/<unit>`.
+  `app/<name>`, `desktop`, `sound`, `portals`, `background`, `system/<unit>`, and each
+  installed extension's `surface` (`ext.ID`, 3.25i): a feature row with glyph `extensions`,
+  page `extensions`, its `on` from the `ext` topic, counted from that row's `slice`.
 - Child `{id, kind: "account" | "window" | "process", name, cpu_percent, memory_bytes,
   gpu_percent, gpu_memory_bytes, energy_w, state, pending, switchable, address?}`. A child's
   `energy_w` is its row's split by CPU and GPU time; null for windows (their work can't be told
@@ -1584,6 +1586,8 @@ comes from.
     the features it requires. Turning off a feature others require is `required` with
     `detail.dependents` unless `with_dependents`; then those go off first. `bad_request` for a
     feature without a switch, `not_found` for one not in the catalog.
+    An extension's id is `ext.switch` (3.25i) and answers as that does; requires and
+    dependents don't apply.
   - `activity.quit {id}` → `{closed: n}`: closes each window of the app through Hyprland.
   - `activity.force_quit {id}` → `{}`: SIGKILL to every process of the app's units.
   - `activity.close_window {address}` → `{}`.
@@ -2985,7 +2989,8 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
 - `items` are the two runs of item ids in effect, read from `start` and `end` so that no item is
   lost or shown twice: an unknown id is dropped, an id listed twice keeps its first place
   (`start` is read before `end`), and an item in neither list joins the run it belongs to by
-  default, after the saved ones. Nothing saved: `{start: [extension items…, "calendar", "media"], end:
+  default, after the saved ones (before them for an extension item placed `first`). Nothing saved:
+  `{start: [first extension items…, "calendar", "media", last ones…], end:
   ["recording", …, "power"]}`. `moved` is true while `workspaces`, `logo` or `items` differ
   from what nothing saved gives.
 - `places` is the bar's layout, derived by core from `workspaces`, `logo` and `items`: each place
@@ -4170,16 +4175,30 @@ after `history.undo_to` or `history.cancel` finishes; nothing polls (modules/his
 ### 3.25i `ext` (the installed extensions)
 Each installed extension's own topics and verbs, passed between clients and the extension's
 program (modules/ext/CONTEXT.md). Its manifest names them; nothing else of its is reachable.
-- Topic `ext` (state): `{installed: [{id, surface, name, parts: [{name, surface, file, layer}]}]}`,
-  the installed extensions as read at core start, with each UI part's whole QML path. `layer` is
-  `bar`, `panel` or `card`. `surface` (`ext.ID`) is the bar item's id in the `bar` topic's
-  `items` (3.1y) and a bar part's surface; a panel's or card's is `ext.ID.NAME`.
+- Topic `ext` (state): `{installed: [{id, surface, name, summary, on, unit, slice, package,
+  parts: [{name, surface, file, layer}], uses: {topics: [s], commands: [s], hooks: [{point,
+  KEY: [s]}]}}]}`, the installed extensions as read at core start, with each UI part's whole QML
+  path. `summary` is the manifest's (`""` when it has none). `unit` (`mars-ext@ID.service`) and
+  `slice` (`app-mars\x2dextensions-ID.slice`) carry the id with its dashes escaped as `systemd-escape` does
+  (`my-notes` is `my\x2dnotes`); `package` is `mars-ext-ID`. `on: false` for one switched off: its program doesn't
+  run and the ui loads none of its parts, which are listed all the same. `layer` is `bar`,
+  `panel` or `card`. `surface` (`ext.ID`) is the bar item's id in the `bar` topic's `items`
+  (3.1y) and a bar part's surface; a panel's or card's is `ext.ID.NAME`. `uses` is what the
+  manifest's `[uses]` and `[hooks]` name; a hook carries its point and its narrowing keys as
+  written (`{point: "notify.incoming", apps: [...]}`). A manifest may not use `ext.*` or
+  `activity.feature`. A live core restarts itself when an extension is installed, removed or
+  its manifest changes (after a running Store job ends).
+- `ext.switch {id, on: b}` → `{on}`: switches an installed extension (acting). Both ways first
+  write `[extensions] off` in settings.toml (`failed`, nothing changed, when that fails); off
+  then ends its connection and stops its `unit` and socket, on connects as at core start. Settings and topics are kept.
+  `bad_request` for an id that isn't installed.
 - Topics `ext.ID.NAME`, state or list as the manifest's `[topics]` says, published by the
   extension (`ready: false` until it first does). They keep their value while the extension
   isn't running.
 - `ext.ID.VERB {...}` for each VERB in the manifest's `commands`: passed to the extension, whose
   answer is the reply. `unknown` for an extension that isn't installed or a verb its manifest
-  doesn't name, `unavailable` when it didn't start or stopped before answering. No timeout of
+  doesn't name, `unavailable` when it is off ("NAME is off"), didn't start or stopped before
+  answering. No timeout of
   core's; `denied` on an observing core.
 
 The extension's wire, one JSON object per line on `%t/mars-ext/ID.sock` (core connects; the

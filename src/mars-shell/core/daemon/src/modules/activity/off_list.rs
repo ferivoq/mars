@@ -1,12 +1,9 @@
 use std::collections::BTreeSet;
-use std::fs;
 use std::path::Path;
 
-use toml_edit::DocumentMut;
-
-use crate::modules::theme::settings_file::Entry;
 use crate::modules::theme::settings_file::SettingsError;
-use crate::modules::theme::settings_file::update_table;
+use crate::modules::theme::settings_file::read_id_set;
+use crate::modules::theme::settings_file::write_id_set;
 
 const TABLE: &str = "features";
 const OFF: &str = "off";
@@ -18,30 +15,11 @@ pub(super) struct OffList(BTreeSet<String>);
 impl OffList {
     #[must_use]
     pub(super) fn read(settings: &Path) -> OffList {
-        let Ok(text) = fs::read_to_string(settings) else {
-            return OffList::default();
-        };
-        let Ok(document) = text.parse::<DocumentMut>() else {
-            log::warn!(
-                "{} isn't TOML: the off list reads empty",
-                settings.display()
-            );
-            return OffList::default();
-        };
-        let entries = document
-            .get(TABLE)
-            .and_then(|table| table.get(OFF))
-            .and_then(toml_edit::Item::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(|entry| entry.as_str().map(str::to_string))
-            .collect();
-        OffList(entries)
+        OffList(read_id_set(settings, TABLE, OFF))
     }
 
     pub(super) fn write(&self, settings: &Path) -> Result<(), SettingsError> {
-        let entries = Entry::Texts(self.0.iter().cloned().collect());
-        update_table(settings, TABLE, &[(OFF, entries)]).map(drop)
+        write_id_set(settings, TABLE, OFF, &self.0)
     }
 
     #[must_use]
@@ -83,6 +61,8 @@ pub(super) fn split_instance(id: &str) -> (&str, Option<&str>) {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     #[test]

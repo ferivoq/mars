@@ -20,6 +20,7 @@ name = "item"
 file = "ClaudeItem.qml"
 layer = "bar"
 run = "start"
+at = "first"
 
 [[ui]]
 name = "panel"

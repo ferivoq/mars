@@ -198,6 +198,12 @@ camera's `mars-camera.service`, run as its own user) is measured from that unit'
   state it is already in tells no one: a repeated "on" must not restart depth's download.
 - Off for a feature others `require` answers `required` with `detail.dependents` unless the
   request says `with_dependents` (the page asks the user first); then they go off first.
+- Installed extensions are feature rows too (`extensions.rs`), made from the `ext` topic's rows
+  (their `surface` is the row id, `unit` and `slice` are taken as published), not the catalog:
+  their on/off is the ext module's (`[extensions] off`), so `activity.feature` for one of those
+  ids asks `ext.switch` and none of the above applies. Their slice sits below
+  `app-mars\x2dextensions.slice` (a dash in a slice name is a level to systemd), so a slice's
+  folder is found level by level.
 
 ## Memory kills (memory_kill.rs)
 

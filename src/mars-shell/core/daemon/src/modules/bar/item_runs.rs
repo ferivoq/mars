@@ -44,16 +44,46 @@ impl Run {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum At {
+    First,
+    Last,
+}
+
+impl At {
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            At::First => "first",
+            At::Last => "last",
+        }
+    }
+
+    #[must_use]
+    pub fn from_word(word: &str) -> Option<At> {
+        [At::First, At::Last]
+            .into_iter()
+            .find(|at| at.word() == word)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spot {
+    pub run: Run,
+    pub at: At,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExtensionItem {
     pub id: String,
-    pub run: Run,
+    pub spot: Spot,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct ItemRuns {
     start: Vec<String>,
     end: Vec<String>,
+    firsts: Vec<String>,
 }
 
 #[cfg(test)]
@@ -74,28 +104,48 @@ impl ItemRuns {
                 clashing.id
             );
         }
-        let run = |run: Run, built_ins: &[&str]| -> Vec<String> {
+        let placed = |at: At, run: Option<Run>| {
             extension_items
                 .iter()
-                .filter(|item| item.run == run && !built_in(&item.id))
+                .filter(move |item| {
+                    item.spot.at == at
+                        && run.is_none_or(|run| item.spot.run == run)
+                        && !built_in(&item.id)
+                })
                 .map(|item| item.id.clone())
+        };
+        let run = |run: Run, built_ins: &[&str]| -> Vec<String> {
+            placed(At::First, Some(run))
                 .chain(built_ins.iter().map(ToString::to_string))
+                .chain(placed(At::Last, Some(run)))
                 .collect()
         };
         ItemRuns {
             start: run(Run::Start, START),
             end: run(Run::End, END),
+            firsts: placed(At::First, None).collect(),
         }
     }
 
     #[must_use]
     pub(super) fn in_effect(&self, start: &[String], end: &[String]) -> ItemRuns {
         let mut taken = Vec::new();
-        let mut start = self.kept(start, &mut taken);
-        let mut end = self.kept(end, &mut taken);
-        start.extend(self.start.iter().filter(|id| !taken.contains(id)).cloned());
-        end.extend(self.end.iter().filter(|id| !taken.contains(id)).cloned());
-        ItemRuns { start, end }
+        let start = self.kept(start, &mut taken);
+        let end = self.kept(end, &mut taken);
+        let taken = &taken;
+        let joined = |own: &[String], kept: Vec<String>| -> Vec<String> {
+            let missing = |first: bool| {
+                own.iter()
+                    .filter(move |id| !taken.contains(id) && self.firsts.contains(id) == first)
+                    .cloned()
+            };
+            missing(true).chain(kept).chain(missing(false)).collect()
+        };
+        ItemRuns {
+            start: joined(&self.start, start),
+            end: joined(&self.end, end),
+            firsts: self.firsts.clone(),
+        }
     }
 
     pub(super) fn entries(&self, asked: &Value) -> Result<[(&'static str, Entry); 2], CmdError> {
@@ -126,6 +176,7 @@ impl ItemRuns {
         let runs = ItemRuns {
             start: run(BAR_START)?,
             end: run(BAR_END)?,
+            firsts: self.firsts.clone(),
         };
         let mut asked_ids = runs.together();
         let mut every_id = self.together();
@@ -184,6 +235,7 @@ mod tests {
         ItemRuns {
             start: saved(start),
             end: saved(end),
+            firsts: Vec::new(),
         }
     }
 
@@ -343,18 +395,25 @@ mod tests {
     }
 
     #[test]
-    fn an_extension_item_comes_first_in_its_run_and_a_clashing_one_is_left_out() {
-        let item = |id: &str, run| ExtensionItem { id: id.into(), run };
+    fn an_extension_item_takes_its_place_in_its_run_and_a_clashing_one_is_left_out() {
+        let item = |id: &str, run, at| ExtensionItem {
+            id: id.into(),
+            spot: Spot { run, at },
+        };
         let defaults = ItemRuns::defaults(&[
-            item("whatsapp", Run::End),
-            item("notes", Run::Start),
-            item("wifi", Run::Start),
-            item("workspaces", Run::End),
+            item("whatsapp", Run::End, At::First),
+            item("notes", Run::Start, At::Last),
+            item("claude", Run::Start, At::First),
+            item("wifi", Run::Start, At::First),
+            item("workspaces", Run::End, At::Last),
         ]);
-        assert_eq!(defaults.start(), [&["notes"], START].concat());
+        assert_eq!(defaults.start(), [&["claude"], START, &["notes"]].concat());
         assert_eq!(defaults.end(), [&["whatsapp"], END].concat());
-        let read = defaults.in_effect(&saved(&["whatsapp"]), &[]);
-        assert_eq!(read.start(), [&["whatsapp", "notes"], START].concat());
+        let read = defaults.in_effect(&saved(&["whatsapp", "media"]), &[]);
+        assert_eq!(
+            read.start(),
+            ["claude", "whatsapp", "media", "calendar", "notes"]
+        );
         assert_eq!(read.end(), END);
         let every = defaults.together();
         assert!(

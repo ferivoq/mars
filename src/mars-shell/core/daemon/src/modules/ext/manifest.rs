@@ -8,7 +8,7 @@ use thiserror::Error;
 use toml_edit::{DocumentMut, Item, TableLike};
 
 use crate::hooks::{HOOK_POINTS, Narrowing};
-use crate::modules::bar::Run;
+use crate::modules::bar::{At, Run, Spot};
 use crate::util::xdg;
 
 pub(super) const FILE: &str = "manifest.toml";
@@ -16,6 +16,8 @@ const EXTENSIONS: &str = "extensions";
 const HOME_PREFIX: &str = "~/";
 pub(super) const EXTENSION_NAMESPACE: &str = "ext.";
 const QML: &str = ".qml";
+const REFUSED_PREFIXES: [&str; 1] = [EXTENSION_NAMESPACE];
+const REFUSED_COMMANDS: [&str; 1] = ["activity.feature"];
 
 #[derive(Debug, Error)]
 pub(super) enum ManifestError {
@@ -38,7 +40,7 @@ pub(super) enum Wake {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Layer {
-    Bar(Run),
+    Bar(Spot),
     Panel,
     Card,
 }
@@ -65,6 +67,7 @@ pub(super) struct Part {
 pub(super) struct Manifest {
     pub id: String,
     pub name: String,
+    pub summary: String,
     pub wake: Wake,
     pub triggers: Vec<PathBuf>,
     pub topics: BTreeMap<String, Kind>,
@@ -87,6 +90,11 @@ impl Manifest {
     }
 
     #[must_use]
+    pub(super) fn package(&self) -> String {
+        mars_ext::util::package_of(&self.id)
+    }
+
+    #[must_use]
     pub(super) fn part_surface(&self, part: &Part) -> String {
         match part.layer {
             Layer::Bar(_) => self.surface(),
@@ -95,9 +103,9 @@ impl Manifest {
     }
 
     #[must_use]
-    pub(super) fn bar(&self) -> Option<Run> {
+    pub(super) fn bar(&self) -> Option<Spot> {
         self.parts.iter().find_map(|part| match part.layer {
-            Layer::Bar(run) => Some(run),
+            Layer::Bar(spot) => Some(spot),
             Layer::Panel | Layer::Card => None,
         })
     }
@@ -177,11 +185,11 @@ fn parse(document: &DocumentMut, id: &str, folder: &Path) -> Result<Manifest, St
     }
     Ok(Manifest {
         id: id.to_string(),
-        name: document
-            .get("name")
-            .and_then(Item::as_str)
-            .unwrap_or(id)
-            .to_string(),
+        name: match text_field(document, "name")? {
+            name if name.is_empty() => id.to_string(),
+            name => name,
+        },
+        summary: text_field(document, "summary")?,
         wake,
         triggers,
         topics: topics(table_like(document.get("topics"), "topics")?)?,
@@ -191,6 +199,16 @@ fn parse(document: &DocumentMut, id: &str, folder: &Path) -> Result<Manifest, St
         hooks,
         parts: parts(document.get("ui"), folder)?,
     })
+}
+
+fn text_field(document: &DocumentMut, key: &str) -> Result<String, String> {
+    match document.get(key) {
+        None => Ok(String::new()),
+        Some(item) => item
+            .as_str()
+            .map(str::to_string)
+            .ok_or_else(|| format!("{key} must be text")),
+    }
 }
 
 fn parts(ui: Option<&Item>, folder: &Path) -> Result<Vec<Part>, String> {
@@ -224,11 +242,29 @@ fn part(table: &dyn TableLike, folder: &Path) -> Result<Part, String> {
     let field = |key: &str| format!("ui {name}'s {key}");
     let layer = match table.get("layer").and_then(Item::as_str) {
         Some("bar") => {
-            let word = table.get("run").and_then(Item::as_str);
-            let run = word
-                .and_then(Run::from_word)
-                .ok_or_else(|| format!("{} is {word:?}, not \"start\" or \"end\"", field("run")))?;
-            Layer::Bar(run)
+            let run = match table.get("run") {
+                None => Run::Start,
+                Some(word) => word.as_str().and_then(Run::from_word).ok_or_else(|| {
+                    format!(
+                        "{} is {word}, not \"{}\" or \"{}\"",
+                        field("run"),
+                        Run::Start.word(),
+                        Run::End.word()
+                    )
+                })?,
+            };
+            let at = match table.get("at") {
+                None => At::Last,
+                Some(word) => word.as_str().and_then(At::from_word).ok_or_else(|| {
+                    format!(
+                        "{} is {word}, not \"{}\" or \"{}\"",
+                        field("at"),
+                        At::First.word(),
+                        At::Last.word()
+                    )
+                })?,
+            };
+            Layer::Bar(Spot { run, at })
         }
         Some("panel") => Layer::Panel,
         Some("card") => Layer::Card,
@@ -351,11 +387,19 @@ fn used_commands(uses: Option<&dyn TableLike>) -> Result<BTreeSet<String>, Strin
     let names = strings(uses.and_then(|uses| uses.get("commands")), "uses.commands")?;
     if let Some(bad) = names
         .iter()
-        .find(|name| name.starts_with(EXTENSION_NAMESPACE) || !name.contains('.'))
+        .find(|name| is_refused_use(name) || !name.contains('.'))
     {
         return Err(format!("{bad:?} is no core command an extension may use"));
     }
     Ok(names)
+}
+
+#[must_use]
+fn is_refused_use(command: &str) -> bool {
+    REFUSED_COMMANDS.contains(&command)
+        || REFUSED_PREFIXES
+            .iter()
+            .any(|prefix| command.starts_with(prefix))
 }
 
 fn followed_topics(uses: Option<&dyn TableLike>) -> Result<BTreeSet<String>, String> {

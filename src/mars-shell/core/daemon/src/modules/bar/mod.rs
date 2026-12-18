@@ -19,7 +19,7 @@ use crate::modules::theme::settings_file::{
 };
 use crate::modules::theme::trial::{Mode, SettingsFiles};
 
-pub use item_runs::{ExtensionItem, Run};
+pub use item_runs::{At, ExtensionItem, Run, Spot};
 use item_runs::{ITEMS, ItemRuns};
 pub use numbering::Numbering;
 use numbering::{FROM_ONE, FROM_ZERO};

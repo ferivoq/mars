@@ -5,6 +5,7 @@ mod cpu_clock;
 mod detail;
 mod drm_client;
 mod energy;
+mod extensions;
 mod history;
 mod layout;
 mod memory_kill;
@@ -35,6 +36,7 @@ use crate::module::Module;
 use crate::modules::theme::settings_file::settings_path;
 use catalog::catalog_path;
 use catalog::read_catalog;
+use extensions::ExtensionFeatures;
 use off_list::OffList;
 use pending::Pending;
 use row::Action;
@@ -42,6 +44,8 @@ use switching::SwitchRequest;
 use switching::Switcher;
 use user_units::UserUnits;
 use watching::Watching;
+
+const FEATURE: &str = "activity.feature";
 
 pub struct Activity;
 
@@ -147,27 +151,34 @@ async fn answer(ctx: &Ctx, cmd: Cmd) -> bool {
 }
 
 async fn act(ctx: &Ctx, cmd: &Cmd) -> Result<Value, CmdError> {
+    if cmd.verb == FEATURE {
+        let request = SwitchRequest::from_args(&cmd.args)?;
+        let installed = ExtensionFeatures::of(&ctx.hub);
+        if let Some(extension) = installed.extension_of(&request.id) {
+            return extensions::switch(&ctx.hub, extension, &request.id, request.on).await;
+        }
+    }
     let units = UserUnits::connect()
         .await
         .map_err(|error| CmdError::unavailable(format!("the user's service manager: {error}")))?;
     match cmd.verb.as_str() {
-        "activity.feature" => switch_feature(ctx, &units, &cmd.args).await,
+        FEATURE => switch_feature(ctx, &units, &cmd.args).await,
         "activity.close_window" => {
             actions::close_window(actions::address_arg(&cmd.args)?).await?;
             Ok(json!({}))
         }
         "activity.quit" => {
-            let rows = watching::current_rows().await?;
+            let rows = watching::current_rows(&ctx.hub).await?;
             let row = actions::row_with(&rows, actions::id_arg(&cmd.args)?, Action::Quit)?;
             actions::quit(&units, row).await
         }
         "activity.force_quit" => {
-            let rows = watching::current_rows().await?;
+            let rows = watching::current_rows(&ctx.hub).await?;
             let row = actions::row_with(&rows, actions::id_arg(&cmd.args)?, Action::ForceQuit)?;
             actions::force_quit(&units, row).await
         }
         "activity.restart" => {
-            let rows = watching::current_rows().await?;
+            let rows = watching::current_rows(&ctx.hub).await?;
             let row = actions::row_with(&rows, actions::id_arg(&cmd.args)?, Action::Restart)?;
             actions::restart(&units, row).await
         }

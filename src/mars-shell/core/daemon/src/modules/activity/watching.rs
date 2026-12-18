@@ -19,6 +19,7 @@ use super::detail::feature_details;
 use super::energy::Energy;
 use super::energy::EnergyTick;
 use super::energy::RowUsage;
+use super::extensions::ExtensionFeatures;
 use super::history::Contender;
 use super::history::GaugeLevels;
 use super::history::History;
@@ -92,6 +93,7 @@ pub(super) struct Sampling {
     throughput: Throughput,
     history: History,
     pub rows: Vec<Row>,
+    pub extensions: ExtensionFeatures,
     laid_out: Option<Instant>,
 }
 
@@ -118,6 +120,7 @@ impl Sampling {
             throughput: Throughput::open(root),
             history: History::default(),
             rows: Vec::new(),
+            extensions: ExtensionFeatures::default(),
             laid_out: None,
         }
     }
@@ -215,10 +218,11 @@ impl Watching {
 
     pub(super) async fn tick(&mut self) -> anyhow::Result<Value> {
         let windows = current_windows().await;
-        let sampling = self
+        let mut sampling = self
             .sampling
             .take()
             .expect("the sampling is put back after every tick");
+        sampling.extensions = ExtensionFeatures::of(&self.hub);
         let Measured {
             mut sampling,
             sample,
@@ -244,7 +248,7 @@ pub(super) fn measure(mut sampling: Sampling, windows: &[Window]) -> Measured {
         .laid_out
         .is_none_or(|laid_out| laid_out.elapsed() >= LAY_OUT_EVERY);
     let levels = if due {
-        sampling.rows = rows_now(windows);
+        sampling.rows = rows_now(windows, &sampling.extensions);
         sampling.laid_out = Some(Instant::now());
         Levels::Read
     } else {
@@ -279,12 +283,13 @@ pub(super) fn measure(mut sampling: Sampling, windows: &[Window]) -> Measured {
     }
 }
 
-fn rows_now(windows: &[Window]) -> Vec<Row> {
-    let features = read_catalog(&catalog_path()).unwrap_or_else(|error| {
+fn rows_now(windows: &[Window], extensions: &ExtensionFeatures) -> Vec<Row> {
+    let mut features = read_catalog(&catalog_path()).unwrap_or_else(|error| {
         log::warn!("{error}");
         Vec::new()
     });
-    let off = OffList::read(&settings_path());
+    features.extend(extensions.features.iter().cloned());
+    let off = extensions.with_off(&OffList::read(&settings_path()));
     let apps = desktop::installed_apps();
     let app_named = |identifier: &str| apps.app_for(identifier);
     let desktops = desktop::current_desktops();
@@ -298,9 +303,10 @@ fn rows_now(windows: &[Window]) -> Vec<Row> {
     layout::rows(&Places::of_this_user(), &lookup)
 }
 
-pub(super) async fn current_rows() -> Result<Vec<Row>, CmdError> {
+pub(super) async fn current_rows(hub: &Hub) -> Result<Vec<Row>, CmdError> {
     let windows = current_windows().await;
-    task::spawn_blocking(move || rows_now(&windows))
+    let extensions = ExtensionFeatures::of(hub);
+    task::spawn_blocking(move || rows_now(&windows, &extensions))
         .await
         .map_err(|error| CmdError::new("failed", error.to_string()))
 }

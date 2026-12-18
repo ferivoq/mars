@@ -6,7 +6,7 @@ use crate::util::inotify::{self, Event, Happened, Inotify, Watch};
 pub struct StateFileWatch {
     inotify: Inotify,
     folder: PathBuf,
-    file: &'static str,
+    file: Option<&'static str>,
     nearest: Option<Nearest>,
     folder_watch: Option<i32>,
 }
@@ -32,6 +32,14 @@ fn went_itself() -> Happened {
 
 impl StateFileWatch {
     pub fn new(folder: PathBuf, file: &'static str) -> io::Result<StateFileWatch> {
+        StateFileWatch::watching(folder, Some(file))
+    }
+
+    pub fn any_entry(folder: PathBuf) -> io::Result<StateFileWatch> {
+        StateFileWatch::watching(folder, None)
+    }
+
+    fn watching(folder: PathBuf, file: Option<&'static str>) -> io::Result<StateFileWatch> {
         let mut watch = StateFileWatch {
             inotify: Inotify::new()?,
             folder,
@@ -45,7 +53,10 @@ impl StateFileWatch {
 
     #[must_use]
     pub fn path(&self) -> PathBuf {
-        self.folder.join(self.file)
+        match self.file {
+            Some(file) => self.folder.join(file),
+            None => self.folder.clone(),
+        }
     }
 
     fn rewatch(&mut self) {
@@ -97,7 +108,8 @@ impl StateFileWatch {
             let events = self.inotify.events().await?;
             let way_changed = events.iter().any(|event| self.moved_on_the_way(event));
             let file_changed = events.iter().any(|event| {
-                Some(event.wd) == self.folder_watch && event.name_text() == Some(self.file)
+                Some(event.wd) == self.folder_watch
+                    && self.file.is_none_or(|file| event.name_text() == Some(file))
             });
             if way_changed {
                 self.rewatch();

@@ -7,12 +7,43 @@ hooks). The wire: INTERFACE 3.25i; an extension's program links `core/mars-ext` 
 ## Where an extension is
 
 - Its manifest: `$MARS_PREFIX/share/mars/extensions/ID/manifest.toml`, the folder's name is its
-  id. Read once when core starts: an extension installed later is seen at the next start. A
+  id. Read once when core starts: topics are declared once per core start, so a live core
+  restarts itself (`mars-core.service`, `installs.rs`) when the set of manifests differs from
+  the one it started with. First the module's own loop ends each removed one's link and stops
+  its units (the watcher waits for that): a link left running would reconnect and start the
+  socket again, and the next core would never stop it. It looks again 2 s
+  after the last change of the extensions folder's entries (`StateFileWatch::any_entry`, which
+  also follows the folder coming into being) or the end of a pacman transaction (`db.lck`
+  going): an upgrade rewrites `ID/manifest.toml` in place, and a new folder may come before its
+  manifest; a transaction that changed no manifest goes no further. A pacman lock that can no
+  longer be watched leaves the folder watch alone. While `store.job` holds a job that hasn't ended and the Store's backend is `ready`,
+  the restart waits for it: the job survives the restart, but Settings would miss its end. A
   manifest that doesn't read leaves only its own extension out (logged).
 - Its program: `$MARS_PREFIX/lib/mars/extensions/ID/run`, started by `mars-ext@ID.service`.
 - Its socket: `%t/mars-ext/ID.sock`, held by `mars-ext@ID.socket`. Connecting to it is the
   start (systemd starts the service on the first connection). When the socket isn't there,
   core starts the socket unit once and connects again.
+- Its units are named with the id's dashes escaped as `systemd-escape` does
+  (`mars-ext@my\x2dnotes.service`, `link::unit_instance`; an id holds only a-z, 0-9 and -,
+  so no other character needs it): a dash in a unit or slice name means nesting to systemd, so the
+  template's `%i` (escaped) names units and its slice and `%I` (the plain id) names paths. The
+  `ext` topic publishes each one's `unit`, `slice` and `package`, so no other module rebuilds
+  those names.
+
+## On and off
+
+`[extensions] off` in settings.toml lists the ids switched off (`ext.switch`; Activity's
+`activity.feature` for an extension's surface hands over to it, which is why an extension may
+not use `activity.feature`, nor any `ext.*`). An off extension gets no connection, so it is
+never started, hooked or told anything; its topics keep their last value. Switching off writes
+the list first (a failed write changes nothing), then closes the link: its sender goes, so the
+commands already queued are passed on and the session ends as `Removed`; a link still running
+after 2 s is cut. Only then are `mars-ext@ID.service` and its socket stopped, by a live core
+only, so no reconnect can start them again; each stop job is waited for (at most 10 s), so a
+quick on again can't meet a stop still queued. A unit that can't be stopped (no user manager) is
+logged and the switch still counts: core starts an extension's socket only by connecting, so it
+stays down from the next login on. Each extension runs in `app-mars\x2dextensions-ID.slice`
+(a child of `app-mars\x2dextensions.slice`), which is how Activity counts it apart.
 
 ## Waking
 
@@ -56,7 +87,7 @@ hooks). The wire: INTERFACE 3.25i; an extension's program links `core/mars-ext` 
 
 ## Its UI parts
 
-`[[ui]] name, file, layer` (`layer` `bar` with `run = "start" | "end"`, `panel` or `card`) name
+`[[ui]] name, file, layer` (`layer` `bar` with `run = "start" | "end"` (start when left out) and `at = "first" | "last"` (last), `panel` or `card`) name
 QML files beside the manifest (a bare name, `[A-Za-z][A-Za-z0-9_-]*.qml`, so nothing outside its
 folder); at most one is on the bar. The `ext` topic lists every installed extension's parts with
 those files' whole paths; the ui loads them. The bar part's surface is `ext.ID`, the extension's

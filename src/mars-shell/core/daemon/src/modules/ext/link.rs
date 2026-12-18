@@ -19,6 +19,10 @@ use super::session::{Ended, Session};
 use super::triggers::Triggers;
 
 const SOCKETS: &str = "mars-ext";
+const UNIT_TEMPLATE: &str = "mars-ext";
+const SLICE_PREFIX: &str = "app-mars\\x2dextensions-";
+const ESCAPED_DASH: &str = "\\x2d";
+const STOP_WITHIN: Duration = Duration::from_secs(10);
 const STEADY: Duration = Duration::from_secs(30);
 const RETRY_AFTER: [Duration; 5] = [
     Duration::from_secs(1),
@@ -137,6 +141,38 @@ fn socket_path(id: &str) -> PathBuf {
 }
 
 #[must_use]
-fn socket_unit(id: &str) -> String {
-    format!("mars-ext@{id}.socket")
+pub(super) fn socket_unit(id: &str) -> String {
+    format!("{UNIT_TEMPLATE}@{}.socket", unit_instance(id))
+}
+
+#[must_use]
+pub(super) fn service_unit(id: &str) -> String {
+    format!("{UNIT_TEMPLATE}@{}.service", unit_instance(id))
+}
+
+#[must_use]
+pub(super) fn slice(id: &str) -> String {
+    format!("{SLICE_PREFIX}{}.slice", unit_instance(id))
+}
+
+#[must_use]
+pub(super) fn unit_instance(id: &str) -> String {
+    id.replace('-', ESCAPED_DASH)
+}
+
+pub(super) async fn stop_units(id: &str) {
+    let manager = match UserManager::shared().await {
+        Ok(manager) => manager,
+        Err(error) => {
+            log::warn!("extension {id}'s units weren't stopped: {error}");
+            return;
+        }
+    };
+    for unit in [service_unit(id), socket_unit(id)] {
+        match time::timeout(STOP_WITHIN, manager.stopped(&unit)).await {
+            Ok(Ok(_)) => {}
+            Ok(Err(error)) => log::warn!("stopping {unit}: {error}"),
+            Err(_) => log::warn!("{unit} didn't stop within {STOP_WITHIN:?}"),
+        }
+    }
 }

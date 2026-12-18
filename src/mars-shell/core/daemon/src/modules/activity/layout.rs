@@ -20,13 +20,14 @@ use crate::util::unit_name::app_identifier;
 use crate::util::unit_name::plain_name;
 use crate::util::unit_name::shorter_guesses;
 use crate::util::unit_name::without_random_suffix;
+use crate::util::user_manager::CORE_UNIT;
 
 const APP_SLICE: &str = "app.slice";
 const SESSION_SLICE: &str = "session.slice";
 const BACKGROUND_SLICE: &str = "background.slice";
 const SLICE: &str = ".slice";
+const APP_SLICE_PREFIX: &str = "app-";
 const COUNTED_UNITS: [&str; 2] = [".service", ".scope"];
-const CORE_UNIT: &str = "mars-core.service";
 const CORE_ROW: &str = "core";
 const SHELL_UNIT: &str = "mars-ui.service";
 const MARS_PROGRAM: &str = "mars-";
@@ -222,8 +223,8 @@ fn feature_row(feature: &Feature, units: &Units<'_>, lookup: &Lookup<'_>) -> Row
     };
     let slice = feature
         .slice
-        .as_ref()
-        .map(|slice| units.app_slice.join(slice));
+        .as_deref()
+        .map(|slice| slice_folder(units.app_slice, slice));
     if let Some(slice) = slice.as_ref().filter(|slice| slice.is_dir()) {
         row.cgroups.push(slice.clone());
     }
@@ -252,6 +253,24 @@ fn feature_row(feature: &Feature, units: &Units<'_>, lookup: &Lookup<'_>) -> Row
     }
     row.accounts = accounts(feature, units.app, off);
     row
+}
+
+#[must_use]
+fn slice_folder(app_slice: &Path, slice: &str) -> PathBuf {
+    let Some(below_app) = slice
+        .strip_suffix(SLICE)
+        .and_then(|name| name.strip_prefix(APP_SLICE_PREFIX))
+    else {
+        return app_slice.join(slice);
+    };
+    let mut folder = app_slice.to_path_buf();
+    let mut name = APP_SLICE_PREFIX.trim_end_matches('-').to_string();
+    for level in below_app.split('-') {
+        name.push('-');
+        name.push_str(level);
+        folder.push(format!("{name}{SLICE}"));
+    }
+    folder
 }
 
 fn program_of(unit: &str, desktops: &[String]) -> Option<String> {
@@ -589,6 +608,20 @@ mod tests {
         let rows = rows(&places, &lookup);
         fs::remove_dir_all(places.user.parent().unwrap()).unwrap();
         rows
+    }
+
+    #[test]
+    fn a_slice_below_another_is_found_in_its_parents_folder() {
+        let app = Path::new("/app.slice");
+        assert_eq!(
+            slice_folder(app, "app-mars\\x2ddictation.slice"),
+            app.join("app-mars\\x2ddictation.slice")
+        );
+        assert_eq!(
+            slice_folder(app, "app-mars\\x2dextensions-my\\x2dnotes.slice"),
+            app.join("app-mars\\x2dextensions.slice")
+                .join("app-mars\\x2dextensions-my\\x2dnotes.slice")
+        );
     }
 
     fn row<'rows>(rows: &'rows [Row], id: &str) -> &'rows Row {
