@@ -80,6 +80,11 @@ impl PackageDbs {
         self.local.package(name)
     }
 
+    #[must_use]
+    pub(crate) fn launchers(&self, name: &str) -> &[String] {
+        self.local.launchers(name)
+    }
+
     pub(crate) fn all_installed(&self) -> impl Iterator<Item = LocalPackage<'_>> {
         self.local.packages()
     }

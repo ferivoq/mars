@@ -5,6 +5,7 @@ use std::io::Read;
 use std::mem::MaybeUninit;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use rustix::event::{self, PollFd, PollFlags};
 use rustix::fs::inotify::{self, CreateFlags, WatchFlags};
@@ -12,11 +13,14 @@ use rustix::io::Errno;
 use thiserror::Error;
 
 use super::desc::{self, DamagedDesc, Span, TextPool};
+use super::launchers;
 
 pub(super) const LOCAL_FOLDER: &str = "local";
 pub(crate) const PACMAN_LOCK_FILE: &str = "db.lck";
 pub(crate) const LISTS_CHANGED_FILE: &str = "lists-changed";
 const DESC_FILE: &str = "desc";
+const FILES_FILE: &str = "files";
+const INSTALL_ROOT: &str = "/";
 const DEPENDENCY_REASON: u64 = 1;
 const EVENT_BUFFER_BYTES: usize = 4096;
 
@@ -43,6 +47,7 @@ struct LocalRecord {
     reason: InstallReason,
     provides: Span,
     conflicts: Span,
+    launchers: OnceLock<Vec<String>>,
 }
 
 #[derive(Debug, Error)]
@@ -55,6 +60,7 @@ pub(crate) enum LocalDbError {
 
 #[derive(Default)]
 pub(crate) struct LocalDb {
+    folder: PathBuf,
     text: TextPool,
     records: Vec<LocalRecord>,
 }
@@ -65,7 +71,10 @@ impl LocalDb {
             path: folder.to_owned(),
             source,
         };
-        let mut db = LocalDb::default();
+        let mut db = LocalDb {
+            folder: folder.to_owned(),
+            ..LocalDb::default()
+        };
         let mut desc_path = folder.to_path_buf();
         let mut desc_bytes = Vec::new();
         for entry in fs::read_dir(folder).map_err(read_failed)? {
@@ -116,11 +125,42 @@ impl LocalDb {
 
     #[must_use]
     pub(crate) fn package(&self, name: &str) -> Option<LocalPackage<'_>> {
+        self.record(name).map(|record| self.view(record))
+    }
+
+    #[must_use]
+    pub(crate) fn launchers(&self, name: &str) -> &[String] {
+        self.record(name).map_or(&[], |record| {
+            record
+                .launchers
+                .get_or_init(|| self.installed_launchers(record))
+        })
+    }
+
+    fn record(&self, name: &str) -> Option<&LocalRecord> {
         let index = self
             .records
             .binary_search_by(|record| self.text.text(record.name).cmp(name))
             .ok()?;
-        Some(self.view(&self.records[index]))
+        Some(&self.records[index])
+    }
+
+    fn installed_launchers(&self, record: &LocalRecord) -> Vec<String> {
+        let entry = format!(
+            "{}-{}",
+            self.text.text(record.name),
+            self.text.text(record.version)
+        );
+        let files_path = self.folder.join(entry).join(FILES_FILE);
+        match fs::read_to_string(&files_path) {
+            Ok(files_list) => launchers::shown_launchers(&files_list, |path| {
+                fs::read_to_string(Path::new(INSTALL_ROOT).join(path)).ok()
+            }),
+            Err(error) => {
+                log::warn!("reading {}: {error}", files_path.display());
+                Vec::new()
+            }
+        }
     }
 
     pub(crate) fn packages(&self) -> impl Iterator<Item = LocalPackage<'_>> {
@@ -166,6 +206,7 @@ fn local_record(desc: &str, text: &mut TextPool) -> Result<LocalRecord, DamagedD
         reason,
         provides,
         conflicts,
+        launchers: OnceLock::new(),
     })
 }
 

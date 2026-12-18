@@ -63,6 +63,12 @@ core.
   `pacman/sync_db.rs` keeps only what the Store takes from each desc and how it holds it.
 - Pages publish only once both are there, so a button never shows Install and then flips to
   Open a moment later.
+- Open launches a `.desktop` the installed package itself put in `usr/share/applications`
+  (pacman's `local/NAME-VERSION/files`), one that is a shown Application: the catalog's desktop id
+  when it is among them, else the first. The catalog's id is a guess made before install (a
+  Flathub id, or the AUR repo's own file), and many `-bin` packages take theirs from the vendor's
+  archive instead. A package that installed none (a command-line tool) has no Open button. The
+  list is read on first ask and kept until the live data is read again.
 - The catalog is refreshed (downloaded when stale) only after core's `catalog` call, which core
   sends while the Store window runs. A backend core keeps for Settings > Drivers alone (no
   window) plans and runs jobs from live data and never downloads the catalog.
@@ -135,8 +141,9 @@ core.
   page keeps catalog data. The thread starts with the first app page.
 - Re-check (contract Q12b): an AUR-linked app is installable only if the live `URL` normalizes
   (storecat's `normalized_homepage`, never a generic forge host) to the catalog homepage and
-  `package_matches_app` holds, or Mars's `$MARS_PREFIX/share/mars/store/curated.toml`
-  `[[link]]` names the pair. Otherwise the page has `button: null`, no variants, and search
+  `package_matches_app` holds, or a `[[link]]` or `[[app]]` in any of Mars's
+  curated files (`$MARS_PREFIX/share/mars/store/curated/*.toml`) names the pair; a file that
+  doesn't parse is skipped with a warning, the rest still count. Otherwise the page has `button: null`, no variants, and search
   lists the package under Other packages.
 - Variants use storecat's `is_variant` (shared with the builder) plus the catalog's variant
   fixes; a `Joins` fix may name a repo package (an older major such as `fltk1.3`, labelled with

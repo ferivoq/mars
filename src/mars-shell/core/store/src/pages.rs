@@ -256,6 +256,17 @@ impl Pages<'_> {
         Ok(card)
     }
 
+    fn opened_desktop_id<'v>(
+        &'v self,
+        package: &str,
+        catalog_id: Option<&'v str>,
+    ) -> Option<&'v str> {
+        let launchers = self.live.packages.launchers(package);
+        catalog_id
+            .filter(|id| launchers.iter().any(|launcher| launcher == id))
+            .or_else(|| launchers.first().map(String::as_str))
+    }
+
     fn put_state(
         &self,
         value: &mut Value,
@@ -266,7 +277,8 @@ impl Pages<'_> {
         value["desktop"] = match state {
             PackageState::Available => Value::Null,
             PackageState::Installed { .. } | PackageState::Update { .. } => {
-                json!(self.catalog.details(index)?.desktop_id)
+                let catalog_id = self.catalog.details(index)?.desktop_id;
+                json!(self.opened_desktop_id(app.package, catalog_id))
             }
         };
         put_versions(value, state);
@@ -388,7 +400,9 @@ impl Pages<'_> {
             .map(|package| json!({"version": package.version, "size": package.installed_size}));
         let desktop = match state {
             PackageState::Available => None,
-            PackageState::Installed { .. } | PackageState::Update { .. } => details.desktop_id,
+            PackageState::Installed { .. } | PackageState::Update { .. } => {
+                self.opened_desktop_id(shown.package, details.desktop_id)
+            }
         };
         let offered = match shown.source {
             Source::Repo => packages

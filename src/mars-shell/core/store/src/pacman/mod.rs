@@ -1,5 +1,6 @@
 mod desc;
 mod held;
+mod launchers;
 mod local_db;
 mod package_dbs;
 mod shown_version;
