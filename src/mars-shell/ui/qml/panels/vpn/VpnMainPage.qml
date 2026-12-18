@@ -21,12 +21,23 @@ Page {
                 subNum: true
                 subTone: page.panel.error !== "" || (page.panel.busy === null && !!page.panel.s.line_error) ? "danger" : ""
                 tip: page.panel.error !== "" ? page.panel.error : (page.panel.s.line_tip ?? "")
-                trail: Component {
+                trail: !page.panel.appOn ? powerSwitch : page.panel.s.app?.desktop ? openApp : null
+                Component {
+                    id: powerSwitch
                     Switch {
                         objectName: "vpn.power"
                         checked: (!!page.panel.s.power || page.panel.connecting) && page.panel.busy !== ""
                         enabled: page.panel.busy === null && !!page.panel.s.power_sensitive
                         act: (on, done) => page.panel.power(on, done)
+                    }
+                }
+                Component {
+                    id: openApp
+                    Button {
+                        objectName: "vpn.app.open"
+                        text: "Open"
+                        Accessible.name: `Open ${page.panel.s.app.name}`
+                        onClicked: page.panel.openApp(page.panel.s.app.desktop)
                     }
                 }
             }
@@ -59,6 +70,7 @@ Page {
                 value: page.panel.s.server ? page.panel.s.server.value : ""
                 chevron: true
                 clickable: true
+                enabled: !page.panel.appOn
                 onClicked: page.pages.enter("places")
             }
         }
@@ -71,7 +83,7 @@ Page {
                     Switch {
                         objectName: "vpn.killswitch"
                         checked: page.panel.ksBusy ? page.panel.ksWant : !!page.panel.s.killswitch
-                        enabled: !page.panel.ksBusy
+                        enabled: !page.panel.ksBusy && (checked || !page.panel.appOn)
                         act: (on, done) => page.panel.killswitch(on, done)
                     }
                 }
@@ -94,6 +106,19 @@ Page {
                 chevron: true
                 clickable: true
                 onClicked: page.pages.enter("auto-connect")
+            }
+            SettingsRow {
+                objectName: "vpn.row.apps"
+                visible: page.panel.apps.length > 0
+                title: "VPN Apps"
+                trail: Component {
+                    AppIconStack {
+                        icons: page.panel.apps.map(app => app.icon ?? "")
+                    }
+                }
+                chevron: true
+                clickable: true
+                onClicked: page.pages.enter("apps")
             }
             SettingsRow {
                 objectName: "vpn.row.servers"

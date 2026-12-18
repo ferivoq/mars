@@ -35,6 +35,11 @@
   every line is core's again. "Add Servers…" closes the panel and calls `vpn.import {}`
   without paths: core opens the portal's file chooser, since a picker opened from an
   overlay layer would be hidden behind it.
+- While another VPN app is connected (`vpn` kind `app`), the hero says "Connected with NAME"
+  and trails Open (`spawn.app` with `vpn.app.desktop`; nothing when the app isn't known), the
+  Server row and an off Kill Switch are disabled (core refuses both). The VPN Apps row (icons
+  stacked, `AppIconStack`) shows only when `vpn.apps` has rows and opens the `apps` page, a row
+  per installed VPN app with Open.
 - The dictation pill's state machine, timers and the level's noise floor are core's
   (`dictate.pill`, `dictate.level`); the springs and the painting are `design/parts/voice/VoicePill.qml`.
 - The Dictation window binds to `dictate.history` (rows carry `day`, `sub`, `icons`),
