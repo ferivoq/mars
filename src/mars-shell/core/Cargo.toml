@@ -59,6 +59,7 @@ members = [
     "modules/secureboot",
     "modules/session",
     "modules/settings",
+    "modules/share",
     "modules/setup",
     "modules/sounds",
     "modules/startup",
@@ -78,6 +79,7 @@ members = [
     "modules/windows",
     "daemon",
     "pinentry",
+    "sharepick",
     "ctl",
     "bench",
     "picture",
@@ -162,6 +164,7 @@ mars-core-region = { path = "modules/region" }
 mars-core-secureboot = { path = "modules/secureboot" }
 mars-core-session = { path = "modules/session" }
 mars-core-settings = { path = "modules/settings" }
+mars-core-share = { path = "modules/share" }
 mars-core-setup = { path = "modules/setup" }
 mars-core-sounds = { path = "modules/sounds" }
 mars-core-startup = { path = "modules/startup" }

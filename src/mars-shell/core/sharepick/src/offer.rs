@@ -1,0 +1,96 @@
+use std::env;
+
+use serde_json::{Value, json};
+
+#[cfg(test)]
+mod tests;
+
+const WINDOWS: &str = "XDPH_WINDOW_SHARING_LIST";
+const SCREENS: &str = "XDPH_OUTPUT_SHARING_LIST";
+const REMEMBER_BY_DEFAULT: &str = "--allow-token";
+const CLASS_MARK: &str = "[HC>]";
+const TITLE_MARK: &str = "[HT>]";
+const ADDRESS_MARK: &str = "[HE>]";
+const WINDOW_END: &str = "[HA>]";
+const SCREEN_END: char = ';';
+const FIELD: char = ':';
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Window {
+    pub handle: u32,
+    pub class: String,
+    pub title: String,
+    pub address: u64,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Offer {
+    pub windows: Vec<Window>,
+    pub screens: Vec<String>,
+    pub remember: bool,
+}
+
+impl Offer {
+    #[must_use]
+    pub(crate) fn from_environment() -> Offer {
+        let listed = |name: &str| env::var(name).unwrap_or_default();
+        Offer {
+            windows: windows(&listed(WINDOWS)),
+            screens: screens(&listed(SCREENS)),
+            remember: env::args().skip(1).any(|arg| arg == REMEMBER_BY_DEFAULT),
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn to_args(&self) -> Value {
+        let windows = self.windows.iter().map(|window| {
+            json!({
+                "handle": window.handle,
+                "address": format!("0x{:x}", window.address),
+                "class": window.class,
+                "title": window.title,
+            })
+        });
+        json!({
+            "windows": windows.collect::<Vec<Value>>(),
+            "screens": self.screens,
+            "remember": self.remember,
+        })
+    }
+}
+
+#[must_use]
+pub(crate) fn windows(list: &str) -> Vec<Window> {
+    list.split(WINDOW_END).filter_map(window).collect()
+}
+
+fn window(entry: &str) -> Option<Window> {
+    let (handle, rest) = entry.split_once(CLASS_MARK)?;
+    let (class, rest) = rest.split_once(TITLE_MARK)?;
+    let (title, address) = rest.split_once(ADDRESS_MARK)?;
+    Some(Window {
+        handle: handle.parse().ok()?,
+        class: class.to_string(),
+        title: title.to_string(),
+        address: address.parse().ok()?,
+    })
+}
+
+#[must_use]
+pub(crate) fn screens(mut list: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    while let Some((name, rest)) = next_screen(list) {
+        names.push(name);
+        list = rest;
+    }
+    names
+}
+
+fn next_screen(list: &str) -> Option<(String, &str)> {
+    let (length, rest) = list.split_once(FIELD)?;
+    let length: usize = length.parse().ok()?;
+    let name = rest.get(..length)?;
+    let geometry = rest.get(length..)?.strip_prefix(FIELD)?;
+    let (_, rest) = geometry.split_once(SCREEN_END)?;
+    (!name.is_empty()).then(|| (name.to_string(), rest))
+}

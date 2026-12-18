@@ -62,6 +62,7 @@ mars-core-region.workspace = true
 mars-core-secureboot.workspace = true
 mars-core-session.workspace = true
 mars-core-settings.workspace = true
+mars-core-share.workspace = true
 mars-core-setup.workspace = true
 mars-core-sounds.workspace = true
 mars-core-startup.workspace = true

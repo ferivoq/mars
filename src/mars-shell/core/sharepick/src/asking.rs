@@ -1,0 +1,40 @@
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
+
+use mars_core_proto::client::Client;
+use mars_core_proto::{Role, paths};
+
+use crate::offer::Offer;
+use crate::selection;
+
+const CORE_ANSWERS_WITHIN: Duration = Duration::from_secs(1);
+const PICK: &str = "share.pick";
+const CANCELED: &str = "canceled";
+
+pub(crate) enum Picked {
+    Chosen(String),
+    Dismissed,
+    Unavailable,
+}
+
+pub(crate) fn picked(offer: &Offer) -> Picked {
+    let Some(mut client) = connect() else {
+        return Picked::Unavailable;
+    };
+    match client.call(PICK, offer.to_args()) {
+        Ok(Ok(answer)) => selection::line(&answer).map_or(Picked::Unavailable, Picked::Chosen),
+        Ok(Err(refusal)) if refusal.code == CANCELED => Picked::Dismissed,
+        Ok(Err(_)) | Err(_) => Picked::Unavailable,
+    }
+}
+
+fn connect() -> Option<Client> {
+    let (sender, receiver) = mpsc::channel();
+    thread::spawn(move || {
+        if let Ok(client) = Client::connect(&paths::live_dir().join(paths::SOCKET), Role::Ctl) {
+            sender.send(client).ok();
+        }
+    });
+    receiver.recv_timeout(CORE_ANSWERS_WITHIN).ok()
+}

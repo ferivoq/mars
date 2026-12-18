@@ -1192,6 +1192,18 @@ An app reading the screen's pixels through the compositor: a picture (one frame)
 or share (frames until it stops).
 _Avoid_: screencast (Hyprland's word for its event), screenshare, screen grab
 
+**Share picker**:
+What shows when an app asks to share the screen: the desktop itself, where a click on a window
+shares that window, Whole screen shares the screen and a drag shares part of it, with the
+workspace strip to look at other workspaces. It captures nothing itself.
+_Avoid_: screen share dialog, source picker
+
+**Workspace strip** (in the share picker):
+The row of workspace numbers at the bottom of the share picker, a dot under each for every window
+there. Choosing one shows that workspace behind the picker; the one shown before comes back when
+the picker closes.
+_Avoid_: workspace tray, workspace switcher
+
 **Mars's own capture**:
 A screen capture by a process mars-core started for it (the PRINT keys, the color picker,
 Lens's shot) or by a child of one, or by mars-ui's own process (the overview's cards). Told by

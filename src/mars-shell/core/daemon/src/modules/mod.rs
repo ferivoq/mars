@@ -56,6 +56,7 @@ use mars_core_region::modules::region;
 use mars_core_secureboot::modules::secureboot;
 use mars_core_session::modules::session;
 use mars_core_settings::modules::settings;
+use mars_core_share::modules::share;
 use mars_core_setup::modules::setup;
 use mars_core_sounds::modules::sounds;
 use mars_core_startup::modules::startup;
@@ -157,6 +158,7 @@ fn prompt_modules() -> Vec<Arc<dyn Module>> {
         Arc::new(polkit::Polkit),
         Arc::new(keyring::Keyring),
         Arc::new(pinentry::Pinentry),
+        Arc::new(share::Share),
     ]
 }
 

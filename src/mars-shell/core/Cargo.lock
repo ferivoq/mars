@@ -1170,6 +1170,7 @@ dependencies = [
  "mars-core-session",
  "mars-core-settings",
  "mars-core-setup",
+ "mars-core-share",
  "mars-core-sounds",
  "mars-core-startup",
  "mars-core-store",
@@ -2186,6 +2187,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "mars-core-share"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "futures-util",
+ "log",
+ "mars-core-hypr-socket",
+ "mars-core-kit",
+ "mars-core-proto",
+ "serde",
+ "serde_json",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "mars-core-sounds"
 version = "0.1.0"
 dependencies = [
@@ -2541,6 +2558,14 @@ dependencies = [
  "mars-picture",
  "png",
  "thiserror",
+]
+
+[[package]]
+name = "mars-share-picker"
+version = "0.1.0"
+dependencies = [
+ "mars-core-proto",
+ "serde_json",
 ]
 
 [[package]]
