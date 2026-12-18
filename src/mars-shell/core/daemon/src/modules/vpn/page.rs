@@ -41,7 +41,7 @@ pub(super) fn main_page(
 ) -> Value {
     let files = &view.files;
     let bar = model::bar(files, profiles, status);
-    let exit = model::cached_exit(files, status.tunnel_up());
+    let exit = model::cached_exit(files, status.exit_owner(files));
     let mut page = model::panel(files, profiles, status, view.now, exit);
     let ssid = connected_ssid(&ctx.hub);
     let trusted = model::trusted(files);
@@ -74,6 +74,12 @@ pub(super) fn main_page(
     fields.insert("helper_missing".into(), (!files.helper).into());
     fields.extend(model::auto_connect(files, profiles));
     fields.insert("lan".into(), files.lan_in_effect.into());
+    fields.insert(
+        "app".into(),
+        files
+            .app_tunnel()
+            .map_or(Value::Null, model::AppTunnel::to_json),
+    );
     fields.insert("warp".into(), model::warp(profiles, status));
     if let Value::Object(acting) = activity.fields(Instant::now()) {
         fields.extend(acting);
@@ -95,10 +101,12 @@ pub(super) fn publish(ctx: &Ctx, view: &View, sub_pages: SubPages, activity: &Ac
                 model::place_rows(&profiles, &groups, here.as_deref()),
             );
             ctx.list("vpn.servers", model::server_rows(&groups));
+            ctx.list("vpn.apps", view.files.app_rows());
         }
         SubPages::Empty => {
             ctx.list("vpn.places", Vec::new());
             ctx.list("vpn.servers", Vec::new());
+            ctx.list("vpn.apps", Vec::new());
         }
     }
 }

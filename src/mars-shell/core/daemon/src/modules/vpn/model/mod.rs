@@ -1,3 +1,4 @@
+mod app_tunnel;
 mod auto;
 mod cloudflare;
 mod countries;
@@ -7,15 +8,17 @@ mod locations;
 mod profile;
 mod status;
 mod view;
+mod vpn_apps;
 
 pub(super) const NO_HELPER: &str = "mars-vpn isn't set up here yet: run setup.sh first.";
 
+pub(in crate::modules::vpn) use app_tunnel::AppTunnel;
 pub(in crate::modules::vpn) use auto::{LAST_USED, MOST_USED, auto_connect, trusted};
 pub(in crate::modules::vpn) use cloudflare::{WARP_NAME, WARP_OFFER, warp, warp_profile};
 pub(in crate::modules::vpn) use countries::{country_code, country_name, is_mullvad_name};
-#[cfg(test)]
-pub(in crate::modules::vpn) use files::Iface;
 pub(in crate::modules::vpn) use files::{Files, Paths, read};
+#[cfg(test)]
+pub(in crate::modules::vpn) use files::{Iface, IfaceKind};
 #[cfg(test)]
 pub(in crate::modules::vpn) use locations::Group;
 pub(in crate::modules::vpn) use locations::{locations, place_rows, server_rows};

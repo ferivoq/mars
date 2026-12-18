@@ -1,10 +1,8 @@
 use std::time::Duration;
 
-use serde_json::Value;
-
 use crate::util::py;
 
-use super::files::{Files, Iface, s};
+use super::files::{Files, Iface, IfaceKind, index_names, s};
 use super::glyphs::{GLYPH_ALERT, GLYPH_OFF, GLYPH_ON, GLYPH_WAIT};
 
 const VERIFY_FOR: Duration = Duration::from_secs(12);
@@ -18,6 +16,7 @@ pub(in crate::modules::vpn) enum StatusKind {
     Bypassed,
     Blocked,
     On,
+    App,
 }
 
 impl StatusKind {
@@ -30,12 +29,13 @@ impl StatusKind {
             StatusKind::Bypassed => "bypassed",
             StatusKind::Blocked => "blocked",
             StatusKind::On => "on",
+            StatusKind::App => "app",
         }
     }
 
     pub(super) fn glyph(self) -> &'static str {
         match self {
-            StatusKind::On => GLYPH_ON,
+            StatusKind::On | StatusKind::App => GLYPH_ON,
             StatusKind::Off => GLYPH_OFF,
             StatusKind::Connecting | StatusKind::Wait => GLYPH_WAIT,
             StatusKind::Silent | StatusKind::Bypassed | StatusKind::Blocked => GLYPH_ALERT,
@@ -64,15 +64,27 @@ impl Status {
         );
         if up { self.name.as_deref() } else { None }
     }
+
+    pub(in crate::modules::vpn) fn exit_owner<'a>(&'a self, files: &'a Files) -> Option<&'a str> {
+        if self.kind == StatusKind::App {
+            return files.app_tunnel().map(|t| t.interface);
+        }
+        self.tunnel_up()
+    }
 }
 
 impl Files {
     pub(in crate::modules::vpn) fn tunnel(&self) -> Option<&Iface> {
-        self.net.iter().filter(|i| i.wireguard).find(|i| {
-            self.index
-                .iter()
-                .any(|e| e.get("name").and_then(Value::as_str) == Some(i.name.as_str()))
-        })
+        self.net
+            .iter()
+            .filter(|i| i.kind == IfaceKind::WireGuard)
+            .find(|i| index_names(&self.index).any(|n| n == i.name))
+    }
+
+    pub(in crate::modules::vpn) fn exit_owner(&self) -> Option<&str> {
+        self.tunnel()
+            .map(|t| t.name.as_str())
+            .or_else(|| self.app_tunnel().map(|t| t.interface))
     }
 
     fn up_since(&self) -> f64 {
@@ -100,6 +112,12 @@ impl Files {
             return Status {
                 kind: StatusKind::Blocked,
                 name: Some(intended.map_or_else(|| owner.clone(), String::from)),
+            };
+        }
+        if let Some(app) = self.app_tunnel() {
+            return Status {
+                kind: StatusKind::App,
+                name: Some(app.title().to_string()),
             };
         }
         match intended {

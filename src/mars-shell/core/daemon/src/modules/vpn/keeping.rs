@@ -1,6 +1,5 @@
 use std::fs;
 use std::future;
-use std::io;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
@@ -14,7 +13,8 @@ use super::keeper::{Job, Keeper, Network, Traffic, Urgency};
 use super::lookups;
 use super::model::{self, Files, Paths};
 use super::one_change::OneChange;
-use super::route_events::RouteEvents;
+use super::route_events::Heard;
+use super::route_events::{self, RouteEvents};
 use super::state_file::{self, Changes};
 use super::tunnel::{self, Started};
 use crate::hub::{Follower, Hub};
@@ -162,13 +162,6 @@ fn instant_of(at: f64) -> Instant {
     Instant::now() + Duration::from_secs_f64((at - mono()).max(0.0))
 }
 
-async fn route_change(routes: Option<&RouteEvents>) -> io::Result<()> {
-    match routes {
-        Some(routes) => routes.changed().await,
-        None => future::pending().await,
-    }
-}
-
 async fn job_done(running: Option<&mut JoinHandle<(Keeper, LiveNetwork)>>) -> anyhow::Result<Wake> {
     match running {
         Some(job) => Ok(Wake::JobDone(Box::new(job.await?))),
@@ -186,7 +179,7 @@ impl Keeping {
     }
 
     fn new(ctx: &Ctx, paths: &Paths, one_change: OneChange) -> Keeping {
-        let routes = RouteEvents::open()
+        let routes = RouteEvents::open(Heard::LinksAndRules)
             .inspect_err(|e| {
                 log::warn!("vpn: no route events ({e}): drops are seen by the timer only");
             })
@@ -219,7 +212,7 @@ impl Keeping {
     pub(super) async fn next(&mut self) -> anyhow::Result<Wake> {
         let due = self.due();
         tokio::select! {
-            r = route_change(self.routes.as_ref()) => r.map(|()| Wake::Links).map_err(Into::into),
+            r = route_events::heard(self.routes.as_ref()) => r.map(|()| Wake::Links).map_err(Into::into),
             _ = self.wifi.changed_topics() => Ok(Wake::Wifi),
             Some(()) = self.exits_heard.recv() => Ok(Wake::ExitLooked),
             () = sleep_until(due) => Ok(Wake::Due),

@@ -18,6 +18,9 @@ one moment, `now` the clock. Golden-tested by `goldens/vpn.jsonl`.
 - `/run/mars-vpn/killswitch`: the kill switch's owner, stripped (none when missing or empty).
 - `/run/mars-vpn/lan`: there while Local Network is in effect.
 - `/usr/lib/mars/root/vpn-helper`: present means the helper is set up; missing gives NO_HELPER.
+- App VPNs (below): each interface's `flags` (IFF_UP), `tun_flags` (IFF_TUN; a TAP, such as a
+  VM's, never counts) and `ifindex`; the routes over netlink; the curated folder and pacman's
+  local db.
 - All system paths sit under `MARS_SYSROOT` (default `/`); tests point it at a made-up tree.
   A release build ignores `MARS_SYSROOT` and always uses `/`, because `helper` is a `pkexec`
   target: the user's own service environment is writable, so honouring it in production would
@@ -26,9 +29,64 @@ one moment, `now` the clock. Golden-tested by `goldens/vpn.jsonl`.
 Reading runs no wg, ip, nft, systemctl, journalctl, pkexec or network; only the acting verbs
 and the keeper run programs (below).
 
+## App VPNs (app_tunnel.rs, vpn_apps.rs, full_routes.rs)
+
+An app VPN is a tunnel another VPN app runs (NordVPN, Mullvad's app, WARP's warp-svc...): a
+WireGuard or TUN interface our index doesn't name, up, whose routes in any routing table cover at
+least half the IPv4 or IPv6 space once merged: a `/0`, both `/1` halves as OpenVPN adds them, or
+WARP's app's dozens of routes around the private ranges in its own table. Status order: our tunnel, our
+kill switch (`blocked`), an app VPN (`app`), `wait`, `off`. While ours is up too, ours leads and
+`vpn.app` still names the other one.
+
+- The route decides, not the name or the device type: NordVPN keeps `nordlynx` up for meshnet
+  with no VPN, and `nordlynx`, `wg0-mullvad` and Windscribe's `utun420` are TUN or kernel
+  WireGuard depending on the app's code path. Proton's kill switch adds dummy interfaces
+  (`pvpnksintrf0`, `ipv6leakintrf0`), never WireGuard or TUN. A tunnel that carries only some
+  addresses (Tailscale without an exit node, a route-based split tunnel) isn't one, so the panel
+  never claims everything is protected. `/proc/net/route` can't tell: it lists only the main
+  table, and these apps put their default in their own table behind an ip rule.
+- Our WARP offer ("Add and Connect") checks for an app VPN before it asks for a password: the
+  import runs as root, and the connect after it would be refused anyway.
+- Proton's Linux app and CLI need NetworkManager (python-proton-vpn-api-core depends on libnm and
+  networkmanager-openvpn), which Mars doesn't run: its app opens but can't connect here.
+- Received packets are not asked for, unlike ours: the route is only there once the app is
+  connected, and counting would need a poll while the app VPN is silent.
+- The routes are dumped (`RTM_GETROUTE`, both families, every table; no program runs) only when
+  some foreign tunnel interface is up. The VPN apps are read again only when the curated folder,
+  a curated file or pacman's local db changed since the last read (their times; `vpn_apps.rs`
+  keeps one read), so a read costs a few `stat`s.
+- `vpn.apps` lists them for the panel's VPN Apps page, named and drawn from the shared desktop
+  index (`desktop::installed_apps`, translated `Name`, `Icon`); `vpn.app` and the status name use the
+  entry's untranslated `Name=`, read from the package's own file so goldens need no index.
+- The name: a curated `[[service]]` table with an `interface` key
+  (`mars/.local/share/mars/store/curated/vpn.toml`) is a VPN app; installed when pacman's local
+  db has its package; named by the `Name=` of the first `usr/share/applications/*.desktop` its
+  `files` list holds (`desktop` is that file's id, for opening the app). `interface = []` is a
+  VPN app whose interface can't be told (ExpressVPN's and Surfshark's are kernel-assigned or
+  undocumented). An unmatched interface is "another VPN". The names were checked in each app's
+  source on 2026-12-18 (NordVPN `daemon/vpn/nordlynx/nordlynx.go`, `openvpn/config.go`; Mullvad
+  `talpid-wireguard/src/config.rs`; PIA `daemon/src/wireguardbackend.cpp`; Mozilla VPN
+  `src/daemon/wireguardutils.h`; IVPN `platform_linux_release.go`; Windscribe
+  `src/helper/linux/tunnel_interface_names.h`; Proton `protocol/wireguard/wireguard.py`), WARP's
+  in Cloudflare's client-architecture docs. PIA's and IVPN's OpenVPN use a kernel-assigned
+  `tun*`, so they read "another VPN".
+- The curated files are read by the Store too (`store/src/plan/planner/services.rs`, `start`
+  and `join`); `[[service]]` never reaches the catalog, so the laptop reads the installed
+  folder.
+- While an app VPN is up, `tunnel::connect` (every verb and the keeper go through it) and arming
+  the kill switch answer "Disconnect NordVPN first". The keeper doesn't auto-connect, reconnect
+  or raise the kill switch for ours meanwhile, and goes on once it is gone.
+- The kill switch blocks an app VPN outright: nftables runs every table's base chains, and a
+  reject in `inet mars_vpn` wins over any accept in the app's table. Its handshake leaves over
+  Wi-Fi, not through our interface, so an app can't connect while ours is armed and down
+  (`blocked`). With ours up the app's handshake goes through our tunnel (nested, allowed). So
+  core refuses to arm while an app VPN is up, and the panel tells people to disconnect ours
+  first.
+
 ## What wakes it (nothing polls at rest)
 
 - A `SUBSYSTEM=net` uevent: an interface came or went (wg-quick up or down).
+- rtnetlink's link and IPv4/IPv6 route groups: an app VPN's route coming or going.
 - inotify on the state dir (vpn.json, vpn-places.json: the live daemon's and the panel's
   writes), on `/var/lib/mars-vpn`, on `/run` (for `mars-vpn` coming or going) and on
   `/run/mars-vpn`. Directories that don't exist yet are tried again every 30 s.
@@ -38,7 +96,8 @@ and the keeper run programs (below).
 
 ## Topics and commands
 
-- `vpn`: kind, name, cli (`mars-vpn status`'s line), bar {glyph, class, alt, tooltip}, the
+- `vpn`: kind (`app` for an app VPN, `name` then its title), app (`{name, interface, package,
+  desktop}` of an app VPN, null without one), name, cli (`mars-vpn status`'s line), bar {glyph, class, alt, tooltip}, the
   panel's main page, exit, trusted, ssid (the name `wifi.bar` shows when connected),
   helper_missing; busy (the place being connected to, "" while disconnecting), killswitch_busy
   and error (8 s) from the acting verbs.
@@ -185,8 +244,10 @@ act for vpn keeps it: a dev core logs that it doesn't.
 - The network known at start is `wifi.bar` at that moment; when the wifi module hasn't
   published yet, the first one seen counts as arriving on it.
 - The exit (where the internet sees you) is looked up with curl at start, on a new network and
-  whenever the tunnel changes, and saved in vpn.json under `exit` (for this tunnel: `for`; null
-  means your own connection) with `seen` for servers Mullvad's list doesn't name. Core shows
+  whenever our tunnel or an app VPN comes or goes, and saved in vpn.json under `exit` with `for`:
+  our tunnel's name, an app VPN's interface, or null for your own connection. An exit saved for
+  another `for` is never shown, so an app VPN never shows the address from before it connected.
+  `seen` keeps places for our servers Mullvad's list doesn't name. Core shows
   the saved one at any age and marks `fresh`. A test core looks up nothing unless
   `MARS_CORE_VPN_EXIT_URLS` (comma-separated) says where.
 - Notifications use the key "mars-vpn", critical for a dropped tunnel.

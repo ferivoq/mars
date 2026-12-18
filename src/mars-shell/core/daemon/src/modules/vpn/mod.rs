@@ -1,6 +1,7 @@
 mod act;
 mod answer;
 mod error;
+mod full_routes;
 #[cfg(test)]
 mod goldens;
 mod import;
@@ -41,9 +42,11 @@ use model::Paths;
 use one_change::OneChange;
 use page::connected_ssid;
 use page::publish;
+use route_events::Heard;
+use route_events::RouteEvents;
 use sources::keep;
 use sources::keeper_wake;
-use sources::net_uevent;
+use sources::net_changed;
 use sources::open_uevents;
 use view::View;
 use view::next_look;
@@ -72,6 +75,7 @@ impl Module for Vpn {
             ("vpn".into(), Kind::State),
             ("vpn.places".into(), Kind::List),
             ("vpn.servers".into(), Kind::List),
+            ("vpn.apps".into(), Kind::List),
         ]
     }
 
@@ -90,13 +94,13 @@ async fn run(ctx: Ctx) -> anyhow::Result<()> {
     let paths = Paths::from_env();
     let mut watches = Watches::new(&paths)?;
     let uevents = open_uevents();
+    let routes = open_route_events();
     let mut shown_rx = ctx.shown();
     let (mut panel_shown, mut sub_pages) = shown_now(&shown_rx);
     let (finished_tx, mut finished) = mpsc::unbounded_channel();
     let one_change = OneChange::default();
     let mut activity = Activity::new(finished_tx, one_change.clone());
-    let mut view = View::read(&paths).await;
-    publish(&ctx, &view, sub_pages, &activity);
+    let mut view = read_and_publish(&ctx, &paths, sub_pages, &activity).await;
     let mut keeping = Keeping::if_acting(&ctx, &paths, one_change);
     let mut reread_at: Option<Instant> = None;
     let mut rewatch_at = watches.next_rewatch();
@@ -108,15 +112,14 @@ async fn run(ctx: Ctx) -> anyhow::Result<()> {
                     reread_at.get_or_insert(Instant::now() + SETTLE);
                 }
             }
-            uevent = net_uevent(uevents.as_ref()) => {
-                uevent?;
+            changed = net_changed(uevents.as_ref(), routes.as_ref()) => {
+                changed?;
                 reread_at.get_or_insert(Instant::now() + SETTLE);
             }
             () = sleep_until(look_at) => {
                 reread_at = None;
                 activity.forget_old_error(Instant::now());
-                view = View::read(&paths).await;
-                publish(&ctx, &view, sub_pages, &activity);
+                view = read_and_publish(&ctx, &paths, sub_pages, &activity).await;
             }
             () = sleep_until(rewatch_at) => {
                 rewatch_at = watches.rewatch(&paths);
@@ -138,10 +141,26 @@ async fn run(ctx: Ctx) -> anyhow::Result<()> {
             Some(done) = finished.recv() => {
                 keep(keeping.as_mut(), Wake::Asked);
                 let (reply, answer) = activity.finished(&ctx, done);
-                view = View::read(&paths).await;
-                publish(&ctx, &view, sub_pages, &activity);
+                view = read_and_publish(&ctx, &paths, sub_pages, &activity).await;
                 reply.send(answer);
             }
         }
     }
+}
+
+fn open_route_events() -> Option<RouteEvents> {
+    RouteEvents::open(Heard::LinksAndRoutes)
+        .inspect_err(|e| log::warn!("vpn: no route events ({e}): app VPNs are seen late"))
+        .ok()
+}
+
+async fn read_and_publish(
+    ctx: &Ctx,
+    paths: &Paths,
+    sub_pages: view::SubPages,
+    activity: &Activity,
+) -> View {
+    let view = View::read(paths).await;
+    publish(ctx, &view, sub_pages, activity);
+    view
 }

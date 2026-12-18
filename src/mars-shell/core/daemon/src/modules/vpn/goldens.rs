@@ -57,6 +57,11 @@ fn write(root: &Path, c: &Value) {
             iface["uevent"].as_str().unwrap(),
         )
         .unwrap();
+        for file in ["flags", "tun_flags", "ifindex"] {
+            if let Some(text) = iface[file].as_str() {
+                std::fs::write(net.join(name).join(file), text).unwrap();
+            }
+        }
         for (k, v) in ["rx_bytes", "tx_bytes", "rx_packets", "tx_packets"]
             .iter()
             .zip(iface["stats"].as_array().unwrap())
@@ -78,11 +83,44 @@ fn write(root: &Path, c: &Value) {
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
         std::fs::write(&p, v.as_str().map_or_else(|| v.to_string(), String::from)).unwrap();
     }
+    write_installed_apps(root, c);
     if c["helper"] == true {
         let h = root.join("usr/lib/mars/root/vpn-helper");
         std::fs::create_dir_all(h.parent().unwrap()).unwrap();
         std::fs::write(h, "").unwrap();
     }
+}
+
+fn write_installed_apps(root: &Path, c: &Value) {
+    if let Some(curated) = c["curated"].as_str() {
+        let folder = root.join("usr/share/mars/store/curated");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("vpn.toml"), curated).unwrap();
+    }
+    for (folder, files) in c["packages"].as_object().into_iter().flatten() {
+        let folder = root.join("var/lib/pacman/local").join(folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("files"), files.as_str().unwrap()).unwrap();
+    }
+    for (path, text) in c["desktop"].as_object().into_iter().flatten() {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text.as_str().unwrap()).unwrap();
+    }
+}
+
+fn with_full_routes(paths: &Paths, c: &Value) -> model::Files {
+    let mut f = model::read(paths);
+    let full: Vec<&str> = c["full"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    for iface in &mut f.net {
+        iface.carries_everything = full.contains(&iface.name.as_str());
+    }
+    f
 }
 
 const KEYS: [&str; 12] = [
@@ -99,10 +137,10 @@ const KEYS: [&str; 12] = [
     "Nowhere",
     "Mullvad/ZZ",
 ];
-const CASES: usize = 61;
+const CASES: usize = 65;
 
 fn check_case(paths: &Paths, number: usize, c: &Value) {
-    let f = model::read(paths);
+    let f = with_full_routes(paths, c);
     let now = c["now"].as_f64().unwrap();
     let want = &c["out"];
     let ps = f.profiles();
@@ -120,6 +158,10 @@ fn check_case(paths: &Paths, number: usize, c: &Value) {
     );
     assert_eq!(model::bar(&f, &ps, &st), want["bar"], "{ctx}");
     assert_eq!(model::cli(&ps, &st), want["cli"], "{ctx}");
+    let app = f
+        .app_tunnel()
+        .map_or(Value::Null, model::AppTunnel::to_json);
+    assert_eq!(&app, want.get("app").unwrap_or(&Value::Null), "{ctx}");
     for (name, d) in want["describe"].as_object().unwrap() {
         let name = (name != "None").then_some(name.as_str());
         assert_eq!(model::describe(&ps, name), *d, "{ctx} describe {name:?}");
@@ -136,7 +178,7 @@ fn check_case(paths: &Paths, number: usize, c: &Value) {
     );
     assert_eq!(json!(f.target(&ps)), want["target"], "{ctx}");
     assert_eq!(json!(keys_json(&ps, &KEYS)), want["keys"], "{ctx}");
-    let exit = model::cached_exit(&f, st.tunnel_up()).filter(|e| model::exit_is_fresh(e, now));
+    let exit = model::cached_exit(&f, st.exit_owner(&f)).filter(|e| model::exit_is_fresh(e, now));
     let mut want_panel = want["panel"].clone();
     if let Some(line) = want_panel["line"].as_str().filter(|l| l.contains("· -")) {
         let clamped = format!("{}· 0:00", line.split("· -").next().unwrap());

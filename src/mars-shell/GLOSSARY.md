@@ -592,6 +592,12 @@ Cloudflare's free VPN, offered in the Server list before it is set up. It hides 
 from the Wi-Fi you're on, but not your country.
 _Avoid_: WARP alone in UI text, free VPN
 
+**App VPN**:
+A VPN another app runs, such as NordVPN, Mullvad's own app or Cloudflare's WARP app, seen while
+its tunnel carries all traffic. The panel and bar show it and open its app, but never drive it;
+one whose app can't be told is "another VPN" in UI text.
+_Avoid_: foreign tunnel, third-party VPN, external VPN
+
 **Local Network**:
 The VPN option that lets private addresses (the home or office network, other subnets behind
 its router) skip the VPN. On unless turned off. The VPN's own DNS server stays inside it.

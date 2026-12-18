@@ -2,7 +2,7 @@ use serde_json::{Map, Value, json};
 
 use super::{Job, Keeper, Network, Traffic, Urgency};
 use crate::modules::vpn::error::VpnError;
-use crate::modules::vpn::model::{Files, Iface};
+use crate::modules::vpn::model::{Files, Iface, IfaceKind};
 use crate::modules::vpn::state_file::Changes;
 use crate::modules::vpn::tunnel::Started;
 
@@ -12,6 +12,7 @@ const HOME_TITLE: &str = "Home Server";
 const SERVER_PLACE: &str = "Sweden";
 const CAFE: &str = "Cafe";
 const ATTIC: &str = "Attic";
+const APP_TUNNEL: &str = "nordlynx";
 
 struct Fake {
     mono: f64,
@@ -19,6 +20,7 @@ struct Fake {
     wifi: Option<String>,
     state: Map<String, Value>,
     tunnel: Option<String>,
+    app_tunnel: bool,
     received: i64,
     sent: i64,
     bypassed: bool,
@@ -35,6 +37,7 @@ impl Fake {
             wifi: None,
             state: state.as_object().cloned().unwrap_or_default(),
             tunnel: None,
+            app_tunnel: false,
             received: 0,
             sent: 0,
             bypassed: false,
@@ -80,11 +83,21 @@ impl Network for Fake {
                 .iter()
                 .map(|name| Iface {
                     name: name.clone(),
-                    wireguard: true,
+                    kind: IfaceKind::WireGuard,
+                    up: true,
                     rx_packets: self.received,
+                    carries_everything: true,
                 })
+                .chain(self.app_tunnel.then(|| Iface {
+                    name: APP_TUNNEL.into(),
+                    kind: IfaceKind::Tun,
+                    up: true,
+                    rx_packets: 1,
+                    carries_everything: true,
+                }))
                 .collect(),
             helper: true,
+            apps: Vec::new(),
         }
     }
     fn current_wifi(&mut self) -> Option<String> {
@@ -192,6 +205,16 @@ fn an_untrusted_network_turns_the_vpn_on() {
     assert!(keeper.take_exit_lookup());
 }
 
+#[test]
+fn an_untrusted_network_leaves_an_app_vpn_alone() {
+    let mut fake = Fake::new(&json!({"last": SERVER, "trusted": [ATTIC]}));
+    fake.app_tunnel = true;
+    let mut keeper = started(&mut fake);
+    fake.wifi = Some(CAFE.into());
+    run_soon(&mut keeper, &mut fake, Job::Network);
+    assert_eq!(fake.effects(), Vec::<String>::new());
+}
+
 fn first_auto_connect(state: &Value) -> String {
     let mut fake = Fake::new(state);
     let mut keeper = started(&mut fake);
@@ -270,6 +293,36 @@ fn auto_off_never_connects() {
     fake.wifi = Some(CAFE.into());
     started(&mut fake);
     assert_eq!(fake.effects(), Vec::<String>::new());
+}
+
+#[test]
+fn a_dropped_tunnel_waits_while_an_app_vpn_is_up() {
+    let mut fake = Fake::new(&json!({"killswitch": true}));
+    fake.connect(HOME, Started::ByHand).unwrap();
+    let mut keeper = started(&mut fake);
+    fake.effects();
+    fake.tunnel = None;
+    fake.app_tunnel = true;
+    fake.pass(40.0);
+    run_soon(&mut keeper, &mut fake, Job::Check);
+    assert_eq!(fake.effects(), Vec::<String>::new());
+}
+
+#[test]
+fn an_app_vpn_coming_or_going_looks_up_the_exit_again() {
+    let mut fake = Fake::new(&json!({}));
+    let mut keeper = started(&mut fake);
+    keeper.take_exit_lookup();
+    run_soon(&mut keeper, &mut fake, Job::Check);
+    assert!(!keeper.take_exit_lookup());
+    fake.app_tunnel = true;
+    run_soon(&mut keeper, &mut fake, Job::Check);
+    assert!(keeper.take_exit_lookup());
+    run_soon(&mut keeper, &mut fake, Job::Check);
+    assert!(!keeper.take_exit_lookup());
+    fake.app_tunnel = false;
+    run_soon(&mut keeper, &mut fake, Job::Check);
+    assert!(keeper.take_exit_lookup());
 }
 
 #[test]

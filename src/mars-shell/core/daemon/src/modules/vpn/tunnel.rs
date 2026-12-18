@@ -139,8 +139,20 @@ fn flag_or_none(on: bool) -> Value {
     if on { Value::Bool(true) } else { Value::Null }
 }
 
+pub(super) fn app_vpn_on(files: &Files) -> Result<(), VpnError> {
+    match files.app_tunnel() {
+        Some(app) => Err(VpnError::AppVpnOn(
+            app.app
+                .map_or("the other VPN", |a| a.name.as_str())
+                .to_string(),
+        )),
+        None => Ok(()),
+    }
+}
+
 pub(super) fn connect(paths: &Paths, name: &str, started: Started) -> Result<(), VpnError> {
     let files = model::read(paths);
+    app_vpn_on(&files)?;
     if !files.profiles().iter().any(|p| p.name == name) {
         return Err(VpnError::NoServer(name.to_string()));
     }
@@ -293,6 +305,9 @@ pub(super) fn disconnect(paths: &Paths) -> Result<(), VpnError> {
 }
 
 pub(super) fn set_killswitch(paths: &Paths, on: bool) -> Result<(), VpnError> {
+    if on {
+        app_vpn_on(&model::read(paths))?;
+    }
     let state = state_file::save_state(paths, vec![("killswitch", flag_or_none(on))])?;
     let outcome = if !on {
         lower_killswitches(None)

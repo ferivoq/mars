@@ -13,12 +13,14 @@ jiff.workspace = true
 log.workspace = true
 mars-core-proto.workspace = true
 mars-fetch.workspace = true
+mars-prefix.workspace = true
 regex.workspace = true
 rustix.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+toml_edit.workspace = true
 x25519-dalek.workspace = true
 zeroize.workspace = true
 

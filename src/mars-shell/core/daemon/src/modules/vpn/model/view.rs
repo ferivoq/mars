@@ -38,12 +38,14 @@ fn bar_tooltip(f: &Files, ps: &[Profile], st: &Status) -> String {
         }
         StatusKind::Blocked => "VPN disconnected · internet blocked until it's back".to_string(),
         StatusKind::Off => "VPN off".to_string(),
+        StatusKind::App => connected_with(st),
     }
 }
 
 pub(in crate::modules::vpn) fn bar(f: &Files, ps: &[Profile], st: &Status) -> Value {
     let class = match st.kind {
         StatusKind::Connecting => "wait",
+        StatusKind::App => "on",
         StatusKind::Silent | StatusKind::Bypassed => "blocked",
         kind => kind.as_str(),
     };
@@ -55,6 +57,10 @@ pub(in crate::modules::vpn) fn cli(ps: &[Profile], st: &Status) -> String {
         Some(n) => format!("{}: {}", st.kind.as_str(), describe(ps, Some(n))),
         None => st.kind.as_str().to_string(),
     }
+}
+
+fn connected_with(st: &Status) -> String {
+    format!("Connected with {}", st.name.as_deref().unwrap_or_default())
 }
 
 fn connected_for(since: f64, now: f64) -> String {
@@ -88,7 +94,8 @@ pub(in crate::modules::vpn) fn cached_exit<'a>(
     same_tunnel.then_some(exit)
 }
 
-fn status_line(f: &Files, kind: StatusKind, now: f64) -> String {
+fn status_line(f: &Files, st: &Status, now: f64) -> String {
+    let kind = st.kind;
     if !f.helper {
         return NO_HELPER.to_string();
     }
@@ -106,6 +113,7 @@ fn status_line(f: &Files, kind: StatusKind, now: f64) -> String {
         StatusKind::Bypassed => "Not protected · reconnecting".into(),
         StatusKind::Blocked => "Disconnected · internet blocked".into(),
         StatusKind::Off => "Not connected".into(),
+        StatusKind::App => connected_with(st),
     }
 }
 
@@ -116,7 +124,7 @@ struct ExitShown {
 
 fn exit_shown(kind: StatusKind, exit: Option<&Map<String, Value>>) -> ExitShown {
     let unknown = || "—".to_string();
-    if !matches!(kind, StatusKind::On | StatusKind::Off) {
+    if !matches!(kind, StatusKind::On | StatusKind::Off | StatusKind::App) {
         return ExitShown {
             location: unknown(),
             ip: unknown(),
@@ -152,7 +160,7 @@ pub(super) fn country_glyph(cc: &str) -> String {
 }
 
 fn server_row_key(f: &Files, ps: &[Profile], st: &Status) -> Option<String> {
-    if st.kind == StatusKind::Off {
+    if matches!(st.kind, StatusKind::Off | StatusKind::App) {
         return f.target(ps);
     }
     let key = s(&f.state, "location")
@@ -197,9 +205,10 @@ pub(in crate::modules::vpn) fn panel(
     let key = server_row_key(f, ps, st);
     let auto = f.auto_on();
     json!({
-        "badge": kind.glyph(), "badge_on": kind == StatusKind::On, "badge_alert": alert,
-        "line": status_line(f, kind, now), "line_error": error.is_some() || alert, "line_tip": error,
-        "power": kind != StatusKind::Off, "power_sensitive": !ps.is_empty(),
+        "badge": kind.glyph(), "badge_on": matches!(kind, StatusKind::On | StatusKind::App), "badge_alert": alert,
+        "line": status_line(f, st, now), "line_error": error.is_some() || alert, "line_tip": error,
+        "power": !matches!(kind, StatusKind::Off | StatusKind::App),
+        "power_sensitive": !ps.is_empty() && kind != StatusKind::App,
         "location": shown.location, "ip": shown.ip,
         "server": server_row(ps, key.as_deref()), "here": key,
         "killswitch": py::truthy_opt(f.state.get("killswitch")), "auto": auto, "on_demand": if auto { "On" } else { "Off" },

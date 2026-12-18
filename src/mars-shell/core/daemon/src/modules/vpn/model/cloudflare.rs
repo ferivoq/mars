@@ -19,7 +19,8 @@ pub(in crate::modules::vpn) fn warp(ps: &[Profile], st: &Status) -> Value {
     let Some(warp) = warp_profile(ps) else {
         return json!({"place": WARP_OFFER, "action": "Add and Connect"});
     };
-    let on_warp = st.kind != StatusKind::Off && st.name.as_deref() == Some(warp.name.as_str());
+    let on_warp = !matches!(st.kind, StatusKind::Off | StatusKind::App)
+        && st.name.as_deref() == Some(warp.name.as_str());
     json!({"place": warp.key(), "action": if on_warp { "" } else { "Connect" }})
 }
 

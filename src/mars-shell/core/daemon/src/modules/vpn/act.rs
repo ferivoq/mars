@@ -109,6 +109,8 @@ impl Action {
     async fn run(self, paths: Paths, one_change: OneChange) -> Result<(), VpnError> {
         let action = match self {
             Action::Up(Some(place)) | Action::Pick(place) if place == model::WARP_OFFER => {
+                let read = paths.clone();
+                task::spawn_blocking(move || tunnel::app_vpn_on(&model::read(&read))).await??;
                 Action::Pick(warp::added(&paths).await?)
             }
             action => action,

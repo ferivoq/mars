@@ -85,16 +85,17 @@ fn look_up_exit(urls: &[String]) -> Option<Map<String, Value>> {
 }
 
 pub(super) fn remember_exit(paths: &Paths, urls: &[String]) -> io::Result<()> {
-    let name = model::read(paths).tunnel().map(|t| t.name.clone());
+    let owner = model::read(paths).exit_owner().map(String::from);
     let Some(mut exit) = look_up_exit(urls) else {
         return Ok(());
     };
     let files = model::read(paths);
-    if files.tunnel().map(|t| t.name.clone()) != name {
+    if files.exit_owner() != owner.as_deref() {
         return Ok(());
     }
     let (city, code) = (exit["city"].clone(), exit["cc"].clone());
-    exit.insert("for".into(), name.clone().into());
+    exit.insert("for".into(), owner.into());
+    let name = files.tunnel().map(|t| t.name.clone());
     exit.insert("at".into(), now_s().into());
     let mut changes = vec![("exit", Value::Object(exit))];
     if let Some(name) = name.filter(|n| !py::truthy_opt(files.places.get(n))) {

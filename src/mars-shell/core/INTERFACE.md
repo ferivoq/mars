@@ -3282,14 +3282,18 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   server: {title, glyph, value}, here, killswitch, auto, on_demand, manage, servers: i, exit:
   {ip, city, country, cc, org, at, fresh}?, trusted: [s], ssid?, trust_offer?, helper_missing,
   auto_row, auto_choice, auto_title, auto_choices: [{id, title, value}] (empty with no servers),
-  auto_footer, warp: {place, action}, lan}`
+  auto_footer, warp: {place, action}, lan, app: {name, interface, package?, desktop?}?}`. `kind`
+  is also `app` while another VPN app's tunnel carries everything and ours isn't up (`name` then
+  the app's title, "another VPN" when no installed app claims its interface); `app` names that
+  tunnel whether or not ours is up. Woken also by rtnetlink route changes
   (`vpn.places` rows also carry `value`, `about` and `offer`, the WARP offer while it isn't set up):
   the panel's main page (the field names are its widgets'), golden-
   tested with the bar's JSON, `mars-vpn status` and the places logic (`goldens/vpn.jsonl`).
   `busy`, `killswitch_busy` and `error` are set while an action runs or after it fails. List `vpn.places`
   `{id: key, kind: "country"|"city"|"server", parent?, provider, title, glyph, search, cities: i,
-  here, pending}` and `vpn.servers {id, title, sub, glyph, names: [s]}`, both only while `vpn` is
-  shown. The exit is core's own lookup (vpn/CONTEXT.md). `vpn.status` answers; the rest is `denied` in observe mode.
+  here, pending}`, `vpn.servers {id, title, sub, glyph, names: [s]}` and `vpn.apps {id: package,
+  title, icon?, desktop?, connected}` (the installed VPN apps; `desktop` only while its entry shows,
+  for `spawn.app`), all only while `vpn` is shown. The exit is core's own lookup (vpn/CONTEXT.md). `vpn.status` answers; the rest is `denied` in observe mode.
   **Acting:** up, down, toggle, pick, killswitch, auto, lan, trust, untrust
   and remove act as the panel and CLI do (vpn/CONTEXT.md), answering `{}` or `failed`.
 

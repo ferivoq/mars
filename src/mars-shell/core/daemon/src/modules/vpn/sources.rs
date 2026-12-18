@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use super::keeping::Keeping;
 use super::keeping::Wake;
+use super::route_events::{self, RouteEvents};
 use crate::util::uevent::Uevents;
 
 const UEVENT_SETTLE: Duration = Duration::from_millis(100);
@@ -28,7 +29,17 @@ pub(super) fn keep(keeping: Option<&mut Keeping>, wake: Wake) {
     }
 }
 
-pub(super) async fn net_uevent(uevents: Option<&Uevents>) -> std::io::Result<()> {
+pub(super) async fn net_changed(
+    uevents: Option<&Uevents>,
+    routes: Option<&RouteEvents>,
+) -> std::io::Result<()> {
+    tokio::select! {
+        changed = net_uevent(uevents) => changed,
+        changed = route_events::heard(routes) => changed,
+    }
+}
+
+async fn net_uevent(uevents: Option<&Uevents>) -> std::io::Result<()> {
     match uevents {
         Some(u) => u.event(b"SUBSYSTEM=net", UEVENT_SETTLE).await,
         None => future::pending().await,

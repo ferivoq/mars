@@ -31,6 +31,8 @@ pub(super) enum VpnError {
     WarpRefused(String),
     #[error("Cloudflare's answer to the sign-up made no sense: {0}")]
     WarpUnexpected(String),
+    #[error("Disconnect {0} first")]
+    AppVpnOn(String),
     #[error("{0}")]
     Io(#[from] io::Error),
 }

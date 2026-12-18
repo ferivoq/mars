@@ -27,7 +27,7 @@ impl Keeper {
         w.switch_lan(files.lan_on());
         self.up = files.tunnel().map(|t| t.name.clone());
         if let Some(intended) = text(&files.state, "profile") {
-            if self.up.is_none() {
+            if self.up.is_none() && files.app_tunnel().is_none() {
                 let started = if py::truthy_opt(files.state.get("auto_on")) {
                     Started::ForUntrustedNetwork
                 } else {
@@ -66,6 +66,10 @@ impl Keeper {
         let trusted = model::trusted(&files).iter().any(|t| t == ssid);
         let intended = text(state, "profile");
         if !trusted && intended.is_none() {
+            if let Some(app) = files.app_tunnel() {
+                w.log(&format!("{ssid} isn't trusted, but {} is on", app.title()));
+                return;
+            }
             let profiles = files.profiles();
             let Some(key) = files.auto_target(&profiles) else {
                 return;
@@ -114,6 +118,11 @@ impl Keeper {
         let intended = intention(w, &seen, name.as_deref());
         if name != self.up {
             self.tunnel_changed(w, name.as_deref(), &profiles);
+        }
+        let app = files.app_tunnel().map(|t| t.interface.to_string());
+        if app != self.app_up {
+            self.app_up = app;
+            self.exit_lookup_wanted = true;
         }
         match (intended.as_deref(), name.as_deref()) {
             (Some(_), None) if seen.settling() => {
@@ -168,6 +177,9 @@ impl Keeper {
     }
 
     pub(super) fn on_dropped(&mut self, w: &mut dyn Network, intended: &str, seen: &Seen) {
+        if w.files().app_tunnel().is_some() {
+            return;
+        }
         let now = seen.now;
         let killswitch = py::truthy_opt(seen.state.get("killswitch"));
         let place = model::describe(seen.profiles, Some(intended));
