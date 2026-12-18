@@ -2885,7 +2885,8 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   (two weeks, newest first, with `version`).
 - List family `store.category/*` (arg `ID` or `ID/CHIP`): rows by popularity.
 - `store.query {gen, text}` → `{}`; state `store.results {gen, text, apps: [row] (≤60),
-  packages: [row] (≤60), more}`.
+  packages: [row] (≤60), packages_first, more}`. `packages_first` is true when a package's
+  name matches better than any app does, and the page then shows the packages above the apps.
 - State family `store.app/*` (arg app id or `pkg:NAME`): `{ready, id, name, summary, icon,
   brand, kind: rich|bare, package, source, button: {label, subtitle, disabled: s|null},
   installed: {version, size}|null, removable, part_of_mars, description: [s], shots: [{url, w,

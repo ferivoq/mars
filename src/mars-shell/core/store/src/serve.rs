@@ -968,6 +968,7 @@ fn results(pages: &Pages<'_>, found: &Found) -> Result<Value, CatalogError> {
         "text": found.text,
         "apps": apps,
         "packages": packages,
+        "packages_first": found.packages_first,
         "more": found.more,
     }))
 }

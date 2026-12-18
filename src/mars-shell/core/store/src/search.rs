@@ -33,6 +33,7 @@ pub(crate) struct Found {
     pub(crate) text: String,
     pub(crate) apps: Vec<AppIndex>,
     pub(crate) packages: Vec<String>,
+    pub(crate) packages_first: bool,
     pub(crate) more: bool,
 }
 
@@ -97,6 +98,7 @@ fn searched(query: &Query, latest: &AtomicU64) -> Result<Option<Found>, CatalogE
         return Ok(None);
     };
     let more = apps.len() > MAX_APPS || packages.len() > MAX_PACKAGES;
+    let packages_first = top_score(&packages) > top_score(&apps);
     ranked(&mut apps, MAX_APPS);
     ranked(&mut packages, MAX_PACKAGES);
     Ok(Some(Found {
@@ -107,6 +109,7 @@ fn searched(query: &Query, latest: &AtomicU64) -> Result<Option<Found>, CatalogE
             .into_iter()
             .map(|hit| hit.item.to_string())
             .collect(),
+        packages_first,
         more,
     }))
 }
@@ -180,6 +183,10 @@ fn package_hits<'query>(
 fn score_of(words: &[String], text: &str) -> Option<f64> {
     let fields = [(Text::new(text), 1.0)];
     mars_textmatch::best(words, &fields, Letters::Adjacent, Typos::Forgiven)
+}
+
+fn top_score<T>(hits: &[Hit<T>]) -> f64 {
+    hits.iter().map(|hit| hit.score).fold(f64::MIN, f64::max)
 }
 
 fn ranked<T>(hits: &mut Vec<Hit<T>>, keep: usize) {

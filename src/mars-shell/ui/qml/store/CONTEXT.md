@@ -92,7 +92,9 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   (`storePaneLeast`), the pane hides and picks go out as `picked` for Expand, as rows elsewhere.
 - `store.results` is one state for every query: the page takes an answer only when its `gen`
   and `text` are the last it sent, so a page never shows an older page's results or a stale
-  query's; until then the previous answer stays drawn.
+  query's; until then the previous answer stays drawn. With `packages_first` the packages lead
+  under "Packages" and the apps follow under "Apps"; otherwise apps lead and the packages sit
+  under "Other packages".
   The result list's model is the entry count, not the arrays: a ListView given a new array
   rebuilds every row and jumps to the top, and the same answer comes again each time icons land.
   Only a new `gen` puts the cursor and the list back at the top.

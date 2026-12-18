@@ -17,9 +17,10 @@ FocusScope {
     property string answeredText: ""
     property var apps: []
     property var packages: []
+    property bool packagesFirst: false
     property string chosenId: ""
     property int cursor: 0
-    readonly property var entries: apps.concat(packages)
+    readonly property var entries: packagesFirst ? packages.concat(apps) : apps.concat(packages)
     readonly property string paneId: entries.some(entry => entry.id === chosenId) ? chosenId : (entries[0]?.id ?? "")
     readonly property real resultsWidth: Math.max(Tokens.storeResultsLeast, width * Tokens.storeResultsShare)
     readonly property bool paneShown: width - resultsWidth >= Tokens.storePaneLeast
@@ -36,6 +37,7 @@ FocusScope {
         const fresh = latest.gen !== takenGen
         apps = latest.apps ?? []
         packages = latest.packages ?? []
+        packagesFirst = latest.packages_first === true
         answeredText = latest.text
         answered = true
         takenGen = latest.gen
@@ -51,6 +53,13 @@ FocusScope {
         }
         pane.show(id, true)
         chosenId = id
+    }
+    function headingAt(index: int): string {
+        if (!packagesFirst)
+            return index === apps.length && packages.length > 0 ? "Other packages" : ""
+        if (index === 0)
+            return "Packages"
+        return index === packages.length ? "Apps" : ""
     }
     function moveCursor(to: int): void {
         if (entries.length === 0)
@@ -115,7 +124,7 @@ FocusScope {
             id: result
             width: searchPage.rowsWidth
             entry: searchPage.entries[result.index]
-            heading: result.index === searchPage.apps.length ? "Other packages" : ""
+            heading: searchPage.headingAt(result.index)
             selected: searchPage.paneShown && result.entry.id === searchPage.paneId
             onReached: searchPage.cursor = result.index
             onAimed: (source, parts, corner, id) => {

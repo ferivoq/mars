@@ -384,7 +384,19 @@ fn search_puts_typo_matches_below_exact_ones() {
         ["org.mozilla.firefox", "org.example.Firefix"]
     );
     assert_eq!(ids(&results["packages"], "id"), ["pkg:firefox-esr-bin"]);
+    assert_eq!(results["packages_first"], false);
     assert_eq!(results["more"], false);
+    store.finished();
+}
+
+#[test]
+fn search_puts_packages_first_when_a_name_matches_better_than_any_app() {
+    let mut store = Store::started("search-packages");
+    store.call(1, "follow", &json!({}));
+    store.call(2, "query", &json!({"gen": 8, "text": "firefox-esr"}));
+    let results = store.pushed("store.results", |value| value["gen"] == 8);
+    assert_eq!(ids(&results["packages"], "id"), ["pkg:firefox-esr-bin"]);
+    assert_eq!(results["packages_first"], true);
     store.finished();
 }
 
