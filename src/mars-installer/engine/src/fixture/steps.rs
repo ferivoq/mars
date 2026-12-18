@@ -27,6 +27,7 @@ use super::repair::RepairFile;
 use crate::answers::FinalAnswers;
 use crate::answers::TypableSet;
 use crate::live;
+use crate::log_report::LogFacts;
 use crate::medium::MediumFault;
 use crate::state::Confirmed;
 use crate::state::InstallSteps;
@@ -122,6 +123,18 @@ impl Timing {
 }
 
 impl PlannedFailure {
+    pub(super) fn step(&self) -> Step {
+        self.step
+    }
+
+    pub(super) fn error(&self) -> StepError {
+        StepError {
+            code: self.code,
+            disk_effect: self.disk_effect.clone(),
+            detail: self.detail.clone(),
+        }
+    }
+
     fn strikes(&self, step: Step, percent: Option<u64>) -> bool {
         let reached = match (self.at_percent, percent) {
             (None, _) => true,
@@ -170,12 +183,7 @@ impl FixtureSteps {
         else {
             return Ok(());
         };
-        let error = StepError {
-            code: fail.code,
-            disk_effect: fail.disk_effect.clone(),
-            detail: fail.detail.clone(),
-        };
-        Err(error)
+        Err(fail.error())
     }
 
     fn disk(&self, target: &ShrinkTarget) -> Result<&Disk, PlanRefusal> {
@@ -365,6 +373,11 @@ impl InstallSteps for FixtureSteps {
                 .because(FailureReason::LogNotSaved)
                 .with_line(format!("{to} is not a stick the log can go on")))
         }
+    }
+
+    async fn log_facts(&self) -> Result<LogFacts, StepError> {
+        time::sleep(self.timing.tick).await;
+        Ok(self.fixture_log_facts())
     }
 
     async fn try_mars(&self) -> Result<(), StepError> {

@@ -92,6 +92,11 @@ A file describing a made-up machine, its timings and any planned failure, served
 in fixture mode so front ends can be built and tested without a disk.
 _Avoid_: mock, demo mode
 
+**Log report**:
+The install log with the machine's own names taken out, and a short summary of it packed into a
+link a phone carries off the machine by its QR code.
+_Avoid_: crash report, telemetry
+
 **Check scope**:
 Which post-install checks run and how strictly: `Fresh` right after an install, where the
 system must be exactly as written; `Repair` on a Mars that has been in use, where the checks

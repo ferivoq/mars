@@ -14,6 +14,7 @@ use mars_install_proto::UnfinishedInstall;
 use super::RepairSteps;
 use crate::answers::FinalAnswers;
 use crate::answers::TypableSet;
+use crate::log_report::LogFacts;
 use crate::steps::StepError;
 
 pub type ProgressSink<'report> = &'report (dyn Fn(Progress) + Send + Sync);
@@ -94,6 +95,7 @@ pub trait InstallSteps: RepairSteps + NetworkSteps {
         to: &str,
         in_use: &[DiskId],
     ) -> impl Future<Output = Result<(), StepError>> + Send;
+    fn log_facts(&self) -> impl Future<Output = Result<LogFacts, StepError>> + Send;
     fn try_mars(&self) -> impl Future<Output = Result<(), StepError>> + Send;
     fn forget_install(&self, install: &Confirmed) -> impl Future<Output = ()> + Send;
     fn power(&self, action: PowerAction) -> impl Future<Output = Result<(), StepError>> + Send;

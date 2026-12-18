@@ -47,7 +47,8 @@ impl EngineView {
         match msg {
             EngineMsg::Reply { .. }
             | EngineMsg::Catalog { .. }
-            | EngineMsg::SuggestedNames { .. } => {}
+            | EngineMsg::SuggestedNames { .. }
+            | EngineMsg::LogReport { .. } => {}
             EngineMsg::Control { yours } => self.in_control = Some(yours),
             EngineMsg::State { state } => {
                 self.state_wire = serde_json::to_value(&state)

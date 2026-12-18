@@ -80,6 +80,7 @@ pub enum Request {
     SaveLog {
         to: String,
     },
+    LogReport,
     TryMars,
     Restart,
     PowerOff,
@@ -139,6 +140,11 @@ pub enum EngineMsg {
     },
     LogTargets {
         targets: Vec<LogTarget>,
+    },
+    LogReport {
+        id: u64,
+        text: String,
+        link: String,
     },
 }
 

@@ -399,11 +399,11 @@ mod tests {
             Some(InstallEnd::Installed)
         );
         assert_eq!(
-            install_end("\u{1b}[0m1765400000 write_image failed: ToolFailed | io"),
+            install_end("\u{1b}[0m1765400000 write_image failed: tool_failed | io"),
             Some(InstallEnd::Failed)
         );
         assert_eq!(
-            install_end("1765400000 write_image failed: ToolFailed | io"),
+            install_end("1765400000 write_image failed: tool_failed | io"),
             Some(InstallEnd::Failed)
         );
         assert_eq!(install_end("1765400000 keys done"), None);

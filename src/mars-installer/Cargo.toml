@@ -27,6 +27,7 @@ zstd = { version = "0.13.6", default-features = false, features = ["pkg-config"]
 xxhash-rust = { version = "0.8.15", features = ["xxh64"] }
 minisign-verify = "0.2.3"
 libc = "0.2.191"
+miniz_oxide = "0.9.1"
 
 [profile.release]
 strip = true

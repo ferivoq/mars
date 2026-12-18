@@ -10,8 +10,9 @@ use mars_install_proto::UnfinishedStage;
 use super::*;
 use crate::state::CommandKind;
 use crate::state::ShrinkTarget;
+use crate::state::validity::waits_for_engine;
 
-const ALL_KINDS: [CommandKind; 17] = [
+const ALL_KINDS: [CommandKind; 18] = [
     CommandKind::Rescan,
     CommandKind::Plan,
     CommandKind::CheckShrink,
@@ -26,6 +27,7 @@ const ALL_KINDS: [CommandKind; 17] = [
     CommandKind::Unfinished,
     CommandKind::Repair,
     CommandKind::SaveLog,
+    CommandKind::LogReport,
     CommandKind::TryMars,
     CommandKind::Restart,
     CommandKind::PowerOff,
@@ -65,6 +67,7 @@ fn sample(kind: CommandKind) -> Command {
         CommandKind::Unfinished => Command::Unfinished(UnfinishedAction::Leave),
         CommandKind::Repair => Command::Repair(RepairAction::Start),
         CommandKind::SaveLog => Command::SaveLog("/dev/sdb1".to_owned()),
+        CommandKind::LogReport => Command::LogReport,
         CommandKind::TryMars => Command::TryMars,
         CommandKind::Restart => Command::Restart,
         CommandKind::PowerOff => Command::PowerOff,
@@ -143,6 +146,7 @@ fn accepted_in(phase: Phase) -> &'static [CommandKind] {
             K::Answer,
             K::Repair,
             K::SaveLog,
+            K::LogReport,
             K::TryMars,
             K::Restart,
             K::PowerOff,
@@ -156,6 +160,7 @@ fn accepted_in(phase: Phase) -> &'static [CommandKind] {
             K::Answer,
             K::Repair,
             K::SaveLog,
+            K::LogReport,
             K::TryMars,
             K::Restart,
             K::PowerOff,
@@ -170,11 +175,18 @@ fn accepted_in(phase: Phase) -> &'static [CommandKind] {
             K::Answer,
             K::Cancel,
             K::SaveLog,
+            K::LogReport,
             K::TryMars,
             K::Restart,
             K::PowerOff,
         ],
-        Phase::Committing => &[K::CheckPassphrase, K::SuggestNames, K::Answer, K::SaveLog],
+        Phase::Committing => &[
+            K::CheckPassphrase,
+            K::SuggestNames,
+            K::Answer,
+            K::SaveLog,
+            K::LogReport,
+        ],
         Phase::Asking => &[
             K::CheckPassphrase,
             K::SuggestNames,
@@ -182,12 +194,13 @@ fn accepted_in(phase: Phase) -> &'static [CommandKind] {
             K::Finish,
             K::Cancel,
             K::SaveLog,
+            K::LogReport,
         ],
-        Phase::Writing => &[K::Cancel, K::SaveLog],
+        Phase::Writing => &[K::Cancel, K::SaveLog, K::LogReport],
         Phase::Applying | Phase::Checking | Phase::FirmwareEntry | Phase::Finalizing => {
-            &[K::SaveLog]
+            &[K::SaveLog, K::LogReport]
         }
-        Phase::Done => &[K::SaveLog, K::Restart, K::PowerOff],
+        Phase::Done => &[K::SaveLog, K::LogReport, K::Restart, K::PowerOff],
         Phase::Failed => &[
             K::CheckPassphrase,
             K::SuggestNames,
@@ -195,6 +208,7 @@ fn accepted_in(phase: Phase) -> &'static [CommandKind] {
             K::Retry,
             K::Cancel,
             K::SaveLog,
+            K::LogReport,
             K::Restart,
             K::PowerOff,
         ],
@@ -202,10 +216,11 @@ fn accepted_in(phase: Phase) -> &'static [CommandKind] {
             K::Unfinished,
             K::Repair,
             K::SaveLog,
+            K::LogReport,
             K::Restart,
             K::PowerOff,
         ],
-        Phase::Repairing => &[K::Repair, K::SaveLog, K::Restart, K::PowerOff],
+        Phase::Repairing => &[K::Repair, K::SaveLog, K::LogReport, K::Restart, K::PowerOff],
     }
 }
 
@@ -251,10 +266,10 @@ fn the_recovery_key_can_be_marked_saved_only_once_shown() {
 }
 
 #[test]
-fn everything_waits_while_a_rollback_runs() {
+fn every_command_that_waits_is_refused_while_a_rollback_runs() {
     let mut driver = Driver::asking(false);
     driver.send(Command::Cancel);
-    for kind in ALL_KINDS {
+    for kind in ALL_KINDS.into_iter().filter(|kind| waits_for_engine(*kind)) {
         let effects = driver.send(sample(kind));
         assert_eq!(refusal(&effects), Some(RequestRefusal::Busy), "{kind:?}");
     }

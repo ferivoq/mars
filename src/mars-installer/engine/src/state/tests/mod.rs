@@ -2,6 +2,7 @@ mod confirm;
 mod flow;
 mod handover;
 mod keys;
+mod log_report;
 mod log_targets;
 mod repair;
 mod shrink_checks;

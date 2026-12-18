@@ -7,6 +7,7 @@ pub mod fixture;
 pub mod hardware;
 pub mod journal;
 pub mod live;
+pub mod log_report;
 pub mod medium;
 pub mod plan;
 pub mod repair;

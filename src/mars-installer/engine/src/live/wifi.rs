@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::fmt::Write;
 use std::path::Path;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -17,6 +16,7 @@ use super::LiveSteps;
 use crate::answers::FinalAnswers;
 use crate::state::NetworkSteps;
 use crate::steps::StepError;
+use crate::steps::target::system_files::iwd_network_stem;
 
 const IWD: &str = "net.connman.iwd";
 const OBJECT_MANAGER: &str = "org.freedesktop.DBus.ObjectManager";
@@ -131,17 +131,7 @@ fn profile_file_name(ssid: &str, kind: &str) -> Option<String> {
     if ssid.is_empty() || !PROFILE_KINDS.contains(&kind) {
         return None;
     }
-    let plain = ssid
-        .chars()
-        .all(|character| character.is_ascii_alphanumeric() || " _-".contains(character));
-    if plain {
-        return Some(format!("{ssid}.{kind}"));
-    }
-    let mut name = String::from("=");
-    for byte in ssid.bytes() {
-        write!(name, "{byte:02x}").expect("writing to a String never fails");
-    }
-    Some(format!("{name}.{kind}"))
+    Some(format!("{}.{kind}", iwd_network_stem(ssid)))
 }
 
 fn iwd_failed(why: &str, effect: &DiskEffect) -> StepError {

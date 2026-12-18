@@ -9,6 +9,7 @@ mod finish_step;
 mod install;
 mod install_steps;
 mod jobs;
+mod log_report_flow;
 mod log_target_flow;
 mod repair;
 mod repair_flow;

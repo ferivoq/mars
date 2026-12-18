@@ -82,6 +82,7 @@ fn every_request_survives_the_wire() {
         json!({"t": "repair", "id": 23, "action": {"kind": "close_terminal"}}),
         json!({"t": "repair", "id": 23, "action": {"kind": "leave"}}),
         json!({"t": "save_log", "id": 24, "to": "/dev/sdb1"}),
+        json!({"t": "log_report", "id": 24}),
         json!({"t": "try_mars", "id": 24}),
         json!({"t": "restart", "id": 25}),
         json!({"t": "power_off", "id": 26}),
@@ -220,6 +221,20 @@ fn suggested_names_answer_the_request_that_asked() {
     assert_eq!(
         wire,
         json!({"t": "suggested_names", "id": 8, "username": "elise", "hostname": "elise-mars"})
+    );
+}
+
+#[test]
+fn a_log_report_answers_the_request_that_asked() {
+    let wire = engine_round_trip(&EngineMsg::LogReport {
+        id: 31,
+        text: "12:00:00 preflight started".to_owned(),
+        link: "https://getmars.dev/r#1.AQID".to_owned(),
+    });
+    assert_eq!(
+        wire,
+        json!({"t": "log_report", "id": 31, "text": "12:00:00 preflight started",
+               "link": "https://getmars.dev/r#1.AQID"})
     );
 }
 

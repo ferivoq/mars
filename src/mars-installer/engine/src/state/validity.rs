@@ -38,7 +38,7 @@ pub(super) fn accepts(install: &Install, kind: CommandKind) -> bool {
             phase,
             Phase::Booting | Phase::Scanning | Phase::Unfinished | Phase::Repairing
         ),
-        CommandKind::SaveLog => true,
+        CommandKind::SaveLog | CommandKind::LogReport => true,
         CommandKind::TryMars => {
             matches!(phase, Phase::Booting | Phase::Scanning | Phase::Reviewing)
         }
@@ -46,6 +46,10 @@ pub(super) fn accepts(install: &Install, kind: CommandKind) -> bool {
             nothing_running(phase) || repairing_idle(install)
         }
     }
+}
+
+pub(super) fn waits_for_engine(kind: CommandKind) -> bool {
+    !matches!(kind, CommandKind::LogReport)
 }
 
 fn repairing_idle(install: &Install) -> bool {

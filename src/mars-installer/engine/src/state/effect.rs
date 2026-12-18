@@ -28,6 +28,7 @@ use super::repair_steps::RepairOrder;
 use crate::answers::FinalAnswers;
 use crate::answers::TypableSet;
 use crate::answers::WifiAsk;
+use crate::log_report::LogFacts;
 use crate::steps::StepError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -129,6 +130,9 @@ pub(super) enum Job {
         to: String,
         in_use: Vec<DiskId>,
     },
+    LogReport {
+        requester: Requester,
+    },
     TryMars {
         requester: Requester,
     },
@@ -188,6 +192,7 @@ impl Job {
             | Self::RollBack { .. }
             | Self::Unfinished { .. }
             | Self::SaveLog { .. }
+            | Self::LogReport { .. }
             | Self::TryMars { .. }
             | Self::ForgetInstall { .. }
             | Self::Power { .. }
@@ -252,6 +257,11 @@ pub(super) enum Event {
     LogSaved {
         requester: Requester,
         result: Result<(), StepError>,
+    },
+    LogReportRead {
+        requester: Requester,
+        result: Result<LogFacts, StepError>,
+        connected_wifi: Option<String>,
     },
     TriedMars {
         requester: Requester,

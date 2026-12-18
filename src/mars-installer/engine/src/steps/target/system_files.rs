@@ -160,11 +160,22 @@ pub fn iwd_profile_name(file_name: &str) -> Option<&str> {
     let hex_named = network
         .strip_prefix('=')
         .is_some_and(|hex| !hex.is_empty() && hex.chars().all(|digit| digit.is_ascii_hexdigit()));
-    let plainly_named = !network.is_empty()
-        && network
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || " _-".contains(character));
+    let plainly_named = !network.is_empty() && names_plainly(network);
     (IWD_KINDS.contains(&kind) && (hex_named || plainly_named)).then_some(file_name)
+}
+
+#[must_use]
+pub fn iwd_network_stem(ssid: &str) -> String {
+    if names_plainly(ssid) {
+        return ssid.to_owned();
+    }
+    format!("={}", crate::units::hex(ssid.as_bytes()))
+}
+
+fn names_plainly(network: &str) -> bool {
+    network
+        .chars()
+        .all(|character| character.is_ascii_alphanumeric() || " _-".contains(character))
 }
 
 #[must_use]

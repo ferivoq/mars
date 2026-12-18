@@ -135,7 +135,8 @@ impl EngineSession {
             | EngineMsg::PassphraseStrength { .. }
             | EngineMsg::SuggestedNames { .. }
             | EngineMsg::Catalog { .. }
-            | EngineMsg::LogTargets { .. } => {}
+            | EngineMsg::LogTargets { .. }
+            | EngineMsg::LogReport { .. } => {}
             EngineMsg::State { state } => {
                 self.state = serde_json::to_value(state).expect("an install state serialises");
             }

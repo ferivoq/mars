@@ -28,6 +28,7 @@ use crate::answers::TypableSet;
 use crate::devices::RealDevices;
 use crate::journal::DiskJournal;
 use crate::journal::JournalError;
+use crate::log_report::LogFacts;
 use crate::plan;
 use crate::plan::BesideState;
 use crate::plan::ChosenDisk;
@@ -311,6 +312,10 @@ impl InstallSteps for LiveSteps {
 
     async fn save_log(&self, to: &str, in_use: &[DiskId]) -> Result<(), StepError> {
         self.copy_log_to(to, in_use).await
+    }
+
+    async fn log_facts(&self) -> Result<LogFacts, StepError> {
+        self.log_facts_now().await
     }
 
     async fn power(&self, action: PowerAction) -> Result<(), StepError> {

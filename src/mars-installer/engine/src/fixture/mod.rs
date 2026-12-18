@@ -1,4 +1,5 @@
 mod file;
+mod log;
 mod plans;
 mod repair;
 mod steps;

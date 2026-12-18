@@ -36,6 +36,7 @@ impl Install {
             }
             Ok(Recorded::Taken) => self.converge_keys(),
         };
+        self.remember_private_words();
         effects.push(reply_ok(requester));
         effects
     }
@@ -54,7 +55,10 @@ impl Install {
         connected: Option<String>,
     ) -> Vec<Effect> {
         match self.answers.learn_wifi(asked, connected) {
-            Ok(()) => vec![reply_ok(requester)],
+            Ok(()) => {
+                self.remember_private_words();
+                vec![reply_ok(requester)]
+            }
             Err(problems) => refuse(requester, RequestRefusal::AnswerRejected { problems }),
         }
     }

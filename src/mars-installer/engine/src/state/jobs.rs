@@ -125,6 +125,14 @@ pub(super) async fn run_job<S: InstallSteps>(steps: Arc<S>, job: Job, sink: Even
             requester,
             result: steps.save_log(&to, &in_use).await,
         },
+        Job::LogReport { requester } => {
+            let (result, connected_wifi) = tokio::join!(steps.log_facts(), steps.connected_wifi());
+            Event::LogReportRead {
+                requester,
+                result,
+                connected_wifi,
+            }
+        }
         Job::TryMars { requester } => Event::TriedMars {
             requester,
             result: steps.try_mars().await,

@@ -39,6 +39,7 @@ use super::validity;
 use crate::answers::AnswerBook;
 use crate::answers::AnswerRules;
 use crate::answers::suggested_names;
+use crate::log_report::PrivateWords;
 use crate::steps::StepError;
 
 pub struct Install {
@@ -54,6 +55,7 @@ pub struct Install {
     pub(super) medium: MediumCheck,
     pub(super) waiting: Option<BusyKind>,
     pub(super) saving_log: bool,
+    pub(super) said_words: PrivateWords,
     pub(super) restart_after_log: bool,
     pub(super) work_jobs: usize,
     runs_started: u64,
@@ -202,6 +204,7 @@ impl Install {
             medium: MediumCheck::Checking,
             waiting: None,
             saving_log: false,
+            said_words: PrivateWords::default(),
             restart_after_log: false,
             work_jobs: 0,
             runs_started: 0,
@@ -244,7 +247,7 @@ impl Install {
     }
 
     fn take_command(&mut self, requester: Requester, command: Command) -> Vec<Effect> {
-        if self.waiting.is_some() {
+        if self.waiting.is_some() && validity::waits_for_engine(command.kind()) {
             return refuse(requester, RequestRefusal::Busy);
         }
         if !validity::accepts(self, command.kind()) {
@@ -278,6 +281,7 @@ impl Install {
                     in_use,
                 })]
             }
+            Command::LogReport => vec![Effect::Start(Job::LogReport { requester })],
             Command::TryMars => {
                 self.waiting = Some(BusyKind::TryMars);
                 vec![Effect::Start(Job::TryMars { requester })]
@@ -337,6 +341,11 @@ impl Install {
                 }
                 effects
             }
+            Event::LogReportRead {
+                requester,
+                result,
+                connected_wifi,
+            } => self.log_report_read(requester, result, connected_wifi),
             Event::TriedMars { requester, result } => {
                 self.waiting = None;
                 if result.is_ok() {

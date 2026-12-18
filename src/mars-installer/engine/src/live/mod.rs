@@ -8,6 +8,7 @@ mod install_answers;
 mod install_log;
 mod live_paths;
 mod live_steps;
+mod log_report;
 mod log_targets;
 mod one_shot;
 mod power;
@@ -30,6 +31,8 @@ mod wifi;
 mod work_mount;
 mod write_access;
 
+pub(crate) use install_log::finished_line;
+pub(crate) use install_log::started_line;
 pub use live_steps::LiveSteps;
 pub use log_targets::log_targets;
 pub(crate) use one_shot::run_to_end;

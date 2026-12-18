@@ -40,18 +40,11 @@ impl InstallLog {
     }
 
     pub(super) fn started(&self, step: Step) {
-        self.line(&format!("{} started", wire_name(&step)));
+        self.line(&started_line(step));
     }
 
     pub(super) fn finished<T>(&self, step: Step, result: &Result<T, StepError>) {
-        match result {
-            Ok(_) => self.line(&format!("{} done", wire_name(&step))),
-            Err(error) => self.line(&format!(
-                "{} failed: {}",
-                wire_name(&step),
-                described(error)
-            )),
-        }
+        self.line(&finished_line(step, result.as_ref().err()));
     }
 
     #[expect(
@@ -73,8 +66,19 @@ impl InstallLog {
     }
 }
 
+pub(crate) fn started_line(step: Step) -> String {
+    format!("{} started", wire_name(&step))
+}
+
+pub(crate) fn finished_line(step: Step, error: Option<&StepError>) -> String {
+    match error {
+        None => format!("{} done", wire_name(&step)),
+        Some(error) => format!("{} failed: {}", wire_name(&step), described(error)),
+    }
+}
+
 pub(super) fn described(error: &StepError) -> String {
-    let mut text = format!("{error}");
+    let mut text = wire_name(&error.code);
     if let Some(detail) = &error.detail {
         if let Some(reason) = &detail.reason {
             write!(text, " | {}", wire_name(reason)).expect("writing to a String never fails");
@@ -115,7 +119,7 @@ mod tests {
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 2);
         assert!(lines[0].ends_with(" write_image started"));
-        assert!(lines[1].contains("write_image failed: ToolFailed"));
+        assert!(lines[1].contains("write_image failed: tool_failed"));
         assert!(lines[1].contains("btrfstune -f -u /dev/mapper/root"));
     }
 }
