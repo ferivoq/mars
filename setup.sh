@@ -550,10 +550,14 @@ mkdir -p ~/.config/mars
 # -R leaves what it ignores: the shims' old links go here (a shell started before has their folder on PATH, and finds the real tools past it).
 mars_stow=(--ignore='\.in$' --ignore='dbus-1/services/org\.(freedesktop\.Notifications|gnome\.keyring\.[A-Za-z]+)\.service'
   --ignore='share/mars/shims' --ignore='pacman/makepkg\.conf')
-for l in "$old_shims"/*; do
-  [ -L "$l" ] && [[ $(readlink -m "$l") == "$PWD/mars/.local/share/mars/shims/"* ]] && rm "$l"
-done
-rmdir "$old_shims" 2>/dev/null
+if [ -L "$old_shims" ]; then
+  rm "$old_shims"
+else
+  for l in "$old_shims"/*; do
+    [ -L "$l" ] && [[ $(readlink -m "$l") == "$PWD/mars/.local/share/mars/shims/"* ]] && rm "$l"
+  done
+  rmdir "$old_shims" 2>/dev/null
+fi
 stow -R "${mars_stow[@]}" mars
 killall -SIGUSR2 ghostty
 
