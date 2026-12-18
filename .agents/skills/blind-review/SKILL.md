@@ -2,6 +2,7 @@
 name: blind-review
 description: Review the code changes made in this session (or a given commit, range or path) with fresh subagents that see only the code, then judge their findings and fix the accepted ones. Use when the user asks for a blind-review, a second opinion on the changes, or an unbiased review of them.
 argument-hint: "[commit, range or paths; default: what this session changed]"
+disable-model-invocation: true
 ---
 
 # Blind review
