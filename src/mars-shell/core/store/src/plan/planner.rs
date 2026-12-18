@@ -33,6 +33,7 @@ use rows::PackageRow;
 use rows::Reason;
 use rows::aur_rows;
 use rows::package_row;
+use services::Services;
 
 mod change;
 mod companions;
@@ -40,6 +41,7 @@ mod errors;
 mod kept_plans;
 mod replaced;
 mod rows;
+mod services;
 #[cfg(test)]
 mod tests;
 
@@ -148,6 +150,7 @@ impl Planning {
             }
         };
         let aur = AurParts::of(&changes.aur);
+        let services = Services::planned(change, &rows);
         self.made += 1;
         Ok(json!({
             "id": format!("plan-{}", self.made),
@@ -158,6 +161,7 @@ impl Planning {
             "apps": change.apps(),
             "packages": rows.iter().map(PackageRow::to_json).collect::<Vec<Value>>(),
             "replaces": replaced.names,
+            "services": services.to_json(),
             "download": download,
             "installed_delta": installed_delta,
             "free": free,

@@ -4,6 +4,8 @@ use jiff::Timestamp;
 use serde_json::Value;
 use serde_json::json;
 
+use services::ServiceOutcome;
+
 const MOST_WARNINGS: usize = 20;
 const MOST_STEP_LINES: usize = 60;
 const BUILD_PREFIX: &str = "build: ";
@@ -55,7 +57,10 @@ pub(crate) enum HelperLine {
     Step(Step),
     Changing,
     Log(String),
-    Done { unchanged: bool },
+    Done {
+        unchanged: bool,
+        services: ServiceOutcome,
+    },
     Failed(Failure),
 }
 
@@ -74,6 +79,7 @@ pub(crate) struct Progress {
     notes: LogNotes,
     step_lines: StepLines,
     error: Option<Failure>,
+    services: ServiceOutcome,
     started: i64,
     end: Option<End>,
 }
@@ -170,6 +176,7 @@ impl HelperLine {
             "log" => field.as_str().map(|text| HelperLine::Log(text.to_string())),
             "done" => Some(HelperLine::Done {
                 unchanged: is_true(field.get("unchanged")),
+                services: ServiceOutcome::told_by_helper(field),
             }),
             "failed" => Some(HelperLine::Failed(Failure {
                 code: field.get("code")?.as_str()?.to_string(),
@@ -218,6 +225,7 @@ impl Progress {
             notes: LogNotes::default(),
             step_lines: StepLines::default(),
             error: None,
+            services: ServiceOutcome::default(),
             started: Timestamp::now().as_second(),
             end: None,
         }
@@ -245,7 +253,13 @@ impl Progress {
                 self.notes.heard(&text);
                 self.step_lines.heard(text);
             }
-            HelperLine::Done { unchanged } => self.ended(Stage::Done, unchanged, None),
+            HelperLine::Done {
+                unchanged,
+                services,
+            } => {
+                self.services = services;
+                self.ended(Stage::Done, unchanged, None);
+            }
             HelperLine::Failed(failure) => {
                 let stage = if failure.code == CANCELED {
                     Stage::Canceled
@@ -348,6 +362,9 @@ impl Progress {
             "hook_errors": self.notes.hook_errors,
             "pacnew": self.notes.pacnew,
             "lines": self.notes.warnings,
+            "started": self.services.started,
+            "not_started": self.services.not_started,
+            "joined": self.services.joined,
         })
     }
 }
@@ -398,5 +415,6 @@ fn is_true(field: Option<&Value>) -> bool {
     field.and_then(Value::as_bool).unwrap_or_default()
 }
 
+mod services;
 #[cfg(test)]
 mod tests;

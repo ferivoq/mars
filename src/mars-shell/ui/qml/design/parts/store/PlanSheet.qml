@@ -81,6 +81,12 @@ WindowDialog {
         const replaced = plan?.replaces ?? []
         return replaced.length === 0 ? "" : `Replaces ${Format.names(replaced, replaced.length)}`
     }
+    function servicesWords(): string {
+        const started = plan?.services?.start ?? []
+        if (started.length === 0)
+            return ""
+        return started.length === 1 ? "Starts a background service" : `Starts ${started.length} background services`
+    }
     function spaceWords(): string {
         const needed = plan.download + Math.max(0, plan.installedDelta)
         return `There isn't enough free space. This needs ${Format.bytes(needed)} and ${Format.bytes(plan.free)} is free.`
@@ -102,6 +108,13 @@ WindowDialog {
         role: "sub"
         wrapMode: Text.Wrap
         text: sheet.replacesWords()
+    }
+    Txt {
+        width: parent.width
+        visible: text !== ""
+        role: "sub"
+        wrapMode: Text.Wrap
+        text: sheet.servicesWords()
     }
     Txt {
         width: parent.width

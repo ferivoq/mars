@@ -120,7 +120,7 @@ class ParseArguments(StoreCase):
         helper = self.rig().helper
         for verb in ("install", "remove", "update"):
             for name in GOOD_NAMES:
-                self.assertEqual(helper.parse([verb, name]), (verb, [name], [], [], False, False), (verb, name))
+                self.assertEqual(helper.parse([verb, name]), (verb, [name], [], [], False, False, [], []), (verb, name))
 
     def test_every_verb_refuses_each_bad_name(self):
         helper = self.rig().helper
@@ -143,8 +143,8 @@ class ParseArguments(StoreCase):
 
     def test_update_and_repair_take_no_name(self):
         helper = self.rig().helper
-        self.assertEqual(helper.parse(["update"]), ("update", [], [], [], False, False))
-        self.assertEqual(helper.parse(["repair"]), ("repair", [], [], [], False, False))
+        self.assertEqual(helper.parse(["update"]), ("update", [], [], [], False, False, [], []))
+        self.assertEqual(helper.parse(["repair"]), ("repair", [], [], [], False, False, [], []))
 
     def test_repair_refuses_any_name(self):
         helper = self.rig().helper
@@ -154,7 +154,7 @@ class ParseArguments(StoreCase):
     def test_update_anyway_names_the_packages_whose_hold_ends(self):
         helper = self.rig().helper
         self.assertEqual(helper.parse(["update", "--anyway", "alice", "bob"]),
-                         ("update", ["alice", "bob"], [], [], False, True))
+                         ("update", ["alice", "bob"], [], [], False, True, [], []))
         for name in GOOD_NAMES:
             self.assertEqual(helper.parse(["update", "--anyway", name]).names, [name], name)
 
@@ -172,7 +172,7 @@ class ParseArguments(StoreCase):
     def test_at_most_500_names(self):
         helper = self.rig().helper
         names = [f"pkg{i}" for i in range(500)]
-        self.assertEqual(helper.parse(["install", *names]), ("install", names, [], [], False, False))
+        self.assertEqual(helper.parse(["install", *names]), ("install", names, [], [], False, False, [], []))
         self.assertIsNone(helper.parse(["install", *names, "pkg500"]))
 
 
@@ -226,7 +226,7 @@ class Main(StoreCase):
         ran = []
         rig.helper.run_job = lambda call: ran.append(call) or 0
         self.assertEqual(rig.helper.main(["remove", "alice", "bob"]), 0)
-        self.assertEqual(ran, [("remove", ["alice", "bob"], [], [], False, False)])
+        self.assertEqual(ran, [("remove", ["alice", "bob"], [], [], False, False, [], [])])
         self.assertEqual(rig.execs, [])
 
     def test_environment_is_cleared_to_path_and_locale(self):
@@ -1643,9 +1643,9 @@ class Replace(StoreCase):
     def test_parse_splits_the_packages_from_what_they_replace(self):
         helper = self.rig().helper
         self.assertEqual(helper.parse(["replace", "alice", "bob", "--replacing", "charlie"]),
-                         ("replace", ["alice", "bob"], [], ["charlie"], False, False))
+                         ("replace", ["alice", "bob"], [], ["charlie"], False, False, [], []))
         self.assertEqual(helper.parse(["replace", "alice", "--replacing", "charlie", "--system-first"]),
-                         ("replace", ["alice"], [], ["charlie"], True, False))
+                         ("replace", ["alice"], [], ["charlie"], True, False, [], []))
 
     def test_parse_refuses_a_replace_without_both_halves_or_with_bad_names(self):
         helper = self.rig().helper

@@ -21,6 +21,15 @@ dotfiles); its line protocol is the contract this folder follows.
   reason `target` (repo ones first, also under `--repo`: an app installed with an AUR companion), `--system-first` when behind the mirrors. A build never runs under `update`:
   its polkit action keeps the password for minutes, while `install-built` asks every time, and
   a PKGBUILD runs as root. Update all never rebuilds AUR apps: the planner gives it no builds.
+- A plan with `services` (plan/CONTEXT.md) is `install-starting TARGET... --start UNIT...
+  [--join GROUP...] [--system-first]` for a repo install, and `install-built` gets the same
+  `--start`/`--join` after `--target` and before `--system-first`. `install-starting` has a polkit
+  action of its own that asks every time: starting a daemon and joining a group can weaken the
+  machine, which `install`'s kept password must not allow. The helper's `done` line then carries
+  `started`, `not_started` and `joined`, which the job publishes in `outcome` (empty arrays
+  when the call had none); the Store tells the person to log out and back in after `joined`.
+- A plan with `services` beside `replaces` or `ends_holds` is refused (`CallError`), never run
+  with the services dropped.
 - `replace` has a polkit action of its own that asks every time (it takes software out). The
   helper upgrades first only under `--system-first`, then runs `pacman -S --needed --ask=4 -- TARGET...`: 4 is
   `ALPM_QUESTION_CONFLICT_PKG` (alpm.h), whose default No `--ask` turns to yes, and nothing else.

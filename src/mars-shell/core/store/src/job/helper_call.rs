@@ -11,6 +11,8 @@ const AUR_SOURCE: &str = "aur";
 const REPO_FLAG: &str = "--repo";
 const TARGET_FLAG: &str = "--target";
 const SYSTEM_FIRST_FLAG: &str = "--system-first";
+const START_FLAG: &str = "--start";
+const JOIN_FLAG: &str = "--join";
 const ANYWAY_FLAG: &str = "--anyway";
 const REPLACING_FLAG: &str = "--replacing";
 
@@ -20,6 +22,7 @@ pub(crate) enum Verb {
     Remove,
     Update,
     InstallBuilt,
+    InstallStarting,
     Replace,
     Repair,
 }
@@ -42,12 +45,18 @@ pub(crate) enum CallError {
     ReplaceWithBuilds,
     #[error("a plan that replaces installed packages can't also end holds")]
     ReplaceEndingHolds,
+    #[error("a plan that starts services can't also replace installed packages")]
+    ServicesWithReplace,
+    #[error("a plan that starts services can't also end holds")]
+    ServicesEndingHolds,
 }
 
 struct PlanRows<'plan> {
     packages: &'plan [Value],
     builds: Vec<String>,
     replaces: Vec<String>,
+    start: Vec<String>,
+    join: Vec<String>,
     behind: bool,
 }
 
@@ -64,6 +73,7 @@ impl Verb {
             Verb::Remove => "remove",
             Verb::Update => "update",
             Verb::InstallBuilt => "install-built",
+            Verb::InstallStarting => "install-starting",
             Verb::Replace => "replace",
             Verb::Repair => "repair",
         }
@@ -72,9 +82,12 @@ impl Verb {
     #[must_use]
     pub(crate) fn waits_for_pacman(self) -> bool {
         match self {
-            Verb::Install | Verb::Remove | Verb::Update | Verb::InstallBuilt | Verb::Replace => {
-                true
-            }
+            Verb::Install
+            | Verb::Remove
+            | Verb::Update
+            | Verb::InstallBuilt
+            | Verb::InstallStarting
+            | Verb::Replace => true,
             Verb::Repair => false,
         }
     }
@@ -87,6 +100,9 @@ impl HelperCall {
         match plan.get("kind").and_then(Value::as_str) {
             Some("install") if ends_holds && !rows.replaces.is_empty() => {
                 Err(CallError::ReplaceEndingHolds)
+            }
+            Some("install") if ends_holds && rows.has_services() => {
+                Err(CallError::ServicesEndingHolds)
             }
             Some("install") if ends_holds => rows.install_anyway(),
             Some("install") => rows.install(),
@@ -121,6 +137,17 @@ impl<'plan> PlanRows<'plan> {
                 .and_then(Value::as_array)
                 .map_or(&[][..], Vec::as_slice)
         };
+        let names = |value: &Value, field: &str| -> Vec<String> {
+            value
+                .get(field)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(String::from)
+                .collect()
+        };
+        let services = plan.get("services").unwrap_or(&Value::Null);
         Ok(PlanRows {
             packages: listed("packages"),
             builds: built_arguments(listed("aur"))?,
@@ -129,8 +156,14 @@ impl<'plan> PlanRows<'plan> {
                 .filter_map(Value::as_str)
                 .map(String::from)
                 .collect(),
+            start: names(services, "start"),
+            join: names(services, "join"),
             behind: plan.get("system_first").is_some_and(Value::is_object),
         })
+    }
+
+    fn has_services(&self) -> bool {
+        !self.start.is_empty() || !self.join.is_empty()
     }
 
     fn install(self) -> Result<HelperCall, CallError> {
@@ -143,6 +176,9 @@ impl<'plan> PlanRows<'plan> {
         }
         let mut targets = self.targets()?;
         if !self.replaces.is_empty() {
+            if self.has_services() {
+                return Err(CallError::ServicesWithReplace);
+            }
             push_flagged(&mut targets, REPLACING_FLAG, self.replaces);
             if self.behind {
                 targets.push(SYSTEM_FIRST_FLAG.to_string());
@@ -151,6 +187,9 @@ impl<'plan> PlanRows<'plan> {
                 verb: Verb::Replace,
                 arguments: targets,
             });
+        }
+        if self.has_services() {
+            return Ok(self.install_starting(targets));
         }
         let verb = if self.behind {
             Verb::Update
@@ -161,6 +200,18 @@ impl<'plan> PlanRows<'plan> {
             verb,
             arguments: targets,
         })
+    }
+
+    fn install_starting(self, mut arguments: Vec<String>) -> HelperCall {
+        push_flagged(&mut arguments, START_FLAG, self.start);
+        push_flagged(&mut arguments, JOIN_FLAG, self.join);
+        if self.behind {
+            arguments.push(SYSTEM_FIRST_FLAG.to_string());
+        }
+        HelperCall {
+            verb: Verb::InstallStarting,
+            arguments,
+        }
     }
 
     fn install_anyway(&self) -> Result<HelperCall, CallError> {
@@ -178,6 +229,8 @@ impl<'plan> PlanRows<'plan> {
         let mut arguments = self.builds;
         push_flagged(&mut arguments, REPO_FLAG, repo);
         push_flagged(&mut arguments, TARGET_FLAG, targets);
+        push_flagged(&mut arguments, START_FLAG, self.start);
+        push_flagged(&mut arguments, JOIN_FLAG, self.join);
         if self.behind {
             arguments.push(SYSTEM_FIRST_FLAG.to_string());
         }
@@ -243,276 +296,4 @@ fn built_arguments(aur: &[Value]) -> Result<Vec<String>, CallError> {
 }
 
 #[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-
-    const TOOL_COMMIT: &str = "1111111111111111111111111111111111111111";
-    const LIB_COMMIT: &str = "2222222222222222222222222222222222222222";
-
-    fn row(name: &str, source: &str, reason: &str) -> Value {
-        json!({"name": name, "source": source, "reason": reason})
-    }
-
-    fn argv_of(plan: &Value) -> Vec<String> {
-        let call = HelperCall::for_plan(plan).unwrap();
-        call.argv().into_iter().map(String::from).collect()
-    }
-
-    fn aur_install(system_first: &Value) -> Value {
-        json!({
-            "kind": "install",
-            "packages": [
-                row("gtk4", "repo", "dependency"),
-                row("cargo", "repo", "build_tool"),
-                row("libtool-bin", "aur", "dependency"),
-                row("tool", "aur", "target"),
-                row("tool-cli", "aur", "dependency"),
-            ],
-            "aur": [
-                {"package": "libtool-bin", "base": "libtool-bin", "commit": LIB_COMMIT},
-                {"package": "tool", "base": "tool", "commit": TOOL_COMMIT},
-                {"package": "tool-cli", "base": "tool", "commit": TOOL_COMMIT},
-            ],
-            "system_first": system_first,
-        })
-    }
-
-    #[test]
-    fn a_repo_app_with_an_aur_companion_names_both_as_targets_of_one_built_install() {
-        let plan = json!({
-            "kind": "install",
-            "packages": [
-                row("steam", "repo", "target"),
-                row("lib32-mesa", "repo", "dependency"),
-                row("ge-proton", "aur", "target"),
-            ],
-            "aur": [{"package": "ge-proton", "base": "ge-proton", "commit": TOOL_COMMIT}],
-            "system_first": null,
-        });
-        let built = format!("ge-proton@{TOOL_COMMIT}/ge-proton");
-        assert_eq!(
-            argv_of(&plan),
-            [
-                "install-built",
-                built.as_str(),
-                "--repo",
-                "steam",
-                "lib32-mesa",
-                "--target",
-                "steam",
-                "ge-proton"
-            ]
-        );
-    }
-
-    #[test]
-    fn a_repo_install_installs_only_its_target() {
-        let plan = json!({
-            "kind": "install",
-            "packages": [row("gimp", "repo", "target"), row("babl", "repo", "dependency")],
-            "aur": [],
-            "system_first": null,
-        });
-        assert_eq!(argv_of(&plan), ["install", "gimp"]);
-    }
-
-    #[test]
-    fn an_install_behind_the_mirrors_updates_the_system_with_it() {
-        let plan = json!({
-            "kind": "install",
-            "packages": [row("gimp", "repo", "target"), row("glibc", "repo", "update")],
-            "aur": [],
-            "system_first": {"count": 1, "download": 10, "restart": true},
-        });
-        assert_eq!(argv_of(&plan), ["update", "gimp"]);
-    }
-
-    #[test]
-    fn an_install_that_replaces_names_them_under_replace_and_the_system_first_when_behind() {
-        let plan = json!({
-            "kind": "install",
-            "packages": [
-                row("libfprint-egismoc-sdcp", "repo", "target"),
-                row("glibc", "repo", "update"),
-            ],
-            "replaces": ["libfprint"],
-            "aur": [],
-            "system_first": {"count": 1, "download": 10, "restart": false},
-        });
-        assert_eq!(
-            argv_of(&plan),
-            [
-                "replace",
-                "libfprint-egismoc-sdcp",
-                "--replacing",
-                "libfprint",
-                "--system-first"
-            ]
-        );
-        let mut current = plan;
-        current["system_first"] = Value::Null;
-        assert_eq!(
-            argv_of(&current),
-            [
-                "replace",
-                "libfprint-egismoc-sdcp",
-                "--replacing",
-                "libfprint"
-            ]
-        );
-        let replacing_nothing = json!({
-            "kind": "install",
-            "packages": [row("libfprint", "repo", "target")],
-            "replaces": [],
-            "system_first": {"count": 0, "download": 0, "restart": false},
-        });
-        assert_eq!(argv_of(&replacing_nothing), ["update", "libfprint"]);
-    }
-
-    #[test]
-    fn a_replace_is_refused_beside_aur_builds_or_ended_holds_instead_of_dropped() {
-        let mut built = aur_install(&Value::Null);
-        built["replaces"] = json!(["libfprint"]);
-        assert_eq!(
-            HelperCall::for_plan(&built),
-            Err(CallError::ReplaceWithBuilds)
-        );
-        let anyway = json!({
-            "kind": "install",
-            "ends_holds": true,
-            "packages": [row("firefox", "repo", "target")],
-            "replaces": ["libfprint"],
-            "aur": [],
-            "system_first": {"count": 0, "download": 0, "restart": false},
-        });
-        assert_eq!(
-            HelperCall::for_plan(&anyway),
-            Err(CallError::ReplaceEndingHolds)
-        );
-    }
-
-    #[test]
-    fn install_anyway_updates_the_system_with_its_target_after_ending_the_hold() {
-        let plan = json!({
-            "kind": "install",
-            "ends_holds": true,
-            "packages": [row("firefox", "repo", "target"), row("glibc", "repo", "update")],
-            "aur": [],
-            "system_first": {"count": 1, "download": 10, "restart": true},
-        });
-        assert_eq!(argv_of(&plan), ["update", "--anyway", "firefox"]);
-        let without_target = json!({"kind": "install", "ends_holds": true, "packages": []});
-        assert_eq!(
-            HelperCall::for_plan(&without_target),
-            Err(CallError::NoTarget)
-        );
-    }
-
-    #[test]
-    fn a_remove_names_its_target_and_leaves_dependencies_to_pacman() {
-        let plan = json!({
-            "kind": "remove",
-            "packages": [row("gimp", "repo", "target"), row("babl", "repo", "dependency")],
-        });
-        assert_eq!(argv_of(&plan), ["remove", "gimp"]);
-    }
-
-    #[test]
-    fn update_all_and_repair_take_no_names() {
-        let update_all =
-            json!({"kind": "update_all", "packages": [row("glibc", "repo", "update")]});
-        assert_eq!(argv_of(&update_all), ["update"]);
-        assert_eq!(argv_of(&json!({"kind": "repair"})), ["repair"]);
-    }
-
-    #[test]
-    fn an_aur_install_builds_in_order_and_groups_split_packages_of_one_base() {
-        let lib = format!("libtool-bin@{LIB_COMMIT}/libtool-bin");
-        let tool = format!("tool@{TOOL_COMMIT}/tool,tool-cli");
-        assert_eq!(
-            argv_of(&aur_install(&Value::Null)),
-            [
-                "install-built",
-                lib.as_str(),
-                tool.as_str(),
-                "--repo",
-                "gtk4",
-                "cargo",
-                "--target",
-                "tool"
-            ]
-        );
-    }
-
-    #[test]
-    fn an_aur_install_behind_the_mirrors_builds_under_install_built_with_the_system_first() {
-        let behind = json!({"count": 3, "download": 0, "restart": false});
-        let lib = format!("libtool-bin@{LIB_COMMIT}/libtool-bin");
-        let tool = format!("tool@{TOOL_COMMIT}/tool,tool-cli");
-        assert_eq!(
-            argv_of(&aur_install(&behind)),
-            [
-                "install-built",
-                lib.as_str(),
-                tool.as_str(),
-                "--repo",
-                "gtk4",
-                "cargo",
-                "--target",
-                "tool",
-                "--system-first"
-            ]
-        );
-    }
-
-    #[test]
-    fn a_split_group_names_only_the_target_package_as_the_app() {
-        let plan = json!({
-            "kind": "install",
-            "packages": [row("tool-cli", "aur", "dependency"), row("tool", "aur", "target")],
-            "aur": [
-                {"package": "tool-cli", "base": "tool", "commit": TOOL_COMMIT},
-                {"package": "tool", "base": "tool", "commit": TOOL_COMMIT},
-            ],
-            "system_first": null,
-        });
-        let tool = format!("tool@{TOOL_COMMIT}/tool-cli,tool");
-        assert_eq!(
-            argv_of(&plan),
-            ["install-built", tool.as_str(), "--target", "tool"]
-        );
-    }
-
-    #[test]
-    fn a_plan_without_a_target_or_a_known_kind_is_refused() {
-        let empty_install = json!({"kind": "install", "packages": []});
-        assert_eq!(
-            HelperCall::for_plan(&empty_install),
-            Err(CallError::NoTarget)
-        );
-        assert_eq!(
-            HelperCall::for_plan(&json!({"kind": "downgrade"})),
-            Err(CallError::UnknownKind(Some("downgrade".to_string())))
-        );
-    }
-
-    #[test]
-    fn an_aur_build_without_its_commit_is_refused() {
-        let plan = json!({
-            "kind": "install",
-            "aur": [{"package": "tool", "base": "tool"}],
-        });
-        assert_eq!(
-            HelperCall::for_plan(&plan),
-            Err(CallError::UnreadableBuild("tool".to_string()))
-        );
-    }
-
-    #[test]
-    fn every_verb_waits_for_pacman_except_repair_which_clears_a_stale_lock() {
-        assert!(Verb::Install.waits_for_pacman());
-        assert!(!Verb::Repair.waits_for_pacman());
-    }
-}
+mod tests;

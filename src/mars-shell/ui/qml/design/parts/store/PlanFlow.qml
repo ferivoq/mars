@@ -20,7 +20,9 @@ Item {
     readonly property bool endSaysNothing: job.stage === "canceled" || job.error?.code === "canceled"
                                            || (job.stage === "done" && job.outcome?.restart !== true
                                                && (job.outcome?.hook_errors ?? []).length === 0
-                                               && (job.outcome?.pacnew ?? 0) === 0)
+                                               && (job.outcome?.pacnew ?? 0) === 0
+                                               && (job.outcome?.joined ?? []).length === 0
+                                               && (job.outcome?.not_started ?? []).length === 0)
     readonly property bool ownsEveryJob: jobTitles.length === 0
     readonly property bool dismissNow: jobEnded && endSaysNothing && seeing && ownsEveryJob
     readonly property bool jobIsStarted: startedJob !== "" && job.id === startedJob
@@ -69,12 +71,14 @@ Item {
             enoughSpace: given.enough_space !== false, restart: given.restart === true,
             systemFirst: first === null ? null : { count: first.count, download: first.download, restart: first.restart === true },
             firstAur: given.first_aur ?? [], news: given.news ?? [], newsChecked: given.news_checked !== false,
-            endsHolds: given.ends_holds === true, held: given.held ?? null, replaces: given.replaces ?? []
+            endsHolds: given.ends_holds === true, held: given.held ?? null, replaces: given.replaces ?? [],
+            services: { start: given.services?.start ?? [], join: given.services?.join ?? [] }
         }
     }
     function needsPlanSheet(): bool {
         return plan.kind === "update_all" || plan.kind === "repair" || plan.systemFirst !== null
             || plan.news.length > 0 || !plan.enoughSpace || plan.replaces.length > 0
+            || plan.services.start.length > 0
     }
     function planned(): void {
         if (plan.endsHolds)
@@ -171,6 +175,8 @@ Item {
         if (ended.stage === "failed" && ended.error?.code !== "canceled")
             return ended.error?.msg ?? ""
         const hookErrors = ended.outcome?.hook_errors ?? []
+        if (ended.stage === "done" && (ended.outcome?.not_started ?? []).length > 0)
+            return `${ended.title} is installed, but its service didn't start.`
         if (ended.stage !== "done" || hookErrors.length === 0)
             return ""
         return `${changedWords}, but a step after it failed (${hookErrors.join(", ")}).`
@@ -181,7 +187,8 @@ Item {
         const pacnew = ended.outcome?.pacnew ?? 0
         const kept = pacnew > 0 ? `${Format.count(pacnew, "new settings file", "new settings files")} saved as .pacnew.` : ""
         const restart = ended.outcome?.restart === true ? "Restart to finish." : ""
-        return [restart, kept].filter(words => words !== "").join(" ")
+        const joined = (ended.outcome?.joined ?? []).length > 0 ? `Log out and back in to finish setting up ${ended.title}.` : ""
+        return [restart, joined, kept].filter(words => words !== "").join(" ")
     }
 
     Topic { id: jobTopic; name: flow.follows || flow.dismissing ? "store.job" : "" }

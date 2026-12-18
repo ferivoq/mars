@@ -67,7 +67,7 @@ worked out before the password prompt (STORE-BUILD.plan.md contract §4).
   another AUR package, resolved the same way (deps first in `aur`, at most 12). Repo rows are
   printed twice (runtime deps alone, then with build tools): a row only the second run has is
   `build_tool`, so tools pulled in by tools count too. AUR rows carry `source: aur`, no sizes.
-- An app may come with packages (`[[with]]` in `mars/.local/share/mars/store/curated.toml`,
+- An app may come with packages (`[[with]]` in any of `mars/.local/share/mars/store/curated/*.toml`,
   read at each plan): an install of a repo app also installs its repo companions as targets,
   and when it has an AUR companion that isn't installed yet (Steam's GE-Proton) it plans as that
   companion's AUR install with the app and its repo companions as repo targets, so one
@@ -75,4 +75,9 @@ worked out before the password prompt (STORE-BUILD.plan.md contract §4).
   package of its name or of a name it provides is installed (`proton-ge-custom` built from
   source); when its AUR side can't be planned (offline, gone) the app plans alone. Companions of an AUR app are ignored;
   a remove never takes them.
+- A package may need its service started (`[[service]]` with `package`, `start` units and `join`
+  groups, in the same curated files, read at each plan). The plan's `services` is `{start, join}`:
+  the de-duplicated union over the rows of reason `target`, empty lists when none; a remove
+  plans none. The sheet says "Starts a background service" for it, and the job passes both to
+  the helper (job/CONTEXT.md).
 - `pacnew` is always 0 until a later slice counts the `.pacnew` files a plan would leave.

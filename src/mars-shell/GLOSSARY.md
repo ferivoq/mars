@@ -335,16 +335,29 @@ One of several packages of the same app (`localsend`, `localsend-bin`, `localsen
 app's page lists the others as "Other versions".
 _Avoid_: flavour, alternative, fork
 
+**Service start**:
+What an install does beyond installing: it starts the app's system services and adds the person
+to the app's own groups, in the same password prompt, because Arch packages never do. A curated
+`[[service]]` entry names them per package; the person logs out and back in for a group to count.
+_Avoid_: autostart, enable
+
 **Catalog**:
 The one file, built daily from the Arch AppStream catalog, Flathub's content, the AUR and the
-curated file, that gives the Store its pictures and text. It describes apps; it never decides
+curated files, that gives the Store its pictures and text. It describes apps; it never decides
 what gets installed.
 _Avoid_: index, database, feed
 
-**Curated file**:
-The hand-edited file in this repo that the daily catalog build reads: the decisions no rule
-can make.
-_Avoid_: allowlist (when meaning the whole file), config
+**Curated files**:
+The hand-edited files in `mars/.local/share/mars/store/curated/` that the daily catalog build
+reads: the decisions no rule can make. One file per kind of app (`browsers.toml`, `chat.toml`,
+...), and any entry may go in any of them; the build reads them all as one.
+_Avoid_: allowlist (when meaning the whole folder), config, curated.toml
+
+**Written app**:
+An app whose page a curated file writes itself, for a package no catalog describes: its text,
+icon and screenshots come from its own metainfo file, from fields written in the curated file,
+or both. It has no release notes.
+_Avoid_: custom app, manual entry
 
 **Update all**:
 The Store's only way to update: every repo package together (`pacman -Syu`), then AUR

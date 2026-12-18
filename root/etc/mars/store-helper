@@ -2,8 +2,12 @@
 """The Store's root half: mars-store runs it through pkexec, and the verb picks the polkit action.
 
   store-helper install PKG...   download, then install from the repos
-  store-helper remove PKG...    remove, with the dependencies nothing else needs; refused when a
-                                PKG is in KEPT
+  store-helper install-starting PKG... [--start UNIT...] [--join GROUP...] [--system-first]
+                                the upgrade (and cache trim) if --system-first, install as install
+                                does, then start the app's services and join its groups (SERVICES)
+  store-helper remove PKG...    stop and disable the PKGs' own enabled units, remove them with the
+                                dependencies nothing else needs, then leave their own groups;
+                                refused when a PKG is in KEPT
   store-helper update [PKG...]  sync, Mars's repo packages and the keyring first, upgrade
                                 everything (and install PKG...), then the hardware fixes, then
                                 trim pacman's package cache
@@ -17,7 +21,8 @@
   store-helper repair           finish a half-done job: a stale lock, a replace cut off, the
                                 upgrade, what an update cut off left unfinished, then packages
                                 with files missing
-  store-helper install-built BASE@COMMIT/PKG[,PKG]... [--repo PKG...] --target PKG... [--system-first]
+  store-helper install-built BASE@COMMIT/PKG[,PKG]... [--repo PKG...] --target PKG...
+                             [--start UNIT...] [--join GROUP...] [--system-first]
                                 the upgrade (and cache trim) if --system-first, the repo PKGs as
                                 dependencies, each AUR build in order (--target PKGs explicit, other
                                 new ones as dependencies, the rest keep their reason), then removes
@@ -29,7 +34,21 @@ replace's --replacing is required, comes once and names at least one OLD, none o
 --system-first, if given, comes last.
 Flags come in that order, once each; --target is required and names built PKGs, and may also name
 --repo PKGs. update never builds, as its password is kept. Names are package names, commits 40 hex digits, at most 500 names and bases in
-all. Anything else exits 2 before acting.
+all. UNITs are plain system unit names (.service, .socket, .timer or .path, no template), GROUPs
+group names, each once; install-starting names at least one of them. Anything else exits 2 before
+acting.
+
+SERVICES: install-starting and install-built start each UNIT (systemctl enable --now) once the
+install has succeeded, only where its file in UNITS belongs to a package of the call or one the
+job installed; another is logged and not started. The person who typed the password (pkexec's
+PKEXEC_UID, a uid from 1000 to 59999) joins each GROUP through tripwire add, so the tripwire asks
+nothing, only where a sysusers.d file of such a package declares it, no other sysusers.d file
+does (systemd's basic.conf declares wheel, input, kvm...) and it isn't in NEVER_JOINED (groups
+that are root by another name). done then says {"started", "not_started"} and {"joined"}. Starting
+a daemon can weaken the machine, so install-starting has a polkit action of its own that asks every
+time: install's kept password never starts anything. remove takes nothing from the caller for
+this: it finds the units and groups of the PKGs itself, stops and disables those enabled before
+the transaction (enabled again if it fails) and takes the person out of those groups after it.
 
 A build runs as a throwaway user in a unit of its own (BUILD_UNIT) that sees no home, writes
 only its cache folder and reaches the internet but no local address except the DNS servers: it clones the AUR repo of BASE, checks out COMMIT and runs makepkg, with
@@ -121,6 +140,8 @@ import functools
 import ipaddress
 import json
 import os
+import pwd
+import grp
 import re
 import shutil
 import signal
@@ -176,12 +197,21 @@ MARKER = "mars-store: changing"
 NAME = re.compile(r"[a-z0-9@._+][a-z0-9@._+-]{0,127}")
 MAX_NAMES = 500
 BUILD = re.compile(rf"({NAME.pattern})@([0-9a-f]{{40}})/({NAME.pattern}(?:,{NAME.pattern})*)")
-Call = collections.namedtuple("Call", "verb names builds targets system_first anyway")
+Call = collections.namedtuple("Call", "verb names builds targets system_first anyway start join")
+UNIT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,200}\.(?:service|socket|timer|path)")
+GROUP = re.compile(r"[a-z_][a-z0-9_-]{0,31}")
+UNITS = Path("/usr/lib/systemd/system")
+SYSUSERS = (Path("/usr/lib/sysusers.d"), Path("/etc/sysusers.d"), Path("/run/sysusers.d"))
+TRIPWIRE = "/usr/lib/mars/root/tripwire"
+PERSON_UIDS = range(1000, 60000)
+NEVER_JOINED = frozenset(("root", "wheel", "sudo", "adm", "sys", "systemd-journal", "wireshark",
+                          "docker", "lxd", "incus", "incus-admin", "libvirt", "kvm", "disk", "input",
+                          "tty", "uucp", "video", "render", "audio", "network", "storage", "log"))
 STEP = re.compile(r"\((\d+)/(\d+)\) (?:installing|upgrading|reinstalling|downgrading|removing) (\S+)")
 PKGFILE = re.compile(r"(.+)-([^-]+-[^-]+)-[^-]+\.pkg\.tar(?:\.\w+)?")
 KEEP = 2
 LINE_LIMIT = 65536
-WHY = {"install": "Installing apps", "remove": "Removing apps", "update": "Updating the system",
+WHY = {"install": "Installing apps", "install-starting": "Installing apps", "remove": "Removing apps", "update": "Updating the system",
        "repair": "Repairing the system", "install-built": "Installing apps",
        "replace": "Replacing software"}
 FAILURES = [
@@ -575,9 +605,125 @@ def remove(job: Job, call: Call) -> dict:
     if kept:
         raise Failed("pacman_failed", f"Couldn't remove {listed(kept)}: Mars needs "
                                       f"{'it' if len(kept) == 1 else 'them'}.")
-    job.run(["pacman", "-Rs", "--noconfirm", "--", *call.names], "remove", True)
+    files = own_files(call.names)
+    stopped = [u for u in units_in(files) if systemctl("is-enabled", "--quiet", u)]
+    for unit in stopped:
+        systemctl("disable", "--now", unit)
+    try:
+        job.run(["pacman", "-Rs", "--noconfirm", "--", *call.names], "remove", True)
+    except Failed:
+        for unit in stopped:
+            systemctl("enable", "--now", unit)
+        raise
+    leave_groups(groups_declared(files))
     note_removed(call.names, True)
     return {}
+
+
+def install_starting(job: Job, call: Call) -> dict:
+    if call.system_first:
+        upgrade(job, [])
+    install(job, call)
+    freed = {"freed": sweep_cache(job)} if call.system_first else {}
+    return {**freed, **start_services(job, call, call.names)}
+
+
+def systemctl(*args: str) -> bool:
+    verb, *rest = args
+    done = subprocess.run(["systemctl", verb, *rest[:-1], "--", rest[-1]], stdin=subprocess.DEVNULL,
+                          capture_output=True, text=True, errors="replace")
+    if done.returncode != 0 and verb != "is-enabled":
+        say(log=f"systemctl {verb} {rest[-1]}: {done.stderr.strip()}")
+    return done.returncode == 0
+
+
+def own_files(packages: list[str]) -> set[str]:
+    return set(query(["-Qql", "--", *packages]).splitlines()) if packages else set()
+
+
+def units_in(files: set[str]) -> list[str]:
+    return sorted(Path(f).name for f in files
+                  if Path(f).parent == UNITS and UNIT.fullmatch(Path(f).name))
+
+
+def sysusers_groups(path: Path) -> set[str]:
+    try:
+        text = path.read_text(errors="replace")
+    except OSError:
+        return set()
+    return {words[1] for words in map(str.split, text.splitlines())
+            if len(words) >= 2 and words[0] in ("g", "u")}
+
+
+def groups_declared(files: set[str]) -> set[str]:
+    """Groups the sysusers.d files among FILES declare and no other sysusers.d file does."""
+    ours = [Path(f) for f in files if Path(f).parent in SYSUSERS and f.endswith(".conf")]
+    others = [p for folder in SYSUSERS if folder.is_dir() for p in folder.glob("*.conf")
+              if str(p) not in files]
+    declared = set().union(*map(sysusers_groups, ours))
+    elsewhere = set().union(*map(sysusers_groups, others))
+    return {g for g in declared - elsewhere - NEVER_JOINED if GROUP.fullmatch(g)}
+
+
+def person() -> str | None:
+    uid = os.environ.get("PKEXEC_UID", "")
+    if not (uid.isascii() and uid.isdigit()) or int(uid) not in PERSON_UIDS:
+        return None
+    try:
+        return pwd.getpwuid(int(uid)).pw_name
+    except KeyError:
+        return None
+
+
+def start_services(job: Job, call: Call, packages: list[str]) -> dict:
+    if not call.start and not call.join:
+        return {}
+    files = own_files(sorted({*packages, *(installed() - job.before)}))
+    ours = set(units_in(files))
+    started = [u for u in call.start if u in ours and systemctl("enable", "--now", u)]
+    for unit in call.start:
+        if unit not in ours:
+            say(log=f"store-helper: {unit} isn't a unit of what this job installed")
+    said = {"started": started, "not_started": [u for u in call.start if u not in started]} \
+        if call.start else {}
+    if call.join:
+        said["joined"] = join_groups(call.join, groups_declared(files))
+    return said
+
+
+def join_groups(wanted: list[str], allowed: set[str]) -> list[str]:
+    name = person()
+    if name is None:
+        say(log="store-helper: no person to join to groups (not run through pkexec)")
+        return []
+    joined = []
+    for group in wanted:
+        if group not in allowed:
+            say(log=f"store-helper: {group} isn't a group only what this job installed declares")
+            continue
+        done = subprocess.run([TRIPWIRE, "add", name, group], stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, errors="replace")
+        if done.returncode == 0:
+            joined.append(group)
+        else:
+            say(log=f"tripwire add {group}: {done.stderr.strip()}")
+    return joined
+
+
+def leave_groups(groups: set[str]) -> None:
+    name = person()
+    if name is None:
+        return
+    for group in sorted(groups):
+        try:
+            members = grp.getgrnam(group).gr_mem
+        except KeyError:
+            continue
+        if name in members:
+            done = subprocess.run(["gpasswd", "-d", name, "--", group], stdin=subprocess.DEVNULL,
+                                  capture_output=True, text=True, errors="replace")
+            if done.returncode != 0:
+                say(log=f"gpasswd -d {group}: {done.stderr.strip()}")
 
 
 def hardware_fixes(job: Job) -> None:
@@ -795,7 +941,8 @@ def install_built(job: Job, call: Call) -> dict:
         with contextlib.suppress(Failed):
             remove_unneeded(job, installed() - job.before)
     note_removed(call.targets, False)
-    return {"freed": sweep_cache(job)} if call.system_first else {}
+    freed = {"freed": sweep_cache(job)} if call.system_first else {}
+    return {**freed, **start_services(job, call, call.targets)}
 
 
 def build(job: Job, n: int, base: str, commit: str, packages: list[str]) -> list[str]:
@@ -926,7 +1073,7 @@ def repair(job: Job, call: Call) -> dict:
     return {}
 
 
-VERBS = {"install": (install, 1), "remove": (remove, 1), "update": (update, 0), "repair": (repair, 0),
+VERBS = {"install": (install, 1), "install-starting": (install_starting, 1), "remove": (remove, 1), "update": (update, 0), "repair": (repair, 0),
          "install-built": (install_built, 0), "replace": (replace, 1)}
 
 
@@ -934,7 +1081,7 @@ def parse(args: list[str]) -> Call | None:
     if not args or args[0] not in VERBS:
         return None
     verb, names = args[0], args[1:]
-    builds, targets, system_first, anyway = [], [], False, False
+    builds, targets, system_first, anyway, start, join = [], [], False, False, [], []
     if verb == "update" and names[:1] == ["--anyway"]:
         anyway, names = True, names[1:]
         if not names:
@@ -948,9 +1095,17 @@ def parse(args: list[str]) -> Call | None:
         names, targets = names[:at], names[at + 1:]
         if not targets or not all(NAME.fullmatch(n) for n in targets) or set(names) & set(targets):
             return None
-    if verb == "install-built":
+    if verb in ("install-built", "install-starting"):
         if names and names[-1] == "--system-first":
             system_first, names = True, names[:-1]
+        joining = flagged(names, "--join", GROUP)
+        starting = joining and flagged(joining[0], "--start", UNIT)
+        if starting is None:
+            return None
+        names, start, join = starting[0], starting[1], joining[1]
+        if verb == "install-starting" and not start and not join:
+            return None
+    if verb == "install-built":
         if "--target" not in names:
             return None
         at = names.index("--target")
@@ -970,12 +1125,24 @@ def parse(args: list[str]) -> Call | None:
         made = {p for _, _, packages in builds for p in packages}
         if not set(targets) & made or not set(targets) <= made | set(names):
             return None
-    total = len(names) + len(targets) + sum(1 + len(packages) for _, _, packages in builds)
+    total = len(names) + len(targets) + len(start) + len(join) + sum(
+        1 + len(packages) for _, _, packages in builds)
     if verb == "repair" and names:
         return None
     if len(names) < VERBS[verb][1] or total > MAX_NAMES or not all(NAME.fullmatch(n) for n in names):
         return None
-    return Call(verb, names, builds, targets, system_first, anyway)
+    return Call(verb, names, builds, targets, system_first, anyway, start, join)
+
+
+def flagged(names: list[str], flag: str, pattern: re.Pattern) -> tuple | None:
+    """(what comes before FLAG, the values after it), or None when they don't fit."""
+    if flag not in names:
+        return names, []
+    at = names.index(flag)
+    values = names[at + 1:]
+    if not values or not all(pattern.fullmatch(v) for v in values) or len(set(values)) != len(values):
+        return None
+    return names[:at], values
 
 
 def in_scope() -> bool:
@@ -1058,8 +1225,11 @@ def run_job(call: Call) -> int:
 
 
 def main(args: list[str]) -> int:
+    caller = os.environ.get("PKEXEC_UID", "")
     os.environ.clear()
     os.environ.update(PATH="/usr/bin", LC_ALL="C")
+    if caller.isascii() and caller.isdigit():
+        os.environ["PKEXEC_UID"] = caller
     os.umask(0o022)
     if os.geteuid() != 0:
         print("store-helper: runs as root (mars-store calls it through pkexec)", file=sys.stderr)

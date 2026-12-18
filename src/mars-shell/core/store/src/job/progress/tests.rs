@@ -181,3 +181,19 @@ fn a_failure_keeps_only_the_last_lines_of_a_long_step() {
         format!("line {}", MOST_STEP_LINES + 4)
     );
 }
+
+#[test]
+fn a_finished_job_passes_on_the_services_the_helper_started_and_the_groups_joined() {
+    let shown = progress_after(&[
+        r#"{"started": true}"#,
+        r#"{"done": {"unchanged": false, "started": ["a.service"], "not_started": ["b.service"], "joined": ["nordvpn"]}}"#,
+    ])
+    .to_json();
+    let outcome = &shown["outcome"];
+    assert_eq!(outcome["started"], json!(["a.service"]));
+    assert_eq!(outcome["not_started"], json!(["b.service"]));
+    assert_eq!(outcome["joined"], json!(["nordvpn"]));
+    let plain = progress_after(LIBREOFFICE_INSTALL).to_json();
+    assert_eq!(plain["outcome"]["started"], json!([]));
+    assert_eq!(plain["outcome"]["joined"], json!([]));
+}

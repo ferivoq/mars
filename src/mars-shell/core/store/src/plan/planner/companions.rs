@@ -1,27 +1,21 @@
-use std::fs;
-use std::io;
-
 use toml_edit::DocumentMut;
 use toml_edit::TomlError;
 
-use crate::plan::curated_file;
+use crate::plan::curated_texts;
 
 const WITH_TABLE: &str = "with";
 
 #[must_use]
 pub(super) fn of(app: &str) -> Vec<String> {
-    let path = curated_file();
-    match fs::read_to_string(&path) {
-        Ok(text) => listed(&text, app).unwrap_or_else(|error| {
-            log::warn!("reading {}: {error}", path.display());
-            Vec::new()
-        }),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
-        Err(error) => {
-            log::warn!("reading {}: {error}", path.display());
-            Vec::new()
-        }
-    }
+    curated_texts()
+        .into_iter()
+        .flat_map(|(path, text)| {
+            listed(&text, app).unwrap_or_else(|error| {
+                log::warn!("reading {}: {error}", path.display());
+                Vec::new()
+            })
+        })
+        .collect()
 }
 
 fn listed(text: &str, app: &str) -> Result<Vec<String>, TomlError> {
