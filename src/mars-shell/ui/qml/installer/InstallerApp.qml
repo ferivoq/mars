@@ -22,6 +22,7 @@ Window {
 
     FocusScope {
         id: root
+        objectName: "installerScreen"
         anchors.fill: parent
         focus: true
         Keys.onPressed: event => {
@@ -51,8 +52,20 @@ Window {
 
         InstallerCard {
             id: card
+            objectName: "installerCard"
             anchors.centerIn: parent
             flow: installer
+        }
+
+        Loader {
+            active: HandsFeed.active
+            sourceComponent: Component {
+                InstallerHands {
+                    window: app
+                    flow: installer
+                    installerCard: card
+                }
+            }
         }
 
         Toast {

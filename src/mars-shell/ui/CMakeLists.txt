@@ -196,6 +196,7 @@ set(MARS_UI_DESKTOP_SOURCES
     src/installer/installerhost.h src/installer/installerhost.cpp
     src/installer/zoneclock.h src/installer/zoneclock.cpp
     src/installer/qrmatrix.h src/installer/qrmatrix.cpp
+    src/installer/handsfeed.h src/installer/handsfeed.cpp
     src/installer/catalog.h src/installer/catalog.cpp
     src/installer/wifi.h src/installer/wifi.cpp
     src/installer/wifiagent.h src/installer/wifiagent.cpp

@@ -56,3 +56,16 @@ refresh: the gallery acts on its words.
   a choice, then `type x active` while it fades).
 - `click NAME [X Y]`, `hold NAME X Y DX DY` (a drag): NAME is a part of the cards or a field's
   name (`shift` is the keypad's Shift key, which steps off, on, locked).
+
+## The installer's hands
+
+The installer window has no dev core, so nothing reaches `open hands`. A rig build started with
+`MARS_INSTALLER_HANDS=1` reads Drive's words from standard input instead (`HandsFeed`, a line
+per command), and `InstallerHands` registers `installer` (the window), `flow` (`InstallerFlow`),
+`repairs` (`InstallerRepairFlow`) and `page` (the page shown): `call flow takeOver`, `call page
+showLog`, `shot installerScreen FILE`. A repair task is reached with `call repairs start`, `call
+repairs send {"kind":"unlock","disk":"ID"} repairActions` and `call repairs order
+{"kind":"fix_startup"}` (a JSON word holds no spaces). Run it against `mars-installd --fixture`
+with the rig's renderer settings (`OFFSCREEN` in `tools/rig`) and `DISPLAY` kept, or rounded
+boxes are not drawn. It loads the built QML only: `MARS_UI_QML_DIR` leaves the window 0×0, so
+rebuild after a QML edit.

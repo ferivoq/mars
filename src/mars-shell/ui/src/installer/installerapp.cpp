@@ -10,11 +10,13 @@
 #include "design/icons.h"
 #include "installer/catalog.h"
 #include "installer/engineclient.h"
+#include "installer/handsfeed.h"
 #include "installer/installerhost.h"
 #include "installer/installerlook.h"
 #include "motion/spring.h"
 #include "shell/enginesetup.h"
 #include "shell/qmlhotreload.h"
+#include "shell/shell.h"
 
 using namespace Qt::StringLiterals;
 
@@ -91,6 +93,12 @@ int installerMain(int &argc, char **argv)
     InstallerLook::instance()->seed();
     InstallerCatalog::instance()->configure(arguments->data);
     EngineClient::instance()->start(arguments->socket);
+    if (kRigBuild && qEnvironmentVariableIsSet("MARS_INSTALLER_HANDS")) {
+        Shell::Options options;
+        options.profile = u"dev"_s;
+        Shell::instance()->configure(options);
+        HandsFeed::instance()->listenToStandardInput();
+    }
 
     IconTheme::setup();
     QQmlApplicationEngine engine;
