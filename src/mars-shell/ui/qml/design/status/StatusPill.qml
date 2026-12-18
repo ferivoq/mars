@@ -5,6 +5,7 @@ RoundedBox {
     id: pill
 
     property string text
+    property color ink: Theme.fg
 
     readonly property int padX: 8
     readonly property real groundAlpha: 0.07
@@ -12,7 +13,7 @@ RoundedBox {
     implicitWidth: words.implicitWidth + 2 * padX
     implicitHeight: Tokens.chipHeight
     radius: Tokens.pillCorner(height)
-    color: Theme.alpha(Theme.fg, groundAlpha)
+    color: Theme.alpha(pill.ink, groundAlpha)
     Accessible.role: Accessible.StaticText
     Accessible.name: pill.text
 
@@ -22,6 +23,6 @@ RoundedBox {
         text: pill.text
         size: Tokens.caption
         font.weight: Font.DemiBold
-        color: Theme.alpha(Theme.fg, Tokens.secondaryAlpha)
+        color: Theme.alpha(pill.ink, Tokens.secondaryAlpha)
     }
 }

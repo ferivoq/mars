@@ -29,7 +29,7 @@ Nudge {
     readonly property BrandArt brand: BrandArt { brand: appCard.card.brand ?? null }
     readonly property color art: brand.art
     readonly property color ink: brand.ink
-    readonly property var row: ({ id: card.app, state: card.state, desktop: card.desktop })
+    readonly property var row: ({ id: card.app, state: card.state, desktop: card.desktop, extension: card.extension === true })
     readonly property list<Item> parts: [lockup.iconItem, lockup.nameItem, lockup.summaryItem, button]
 
     function aim(): void {
@@ -52,7 +52,7 @@ Nudge {
         }
     }
     Accessible.role: Accessible.Button
-    Accessible.name: card.name
+    Accessible.name: Format.storeSpokenName(card)
     Accessible.onPressAction: appCard.pick()
 
     RoundedBox {
@@ -106,11 +106,13 @@ Nudge {
             width: button.visible ? button.x - Tokens.pad : foot.width
             anchors.verticalCenter: parent.verticalCenter
             icon: appCard.card.icon ?? ""
+            glyph: Format.storeGlyph(appCard.card)
             name: appCard.card.name
             summary: button.note !== "" ? button.note : appCard.card.summary ?? ""
             summaryError: button.failure !== ""
             errorInk: appCard.brand.dangerInk
             kicker: appCard.kicker
+            extension: appCard.card.extension === true
             iconSize: appCard.wide ? appCard.wideIcon : appCard.halfIcon
             nameRole: appCard.wide ? "display" : "headline"
             ink: appCard.ink

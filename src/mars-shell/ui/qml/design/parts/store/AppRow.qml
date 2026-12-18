@@ -47,7 +47,7 @@ Nudge {
         }
     }
     Accessible.role: Accessible.Button
-    Accessible.name: row.name
+    Accessible.name: Format.storeSpokenName(row)
     Accessible.onPressAction: appRow.pick()
 
     Tint {
@@ -67,8 +67,9 @@ Nudge {
         width: (appRow.trailing.visible && !appRow.narrow ? appRow.trailing.x - Tokens.storeLockupGap : appRow.width - Tokens.storeRowPad) - x
         height: implicitHeight
         icon: appRow.row.icon ?? ""
-        glyph: appRow.row.glyph ?? ""
+        glyph: Format.storeGlyph(appRow.row)
         name: appRow.row.name
+        extension: appRow.row.extension === true
         ink: appRow.loaded ? Theme.fg : Theme.alpha(Theme.fg, Tokens.secondaryAlpha)
         summary: button.note !== "" ? button.note : appRow.line
         summaryError: button.failure !== ""

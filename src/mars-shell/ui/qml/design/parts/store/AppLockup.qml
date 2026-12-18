@@ -9,6 +9,7 @@ Item {
     required property string name
     property string summary
     property string kicker
+    property bool extension: false
     property int iconSize: Tokens.storeRowIcon
     property string nameRole: "strong"
     property color ink: Theme.fg
@@ -57,9 +58,16 @@ Item {
             width: parent.width
             spacing: Tokens.gap
 
+            ExtensionMark {
+                id: mark
+                anchors.verticalCenter: line.verticalCenter
+                height: line.implicitHeight
+                visible: lockup.extension
+                ink: lockup.ink
+            }
             Txt {
                 id: line
-                width: Math.min(implicitWidth, parent.width - (trail.width > 0 ? trail.width + parent.spacing : 0))
+                width: Math.max(0, Math.min(implicitWidth, parent.width - (mark.visible ? mark.width + parent.spacing : 0) - (trail.width > 0 ? trail.width + parent.spacing : 0)))
                 visible: lockup.summary !== ""
                 role: "sub"
                 elide: Text.ElideRight

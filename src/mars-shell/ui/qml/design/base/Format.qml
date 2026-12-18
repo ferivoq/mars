@@ -243,6 +243,12 @@ QtObject {
         }
         return ""
     }
+    function storeGlyph(app: var): string {
+        return (app.glyph ?? "") !== "" ? app.glyph : app.extension === true ? Tokens.glyphExtensions : ""
+    }
+    function storeSpokenName(app: var): string {
+        return app.extension === true ? `${app.name ?? ""}, extension` : app.name ?? ""
+    }
     function nameIn(path: var): string {
         return path ? baseName(path) || path : ""
     }

@@ -8,8 +8,8 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
 ## Pages
 
 - One `Loader` shows one page: `SearchPage { query }` while the search field holds text, else the
-  sidebar's place: `TodayPage`, `InstalledPage`, `CategoryPage { category }` (an item of
-  `store.categories`). Moving between two categories keeps the same `CategoryPage` and changes
+  sidebar's place: `TodayPage`, `InstalledPage`, `StoreExtensionsPage` (`store.extensions`),
+  `CategoryPage { category }` (an item of `store.categories`). Moving between two categories keeps the same `CategoryPage` and changes
   its `category`: the page resets its own scroll and chips when that changes. Typing keeps the
   same `SearchPage`; it sends `store.query` itself. `recent` (Today's "See all") shows
   `RecentPage`; Escape there goes back to Today.
@@ -19,7 +19,7 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   row's icon and name so the header shows them at once and Expand can measure them before the
   app's data arrives), `picked` opens it; Enter gives
   only `picked`, which prepares and opens together. The page asks for screenshots only once
-  Expand rests. Typing, the sidebar and Ctrl+1 / Ctrl+2 change the view behind, so the page
+  Expand rests. Typing, the sidebar and Ctrl+1 / 2 / 3 change the view behind, so the page
   leaves (`Expand.leave`: fades over the new view) instead of flying into a card; picking the
   place already shown, with no search, is going back to it and flies home (`stepBack`).
 - Two columns while the page is at least `storeTwoColumnsFrom` wide and has a main column
@@ -29,8 +29,8 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
 - A page is a `FocusScope` and owns its padding (`Tokens.storePageTop`, `storePageX`,
   `storePageBottom`; the app page `storeAppX`, `storeAppTop`, or `storePaneTop` in the search
   pane). The `store*` spacing tokens are the settled mock's numbers. The offline line sits in that padding and pushes the page down while shown.
-- Sidebar switches, Ctrl+1 / Ctrl+2 and typing are instant by decision: no motion.
-- Category rows sit in pairs (`RowPair`, one ListView delegate per line of two) rather than a
+- Sidebar switches, Ctrl+1 / 2 / 3 and typing are instant by decision: no motion.
+- Category and Extensions rows sit in pairs (`AppPairList`, which both pages are: `RowPair`, one ListView delegate per line of two) rather than a
   GridView: a name wraps to two lines, and a grid's fixed cell height would clip it or leave
   every row as tall as the tallest. One column below two `storeRowLeast`. The lines are a
   `RowLines` over the topic's `rows`, never `Topic.list`: each icon that lands is a row update,
@@ -65,7 +65,8 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   can't hold it either: its heading is one unwrapped line and its one choice is red, and this
   puts a version back rather than destroying anything, so the dialog's button is the primary
   one. Both go out as `StoreApp.planAsked(kind, id)`: `remove`, `install_anyway`.
-- The window opens on the page `store.page {page, opens}` names (`today` or `installed`) and
+- The window opens on the page `store.page {page, opens}` names (`today`, `installed` or
+  `extensions`, the last from Settings > Extensions' Get Extensions) and
   follows it while open, as Settings does with `settings.page` (`ui/qml/settings/CONTEXT.md`
   for why a topic, why `opens` and the core session). Unlike Settings it answers
   `store.page_taken {opens}`, and core names no page again, so a Store started later without a
@@ -76,7 +77,7 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   (`BlurredCover` over the window's `body`, `MediaStage`, `MediaStrip`, `ZoomableShot`), in this
   process. It asks `store.shot` for every shot of the app when it opens (cached ones answer at
   once) and takes the keyboard, so Escape closes it before `stepBack` sees anything; focus goes
-  back to what had it. Ctrl+1 / Ctrl+2 close it with the page behind.
+  back to what had it. Ctrl+1 / 2 / 3 close it with the page behind.
 - A screenshot is decoded once for every place that shows it: `ShotPicture` (card, strip and
   the viewer's stand-in) asks for `storeShotDecodeHeight` whatever its box, so the pixmap cache
   key (path, size, crop) is the same and a shot already on screen is Ready at once. Only a
@@ -98,6 +99,13 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   The result list's model is the entry count, not the arrays: a ListView given a new array
   rebuilds every row and jumps to the top, and the same answer comes again each time icons land.
   Only a new `gen` puts the cursor and the list back at the top.
+
+- A row, card or app page whose app has `extension: true` (core decides: the package is
+  `mars-ext-*`) wears `ExtensionMark`, an "Extension" `StatusPill`, before its summary (the
+  page head: under it), as tall as the summary line in a row so a pair's lines stay even. With no
+  icon or glyph of its own it shows `glyphExtensions` (`Format.storeGlyph`). Installed, its
+  button is Settings (`settings.open {page: "extensions"}`), not Open: an extension has no
+  `.desktop` file. Nothing else about an extension differs in the Store.
 
 ## Plans and jobs
 

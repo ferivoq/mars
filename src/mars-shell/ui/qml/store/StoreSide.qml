@@ -8,10 +8,12 @@ Item {
     required property var categories
     required property int updatesWaiting
     readonly property string query: search.text
-    readonly property var entries: [
+    readonly property var fixedPlaces: [
         { place: "today", name: "Today", glyph: Tokens.glyphToday, waiting: 0, category: false },
-        { place: "installed", name: "Installed", glyph: Tokens.glyphInstalled, waiting: updatesWaiting, category: false }
-    ].concat(categories.map(category => ({ place: `category:${category.id}`, name: category.name, glyph: category.glyph, waiting: 0, category: true })))
+        { place: "installed", name: "Installed", glyph: Tokens.glyphInstalled, waiting: updatesWaiting, category: false },
+        { place: "extensions", name: "Extensions", glyph: Tokens.glyphExtensions, waiting: 0, category: false }
+    ]
+    readonly property var entries: fixedPlaces.concat(categories.map(category => ({ place: `category:${category.id}`, name: category.name, glyph: category.glyph, waiting: 0, category: true })))
     signal picked(string place)
     signal stepAsked()
 

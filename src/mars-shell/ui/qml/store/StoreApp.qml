@@ -51,9 +51,9 @@ AppWindow {
     }
     function stepIntoPage(): void {
         pages.forceActiveFocus()
-        const category = pages.item as CategoryPage
+        const pairList = pages.item as AppPairList
         const installed = pages.item as InstalledPage
-        category?.moveCursor(0)
+        pairList?.moveCursor(0)
         installed?.moveCursor(0)
     }
     function planAsked(kind: string, id: string): void {
@@ -83,6 +83,8 @@ AppWindow {
             return "Installed"
         if (place === "recent")
             return "Recently updated"
+        if (place === "extensions")
+            return "Extensions"
         return shownCategory?.name ?? "Today"
     }
     function shownPage(): Component {
@@ -92,6 +94,8 @@ AppWindow {
             return installedPage
         if (place === "recent")
             return recentPage
+        if (place === "extensions")
+            return extensionsPage
         if (shownCategory !== null)
             return categoryPage
         return todayPage
@@ -112,7 +116,7 @@ AppWindow {
             if (page === "")
                 return
             Core.call("store.page_taken", { opens: opens }, Core.logged("store: take the page asked for"))
-            if (["today", "installed"].includes(page))
+            if (side.fixedPlaces.some(entry => entry.place === page))
                 app.go(page)
         }
     }
@@ -133,6 +137,7 @@ AppWindow {
 
     Shortcut { sequence: "Ctrl+1"; onActivated: app.go("today") }
     Shortcut { sequence: "Ctrl+2"; onActivated: app.go("installed") }
+    Shortcut { sequence: "Ctrl+3"; onActivated: app.go("extensions") }
 
     Component {
         id: todayPage
@@ -161,6 +166,15 @@ AppWindow {
             onUpdateAllAsked: app.planAsked("update_all", "")
             onRemoveAsked: id => app.planAsked("remove", id)
             onInstallAnywayAsked: id => app.planAsked("install_anyway", id)
+        }
+    }
+
+    Component {
+        id: extensionsPage
+        StoreExtensionsPage {
+            onAimed: (source, parts, corner, id) => app.aim(source, parts, corner, id)
+            onPicked: (source, parts, corner, id) => app.pick(source, parts, corner, id)
+            onInstallAsked: id => app.planAsked("install", id)
         }
     }
 

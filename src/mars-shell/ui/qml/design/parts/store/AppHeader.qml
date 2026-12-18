@@ -26,7 +26,7 @@ Item {
     readonly property color ink: brand.exists ? brand.ink : Theme.fg
     readonly property bool installed: (app.installed ?? null) !== null && !button.busy
     readonly property string maintainer: app.aur?.maintainer ?? ""
-    readonly property var row: ({ id: appId, state: app.state ?? "", desktop: app.desktop ?? null })
+    readonly property var row: ({ id: appId, state: app.state ?? "", desktop: app.desktop ?? null, extension: app.extension === true })
 
     implicitHeight: roomAbove + Math.max(picture.height, words.implicitHeight, actions.implicitHeight)
                     + (below.implicitHeight > 0 ? Tokens.gap + below.implicitHeight : 0) + roomBelow
@@ -51,7 +51,7 @@ Item {
         y: header.roomAbove
         size: header.iconSize
         source: (header.app.icon ?? "") !== "" ? header.app.icon : header.startIcon
-        glyph: (header.app.glyph ?? "") !== "" ? header.app.glyph : header.startGlyph
+        glyph: Format.storeGlyph(header.app) || header.startGlyph
     }
 
     Column {
@@ -81,6 +81,10 @@ Item {
             elide: Text.ElideRight
             color: Theme.alpha(header.ink, Tokens.secondaryAlpha)
             text: header.app.summary ?? ""
+        }
+        ExtensionMark {
+            visible: header.app.extension === true
+            ink: header.ink
         }
         Txt {
             width: parent.width
