@@ -152,4 +152,4 @@ interface = []
 
 [[list]]
 title = "Stay private online"
-apps = ["org.mozilla.vpn", "com.surfshark.Surfshark", "nordvpn-gui", "com.cloudflare.WarpTaskbar", "piavpn", "windscribe", "IVPN", "expressvpn", "com.protonvpn.www", "mullvad-vpn"]
+apps = ["org.mozilla.vpn", "com.surfshark.Surfshark", "nordvpn-gui", "com.cloudflare.WarpTaskbar", "piavpn", "windscribe", "IVPN", "expressvpn", "mullvad-vpn"]
