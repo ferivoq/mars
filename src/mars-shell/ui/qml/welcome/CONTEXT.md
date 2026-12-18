@@ -20,7 +20,7 @@ core/daemon/src/modules/welcome/CONTEXT.md). Facts the code can't show:
 - The apps page uses the Store's own plan and run flow (`PlanFlow`, design/parts/store). Its rows
   are the `store.app/*` pages of fixed catalog ids. LibreOffice is `org.libreoffice.LibreOffice`,
   Flathub's content linked to `libreoffice-fresh` by the curated file
-  (`mars/.local/share/mars/store/curated.toml`): without that link the catalog has no LibreOffice
+  (`mars/.local/share/mars/store/curated/office.toml`): without that link the catalog has no LibreOffice
   app, since all of its Arch components claim the one package and so none keeps it, and a bare
   `pkg:` page has no icon. A page that answers `gone` (a catalog built before the link) is left
   out of its card.

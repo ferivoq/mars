@@ -84,7 +84,7 @@ The answer is an `Opening`, so what may reach the real xdg-open is a matter of t
 
 A `ShowInFolder` also carries an `Offer` when `offer.rs` names an app for the type's kind
 (LibreOffice for office types and RTF, Foliate for EPUB, by catalog id: the Store's
-`org.libreoffice.LibreOffice`, which `curated.toml` links, and Flathub's
+`org.libreoffice.LibreOffice`, which `store/curated/office.toml` links, and Flathub's
 `com.github.johnfactotum.Foliate`; not XPS, which LibreOffice can't open). With a UI connected
 (`ui.shown`), spawn then raises the prompt instead of showing the folder: a `prompts` row of kind
 `open.install` owned by this module, `{files, mime, noun, app, app_name, can_show}`, `can_show`
