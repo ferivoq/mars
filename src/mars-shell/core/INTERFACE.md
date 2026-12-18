@@ -2901,8 +2901,9 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   brand, kind: rich|bare, package, source, extension, button: {label, subtitle, disabled: s|null},
   installed: {version, size}|null, removable, part_of_mars, description: [s], shots: [{url, w,
   h, blurhash}], releases: [{version, date, text}], variants: [{package, label, source,
-  installed}], info: [{label, value, link?}], aur: {maintainer, out_of_date, votes}|null, live:
-  loading|done|failed}`.
+  installed}], info: [{label, value, link?, date?}], aur: {maintainer, out_of_date,
+  votes}|null, live: loading|done|failed}`. An info row with `date: true` has a `YYYY-MM-DD`
+  value: "Updated", the offered package's build date (repo) or the AUR's LastModified.
 - `store.shot {url}` → `{path}` (a local file; fetched behind every waiting icon, so ask once
   the page rests; `canceled` when its `store.app/*` page closes first, `unavailable` offline);
   `store.script {package}` → `{commit, files: [{name, text}]}`;

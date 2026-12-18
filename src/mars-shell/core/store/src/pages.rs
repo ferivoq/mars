@@ -1,5 +1,6 @@
 use std::cmp::Ordering;
 use std::cmp::Reverse;
+use std::time::Duration;
 use std::time::SystemTime;
 
 use jiff::Timestamp;
@@ -438,12 +439,26 @@ impl Pages<'_> {
             "shots": shots(details),
             "releases": releases(details, offered),
             "variants": self.variants(head, &shown, &live),
-            "info": info(head, details),
+            "info": info(head, details, self.updated(&shown)),
             "aur": aur_facts(&shown, catalog_aur.as_ref()),
             "live": live.name(),
         });
         put_versions(&mut page, state);
         Ok(page)
+    }
+
+    fn updated(&self, shown: &Shown<'_>) -> Option<String> {
+        let seconds = match shown.source {
+            Source::Repo => self
+                .live
+                .packages
+                .available(shown.package)
+                .map(|package| package.built),
+            Source::Aur => shown.record.and_then(|record| record.last_modified),
+        }
+        .filter(|&seconds| seconds > 0)?;
+        let date = local_date(SystemTime::UNIX_EPOCH + Duration::from_secs(seconds));
+        (!date.is_empty()).then_some(date)
     }
 
     fn package_summary<'page>(
@@ -626,7 +641,7 @@ fn releases(details: &Details<'_>, offered: Option<&str>) -> Vec<Value> {
         .collect()
 }
 
-fn info(head: &Head<'_>, details: &Details<'_>) -> Vec<Value> {
+fn info(head: &Head<'_>, details: &Details<'_>, updated: Option<String>) -> Vec<Value> {
     let mut rows = Vec::new();
     if let Some(developer) = details.developer {
         rows.push(json!({"label": "Developer", "value": developer}));
@@ -636,6 +651,9 @@ fn info(head: &Head<'_>, details: &Details<'_>) -> Vec<Value> {
     }
     if let Some(homepage) = details.homepage {
         rows.push(json!({"label": "Website", "value": homepage, "link": link_of(homepage)}));
+    }
+    if let Some(day) = updated {
+        rows.push(json!({"label": "Updated", "value": day, "date": true}));
     }
     rows.push(json!({"label": "Package", "value": head.package}));
     rows

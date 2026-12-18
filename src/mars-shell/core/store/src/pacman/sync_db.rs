@@ -23,6 +23,7 @@ pub(crate) struct SyncPackage<'db> {
     pub(crate) summary: &'db str,
     pub(crate) download_size: u64,
     pub(crate) installed_size: u64,
+    pub(crate) built: u64,
     pub(crate) provides: &'db str,
     pub(crate) conflicts: &'db str,
     pub(crate) groups: &'db str,
@@ -34,6 +35,7 @@ struct SyncRecord {
     summary: Span,
     download_size: u64,
     installed_size: u64,
+    built: u64,
     provides: Span,
     conflicts: Span,
     groups: Span,
@@ -112,6 +114,7 @@ impl SyncDb {
             summary: self.text.text(record.summary),
             download_size: record.download_size,
             installed_size: record.installed_size,
+            built: record.built,
             provides: self.text.text(record.provides),
             conflicts: self.text.text(record.conflicts),
             groups: self.text.text(record.groups),
@@ -160,6 +163,7 @@ fn sync_record(desc: &str, text: &mut TextPool) -> Result<SyncRecord, DamagedDes
     let mut summary = Span::default();
     let mut download_size = 0;
     let mut installed_size = 0;
+    let mut built = 0;
     let mut provides = Span::default();
     let mut conflicts = Span::default();
     let mut groups = Span::default();
@@ -170,6 +174,7 @@ fn sync_record(desc: &str, text: &mut TextPool) -> Result<SyncRecord, DamagedDes
             "DESC" => summary = text.keep(section.value),
             "CSIZE" => download_size = section.number()?,
             "ISIZE" => installed_size = section.number()?,
+            "BUILDDATE" => built = section.number()?,
             "PROVIDES" => provides = text.keep(section.value),
             "CONFLICTS" => conflicts = text.keep(section.value),
             "GROUPS" => groups = text.keep(section.value),
@@ -182,6 +187,7 @@ fn sync_record(desc: &str, text: &mut TextPool) -> Result<SyncRecord, DamagedDes
         summary,
         download_size,
         installed_size,
+        built,
         provides,
         conflicts,
         groups,
@@ -206,7 +212,7 @@ pub(super) mod tests {
 
     pub(crate) const FIREFOX_SYNC_DESC: &str = "%FILENAME%\nfirefox-146.0-1-x86_64.pkg.tar.zst\n\n\
         %NAME%\nfirefox\n\n%VERSION%\n146.0-1\n\n%DESC%\nFast, Private & Safe Web Browser\n\n\
-        %CSIZE%\n80000000\n\n%ISIZE%\n260000000\n\n%PROVIDES%\nwebbrowser\n\n\
+        %CSIZE%\n80000000\n\n%ISIZE%\n260000000\n\n%BUILDDATE%\n1765000000\n\n%PROVIDES%\nwebbrowser\n\n\
         %DEPENDS%\ngtk3\nlibxt\nnss\n\n";
     const ACL_SYNC_DESC: &str = "%NAME%\nacl\n\n%VERSION%\n2.4.0-1\n\n%CSIZE%\n150821\n\n";
     const TAR_BLOCK_BYTES: usize = 512;
@@ -232,6 +238,8 @@ pub(super) mod tests {
         assert_eq!(firefox.version, "146.0-1");
         assert_eq!(firefox.summary, "Fast, Private & Safe Web Browser");
         assert_eq!(firefox.download_size, 80_000_000);
+        assert_eq!(firefox.built, 1_765_000_000);
+        assert_eq!(db.package("acl").unwrap().built, 0);
         assert_eq!(db.package("acl").unwrap().summary, "");
     }
 

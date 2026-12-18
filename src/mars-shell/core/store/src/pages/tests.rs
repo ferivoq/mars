@@ -51,3 +51,36 @@ fn a_package_from_mars_repo_says_mars_and_is_listed_as_an_extension() {
     assert_eq!(extensions[0]["extension"], true);
     assert_eq!(extensions[0]["state"], "available");
 }
+
+#[test]
+fn a_repo_package_says_when_it_was_built_and_one_without_a_date_says_nothing() {
+    let catalog = empty_catalog();
+    let dated = "%NAME%\nmars-ext-clock\n\n%VERSION%\n1.0-1\n\n%BUILDDATE%\n1765022400\n\n";
+    let live = Live {
+        packages: PackageDbs::of_descs(
+            &[],
+            &[("mars-ext-weather-1.0-1", WEATHER_DESC), ("mars-ext-clock-1.0-1", dated)],
+        ),
+        ..Live::default()
+    };
+    let icons = CachedIcons::scanned(&env::temp_dir().join("mars-store-pages-no-icons"));
+    let pages = Pages {
+        catalog: &catalog,
+        live: &live,
+        icons: &icons,
+        online: true,
+        aur: None,
+    };
+    let updated = |id: &str| {
+        pages.app_page(id).unwrap()["info"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["label"] == "Updated")
+            .cloned()
+    };
+    let row = updated("pkg:mars-ext-clock").unwrap();
+    assert!(row["value"].as_str().unwrap().starts_with("2025-12-0"));
+    assert_eq!(row["date"], true);
+    assert_eq!(updated("pkg:mars-ext-weather"), None);
+}
