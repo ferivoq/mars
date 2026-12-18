@@ -13,6 +13,7 @@ jxl-oxide.workspace = true
 log.workspace = true
 mars-driver-catalog.workspace = true
 mars-fetch.workspace = true
+mars-pacman.workspace = true
 mars-picture.workspace = true
 mars-textmatch.workspace = true
 mars-store-catalog.workspace = true
@@ -24,6 +25,10 @@ sha2.workspace = true
 thiserror.workspace = true
 toml_edit.workspace = true
 zune-jpeg.workspace = true
+
+[dev-dependencies]
+mars-pacman = { workspace = true, features = ["test-fixtures"] }
+ruzstd.workspace = true
 
 [lints]
 workspace = true

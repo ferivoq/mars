@@ -1218,6 +1218,29 @@ mod tests {
     }
 
     #[test]
+    fn a_written_app_whose_package_only_mars_ships_links_it_as_a_repo_package() {
+        let mut inputs = inputs();
+        inputs
+            .repo
+            .push(repo("mars-ext-claude", "https://getmars.dev"));
+        inputs
+            .curated
+            .apps
+            .push(written_entry("mars-ext-claude", "mars-ext-claude"));
+        inputs.written.push(Written::App(Box::new(Component {
+            id: "mars-ext-claude".to_owned(),
+            name: "Claude".to_owned(),
+            ..Component::default()
+        })));
+        let linked = linked_apps(&inputs, now());
+        let claude = app(&linked, "mars-ext-claude");
+        assert_eq!(claude.package.name(), "mars-ext-claude");
+        assert_eq!(claude.package.source(), Source::Repo);
+        assert!(claude.full_page);
+        assert!(linked.broken.is_empty());
+    }
+
+    #[test]
     fn a_written_app_whose_file_or_package_is_gone_is_broken() {
         let mut inputs = inputs();
         inputs.curated.apps.extend([

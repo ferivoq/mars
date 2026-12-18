@@ -7,6 +7,8 @@ use std::time::Duration;
 use std::time::SystemTime;
 
 use flate2::bufread::MultiGzDecoder;
+use mars_pacman::DamagedArchive;
+use mars_pacman::for_each_desc;
 use serde::Deserialize;
 
 const TAR_BLOCK: usize = 512;
@@ -17,8 +19,8 @@ const TAR_MAGIC: Range<usize> = 257..262;
 const TAR_PREFIX: Range<usize> = 345..500;
 const USTAR_MAGIC: &[u8] = b"ustar";
 const REGULAR_FILE_KINDS: [u8; 2] = [b'0', 0];
-const DESC_FILE: &str = "/desc";
 const OCTAL: u32 = 8;
+const UNNAMED_DESC: &str = "a package's desc";
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) enum Repo {
@@ -73,18 +75,16 @@ pub(crate) enum PackagesError {
     UnreadableField { entry: String, field: &'static str },
     #[error("reading the AUR list: {0}")]
     Json(#[from] serde_json::Error),
+    #[error("reading a repo's list: {0}")]
+    Archive(#[from] DamagedArchive),
 }
 
-pub(crate) fn repo_packages(gzipped_db: &[u8]) -> Result<Vec<RepoPackage>, PackagesError> {
+pub(crate) fn repo_packages(db: &[u8]) -> Result<Vec<RepoPackage>, PackagesError> {
     let mut packages = Vec::new();
-    tar_files(
-        gzipped_db,
-        |path| path.ends_with(DESC_FILE),
-        |path, body| {
-            packages.push(package_from_desc(&String::from_utf8_lossy(&body), path)?);
-            Ok(())
-        },
-    )?;
+    for_each_desc(db, |desc| {
+        packages.push(package_from_desc(desc)?);
+        Ok::<(), PackagesError>(())
+    })?;
     Ok(packages)
 }
 
@@ -141,7 +141,7 @@ fn text_field(field: &[u8]) -> String {
     String::from_utf8_lossy(&field[..end]).into_owned()
 }
 
-fn package_from_desc(desc: &str, entry: &str) -> Result<RepoPackage, PackagesError> {
+fn package_from_desc(desc: &str) -> Result<RepoPackage, PackagesError> {
     let mut fields: HashMap<&str, Vec<&str>> = HashMap::new();
     let mut key = "";
     for line in desc.lines() {
@@ -160,9 +160,10 @@ fn package_from_desc(desc: &str, entry: &str) -> Result<RepoPackage, PackagesErr
             .and_then(|values| values.first())
             .map(|&value| value.to_owned())
     };
+    let entry = first("NAME").unwrap_or_else(|| UNNAMED_DESC.to_owned());
     let required = |field: &'static str| {
         first(field).ok_or_else(|| PackagesError::UnreadableField {
-            entry: entry.to_owned(),
+            entry: entry.clone(),
             field,
         })
     };
@@ -171,7 +172,7 @@ fn package_from_desc(desc: &str, entry: &str) -> Result<RepoPackage, PackagesErr
         required("BUILDDATE")?
             .parse()
             .map_err(|_| PackagesError::UnreadableField {
-                entry: entry.to_owned(),
+                entry: entry.clone(),
                 field: "BUILDDATE",
             })?;
     Ok(RepoPackage {
@@ -225,4 +226,41 @@ pub(crate) fn aur_packages(gzipped_json: &[u8]) -> Result<Vec<AurPackage>, Packa
     let records: Vec<AurRecord> =
         serde_json::from_reader(BufReader::new(MultiGzDecoder::new(gzipped_json)))?;
     Ok(records.into_iter().map(AurPackage::from).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use ruzstd::encoding::CompressionLevel;
+
+    use super::*;
+
+    const CLAUDE_DESC: &str = concat!(
+        "%NAME%\nmars-ext-claude\n\n%VERSION%\n2026.12.18-1\n\n",
+        "%URL%\nhttps://getmars.dev\n\n%BUILDDATE%\n1797552000\n\n",
+    );
+
+    #[test]
+    fn a_zstd_compressed_repo_list_reads_as_arch_gzip_ones_do() {
+        let folder = "mars-ext-claude-2026.12.18-1";
+        let tar = mars_pacman::fixtures::desc_tar(&[(folder, CLAUDE_DESC)]);
+        let db = ruzstd::encoding::compress_to_vec(&tar[..], CompressionLevel::Fastest);
+        let packages = repo_packages(&db).expect("the list reads");
+        assert_eq!(packages.len(), 1);
+        assert_eq!(packages[0].name, "mars-ext-claude");
+        assert_eq!(packages[0].version, "2026.12.18-1");
+        assert_eq!(packages[0].url, "https://getmars.dev");
+    }
+
+    #[test]
+    fn a_desc_without_a_build_date_names_its_package() {
+        let tar = mars_pacman::fixtures::desc_tar(&[(
+            "mars-ext-claude-1-1",
+            "%NAME%\nmars-ext-claude\n\n%VERSION%\n1-1\n\n",
+        )]);
+        let error = repo_packages(&tar).expect_err("the desc has no %BUILDDATE%");
+        assert_eq!(
+            error.to_string(),
+            "mars-ext-claude has no readable %BUILDDATE%"
+        );
+    }
 }

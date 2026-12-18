@@ -34,12 +34,16 @@ use crate::aur::offered;
 use crate::cached_icons::CachedIcons;
 use crate::live::Live;
 use crate::pacman::PackageState;
+use mars_ext::util::is_extension_package;
 
 pub(crate) const PACKAGE_ID_PREFIX: &str = "pkg:";
 const TODAY_RECENT_ROWS: usize = 6;
 const OFFLINE_REASON: &str = "Can't install while offline";
 const CHECKING_REASON: &str = "Checking the AUR…";
 const UNREACHABLE_REASON: &str = "Can't reach the AUR right now";
+const MARS_REPO: &str = "mars";
+const MARS_REPO_LABEL: &str = "Mars";
+const ARCH_REPO_LABEL: &str = "Arch Linux";
 
 pub(crate) struct Pages<'a> {
     pub(crate) catalog: &'a Catalog,
@@ -215,6 +219,7 @@ impl Pages<'_> {
             "glyph": "",
             "package": app.package,
             "source": source_name(app.source),
+            "extension": is_extension_package(app.package),
         });
         self.put_state(&mut row, index, &app)?;
         Ok(row)
@@ -231,6 +236,7 @@ impl Pages<'_> {
             "glyph": "",
             "package": name,
             "source": source_name(self.package_source(name, aur.as_ref())),
+            "extension": is_extension_package(name),
             "desktop": null,
         });
         put_versions(&mut row, state);
@@ -251,6 +257,7 @@ impl Pages<'_> {
             "icon": self.icons.url(app.icon),
             "brand": brand_of(app.brand),
             "shot": shot,
+            "extension": is_extension_package(app.package),
         });
         self.put_state(&mut card, index, &app)?;
         Ok(card)
@@ -420,6 +427,7 @@ impl Pages<'_> {
             "kind": kind_name(head.kind),
             "package": shown.package,
             "source": source_name(shown.source),
+            "extension": is_extension_package(shown.package),
             "glyph": "",
             "desktop": desktop,
             "button": self.button(state, &shown, &live),
@@ -465,7 +473,12 @@ impl Pages<'_> {
             LiveOffer::Done { time, .. } => *time,
             LiveOffer::Loading | LiveOffer::Failed => None,
         };
-        let subtitle = source_line(shown.package, shown.source, time);
+        let subtitle = source_line(
+            shown.package,
+            shown.source,
+            time,
+            self.repo_label(shown.package),
+        );
         if let PackageState::Installed { .. } | PackageState::Update { .. } = state {
             return json!({"label": "Open", "subtitle": subtitle, "disabled": null});
         }
@@ -481,6 +494,19 @@ impl Pages<'_> {
         json!({"label": "Install", "subtitle": subtitle, "disabled": disabled})
     }
 
+    fn repo_label(&self, package: &str) -> &'static str {
+        let offered_by_mars = self
+            .live
+            .packages
+            .available(package)
+            .is_some_and(|offered| offered.repo == MARS_REPO);
+        if offered_by_mars || is_extension_package(package) {
+            MARS_REPO_LABEL
+        } else {
+            ARCH_REPO_LABEL
+        }
+    }
+
     fn variants(&self, head: &Head<'_>, shown: &Shown<'_>, live: &LiveOffer) -> Vec<Value> {
         let LiveOffer::Done { offer, .. } = live else {
             return Vec::new();
@@ -493,7 +519,7 @@ impl Pages<'_> {
             .map(|variant| {
                 json!({
                     "package": variant.package,
-                    "label": variant_label(head, variant),
+                    "label": variant_label(head, variant, self.repo_label(&variant.package)),
                     "source": source_name(variant.source),
                     "installed": self.live.packages.installed(&variant.package).is_some(),
                 })
@@ -521,13 +547,13 @@ fn put_versions(value: &mut Value, state: PackageState<'_>) {
     }
 }
 
-fn source_line(package: &str, source: Source, time: Option<BuildTime>) -> String {
+fn source_line(package: &str, source: Source, time: Option<BuildTime>, repo_label: &str) -> String {
     let known = time.or_else(|| {
         (source == Source::Aur && aur_build_of(package) == AurBuild::Binary)
             .then_some(BuildTime::ReadyMade)
     });
     match (source, known) {
-        (Source::Repo, _) => "Arch Linux".to_string(),
+        (Source::Repo, _) => repo_label.to_string(),
         (Source::Aur, Some(BuildTime::ReadyMade)) => "AUR · ready-made".to_string(),
         (Source::Aur, Some(time @ BuildTime::About(_))) => format!(
             "AUR · builds on this computer, about {} min",
@@ -537,12 +563,12 @@ fn source_line(package: &str, source: Source, time: Option<BuildTime>) -> String
     }
 }
 
-fn variant_label(head: &Head<'_>, variant: &Variant) -> String {
+fn variant_label(head: &Head<'_>, variant: &Variant, repo_label: &str) -> String {
     if let Some(version) = version_suffix(&variant.package, head.package) {
         return format!("{} {version}", head.name);
     }
     let label = match (variant.source, aur_build_of(&variant.package)) {
-        (Source::Repo, _) => "Arch Linux",
+        (Source::Repo, _) => repo_label,
         (Source::Aur, AurBuild::Binary) => "Ready-made",
         (Source::Aur, AurBuild::Source) => "Builds on this computer",
         (Source::Aur, AurBuild::Git) => "Development version",
@@ -657,6 +683,9 @@ fn glyph(category: Category) -> &'static str {
         Category::Utilities => "\u{F05B7}",
     }
 }
+
+#[cfg(test)]
+mod tests;
 
 #[must_use]
 pub(crate) fn local_date(at: SystemTime) -> String {

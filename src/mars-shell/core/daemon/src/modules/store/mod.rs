@@ -39,6 +39,7 @@ impl Module for Store {
             ("store.categories", Kind::State),
             ("store.today", Kind::State),
             ("store.recent", Kind::List),
+            ("store.extensions", Kind::List),
             ("store.category/*", Kind::List),
             ("store.results", Kind::State),
             ("store.app/*", Kind::State),

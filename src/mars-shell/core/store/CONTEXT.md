@@ -73,6 +73,20 @@ core.
   sends while the Store window runs. A backend core keeps for Settings > Drivers alone (no
   window) plans and runs jobs from live data and never downloads the catalog.
 
+## Extensions
+
+- An extension is a package named `mars-ext-ID`: the rule is `mars_ext::util`'s, shared with
+  core's ext module (ADR 0004). A curated `extensions.toml` entry makes one a catalog app, and
+  then install, remove, its page and search treat it as any app.
+- `store.extensions` and Installed also take extension packages from pacman's lists, so one
+  Mars ships before the catalog has an entry for it (the catalog lags a day) still shows, as a
+  `pkg:` row. Installed lists it even when it is a dependency and not foreign, which the rule for
+  other packages would skip.
+- It stays out of Today and the categories because its curated entry has no categories and no
+  screenshots (a bare app): nothing here filters it out.
+- A repo package's subtitle names the repo pacman would take it from (`available`, repos in
+  pacman.conf's order): "Mars" for `[mars]`, else "Arch Linux".
+
 ## Watching pacman
 
 - Each repo's list is the newer of pacman's own (`/var/lib/pacman/sync`) and the Store's copy

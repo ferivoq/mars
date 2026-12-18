@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use mars_ext::util::is_extension_package;
 use mars_store_catalog::AppIndex;
 use mars_store_catalog::CatalogError;
 use serde_json::Value;
@@ -124,6 +125,7 @@ impl Pages<'_> {
 
     fn is_listed_app(&self, package: LocalPackage<'_>, apps: &HashMap<&str, AppIndex>) -> bool {
         apps.contains_key(package.name)
+            || is_extension_package(package.name)
             || (package.reason == InstallReason::Explicit
                 && self.live.packages.is_foreign(package.name))
     }

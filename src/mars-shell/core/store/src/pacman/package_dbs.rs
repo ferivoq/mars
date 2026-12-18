@@ -194,7 +194,10 @@ impl PackageDbs {
 #[cfg(test)]
 impl PackageDbs {
     pub(crate) fn of_descs(installed: &[(&str, &str)], offered: &[(&str, &str)]) -> PackageDbs {
-        let folder = super::local_db::tests::local_db_folder("of-descs", installed);
+        static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let made = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let folder =
+            super::local_db::tests::local_db_folder(&format!("of-descs-{made}"), installed);
         let local = LocalDb::read(&folder).unwrap();
         std::fs::remove_dir_all(&folder).unwrap();
         let archive = mars_pacman::fixtures::desc_tar(offered);

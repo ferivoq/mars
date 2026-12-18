@@ -287,6 +287,7 @@ pub(super) mod tests {
         if folder.exists() {
             fs::remove_dir_all(&folder).unwrap();
         }
+        fs::create_dir_all(&folder).unwrap();
         for (entry, desc) in descs {
             fs::create_dir_all(folder.join(entry)).unwrap();
             fs::write(folder.join(entry).join(DESC_FILE), desc).unwrap();

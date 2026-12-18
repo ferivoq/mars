@@ -3,6 +3,7 @@ mod cached_icons;
 mod catalog_file;
 mod check_exit;
 mod drivers_file;
+mod extension;
 mod image_queue;
 mod images;
 mod installed;

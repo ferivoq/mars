@@ -154,6 +154,20 @@ mod tests {
     }
 
     #[test]
+    fn the_shipped_folder_reads_and_lists_the_claude_extension() {
+        let shipped = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../../mars/.local/share/mars/store/curated");
+        let curated = read(&shipped).expect("every shipped curated file is valid");
+        let claude = curated
+            .apps
+            .iter()
+            .find(|app| app.package == "mars-ext-claude")
+            .expect("extensions.toml lists Claude");
+        assert_eq!(claude.own.name.as_deref(), Some("Claude"));
+        assert!(claude.own.categories.is_empty());
+    }
+
+    #[test]
     fn a_folder_without_curated_files_is_an_error() {
         let folder = folder_with("empty", &[]);
         assert!(read(&folder).is_err());

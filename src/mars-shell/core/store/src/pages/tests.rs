@@ -1,0 +1,53 @@
+use std::env;
+use std::fs;
+use std::process;
+use std::time::SystemTime;
+
+use mars_store_catalog::Contents;
+use mars_store_catalog::Today;
+
+use super::*;
+use crate::pacman::PackageDbs;
+
+const WEATHER_DESC: &str =
+    "%NAME%\nmars-ext-weather\n\n%VERSION%\n1.0-1\n\n%DESC%\nThe forecast\n\n";
+
+fn empty_catalog() -> Catalog {
+    let contents = Contents {
+        built: SystemTime::now(),
+        apps: Vec::new(),
+        today: Today::default(),
+        aur: Vec::new(),
+        popularity: Vec::new(),
+    };
+    let path = env::temp_dir().join(format!("mars-store-pages-{}.mcat", process::id()));
+    fs::write(&path, mars_store_catalog::write(&contents).unwrap()).unwrap();
+    let catalog = Catalog::open(&path).unwrap();
+    fs::remove_file(&path).unwrap();
+    catalog
+}
+
+#[test]
+fn a_package_from_mars_repo_says_mars_and_is_listed_as_an_extension() {
+    let catalog = empty_catalog();
+    let live = Live {
+        packages: PackageDbs::of_descs(&[], &[("mars-ext-weather-1.0-1", WEATHER_DESC)]),
+        ..Live::default()
+    };
+    let icons = CachedIcons::scanned(&env::temp_dir().join("mars-store-pages-no-icons"));
+    let pages = Pages {
+        catalog: &catalog,
+        live: &live,
+        icons: &icons,
+        online: true,
+        aur: None,
+    };
+    let page = pages.app_page("pkg:mars-ext-weather").unwrap();
+    assert_eq!(page["button"]["subtitle"], "Mars");
+    assert_eq!(page["extension"], true);
+    let extensions = pages.extensions().unwrap();
+    assert_eq!(extensions.len(), 1);
+    assert_eq!(extensions[0]["id"], "pkg:mars-ext-weather");
+    assert_eq!(extensions[0]["extension"], true);
+    assert_eq!(extensions[0]["state"], "available");
+}

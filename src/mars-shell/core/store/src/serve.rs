@@ -56,6 +56,7 @@ const STATE: &str = "store";
 const CATEGORIES: &str = "store.categories";
 const TODAY: &str = "store.today";
 const RECENT: &str = "store.recent";
+const EXTENSIONS: &str = "store.extensions";
 const RESULTS: &str = "store.results";
 const INSTALLED: &str = "store.installed";
 const INSTALLED_ROWS: &str = "store.installed.rows";
@@ -816,6 +817,7 @@ impl Server {
             CATEGORIES,
             TODAY,
             RECENT,
+            EXTENSIONS,
             INSTALLED,
             INSTALLED_ROWS,
             INSTALLED_SYSTEM,
@@ -841,6 +843,7 @@ impl Server {
             CATEGORIES => Some(pages.categories().map(Push::Snap)),
             TODAY => Some(pages.today().map(Push::Snap)),
             RECENT => Some(pages.recent().map(Push::List)),
+            EXTENSIONS => Some(pages.extensions().map(Push::List)),
             INSTALLED => Some(pages.installed().map(|page| Push::Snap(page.state))),
             INSTALLED_ROWS => Some(pages.installed().map(|page| Push::List(page.rows))),
             INSTALLED_SYSTEM => Some(pages.installed().map(|page| Push::List(page.system))),

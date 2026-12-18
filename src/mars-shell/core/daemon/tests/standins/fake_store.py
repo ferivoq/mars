@@ -13,7 +13,7 @@ SHOT = {"url": "https://example.invalid/shot.png", "blurhash": "LEHV6nWB2yk8pyo0
 
 def row(id, name, summary, package, source="repo", state="available", desktop=None, version=None, glyph="󰀻"):
     out = {"id": id, "name": name, "summary": summary, "icon": "", "glyph": glyph, "package": package,
-           "source": source, "desktop": desktop, "state": state}
+           "source": source, "extension": package.startswith("mars-ext-"), "desktop": desktop, "state": state}
     if version:
         out["version"] = version
     return out
@@ -32,6 +32,7 @@ APPS = [
     row("io.mpv.Mpv", "mpv", "Play videos and music", "mpv", state="installed",
         desktop="mpv.desktop", version="0.40.0"),
     row("pkg:ripgrep", "ripgrep", "Search file contents fast", "ripgrep"),
+    row("pkg:mars-ext-claude", "mars-ext-claude", "Claude Code sessions in the bar", "mars-ext-claude"),
 ]
 BY_ID = {app["id"]: app for app in APPS}
 MAINTAINERS = {"localsend-bin": "Alice", "spotify": "Bob"}
@@ -53,7 +54,7 @@ IN_CATEGORY = {
 def card(id, colour):
     app = BY_ID[id]
     return {"app": id, "name": app["name"], "summary": app["summary"], "icon": "", "colour": colour,
-            "shot": SHOT, "state": app["state"], "desktop": app["desktop"]}
+            "shot": SHOT, "state": app["state"], "desktop": app["desktop"], "extension": app["extension"]}
 
 
 def today():
@@ -81,11 +82,11 @@ def page(id):
     if app is None:
         return {"ready": True, "id": id, "missing": True}
     aur = app["source"] == "aur"
-    subtitle = "AUR · ready-made" if app["package"].endswith("-bin") else ("AUR · builds on this computer, about 8 min" if aur else "Arch Linux")
+    subtitle = "AUR · ready-made" if app["package"].endswith("-bin") else ("AUR · builds on this computer, about 8 min" if aur else ("Mars" if app["extension"] else "Arch Linux"))
     label = {"available": "Install", "installed": "Open", "update": "Update"}[app["state"]]
     return {"ready": True, "id": id, "name": app["name"], "summary": app["summary"], "icon": "",
             "colour": "#3b6fd4", "kind": "bare" if id.startswith("pkg:") else "rich",
-            "package": app["package"], "source": app["source"], "glyph": app["glyph"], "state": app["state"], "desktop": app["desktop"],
+            "package": app["package"], "source": app["source"], "extension": app["extension"], "glyph": app["glyph"], "state": app["state"], "desktop": app["desktop"],
             "button": {"label": label, "subtitle": subtitle, "disabled": None},
             "installed": {"version": app["version"], "size": 120_000_000} if "version" in app else None,
             "removable": app["state"] != "available", "part_of_mars": app["package"] == "mpv",
@@ -115,6 +116,7 @@ class Wire:
         self.note("store.categories", snap={"items": CATEGORIES})
         self.note("store.today", snap=today())
         self.note("store.recent", list=[dict(app, version="1.0") for app in APPS])
+        self.note("store.extensions", list=[app for app in APPS if app["extension"]])
         self.note("store.installed", snap={"count": 3,
                                            "updates": {"count": 1 + len(SYSTEM_UPDATES), "apps": 1, "system": len(SYSTEM_UPDATES),
                                                        "bytes": 96_000_000, "restart": False},

@@ -39,9 +39,9 @@ use serde_json::json;
 
 const ANSWER_WITHIN: Duration = Duration::from_secs(10);
 const DAY: Duration = Duration::from_hours(24);
-const FIREFIX: usize = 0;
-const GIMP: usize = 1;
-const FIREFOX: usize = 2;
+const FIREFIX: usize = 1;
+const GIMP: usize = 2;
+const FIREFOX: usize = 3;
 const INSTALLED_PACKAGES: &[(&str, &str)] = &[
     (
         "firefox-145.0-1",
@@ -138,8 +138,21 @@ fn firefox() -> AppEntry<'static> {
     firefox
 }
 
+fn claude_extension() -> AppEntry<'static> {
+    let mut claude = entry(
+        "mars-ext-claude",
+        "Claude",
+        1.0,
+        "claude claude code sessions extension",
+        Vec::new(),
+    );
+    claude.app.package = "mars-ext-claude";
+    claude
+}
+
 fn catalog_bytes() -> Vec<u8> {
     let apps = vec![
+        claude_extension(),
         entry(
             "org.example.Firefix",
             "firefix",
@@ -206,7 +219,11 @@ fn write_packages(pacman: &Path) {
 fn write_list(db_folder: &Path, packages: &[(&str, &str)], changed: SystemTime) {
     let sync_folder = db_folder.join(mars_pacman::SYNC_FOLDER);
     fs::create_dir_all(&sync_folder).unwrap();
-    let first_repo = mars_pacman::configured_repos().unwrap().remove(0);
+    let first_repo = mars_pacman::configured_repos()
+        .unwrap()
+        .into_iter()
+        .find(|repo| repo != "mars")
+        .unwrap();
     let repo_db = mars_pacman::db_file(&sync_folder, &first_repo);
     fs::write(&repo_db, mars_pacman::fixtures::desc_tar(packages)).unwrap();
     fs::File::options()
@@ -488,5 +505,85 @@ fn installed_lists_skipped_packages_after_the_updates_and_says_so() {
             {"id": "mesa", "name": "mesa", "from": "25.2.0", "to": "25.2.1", "held": true},
         ])
     );
+    store.finished();
+}
+
+#[test]
+fn extensions_are_listed_on_their_own_and_marked_on_every_row() {
+    let mut store = Store::started("extensions");
+    store.call(1, "follow", &json!({}));
+    let today = store.pushed("store.today", |_| true);
+    assert_eq!(today["day"]["extension"], false);
+    let extensions = store.pushed("store.extensions", |_| true);
+    assert_eq!(ids(&extensions, "id"), ["mars-ext-claude"]);
+    assert_eq!(extensions[0]["extension"], true);
+    assert_eq!(extensions[0]["state"], "available");
+    store.call(2, "query", &json!({"gen": 9, "text": "claude"}));
+    let results = store.pushed("store.results", |value| value["gen"] == 9);
+    assert_eq!(ids(&results["apps"], "id"), ["mars-ext-claude"]);
+    assert_eq!(results["apps"][0]["extension"], true);
+    let topic = "store.app/mars-ext-claude";
+    store.call(
+        3,
+        "open",
+        &json!({"topic": topic, "args": ["mars-ext-claude"]}),
+    );
+    let page = store.pushed(topic, |_| true);
+    assert_eq!(page["extension"], true);
+    assert_eq!(page["button"]["subtitle"], "Mars");
+    store.call(4, "query", &json!({"gen": 10, "text": "Firefox"}));
+    let results = store.pushed("store.results", |value| value["gen"] == 10);
+    assert_eq!(results["apps"][0]["extension"], false);
+    assert_eq!(results["packages"][0]["extension"], false);
+    store.finished();
+}
+
+#[test]
+fn extension_packages_without_a_catalog_app_are_listed_and_installed_ones_shown() {
+    let mut store = Store::started_with("extensions-live", |pacman| {
+        let notes = pacman.join("local").join("mars-ext-notes-1.0-1");
+        fs::create_dir_all(&notes).unwrap();
+        fs::write(
+            notes.join("desc"),
+            "%NAME%\nmars-ext-notes\n\n%VERSION%\n1.0-1\n\n%REASON%\n1\n\n",
+        )
+        .unwrap();
+        let offered = [
+            (
+                "mars-ext-notes-1.0-1",
+                "%NAME%\nmars-ext-notes\n\n%VERSION%\n1.0-1\n\n",
+            ),
+            (
+                "mars-ext-weather-1.0-1",
+                "%NAME%\nmars-ext-weather\n\n%VERSION%\n1.0-1\n\n",
+            ),
+        ];
+        write_list(pacman, &offered, SystemTime::now());
+    });
+    store.call(1, "follow", &json!({}));
+    let extensions = store.pushed("store.extensions", |_| true);
+    assert_eq!(
+        ids(&extensions, "id"),
+        [
+            "mars-ext-claude",
+            "pkg:mars-ext-notes",
+            "pkg:mars-ext-weather"
+        ]
+    );
+    assert_eq!(extensions[1]["extension"], true);
+    assert_eq!(extensions[1]["state"], "installed");
+    assert_eq!(extensions[2]["state"], "available");
+    let rows = store.pushed("store.installed.rows", |_| true);
+    assert_eq!(ids(&rows, "id"), ["pkg:mars-ext-notes"]);
+    assert_eq!(rows[0]["extension"], true);
+    let topic = "store.app/pkg%3Amars-ext-weather";
+    store.call(
+        2,
+        "open",
+        &json!({"topic": topic, "args": ["pkg:mars-ext-weather"]}),
+    );
+    let page = store.pushed(topic, |_| true);
+    assert_eq!(page["kind"], "bare");
+    assert_eq!(page["extension"], true);
     store.finished();
 }

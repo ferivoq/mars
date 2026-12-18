@@ -15,6 +15,11 @@ installed, not in the Makefile's `-p` list. Words: `../../GLOSSARY.md` (Store).
 - Repo databases: `geo.mirror.pkgbuild.com/REPO/os/x86_64/REPO.db` for core, extra, multilib
   (Arch's own CDN mirror). Each is a gzip tar of `NAME-VERSION/desc` files (plus directory
   entries and pax headers, skipped); names stay under tar's 100-byte field.
+- Mars's own repo: `[mars]`'s list (`mars.db`, from the `Server` in mars-packages'
+  `mars-mirrorlist`, the same address every machine updates from), so a curated `[[app]]` for a
+  package only Mars ships (an extension, `mars-ext-ID`) links as a repo package. It is zstd, not
+  gzip, so every repo list is read with `mars-pacman`'s reader. It comes first: where a name is
+  in both, the machine's pacman takes `[mars]`'s, as it sits above core.
 - AUR: `aur.archlinux.org/packages-meta-ext-v1.json.gz` (~15 MB), the one AUR dump that
   carries Provides. `OutOfDate` is a timestamp or null; missing Provides means none.
 - The curated files: every `.toml` in the folder given as the first argument

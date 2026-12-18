@@ -2855,7 +2855,8 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
 - Commands `store.open {page?}`, `store.close`, `store.toggle` → `{}`, as `settings.*` (3.1a); the
   front door's `open|close|toggle store [PAGE]` sends them. Events `store.events`: `store.raise`,
   `store.close`. State `store.page {page, opens}`, core's own: every `store.open` names its
-  `page` ("" when none, and for every `store.toggle`; the window knows `today` and `installed`)
+  `page` ("" when none, and for every `store.toggle`; the window knows `today`, `installed` and
+  `extensions`, which Settings > Extensions' Get Extensions opens)
   and counts `opens`, as `settings.page` does (the undo notification opens Installed this way,
   `undone.note_answered`). `store.page_taken {opens}` → `{}`: the window took that page, so core
   names "" again (only while `opens` is still the last), and a window started later without a
@@ -2869,9 +2870,12 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
   once while no catalog is ready, the open-with prompt each time it shows; a second call during
   a download starts nothing).
 - Row `{id (app id or "pkg:NAME"), name, summary, icon: url|"", glyph, package, source:
-  repo|aur, desktop: s|null, state: available|installed|update|working|unavailable, version?,
-  to?}`; `working` rows join `store.job`. Open is `spawn.app` with `desktop`. `icon` fills in
-  once the picture is cached.
+  repo|aur, extension, desktop: s|null, state: available|installed|update|working|unavailable,
+  version?, to?}`; `working` rows join `store.job`. Open is `spawn.app` with `desktop`. `icon`
+  fills in once the picture is cached. `extension` is true when `package` is an extension's
+  (`mars-ext-ID`, 3.25i); cards and the app page carry it too. Installed lists every installed
+  extension package. A repo package's install subtitle and variant label name its repo: "Mars"
+  for `[mars]`, else "Arch Linux".
 - `store.update_waiting {urgent?: b}` → `{}`: posts "A Mars update is ready" (sent by `mars-store
   check`, at most weekly), or with `urgent` "An important Mars update is ready", whose click is `store.update_answered` and opens the Store at Installed. `denied`
   in observe mode; any answer but `{}` means nothing was posted. `store.update_done` → `{}`
@@ -2884,15 +2888,17 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
 - State `store.categories {items: [{id, name, glyph, chips: [{id, name}]}]}`.
 - State `store.today {date, day: card, week: [card, card], lists: [{title, rows}], recent:
   [row ×6]}`; card `{app, name, summary, icon, brand, shot: {url, blurhash}, state,
-  desktop}` (`state` and `desktop` as in a row, so its button works). `brand` is `{light, dark}`
+  desktop, extension}` (`state`, `desktop` and `extension` as in a row, so its button works). `brand` is `{light, dark}`
   (`#rrggbb` for each theme) or null. List `store.recent`
-  (two weeks, newest first, with `version`).
+  (two weeks, newest first, with `version`). List `store.extensions`: every extension package (the
+  catalog's apps whose package is one, and any `mars-ext-*` a repo offers or that is installed),
+  as rows by name (an app's row when the catalog has one, else its `pkg:` row; `[]` when none).
 - List family `store.category/*` (arg `ID` or `ID/CHIP`): rows by popularity.
 - `store.query {gen, text}` → `{}`; state `store.results {gen, text, apps: [row] (≤60),
   packages: [row] (≤60), packages_first, more}`. `packages_first` is true when a package's
   name matches better than any app does, and the page then shows the packages above the apps.
 - State family `store.app/*` (arg app id or `pkg:NAME`): `{ready, id, name, summary, icon,
-  brand, kind: rich|bare, package, source, button: {label, subtitle, disabled: s|null},
+  brand, kind: rich|bare, package, source, extension, button: {label, subtitle, disabled: s|null},
   installed: {version, size}|null, removable, part_of_mars, description: [s], shots: [{url, w,
   h, blurhash}], releases: [{version, date, text}], variants: [{package, label, source,
   installed}], info: [{label, value, link?}], aur: {maintainer, out_of_date, votes}|null, live:

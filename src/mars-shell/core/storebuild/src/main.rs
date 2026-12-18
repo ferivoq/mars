@@ -44,6 +44,8 @@ const AGENT: &str = "mars-store-build/1";
 const FLATHUB_APPSTREAM: &str = "https://dl.flathub.org/repo/appstream/x86_64/appstream.xml.gz";
 const AUR_PACKAGES: &str = "https://aur.archlinux.org/packages-meta-ext-v1.json.gz";
 const REPO_MIRROR: &str = "https://geo.mirror.pkgbuild.com";
+const MARS_REPO_DB: &str =
+    "https://github.com/marsian83/mars-packages/releases/download/mars/mars.db";
 const ARCH_APPSTREAM_SOURCES: &str =
     "https://sources.archlinux.org/other/packages/archlinux-appstream-data";
 const ARCH_APPSTREAM_PACKAGE: &str = "archlinux-appstream-data";
@@ -68,7 +70,8 @@ pub(crate) struct Inputs {
 impl Inputs {
     fn fetched(curated_path: &Path) -> anyhow::Result<Inputs> {
         let curated = curated_folder::read(curated_path)?;
-        let mut repo = Vec::new();
+        let mut repo = packages::repo_packages(&fetched(MARS_REPO_DB)?)
+            .with_context(|| format!("reading {MARS_REPO_DB}"))?;
         for repository in Repo::ALL {
             let url = format!("{REPO_MIRROR}/{0}/os/x86_64/{0}.db", repository.name());
             let packages = packages::repo_packages(&fetched(&url)?)

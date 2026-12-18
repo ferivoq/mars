@@ -12,6 +12,7 @@ jiff.workspace = true
 log.workspace = true
 mars-core-proto.workspace = true
 mars-driver-catalog.workspace = true
+mars-ext.workspace = true
 mars-fetch.workspace = true
 mars-pacman.workspace = true
 mars-prefix.workspace = true
