@@ -145,6 +145,9 @@ Windows, layer surfaces, frame pacing and measuring: what QML can't do itself.
 - Hyprland answers `done` inside the commit, so a token costs one roundtrip; after 100 ms the
   call goes without one. Without the global it goes at once. A token from an old serial is
   "urgent-only" in Hyprland, never refused.
+- A process that has had no input yet has no last seat, and `set_serial` with a null seat is a
+  protocol error that ends the Wayland connection: then no token is asked for. An app started
+  by a key binding (Hyprland's exec carries no token) opens its first window this way.
 - `activateWindow` activates one of our own surfaces with such a token, and
   `AppSurface::raise()` (open while already open) uses it. Qt's `requestActivate()` alone
   doesn't bring the window forward here: an `open` is triggered from a layer surface (the panel

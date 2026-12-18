@@ -70,7 +70,8 @@ private:
 void withActivationToken(const std::function<void(const QString &)> &use)
 {
     auto *wayland = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
-    if (!wayland || !Activation::get()->isActive()) {
+    ::wl_seat *seat = wayland ? wayland->lastInputSeat() : nullptr;
+    if (!seat || !Activation::get()->isActive()) {
         use({});
         return;
     }
@@ -78,7 +79,7 @@ void withActivationToken(const std::function<void(const QString &)> &use)
         new TokenRequest(Activation::get()->get_activation_token(), [use](const QString &token) {
             Shell::instance()->afterLeavingLayersReleaseKeyboard([use, token] { use(token); });
         });
-    request->set_serial(wayland->lastInputSerial(), wayland->lastInputSeat());
+    request->set_serial(wayland->lastInputSerial(), seat);
     if (::wl_surface *surface = lastInputSurface())
         request->set_surface(surface);
     request->commit();
