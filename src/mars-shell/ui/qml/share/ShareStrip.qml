@@ -19,6 +19,8 @@ Appear {
     Glass {
         id: pill
         pill: true
+        blurred: false
+        ground: 1
         inset: strip.around
         Row {
             id: row

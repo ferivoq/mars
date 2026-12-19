@@ -5,7 +5,6 @@ Appear {
     id: note
 
     required property SharePicker picker
-    readonly property string who: picker.appName !== "" ? picker.appName : "An app"
     readonly property bool picked: picker.chosen !== null
     readonly property int iconSize: 20
     readonly property int around: 6
@@ -22,6 +21,8 @@ Appear {
     Glass {
         id: pill
         pill: true
+        blurred: false
+        ground: 1
         inset: note.around
         Row {
             id: row
@@ -37,7 +38,7 @@ Appear {
             Txt {
                 anchors.verticalCenter: parent.verticalCenter
                 role: "strong"
-                text: note.picked ? `Share ${note.picker.labelOf(note.picker.chosen)} with ${note.who}?` : `${note.who} wants to share.`
+                text: note.picked ? `Share ${note.picker.labelOf(note.picker.chosen)} with ${note.picker.who}?` : `${note.picker.who} wants to share.`
             }
             Txt {
                 anchors.verticalCenter: parent.verticalCenter
@@ -48,25 +49,11 @@ Appear {
             Button {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !note.picker.screenChosen
+                filled: true
+                rounded: true
                 glyph: Tokens.glyphShareScreen
                 text: "Whole screen"
                 onClicked: note.picker.chooseScreen()
-            }
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.relatedGap
-                Switch {
-                    anchors.verticalCenter: parent.verticalCenter
-                    checked: note.picker.remember
-                    onToggled: on => {
-                        note.picker.rememberTouched = true
-                        note.picker.remember = on
-                    }
-                }
-                Txt {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Share again without asking"
-                }
             }
             Button {
                 anchors.verticalCenter: parent.verticalCenter

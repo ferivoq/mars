@@ -7,20 +7,20 @@ LayerSurface {
     property bool isOpen: false
     property string here: ""
     property var chosen: null
-    property bool remember: false
-    property bool rememberTouched: false
     property bool answering: false
     property rect drawn
     property bool drawing: false
     property bool previewing: false
     property int previewActive: 1
+    property real swipeShift: 0
+    property int swipeFrom: 0
+    property int swipeTo: 0
     readonly property var waiting: prompts.list.find(p => p.kind === "share") ?? null
     readonly property var asked: waiting ?? (previewing ? preview : null)
     readonly property bool unasked: prompts.ready && !asked
     readonly property var preview: ({
         id: "",
         requester: { app: "Zen Browser", icon: "zen", process: "zen-bin" },
-        remember: false,
         screens: [{
             name: Shell.pinnedOutput !== "" ? Shell.pinnedOutput : Shell.outputs[0] ?? "",
             width: width,
@@ -31,7 +31,7 @@ LayerSurface {
                 { num: 1, label: "1", key: "1", windows: [
                     { handle: 11, title: "Weekly sync", app: "Zen Browser", icon: "zen", x: 8, y: 40, w: width / 2 - 12, h: height - 48 },
                     { handle: 12, title: "Documents", app: "Files", icon: "org.gnome.Nautilus", x: width / 2 + 4, y: 40, w: width / 2 - 12, h: height / 2 - 26 },
-                    { handle: 13, title: "~/notes", app: "Terminal", icon: "com.mitchellh.ghostty", x: width / 2 + 4, y: height / 2 + 22, w: width / 2 - 12, h: height / 2 - 30 }
+                    { late: true, app: "Terminal", icon: "com.mitchellh.ghostty", x: width / 2 + 4, y: height / 2 + 22, w: width / 2 - 12, h: height / 2 - 30 }
                 ] },
                 { num: 2, label: "2", key: "2", windows: [
                     { handle: 21, title: "slides.odp", app: "Slides", icon: "libreoffice-impress", x: 8, y: 40, w: width - 16, h: height - 48 }
@@ -45,12 +45,15 @@ LayerSurface {
     })
     readonly property var requester: asked?.requester ?? null
     readonly property string appName: requester?.app ?? ""
+    readonly property string who: appName !== "" ? appName : "An app"
     readonly property var screens: asked?.screens ?? []
     readonly property var screen: screens.find(s => s.name === here) ?? null
     readonly property var workspaces: screen?.workspaces ?? []
     readonly property int active: screen?.active ?? 0
     readonly property var showing: workspaces.find(w => w.num === active) ?? null
     readonly property var windows: showing?.windows ?? []
+    readonly property bool swiping: swipeFrom !== 0
+    readonly property bool swipeShowsNeighbour: swiping && swipeTo !== swipeFrom && swipeShift !== 0
     readonly property var chosenWindow: chosen?.kind === "window" ? windowOf(chosen.handle) : null
     readonly property bool screenChosen: chosen?.kind === "screen" && chosen.output === here
     readonly property real veilAlpha: 0.18
@@ -58,6 +61,7 @@ LayerSurface {
     readonly property int smallestArea: 8
     readonly property int edge: 24
     readonly property int enterAfterMs: 300
+    readonly property int workspaceSlideMs: 260
     signal gone()
 
     name: "share"
@@ -93,8 +97,8 @@ LayerSurface {
         Shell.setShown(name, false)
         chosen = null
         drawing = false
-        rememberTouched = false
         answering = false
+        releaseSwipe()
         previewing = false
         previewActive = 1
         gone()
@@ -114,13 +118,30 @@ LayerSurface {
                     return Object.assign({ num: space.num }, window)
         return null
     }
-    function windowAt(x: real, y: real): var {
+    function windowsOf(num: int): var {
+        return workspaces.find(w => w.num === num)?.windows ?? []
+    }
+    function indexAt(x: real, y: real): int {
         for (let i = windows.length - 1; i >= 0; --i) {
             const w = windows[i]
             if (x >= w.x && x < w.x + w.w && y >= w.y && y < w.y + w.h)
-                return w
+                return i
         }
-        return null
+        return -1
+    }
+    function windowAt(x: real, y: real): var {
+        return windows[indexAt(x, y)] ?? null
+    }
+    function followSwipe(to: int, shift: real): void {
+        if (!swiping)
+            swipeFrom = active
+        swipeTo = to
+        swipeShift = shift
+    }
+    function releaseSwipe(): void {
+        swipeFrom = 0
+        swipeTo = 0
+        swipeShift = 0
     }
     function chooseScreen(): void { chosen = { kind: "screen", output: here } }
     function chooseWindow(window: var): void { chosen = { kind: "window", handle: window.handle } }
@@ -162,7 +183,7 @@ LayerSurface {
         }
         const log = Core.logged("share: answer")
         answering = true
-        Core.call("prompt.answer", { id: asked.id, target: chosen, remember: remember }, (ok, reply) => {
+        Core.call("prompt.answer", { id: asked.id, target: chosen }, (ok, reply) => {
             log(ok, reply)
             picker.answering = false
             if (!ok)
@@ -201,7 +222,6 @@ LayerSurface {
         previewActive = 1
         chosen = null
         drawing = false
-        rememberTouched = false
         here = startingScreen()
     }
     onUnaskedChanged: {
@@ -209,8 +229,6 @@ LayerSurface {
             close()
     }
     onAskedChanged: {
-        if (asked && !rememberTouched)
-            remember = asked.remember === true
         if (asked && !screens.some(s => s.name === here))
             here = startingScreen()
     }
@@ -223,9 +241,26 @@ LayerSurface {
             chosen = null
     }
 
+    onActiveChanged: {
+        if (!swiping)
+            settling.restart()
+    }
+
     Timer {
         id: enterGuard
         interval: picker.enterAfterMs
+    }
+
+    Timer {
+        id: settling
+        interval: picker.workspaceSlideMs
+    }
+
+    WorkspaceSwipe {
+        output: picker.here
+        listening: picker.isOpen
+        onFollowed: (to, shift) => picker.followSwipe(to, shift)
+        onReleased: picker.releaseSwipe()
     }
 
     Topic {
@@ -273,17 +308,46 @@ LayerSurface {
                 : Qt.rect(0, 0, 0, 0)
         }
 
-        Repeater {
-            model: picker.drawing || picker.chosen?.kind === "region" ? [] : picker.windows
+        Component {
+            id: windowFrame
             ShareFrame {
                 required property var modelData
+                required property int index
                 x: modelData.x
                 y: modelData.y
                 width: modelData.w
                 height: modelData.h
-                label: `Share ${modelData.app}`
-                chosen: picker.chosen?.kind === "window" && picker.chosen.handle === modelData.handle
-                hovered: !picker.screenChosen && pointer.containsMouse && pointer.under === modelData.handle
+                late: modelData.late === true
+                label: late ? `Opened after ${picker.who} asked` : `Share ${modelData.app}`
+                chosen: !late && picker.chosen?.kind === "window" && picker.chosen.handle === modelData.handle
+                hovered: !picker.screenChosen && !picker.swiping && pointer.containsMouse && pointer.under === index
+            }
+        }
+
+        Item {
+            anchors.fill: parent
+            visible: !picker.drawing && picker.chosen?.kind !== "region"
+            opacity: settling.running ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: Tokens.stateMs } }
+
+            Item {
+                width: picker.width
+                height: picker.height
+                x: picker.swiping ? -picker.swipeShift * picker.width : 0
+                Repeater {
+                    model: picker.swiping ? picker.windowsOf(picker.swipeFrom) : picker.windows
+                    delegate: windowFrame
+                }
+            }
+            Item {
+                width: picker.width
+                height: picker.height
+                visible: picker.swipeShowsNeighbour
+                x: (Math.sign(picker.swipeShift) - picker.swipeShift) * picker.width
+                Repeater {
+                    model: picker.swipeShowsNeighbour ? picker.windowsOf(picker.swipeTo) : []
+                    delegate: windowFrame
+                }
             }
         }
 
@@ -302,10 +366,11 @@ LayerSurface {
             acceptedButtons: Qt.LeftButton
             hoverEnabled: true
             preventStealing: true
-            cursorShape: picker.drawing ? Qt.CrossCursor : under !== 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+            cursorShape: picker.drawing ? Qt.CrossCursor : underOffered ? Qt.PointingHandCursor : Qt.ArrowCursor
             property point start
             property bool spent: false
-            readonly property int under: picker.windowAt(mouseX, mouseY)?.handle ?? 0
+            readonly property int under: picker.indexAt(mouseX, mouseY)
+            readonly property bool underOffered: under >= 0 && picker.windows[under].late !== true
 
             onPressed: mouse => {
                 start = Qt.point(mouse.x, mouse.y)
@@ -333,7 +398,7 @@ LayerSurface {
                     return
                 }
                 const window = picker.windowAt(mouse.x, mouse.y)
-                if (window) {
+                if (window && window.late !== true) {
                     picker.chooseWindow(window)
                     if (!enterGuard.running)
                         picker.share()

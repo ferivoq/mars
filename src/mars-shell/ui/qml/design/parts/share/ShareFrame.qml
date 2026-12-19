@@ -7,8 +7,10 @@ Item {
     property string label
     property bool chosen: false
     property bool hovered: false
+    property bool late: false
     property real corner: Tokens.control
     readonly property bool marked: chosen || hovered
+    readonly property color tint: late ? Theme.fg : Theme.accent
     readonly property int ring: 3
     readonly property real hoveredAlpha: 0.6
     readonly property int labelPadX: 12
@@ -19,7 +21,7 @@ Item {
         radius: frame.corner
         color: "transparent"
         border.width: frame.ring
-        border.color: Theme.alpha(Theme.accent, frame.chosen ? 1 : frame.hovered ? frame.hoveredAlpha : 0)
+        border.color: Theme.alpha(frame.tint, frame.chosen ? 1 : frame.hovered ? frame.hoveredAlpha : 0)
         Behavior on border.color { ColorAnimation { duration: Tokens.stateMs } }
     }
 
@@ -29,7 +31,7 @@ Item {
         width: Math.min(frame.width - 2 * frame.ring, words.implicitWidth + 2 * frame.labelPadX)
         height: frame.labelHeight
         radius: Tokens.pillCorner(height)
-        color: frame.chosen ? Theme.accent : Theme.alpha(Theme.accent, frame.hoveredAlpha)
+        color: frame.chosen ? frame.tint : Theme.alpha(frame.tint, frame.hoveredAlpha)
         Txt {
             id: words
             anchors.centerIn: parent

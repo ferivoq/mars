@@ -2,7 +2,7 @@
 
 The screen share picker. Core's side is the `share` module
 (`core/daemon/src/modules/share/CONTEXT.md`): one `share` row in `prompts` while an app waits,
-answered with `prompt.answer {id, target, remember}` or `prompt.cancel`. DesktopParts opens the
+answered with `prompt.answer {id, target}` or `prompt.cancel`. DesktopParts opens the
 slot when the row appears; the picker closes itself when it goes, whoever ended it.
 
 - No capture of its own. It is a see-through overlay on one screen over the live desktop, so
@@ -17,14 +17,23 @@ slot when the row appears; the picker closes itself when it goes, whoever ended 
   picks, so a key or click still held from the dialog that asked shares nothing. A refused answer
   (the screen went) drops the pick. The pills take every press on them, rim included, so none
   falls through to the window under them.
+- Both pills are opaque glass (`ground: 1`, not `blurred`), as in Lens: they sit over live windows
+  in the picker's own layer, where the compositor's blur doesn't reach, so a see-through ground
+  let the windows' text and lines show through the pill's words.
 - The strip and a workspace's own key (the row's `key`, as the overview types it) show another
   workspace for real (`hypr.focus_workspace`); core puts
   every screen back when the pick ends, so the ui never restores anything itself. The row's
   `screens` follow, and a chosen window that is no longer offered is dropped.
 - With several screens the picker sits on the focused one, and a press on another
   (`OtherScreens`) moves it there and drops the pick: an area is on one screen.
-- `remember` starts as core's default (xdph's `--allow-token`) until the switch is touched. The
-  switch shows before anything is picked, since a window click shares at once.
+- Nothing is remembered for a next time: every share asks again, so there's no switch for it.
+- A `late` window (opened after the portal made its offer) can't be chosen: its frame is muted,
+  says so on hover, and a click on it picks the screen as on any empty spot. The screen and an
+  area still take it in.
+- Frames ride a workspace swipe (`WorkspaceSwipe`, the page's shift each frame): the page it
+  leaves moves by the shift and the one it brings in follows a page behind. A move with no
+  gesture (the strip, a key) can't be followed, so the frames fade out for Hyprland's workspace
+  slide (`workspaceSlideMs`, its `workspaces` animation) and come back on the new rows.
 - No requester means core couldn't tie the call to an app: the note says "An app", never a
   guess from the focused window.
 - `send share preview` shows a made-up row (three workspaces, an app named) for the rig, which
