@@ -2586,6 +2586,7 @@ version = "0.1.0"
 dependencies = [
  "env_logger",
  "flate2",
+ "futures-util",
  "jiff",
  "log",
  "mars-core-proto",
@@ -2593,6 +2594,7 @@ dependencies = [
  "mars-ext",
  "mars-fetch",
  "mars-pacman",
+ "mars-power-state",
  "mars-prefix",
  "mars-store-catalog",
  "mars-textmatch",
@@ -2604,6 +2606,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "toml_edit",
+ "zbus",
 ]
 
 [[package]]

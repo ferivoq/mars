@@ -170,3 +170,200 @@ core.
   (`PACKAGE SECONDS` per line, last line wins) replaces the rule once the jobs slice writes it.
   `aur-installed` (one name per line, also the jobs slice's) keeps a package out of `first_aur`
   after its first install.
+
+## Firmware updates (`firmware/`)
+
+- fwupd (2.1.10) is asked on the system bus (`org.freedesktop.fwupd`, `/`), from the first
+  `watch_firmware` call until core's input ends. Core sends it beside `catalog` only while the
+  window runs, and no client can relay it (core's store module relays a fixed list of ops), so
+  Settings > Drivers, Welcome or Open With never start fwupd. Each read is one connection of its own, dropped once
+  read: a client fwupd has registered (`SetFeatureFlags`) keeps it running, and Mars's fwupd
+  quits 30 s after its last client. Changes are heard on a second connection that only holds a
+  match rule (signals sent by the service, never a method call), which doesn't start fwupd:
+  `Changed`, `DeviceAdded`, `DeviceRemoved` and `DeviceChanged` read again once they have been
+  quiet for 500 ms, and never later than 2 s after the first of a burst. A read changes nothing
+  in fwupd, so it can't set off another. When the signals end (the bus restarted) the watch says
+  so and ends; it starts again at the next `watch_firmware` (a backend started for the window) or
+  when a firmware job ends. Both connections are zbus's own
+  `Connection::system()` (it reads `DBUS_SYSTEM_BUS_ADDRESS`; an empty one is an error).
+- `SetFeatureFlags(show-problems)` comes first. Bits from fwupd's
+  `libfwupd/fwupd-enums.rs` (`FwupdFeatureFlags`): show-problems `1 << 7`, requests `1 << 4`.
+  Without show-problems fwupd answers `GetUpgrades` for a device it holds back (AC power, battery,
+  lid) with "is not updatable", so the row would vanish instead of saying why. Requests is never
+  claimed: nothing listens for `DeviceRequest`, and with it set fwupd would wait in
+  `waiting-for-user` for an answer nobody sends; without it fwupd refuses such a device with
+  `NeedsUserAction` (`fu-engine.c`, ~3461). The read never needed it (only the install looks).
+- Normal answers, not failures: fwupd not installed or not startable (`ServiceUnknown`,
+  `NameHasNoOwner`, `Spawn.*`: summary `state: unavailable`, no rows), no devices, and
+  `GetUpgrades` / `GetHistory` failing `NothingToDo` ("No releases found", "current version is
+  ..."), `NotSupported` or `NotFound`. Another failure of one device's `GetUpgrades` leaves only
+  that device out. A read that fails or takes over 2 minutes is dropped: the last rows stay, or,
+  before the watch has shown anything, `state: unavailable`. A failed read is tried again after a
+  minute (or at fwupd's next change): fwupd sends no signal while it sits idle, so waiting for one
+  would leave the page unavailable until the window closed.
+- The summary goes to core as a merge (`{"topic": "store.installed", "set": {"firmware": ...}}`,
+  applied with the hub's merge patch) because the full `store.installed` is built from the
+  catalog, which a first run offline doesn't have; full snapshots carry the same value
+  (`reading` until the first read lands).
+- Device flag bits (`FwupdDeviceFlags`): updatable `1 << 1`, supported `1 << 5`, needs-reboot
+  `1 << 8` (`restart: to_finish`), needs-shutdown `1 << 17` (`shutdown`), updatable-hidden
+  `1 << 37`. `Problems` is `FwupdDeviceProblem`. `Urgency` is 1 low .. 4 critical; urgent is
+  high, critical, or any `Issues` (CVE ids).
+- `flags.rs` is the one table of plain lines for what holds an update back (charger, battery,
+  lid, ...). The install job's own power checks reuse its lines (`HeldBack`).
+- Only devices fwupd calls updatable (or updatable-hidden) are asked for upgrades, and only the
+  first release counts: fwupd sorts them newest first. An updatable-hidden device is shown only
+  when one of its `Problems` has a line, as `unavailable` with no action; one held back for a
+  reason no person can fix (`UpdateError` "No vendor ID set" on the KEK/db certificates) is left
+  out, as is a lower-priority device (another device covers the same hardware).
+- Left out in this first version: an update whose offered release asks the person to do
+  something (`UpdateMessage` / `UpdateImage` on the release: replug, press a button). The
+  device's own `UpdateMessage` is never read: listing releases copies the release's message onto
+  the device as a side effect (`fu-engine.c`, ~5927), so it flips between reads. `RequestFlags`
+  can't tell either: the uefi_capsule plugin gives every capsule device allow-generic-message
+  (`fu-uefi-capsule-plugin.c`), system firmware included, for the requests it may send while
+  installing. Devices needing such a step are hidden in this version by decision; one that asks
+  anyway while installing ends the job with a plain line (below).
+- Secure Boot: KEK (`uefi_kek`) and PK (`uefi_pk`) updates are left out when Mars's own keys are
+  in: they must be signed by the platform key, which is then Mars's. db updates (`uefi_db`) stay
+  shown: they are signed by Microsoft's KEK, which Mars enrolls too (`root/etc/mars/secureboot`,
+  `enroll-keys --microsoft`). The revocation list (`uefi_dbx`) is always shown. The mark is the
+  root helper's documented anyone-may-ask `status` over `/run/mars/secureboot.sock`
+  (`enrolled` other than `no`); `machine.rs` is a second reader of it beside core's
+  `util/root_socket.rs` (tied to core's `CmdError` and mailbox, so not shared from here) and must
+  follow that helper's answer format. It waits 20 s like core's `READ_WITHIN` (the socket's
+  `PollLimitIntervalSec` plus 10 s). No answer, or one without `enrolled`, means not Mars's: the
+  row shows and fwupd refuses at install if the update can't apply. Asked only when a KEK or PK
+  update is there.
+- Kinds and names (`device.rs`, `naming.rs`): the system firmware is the `uefi_capsule` device
+  whose `Icon` holds `computer`: fwupd adds that icon only to the ESRT system-firmware kind,
+  together with the host-firmware private flag that isn't on the bus
+  (`fu-uefi-capsule-device.c`); its name may be anything a quirk set. The embedded controller has
+  no such sign and is still told by "embedded controller" in its name. "System firmware",
+  "Embedded controller", "Secure Boot revocation list", "Secure Boot key (MAKER NAME)" for KEK, PK
+  and db, "SSD (MAKER MODEL)" for NVMe, "Drive (...)" for ATA and SCSI (whether those spin can't
+  be told), else fwupd's name without trademark signs. fwupd's `uefi_pk` says its vendor is
+  "Unknown", which is left out.
+- `notes` (`description.rs`) has the shape storebuild's AppStream `<description>` gets
+  (`storebuild/src/appstream.rs`): one entry per paragraph, a list as one entry of `• ` items
+  joined by a newline, whitespace collapsed; text that can't be unescaped (an HTML entity) is kept
+  as written. storebuild's renderer is part of its component walk, so the two aren't shared.
+- `checked` is the later of the `lvfs` remote's `ModificationTime` (when enabled; `u64::MAX`:
+  never downloaded, and then `checked` is null whatever else) and the last successful
+  `fwupd-refresh.service` run. `ModificationTime` is the metadata file's mtime, which stays put
+  when fwupd-refresh finds the signature unchanged, so alone it can be days old. The run is read
+  from systemd over the system bus (any user may): `Result` == `success`, `ExecMainStatus` 0 and
+  `ExecMainExitTimestamp` (µs; 0 never). The unit takes exit 2 as success too
+  (`SuccessExitStatus=2`), and fwupdmgr exits 2 when it skipped the server because the list was
+  younger than its refresh interval: such a run checked nothing on `org.freedesktop.systemd1.Service` at the unit's own
+  path (`/org/freedesktop/systemd1/unit/fwupd_2drefresh_2eservice`), which systemd loads on
+  demand where `GetUnit` would fail for an unloaded unit. Any failure adds nothing, and it isn't
+  asked when there is no list.
+- `maker_note` shows once there is a list and no system firmware device carries the supported
+  flag (fwupd sets it when LVFS's list names one of its GUIDs): no device at all means the
+  firmware offers no capsule updates (no ESRT), which comes to the same.
+- `last_result` is `GetHistory`'s newest entry by `Modified` whose `UpdateState` ended (2
+  success, 3 failed, 5 failed-transient) and whose device flags hold needs-reboot or
+  needs-shutdown: only an update that finished while the computer started is news afterwards; a
+  live update was seen ending on the page.
+- Skipped: a release that failed twice on a device is skipped until a newer one is out.
+  `$XDG_STATE_HOME/mars/store/firmware-failures` holds `DEVICE_ID<TAB>VERSION<TAB>COUNT`, written
+  beside and renamed over; recording a failure for one version forgets the device's others. The
+  install job records the failures (`FailuresFile::record_failure`).
+- The live session (the ISO, told by `/usr/lib/mars-live`, which only the live layer has) shows
+  no rows, `state: unavailable`, and never asks fwupd. Nothing in Mars told the live session
+  apart before this.
+
+## Firmware install job (`firmware/install/`)
+
+- `store.run {kind: firmware, device, version, anyway}` carries ids only. The release comes from
+  the watch's last read (`Firmware::offered`, which keeps fwupd's addresses, checksum and file
+  name; the published row doesn't), and a version other than the offered one is `stale`: the
+  request can't point the job at another file. The real wall is polkit
+  (`50-mars-firmware.rules`: an admin's password for every install, every time), so nothing in
+  the request has to be trusted for safety; checking it here only keeps the job honest. A
+  skipped release without `anyway` is refused with its own code, `skipped`.
+- No pkexec and no store-helper: fwupd is the root side, and asks polkit by bus name itself. The
+  `Install` call carries D-Bus's allow-interactive-authorization flag so Mars's agent shows the
+  prompt (fwupd 2.1.10 asks with user interaction allowed either way, `fu-dbus-daemon.c`).
+  Its options are empty: fwupd 2.1.10 reads only `install-flags` (reinstall, older, branch
+  switch, no-history, emulated) and the older booleans for the same flags, none of which an
+  update needs. `SetFeatureFlags` goes first on that connection with the read's flags, so fwupd
+  treats the installing client as it treated the reading one (no requests, see above).
+- One system bus connection per job, opened after the Mars lock and dropped at its end, carries
+  `SetFeatureFlags`, `GetReportMetadata` (`BatteryThreshold`, the system's own minimum; a
+  device's `BatteryThreshold` is that device's battery, which fwupd already reports as a
+  problem), the second `GetUpgrades`, then the `PropertiesChanged` match rule and `Install`.
+  It has no method timeout. Each call before `Install` is bounded by the read's 2 minutes and
+  raced against Cancel. `Install` has no client-side bound at all: fwupd and polkit time out on
+  their own, and a client giving up mid-write would say "didn't finish" while fwupd still writes.
+- The Mars lock (`/run/mars-store/lock`, job/CONTEXT.md) is taken first, as package jobs take
+  it, so a firmware job and a package job never run together, in this process or another; the
+  serve loop's one-job rule keeps it to one firmware job at a time. The job shows
+  `plan` ("Getting ready") while it asks fwupd and checks, and `waiting_lock` only while another
+  job holds the lock. Unlike a package
+  job it never waits for `db.lck`: pacman running refuses the job, as do an armed undo
+  (`undoing` set in `/var/lib/mars-boot/history.json`, the file Update History reads), a list
+  over 30 days old (`checked`), no charger or a battery under 30% (or fwupd's minimum when
+  higher) on a computer with a battery, and a shut lid. Checked after the lock, and again after
+  the download, just before `Install`, together with a second `GetUpgrades` for the device: a
+  release whose version or SHA-256 is no longer the one downloaded is `stale`, and nothing goes
+  to `Install`.
+- Secure Boot is fwupd's to check, not Mars's: only a capsule staged for the ESP needs fwupd's
+  signed loader, its path depends on the architecture, and a capsule-on-disk device needs none.
+  fwupd refuses with `NotFound` naming `….efi.signed` (`fu-uefi-common.c`, ~118), which reads
+  "The firmware updater isn't signed for Secure Boot yet." and isn't counted.
+- Download: each https address of the release in turn, through mars-fetch, at most its `Size`
+  plus 1 MiB and never over 256 MiB (a release with no `Size`, or a `Size` over 256 MiB, is
+  refused), within 2 minutes plus a second per 128 KiB of that limit (256 MiB: about 36
+  minutes; mars-fetch also gives up after a minute with no bytes). The slack is for metadata
+  whose size is a little off (fwupd's test releases say 10 bytes for a 42 KB file), which would
+  otherwise fail the same release every time; the checksum proves the file. The limit follows
+  `Size` because the file is held in memory until fwupd reads it.
+  The file is a memfd (`MFD_ALLOW_SEALING | MFD_CLOEXEC`), never on disk: curl writes it
+  through `/proc/<mars-store's pid>/fd/N` (not `/proc/self`: that would be curl's own, and the
+  close-on-exec fd isn't passed to it), mars-fetch's removal of a failed download's path fails
+  harmlessly there (a `/proc` fd link can't be unlinked), and the next address truncates it.
+  Before the SHA-256 check it is sealed (write, shrink, grow, seal; first, as any process of
+  the user can open it for writing through `/proc` just as curl did) and that fd goes to
+  `Install`: fwupd streams a sealed fd as it is, but copies an unsealed one whole into its own
+  memory first (`fu_dbus_daemon_invocation_get_input_stream`; `fu-unix-seekable-input-stream.c`
+  wants all four seals).
+  A file under `$XDG_RUNTIME_DIR` would also count against that tmpfs's quota, which on a small
+  machine is under 256 MiB. Cancel drops the download (curl is killed) and the memfd with it.
+- Phase: fwupd's `Status` after `waiting-for-auth` (or any `device-*` writing status) moves the
+  job to `install`; a `Percentage` before the password prompt doesn't. A failure before
+  `device-restart`, `device-write`, `device-erase` or `device-verify` was seen says "Nothing was
+  changed on your device."; after, it asks to keep the computer plugged in and try again.
+  `scheduling` (a capsule staged for the next start) doesn't count: it writes the ESP and EFI
+  variables, not the device.
+- fwupd can still refuse at `Install` after the download, each refusal a plain line that never
+  counts toward Skipped: `NotFound` (the device isn't connected, or the signed loader above),
+  `VersionSame`, `VersionNewer` and `NothingToDo` (`stale`; the rows are read again after every
+  job anyway), `AcPowerRequired` and `BatteryLevelTooLow` (`power`), `AlreadyPending`, `Busy`
+  and `NotReachable` (`blocked`), `BrokenSystem` (`firmware_failed`). `NeedsUserAction` is
+  `blocked`, with `unchanged` false once past the password: without the requests feature flag
+  fwupd says it from detach, after the plugin already put the device in update mode.
+  `AuthFailed`, `PermissionDenied` and `AuthExpired` are `auth_refused` (`canceled`); fwupd
+  also says `AuthFailed` when it can't reach polkit at all (`fu-polkit-authority.c`), so the
+  line says the update wasn't allowed without blaming a typo. `Internal` "daemon was stopped"
+  (fwupd stopped or restarted mid-install) is a cut-off.
+- What counts toward Skipped follows fwupd's own line (`fu-engine.c`: a write failure marks the
+  update failed unless it is power, user action or a broken system): before the password only
+  the file itself (`InvalidFile`, `InvalidData`, `SignatureInvalid`, `Read`, `Write`; anything
+  else then is fwupd's fd and argument checks); past it every error but the ones above. A call
+  cut off without an answer (the bus gone) isn't counted: it says nothing about the release.
+- `Install` has no time limit: giving up the wait would not stop a flash, and a job that said
+  it ended while fwupd still writes would free the Mars lock for the next one. A hung fwupd
+  holds the job (and the lock) until it answers or leaves the bus.
+- A job thread that stops without reporting its end (a panic) ends by kind as it unwinds
+  (`Progress::ended_unexpectedly`): before Cancel closed, "didn't install", unchanged; after, the
+  "didn't finish" line with `unchanged` false, never "nothing changed".
+- `Report::Ended` names what to read again (`After`): pacman's data, firmware, or nothing. After
+  a firmware job the watch is restarted whether or not one ran. The last read stays shown until
+  the new one lands, but a run is checked only against rows the current watch read, so one asked
+  in between is refused `not_found` as if nothing had been read: those rows can't know the
+  version just installed or a Skipped the job just recorded. A re-read that fails keeps
+  refusing runs until a later one lands. Each
+  watch is numbered; news from an older one (a read or its end landing after it was replaced)
+  is ignored.

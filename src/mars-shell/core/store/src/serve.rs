@@ -25,6 +25,11 @@ use crate::aur::Landed;
 use crate::cached_icons::CachedIcons;
 use crate::catalog_file::CatalogFile;
 use crate::catalog_file::RefreshError;
+use crate::firmware::Firmware;
+use crate::firmware::FirmwareNews;
+use crate::firmware::FirmwareWatch;
+use crate::firmware::install;
+use crate::firmware::install::InstallTarget;
 use crate::image_queue::Failure;
 use crate::image_queue::Image;
 use crate::image_queue::Waiter;
@@ -32,7 +37,9 @@ use crate::images::Fetched;
 use crate::images::Images;
 use crate::images::ShotAnswer;
 use crate::job;
+use crate::job::After;
 use crate::job::CancelSwitch;
+use crate::job::FIRMWARE_KIND;
 use crate::job::HelperCall;
 use crate::job::Progress;
 use crate::job::Report;
@@ -61,6 +68,7 @@ const RESULTS: &str = "store.results";
 const INSTALLED: &str = "store.installed";
 const INSTALLED_ROWS: &str = "store.installed.rows";
 const INSTALLED_SYSTEM: &str = "store.installed.system";
+const INSTALLED_FIRMWARE: &str = "store.installed.firmware";
 const CATEGORY_FAMILY: &str = "store.category";
 const APP_FAMILY: &str = "store.app";
 const JOB: &str = "store.job";
@@ -75,10 +83,12 @@ enum Event {
     Planned(Planned),
     Aur(Landed),
     Job(Report),
+    Firmware { watch: u64, news: FirmwareNews },
 }
 
 enum Push {
     Snap(Value),
+    Merge(Value),
     List(Vec<Value>),
 }
 
@@ -112,6 +122,10 @@ struct Server {
     jobs_made: u64,
     runner_running: bool,
     core_listening: bool,
+    firmware_watch: Option<FirmwareWatch>,
+    firmware_watches_started: u64,
+    firmware: Option<Firmware>,
+    firmware_read_by_watch: u64,
 }
 
 struct RunningJob {
@@ -144,6 +158,7 @@ pub(crate) fn run() -> io::Result<()> {
             Event::Planned(planned) => server.planned(planned)?,
             Event::Aur(landed) => server.aur_landed(landed)?,
             Event::Job(report) => server.job_reported(report)?,
+            Event::Firmware { watch, news } => server.firmware_news(watch, news)?,
             Event::InputEnded => server.core_gone(),
         }
         if server.may_exit() {
@@ -218,6 +233,10 @@ impl Server {
             jobs_made: 0,
             runner_running: false,
             core_listening: true,
+            firmware_watch: None,
+            firmware_watches_started: 0,
+            firmware: None,
+            firmware_read_by_watch: 0,
         }
     }
 
@@ -285,6 +304,13 @@ impl Server {
             }
             "catalog" => {
                 self.refresh_if_stale()?;
+                self.send(&Up::Done {
+                    id,
+                    body: json!({}),
+                })
+            }
+            "watch_firmware" => {
+                self.watch_firmware()?;
                 self.send(&Up::Done {
                     id,
                     body: json!({}),
@@ -497,6 +523,9 @@ impl Server {
                     .to_string(),
             });
         }
+        if args.get("kind").and_then(Value::as_str) == Some(FIRMWARE_KIND) {
+            return self.run_firmware(id, args);
+        }
         let plan_id = args.get("plan").and_then(Value::as_str).unwrap_or_default();
         let Some(plan) = self.plans.plan(plan_id) else {
             return self.send(&Up::Failed {
@@ -515,14 +544,48 @@ impl Server {
                 });
             }
         };
-        self.jobs_made += 1;
-        let job_id = format!("job-{}", self.jobs_made);
+        let job_id = next_job_id(&mut self.jobs_made);
         let progress = Progress::for_plan(job_id.clone(), plan);
         let shown = progress.to_json();
         let events = self.events.clone();
         let started = job::started(progress, call, move |report| {
             events.send(Event::Job(report)).ok();
         });
+        self.job_started(id, job_id, shown, started)
+    }
+
+    fn run_firmware(&mut self, id: u64, args: &Value) -> io::Result<()> {
+        let runnable = self
+            .firmware
+            .as_ref()
+            .filter(|_| self.firmware_read_by_watch == self.firmware_watches_started);
+        let target = match InstallTarget::asked(args, runnable) {
+            Ok(target) => target,
+            Err(refused) => {
+                return self.send(&Up::Failed {
+                    id,
+                    code: refused.code.to_string(),
+                    msg: refused.msg,
+                });
+            }
+        };
+        let job_id = next_job_id(&mut self.jobs_made);
+        let progress = target.progress(job_id.clone());
+        let shown = progress.to_json();
+        let events = self.events.clone();
+        let started = install::started(target, progress, move |report| {
+            events.send(Event::Job(report)).ok();
+        });
+        self.job_started(id, job_id, shown, started)
+    }
+
+    fn job_started(
+        &mut self,
+        id: u64,
+        job_id: String,
+        shown: Value,
+        started: io::Result<CancelSwitch>,
+    ) -> io::Result<()> {
         let cancel = match started {
             Ok(cancel) => cancel,
             Err(error) => {
@@ -533,17 +596,15 @@ impl Server {
                 });
             }
         };
+        let body = json!({"job": &job_id});
         self.job = Some(RunningJob {
-            id: job_id.clone(),
+            id: job_id,
             cancel,
             shown: shown.clone(),
         });
         self.runner_running = true;
         self.note(JOB, Push::Snap(shown))?;
-        self.send(&Up::Done {
-            id,
-            body: json!({"job": job_id}),
-        })
+        self.send(&Up::Done { id, body })
     }
 
     fn cancel_job(&mut self, id: u64, args: &Value) -> io::Result<()> {
@@ -592,10 +653,12 @@ impl Server {
     fn job_reported(&mut self, report: Report) -> io::Result<()> {
         let shown = match report {
             Report::Progress(shown) => shown,
-            Report::Ended { job, live } => {
+            Report::Ended { job, after } => {
                 self.runner_running = false;
-                if let Some(read) = live {
-                    self.live_read(*read)?;
+                match after {
+                    After::RereadPackages(read) => self.live_read(*read)?,
+                    After::RereadFirmware => self.read_firmware_again()?,
+                    After::Nothing => {}
                 }
                 job
             }
@@ -614,6 +677,50 @@ impl Server {
     fn core_gone(&mut self) {
         self.core_listening = false;
         self.follow = None;
+        self.firmware_watch = None;
+    }
+
+    fn watch_firmware(&mut self) -> io::Result<()> {
+        if self.firmware_watch.is_some() {
+            return Ok(());
+        }
+        self.firmware_watches_started += 1;
+        let watch = self.firmware_watches_started;
+        let events = self.events.clone();
+        let started = FirmwareWatch::started(move |news| {
+            events.send(Event::Firmware { watch, news }).is_ok()
+        })?;
+        self.firmware_watch = Some(started);
+        Ok(())
+    }
+
+    fn read_firmware_again(&mut self) -> io::Result<()> {
+        self.firmware_watch = None;
+        self.watch_firmware()
+    }
+
+    fn firmware_news(&mut self, watch: u64, news: FirmwareNews) -> io::Result<()> {
+        if watch != self.firmware_watches_started {
+            return Ok(());
+        }
+        match news {
+            FirmwareNews::Read(firmware) => self.firmware_read(watch, firmware),
+            FirmwareNews::WatchEnded => {
+                self.firmware_watch = None;
+                Ok(())
+            }
+        }
+    }
+
+    fn firmware_read(&mut self, watch: u64, firmware: Firmware) -> io::Result<()> {
+        self.firmware_read_by_watch = watch;
+        if self.firmware.as_ref() == Some(&firmware) {
+            return Ok(());
+        }
+        let summary = json!({"firmware": firmware.summary});
+        self.firmware = Some(firmware);
+        self.publish_topic(INSTALLED_FIRMWARE)?;
+        self.note(INSTALLED, Push::Merge(summary))
     }
 
     fn may_exit(&self) -> bool {
@@ -821,6 +928,7 @@ impl Server {
             INSTALLED,
             INSTALLED_ROWS,
             INSTALLED_SYSTEM,
+            INSTALLED_FIRMWARE,
         ]
         .map(String::from);
         let open: Vec<String> = self.families.keys().cloned().collect();
@@ -838,13 +946,23 @@ impl Server {
     }
 
     fn built(&self, name: &str) -> Option<Result<Push, CatalogError>> {
+        if name == INSTALLED_FIRMWARE {
+            return self
+                .firmware
+                .as_ref()
+                .map(|firmware| Ok(Push::List(firmware.rows.clone())));
+        }
         let pages = self.pages()?;
         match name {
             CATEGORIES => Some(pages.categories().map(Push::Snap)),
             TODAY => Some(pages.today().map(Push::Snap)),
             RECENT => Some(pages.recent().map(Push::List)),
             EXTENSIONS => Some(pages.extensions().map(Push::List)),
-            INSTALLED => Some(pages.installed().map(|page| Push::Snap(page.state))),
+            INSTALLED => Some(
+                pages
+                    .installed()
+                    .map(|page| Push::Snap(self.with_firmware_summary(page.state))),
+            ),
             INSTALLED_ROWS => Some(pages.installed().map(|page| Push::List(page.rows))),
             INSTALLED_SYSTEM => Some(pages.installed().map(|page| Push::List(page.system))),
             RESULTS => self
@@ -853,6 +971,17 @@ impl Server {
                 .map(|found| results(&pages, found).map(Push::Snap)),
             _ => self.family_built(&pages, name),
         }
+    }
+
+    fn with_firmware_summary(&self, mut state: Value) -> Value {
+        let summary = self.firmware.as_ref().map_or_else(
+            || Firmware::reading().summary,
+            |firmware| firmware.summary.clone(),
+        );
+        if let Some(fields) = state.as_object_mut() {
+            fields.insert("firmware".to_string(), summary);
+        }
+        state
     }
 
     fn publish_state(&mut self) -> io::Result<()> {
@@ -917,6 +1046,7 @@ impl Server {
         };
         let body = match push {
             Push::Snap(value) => json!({"topic": name, "snap": value}),
+            Push::Merge(change) => json!({"topic": name, "set": change}),
             Push::List(rows) => json!({"topic": name, "list": rows}),
         };
         self.send(&Up::Note { id, body })
@@ -943,6 +1073,11 @@ enum Picked {
         code: &'static str,
         msg: &'static str,
     },
+}
+
+fn next_job_id(jobs_made: &mut u64) -> String {
+    *jobs_made += 1;
+    format!("job-{jobs_made}")
 }
 
 fn shot_failure_code(failure: Failure) -> &'static str {

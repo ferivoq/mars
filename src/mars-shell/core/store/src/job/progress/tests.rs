@@ -86,6 +86,7 @@ fn a_finished_job_names_failed_hooks_pacnew_files_and_the_restart() {
     let outcome = &shown["outcome"];
     assert_eq!(outcome["unchanged"], false);
     assert_eq!(outcome["restart"], true);
+    assert!(outcome.get("restart_when").is_none());
     assert_eq!(
         outcome["hook_errors"],
         json!(["Updating the desktop file MIME type cache"])
@@ -196,4 +197,13 @@ fn a_finished_job_passes_on_the_services_the_helper_started_and_the_groups_joine
     let plain = progress_after(LIBREOFFICE_INSTALL).to_json();
     assert_eq!(plain["outcome"]["started"], json!([]));
     assert_eq!(plain["outcome"]["joined"], json!([]));
+}
+
+#[test]
+fn a_package_job_that_stops_unexpectedly_ends_as_a_pacman_failure() {
+    let mut progress = progress_after(&LIBREOFFICE_INSTALL[..5]);
+    progress.ended_unexpectedly();
+    let shown = progress.to_json();
+    assert_eq!(shown["error"]["code"], "pacman_failed");
+    assert_eq!(shown["outcome"]["unchanged"], false);
 }

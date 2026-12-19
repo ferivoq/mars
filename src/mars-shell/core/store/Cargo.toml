@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 env_logger.workspace = true
 flate2.workspace = true
+futures-util.workspace = true
 jiff.workspace = true
 log.workspace = true
 mars-core-proto.workspace = true
@@ -15,6 +16,7 @@ mars-driver-catalog.workspace = true
 mars-ext.workspace = true
 mars-fetch.workspace = true
 mars-pacman.workspace = true
+mars-power-state.workspace = true
 mars-prefix.workspace = true
 mars-store-catalog.workspace = true
 mars-textmatch.workspace = true
@@ -25,10 +27,12 @@ sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 toml_edit.workspace = true
+zbus.workspace = true
 
 [dev-dependencies]
 mars-pacman = { workspace = true, features = ["test-fixtures"] }
 ruzstd.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true

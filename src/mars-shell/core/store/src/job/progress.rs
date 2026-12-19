@@ -4,6 +4,8 @@ use jiff::Timestamp;
 use serde_json::Value;
 use serde_json::json;
 
+pub(crate) use firmware::FIRMWARE_KIND;
+use firmware::FirmwareSide;
 use services::ServiceOutcome;
 
 const MOST_WARNINGS: usize = 20;
@@ -64,8 +66,23 @@ pub(crate) enum HelperLine {
     Failed(Failure),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Changes {
+    Packages,
+    Firmware,
+}
+
+struct Heading {
+    kind: String,
+    title: String,
+    apps: Vec<String>,
+    restart: bool,
+    bytes_total: u64,
+}
+
 pub(crate) struct Progress {
     id: String,
+    changes: Changes,
     kind: String,
     title: String,
     apps: Vec<String>,
@@ -80,6 +97,7 @@ pub(crate) struct Progress {
     step_lines: StepLines,
     error: Option<Failure>,
     services: ServiceOutcome,
+    firmware: FirmwareSide,
     started: i64,
     end: Option<End>,
 }
@@ -207,28 +225,53 @@ impl Progress {
                     .collect()
             })
             .unwrap_or_default();
-        Progress {
-            id,
+        let heading = Heading {
             kind: text("kind"),
             title: text("title"),
             apps,
             restart: is_true(plan.get("restart")),
-            stage: Stage::Auth,
-            helper_started: false,
-            step: None,
-            bytes_done: 0,
             bytes_total: plan
                 .get("download")
                 .and_then(Value::as_u64)
                 .unwrap_or_default(),
+        };
+        Progress::from_heading(id, heading, Changes::Packages, Stage::Auth)
+    }
+
+    fn from_heading(id: String, heading: Heading, changes: Changes, stage: Stage) -> Progress {
+        let Heading {
+            kind,
+            title,
+            apps,
+            restart,
+            bytes_total,
+        } = heading;
+        Progress {
+            id,
+            changes,
+            kind,
+            title,
+            apps,
+            restart,
+            stage,
+            helper_started: false,
+            step: None,
+            bytes_done: 0,
+            bytes_total,
             changing: false,
             notes: LogNotes::default(),
             step_lines: StepLines::default(),
             error: None,
             services: ServiceOutcome::default(),
+            firmware: FirmwareSide::default(),
             started: Timestamp::now().as_second(),
             end: None,
         }
+    }
+
+    #[must_use]
+    pub(crate) fn changes(&self) -> Changes {
+        self.changes
     }
 
     pub(crate) fn enter(&mut self, stage: Stage) {
@@ -301,6 +344,13 @@ impl Progress {
         self.ended(stage, unchanged, Some(failure));
     }
 
+    pub(crate) fn ended_unexpectedly(&mut self) {
+        match self.changes {
+            Changes::Packages => self.helper_exited(None),
+            Changes::Firmware => self.firmware_ended_unexpectedly(),
+        }
+    }
+
     #[must_use]
     pub(crate) fn changed_system(&self) -> bool {
         self.changing || self.end.as_ref().is_some_and(|end| !end.unchanged)
@@ -318,7 +368,7 @@ impl Progress {
             "fraction": self.fraction(),
             "bytes_done": self.bytes_done,
             "bytes_total": self.bytes_total,
-            "cancellable": !self.changing && self.end.is_none(),
+            "cancellable": !self.changing && !self.firmware.cancel_closed && self.end.is_none(),
             "outcome": self.end.as_ref().map(|end| self.outcome(end)),
             "error": self.error.as_ref().map(|failure| {
                 json!({"code": failure.code, "msg": failure.msg, "lines": self.step_lines.0})
@@ -343,6 +393,10 @@ impl Progress {
             Stage::Download if self.bytes_total > 0 => {
                 Some((self.bytes_done as f64 / self.bytes_total as f64).min(1.0))
             }
+            Stage::Install if self.step.is_none() => self
+                .firmware
+                .percent
+                .map(|percent| (f64::from(percent) / 100.0).min(1.0)),
             Stage::Build | Stage::Install | Stage::Remove => self.step.as_ref().map(Step::fraction),
             Stage::WaitingLock
             | Stage::WaitingOther
@@ -356,16 +410,22 @@ impl Progress {
     }
 
     fn outcome(&self, end: &End) -> Value {
-        json!({
+        let finished = self.stage == Stage::Done && !end.unchanged;
+        let restart_when = self.firmware.finish_restart.filter(|_| finished);
+        let mut outcome = json!({
             "unchanged": end.unchanged,
-            "restart": self.restart && self.stage == Stage::Done && !end.unchanged,
+            "restart": finished && (self.restart || restart_when.is_some()),
             "hook_errors": self.notes.hook_errors,
             "pacnew": self.notes.pacnew,
             "lines": self.notes.warnings,
             "started": self.services.started,
             "not_started": self.services.not_started,
             "joined": self.services.joined,
-        })
+        });
+        if let Some(when) = restart_when {
+            outcome["restart_when"] = json!(when);
+        }
+        outcome
     }
 }
 
@@ -415,6 +475,7 @@ fn is_true(field: Option<&Value>) -> bool {
     field.and_then(Value::as_bool).unwrap_or_default()
 }
 
+mod firmware;
 mod services;
 #[cfg(test)]
 mod tests;

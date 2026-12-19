@@ -11,64 +11,29 @@ use std::process::Stdio;
 use std::sync::mpsc;
 use std::sync::mpsc::Receiver;
 use std::sync::mpsc::RecvTimeoutError;
-use std::sync::mpsc::Sender;
 use std::thread;
-use std::time::Duration;
 
-use rustix::fs::FlockOperation;
-use rustix::io::Errno;
-use serde_json::Value;
-
+use super::cancel_switch::CancelSwitch;
 use super::helper_call::HelperCall;
+use super::mars_lock;
+use super::mars_lock::MARS_LOCK;
+use super::mars_lock::WAIT_CHECK_EVERY;
 use super::progress::Failure;
 use super::progress::HelperLine;
 use super::progress::Progress;
 use super::progress::Stage;
+use super::run::After;
+use super::run::Report;
+use super::run::Run;
 use crate::live;
-use crate::live::Live;
 use crate::pacman::PACMAN_LOCK_FILE;
-use crate::pacman::PackageDbsError;
 
 const PKEXEC: &str = "pkexec";
 const HELPER: &str = "/usr/lib/mars/root/store-helper";
-const MARS_LOCK: &str = "/run/mars-store/lock";
-const WAIT_CHECK_EVERY: Duration = Duration::from_millis(500);
 const CANCEL_LINE: &[u8] = b"cancel\n";
-
-pub(crate) enum Report {
-    Progress(Value),
-    Ended {
-        job: Value,
-        live: Option<Box<Result<Live, PackageDbsError>>>,
-    },
-}
-
-pub(crate) struct CancelSwitch {
-    asks: Sender<()>,
-}
 
 struct HelperProcess {
     child: Child,
-}
-
-struct Run<R: Fn(Report)> {
-    progress: Progress,
-    shown: Value,
-    report: R,
-    reached: Reached,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Reached {
-    Running,
-    ReportingEnd,
-    EndReported,
-}
-
-impl CancelSwitch {
-    pub(crate) fn pull_if_running(&self) {
-        self.asks.send(()).ok();
-    }
 }
 
 pub(crate) fn started(
@@ -80,17 +45,16 @@ pub(crate) fn started(
     thread::Builder::new()
         .name("job".to_string())
         .spawn(move || {
-            let mut run = Run {
-                shown: progress.to_json(),
-                progress,
-                report,
-                reached: Reached::Running,
-            };
+            let mut run = Run::new(progress, report);
             run.through(&call, asked);
-            let live = run.progress.changed_system().then(live::read_now);
-            run.report_end(live);
+            let after = if run.progress.changed_system() {
+                After::RereadPackages(Box::new(live::read_now()))
+            } else {
+                After::Nothing
+            };
+            run.report_end(after);
         })
-        .map(|_| CancelSwitch { asks })
+        .map(|_| CancelSwitch::for_helper(asks))
 }
 
 impl<R: Fn(Report)> Run<R> {
@@ -107,7 +71,7 @@ impl<R: Fn(Report)> Run<R> {
     }
 
     fn mars_lock_taken(&mut self, asked: &Receiver<()>) -> Option<File> {
-        let lock = match File::open(MARS_LOCK) {
+        let lock = match mars_lock::opened() {
             Ok(lock) => lock,
             Err(error) => {
                 log::warn!("opening {MARS_LOCK}: {error}");
@@ -116,9 +80,9 @@ impl<R: Fn(Report)> Run<R> {
             }
         };
         loop {
-            match rustix::fs::flock(&lock, FlockOperation::NonBlockingLockExclusive) {
-                Ok(()) => return Some(lock),
-                Err(Errno::AGAIN) => {}
+            match mars_lock::taken(&lock) {
+                Ok(true) => return Some(lock),
+                Ok(false) => {}
                 Err(error) => {
                     log::warn!("locking {MARS_LOCK}: {error}");
                     self.progress.failed_before_helper(Failure::not_set_up());
@@ -208,24 +172,6 @@ impl<R: Fn(Report)> Run<R> {
             self.show();
         }
     }
-
-    fn report_end(&mut self, live: Option<Result<Live, PackageDbsError>>) {
-        self.reached = Reached::ReportingEnd;
-        (self.report)(Report::Ended {
-            job: self.progress.to_json(),
-            live: live.map(Box::new),
-        });
-        self.reached = Reached::EndReported;
-    }
-
-    fn show(&mut self) {
-        let now = self.progress.to_json();
-        if now == self.shown {
-            return;
-        }
-        self.shown = now.clone();
-        (self.report)(Report::Progress(now));
-    }
 }
 
 impl Drop for HelperProcess {
@@ -245,17 +191,6 @@ impl Drop for HelperProcess {
         if let Err(error) = self.child.wait() {
             log::warn!("waiting for {HELPER} after its job stopped: {error}");
         }
-    }
-}
-
-impl<R: Fn(Report)> Drop for Run<R> {
-    fn drop(&mut self) {
-        match self.reached {
-            Reached::Running => {}
-            Reached::ReportingEnd | Reached::EndReported => return,
-        }
-        self.progress.helper_exited(None);
-        self.report_end(None);
     }
 }
 
@@ -294,16 +229,11 @@ mod tests {
         let plan = json!({"id": "plan-1", "kind": "install", "title": "GIMP"});
         let progress = Progress::for_plan("job-1".to_string(), &plan);
         let stages_shown = RefCell::new(Vec::new());
-        let mut run = Run {
-            shown: progress.to_json(),
-            progress,
-            report: |report| {
-                if let Report::Progress(shown) = report {
-                    stages_shown.borrow_mut().push(shown);
-                }
-            },
-            reached: Reached::Running,
-        };
+        let mut run = Run::new(progress, |report| {
+            if let Report::Progress(shown) = report {
+                stages_shown.borrow_mut().push(shown);
+            }
+        });
         run.followed(INSTALL_THAT_ENDS_DONE.as_bytes());
         drop(run);
         let stages_shown = stages_shown.into_inner();
@@ -332,16 +262,11 @@ mod tests {
         let plan = json!({"id": "plan-1", "kind": "install", "title": "GIMP"});
         let progress = Progress::for_plan("job-1".to_string(), &plan);
         let ends_reported = RefCell::new(Vec::new());
-        let run = Run {
-            shown: progress.to_json(),
-            progress,
-            report: |report| {
-                if let Report::Ended { job, .. } = report {
-                    ends_reported.borrow_mut().push(job);
-                }
-            },
-            reached: Reached::Running,
-        };
+        let run = Run::new(progress, |report| {
+            if let Report::Ended { job, .. } = report {
+                ends_reported.borrow_mut().push(job);
+            }
+        });
         drop(run);
         let ends_reported = ends_reported.into_inner();
         assert_eq!(ends_reported.len(), 1);
@@ -354,16 +279,11 @@ mod tests {
         let plan = json!({"id": "plan-1", "kind": "install", "title": "GIMP"});
         let progress = Progress::for_plan("job-1".to_string(), &plan);
         let ends_reported = RefCell::new(Vec::new());
-        let mut run = Run {
-            shown: progress.to_json(),
-            progress,
-            report: |report| {
-                if let Report::Ended { job, .. } = report {
-                    ends_reported.borrow_mut().push(job);
-                }
-            },
-            reached: Reached::Running,
-        };
+        let mut run = Run::new(progress, |report| {
+            if let Report::Ended { job, .. } = report {
+                ends_reported.borrow_mut().push(job);
+            }
+        });
         run.followed(INSTALL_THAT_ENDS_DONE.as_bytes());
         drop(run);
         let ends_reported = ends_reported.into_inner();
@@ -377,18 +297,13 @@ mod tests {
         let progress = Progress::for_plan("job-1".to_string(), &plan);
         let (ends, ended) = mpsc::channel();
         let job = thread::spawn(move || {
-            let mut run = Run {
-                shown: progress.to_json(),
-                progress,
-                report: move |report| {
-                    if let Report::Ended { .. } = report {
-                        ends.send(()).unwrap();
-                        panic!("the end can't be reported");
-                    }
-                },
-                reached: Reached::Running,
-            };
-            run.report_end(None);
+            let mut run = Run::new(progress, move |report| {
+                if let Report::Ended { .. } = report {
+                    ends.send(()).unwrap();
+                    panic!("the end can't be reported");
+                }
+            });
+            run.report_end(After::Nothing);
         });
         assert!(job.join().is_err());
         assert_eq!(ended.iter().count(), 1);

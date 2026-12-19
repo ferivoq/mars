@@ -52,7 +52,8 @@ dotfiles); its line protocol is the contract this folder follows.
   needs go with it when it is removed.
 - One job at a time per mars-store; across processes the Mars lock decides: a `flock` on
   `/run/mars-store/lock` (opened read-only, made by tmpfiles) held from before the password to
-  the outcome. Any account can open it, so it only puts Store jobs in turn. pacman's
+  the outcome. Firmware jobs take it too (`firmware/install`, store/CONTEXT.md); they share
+  `Run` (reporting, the end reported on unwind) and `CancelSwitch`, but run no helper. Any account can open it, so it only puts Store jobs in turn. pacman's
   PreTransaction hook refuses other pacmans only while the helper holds its own flock on
   `/run/mars-store/job.lock` (root's alone), so no account can hold pacman off. The lock
   and pacman's `db.lck` are checked every 500 ms while waiting (stages `waiting_lock`,
@@ -72,7 +73,7 @@ dotfiles); its line protocol is the contract this folder follows.
   lands later, applied whether or not the job is still listed, and its reports are matched to
   the listed job by id. mars-store exits only once the runner has ended; a runner that stops
   without reporting its end (a panic) reports it as it unwinds: the end the helper told (`done`
-  stays `done`), `failed` if it told none, and no live read (a read can't be risked while
+  stays `done`), `failed` if it told none (a firmware job by its own rule, store/CONTEXT.md), and no live read (a read can't be risked while
   unwinding, where a second panic aborts; the packages thread reads again after pacman's
   transaction anyway). A panic inside the end report itself is not reported again. It reports
   only after the helper has gone: the helper's process is killed and waited for as it drops
