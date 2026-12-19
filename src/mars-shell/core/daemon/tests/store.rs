@@ -157,6 +157,56 @@ fn an_observing_core_denies_running_and_cancelling_but_passes_reads() {
 }
 
 #[test]
+fn only_a_stored_plan_reaches_the_backend_from_a_client_that_is_not_the_window() {
+    let (core, bin) = core_with_a_stand_in_window_and_backend("window-gate", &[]);
+    let mut client = core.client(Role::Ctl);
+    client.call("store.open", json!({})).unwrap().unwrap();
+    eventually(LONG_WAIT, || {
+        snap(&core.socket(), "store")["backend"] == json!("ready")
+    });
+    for gated in [
+        json!({"kind": "firmware", "device": "d", "version": "1"}),
+        json!({"plan": "x", "kind": "firmware"}),
+    ] {
+        let refused = client
+            .call("store.run", gated.clone())
+            .unwrap()
+            .unwrap_err();
+        assert_eq!(refused.code, "blocked", "{gated}");
+    }
+    assert_eq!(snap(&core.socket(), "store.job"), json!({}));
+    let started = client
+        .call("store.run", json!({"plan": "x"}))
+        .unwrap()
+        .unwrap();
+    assert_eq!(started, json!({"job": "job-1"}));
+    common::remove_dir_if_present(&bin);
+}
+
+#[test]
+fn a_client_cannot_take_the_backends_notes_from_core() {
+    let (core, bin) = core_with_a_stand_in_window_and_backend("follow-taken", &[]);
+    let mut client = core.client(Role::Ctl);
+    client.call("store.open", json!({})).unwrap().unwrap();
+    eventually(LONG_WAIT, || {
+        snap(&core.socket(), "store")["backend"] == json!("ready")
+    });
+    for core_only in ["store.follow", "store.watch_firmware"] {
+        let refused = client.call(core_only, json!({})).unwrap().unwrap_err();
+        assert_eq!(refused.code, "unknown", "{core_only}");
+    }
+    client.call("store.catalog", json!({})).unwrap().unwrap();
+    client
+        .call("store.run", json!({"plan": "x"}))
+        .unwrap()
+        .unwrap();
+    eventually(LONG_WAIT, || {
+        snap(&core.socket(), "store.job")["id"] == json!("job-1")
+    });
+    common::remove_dir_if_present(&bin);
+}
+
+#[test]
 fn following_the_job_keeps_a_backend_without_the_window_until_it_is_left() {
     let (core, bin) = core_with_a_stand_in_window_and_backend("job", &[]);
     let mut follower = core.client(Role::Ctl);

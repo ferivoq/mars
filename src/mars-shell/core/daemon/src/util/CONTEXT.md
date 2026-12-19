@@ -104,6 +104,12 @@ dashed part at a time until `AppIndex::app_for` knows it.
 app of the innermost `app-*.scope`/`app-*.service` in its cgroup path (slices skipped). A process
 outside any app unit (a system service, a script started from a login shell) has no app; the
 sheet then shows the process name. polkit and keyring rows carry it as `requester`.
+A process core started for an app is named after that app first (`name_process`: the Store's
+`mars-store serve` is "Store" while it runs a firmware update the Store window asked for, as
+fwupd's password prompt has it as its subject; `forget_process` takes a name back, matched by
+the same pidfd), matched by a pidfd held since the spawn, never by pid: an entry whose process ended reads as no pid and is
+dropped, so a later process given the same number is never named. It is a shared table, as
+the polkit, keyring and pinentry modules each ask without knowing which module started what.
 
 ## Apps started on the bus (activatable_app.rs)
 

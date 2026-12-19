@@ -59,6 +59,13 @@ in `modules/`; this folder is the host around it. The hub has its own `hub/CONTE
   indicator doesn't show. The pid can't be another process's while mars-ui lives, and a mars-ui
   started by hand outside the unit is refused. Dev and test cores keep the claim: their shells
   and test clients are no unit's.
+- Each connection also keeps the peer's pidfd (`SO_PEERPIDFD`, Linux 6.5; `util/peer_pidfd.rs`,
+  as rustix has no call for it), taken from the socket itself, so it is the process that
+  connected even if that one has since ended and its pid is someone else's: a pidfd whose
+  process is gone reads as no pid (`util::pidfd_pid`, `/proc/self/fdinfo`'s `Pid:` is -1).
+  `Hub::peer_pidfd(client)` hands it to a module that must know who sent a command (the
+  Store's firmware rule); a kernel without the option gives no pidfd, and those modules refuse
+  (`peer_pidfd::kernel_support` tells that case apart, so the refusal can say why).
 - The reader never waits for a command to finish (modules answer through the client's outbox),
   so one slow command doesn't hold up the next.
 - The pidfile allows one core per directory: a pidfile naming a live `mars-core` other than

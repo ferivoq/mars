@@ -21,6 +21,14 @@ it or must not depend on it.
   to the hub as they come. Only `store` and `store.*` topics are accepted, never core's own
   `store.events` and `store.page`. Family opens and closes go down as `open {topic, args}` /
   `close {topic}`; the open families are remembered so a backend started later hears of them.
+- `store.installed.firmware` is declared here like the other Installed lists and relayed the
+  same way. mars-store reads it from fwupd only after the `watch_firmware` call, which core
+  sends beside `catalog` only to a backend with the window, so a backend kept for Settings >
+  Drivers never starts fwupd.
+- Clients reach the backend only through `CLIENT_OPS` (mod.rs). `follow` and `watch_firmware`
+  are core's own: a client sending `follow` would take the one note stream from core (the
+  backend sends notes to the last follower), freezing every `store.*` topic and the Store
+  naming's view of `store.job`.
 - A backend that dies while it is wanted leaves `store {backend: failed}` and is not
   restarted: the next `store.open`, `toggle`, `close`, a change of who follows `store.job`, or a
   command finding no backend while it is wanted starts one.
@@ -43,3 +51,57 @@ it or must not depend on it.
 - Tests: `tests/store.rs` starts a test core with a stand-in `mars-ui` on PATH and
   `MARS_STORE_PROGRAM=tests/standins/fake_store.py` (honoured only by dev and test cores; a test
   core without it starts no backend, never the installed mars-store).
+
+## Who may start a firmware update
+
+`store.run` that is anything but a stored plan's id alone (a firmware update is
+`{kind: firmware, device, version, anyway}`; any `kind`, or a `plan` that isn't a string) is
+accepted only from the Store window's own connection (`window_gate.rs`); `{plan: ID}` goes on as
+before. The test is on `kind` because that is what mars-store acts on: `{plan: ID, kind: firmware}`
+must not pass as a stored plan.
+
+- Not a role gate: the Store window hellos as `ctl`, like every script, extension session and
+  `mars-core-ctl`, and `ui` is the shell's alone. The window is told apart by its process.
+- The sender is the connection's pidfd (`Hub::peer_pidfd`, taken with `SO_PEERPIDFD` at
+  connect), never the pid SO_PEERCRED gave: a process can connect, hand the socket to a child
+  and exit, and pids are handed out in order, so a program can wait for the window to get its
+  old number. A pidfd whose process ended reads as no pid, so that sender is refused.
+- Trusted: only the window this core started, while `Watched::Child` is unreaped. Its pid
+  can't be another process's until core reaps it, and core reaps only in this task, so the
+  sender's current pid equal to it is the same process. The check runs synchronously in the
+  module's task for that reason. It also wants `/proc/PID/exe` to be the program core starts
+  windows with (`watched::window_program`, canonicalized): a live core starts
+  `$MARS_PREFIX/bin/mars-ui` by path, never through `PATH` (a planted `~/.local/bin/mars-ui`
+  that execs the real one with `LD_PRELOAD` would keep the pid), and a window whose binary was
+  replaced by an update (`... (deleted)`) is refused with "Close the Store and open it again".
+- An adopted window (started before this core) is refused with the same words. Nothing core
+  can read tells it from a copy another program started: `spawn.cmd` runs any argv as core's
+  child, so `env LD_PRELOAD=x.so mars-ui --app store` while the Store is closed takes the lock
+  file, and its exe, arguments, uid, parent and cgroup are all the real window's. A core restart
+  is rare; reopening the Store is the price.
+- Each refusal answers `blocked` and logs the pid and why. Core's own callers (Drivers) and
+  extension sessions have no peer pidfd and are refused too.
+- A kernel without `SO_PEERPIDFD` (before Linux 6.5, `ENOPROTOOPT`) gives no connection a
+  pidfd, so no sender can be told apart: the module probes once when it starts
+  (`peer_pidfd::kernel_support`), logs a warning, and answers every gated `store.run` `blocked`
+  "This kernel is too old to install firmware updates from the Store.", not "Only the Store".
+- What this is not: polkit (50-mars-firmware.rules) is still the wall; every install asks an
+  admin's password. This only keeps other programs of the user from putting that prompt up in
+  the Store's name, with a device and version of their choosing. A program that can ptrace
+  the window (`kernel.yama.ptrace_scope` 0) or restart core with its own environment is past
+  it, as PRIVILEGE-RULES.md's "What this does not stop" says.
+- The gate is as strong as the window process's integrity. Yama's `ptrace_scope` 1 (Arch's
+  default) keeps the user's other programs from ptracing the window or taking its socket with
+  `pidfd_getfd` (both need ptrace rights over it); with `ptrace_scope` 0 they could, and would
+  then send as the window.
+- The password prompt names the Store only while a firmware job that passed the gate runs
+  (`firmware_naming.rs`): the backend's pidfd goes to `requester::name_process` when mars-store
+  answers that `store.run` with `{job}` (not on the request: a refusal such as `busy` while a
+  package job runs starts nothing), and `requester::forget_process` takes it back once
+  `store.job` shows that job `done`, `failed` or `canceled`, or shows another job or none after
+  it was seen, and when the backend stops (its follow task ends or is aborted). The reply and
+  the job's notes travel on different calls of the wire, so the follow task applies both: a job
+  already ended when its reply arrives is never named. Package jobs, whose `{plan: ID}` any ctl
+  client may run, are never named so: their pkexec prompt is named by cgroup, as for any
+  process (util/CONTEXT.md, "Who is asking"). A program mars-store would start for the job
+  (fwupdmgr) is not named either.

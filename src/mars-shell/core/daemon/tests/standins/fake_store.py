@@ -120,9 +120,12 @@ class Wire:
         self.note("store.installed", snap={"count": 3,
                                            "updates": {"count": 1 + len(SYSTEM_UPDATES), "apps": 1, "system": len(SYSTEM_UPDATES),
                                                        "bytes": 96_000_000, "restart": False},
-                                           "summary": f"{1 + len(SYSTEM_UPDATES)} updates · 96 MB · no restart needed"})
+                                           "summary": f"{1 + len(SYSTEM_UPDATES)} updates · 96 MB · no restart needed",
+                                           "firmware": {"state": "ready", "count": 0, "checked": None,
+                                                        "last_result": None, "maker_note": None}})
         self.note("store.installed.rows", list=installed_rows())
         self.note("store.installed.system", list=SYSTEM_UPDATES)
+        self.note("store.installed.firmware", list=[])
         self.note("store.job", snap={})
 
     def opened(self, topic):
@@ -168,7 +171,7 @@ class Wire:
             return self.write({"id": id, "done": {"commit": "0123abc", "files": [{"name": "PKGBUILD", "text": "pkgname=demo\n"}]}})
         elif op == "shot":
             return self.write({"id": id, "failed": {"code": "not_found", "msg": "The stand-in keeps no pictures."}})
-        elif op not in ("close", "news_read", "catalog"):
+        elif op not in ("close", "news_read", "catalog", "watch_firmware"):
             return self.write({"id": id, "failed": {"code": "bad_request", "msg": f"no op {op}"}})
         self.write({"id": id, "done": {}})
 

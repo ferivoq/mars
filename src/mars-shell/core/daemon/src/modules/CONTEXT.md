@@ -44,7 +44,9 @@ child: the new core finds it by `settings.pid` (held with flock, the pid inside)
 through a pidfd.
 
 The window is started as core's child (so the pid stays the `mars-ui` process that `settings.pid`
-and the pidfd watch), then moved right away into its own transient scope in `app.slice`, named
+and the pidfd watch), a live core's as `$MARS_PREFIX/bin/mars-ui`, never through `PATH`, where
+`~/.local/bin` comes first and any program of the user could put a `mars-ui` that the Store's
+firmware rule would then trust (store/CONTEXT.md); then moved right away into its own transient scope in `app.slice`, named
 for the caller's desktop entry the way spawn names app scopes (`app_scope::fresh_unit_name`:
 `app-Hyprland-com.marslinux.settings-<8 hex>.scope`, the explorer's `app-Hyprland-mars\x2dfiles-...`),
 by `settings::watched::Watched::started`, which the explorer's `files` process goes through too,

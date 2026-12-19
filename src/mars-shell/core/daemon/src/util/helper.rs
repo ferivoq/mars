@@ -217,6 +217,11 @@ impl Helper {
         self.pid
     }
 
+    #[must_use]
+    pub fn pidfd(&self) -> Arc<OwnedFd> {
+        Arc::clone(&self.pidfd)
+    }
+
     fn is_gone(&self) -> bool {
         self.ops.is_closed()
     }

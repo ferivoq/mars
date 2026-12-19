@@ -1,7 +1,12 @@
 mod backend;
+mod firmware_naming;
 mod update_note;
+mod window_gate;
 
 use std::collections::BTreeMap;
+use std::fs;
+use std::os::fd::AsFd;
+use std::path::Path;
 
 use mars_core_proto::Kind;
 use serde_json::{Value, json};
@@ -10,10 +15,14 @@ use tokio::sync::watch;
 use crate::mailbox::{Cmd, CmdError};
 use crate::module::{BoxFuture, Ctx, Module};
 use crate::modules::settings::watched::{self, Watched};
+use crate::util::peer_pidfd::{self, KernelSupport};
+use crate::util::pidfd_pid;
 use backend::Backend;
+use window_gate::{Refusal, Sender};
 
 const APP: &str = "store";
 const APP_ID: &str = "com.marslinux.store";
+const NAME: &str = "Store";
 const DESKTOP_ID: &str = "com.marslinux.store.desktop";
 const LOCK_FILE: &str = "store.pid";
 const STATE: &str = "store";
@@ -22,7 +31,20 @@ const PAGE: &str = "store.page";
 const RAISE: &str = "store.raise";
 const CLOSE: &str = "store.close";
 const JOB: &str = "store.job";
-const ACTING_VERBS: [&str; 2] = ["run", "cancel"];
+const RUN: &str = "run";
+const CANCEL: &str = "cancel";
+const ACTING_VERBS: [&str; 2] = [RUN, CANCEL];
+const CLIENT_OPS: [&str; 9] = [
+    "catalog",
+    "query",
+    "shot",
+    "plan",
+    "script",
+    "news_read",
+    RUN,
+    CANCEL,
+    "dismiss",
+];
 
 pub struct Store;
 
@@ -46,6 +68,7 @@ impl Module for Store {
             ("store.installed", Kind::State),
             ("store.installed.rows", Kind::List),
             ("store.installed.system", Kind::List),
+            ("store.installed.firmware", Kind::List),
             (JOB, Kind::State),
         ]
         .into_iter()
@@ -59,12 +82,20 @@ impl Module for Store {
                 .hub
                 .subscribed(JOB)
                 .expect("the module declares its topics before it runs");
+            let peer_pidfds = peer_pidfd::kernel_support();
+            if peer_pidfds == KernelSupport::TooOld {
+                log::warn!(
+                    "store: this kernel has no SO_PEERPIDFD (Linux 6.5), so no firmware update \
+                     can be started from the Store"
+                );
+            }
             let mut store = Process {
                 window: None,
                 backend: None,
                 open_families: BTreeMap::new(),
                 job_follow,
                 opens: 0,
+                peer_pidfds,
             };
             store.keep_backend_while_wanted(&ctx);
             loop {
@@ -95,6 +126,7 @@ struct Process {
     open_families: BTreeMap<String, Value>,
     job_follow: watch::Receiver<bool>,
     opens: u64,
+    peer_pidfds: KernelSupport,
 }
 
 #[derive(Clone, Copy)]
@@ -233,13 +265,18 @@ impl Process {
     }
 
     fn ask_backend(&mut self, ctx: &Ctx, cmd: Cmd) {
-        let Some(op) = cmd.verb.strip_prefix("store.").map(str::to_string) else {
+        let op = cmd.verb.strip_prefix("store.").map(str::to_string);
+        let Some(op) = op.filter(|op| CLIENT_OPS.contains(&op.as_str())) else {
             let error = CmdError::unknown(format!("no command {}", cmd.verb));
             return cmd.reply.err(error);
         };
         if ACTING_VERBS.contains(&op.as_str())
             && let Err(refusal) = ctx.acting()
         {
+            return cmd.reply.err(refusal);
+        }
+        let from_the_window = op == RUN && window_gate::needs_the_window(&cmd.args);
+        if from_the_window && let Err(refusal) = self.sent_by_the_window(ctx, &cmd) {
             return cmd.reply.err(refusal);
         }
         if self.backend.is_none() {
@@ -249,6 +286,28 @@ impl Process {
             let error = CmdError::unavailable("the Store isn't open".to_string());
             return cmd.reply.err(error);
         };
-        backend.ask(ctx, &op, cmd);
+        if from_the_window {
+            backend.run_from_the_window(ctx, cmd);
+        } else {
+            backend.ask(ctx, &op, cmd);
+        }
+    }
+
+    fn sent_by_the_window(&mut self, ctx: &Ctx, cmd: &Cmd) -> Result<(), CmdError> {
+        if self.peer_pidfds == KernelSupport::TooOld {
+            return Err(window_gate::refused(
+                Refusal::KernelTooOld,
+                &Sender::default(),
+            ));
+        }
+        let window = window_gate::store_window(self.window.as_mut());
+        let pidfd = ctx.hub.peer_pidfd(cmd.from.client);
+        let sender = window_gate::sender(
+            Path::new(pidfd_pid::PROC),
+            pidfd.as_deref().map(AsFd::as_fd),
+        );
+        let program = fs::canonicalize(watched::window_program(ctx.opts.profile)).ok();
+        window_gate::verdict(window, &sender, program.as_deref())
+            .map_err(|refusal| window_gate::refused(refusal, &sender))
     }
 }

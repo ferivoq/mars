@@ -102,6 +102,9 @@ for one device, or a root helper that hands over only the events needed):
   through its reply field. Any program of the user can post one that looks like another app's,
   so people must be able to trust that a notification asking for one is never Mars's. It may
   say that a login ended and which app to open ("Open Inbox to sign in again"); the app asks.
+- A password prompt names an app only for a process core holds a pidfd of because it started
+  it, and only while that process does what it was named for (mars-store is "Store" only during
+  a firmware update the Store window started). Every other prompt is named by its cgroup.
 
 ## What this does not stop
 

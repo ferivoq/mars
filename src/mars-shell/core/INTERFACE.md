@@ -2963,12 +2963,78 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   from, to}` by name, then the `held.system` held ones `{id, name, from, to, held: true}`, `to`
   the undone version, or the offered one of an ignored package). Versions about holds are as people see them, without epoch or pkgrel
   (`shown_version`); the others are pacman's.
+- `store.installed` also carries `firmware: {state: reading|ready|unavailable, count, checked:
+  n|null, last_result: {name, ok, at}|null, maker_note: s|null}`: `state` `reading` until the
+  first read lands, `unavailable` where fwupd isn't installed or can't start, the first read
+  failed, or in the live session (no rows then); `count` the firmware updates waiting (skipped
+  ones not counted), `checked` the later of when fwupd last downloaded LVFS's list and the last
+  successful `fwupd-refresh.service` run (unix seconds; null: fwupd never downloaded the list,
+  which the page says as "Not checked yet", never "up to date"), `last_result` the newest
+  firmware update that finished while the computer started (needs-reboot or needs-shutdown; `at`
+  unix seconds), `maker_note` "This computer's maker doesn't publish firmware updates for Linux"
+  once a list is there and LVFS knows nothing of the system firmware. The backend sends it as a
+  merge (`set: {firmware}`) whenever it changes, so it arrives before the catalog does; full
+  snapshots carry the same value. List `store.installed.firmware`: one row per device with a
+  firmware update, by name, `{id (fwupd's device id), name, from, to, summary, notes: [s] (plain
+  text, one entry per paragraph, a list as one entry of "• " items joined by "\n", as an app's
+  `description`), size (download bytes), urgent, restart: none|to_finish|shutdown, unavailable:
+  s|null (why it can't be installed now), skipped, action: "install"|null}`. Where its file comes
+  from (addresses, checksum) stays in the backend: an install names only the device and the
+  version. Neither waits for the catalog or pacman's lists. Both are read from fwupd while the Store window runs and are never part of
+  Update all (store/CONTEXT.md, "Firmware updates").
 - `store.run {plan}` → `{job}` (acting); `store.cancel {job}` (acting); `store.dismiss {job}`.
+  Either kind of `store.run` while a Store job runs → `busy`. `store.cancel` needs only an acting
+  client, for firmware jobs too, on purpose: a firmware job stops taking it once its download
+  ends (`cancellable` false), and before that a cancel changes nothing on the device.
+- `store.run {kind: "firmware", device, version, anyway?: b}` → `{job}` (acting) installs the
+  firmware update a `store.installed.firmware` row shows: `device` its `id`, `version` its `to`,
+  `anyway` true for Install Anyway on a `skipped` row. The backend installs the release it read
+  from fwupd itself, never an address or checksum from the request. Refused at once with
+  `not_found` (no such row), `stale` (the
+  row's release is no longer `version`), `bad_request` (no device or version), `skipped` (a
+  skipped release without `anyway`), `power` or `blocked` (the row's
+  `unavailable` line, or a release with no size, no checksum, no https address or over 256 MiB);
+  `msg` is one plain line. Core accepts it only from the Store window this core started (the
+  connection's pidfd is that window's pid, and its `/proc/PID/exe` is `$MARS_PREFIX/bin/mars-ui`);
+  any `store.run` but `{plan: ID}` is checked so. Anything else (other ctl clients, extensions,
+  core's own callers, a window adopted after a core restart, a replaced binary) → `blocked`
+  "Only the Store can update firmware." / "Close the Store and open it again to update
+  firmware."; on a kernel without SO_PEERPIDFD (before Linux 6.5) every such `store.run` is
+  `blocked` "This kernel is too old to install firmware updates from the Store.". A password
+  prompt whose subject is the backend names "Store" only while a firmware job core accepted from
+  the window runs (from its `{job}` answer until `store.job` shows it done|failed|canceled); a
+  package job's prompt is named as any process's. Never part of
+  Update all. Its job is kind `firmware`: `title` the
+  row's `name`, `apps` `[device id]`, stages `plan` (from the start, while fwupd is asked and the
+  checks run), `waiting_lock` (only while another Store job holds the Mars lock), `download` (`bytes_done`/`bytes_total`), `auth`
+  (fwupd asks an admin's password), `install` (`fraction` fwupd's percentage), then
+  `done|failed|canceled`. `cancellable` only until the download ends. Before the download, and
+  again after it just before the install, it ends `failed` with `power` (charger out, battery
+  under 30% or fwupd's own minimum when higher, lid shut; a computer with no battery checks only
+  the lid) or `blocked` (pacman running, an undo armed for the next start, fwupd's list over 30
+  days old or never downloaded), or `stale` when fwupd no longer offers the same version and
+  SHA-256 for the device; `msg` the line, `outcome.unchanged` true. `download_failed`: no
+  address answered, or the file's SHA-256 isn't the release's. fwupd can still refuse at
+  install time, after the download, each with a plain line and `outcome.unchanged` true:
+  `power` (no charger, battery too low), `blocked` (device busy, an update already pending, not
+  reachable, the device isn't connected, a device needing a step done on itself, the firmware
+  updater not signed for Secure Boot), `stale` (the device already has that version or newer).
+  `firmware_failed`: fwupd couldn't be asked or its install failed; `msg` ends "Nothing was
+  changed on your device." while fwupd never began writing to the device, and asks to keep the
+  computer plugged in and try again once it had (`outcome.unchanged` false; also when the job
+  stops unexpectedly after its download). A release whose own install failed twice (a bad
+  file, signature, read or write, or fwupd's internal error past the password) is `skipped`;
+  refusals and a dismissed password never count. A dismissed password, or fwupd unable to ask
+  polkit, is `auth_refused` (`canceled`). `outcome.restart` is `true|false` for every job
+  kind; a firmware job's `done` adds `outcome.restart_when: "to_finish"|"shutdown"` when the
+  device finishes while the computer starts (`restart` then `true`; absent otherwise and for
+  package jobs). The firmware rows are read again after the job.
   State `store.job` (`{}` when none): `{id, kind, title, apps, stage:
   waiting_lock|waiting_other|auth|plan|download|build|install|remove|done|failed|canceled|elsewhere,
   step: {n, of, package}|null, fraction|null, bytes_done, bytes_total, cancellable, outcome,
   error: {code, msg, lines}|null, started, ended|null}`. Codes: `auth_refused`, `download_failed`,
-  `build_failed`, `no_space`, `conflict`, `news_unread`, `pacman_failed`. `lines`: the last 60
+  `build_failed`, `no_space`, `conflict`, `news_unread`, `pacman_failed`, and for `firmware`
+  jobs `power`, `blocked`, `stale`, `firmware_failed`. `lines`: the last 60
   lines the failing step printed (a build's without its `build: `), for the Store's Details. A dismissed password
   prompt (`auth_refused`) ends `canceled`, as a Cancel does; `failed` is only a real failure.
 

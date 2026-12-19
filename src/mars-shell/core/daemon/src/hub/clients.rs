@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::future::Future;
+use std::os::fd::OwnedFd;
 use std::sync::Arc;
 
 use mars_core_proto::{FromCore, PROTO, Role};
@@ -20,6 +21,15 @@ use crate::mailbox::{CmdError, Reply};
 impl Hub {
     #[must_use]
     pub fn add_client(&self, role: Role) -> (ClientId, Arc<Outbox>) {
+        self.add_client_from(role, None)
+    }
+
+    #[must_use]
+    pub fn add_client_from(
+        &self,
+        role: Role,
+        peer_pidfd: Option<OwnedFd>,
+    ) -> (ClientId, Arc<Outbox>) {
         let mut hub = self.lock();
         let id = hub.next_client;
         hub.next_client += 1;
@@ -40,6 +50,7 @@ impl Hub {
                 subs: BTreeSet::new(),
                 watching: BTreeSet::new(),
                 shown: Vec::new(),
+                peer_pidfd: peer_pidfd.map(Arc::new),
             },
         );
         let old = match role {

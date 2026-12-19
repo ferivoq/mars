@@ -1,4 +1,5 @@
 use std::io;
+use std::os::fd::AsFd;
 use std::sync::Arc;
 
 use mars_core_proto::msg::UnknownRole;
@@ -11,6 +12,7 @@ use crate::hub::{self, ClientId, Hub, Outbox};
 use crate::role_check::RoleCheck;
 use crate::stall;
 use crate::util::lines::read_line;
+use crate::util::peer_pidfd;
 
 const READ_BUFFER_BYTES: usize = 64 * 1024;
 
@@ -34,6 +36,9 @@ async fn serve_client(hub: Hub, stream: UnixStream, role_check: RoleCheck) -> io
         log::warn!("refused a connection from uid {uid}");
         return Ok(());
     }
+    let peer_pidfd = peer_pidfd::of_connected(stream.as_fd())
+        .inspect_err(|error| log::debug!("the pidfd of peer {}: {error}", peer_pid.unwrap_or(0)))
+        .ok();
     let (reader, mut writer) = stream.into_split();
     let mut reader = BufReader::with_capacity(READ_BUFFER_BYTES, reader);
     let mut line = Vec::new();
@@ -53,7 +58,7 @@ async fn serve_client(hub: Hub, stream: UnixStream, role_check: RoleCheck) -> io
         return Ok(());
     }
     line.clear();
-    let (id, out) = hub.add_client(role);
+    let (id, out) = hub.add_client_from(role, peer_pidfd);
     let writing = stall::spawn(
         "clients",
         hub::write_loop(Arc::clone(&out), hub.clone(), writer),

@@ -37,6 +37,16 @@ pub fn lock_path(ctx: &Ctx, lock_file: &str) -> PathBuf {
 }
 
 #[must_use]
+pub fn window_program(profile: Profile) -> PathBuf {
+    match profile {
+        Profile::Live => mars_prefix::bin().join(PROGRAM),
+        Profile::Dev | Profile::Test => {
+            util::which(PROGRAM).unwrap_or_else(|| PathBuf::from(PROGRAM))
+        }
+    }
+}
+
+#[must_use]
 pub fn is_focused(ctx: &Ctx, app_id: &str) -> bool {
     ctx.hub
         .get("hypr.active")
@@ -67,7 +77,7 @@ impl Watched {
             Profile::Live => "live",
             Profile::Dev | Profile::Test => "dev",
         };
-        let mut command = Command::new(PROGRAM);
+        let mut command = Command::new(window_program(ctx.opts.profile));
         command
             .args(["--app", app, "--profile", profile, "--socket"])
             .arg(&ctx.opts.socket)
@@ -113,7 +123,7 @@ impl Watched {
     }
 
     #[must_use]
-    pub(super) fn started_pid(&self) -> Option<u32> {
+    pub fn started_pid(&self) -> Option<u32> {
         match self {
             Watched::Child(child) => child.id(),
             Watched::Adopted { .. } => None,

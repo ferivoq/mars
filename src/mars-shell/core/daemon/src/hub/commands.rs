@@ -1,3 +1,4 @@
+use std::os::fd::OwnedFd;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
@@ -30,6 +31,13 @@ impl Hub {
         };
         let owner = owner_of(&cmd.verb).to_string();
         self.deliver(&owner, cmd, Delivery::LatestWins);
+    }
+
+    #[must_use]
+    pub fn peer_pidfd(&self, client: ClientId) -> Option<Arc<OwnedFd>> {
+        let hub = self.lock();
+        let connection = hub.clients.get(&client)?;
+        connection.peer_pidfd.as_ref().map(Arc::clone)
     }
 
     #[expect(

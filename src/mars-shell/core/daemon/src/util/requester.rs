@@ -1,14 +1,26 @@
+use std::os::fd::{AsFd, OwnedFd};
+use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
+
 use serde_json::{Value, json};
 use tokio::fs;
 
 use crate::util::desktop;
 use crate::util::file_chooser::AskingApp;
+use crate::util::pidfd_pid;
 use crate::util::unit_name::{app_identifier, shorter_guesses};
 
 const APP_UNIT_PREFIX: &str = "app-";
 const APP_UNIT_SUFFIXES: [&str; 2] = [".scope", ".service"];
 const INBOX_DAEMON_UNIT: &str = "mars-inbox@";
 const ARGUMENT_END: char = '\0';
+
+static NAMED_PROCESSES: Mutex<Vec<NamedProcess>> = Mutex::new(Vec::new());
+
+struct NamedProcess {
+    pidfd: Arc<OwnedFd>,
+    app: AskingApp,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Requester {
@@ -29,7 +41,7 @@ impl Requester {
         let cgroup = fs::read_to_string(format!("{proc_dir}/cgroup"))
             .await
             .unwrap_or_default();
-        let app = app_in(&cgroup);
+        let app = named_app(pid).or_else(|| app_in(&cgroup));
         Some(Requester {
             app: app.as_ref().map(|app| app.name.clone()),
             icon: app.and_then(|app| app.icon),
@@ -46,6 +58,42 @@ impl Requester {
             "pid": self.pid, "command": self.command,
         })
     }
+}
+
+pub fn name_process(pidfd: Arc<OwnedFd>, app: AskingApp) {
+    let mut processes = NAMED_PROCESSES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    processes.retain(|process| process_pid(process).is_some());
+    processes.push(NamedProcess { pidfd, app });
+}
+
+pub fn forget_process(pidfd: &Arc<OwnedFd>) {
+    let mut processes = NAMED_PROCESSES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    processes.retain(|process| !Arc::ptr_eq(&process.pidfd, pidfd));
+}
+
+fn named_app(pid: u32) -> Option<AskingApp> {
+    let mut processes = NAMED_PROCESSES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    let mut named = None;
+    processes.retain(|process| match process_pid(process) {
+        Some(living) => {
+            if living == pid {
+                named = Some(process.app.clone());
+            }
+            true
+        }
+        None => false,
+    });
+    named
+}
+
+fn process_pid(process: &NamedProcess) -> Option<u32> {
+    pidfd_pid::current(Path::new(pidfd_pid::PROC), process.pidfd.as_fd())
 }
 
 fn app_in(cgroup: &str) -> Option<AskingApp> {
@@ -114,6 +162,29 @@ mod tests {
         let daemon = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-mars\\x2dinbox.slice/mars-inbox@whatsapp.service\n";
         assert_eq!(app_in(daemon), Some(AskingApp::inbox()));
         assert_eq!(app_in("0::/system.slice/udisks2.service\n"), None);
+    }
+
+    #[test]
+    fn a_named_process_is_named_only_while_it_lives_and_until_forgotten() {
+        let mut child = std::process::Command::new("sleep")
+            .arg("30")
+            .spawn()
+            .unwrap();
+        let pid = rustix::process::Pid::from_raw(i32::try_from(child.id()).unwrap()).unwrap();
+        let pidfd =
+            rustix::process::pidfd_open(pid, rustix::process::PidfdFlags::empty()).unwrap();
+        let store = AskingApp::of_the_shell("Store", "com.marslinux.store");
+        let pidfd = Arc::new(pidfd);
+        name_process(Arc::clone(&pidfd), store.clone());
+        assert_eq!(named_app(child.id()), Some(store.clone()));
+        assert_eq!(named_app(std::process::id()), None);
+        forget_process(&pidfd);
+        assert_eq!(named_app(child.id()), None);
+        name_process(Arc::clone(&pidfd), store.clone());
+        assert_eq!(named_app(child.id()), Some(store));
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert_eq!(named_app(child.id()), None);
     }
 
     #[test]

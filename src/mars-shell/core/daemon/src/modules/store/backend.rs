@@ -5,6 +5,8 @@ use std::io::ErrorKind;
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
+use tokio::sync::mpsc;
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use tokio::task::JoinHandle;
 
 use crate::hub::Hub;
@@ -13,15 +15,24 @@ use crate::module::Ctx;
 use crate::options::Profile;
 use crate::util::helper::{Call, Helper, HelperError, Reply};
 
-use super::{EVENTS, PAGE, STATE};
+use super::firmware_naming::FirmwareNaming;
+use super::{EVENTS, JOB, PAGE, RUN, STATE};
 
 const PROGRAM: &str = "mars-store";
 const STAND_IN_PROGRAM: &str = "MARS_STORE_PROGRAM";
 const SERVE: &str = "serve";
 const FOLLOW: &str = "follow";
 const CATALOG: &str = "catalog";
-const KNOWN_CODES: [&str; 13] = [
+const FIRMWARE: &str = "firmware";
+const WATCH_FIRMWARE: &str = "watch_firmware";
+const KNOWN_CODES: [&str; 19] = [
     "auth_refused",
+    "stale",
+    "skipped",
+    "busy",
+    "firmware_failed",
+    "power",
+    "blocked",
     "download_failed",
     "build_failed",
     "no_space",
@@ -39,7 +50,15 @@ const KNOWN_CODES: [&str; 13] = [
 pub(super) struct Backend {
     helper: Helper,
     following: JoinHandle<String>,
+    accepted_from_the_window: UnboundedSender<String>,
     catalog_shown: bool,
+}
+
+struct Following {
+    hub: Hub,
+    follow: Call,
+    naming: FirmwareNaming,
+    accepted_from_the_window: UnboundedReceiver<String>,
 }
 
 impl Backend {
@@ -52,10 +71,18 @@ impl Backend {
         let follow = helper.call(FOLLOW, json!({}))?;
         log::info!("store backend started: {}", program.display());
         ctx.state(STATE, json!({ "backend": "starting" }));
-        let following = ctx.spawn(applied_until_gone(ctx.hub.clone(), follow));
+        let (accepted_from_the_window, accepted) = mpsc::unbounded_channel();
+        let following = Following {
+            hub: ctx.hub.clone(),
+            follow,
+            naming: FirmwareNaming::new(helper.pidfd()),
+            accepted_from_the_window: accepted,
+        };
+        let following = ctx.spawn(following.applied_until_gone());
         let backend = Backend {
             helper,
             following,
+            accepted_from_the_window,
             catalog_shown: false,
         };
         for (topic, args) in open_families {
@@ -82,6 +109,7 @@ impl Backend {
         }
         self.catalog_shown = true;
         self.sent(ctx, CATALOG, json!({}));
+        self.sent(ctx, WATCH_FIRMWARE, json!({}));
     }
 
     pub(super) fn open(&self, ctx: &Ctx, topic: &str, args: &Value) {
@@ -100,6 +128,26 @@ impl Backend {
         };
         ctx.spawn(async move {
             reply.send(call.answer().await.map_err(|error| refusal(&error)));
+        });
+    }
+
+    pub(super) fn run_from_the_window(&self, ctx: &Ctx, cmd: Cmd) {
+        let Cmd { args, reply, .. } = cmd;
+        let is_firmware = args.get("kind").and_then(Value::as_str) == Some(FIRMWARE);
+        let call = match self.helper.call(RUN, args) {
+            Ok(call) => call,
+            Err(error) => return reply.err(refusal(&error)),
+        };
+        let accepted = self.accepted_from_the_window.clone();
+        ctx.spawn(async move {
+            let answer = call.answer().await.map_err(|error| refusal(&error));
+            if is_firmware
+                && let Ok(started) = &answer
+                && let Some(job) = started.get("job").and_then(Value::as_str)
+            {
+                accepted.send(job.to_string()).ok();
+            }
+            reply.send(answer);
         });
     }
 
@@ -136,13 +184,28 @@ fn program(ctx: &Ctx) -> Result<PathBuf, HelperError> {
     }
 }
 
-async fn applied_until_gone(hub: Hub, mut follow: Call) -> String {
-    loop {
-        match follow.next().await {
-            Reply::Note(note) => apply(&hub, note),
-            Reply::Done(_) => return "the backend ended its follow".to_string(),
-            Reply::Failed(failure) => return format!("follow failed: {}", failure.msg),
-            Reply::Gone => return "the backend stopped".to_string(),
+impl Following {
+    async fn applied_until_gone(mut self) -> String {
+        loop {
+            tokio::select! {
+                reply = self.follow.next() => match reply {
+                    Reply::Note(note) => self.applied(note),
+                    Reply::Done(_) => return "the backend ended its follow".to_string(),
+                    Reply::Failed(failure) => return format!("follow failed: {}", failure.msg),
+                    Reply::Gone => return "the backend stopped".to_string(),
+                },
+                Some(job) = self.accepted_from_the_window.recv() => {
+                    self.naming.job_accepted(job, self.hub.get(JOB).as_ref());
+                }
+            }
+        }
+    }
+
+    fn applied(&mut self, note: Value) {
+        let is_job = note.get("topic").and_then(Value::as_str) == Some(JOB);
+        apply(&self.hub, note);
+        if is_job {
+            self.naming.job_changed(self.hub.get(JOB).as_ref());
         }
     }
 }

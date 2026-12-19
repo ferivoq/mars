@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::os::fd::OwnedFd;
 use std::sync::Arc;
 
 use mars_core_proto::Role;
@@ -14,6 +15,7 @@ pub(super) struct Client {
     pub(super) subs: BTreeSet<String>,
     pub(super) watching: BTreeSet<String>,
     pub(super) shown: Vec<String>,
+    pub(super) peer_pidfd: Option<Arc<OwnedFd>>,
 }
 
 pub(super) fn remove_client(hub: &mut Inner, id: ClientId, why: &str) {

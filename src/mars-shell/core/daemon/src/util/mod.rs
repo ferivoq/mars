@@ -39,6 +39,8 @@ pub mod name_owner;
 pub mod objmgr;
 pub mod package_energy;
 pub mod pci;
+pub mod peer_pidfd;
+pub mod pidfd_pid;
 pub mod process_name;
 pub mod process_stat;
 pub mod qr;
