@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use super::super::Watcher;
 use super::super::agent::{AgentError, AgentRequest, Answer, Answering, Asked, Question};
 use super::super::view;
+use super::Busy;
 use crate::mailbox::{Cmd, CmdError};
 
 const LARGEST_PASSKEY: u32 = 999_999;
@@ -46,6 +47,12 @@ fn tell_bluez(answer: Answering, outcome: Result<Answer, AgentError>) {
 }
 
 impl Watcher {
+    fn answers_for(&self, device: &str, question: Question) -> bool {
+        let pairing = self.acting.pairing.as_deref() == Some(device);
+        let connecting = self.acting.busy.get(device) == Some(&Busy::Connecting);
+        pairing || (connecting && question.is_about_a_code())
+    }
+
     pub(crate) fn agent_asks(&mut self, request: AgentRequest) {
         match request {
             AgentRequest::Ask(asked) => self.asked(asked),
@@ -61,8 +68,8 @@ impl Watcher {
             code,
             answer,
         } = asked;
-        if self.acting.pairing.as_deref() != Some(device.as_str()) {
-            let refusal = AgentError::Rejected("not a pairing started here".into());
+        if !self.answers_for(&device, question) {
+            let refusal = AgentError::Rejected("not a pairing or connection started here".into());
             return tell_bluez(answer, Err(refusal));
         }
         let Some(kind) = prompt_kind(question) else {
@@ -70,6 +77,15 @@ impl Watcher {
         };
         if !self.shown {
             let refusal = AgentError::Canceled("the panel closed".into());
+            return tell_bluez(answer, Err(refusal));
+        }
+        if self
+            .acting
+            .prompt
+            .as_ref()
+            .is_some_and(|open| open.device != device)
+        {
+            let refusal = AgentError::Canceled("another device is being asked".into());
             return tell_bluez(answer, Err(refusal));
         }
         let answer = if matches!(question, Question::PinShown | Question::PasskeyShown { .. }) {
@@ -84,19 +100,16 @@ impl Watcher {
             _ => 0,
         };
         let s = view::read(self.objs.as_ref());
-        let name = s
-            .devices
-            .iter()
-            .find(|d| d.path == device)
-            .map(|d| d.name.as_str());
+        let asker = s.devices.iter().find(|d| d.path == device);
+        let name = asker.map(|d| d.name.as_str());
+        let again = asker.is_some_and(|d| d.paired);
         let mut prompt = Prompt {
             id: String::new(),
             device,
             question,
             answer,
         };
-        let fields =
-            json!({"device": prompt.device, "name": name, "code": code, "entered": entered});
+        let fields = json!({"device": prompt.device, "name": name, "code": code, "entered": entered, "again": again});
         prompt.id = self.ctx.hub.prompt_add(self.ctx.id, kind, &fields);
         self.acting.prompt = Some(prompt);
     }

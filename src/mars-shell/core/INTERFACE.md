@@ -329,7 +329,7 @@ What happens when there is no ui, or it goes away:
 | kind | no ui connected | ui connected, surface not shown | ui leaves mid-prompt |
 |---|---|---|---|
 | `wifi.passphrase` | iwd gets `Canceled "not now"` | same, unless `wifi` is in `ui.shown` | ask canceled, join fails (closing the panel cancels) |
-| `bt.*` | `Canceled "the panel closed"`; pairing only starts from a ui command anyway | same unless `bluetooth` shown | prompt canceled, `CancelPairing` |
+| `bt.*` | `Canceled "the panel closed"`; only a pair or connect a command started is asked about | same unless `bluetooth` shown | prompt canceled, `CancelPairing` |
 | `auth` | wait 10 s for a ui (it may be restarting), then reply `Cancelled` to polkitd **before PAM starts**, so faillock does not count it | the sheet is its own surface; it shows | if PAM has not asked yet: cancel (free). If it has: keep the conversation 30 s for a ui to come back (the prompt is in its snapshot); after that cancel, which counts as one failed login. Logged loudly |
 | `auth` from `gnupg` | `pinentry.begin` is refused, so another pinentry asks | the sheet is its own surface; it shows | kept 30 s for a ui to come back, then the ask is canceled |
 | `group.added` | stays; the root side keeps it, so it is asked again at the next login | the sheet is its own surface; it shows | stays; a new ui shows it from its snapshot |
@@ -350,7 +350,7 @@ bindings, setup.sh and mars-dictate send to.
 | `send notifications dismiss-latest\|dismiss-all\|dnd …\|clear` | core `notify` | acts |
 | `send bar toggle\|show\|hide` | ui (`ui.send {panel:"bar", args}`) | dropped |
 | `send bar recording` | core `record` | acts |
-| `send bluetooth connect\|disconnect\|pair\|forget WHO` | core `bluetooth` | acts (pair has no prompt surface: refused for code prompts) |
+| `send bluetooth connect\|disconnect\|pair\|forget WHO` | core `bluetooth` | acts (no prompt surface: a code asked during pair or connect is refused) |
 | `send dictate state\|level\|live\|learned\|done\|hide …` | core `dictate` | state kept; the pill shows if a ui connects while it is still live |
 | `send setup step\|pause\|done\|problems EPOCH [TEXT]` | core `setup` | state kept; the ending becomes a notification if no ui showed it |
 | `send sounds play EVENT` | core `sounds` | plays |
@@ -2750,16 +2750,17 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 
 ### 3.8 `bluetooth`
 - Owns: BlueZ object manager; `org.bluez.Agent1` at `/com/marslinux/shell/bluetooth_agent`, registered
-  only during a pairing core started, answering only bluetoothd's name owner; discovery
+  whenever `org.bluez` gets an owner (never RequestDefaultAgent; BlueZ queues it as a default), answering only bluetoothd's name
+  owner, and only for a pairing core started or code questions of a device core is connecting; discovery
   (`SetDiscoveryFilter {DuplicateData:false}` + `StartDiscovery`) while `bluetooth` is shown and the
   adapter is on.
 - State `bluetooth {state: "loading"|"nobluez"|"on"|"off"|"blocked"|"turning-on"|"turning-off"|
-  "unavailable", reason: s?, discovering: b, subtitle: s, error: s?, bar: {glyph, tooltip}}`.
+  "unavailable", reason: s?, discovering: b, subtitle: s, error: s?, note: s?, looking_again: b?, bar: {glyph, tooltip}}`.
   List `bluetooth.devices {id: path, group: "mine"|"other", name, address, icon: s, glyph: s,
-  kind: s, connected: b, battery: i?, charging: b, low: b, critical: b, seconds: i?, busy: "connecting"|"disconnecting"|"pairing"?, error: s?}`
+  kind: s, connected: b, battery: i?, charging: b, low: b, critical: b, seconds: i?, busy: "connecting"|"disconnecting"|"pairing"|"forgetting"?, error: s?, forgot: b?}`
   ordered (mine: connected then name; others: RSSI, re-sorted only when the set changes;
   unnamed and blocked hidden). Errors shown 8 s.
-- Commands: `bluetooth.power {on}`, `.connect|.disconnect|.pair|.forget {device}`,
+- Commands: `bluetooth.power {on}`, `.connect|.disconnect|.pair|.pair_again|.forget {device}`,
   `.cancel_pair`, and the front door's by-name form. Prompts `bt.*`.
 - The sleep hook's power-off stays root's.
 - **As built (read-only):** + state `bluetooth.bar {kind, devices: [s], glyph, tooltip}`; a core that only observes has
@@ -2767,11 +2768,16 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 - **Acting:** in a core that may act: `bluetooth.power {on}`, `.connect|
   .disconnect|.pair|.forget {device}` (`busy` when the row is busy), `.cancel_pair`, and
   `bluetooth.front` (`send bluetooth connect|disconnect|pair|forget NAME`). Replies: connect
-  `{connected, error?}`, disconnect `{disconnected, error?}`, pair `{paired, error?}` (answered
+  `{connected, error?, forgot?}`, disconnect `{disconnected, error?}`, pair `{paired, error?}` (answered
   when Pair ends; Trusted and Connect follow), power and forget `{}` or `failed` (also `error` in
-  the state for 8 s). Rows `busy: "connecting"|"disconnecting"|"pairing"`, `error` (8 s). The agent
-  is registered only around a pairing; prompts `bt.confirm|pin|passkey` {device, name, code},
-  `bt.passkey_shown|pin_shown` {device, name, code, entered}. Discovery while `bluetooth` shows.
+  the state for 8 s). Rows `busy: "connecting"|"disconnecting"|"pairing"|"forgetting"`, `error` (8 s). A connect
+  that fails because the device lost its key marks the row `forgot: true` ("It forgot this
+  computer") while it stays paired and not connected; `.pair_again` forgets it (row `busy:
+  "forgetting"`), says `note` ("Put “NAME” in pairing mode to pair it again.", with `looking_again: true`) and pairs it once
+  discovery finds it at its path with the panel shown, within 2 min (else `error`); `.cancel_pair`
+  stops it; replies `{}` or `failed`. Prompts `bt.confirm|pin|passkey` {device, name, code,
+  again}, `bt.passkey_shown|pin_shown` {device, name, code, entered, again}; `again` when the
+  device is still paired here. Discovery while `bluetooth` shows.
 
 ### 3.9 `audio`
 - Owns: one PipeWire client over PipeWire's native protocol in pure Rust (`audio/pw.rs`, no

@@ -96,7 +96,11 @@ impl Watcher {
             tokio::select! {
                 update = updates.recv() => {
                     let Some(objs) = update else { anyhow::bail!("the system bus went away") };
+                    let bluez_came = self.objs.is_none() && objs.is_some();
                     self.objs = objs;
+                    if bluez_came {
+                        self.register_agent();
+                    }
                     self.sound_connections();
                     self.publish();
                 }
@@ -179,6 +183,8 @@ impl Watcher {
     fn publish(&mut self) {
         let s = view::read(self.objs.as_ref());
         self.follow_discovery(&s);
+        self.pair_again_once_back(&s);
+        self.acting.drop_stale_forgot_marks(&s);
         let (mut main, mut rows) = view::main(&s, &mut self.order, self.warn_at);
         self.acting.overlay(&mut main, &mut rows);
         self.ctx.state("bluetooth", main);

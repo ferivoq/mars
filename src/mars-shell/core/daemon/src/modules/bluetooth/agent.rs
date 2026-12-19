@@ -33,6 +33,19 @@ pub(super) enum Question {
     Passkey,
 }
 
+impl Question {
+    pub(super) fn is_about_a_code(self) -> bool {
+        match self {
+            Question::PinShown
+            | Question::PasskeyShown { .. }
+            | Question::Confirm
+            | Question::Pin
+            | Question::Passkey => true,
+            Question::Authorize => false,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub(super) enum Answer {
     Done,

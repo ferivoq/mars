@@ -1084,6 +1084,7 @@ fn no_password_is_asked_for_with_the_panel_closed(core: &Core, ui: &mut Client, 
 }
 
 fn bluetooth_discovers_while_shown(fakes: &Fakes) {
+    fakes.wait_for(&format!("RegisterAgent {BT_AGENT} KeyboardDisplay"));
     fakes.wait_for("SetDiscoveryFilter 1");
     fakes.wait_for("StartDiscovery");
 }
@@ -1108,13 +1109,11 @@ fn bluetooth_pairs_trusts_and_connects(core: &Core, ui: &mut Client, fakes: &Fak
         .unwrap();
     assert_eq!(pair.answer().unwrap(), json!({"paired": true}));
     for effect in [
-        format!("RegisterAgent {BT_AGENT} KeyboardDisplay"),
-        "Pair Speaker confirmed".into(),
-        format!("UnregisterAgent {BT_AGENT}"),
-        "Set Trusted true Speaker".into(),
-        "Connect Speaker".into(),
+        "Pair Speaker confirmed",
+        "Set Trusted true Speaker",
+        "Connect Speaker",
     ] {
-        fakes.wait_for(&effect);
+        fakes.wait_for(effect);
     }
 }
 

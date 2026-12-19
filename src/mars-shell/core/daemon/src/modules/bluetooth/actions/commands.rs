@@ -2,17 +2,20 @@ use std::future::Future;
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use zbus::zvariant::ObjectPath;
 
 use super::super::Watcher;
 use super::super::view::{self, ADAPTER, BLUEZ, Read};
-use super::{Act, Busy, CALL_WITHIN, ERROR_LASTS, Finished, device_target};
+use super::{
+    Act, Busy, CALL_WITHIN, ERROR_LASTS, FORGOT_US, Finished, device_target, remove_device,
+};
 use crate::mailbox::{Cmd, CmdError, Reply};
 use crate::util::bus_call::{self, CallError, Target};
 use crate::util::expiring::Expiring;
 use crate::util::send_if_listening;
 
 const CONNECT_WITHIN: Duration = Duration::from_mins(1);
+
+const KEY_MISSING: [&str; 2] = ["br-connection-key-missing", "le-connection-key-missing"];
 
 const OUT_OF_RANGE: [&str; 4] = [
     "page-timeout",
@@ -57,7 +60,10 @@ impl Watcher {
         let s = view::read(self.objs.as_ref());
         match cmd.verb.as_str() {
             "bluetooth.power" => self.power(cmd, &s),
-            "bluetooth.connect" | "bluetooth.disconnect" | "bluetooth.pair" => {
+            "bluetooth.connect"
+            | "bluetooth.disconnect"
+            | "bluetooth.pair"
+            | "bluetooth.pair_again" => {
                 let Some(device) = device_arg(&cmd) else {
                     return cmd
                         .reply
@@ -71,7 +77,12 @@ impl Watcher {
                     .reply
                     .err(CmdError::bad_request("device: missing".into())),
             },
-            "bluetooth.cancel_pair" | "prompt.cancel" => {
+            "bluetooth.cancel_pair" => {
+                self.stop_pairing_again();
+                self.cancel_pairing();
+                cmd.reply.ok(json!({}));
+            }
+            "prompt.cancel" => {
                 self.cancel_pairing();
                 cmd.reply.ok(json!({}));
             }
@@ -95,6 +106,7 @@ impl Watcher {
         }
         match cmd.verb.as_str() {
             "bluetooth.pair" => self.pair(device, cmd.reply),
+            "bluetooth.pair_again" => self.pair_again(device, cmd.reply, s),
             "bluetooth.disconnect" => self.disconnect(device, cmd.reply),
             _ => self.connect(device, cmd.reply),
         }
@@ -148,7 +160,7 @@ impl Watcher {
 
     pub(super) fn connect(&mut self, device: String, reply: Reply) {
         self.acting.busy.insert(device.clone(), Busy::Connecting);
-        self.acting.row_errors.remove(&device);
+        self.acting.clear_marks(&device);
         let conn = self.conn.clone();
         let path = device.clone();
         self.spawn_call(Act::Connect(device), reply, async move {
@@ -166,21 +178,13 @@ impl Watcher {
         });
     }
 
-    fn forget(&self, reply: Reply, device: String, s: &Read) {
+    fn forget(&mut self, reply: Reply, device: String, s: &Read) {
         let Some(adapter) = s.adapter.clone() else {
             return reply.err(CmdError::not_found("no Bluetooth adapter".into()));
         };
-        let conn = self.conn.clone();
-        self.spawn_call(Act::Forget, reply, async move {
-            let target = Target {
-                service: BLUEZ,
-                path: &adapter,
-                interface: ADAPTER,
-            };
-            let device = ObjectPath::try_from(device.as_str())
-                .map_err(|error| CallError::Bus(error.into()))?;
-            bus_call::call(&conn, &target, "RemoveDevice", &(device,), CALL_WITHIN).await
-        });
+        self.acting.clear_marks(&device);
+        let removing = remove_device(self.conn.clone(), adapter, device);
+        self.spawn_call(Act::Forget, reply, removing);
     }
 
     fn power(&self, cmd: Cmd, s: &Read) {
@@ -210,8 +214,8 @@ impl Watcher {
             reply,
         } = done;
         match act {
-            Act::Registered(device) => self.registered(device, outcome, reply),
             Act::Paired(device) => self.paired(device, outcome.into(), reply),
+            Act::RemovedToPairAgain(device) => self.removed_to_pair_again(device, outcome, reply),
             Act::Connect(device) => self.connected(device, &outcome, reply),
             Act::Disconnect(device) => {
                 self.acting.busy.remove(&device);
@@ -248,11 +252,24 @@ impl Watcher {
 
     fn connected(&mut self, device: String, outcome: &Result<(), CallError>, reply: Reply) {
         self.acting.busy.remove(&device);
-        let failure = outcome.as_ref().err().and_then(|error| {
-            log::info!("bluetooth: connect {device}: {error}");
-            connect_failure(error)
-        });
-        match failure {
+        if self
+            .acting
+            .prompt
+            .as_ref()
+            .is_some_and(|prompt| prompt.device == device)
+        {
+            self.drop_prompt();
+        }
+        let Err(error) = outcome else {
+            return reply.ok(json!({"connected": true}));
+        };
+        log::info!("bluetooth: connect {device}: {error}");
+        let reason = error.to_string();
+        if KEY_MISSING.iter().any(|why| reason.contains(why)) {
+            self.acting.forgot_us.insert(device);
+            return reply.ok(json!({"connected": false, "error": FORGOT_US, "forgot": true}));
+        }
+        match connect_failure(error) {
             Some(text) => {
                 self.acting.fail_row(device, text);
                 reply.ok(json!({"connected": false, "error": text}));

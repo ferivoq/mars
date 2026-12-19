@@ -1,22 +1,16 @@
-use serde_json::json;
-use zbus::zvariant::ObjectPath;
-
-use super::super::Watcher;
-use super::super::agent::AGENT_PATH;
-use super::super::view::BLUEZ;
-use super::{Act, Busy, CALL_WITHIN, device_target};
-use crate::mailbox::{CmdError, Reply};
-use crate::util::bus_call::{self, CallError, Target};
 use std::time::Duration;
 
+use serde_json::json;
+
+use super::super::Watcher;
+use super::{Act, Busy, CALL_WITHIN, device_target};
+use crate::mailbox::{CmdError, Reply};
+use crate::util::bus_call::{self, CallError};
+
 const PAIR_WITHIN: Duration = Duration::from_secs(150);
-const AGENT_MANAGER_PATH: &str = "/org/bluez";
-const AGENT_MANAGER: &str = "org.bluez.AgentManager1";
-const AGENT_CAPABILITY: &str = "KeyboardDisplay";
 
 pub(super) enum PairEnd {
     Paired,
-    CalledOff,
     Failed(CallError),
 }
 
@@ -47,37 +41,10 @@ impl Watcher {
             return reply.err(CmdError::new("busy", format!("pairing {pairing} first")));
         }
         self.acting.pairing = Some(device.clone());
+        self.acting.pairing_again = None;
         self.acting.called_off = false;
         self.acting.busy.insert(device.clone(), Busy::Pairing);
-        self.acting.row_errors.remove(&device);
-        let conn = self.conn.clone();
-        self.spawn_call(Act::Registered(device), reply, async move {
-            let target = Target {
-                service: BLUEZ,
-                path: AGENT_MANAGER_PATH,
-                interface: AGENT_MANAGER,
-            };
-            let agent = ObjectPath::from_static_str_unchecked(AGENT_PATH);
-            let body = (agent, AGENT_CAPABILITY);
-            match bus_call::call(&conn, &target, "RegisterAgent", &body, CALL_WITHIN).await {
-                Err(error) if error.short_name() != "AlreadyExists" => Err(error),
-                Ok(()) | Err(_) => Ok(()),
-            }
-        });
-    }
-
-    pub(super) fn registered(
-        &mut self,
-        device: String,
-        outcome: Result<(), CallError>,
-        reply: Reply,
-    ) {
-        if self.acting.called_off {
-            return self.paired(device, PairEnd::CalledOff, reply);
-        }
-        if let Err(error) = outcome {
-            return self.paired(device, PairEnd::Failed(error), reply);
-        }
+        self.acting.clear_marks(&device);
         let conn = self.conn.clone();
         let path = device.clone();
         self.spawn_call(Act::Paired(device), reply, async move {
@@ -86,7 +53,6 @@ impl Watcher {
     }
 
     pub(super) fn paired(&mut self, device: String, end: PairEnd, reply: Reply) {
-        self.unregister_agent();
         self.acting.pairing = None;
         self.drop_prompt();
         self.acting.busy.remove(&device);
@@ -96,7 +62,6 @@ impl Watcher {
                 self.trust(&device);
                 return self.connect(device, Reply::none());
             }
-            PairEnd::CalledOff => None,
             PairEnd::Failed(error) => {
                 log::info!("bluetooth: pair {device}: {error}");
                 pair_failure(error.short_name())
@@ -117,23 +82,6 @@ impl Watcher {
                 bus_call::set_flag(&conn, &target, "Trusted", true, CALL_WITHIN).await
             {
                 log::info!("bluetooth: trust {path}: {error}");
-            }
-        });
-    }
-
-    fn unregister_agent(&self) {
-        let conn = self.conn.clone();
-        self.ctx.spawn(async move {
-            let target = Target {
-                service: BLUEZ,
-                path: AGENT_MANAGER_PATH,
-                interface: AGENT_MANAGER,
-            };
-            let agent = ObjectPath::from_static_str_unchecked(AGENT_PATH);
-            if let Err(error) =
-                bus_call::call(&conn, &target, "UnregisterAgent", &(agent,), CALL_WITHIN).await
-            {
-                log::debug!("bluetooth: unregistering the agent: {error}");
             }
         });
     }
