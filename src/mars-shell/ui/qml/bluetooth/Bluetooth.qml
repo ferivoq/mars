@@ -19,6 +19,7 @@ Popover {
 
     readonly property var ask: prompts.list.find(p => p.kind.startsWith("bt.")) ?? null
     readonly property bool pairing: devices.list.some(d => d.busy === "pairing")
+    readonly property bool lookingAgain: !!adapter.looking_again
 
     function reply(what: string): var { return Core.logged(`bluetooth: ${what}`) }
     function activate(d: var): void {
@@ -30,6 +31,12 @@ Popover {
             Core.call("bluetooth.disconnect", { device: d.id }, reply("disconnect"))
         else
             Core.call("bluetooth.connect", { device: d.id }, reply("connect"))
+    }
+    function pairAgain(d: var): void {
+        Core.call("bluetooth.pair_again", { device: d.id }, reply("pair again"))
+    }
+    function stopLookingAgain(): void {
+        Core.call("bluetooth.cancel_pair", {}, reply("stop pairing again"))
     }
     function answer(text: string): void {
         if (ask)
@@ -74,6 +81,9 @@ Popover {
         if (ask || pairing) {
             cancelPairing()
             event.accepted = true
+        } else if (lookingAgain) {
+            stopLookingAgain()
+            event.accepted = true
         } else
             event.accepted = pages.stepBack()
     }
@@ -103,7 +113,7 @@ Popover {
         busy: !!device.busy && !asking
         subTone: !!device.error && !device.busy ? "danger" : ""
         onClicked: bt.activate(device)
-        below: asking ? askBox : null
+        below: asking ? askBox : device.forgot && !device.busy ? againBox : null
         onAskingChanged: if (asking) bt.reveal(dr)
         Component {
             id: askBox
@@ -111,6 +121,12 @@ Popover {
                 question: bt.ask
                 onAnswered: text => bt.answer(text)
                 onCancelled: bt.cancelPairing()
+            }
+        }
+        Component {
+            id: againBox
+            PairAgain {
+                onRequested: bt.pairAgain(dr.device)
             }
         }
         Component {
@@ -201,6 +217,21 @@ Popover {
                         visible: !!bt.adapter.unavailable
                         tone: "danger"
                         text: bt.adapter.unavailable ? `Bluetooth is unavailable. ${bt.adapter.unavailable}` : ""
+                    }
+                    Column {
+                        width: parent.width
+                        visible: bt.lookingAgain && bt.on
+                        spacing: Tokens.fieldGap
+                        Footer { text: bt.adapter.note ?? "" }
+                        ActionPills {
+                            x: Tokens.rowInset
+                            width: parent.width - 2 * Tokens.rowInset
+                            Button {
+                                objectName: "bluetooth.again.cancel"
+                                text: "Cancel"
+                                onClicked: bt.stopLookingAgain()
+                            }
+                        }
                     }
                     Footer {
                         visible: !!bt.adapter.error

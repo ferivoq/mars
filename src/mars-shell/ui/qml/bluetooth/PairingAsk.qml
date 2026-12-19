@@ -10,7 +10,7 @@ Column {
     readonly property bool complete: typing ? field.text !== "" : true
     readonly property string deviceName: `“${question.name}”`
     readonly property var wording: ({
-        "bt.confirm": `Check that ${deviceName} shows this code:`,
+        "bt.confirm": question.again ? `${deviceName} is asking to pair again. Check that it shows this code:` : `Check that ${deviceName} shows this code:`,
         "bt.passkey_shown": `Type this code on ${deviceName}, then press Return:`,
         "bt.pin_shown": `Type this PIN on ${deviceName}:`,
         "bt.pin": `Enter the PIN for ${deviceName}. It's often 0000 or 1234.`,
