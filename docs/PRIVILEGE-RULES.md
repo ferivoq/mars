@@ -60,6 +60,12 @@ for one device, or a root helper that hands over only the events needed):
   session repeat that action for five minutes, so it is only for actions that take no path or
   command and can't weaken the machine. Installing a signed repo package by name is fine;
   removing one (a firewall, the locker) is not: `remove` takes `auth_admin`.
+- A package Mars adds is held to the same rules: when its own `.policy` defaults or rules let
+  the seat change the machine without a password, a Mars rule that sorts before them takes that
+  back. fwupd's let any program of a wheel user flash firmware with no password, so
+  50-mars-firmware.rules asks an admin for every fwupd action but three reads; its test runs it
+  against every action fwupd lists (`tests/root-helpers/test_firmware_rule.py`), and
+  `tests/fwupd-polkit/matrix` asks the real polkitd on a test VM.
 
 ## Root helpers (`root/etc/mars/`, pkexec, sockets, D-Bus services)
 
