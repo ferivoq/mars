@@ -53,8 +53,22 @@ plymouth_conf=root/etc/plymouth/plymouthd.conf
 plymouth_ours() { [ -d /usr/share/plymouth/themes/mars ]; }
 # plymouthd.conf is the admin's file (the package ships it all comments): written only while it
 # sets nothing, and the boot image, which carries it, is rebuilt then
-plymouth_unset() { ! grep -qsv '^[[:space:]]*\([#;[]\|$\)' "/${plymouth_conf#root/}"; }
+# FILE holds no setting: only comments, section headers and blank lines (or isn't there, or
+# can't be read)
+sets_nothing() { ! grep -qsv '^[[:space:]]*\([#;[]\|$\)' "$1"; }
+plymouth_unset() { sets_nothing "/${plymouth_conf#root/}"; }
 no_time_zone() { [ ! -e /etc/localtime ] && [ ! -L /etc/localtime ]; }
+# fwupd's settings (root/etc/fwupd/fwupd.conf) are the admin's file, which fwupd's package ships
+# setting nothing, root-only (fwupd keeps it 0640): Mars's while it sets nothing or is still the
+# version apply last decided on, and only where fwupd put it there (a file of no package's in its
+# place stops pacman installing fwupd). That version is recorded whether apply wrote it or left
+# an admin's file alone, and check, which can't read the file, compares Mars's with the record.
+# fwupd's hourly check of LVFS runs as its own user; a timer the admin masked stays masked.
+fwupd_conf=root/etc/fwupd/fwupd.conf
+fwupd_conf_undecided() { [ -e "/${fwupd_conf#root/}" ] && changed_hidden $fwupd_conf; }
+fwupd_conf_ours() { sets_nothing "/${fwupd_conf#root/}" || cmp -s "/${fwupd_conf#root/}" "$(record $fwupd_conf)"; }
+fwupd_refresh=fwupd-refresh.timer
+fwupd_refresh_off() { [ "$(systemctl is-enabled $fwupd_refresh 2>/dev/null)" = disabled ]; }
 # Undo points (src/mars-undo) are snapshots of snapper's root config: it keeps 2 to 10 of them,
 # down to 2 while the disk runs short (src/mars-undo/CONTEXT.md, "Undo points and disk space").
 # Only where that config exists, and once: $snapper_limits_set notes it (readable by check, which
@@ -589,6 +603,8 @@ if [ "$mode" = check ]; then
   done
   plymouth_ours && plymouth_unset && pending+=("/${plymouth_conf#root/} (the boot splash is Mars's)")
   no_time_zone && pending+=("/etc/localtime (UTC, until a time zone is set)")
+  fwupd_conf_undecided && pending+=("Mars's fwupd settings, where /${fwupd_conf#root/} is still Mars's (fwupd quits when idle)")
+  fwupd_refresh_off && pending+=("enable $fwupd_refresh (firmware updates are looked for hourly)")
   if grub_here; then
     for f in root/etc/default/grub.d/*.cfg; do
       changed "$f" && pending+=("${f#root} (boot menu, kernel options; rewrites /boot/grub/grub.cfg)")
@@ -1136,6 +1152,11 @@ for src in root/etc/mkinitcpio.conf.d/*.conf; do
 done
 plymouth_ours && plymouth_unset && { install -Dm644 $plymouth_conf "/${plymouth_conf#root/}" && initcpio=1 || pkg_failed=1; }
 no_time_zone && { ln -s /usr/share/zoneinfo/UTC /etc/localtime || pkg_failed=1; }
+if fwupd_conf_undecided; then
+  { ! fwupd_conf_ours || install -m640 $fwupd_conf "/${fwupd_conf#root/}"; } &&
+    install -Dm644 $fwupd_conf "$(record $fwupd_conf)" || pkg_failed=1
+fi
+fwupd_refresh_off && { systemctl enable -q --now $fwupd_refresh || pkg_failed=1; }
 [ $initcpio = 1 ] && { mkinitcpio -P || { pkg_failed=1; initcpio=0; }; }
 # no boot menu where this is the only system, kernel options for a built-in card reader
 # (root/etc/default/grub.d/mars.cfg, which asks /usr/lib/mars/root/boot-image-hooks, installed

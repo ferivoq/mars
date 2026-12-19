@@ -31,6 +31,13 @@ _mars_presets() {
   done
 }
 
+# /etc/fwupd/fwupd.conf sets nothing, or is still the version last decided on (root/apply.sh's
+# fwupd_conf_ours)
+_mars_fwupd_conf_ours() {
+  ! grep -qv '^[[:space:]]*\([#;[]\|$\)' /etc/fwupd/fwupd.conf ||
+    cmp -s /etc/fwupd/fwupd.conf "$_mars_state/fwupd/fwupd.conf"
+}
+
 # The files packages own or that hold the machine's state, done once or kept in step
 _mars_etc() {
   local f
@@ -44,6 +51,15 @@ _mars_etc() {
   done
   # the system names itself Mars: /etc/os-release over filesystem's /usr/lib/os-release
   _mars_place os-release /etc/os-release
+  # fwupd's settings are the admin's file (fwupd's package ships it setting nothing, and fwupd
+  # keeps it 0640): Mars's while it sets nothing or is still the version last decided on, which
+  # is recorded whether it was written or an admin's file left alone (root/apply.sh's record).
+  # Only where fwupd put it there: a file of no package's in its place stops pacman installing it
+  local fwupd_conf=/etc/fwupd/fwupd.conf fwupd_decided=$_mars_state/fwupd/fwupd.conf
+  if [ -e $fwupd_conf ] && ! cmp -s "$_mars_kept/fwupd/fwupd.conf" $fwupd_decided; then
+    { ! _mars_fwupd_conf_ours || install -m640 "$_mars_kept/fwupd/fwupd.conf" $fwupd_conf; } &&
+      install -Dm644 "$_mars_kept/fwupd/fwupd.conf" $fwupd_decided
+  fi
   # sbctl's keys and settings on the installer's @boot-state subvolume, where there is one
   "$_mars_root/sbctl-home" apply "$_mars_kept/sbctl/sbctl.conf" || true
   # networkd's files only where networkd is on and no other .network file is there

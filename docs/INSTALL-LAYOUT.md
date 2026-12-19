@@ -194,6 +194,7 @@ Mars's file for them changed, and, on a running system, the sockets restarted an
 | `/etc/os-release` | systemd-tmpfiles' link to filesystem's | the install script copies `share/mars/system/os-release` over it |
 | `/etc/fstab` | filesystem's, and the machine's | the installer writes it (boot partition mounted on first use); apply.sh still moves an older checkout's |
 | `/etc/resolv.conf` | filesystem's | the install script links resolved's stub where resolved is on |
+| `/etc/fwupd/fwupd.conf` | fwupd's, the admin's file (shipped setting nothing) | the install script copies `share/mars/system/fwupd/fwupd.conf` there while it sets nothing or is still what Mars wrote last (`/var/lib/mars/fwupd/fwupd.conf`); never where fwupd isn't installed |
 | `/etc/xdg/xdg-desktop-portal/hyprland-portals.conf` | xdg-desktop-portal-hyprland owns the `share` one | not root's: `mars-desktop`'s file in `/etc` (`install-desktop`, SYSCONFDIR) |
 | `/etc/pacman.conf` | pacman's | the installer; then the install script runs `lib/mars/root/repos` at each install and update: `[mars]` above core (`/etc/pacman.d/mars-mirrorlist`), Arch's core, extra and multilib from the day `/etc/pacman.d/mars-snapshot` names; the multilib switch rewrites it too |
 | `/etc/systemd/network/*.network`, `zram-generator.conf`, `/etc/sbctl/sbctl.conf` | the machine's choice (only where networkd is Mars's, a swap file exists, the @boot-state subvolume exists) | the install script, from `share/mars/system` |

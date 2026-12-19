@@ -415,6 +415,9 @@ system_dest() {
     # Plymouth's own package ships /etc/plymouth/plymouthd.conf: mars-plymouth's install script
     # copies this one there while that file chooses nothing
     etc/plymouth/plymouthd.conf) echo "$kept/${f#etc/}" ;;
+    # fwupd's package ships /etc/fwupd/fwupd.conf setting nothing: mars-system's install script
+    # copies this one there while it still sets nothing
+    etc/fwupd/fwupd.conf) echo "$kept/${f#etc/}" ;;
     etc/pam.d/*) echo "$lib/pam.d/${f#etc/pam.d/}" ;;
     # polkit's package makes /usr/share/polkit-1/rules.d 755 root:root, which system_file's
     # directories match (/etc's is 750 root:polkitd), so pacman finds no permission difference

@@ -66,6 +66,11 @@ xdg-utils
 xdg-user-dirs
 # the file explorer's Devices: USB drives and SD cards mount and eject through UDisks2
 udisks2
+# firmware updates in the Store, from what makers publish to LVFS: a root daemon started over
+# D-Bus that quits 30 s after use (root/etc/fwupd/fwupd.conf); every change it makes asks an
+# admin's password (root/etc/polkit-1/rules.d/50-mars-firmware.rules). Brings fwupd-efi and
+# passim, which fwupd.conf keeps it from using
+fwupd
 # archives in the file explorer: libarchive reads every format; 7z opens encrypted 7z and
 # edits zip/7z in place
 libarchive 7zip
