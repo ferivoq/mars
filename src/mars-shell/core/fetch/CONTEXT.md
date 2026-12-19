@@ -32,6 +32,13 @@ Web fetching through curl, shared by the core daemon and the Store.
   `given_up_when_stalled_for`) rather than writing a second `Http` over `Request`: the thumbnail
   job (`../wallthumbs`) is https-only, 40 MB, two minutes.
 
+## Download progress
+
+- `downloaded_reporting` publishes the output file's length on a `watch` channel every 250 ms,
+  and once more when curl ends. Curl's own progress meter would mean parsing its stderr. The
+  total is not known here (no HEAD request): a caller that knows the size shows it itself.
+  Dropping the future still kills curl and removes nothing; a failed download removes the file.
+
 ## GitHub (`github.rs`)
 
 - Unauthenticated, GitHub's API allows 60 requests an hour per address, then answers 403 or

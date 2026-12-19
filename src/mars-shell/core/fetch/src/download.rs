@@ -2,6 +2,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use thiserror::Error;
+use tokio::sync::watch;
 
 use super::http::{HttpErr, Request};
 
@@ -29,12 +30,22 @@ pub async fn downloaded_within(
     max_bytes: u64,
     max_time: Duration,
 ) -> Result<(), DownloadError> {
+    downloaded_reporting(url, into, max_bytes, max_time, None).await
+}
+
+pub async fn downloaded_reporting(
+    url: &str,
+    into: &Path,
+    max_bytes: u64,
+    max_time: Duration,
+    bytes_arrived: Option<&watch::Sender<u64>>,
+) -> Result<(), DownloadError> {
     Request::new(url, USER_AGENT)
         .https_only()
         .within(max_time)
         .given_up_when_stalled_for(STALL_TIME)
         .up_to(max_bytes)
-        .save(into)
+        .save_reporting(into, bytes_arrived)
         .await
         .map_err(|error| {
             log::info!("download {url}: {error}");

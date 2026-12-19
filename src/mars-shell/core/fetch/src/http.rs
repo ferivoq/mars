@@ -8,6 +8,7 @@ use std::process::{Command, Output, Stdio};
 use std::time::Duration;
 
 use sha1::{Digest, Sha1};
+use tokio::sync::watch;
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum HttpErr {
@@ -43,6 +44,7 @@ impl Http for Offline {
 
 pub struct Replay(pub PathBuf);
 
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
 const CURL: &str = "curl";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 const DEFAULT_MAX_TIME: Duration = Duration::from_secs(30);
@@ -302,15 +304,51 @@ impl<'a> Request<'a> {
     }
 
     pub async fn save(&self, into: &Path) -> Result<(), HttpErr> {
-        let saved = self
-            .ran_async(self.command(Path::new(CURL), Some(into)))
-            .await
-            .and_then(|output| answer(output, self.max_bytes).map(drop));
+        self.save_reporting(into, None).await
+    }
+
+    pub async fn save_reporting(
+        &self,
+        into: &Path,
+        bytes_arrived: Option<&watch::Sender<u64>>,
+    ) -> Result<(), HttpErr> {
+        let run = self.ran_async(self.command(Path::new(CURL), Some(into)));
+        let saved = match bytes_arrived {
+            Some(bytes_arrived) => publishing_length(run, into, bytes_arrived).await,
+            None => run.await,
+        }
+        .and_then(|output| answer(output, self.max_bytes).map(drop));
         if saved.is_err() {
             tokio::fs::remove_file(into).await.ok();
         }
         saved
     }
+}
+
+async fn publishing_length<T>(
+    work: impl Future<Output = T>,
+    file: &Path,
+    length: &watch::Sender<u64>,
+) -> T {
+    let mut work = std::pin::pin!(work);
+    let mut ticks = tokio::time::interval(PROGRESS_INTERVAL);
+    ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let finished = loop {
+        tokio::select! {
+            finished = &mut work => break finished,
+            _ = ticks.tick() => {
+                length.send_replace(length_of(file).await);
+            }
+        }
+    };
+    length.send_replace(length_of(file).await);
+    finished
+}
+
+async fn length_of(file: &Path) -> u64 {
+    tokio::fs::metadata(file)
+        .await
+        .map_or(0, |metadata| metadata.len())
 }
 
 #[must_use]
@@ -647,5 +685,31 @@ mod tests {
         let stdin = fs::read_to_string(dir.join("stdin")).unwrap();
         assert_eq!(stdin, r#"{"token":"@sekrit"}"#);
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn the_length_of_a_growing_file_is_published_while_work_runs_and_once_more_at_the_end() {
+        let dir = env::temp_dir().join(format!("mars-curl-progress-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("growing");
+        let (length, seen) = watch::channel(u64::MAX);
+        let work = async {
+            fs::write(&file, b"12345").unwrap();
+            tokio::time::sleep(PROGRESS_INTERVAL * 2).await;
+            let midway = *seen.borrow();
+            fs::write(&file, b"1234567890").unwrap();
+            midway
+        };
+        let midway = publishing_length(work, &file, &length).await;
+        assert_eq!(midway, 5);
+        assert_eq!(*seen.borrow(), 10);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_file_that_does_not_exist_yet_counts_as_zero_bytes() {
+        let (length, seen) = watch::channel(u64::MAX);
+        publishing_length(async {}, Path::new("/nonexistent/mars-fetch"), &length).await;
+        assert_eq!(*seen.borrow(), 0);
     }
 }
