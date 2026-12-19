@@ -128,17 +128,26 @@ pub async fn mirror_at(
     tokio::spawn(async move {
         let owner = name_owner::current(&connection, service).await;
         let model = match owner {
-            Some(_) => managed_objects(&connection, service, root).await.ok(),
+            Some(_) => Some(
+                managed_objects(&connection, service, root)
+                    .await
+                    .unwrap_or_default(),
+            ),
             None => None,
         };
         let mut mirrored = Mirrored { model, owner };
         if updates.send(mirrored.model.clone()).is_err() {
             return;
         }
-        while let Some(Ok(signal)) = signals.next().await {
-            let mut heard = apply(&connection, service, root, &mut mirrored, &signal).await;
-            while let Some(signal) = signals.next_in_burst().await {
+        while let Some(Ok(first)) = signals.next().await {
+            let mut heard = false;
+            let mut burst = Some(first);
+            while let Some(signal) = burst {
                 heard |= apply(&connection, service, root, &mut mirrored, &signal).await;
+                burst = match signal {
+                    Signal::Owner(_) => None,
+                    Signal::Object(_) => signals.next_in_burst().await,
+                };
             }
             if heard && updates.send(mirrored.model.clone()).is_err() {
                 break;

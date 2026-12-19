@@ -149,7 +149,8 @@ its own rule because its streams are built from one generic rule builder.
 A read-only mirror of a service's object manager (iwd and BlueZ on the system bus), as Gio's
 `DBusObjectManagerClient` keeps one: every object's interfaces and properties,
 kept current from InterfacesAdded, InterfacesRemoved and PropertiesChanged, and started over
-when the service's name changes owner. A burst of signals within 5 ms is one update.
+when the service's name changes owner. A burst of signals within 5 ms is one update; a change of owner ends a burst, so a quick restart still shows `None` before the new model.
+`None` means no owner: an owner whose GetManagedObjects failed is an empty model, never `None`.
 
 - Strictly a reader: the only methods it calls are GetManagedObjects (and the bus's own
   GetNameOwner), always with NO_AUTO_START, so a service that isn't running isn't started by
