@@ -9,7 +9,7 @@ Mars's programs and files through it (shell `${MARS_PREFIX:-/usr}`, Lua `mars_pr
 |---|---|---|
 | `bin/` | the built programs (each project's `make install`), and a link `NAME -> ../lib/mars/bin/NAME` for each script with a `learn:` line and for `mars-app` (startup entries name it bare) | |
 | `lib/mars/bin/` | every script | `mars/.local/share/mars/bin` |
-| `lib/mars/libexec/` | internal helpers, built (`mars-gio-launch`, `mars-mount`, `mars-link`) and scripts (`mars-first-login`, `mars-refresh`, `mars-desktop-recover`, ...) | `mars/.local/share/mars/libexec` |
+| `lib/mars/libexec/` | internal helpers, built (`mars-gio-launch`, `mars-mount`, `mars-link`, `mars-share-picker`) and scripts (`mars-first-login`, `mars-refresh`, `mars-desktop-recover`, ...) | `mars/.local/share/mars/libexec` |
 | `lib/mars/shims/` | `xdg-open`, first on the session's PATH | `mars/.local/share/mars/shims` |
 | `lib/mars/plugins/`, `lib/mars/qml/`, `lib/mars/dictate/` | Hyprland plugins, the Calculator's QML plugin, the dictation code | their projects |
 | `lib/systemd/user/` | user units, slices and drop-ins (`hypridle.service.d`, ...) | `mars/.config/systemd/user`, `ghostty/.config/systemd/user` |
@@ -32,6 +32,7 @@ Mars's programs and files through it (shell `${MARS_PREFIX:-/usr}`, Lua `mars_pr
 | `SYSCONFDIR/xdg/gtk-{3,4}.0/settings.ini` | GTK's settings, under the person's own | `gtk/.config` |
 | `SYSCONFDIR/makepkg.conf.d/mars.conf` | AUR builds without tests, LTO or debug packages | `mars/.config/pacman/makepkg.conf` |
 | `SYSCONFDIR/xdg/xdg-desktop-portal/hyprland-portals.conf` | which portal serves what (`/etc` for `/usr`; the package xdg-desktop-portal-hyprland owns the `share` one) | `mars/.config/xdg-desktop-portal` |
+| `share/mars/xdph/hypr/xdph.conf` | xdg-desktop-portal-hyprland's settings: `mars-share-picker` is its share picker. xdph reads only `$XDG_CONFIG_HOME/hypr/xdph.conf`, so its unit's drop-in (`picker.conf`) sets `XDG_CONFIG_HOME` to `share/mars/xdph` for it alone | `src/mars-shell/core/sharepick/xdph.conf.in` |
 
 `tools/mimeapps` reads the entries of Files and the viewer from the checkout and mpv's from the
 build machine (`MARS_MPV_ENTRY`, `/usr/share/applications/mpv.desktop`), so a package build needs

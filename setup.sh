@@ -455,7 +455,7 @@ shell_src=(src/mars-shell/Makefile src/mars-shell/core/Cargo.toml src/mars-shell
   src/mars-shell/core/proto src/mars-shell/core/daemon/src src/mars-shell/core/ctl
   src/mars-shell/core/kit src/mars-shell/core/modules
   src/mars-shell/core/picture src/mars-shell/core/recolour src/mars-shell/core/depth
-  src/mars-shell/core/cleanup src/mars-shell/core/pinentry
+  src/mars-shell/core/cleanup src/mars-shell/core/pinentry src/mars-shell/core/sharepick
   src/mars-shell/core/store
   src/mars-shell/core/storecat src/mars-shell/core/drivercat src/mars-shell/core/fetch src/mars-shell/core/textmatch
   src/mars-shell/core/collections
@@ -465,6 +465,7 @@ shell_built=1
 for name in mars-ui mars-core mars-recolour mars-depth mars-cleanup mars-pinentry mars-store; do
   [ -x "$MARS_PREFIX/bin/$name" ] || shell_built=0
 done
+[ -x "$MARS_PREFIX/lib/mars/libexec/mars-share-picker" ] || shell_built=0
 if changed mars-shell-src "${shell_src[@]}" || [ $shell_built = 0 ]; then
   build "mars-shell failed to build" sh -c 'make -s -C src/mars-shell install PREFIX="$1" || { rm -f "$0"; exit 1; }' \
     "$stamps/mars-shell-src" "$MARS_PREFIX"
@@ -712,6 +713,9 @@ feature_off clipboard || systemctl --user enable --now mars-clipboard.service
 systemctl --user disable app-com.mitchellh.ghostty.service 2>/dev/null
 # hypridle reads its config at start
 changed hypridle hypr/.config/hypr/hypridle.conf ~/.config/systemd/user/hypridle.service.d && try_restart hypridle.service
+# xdg-desktop-portal-hyprland reads its config (the share picker it runs) at start
+changed xdph src/mars-shell/core/sharepick/xdph.conf.in ~/.config/systemd/user/xdg-desktop-portal-hyprland.service.d &&
+  try_restart xdg-desktop-portal-hyprland.service
 # mars-dictate.service waits for its install (src/mars-dictate/install.sh, a unit so that
 # switching dictation off stops it and each login resumes it): its venv and ~5 GB of models
 # the first time (minutes), then one GPU compile; a second when nothing changed. Its progress

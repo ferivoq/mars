@@ -302,6 +302,8 @@ lay_out() {
   files "$share/wireplumber/scripts" "$P/share/wireplumber/scripts"
   # xdg-desktop-portal-hyprland owns share/xdg-desktop-portal/hyprland-portals.conf
   place mars/.config/xdg-desktop-portal/hyprland-portals.conf "$E/xdg/xdg-desktop-portal/hyprland-portals.conf"
+  # xdph reads only $XDG_CONFIG_HOME/hypr/xdph.conf; its unit's drop-in points that here
+  render src/mars-shell/core/sharepick/xdph.conf.in "$P/share/mars/xdph/hypr/xdph.conf"
   # uwsm sources uwsm/env-DESKTOP.d/* from every XDG config and data folder, /usr/share first
   # and ~/.config last, so the person's own env files win
   render uwsm/.config/uwsm/env.in "$P/share/uwsm/env-hyprland.d/50-mars"

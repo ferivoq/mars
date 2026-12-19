@@ -1,0 +1,3 @@
+# xdph reads only $XDG_CONFIG_HOME/hypr/xdph.conf: Mars's names mars-share-picker as the share picker
+[Service]
+Environment=XDG_CONFIG_HOME=@MARS_PREFIX@/share/mars/xdph

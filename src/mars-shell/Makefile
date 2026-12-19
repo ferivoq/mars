@@ -4,13 +4,15 @@ CACHE             = $(or $(XDG_CACHE_HOME),$(HOME)/.cache)/mars
 CARGO_TARGET_DIR ?= $(CACHE)/shell-core-target
 UI_BUILD          = $(CACHE)/shell-ui-build
 CORE_BINARIES     = mars-core mars-core-ctl mars-recolour mars-depth mars-cleanup mars-pinentry mars-store
+CORE_HELPERS      = mars-share-picker
 BIN_DIR           = $(DESTDIR)$(PREFIX)/bin
+LIBEXEC_DIR       = $(DESTDIR)$(PREFIX)/lib/mars/libexec
 SHARE_DIR         = $(DESTDIR)$(PREFIX)/share/mars
 
 all: core ui
 
 core:
-	cd core && cargo build --release --locked --target-dir $(CARGO_TARGET_DIR) $(addprefix -p ,$(CORE_BINARIES))
+	cd core && cargo build --release --locked --target-dir $(CARGO_TARGET_DIR) $(addprefix -p ,$(CORE_BINARIES) $(CORE_HELPERS))
 
 ui-tree:
 	grep -qsx 'CMAKE_HOME_DIRECTORY:INTERNAL=$(CURDIR)/ui' $(UI_BUILD)/CMakeCache.txt || rm -rf $(UI_BUILD)
@@ -33,6 +35,7 @@ install-data:
 
 install: all install-data
 	install -C -Dm755 -t $(BIN_DIR) $(addprefix $(CARGO_TARGET_DIR)/release/,$(CORE_BINARIES))
+	install -C -Dm755 -t $(LIBEXEC_DIR) $(addprefix $(CARGO_TARGET_DIR)/release/,$(CORE_HELPERS))
 	DESTDIR=$(DESTDIR) cmake --install $(UI_BUILD) --prefix $(PREFIX)
 
 .PHONY: all core ui-tree ui calculator install-calculator install-data install
