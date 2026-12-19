@@ -1,6 +1,8 @@
 use crate::modules::hypr::monitor::Monitor;
 use crate::modules::hypr::socket;
 
+const DONE: &str = "ok";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Shown {
     pub active: Vec<(String, i64)>,
@@ -63,8 +65,11 @@ impl Shown {
             let on_its_screen = format!("hl.dsp.focus({{ monitor = '{monitor}' }})");
             let shown_again = format!("hl.dsp.focus({{ workspace = '{num}' }})");
             for code in [on_its_screen, shown_again] {
-                if let Err(error) = socket::dispatch(&code).await {
-                    log::warn!("share: workspace {num} wasn't brought back on {monitor}: {error}");
+                let answer = socket::dispatch(&code)
+                    .await
+                    .unwrap_or_else(|error| error.to_string());
+                if answer != DONE {
+                    log::warn!("share: workspace {num} wasn't brought back on {monitor}: {answer}");
                 }
             }
         }

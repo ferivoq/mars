@@ -64,6 +64,7 @@ fn workspace_row(space: &Value, offer: &Offer, apps: &AppIndex) -> Value {
     json!({
         "num": space["num"],
         "label": space["label"],
+        "key": space["key"],
         "windows": windows.collect::<Vec<Value>>(),
     })
 }
@@ -74,7 +75,6 @@ fn window_row(window: &Value, offer: &Offer, apps: &AppIndex) -> Option<Value> {
     let app = entry.map_or(offered.class.as_str(), |entry| entry.name.as_str());
     Some(json!({
         "handle": offered.handle,
-        "title": offered.title,
         "app": app,
         "icon": entry.and_then(|entry| entry.icon.as_deref()),
         "x": window["x"],

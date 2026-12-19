@@ -9,8 +9,6 @@ pub(super) struct OfferedWindow {
     pub address: String,
     #[serde(default)]
     pub class: String,
-    #[serde(default)]
-    pub title: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -99,10 +97,10 @@ fn region_on(screen: &str, size: Size, target: &Value) -> Result<Target, CmdErro
     };
     let screen_width = f64::from(size.width);
     let screen_height = f64::from(size.height);
+    let right = (left + width.max(0.0)).clamp(0.0, screen_width).round();
+    let bottom = (top + height.max(0.0)).clamp(0.0, screen_height).round();
     let left = left.clamp(0.0, screen_width).round();
     let top = top.clamp(0.0, screen_height).round();
-    let right = (left + width.max(0.0)).min(screen_width).round();
-    let bottom = (top + height.max(0.0)).min(screen_height).round();
     let (width, height) = (whole_points(right - left), whole_points(bottom - top));
     if width == 0 || height == 0 {
         return Err(CmdError::bad_request("the area has no size".into()));

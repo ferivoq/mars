@@ -16,13 +16,11 @@ fn offer() -> Offer {
                 handle: 412,
                 address: "0x55a1b8f0".into(),
                 class: "zen".into(),
-                title: "Meet".into(),
             },
             OfferedWindow {
                 handle: 9,
                 address: "0x55a1c3e0".into(),
                 class: "com.mitchellh.ghostty".into(),
-                title: "~/dev".into(),
             },
         ],
         screens: vec!["eDP-1".into(), "DP-2".into()],
@@ -74,6 +72,22 @@ fn a_region_is_rounded_and_kept_on_its_screen() {
             x: 0,
             y: 101,
             width: 1800,
+            height: 50,
+        })
+    );
+}
+
+#[test]
+fn a_region_past_the_top_left_is_cut_there_not_moved() {
+    let area = json!({"kind": "region", "output": "eDP-1", "x": -100, "y": -20,
+                      "w": 200, "h": 70});
+    assert_eq!(
+        offer().chosen(&area, laptop).ok(),
+        Some(Target::Region {
+            screen: "eDP-1".into(),
+            x: 0,
+            y: 0,
+            width: 100,
             height: 50,
         })
     );

@@ -2648,19 +2648,19 @@ GnuPG's passphrases, for the `mars-pinentry` program gpg-agent runs (core/pinent
 ### 3.5d `share`
 Which screen, window or area an app shares, for the `mars-share-picker` program
 xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
-- `share.pick {windows: [{handle: u32, address: "0x…", class, title}], screens: [connector],
+- `share.pick {windows: [{handle: u32, address: "0x…", class}], screens: [connector],
   remember: b}`, from a ctl client with an id only, no timeout. `windows` and `screens` are what
   the portal offers; `remember` its default for "don't ask again". → when the user picks
   `{target, remember: b}`, `target` one of `{kind: "screen", output}`, `{kind: "window", handle}`,
   `{kind: "region", output, x, y, w, h}` (whole logical px, on that screen). `canceled` when
   dismissed or the caller left, `busy` while another pick is up, `unavailable` with no ui (and
   30 s after the ui left mid-pick), `denied` where core may not act.
-- Prompts kind `share` {requester: {app, icon, process}|null, remember: b, screens: [{name,
-  width, height, focused: b, active: i, workspaces: [{num, label, windows: [{handle, title, app,
-  icon, x, y, w, h}]}]}]}. `requester` is the app whose ScreenCast `SelectSources` call came up to
+- Prompts kind `share` {requester: {app, icon, process, pid, command}|null, remember: b,
+  screens: [{name, width, height, focused: b, active: i, workspaces: [{num, label, key, windows:
+  [{handle, app, icon, x, y, w, h}]}]}]}. `requester` is the app whose ScreenCast `SelectSources` call came up to
   3 s from the pick, and may arrive by an update. A screen's `workspaces` are its own with an
   offered window in view, and the active one; windows run bottom to top, in the screen's logical
-  px. `screens` is updated when a screen's workspace changes (the ui moves between them with
+  px. `screens` is updated when a screen's workspace or its windows change (the ui moves between them with
   `hypr.focus_workspace`); each screen's workspace and the focus are put back when the pick ends.
 - `prompt.answer {id, target, remember}`: `target` as above, checked against what was offered
   (`bad_request` otherwise, the row stays); an area is kept on its screen and rounded.

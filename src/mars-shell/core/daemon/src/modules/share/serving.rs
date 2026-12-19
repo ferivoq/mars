@@ -10,7 +10,7 @@ use tokio::time::Instant;
 
 use super::asking_app::{Asked, AskingApps};
 use super::offer::Offer;
-use super::picking::{Picking, asking_app};
+use super::picking::Picking;
 use super::screens::Screens;
 use super::workspaces::Shown;
 use crate::hub::Follower;
@@ -23,7 +23,7 @@ use crate::util::sleep_until;
 pub(super) const PICK: &str = "share.pick";
 const PROMPT_KIND: &str = "share";
 const OVERVIEW: &str = "hypr.overview";
-const MONITORS_TOPIC: &str = "hypr.monitors";
+const SHOWN_TOPICS: [&str; 2] = ["hypr.monitors", "hypr.workspaces"];
 const UI_TOPIC: &str = "ui.shown";
 const GIVE_UP_AFTER_UI_GONE: Duration = Duration::from_secs(30);
 
@@ -34,7 +34,7 @@ pub(super) struct Serving {
     asking_apps: Option<AskingApps>,
     last_asked: Option<Asked>,
     picking: Option<Picking>,
-    monitors: Option<Follower>,
+    shown_changes: Option<Follower>,
     callers: JoinSet<u64>,
     picks_begun: u64,
 }
@@ -50,7 +50,7 @@ impl Serving {
             asking_apps: None,
             last_asked: None,
             picking: None,
-            monitors: None,
+            shown_changes: None,
             callers: JoinSet::new(),
             picks_begun: 0,
         }
@@ -67,7 +67,7 @@ impl Serving {
             tokio::select! {
                 cmd = self.ctx.cmd() => self.on_cmd(cmd).await,
                 Some(Ok(serial)) = self.callers.join_next() => self.caller_left(serial).await,
-                () = monitors_changed(self.monitors.as_mut()) => self.refresh().await,
+                () = shown_changed(self.shown_changes.as_mut()) => self.refresh().await,
                 asked = next_asked(self.asking_apps.as_mut()) => self.note(asked).await,
                 _ = self.ui.changed_topics() => {}
                 () = sleep_until(give_up_at) => self.give_up().await,
@@ -139,6 +139,7 @@ impl Serving {
             Err(error) => return cmd.reply.err(CmdError::bad_request(error.to_string())),
         };
         let began = Instant::now();
+        let shown_changes = self.ctx.hub.follow(&SHOWN_TOPICS);
         let before = Shown::now().await;
         let screens = self.screens_of(&offer).await;
         let asked = self
@@ -150,7 +151,7 @@ impl Serving {
         };
         let apps = installed_apps().await;
         let fields = json!({
-            "requester": asking_app(requester.as_ref()),
+            "requester": requester.as_ref().map(Requester::to_json),
             "remember": offer.remember,
             "screens": screens.rows(&offer, &apps),
         });
@@ -161,7 +162,7 @@ impl Serving {
             gone.await;
             serial
         });
-        self.monitors = Some(self.ctx.hub.follow(&[MONITORS_TOPIC]));
+        self.shown_changes = Some(shown_changes);
         self.picking = Some(Picking {
             serial,
             row: self.ctx.hub.prompt_add(self.ctx.id, PROMPT_KIND, &fields),
@@ -229,7 +230,7 @@ impl Serving {
         let Some(picking) = self.picking.take() else {
             return;
         };
-        self.monitors = None;
+        self.shown_changes = None;
         self.ctx.hub.prompt_remove(&picking.row);
         if let Some(before) = picking.before {
             before.bring_back().await;
@@ -269,7 +270,7 @@ impl Serving {
             picking.named = true;
             self.ctx.hub.prompt_update(
                 &picking.row,
-                &json!({"requester": asking_app(requester.as_ref())}),
+                &json!({"requester": requester.as_ref().map(Requester::to_json)}),
             );
         }
     }
@@ -288,10 +289,10 @@ async fn installed_apps() -> Arc<AppIndex> {
         .unwrap_or_default()
 }
 
-async fn monitors_changed(monitors: Option<&mut Follower>) {
-    match monitors {
-        Some(monitors) => {
-            monitors.changed_topics().await;
+async fn shown_changed(changes: Option<&mut Follower>) {
+    match changes {
+        Some(changes) => {
+            changes.changed_topics().await;
         }
         None => future::pending().await,
     }

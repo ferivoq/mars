@@ -26,8 +26,10 @@ names less. Two apps asking at once could swap names; without the monitor the ro
 
 `hypr.overview` per offered screen (through the hub), so stacking, the scrolling layout's
 windows out of view and the bar's workspace labels are the overview's. Asked again whenever
-`hypr.monitors` changes while a pick is up (the ui moves between workspaces with
-`hypr.focus_workspace`). What each screen showed and which screen had focus are read when the
+`hypr.monitors` or `hypr.workspaces` changes while a pick is up (the ui moves between
+workspaces with `hypr.focus_workspace`; a window opening, closing or moving changes a
+workspace's count). A window resized or moved in place changes neither, so its frame stays where
+it was until something else does. What each screen showed and which screen had focus are read when the
 pick begins and put back when it ends, whichever way it ends and before the reply goes, so a
 screen share starts on what was showing; each screen is focused before its workspace (an empty
 one Hyprland dropped would come back on the focused screen), the focused screen last, so focus
