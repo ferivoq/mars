@@ -3,19 +3,9 @@ use serde_json::Value;
 #[cfg(test)]
 mod tests;
 
-const REMEMBER_FLAG: &str = "r";
-
 #[must_use]
 pub(crate) fn line(answer: &Value) -> Option<String> {
-    let flags = if answer["remember"].as_bool() == Some(true) {
-        REMEMBER_FLAG
-    } else {
-        ""
-    };
-    Some(format!(
-        "[SELECTION]{flags}/{}\n",
-        target(&answer["target"])?
-    ))
+    Some(format!("[SELECTION]/{}\n", target(&answer["target"])?))
 }
 
 fn target(target: &Value) -> Option<String> {

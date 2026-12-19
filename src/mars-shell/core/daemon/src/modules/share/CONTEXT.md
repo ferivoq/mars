@@ -6,9 +6,14 @@ it, so one pick is up at a time.
 
 ## What xdph gives and takes
 
-- The picker gets the windows (`handle` is the low 32 bits of the toplevel's wayland id, which is
-  what it takes back; `address` is the Hyprland window's), the screens by connector, and its
-  default for restore tokens (`--allow-token`). It never says which app asked.
+- The picker gets the windows (`handle` is the low 32 bits of xdph's own pointer to the
+  toplevel, which is what it takes back; `address` is the Hyprland window's), the screens by
+  connector, and its default for restore tokens (`--allow-token`). It never says which app asked.
+- The list is made once, as xdph starts the picker. A window opened after it has no handle that
+  can be learned (the pointer lives in xdph), though xdph would find it by one: such a window is
+  still a row, `late`, so its workspace shows and a click on it isn't taken by a window under it.
+  No restore token is ever asked for (`r` in the selection): every share is asked again, so
+  `--allow-token` is ignored.
 - It takes one `[SELECTION]` line; an area is on one screen, in that screen's logical px. With no
   line (a dismissal) the app's request fails. Workspaces can be shared too; the picker doesn't
   offer it.

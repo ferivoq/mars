@@ -60,7 +60,7 @@ fn workspace_row(space: &Value, offer: &Offer, apps: &AppIndex) -> Value {
         .into_iter()
         .flatten()
         .filter(|window| window["in_view"].as_bool() != Some(false))
-        .filter_map(|window| window_row(window, offer, apps));
+        .map(|window| window_row(window, offer, apps));
     json!({
         "num": space["num"],
         "label": space["label"],
@@ -69,17 +69,26 @@ fn workspace_row(space: &Value, offer: &Offer, apps: &AppIndex) -> Value {
     })
 }
 
-fn window_row(window: &Value, offer: &Offer, apps: &AppIndex) -> Option<Value> {
-    let offered = offer.window_at(window["address"].as_str()?)?;
-    let entry = apps.entry_for(&offered.class);
-    let app = entry.map_or(offered.class.as_str(), |entry| entry.name.as_str());
-    Some(json!({
-        "handle": offered.handle,
-        "app": app,
+fn window_row(window: &Value, offer: &Offer, apps: &AppIndex) -> Value {
+    let offered = window["address"]
+        .as_str()
+        .and_then(|address| offer.window_at(address));
+    let class = offered.map_or_else(
+        || window["class"].as_str().unwrap_or_default(),
+        |offered| offered.class.as_str(),
+    );
+    let entry = apps.entry_for(class);
+    let mut row = json!({
+        "app": entry.map_or(class, |entry| entry.name.as_str()),
         "icon": entry.and_then(|entry| entry.icon.as_deref()),
         "x": window["x"],
         "y": window["y"],
         "w": window["w"],
         "h": window["h"],
-    }))
+    });
+    match offered {
+        Some(offered) => row["handle"] = json!(offered.handle),
+        None => row["late"] = json!(true),
+    }
+    row
 }

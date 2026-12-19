@@ -7,7 +7,6 @@ mod tests;
 
 const WINDOWS: &str = "XDPH_WINDOW_SHARING_LIST";
 const SCREENS: &str = "XDPH_OUTPUT_SHARING_LIST";
-const REMEMBER_BY_DEFAULT: &str = "--allow-token";
 const CLASS_MARK: &str = "[HC>]";
 const TITLE_MARK: &str = "[HT>]";
 const ADDRESS_MARK: &str = "[HE>]";
@@ -26,7 +25,6 @@ pub(crate) struct Window {
 pub(crate) struct Offer {
     pub windows: Vec<Window>,
     pub screens: Vec<String>,
-    pub remember: bool,
 }
 
 impl Offer {
@@ -36,7 +34,6 @@ impl Offer {
         Offer {
             windows: windows(&listed(WINDOWS)),
             screens: screens(&listed(SCREENS)),
-            remember: env::args().skip(1).any(|arg| arg == REMEMBER_BY_DEFAULT),
         }
     }
 
@@ -52,7 +49,6 @@ impl Offer {
         json!({
             "windows": windows.collect::<Vec<Value>>(),
             "screens": self.screens,
-            "remember": self.remember,
         })
     }
 }

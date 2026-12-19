@@ -152,7 +152,6 @@ impl Serving {
         let apps = installed_apps().await;
         let fields = json!({
             "requester": requester.as_ref().map(Requester::to_json),
-            "remember": offer.remember,
             "screens": screens.rows(&offer, &apps),
         });
         self.picks_begun += 1;
@@ -195,13 +194,7 @@ impl Serving {
             Ok(target) => target,
             Err(refused) => return cmd.reply.err(refused),
         };
-        let remember = cmd.args["remember"]
-            .as_bool()
-            .unwrap_or(picking.offer.remember);
-        self.finish(Ok(
-            json!({"target": target.to_json(), "remember": remember}),
-        ))
-        .await;
+        self.finish(Ok(json!({"target": target.to_json()}))).await;
         cmd.reply.ok(json!({}));
     }
 

@@ -24,7 +24,6 @@ fn offer() -> Offer {
             },
         ],
         screens: vec!["eDP-1".into(), "DP-2".into()],
-        remember: false,
     }
 }
 
@@ -117,7 +116,7 @@ fn overview(monitor: &str, active: i64) -> Value {
             {"num": 1, "label": "1", "new": false, "windows": [
                 {"address": "0x55A1B8F0", "x": 10, "y": 40, "w": 1000, "h": 1000, "in_view": true},
                 {"address": "0x55a1c3e0", "x": 1020, "y": 40, "w": 700, "h": 500, "in_view": true},
-                {"address": "0x55a1ffff", "x": 0, "y": 0, "w": 10, "h": 10, "in_view": true}]},
+                {"address": "0x55a1ffff", "class": "org.gnome.Nautilus", "x": 0, "y": 0, "w": 10, "h": 10, "in_view": true}]},
             {"num": 2, "label": "2", "new": false, "windows": [
                 {"address": "0x55a1c3e0", "x": 3000, "y": 40, "w": 700, "h": 500, "in_view": false}]},
             {"num": 3, "label": "3", "new": false, "windows": []},
@@ -127,7 +126,7 @@ fn overview(monitor: &str, active: i64) -> Value {
 }
 
 #[test]
-fn screens_show_only_offered_windows_in_view() {
+fn screens_show_windows_in_view_and_mark_those_opened_since() {
     let rows = Screens::of(vec![overview("eDP-1", 1)]).rows(&offer(), &AppIndex::default());
     let spaces = rows[0]["workspaces"].as_array().unwrap();
     assert_eq!(
@@ -141,8 +140,11 @@ fn screens_show_only_offered_windows_in_view() {
         .iter()
         .map(|window| &window["handle"])
         .collect();
-    assert_eq!(handles, [&json!(412), &json!(9)]);
+    assert_eq!(handles, [&json!(412), &json!(9), &Value::Null]);
     assert_eq!(spaces[0]["windows"][1]["app"], "com.mitchellh.ghostty");
+    assert_eq!(spaces[0]["windows"][1]["late"], Value::Null);
+    assert_eq!(spaces[0]["windows"][2]["late"], true);
+    assert_eq!(spaces[0]["windows"][2]["app"], "org.gnome.Nautilus");
 }
 
 #[test]

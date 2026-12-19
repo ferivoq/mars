@@ -4,14 +4,14 @@ use super::line;
 
 #[test]
 fn a_screen_is_named_by_its_connector() {
-    let answer = json!({"target": {"kind": "screen", "output": "eDP-1"}, "remember": false});
+    let answer = json!({"target": {"kind": "screen", "output": "eDP-1"}});
     assert_eq!(line(&answer).as_deref(), Some("[SELECTION]/screen:eDP-1\n"));
 }
 
 #[test]
-fn remembering_adds_the_restore_flag() {
+fn a_window_is_named_by_its_handle_and_never_remembered() {
     let answer = json!({"target": {"kind": "window", "handle": 412}, "remember": true});
-    assert_eq!(line(&answer).as_deref(), Some("[SELECTION]r/window:412\n"));
+    assert_eq!(line(&answer).as_deref(), Some("[SELECTION]/window:412\n"));
 }
 
 #[test]

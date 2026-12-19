@@ -23,7 +23,6 @@ fn offer() -> Value {
     json!({
         "windows": [{"handle": 412, "address": "0x55c4", "class": "zen"}],
         "screens": ["eDP-1"],
-        "remember": false,
     })
 }
 
@@ -78,11 +77,8 @@ fn no_row_left(core: &Core) {
 }
 
 fn answer(ui: &mut Client, row: &Value, target: &Value) -> Result<Value, CallError> {
-    ui.call(
-        "prompt.answer",
-        json!({"id": row["id"], "target": target, "remember": true}),
-    )
-    .unwrap()
+    ui.call("prompt.answer", json!({"id": row["id"], "target": target}))
+        .unwrap()
 }
 
 #[test]
@@ -107,12 +103,11 @@ fn a_picked_screen_goes_back_to_the_caller_and_the_row_goes() {
     let mut asker = core.client(Role::Ctl);
     pick(&mut asker);
     let row = asking(&core);
-    assert_eq!(row["remember"], false);
     assert_eq!(row["requester"], Value::Null);
     answer(&mut ui, &row, &json!({"kind": "screen", "output": "eDP-1"})).unwrap();
     assert_eq!(
         picked(&mut asker),
-        Ok(json!({"target": {"kind": "screen", "output": "eDP-1"}, "remember": true}))
+        Ok(json!({"target": {"kind": "screen", "output": "eDP-1"}}))
     );
     no_row_left(&core);
 }

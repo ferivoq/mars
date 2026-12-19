@@ -17,8 +17,6 @@ pub(super) struct Offer {
     pub windows: Vec<OfferedWindow>,
     #[serde(default)]
     pub screens: Vec<String>,
-    #[serde(default)]
-    pub remember: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
