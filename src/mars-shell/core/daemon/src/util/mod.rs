@@ -36,6 +36,7 @@ pub mod libarchive;
 pub mod lid;
 pub mod machine_sleep;
 pub mod memory_info;
+pub mod method_calls;
 pub mod name_owner;
 pub mod objmgr;
 pub mod package_energy;

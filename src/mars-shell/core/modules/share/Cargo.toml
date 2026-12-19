@@ -9,7 +9,6 @@ publish.workspace = true
 mars-core-kit.workspace = true
 mars-core-hypr-socket.workspace = true
 anyhow.workspace = true
-futures-util.workspace = true
 log.workspace = true
 mars-core-proto.workspace = true
 serde.workspace = true

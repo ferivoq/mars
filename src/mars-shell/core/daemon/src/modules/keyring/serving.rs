@@ -22,6 +22,7 @@ use super::secret_calls::{self, Learned, RecentCalls, SecretCall, SecretCalls};
 use super::secret_exchange::SecretExchange;
 use crate::mailbox::{Cmd, CmdError};
 use crate::module::Ctx;
+use crate::util::method_calls;
 use crate::util::name_owner::{self, Change, Watched};
 use crate::util::requester::Requester;
 
@@ -243,7 +244,7 @@ impl Serving {
     }
 
     async fn saw_secret_call(&mut self, call: SecretCall) {
-        let requester = match secret_calls::sender_pid(&self.conn, &call.sender).await {
+        let requester = match method_calls::sender_pid(&self.conn, &call.sender).await {
             Some(pid) => Requester::of(pid)
                 .await
                 .map(|requester| requester.to_json()),

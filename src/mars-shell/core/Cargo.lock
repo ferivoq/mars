@@ -2191,7 +2191,6 @@ name = "mars-core-share"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "futures-util",
  "log",
  "mars-core-hypr-socket",
  "mars-core-kit",

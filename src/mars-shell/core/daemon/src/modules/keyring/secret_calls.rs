@@ -1,12 +1,11 @@
 use std::time::Duration;
 
-use futures_util::StreamExt;
 use serde_json::Value;
 use tokio::time::Instant;
-use zbus::fdo::MonitoringProxy;
-use zbus::message::Type as MessageType;
 use zbus::zvariant::OwnedObjectPath;
-use zbus::{Connection, MatchRule, Message, MessageStream};
+use zbus::{Connection, Message};
+
+use crate::util::method_calls::MethodCalls;
 
 const SECRET_PROMPT: &str = "org.freedesktop.Secret.Prompt";
 const SECRET_SERVICE: &str = "org.freedesktop.Secret.Service";
@@ -75,37 +74,22 @@ impl RecentCalls {
 }
 
 pub(super) struct SecretCalls {
-    stream: MessageStream,
-}
-
-fn method_rule(interface: &'static str, member: &'static str) -> zbus::Result<MatchRule<'static>> {
-    Ok(MatchRule::builder()
-        .msg_type(MessageType::MethodCall)
-        .interface(interface)?
-        .member(member)?
-        .build())
+    calls: MethodCalls,
 }
 
 impl SecretCalls {
     pub(super) async fn watch() -> zbus::Result<SecretCalls> {
-        let connection = zbus::connection::Builder::session()?.build().await?;
-        let rules = [
-            method_rule(SECRET_PROMPT, PROMPT_METHOD)?,
-            method_rule(SECRET_SERVICE, UNLOCK_METHOD)?,
-        ];
-        let stream = MessageStream::from(&connection);
-        MonitoringProxy::new(&connection)
-            .await?
-            .become_monitor(&rules, 0)
-            .await?;
-        Ok(SecretCalls { stream })
+        let calls = MethodCalls::watch(&[
+            (SECRET_PROMPT, PROMPT_METHOD),
+            (SECRET_SERVICE, UNLOCK_METHOD),
+        ])
+        .await?;
+        Ok(SecretCalls { calls })
     }
 
     pub(super) async fn next(&mut self) -> Option<SecretCall> {
         loop {
-            let Ok(message) = self.stream.next().await? else {
-                continue;
-            };
+            let message = self.calls.next().await?;
             if let Some(call) = secret_call(&message) {
                 return Some(call);
             }
@@ -115,9 +99,6 @@ impl SecretCalls {
 
 fn secret_call(message: &Message) -> Option<SecretCall> {
     let header = message.header();
-    if header.message_type() != MessageType::MethodCall {
-        return None;
-    }
     let sender = header.sender()?.to_string();
     let unlocking = match (header.interface()?.as_str(), header.member()?.as_str()) {
         (SECRET_PROMPT, PROMPT_METHOD) => None,
@@ -148,14 +129,4 @@ pub(super) async fn keyring_name(bus: &Connection, unlocking: &OwnedObjectPath) 
         .as_str()
         .strip_prefix(COLLECTION_PREFIX)
         .map(first_part)
-}
-
-pub(super) async fn sender_pid(bus: &Connection, sender: &str) -> Option<u32> {
-    let name = zbus::names::BusName::try_from(sender).ok()?;
-    zbus::fdo::DBusProxy::new(bus)
-        .await
-        .ok()?
-        .get_connection_unix_process_id(name)
-        .await
-        .ok()
 }

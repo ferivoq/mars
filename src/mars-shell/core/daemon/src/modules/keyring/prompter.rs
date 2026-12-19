@@ -10,7 +10,7 @@ use zbus::Connection;
 use zbus::message::Header;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 
-use super::secret_calls;
+use crate::util::method_calls;
 
 pub(super) const PROMPTER_PATH: &str = "/org/gnome/keyring/Prompter";
 pub(super) const CALLBACK_INTERFACE: &str = "org.gnome.keyring.internal.Prompter.Callback";
@@ -51,7 +51,7 @@ fn callback_of(header: &Header<'_>, path: OwnedObjectPath) -> zbus::fdo::Result<
 }
 
 async fn is_keyring_daemon(bus: &Connection, caller: &str) -> bool {
-    let Some(pid) = secret_calls::sender_pid(bus, caller).await else {
+    let Some(pid) = method_calls::sender_pid(bus, caller).await else {
         return false;
     };
     let Ok(exe) = tokio::fs::read_link(format!("/proc/{pid}/exe")).await else {
