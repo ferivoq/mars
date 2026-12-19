@@ -8,10 +8,12 @@ slot when the row appears; the picker closes itself when it goes, whoever ended 
 - No capture of its own. It is a see-through overlay on one screen over the live desktop, so
   what shows is what would be shared. Window frames come from the row (`hypr.overview`'s
   monitor-relative logical rects, bottom to top), so a click takes the topmost window under it.
-- A click on a window picks it; a click anywhere else, the Whole screen button or Enter with
-  nothing picked, the screen; a drag past 6 px draws an area (one under 8 px a side is dropped).
-  Esc steps back: an area being drawn, then the pick, then cancels. Enter in the first 300 ms is
-  dropped, so a key still held from the dialog that asked shares nothing. A refused answer (the
+- A click on a window shares it at once: its hover frame already shows what goes out. A click
+  anywhere else, the Whole screen button or Enter with nothing picked, picks the screen; a drag
+  past 6 px draws an area (one under 8 px a side is dropped). The screen and an area wait for
+  Share or Enter, since a stray click or a first try at an area would show too much.
+  Esc steps back: an area being drawn, then the pick, then cancels. Enter or a window click in the
+  first 300 ms only picks, so a key or click still held from the dialog that asked shares nothing. A refused answer (the
   screen went) drops the pick.
 - The strip and digits 1-9 show another workspace for real (`hypr.focus_workspace`); core puts
   every screen back when the pick ends, so the ui never restores anything itself. The row's

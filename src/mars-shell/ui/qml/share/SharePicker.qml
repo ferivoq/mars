@@ -306,9 +306,11 @@ LayerSurface {
                     return
                 }
                 const window = picker.windowAt(mouse.x, mouse.y)
-                if (window)
+                if (window) {
                     picker.chooseWindow(window)
-                else
+                    if (!enterGuard.running)
+                        picker.share()
+                } else
                     picker.chooseScreen()
             }
             onCanceled: picker.drawing = false
