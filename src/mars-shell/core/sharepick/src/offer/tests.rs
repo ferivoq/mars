@@ -10,13 +10,11 @@ fn windows_come_with_their_hyprland_address() {
             Window {
                 handle: 412,
                 class: "zen".into(),
-                title: "Meet - vtk".into(),
                 address: 94_299_912_718_848,
             },
             Window {
                 handle: 9,
                 class: "com.mitchellh.ghostty".into(),
-                title: "~/dev".into(),
                 address: 94_299_912_800_000,
             },
         ]
@@ -26,7 +24,7 @@ fn windows_come_with_their_hyprland_address() {
 #[test]
 fn a_title_may_hold_the_other_marks_letters() {
     let list = "1[HC>]a[HT>]b: [HC> c[HE>]7[HA>]";
-    assert_eq!(windows(list)[0].title, "b: [HC> c");
+    assert_eq!(windows(list)[0].address, 7);
 }
 
 #[test]

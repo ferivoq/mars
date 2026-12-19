@@ -65,6 +65,7 @@ lines "packaged layout" "$(
   lib/systemd/user/mars-core.service lib/systemd/user/mars-first-login.service \
   'lib/systemd/user/app-mars\x2dclipboard.slice' lib/systemd/user/hypridle.service.d/settings.conf \
   lib/systemd/user/xdg-desktop-portal.service.d/session.conf \
+  lib/systemd/user/xdg-desktop-portal-hyprland.service.d/picker.conf share/mars/xdph/hypr/xdph.conf \
   lib/systemd/user/app-com.mitchellh.ghostty.service.d/override.conf \
   lib/systemd/user-preset/90-mars.preset \
   share/dbus-1/services/com.marslinux.calculator.service \
@@ -82,6 +83,7 @@ lines "packaged layout" "$(
 )"
 expect "scripts stay executable" test -x "$u/lib/mars/bin/mars-theme" -a -x "$u/lib/mars/libexec/mars-first-login"
 expect "data is not executable" test ! -x "$u/share/mars/features.toml"
+expect "xdph runs the share picker" grep -q 'custom_picker_binary = /usr/lib/mars/libexec/mars-share-picker$' "$u/share/mars/xdph/hypr/xdph.conf"
 
 dev_found=$(
   for f in lib/mars/bin/mars-hypr-plugins \

@@ -19,7 +19,6 @@ const FIELD: char = ':';
 pub(crate) struct Window {
     pub handle: u32,
     pub class: String,
-    pub title: String,
     pub address: u64,
 }
 
@@ -48,7 +47,6 @@ impl Offer {
                 "handle": window.handle,
                 "address": format!("0x{:x}", window.address),
                 "class": window.class,
-                "title": window.title,
             })
         });
         json!({
@@ -67,11 +65,10 @@ pub(crate) fn windows(list: &str) -> Vec<Window> {
 fn window(entry: &str) -> Option<Window> {
     let (handle, rest) = entry.split_once(CLASS_MARK)?;
     let (class, rest) = rest.split_once(TITLE_MARK)?;
-    let (title, address) = rest.split_once(ADDRESS_MARK)?;
+    let (_title, address) = rest.split_once(ADDRESS_MARK)?;
     Some(Window {
         handle: handle.parse().ok()?,
         class: class.to_string(),
-        title: title.to_string(),
         address: address.parse().ok()?,
     })
 }

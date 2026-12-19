@@ -11,6 +11,7 @@ use crate::selection;
 const CORE_ANSWERS_WITHIN: Duration = Duration::from_secs(1);
 const PICK: &str = "share.pick";
 const CANCELED: &str = "canceled";
+const BUSY: &str = "busy";
 
 pub(crate) enum Picked {
     Chosen(String),
@@ -24,7 +25,7 @@ pub(crate) fn picked(offer: &Offer) -> Picked {
     };
     match client.call(PICK, offer.to_args()) {
         Ok(Ok(answer)) => selection::line(&answer).map_or(Picked::Unavailable, Picked::Chosen),
-        Ok(Err(refusal)) if refusal.code == CANCELED => Picked::Dismissed,
+        Ok(Err(refusal)) if [CANCELED, BUSY].contains(&refusal.code.as_str()) => Picked::Dismissed,
         Ok(Err(_)) | Err(_) => Picked::Unavailable,
     }
 }
