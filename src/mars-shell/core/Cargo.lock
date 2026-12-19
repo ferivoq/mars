@@ -1191,6 +1191,7 @@ dependencies = [
  "mars-ext",
  "mars-fetch",
  "mars-picture",
+ "mars-power-state",
  "mars-prefix",
  "mars-textmatch",
  "mars-wallpaper-collections",
@@ -1240,6 +1241,7 @@ dependencies = [
  "mars-core-kit",
  "mars-core-proto",
  "mars-core-theme-settings",
+ "mars-power-state",
  "mars-prefix",
  "rustix",
  "serde",
@@ -1281,6 +1283,7 @@ dependencies = [
  "mars-core-settings",
  "mars-core-theme-settings",
  "mars-fetch",
+ "mars-power-state",
  "regex",
  "serde",
  "serde_json",
@@ -1642,6 +1645,7 @@ dependencies = [
  "mars-core-kit",
  "mars-core-proto",
  "mars-core-theme-settings",
+ "mars-power-state",
  "rustix",
  "serde",
  "serde_json",
@@ -1873,6 +1877,7 @@ dependencies = [
  "mars-ext",
  "mars-fetch",
  "mars-hardware-ids",
+ "mars-power-state",
  "rustix",
  "serde",
  "serde_json",
@@ -2088,6 +2093,7 @@ dependencies = [
  "mars-core-idle",
  "mars-core-kit",
  "mars-core-proto",
+ "mars-power-state",
  "rustix",
  "serde_json",
  "thiserror",
@@ -2543,6 +2549,13 @@ dependencies = [
  "mars-core-proto",
  "rustix",
  "serde_json",
+]
+
+[[package]]
+name = "mars-power-state"
+version = "0.1.0"
+dependencies = [
+ "mars-ext",
 ]
 
 [[package]]

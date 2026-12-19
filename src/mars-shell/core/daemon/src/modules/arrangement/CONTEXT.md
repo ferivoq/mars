@@ -109,7 +109,7 @@ commands; its drag uses its own copy of `snap` (geometry.rs), and both copies ar
   published as it is either way. monitors.lua never turns the built-in panel off (a login
   without the other screens would have nothing lit); a panel turned off on purpose is turned
   off by core when it applies the layout at start.
-- What a shut lid does (`lid.rs`), at the lid event and when a screen is unplugged while it is
+- What a shut lid does (`lid.rs`, reading the lid through `mars-power-state`), at the lid event and when a screen is unplugged while it is
   shut: with another screen lit and "keep", nothing more; else, kept awake (a hold on the lid in
   `power.inhibitors`, power/CONTEXT.md) locks, turns the screens off and tells power sleep is
   due (`power.lid_shut_held`), which sleeps once the last lid hold ends or a limit is passed

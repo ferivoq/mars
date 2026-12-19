@@ -2,7 +2,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use super::battery;
+use mars_power_state::battery;
 
 pub const CRITICAL_AT: i64 = 10;
 pub const WARN_AT_CHOICES: [i64; 4] = [15, 20, 25, 30];

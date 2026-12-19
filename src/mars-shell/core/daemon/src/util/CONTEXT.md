@@ -315,8 +315,8 @@ then reach its own picker, not the live shell's, and nothing depends on portals.
 
 ## Sysfs (sysfs.rs)
 
-`text` and `int` read a kernel file: the text stripped, the integer parsed like Python's `int`.
-`bound_driver` is the kernel driver bound to any device folder (PCI, USB interface, ACPI: the
+`text` and `int` (from mars-ext's `util::sysfs`, shared with mars-power-state) read a kernel
+file: the text stripped, the integer parsed like Python's `int`. `bound_driver` is the kernel driver bound to any device folder (PCI, USB interface, ACPI: the
 `driver` link's name); `sorted_entries` lists a folder such as `/sys/bus/*/devices` in name
 order.
 
@@ -361,7 +361,7 @@ or null), `charging`, `low` (at or under the `low_at` given), `critical` (false 
 `warn_at`; power's hold guard asks `Levels::is_low`. The ui words the rest (`Format.charge`) and colours it
 (`Tokens.batteryTone`).
 
-## battery (battery.rs)
+## battery (the `mars-power-state` crate, `power-state/src/battery.rs`)
 
 The one reader of the machine's own batteries under `/sys/class/power_supply`, for power,
 Activity, the idle levels and power's hold guard.

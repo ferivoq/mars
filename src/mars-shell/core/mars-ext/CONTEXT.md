@@ -18,6 +18,11 @@ divisor's sign; `sum()` of floats is Neumaier-compensated since Python 3.12, so 
 from a plain loop in the last bits; Rust's `{:.N}` rounds the exact binary value with halves to
 even, as CPython does. `now_s` is wall-clock time and `mono` is monotonic time (which stops in suspend).
 
+## Kernel files (util/sysfs.rs)
+
+`text` reads a sysfs or procfs file stripped, `int` parses it with py.rs's `int`. Core re-exports
+them from `util::sysfs`, and mars-power-state reads batteries and chargers with them.
+
 ## inotify (util/inotify.rs)
 
 Reads until EAGAIN so one wake-up returns every event the kernel has.

@@ -231,7 +231,7 @@ The trees in both power goldens were recorded when a battery was known by its na
 `BAT*` folders have no `type` file: the replays write the one the kernel always gives
 (`type_the_recorded_batteries`). Three steps of `power.jsonl` put a second battery in the
 tree to pin "the first one wins"; several batteries now add up, so those steps are skipped
-and `sys.rs` and `util/battery.rs` test two batteries instead.
+and `sys.rs` and `power-state/src/battery.rs` test two batteries instead.
 daemon.rs is the real `World` and runs each turn on the
 blocking pool, in the module's own loop: a power_supply uevent, the profile's POLLPRI and the
 daemon's own due time each turn it. Its effects act in a core

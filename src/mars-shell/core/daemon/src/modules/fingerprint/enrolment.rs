@@ -17,7 +17,7 @@ use super::refusals::{self, LID_SHUT};
 use crate::mailbox::{CmdError, Reply};
 use crate::module::DEFAULT_COMMAND_TIMEOUT;
 use crate::util::bus_call::CallError;
-use crate::util::lid;
+use mars_power_state::lid;
 
 const ANSWERED_BEFORE_THE_COMMAND_TIMES_OUT: Duration = Duration::from_secs(5);
 const START_WITHIN: Duration =

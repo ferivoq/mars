@@ -4,10 +4,10 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::sys::Sys;
-use crate::util::battery;
-use crate::util::battery::Batteries;
-use crate::util::battery::Unit;
 use crate::util::py;
+use mars_power_state::battery;
+use mars_power_state::battery::Batteries;
+use mars_power_state::battery::Unit;
 
 mod eta;
 mod firmware;

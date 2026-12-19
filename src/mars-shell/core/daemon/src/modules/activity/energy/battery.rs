@@ -1,9 +1,9 @@
 use std::path::Path;
 use std::path::PathBuf;
 
-use crate::util::battery;
-use crate::util::battery::Batteries;
 use crate::util::sysfs;
+use mars_power_state::battery;
+use mars_power_state::battery::Batteries;
 
 const POWER_SUPPLY: &str = "sys/class/power_supply";
 const CHARGE_LIMIT: &str = "charge_control_end_threshold";

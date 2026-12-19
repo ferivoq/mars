@@ -6,9 +6,10 @@ use tokio::time::Instant;
 use super::super::holds::{Due, HOT_CELSIUS, HoldId, Holds, Limits, Next};
 use super::Watcher;
 use crate::mailbox::{Caller, Cmd, CmdError};
-use crate::util::battery::DISCHARGING;
 use crate::util::machine_sleep::machine_sleeps;
-use crate::util::{lid, sleep_until};
+use crate::util::sleep_until;
+use mars_power_state::battery::DISCHARGING;
+use mars_power_state::lid;
 
 const INHIBITORS_TOPIC: &str = "power.inhibitors";
 

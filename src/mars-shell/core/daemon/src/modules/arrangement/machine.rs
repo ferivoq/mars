@@ -3,7 +3,7 @@ use std::path::Path;
 
 use super::output::Output;
 use super::rules::Lid;
-use crate::util::lid;
+use mars_power_state::lid;
 
 const DRM_FOLDER: &str = "sys/class/drm";
 const CARD_PREFIX: &str = "card";

@@ -16,6 +16,7 @@ anyhow.workspace = true
 futures-util.workspace = true
 log.workspace = true
 mars-core-proto.workspace = true
+mars-power-state.workspace = true
 mars-fetch.workspace = true
 regex.workspace = true
 serde.workspace = true

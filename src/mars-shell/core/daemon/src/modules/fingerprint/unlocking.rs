@@ -10,8 +10,8 @@ use super::lid::LidSwitch;
 use super::unlock::{self, NO_MATCH, RESTED, Reading, UnlockShown, UnlockState};
 use crate::module::Ctx;
 use crate::modules::theme::trial::SettingsFiles;
-use crate::util::lid;
 use crate::util::send_if_listening;
+use mars_power_state::lid;
 
 const MOST_MISSES: u32 = 10;
 

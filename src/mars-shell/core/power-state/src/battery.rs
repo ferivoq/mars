@@ -3,8 +3,8 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
-use super::py;
-use super::sysfs;
+use mars_ext::util::py;
+use mars_ext::util::sysfs;
 
 pub const POWER_SUPPLIES: &str = "/sys/class/power_supply";
 pub const CHARGING: &str = "Charging";

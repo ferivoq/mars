@@ -97,6 +97,7 @@ members = [
     "collections",
     "wallthumbs",
     "prefix",
+    "power-state",
 ]
 
 [workspace.package]
@@ -188,6 +189,7 @@ mars-store-catalog = { path = "storecat" }
 mars-hardware-ids = { path = "hwids" }
 mars-driver-catalog = { path = "drivercat" }
 mars-pacman = { path = "pacman" }
+mars-power-state = { path = "power-state" }
 mars-picture = { path = "picture" }
 mars-wallpaper-collections = { path = "collections" }
 serde = { version = "1.0.229", features = ["derive"] }

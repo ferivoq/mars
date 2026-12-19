@@ -12,8 +12,6 @@ use super::info::{
     PoweredBy, SwitchFile,
 };
 use super::profile::ProfileWatch;
-use crate::util::battery;
-use crate::util::battery::Batteries;
 use crate::util::cpu_sensor;
 use crate::util::package_energy;
 use crate::util::package_energy::PackageReading;
@@ -22,6 +20,9 @@ use crate::util::py;
 use crate::util::sysfs;
 use crate::util::system_root;
 use crate::util::xdg;
+use mars_power_state::battery;
+use mars_power_state::battery::Batteries;
+use mars_power_state::mains;
 
 pub(super) const ROOT_SOCKET: &str = "run/mars/power.sock";
 pub(super) const PROFILE: &str = "sys/firmware/acpi/platform_profile";
@@ -244,12 +245,7 @@ impl Sys {
 
     #[must_use]
     pub(super) fn on_ac(&self) -> bool {
-        entries_in_kernel_order(&self.path(POWER_SUPPLY))
-            .iter()
-            .any(|(_, p)| {
-                sysfs::text(&p.join("type")).as_deref() == Some("Mains")
-                    && sysfs::text(&p.join("online")).as_deref() == Some("1")
-            })
+        mains::is_online(&self.path(POWER_SUPPLY))
     }
 
     #[must_use]

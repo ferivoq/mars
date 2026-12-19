@@ -3,8 +3,8 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::SAMPLE_EVERY;
-use crate::util::battery::Unit;
 use crate::util::py;
+use mars_power_state::battery::Unit;
 
 const TYPICAL_DRAIN_MIN_SPAN: Duration = Duration::from_mins(30);
 const SAMPLE_GAP_TOLERANCE: f64 = 2.5;

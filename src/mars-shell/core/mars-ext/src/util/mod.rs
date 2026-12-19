@@ -2,6 +2,7 @@ pub mod age;
 pub mod inotify;
 pub mod lines;
 pub mod py;
+pub mod sysfs;
 
 mod clock;
 mod detached;

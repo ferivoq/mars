@@ -83,6 +83,7 @@ mars-core-windows.workspace = true
 mars-core-proto.workspace = true
 mars-fetch.workspace = true
 mars-picture.workspace = true
+mars-power-state.workspace = true
 mars-prefix.workspace = true
 mars-textmatch.workspace = true
 mars-wallpaper-collections.workspace = true

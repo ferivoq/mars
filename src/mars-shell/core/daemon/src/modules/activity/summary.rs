@@ -8,11 +8,11 @@ use serde_json::json;
 use super::history::History;
 use super::sampler::Sample;
 use super::throughput::Rates;
-use crate::util::battery;
-use crate::util::battery::Batteries;
 use crate::util::memory_info::MemoryBytes;
 use crate::util::pci;
 use crate::util::sysfs;
+use mars_power_state::battery;
+use mars_power_state::battery::Batteries;
 
 const BLOCK_DEVICES: &str = "/sys/dev/block";
 const ROOT: &str = "/";
