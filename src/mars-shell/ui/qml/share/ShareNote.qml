@@ -14,14 +14,15 @@ Appear {
     origin: Qt.point(0.5, 0)
     lift: -16
 
+    MouseArea {
+        anchors.fill: pill
+        acceptedButtons: Qt.AllButtons
+        hoverEnabled: true
+    }
     Glass {
+        id: pill
         pill: true
         inset: note.around
-        MouseArea {
-            width: row.width
-            height: row.height
-            acceptedButtons: Qt.AllButtons
-        }
         Row {
             id: row
             spacing: Tokens.gap
@@ -53,7 +54,6 @@ Appear {
             }
             Row {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: note.picked
                 spacing: Tokens.relatedGap
                 Switch {
                     anchors.verticalCenter: parent.verticalCenter

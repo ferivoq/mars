@@ -9,32 +9,34 @@ LayerSurface {
     property var chosen: null
     property bool remember: false
     property bool rememberTouched: false
+    property bool answering: false
     property rect drawn
     property bool drawing: false
     property bool previewing: false
     property int previewActive: 1
     readonly property var waiting: prompts.list.find(p => p.kind === "share") ?? null
     readonly property var asked: waiting ?? (previewing ? preview : null)
+    readonly property bool unasked: prompts.ready && !asked
     readonly property var preview: ({
         id: "",
         requester: { app: "Zen Browser", icon: "zen", process: "zen-bin" },
         remember: false,
         screens: [{
-            name: Shell.outputs[0] ?? "",
+            name: Shell.pinnedOutput !== "" ? Shell.pinnedOutput : Shell.outputs[0] ?? "",
             width: width,
             height: height,
             focused: true,
             active: previewActive,
             workspaces: [
-                { num: 1, label: "1", windows: [
+                { num: 1, label: "1", key: "1", windows: [
                     { handle: 11, title: "Weekly sync", app: "Zen Browser", icon: "zen", x: 8, y: 40, w: width / 2 - 12, h: height - 48 },
                     { handle: 12, title: "Documents", app: "Files", icon: "org.gnome.Nautilus", x: width / 2 + 4, y: 40, w: width / 2 - 12, h: height / 2 - 26 },
                     { handle: 13, title: "~/notes", app: "Terminal", icon: "com.mitchellh.ghostty", x: width / 2 + 4, y: height / 2 + 22, w: width / 2 - 12, h: height / 2 - 30 }
                 ] },
-                { num: 2, label: "2", windows: [
+                { num: 2, label: "2", key: "2", windows: [
                     { handle: 21, title: "slides.odp", app: "Slides", icon: "libreoffice-impress", x: 8, y: 40, w: width - 16, h: height - 48 }
                 ] },
-                { num: 3, label: "3", windows: [
+                { num: 3, label: "3", key: "3", windows: [
                     { handle: 31, title: "Alice", app: "Messages", icon: "mars-inbox", x: 8, y: 40, w: width / 3, h: height - 48 },
                     { handle: 32, title: "Plan", app: "Notes", icon: "text-editor", x: width / 3 + 16, y: 40, w: 2 * width / 3 - 24, h: height - 48 }
                 ] }
@@ -80,6 +82,8 @@ LayerSurface {
         shown = true
         Shell.setShown(name, true)
         scope.forceActiveFocus()
+        if (unasked)
+            close()
     }
     function close(): void {
         if (!isOpen)
@@ -90,12 +94,15 @@ LayerSurface {
         chosen = null
         drawing = false
         rememberTouched = false
+        answering = false
         previewing = false
         previewActive = 1
         gone()
     }
     function startingScreen(): string {
         const names = screens.map(s => s.name)
+        if (names.includes(Shell.pinnedOutput))
+            return Shell.pinnedOutput
         if (names.includes(Shell.focusedOutput))
             return Shell.focusedOutput
         return screens.find(s => s.focused)?.name ?? names[0] ?? ""
@@ -137,8 +144,15 @@ LayerSurface {
         }
         Core.call("hypr.focus_workspace", { num: num }, Core.logged("share: view workspace"))
     }
+    function viewKeyed(typed: string): bool {
+        const space = workspaces.find(w => typed !== "" && w.key === typed)
+        if (!space)
+            return false
+        view(space.num)
+        return true
+    }
     function share(): void {
-        if (!asked)
+        if (!asked || answering)
             return
         if (!chosen)
             chooseScreen()
@@ -147,8 +161,10 @@ LayerSurface {
             return
         }
         const log = Core.logged("share: answer")
+        answering = true
         Core.call("prompt.answer", { id: asked.id, target: chosen, remember: remember }, (ok, reply) => {
             log(ok, reply)
+            picker.answering = false
             if (!ok)
                 picker.chosen = null
         })
@@ -160,6 +176,7 @@ LayerSurface {
             close()
     }
     function stepBack(): void {
+        pointer.spent = pointer.pressed
         if (drawing)
             drawing = false
         else if (chosen)
@@ -174,7 +191,7 @@ LayerSurface {
             return "the whole screen"
         if (choice.kind === "region")
             return "this part"
-        return chosenWindow?.app ?? "this window"
+        return windowOf(choice.handle)?.app ?? "this window"
     }
 
     onWaitingChanged: {
@@ -187,18 +204,22 @@ LayerSurface {
         rememberTouched = false
         here = startingScreen()
     }
-    onAskedChanged: {
-        if (!asked && prompts.ready) {
+    onUnaskedChanged: {
+        if (unasked)
             close()
-            return
-        }
+    }
+    onAskedChanged: {
         if (asked && !rememberTouched)
             remember = asked.remember === true
         if (asked && !screens.some(s => s.name === here))
             here = startingScreen()
     }
     onScreensChanged: {
-        if (chosen?.kind === "window" ? !chosenWindow : chosen && !screens.some(s => s.name === chosen.output))
+        if (chosen && chosen.kind !== "window" && !screens.some(s => s.name === chosen.output))
+            chosen = null
+    }
+    onChosenWindowChanged: {
+        if (chosen?.kind === "window" && !chosenWindow)
             chosen = null
     }
 
@@ -222,6 +243,7 @@ LayerSurface {
 
     FocusScope {
         id: scope
+        objectName: "share.keys"
         width: picker.width
         height: picker.height
         focus: true
@@ -232,9 +254,7 @@ LayerSurface {
                 if (!enterGuard.running)
                     picker.share()
             }
-            else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9)
-                picker.view(event.key - Qt.Key_0)
-            else
+            else if (!picker.viewKeyed(event.text))
                 return
             event.accepted = true
         }
@@ -284,21 +304,28 @@ LayerSurface {
             preventStealing: true
             cursorShape: picker.drawing ? Qt.CrossCursor : under !== 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
             property point start
+            property bool spent: false
             readonly property int under: picker.windowAt(mouseX, mouseY)?.handle ?? 0
 
-            onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
+            onPressed: mouse => {
+                start = Qt.point(mouse.x, mouse.y)
+                spent = false
+            }
             onPositionChanged: mouse => {
-                if (!pressed)
+                if (!pressed || spent)
                     return
-                const w = Math.abs(mouse.x - start.x)
-                const h = Math.abs(mouse.y - start.y)
+                const x = Math.max(0, Math.min(mouse.x, picker.width))
+                const y = Math.max(0, Math.min(mouse.y, picker.height))
+                const w = Math.abs(x - start.x)
+                const h = Math.abs(y - start.y)
                 if (!picker.drawing && w + h < picker.dragFrom)
                     return
                 picker.drawing = true
-                picker.drawn = Qt.rect(Math.max(0, Math.min(mouse.x, start.x)), Math.max(0, Math.min(mouse.y, start.y)),
-                                       Math.min(w, picker.width), Math.min(h, picker.height))
+                picker.drawn = Qt.rect(Math.min(x, start.x), Math.min(y, start.y), w, h)
             }
             onReleased: mouse => {
+                if (spent)
+                    return
                 if (picker.drawing) {
                     picker.drawing = false
                     if (picker.drawn.width >= picker.smallestArea && picker.drawn.height >= picker.smallestArea)

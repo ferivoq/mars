@@ -11,14 +11,15 @@ Appear {
     origin: Qt.point(0.5, 1)
     lift: 16
 
+    MouseArea {
+        anchors.fill: pill
+        acceptedButtons: Qt.AllButtons
+        hoverEnabled: true
+    }
     Glass {
+        id: pill
         pill: true
         inset: strip.around
-        MouseArea {
-            width: row.width
-            height: row.height
-            acceptedButtons: Qt.AllButtons
-        }
         Row {
             id: row
             spacing: Tokens.relatedGap
