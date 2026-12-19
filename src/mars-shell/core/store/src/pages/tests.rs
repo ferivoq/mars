@@ -1,6 +1,8 @@
 use std::env;
 use std::fs;
 use std::process;
+use std::sync::atomic::AtomicU32;
+use std::sync::atomic::Ordering;
 use std::time::SystemTime;
 
 use mars_store_catalog::Contents;
@@ -12,6 +14,8 @@ use crate::pacman::PackageDbs;
 const WEATHER_DESC: &str =
     "%NAME%\nmars-ext-weather\n\n%VERSION%\n1.0-1\n\n%DESC%\nThe forecast\n\n";
 
+static CATALOGS_MADE: AtomicU32 = AtomicU32::new(0);
+
 fn empty_catalog() -> Catalog {
     let contents = Contents {
         built: SystemTime::now(),
@@ -20,7 +24,8 @@ fn empty_catalog() -> Catalog {
         aur: Vec::new(),
         popularity: Vec::new(),
     };
-    let path = env::temp_dir().join(format!("mars-store-pages-{}.mcat", process::id()));
+    let made = CATALOGS_MADE.fetch_add(1, Ordering::Relaxed);
+    let path = env::temp_dir().join(format!("mars-store-pages-{}-{made}.mcat", process::id()));
     fs::write(&path, mars_store_catalog::write(&contents).unwrap()).unwrap();
     let catalog = Catalog::open(&path).unwrap();
     fs::remove_file(&path).unwrap();
@@ -59,7 +64,10 @@ fn a_repo_package_says_when_it_was_built_and_one_without_a_date_says_nothing() {
     let live = Live {
         packages: PackageDbs::of_descs(
             &[],
-            &[("mars-ext-weather-1.0-1", WEATHER_DESC), ("mars-ext-clock-1.0-1", dated)],
+            &[
+                ("mars-ext-weather-1.0-1", WEATHER_DESC),
+                ("mars-ext-clock-1.0-1", dated),
+            ],
         ),
         ..Live::default()
     };
