@@ -360,14 +360,24 @@ or both. It has no release notes.
 _Avoid_: custom app, manual entry
 
 **Update all**:
-The Store's only way to update: every repo package together (`pacman -Syu`), then AUR
-packages. Arch can't update one app safely on its own.
+The Store's only way to update packages: every repo package together (`pacman -Syu`), then AUR
+packages. Arch can't update one app safely on its own. Firmware updates are never part of it.
 _Avoid_: upgrade, per-app update
+
+**Firmware update**:
+A newer version of a device's own firmware (system firmware, embedded controller, SSD, dock,
+receiver, the Secure Boot revocation list) that its maker published to LVFS and fwupd installs.
+On Installed, one row per device under Updates, with its own Update button; some finish at the
+next restart. Not to be confused with the firmware files a driver loads (Drivers' "firmware
+missing") or with the machine's firmware as Secure Boot speaks of it. UI text always says
+"firmware update" in full or names the device.
+_Avoid_: BIOS update, device update, firmware (alone, in UI text)
 
 **Skipped**:
 What people read for a held package (see **Held package** in [mars-undo](../mars-undo/GLOSSARY.md)):
 a version an undone update brought, which Update all leaves out until a newer one is out, or a
-package the user told pacman to ignore (`IgnorePkg`). On Installed, a skipped app is a row under
+package the user told pacman to ignore (`IgnorePkg`), or a firmware update that failed twice on
+a device, until a newer release is out. On Installed, a skipped app is a row under
 Updates with a "Skipped" pill, and Install Anyway in its menu when an undo is why; a skipped
 system package is a line in the system packages fold. Code says `held`.
 _Avoid_: blocked, ignored, pinned (in UI text)
