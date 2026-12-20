@@ -26,12 +26,14 @@
 //                  (web pages only, never a private window's)
 //   focus <id>  -> {"ok": true, "title": the window's title} once the tab is in front; raising
 //                  the window is the asker's job (Wayland doesn't let an app raise itself)
-//   sharing     -> {"sharing": [{site, tab, camera, microphone, screen}]} now, and again on
+//   sharing     -> {"sharing": [{site, tab, icon, camera, microphone, screen}]} now, and again on
 //                  every change, until the asker closes the connection. One entry per page
 //                  using a device: site is the tab's host (http and https only, the top page's
 //                  even when a frame in it asked), tab its id for focus; both null in a private
-//                  window. screen is any screen or window share: on Wayland every one a page
-//                  makes reaches the browser as a window share.
+//                  window. icon is the site's favicon as a data: URL from what the browser
+//                  stored, null until it is read (a line follows) or when there is none.
+//                  screen is any screen or window share: on Wayland every one a page makes
+//                  reaches the browser as a window share.
 //   screen-asked -> {"site": the site whose screen or window share was allowed in the last 5 s,
 //                  or null when none or more than one was}: the share picker that follows a
 //                  page's request names it
@@ -50,6 +52,7 @@ const { AddonManager } = ChromeUtils.importESModule(
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
+  PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs",
   webrtcUI: "resource:///modules/webrtcUI.sys.mjs",
 });
 
@@ -310,20 +313,62 @@ function capturing(state) {
   return state === Ci.nsIMediaManagerService.STATE_CAPTURE_ENABLED;
 }
 
+const SITE_ICON_SIZE = 64;
+const LONGEST_SITE_ICON = 64 * 1024;
+// a site's favicon as a data: URL, null while it is looked up; only sites sharing now are kept
+const siteIcons = new Map();
+
+function iconOf(site, browser) {
+  if (!site) {
+    return null;
+  }
+  if (!siteIcons.has(site)) {
+    siteIcons.set(site, null);
+    lookUpIcon(site, browser.currentURI);
+  }
+  return siteIcons.get(site);
+}
+
+// the favicon Places already stored for the page, never fetched; a page with none yet is
+// looked up again at the next change
+async function lookUpIcon(site, address) {
+  let icon = null;
+  try {
+    const favicon = await lazy.PlacesUtils.favicons.getFaviconForPage(address, SITE_ICON_SIZE);
+    icon = favicon?.dataURI?.spec ?? null;
+  } catch {}
+  if (!siteIcons.has(site)) {
+    return;
+  }
+  if (!icon || icon.length > LONGEST_SITE_ICON) {
+    siteIcons.delete(site);
+    return;
+  }
+  siteIcons.set(site, icon);
+  tellSharing();
+}
+
 function sharingNow() {
   const streams = lazy.webrtcUI.getActiveStreams(true, true, true, false, true);
-  return streams
-    .filter(stillOpen)
-    .map(stream => {
-      const hidden = PrivateBrowsingUtils.isBrowserPrivate(stream.browser);
-      return {
-        site: hidden ? null : siteOf(stream.browser),
-        tab: hidden || !stream.tab ? null : idOf(stream.tab),
-        camera: capturing(stream.types.camera),
-        microphone: capturing(stream.types.microphone),
-        screen: capturing(stream.types.screen) || capturing(stream.types.window),
-      };
-    });
+  const pages = streams.filter(stillOpen).map(stream => {
+    const hidden = PrivateBrowsingUtils.isBrowserPrivate(stream.browser);
+    const site = hidden ? null : siteOf(stream.browser);
+    return {
+      site,
+      tab: hidden || !stream.tab ? null : idOf(stream.tab),
+      icon: iconOf(site, stream.browser),
+      camera: capturing(stream.types.camera),
+      microphone: capturing(stream.types.microphone),
+      screen: capturing(stream.types.screen) || capturing(stream.types.window),
+    };
+  });
+  const sharing = new Set(pages.map(page => page.site));
+  for (const site of siteIcons.keys()) {
+    if (!sharing.has(site)) {
+      siteIcons.delete(site);
+    }
+  }
+  return pages;
 }
 
 const sharingWatchers = new Set();

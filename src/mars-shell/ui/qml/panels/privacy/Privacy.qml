@@ -96,6 +96,7 @@ Popover {
                     SettingsRow {
                         required property var modelData
                         title: Format.inUseName(modelData)
+                        icon: modelData.site_icon ?? ""
                         iconNames: modelData.icon ? [modelData.icon] : null
                         lead: modelData.icon ? "" : modelData.camera ? Tokens.glyphCamera : modelData.microphone ? Tokens.glyphMic : Tokens.glyphShareScreen
                         sub: Format.inUseRecently(modelData)

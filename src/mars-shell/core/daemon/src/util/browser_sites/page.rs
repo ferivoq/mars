@@ -14,6 +14,8 @@ pub(super) struct Page {
     #[serde(default)]
     pub tab: Option<String>,
     #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default)]
     pub camera: bool,
     #[serde(default)]
     pub microphone: bool,

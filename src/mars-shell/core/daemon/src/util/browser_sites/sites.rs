@@ -73,6 +73,9 @@ fn sites_of(pages: &[&Page]) -> Vec<Site> {
         let tabs: Vec<String> = page.tab.iter().cloned().collect();
         match sites.iter_mut().find(|site| site.name == *name) {
             Some(site) => {
+                if site.icon.is_none() {
+                    site.icon.clone_from(&page.icon);
+                }
                 for tab in tabs {
                     if !site.tabs.contains(&tab) {
                         site.tabs.push(tab);
@@ -82,6 +85,7 @@ fn sites_of(pages: &[&Page]) -> Vec<Site> {
             None => sites.push(Site {
                 name: name.clone(),
                 tabs,
+                icon: page.icon.clone(),
             }),
         }
     }

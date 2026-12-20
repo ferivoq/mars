@@ -37,6 +37,7 @@ fn at_site(name: &str, tabs: &[&str]) -> Viewer {
     zen().at_site(&Site {
         name: name.into(),
         tabs: tabs.iter().map(|tab| (*tab).into()).collect(),
+        icon: None,
     })
 }
 
@@ -253,7 +254,7 @@ fn a_single_picture_is_held_then_remembered() {
     assert_eq!(
         shown["recent"],
         json!([{
-            "key": "ghostty", "name": "Ghostty", "icon": "ghostty-icon", "site": null,
+            "key": "ghostty", "name": "Ghostty", "icon": "ghostty-icon", "site": null, "site_icon": null,
             "browser": null, "tabs": [], "at": 1000.4, "picture": true,
         }])
     );

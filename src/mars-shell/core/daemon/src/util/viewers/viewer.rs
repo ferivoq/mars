@@ -11,6 +11,7 @@ const UNKNOWN_KEY: &str = "unknown";
 pub struct Site {
     pub name: String,
     pub tabs: Vec<String>,
+    pub icon: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,6 +73,7 @@ impl Viewer {
             "site": self.site.as_ref().map(|site| &site.name),
             "browser": self.browser.as_ref().map(|browser| browser.pid),
             "tabs": self.site.as_ref().map_or(&[][..], |site| &site.tabs[..]),
+            "site_icon": self.site.as_ref().and_then(|site| site.icon.as_ref()),
         })
     }
 

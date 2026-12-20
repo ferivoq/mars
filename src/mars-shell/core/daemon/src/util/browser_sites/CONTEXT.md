@@ -43,3 +43,7 @@ or portal property carries the site: Firefox's streams say only "Zen" and the pa
   a name shown in the privacy panel.
 - The browser's own floating sharing window needs no hiding: Gecko never shows it on Wayland
   (`webrtcIndicator.js`, `hideGlobalIndicator || isWayland`).
+- A site's favicon comes from what the browser stored in Places (`getFaviconForPage`), never
+  fetched from the network by core or the UI, so showing it tells no server the panel opened.
+  The hook sends it as a `data:` URL (64 KiB at most), null at first and in a later line once
+  read; a site with none stored yet is looked up again at its next change.

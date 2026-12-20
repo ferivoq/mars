@@ -36,6 +36,7 @@ SettingsRow {
     title: Format.inUseName(app)
     clickable: app.live && tabs.length > 0
     onClicked: showTab()
+    icon: app.site_icon ?? ""
     iconNames: app.icon ? [app.icon] : null
     lead: app.icon ? "" : glyph
     sub: refusal !== "" ? refusal : doing

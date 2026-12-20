@@ -102,6 +102,34 @@ async fn each_site_using_the_device_is_a_row_and_one_site_in_two_tabs_is_one() {
 }
 
 #[tokio::test]
+async fn a_site_row_carries_the_favicon_any_of_its_tabs_has() {
+    let fake = fake_browser("icons", process::id());
+    let mut sites = BrowserSites::new(Device::Camera);
+    let uses = [zen_using(&fake.browser)];
+    sites.follow(uses.iter().map(|using| &using.viewer));
+    fake.tell
+        .send(
+            [
+                r#"{"sharing": ["#,
+                r#"{"site": "meet.example.org", "tab": "1", "icon": null, "camera": true},"#,
+                r#"{"site": "meet.example.org", "tab": "4", "icon": "data:image/png;base64,AA==", "camera": true},"#,
+                r#"{"site": "cam.example.org", "tab": "3", "camera": true}]}"#,
+            ]
+            .concat(),
+        )
+        .unwrap();
+    told(&mut sites).await;
+    let rows: Vec<serde_json::Value> = sites
+        .named(&uses)
+        .iter()
+        .map(|using| using.viewer.to_json())
+        .collect();
+    assert_eq!(rows[0]["site_icon"], "data:image/png;base64,AA==");
+    assert_eq!(rows[1]["site_icon"], serde_json::Value::Null);
+    assert_eq!(rows[0]["icon"], uses[0].viewer.to_json()["icon"]);
+}
+
+#[tokio::test]
 async fn a_private_page_keeps_the_browsers_own_row() {
     let fake = fake_browser("private", process::id());
     let mut sites = BrowserSites::new(Device::Microphone);

@@ -3442,9 +3442,10 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   recent: [{key, name: s?, icon: s?, at: ts, picture: false}], off: b}`. `name` null is an app that
   can't be told ("An app"); an app that stops stays 3 s (`live` false); `off`: every camera is
   switched off. mars-ui's previews and core's own captures are never listed.
-- Each app and recent entry also carries `site: s?, browser: pid?, tabs: [ID]`: a browser of the
+- Each app and recent entry also carries `site: s?, site_icon: s?, browser: pid?, tabs: [ID]`: a browser of the
   Firefox family is one row per website using the device (`key` "BROWSERKEY/SITE", `name` the
   browser's, `site` the host with its port, `tabs` the browser's tab ids for its `focus`),
+  `site_icon` the site's favicon as a `data:` URL when the browser has one stored,
   `browser` the browser's pid on any of its rows; `site` null and `tabs` empty otherwise
   (util/browser_sites/CONTEXT.md). The same fields are on `audio.in_use` and `capture`.
 

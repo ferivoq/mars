@@ -373,6 +373,7 @@ fn at_site(reader: &Viewer, name: &str) -> Use {
         viewer: reader.at_site(&Site {
             name: name.into(),
             tabs: vec!["1".into()],
+            icon: None,
         }),
         on: Vec::new(),
     }

@@ -244,6 +244,7 @@ mod tests {
         let meet = zen.at_site(&Site {
             name: "meet.example.org".into(),
             tabs: vec!["1".into()],
+            icon: None,
         });
         let mut board = UseBoard::default();
         board.update(
