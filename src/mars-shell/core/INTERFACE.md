@@ -2758,9 +2758,11 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 - State `bluetooth {state: "loading"|"nobluez"|"on"|"off"|"blocked"|"turning-on"|"turning-off"|
   "unavailable", reason: s?, discovering: b, subtitle: s, error: s?, note: s?, looking_again: b?, bar: {glyph, tooltip}}`.
   List `bluetooth.devices {id: path, group: "mine"|"other", name, address, icon: s, glyph: s,
-  kind: s, connected: b, battery: i?, charging: b, low: b, critical: b, seconds: i?, busy: "connecting"|"disconnecting"|"pairing"|"forgetting"?, error: s?, forgot: b?}`
+  kind: s, connected: b, battery: i?, charging: b, low: b, critical: b, seconds: i?, busy: "connecting"|"disconnecting"|"pairing"|"forgetting"?, error: s?, forgot: b?, product: {id, brand, name, kind, picture: path, extension: s?}?}`
   ordered (mine: connected then name; others: RSSI, re-sorted only when the set changes;
-  unnamed and blocked hidden). Errors shown 8 s.
+  unnamed and blocked hidden, except an unnamed advert in pairing mode (Fast Pair, Samsung, Apple), listed by its product's name;
+  an advert whose classic twin is listed is hidden, and of two Galaxy Buds of one pair one is listed). A recognised device's `kind` and glyph are
+  its product's; an unpaired one's `sub` is its brand when the name doesn't say it. Errors shown 8 s.
 - Commands: `bluetooth.power {on}`, `.connect|.disconnect|.pair|.pair_again|.forget {device}`,
   `.cancel_pair`, and the front door's by-name form. Prompts `bt.*`.
 - The sleep hook's power-off stays root's.
@@ -2776,9 +2778,19 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   computer") while it stays paired and not connected; `.pair_again` forgets it (row `busy:
   "forgetting"`), says `note` ("Put “NAME” in pairing mode to pair it again.", with `looking_again: true`) and pairs it once
   discovery finds it at its path with the panel shown, within 2 min (else `error`); `.cancel_pair`
-  stops it; replies `{}` or `failed`. Prompts `bt.confirm|pin|passkey` {device, name, code,
+  stops it (`.cancel_pair {device}` stops only a pairing of that device); replies `{}` or `failed`. Prompts `bt.confirm|pin|passkey` {device, name, code,
   again}, `bt.passkey_shown|pin_shown` {device, name, code, entered, again}; `again` when the
-  device is still paired here. Discovery while `bluetooth` shows.
+  device is still paired here. Discovery while `bluetooth` or `bluetooth-nearby` shows.
+
+### 3.8.1 `bluetooth-nearby`
+- Owns: a BlueZ AdvertisementMonitor1 for pairing-mode adverts (Fast Pair, Samsung, Apple) at
+  `/com/marslinux/shell/bluetooth_nearby` (registered only in a core that may act, only when
+  bluetoothd runs with `--experimental`). Feature `bluetooth-nearby` switches it off.
+- State `bluetooth-nearby {on: b, step: "offered"|"connecting"|"connected"|"failed", device: path,
+  name, full_name, brand, kind, picture: path, error: s?}`: one card, for a close unpaired device in
+  pairing mode, unless `.dismiss` declined that product this session.
+- Commands: `bluetooth-nearby.connect` (pairs the classic twin found within 8 s, else the advert, at once when the advert comes from a public address,
+  through `bluetooth.pair`), `.dismiss`.
 
 ### 3.9 `audio`
 - Owns: one PipeWire client over PipeWire's native protocol in pure Rust (`audio/pw.rs`, no

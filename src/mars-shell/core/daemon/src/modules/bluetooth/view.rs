@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value, json};
 
+use super::products::{self, Recognised};
 use crate::modules::media::unicode::casefold;
 use crate::util::charge;
 use crate::util::objmgr::Objects;
@@ -18,6 +19,7 @@ const GLYPH_CONNECTED: &str = "\u{F00B1}";
 const GLYPH_DEVICE: &str = "\u{F00AF}";
 const BAR_ON: &str = "\u{F294}";
 const NO_SIGNAL_RSSI: f64 = -999.0;
+const PUBLIC_ADDRESS: &str = "public";
 
 const UNAVAILABLE_NOBLUEZ: &str = "The Bluetooth service (bluetoothd) isn't running.";
 const UNAVAILABLE_NOADAPTER: &str =
@@ -85,13 +87,78 @@ fn alias_or_name(device: &Map<String, Value>) -> Option<String> {
 pub(crate) struct Dev {
     pub path: String,
     pub name: String,
+    pub naming: Naming,
     pub address: String,
+    pub address_kind: AddressKind,
     pub icon: Option<String>,
     pub paired: bool,
     pub connected: bool,
-    pub listed_when_found: bool,
     pub rssi: Option<f64>,
     pub battery: Option<i64>,
+    pub heard: Vec<products::Advert>,
+    pub advert: Option<products::Advert>,
+    pub product: Option<Recognised>,
+    pub twin_of: Option<String>,
+    pub pairs_through: Option<String>,
+    pub hidden: bool,
+    pub shown: Option<Shown>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Naming {
+    Sent,
+    Alias,
+    Unnamed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AddressKind {
+    Public,
+    Random,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Shown {
+    pub id: String,
+    pub brand: String,
+    pub full_name: String,
+    pub kind: &'static str,
+    pub icon: Option<&'static str>,
+    pub picture: String,
+    pub extension: Option<String>,
+}
+
+impl Dev {
+    #[must_use]
+    pub(crate) fn listed_when_found(&self) -> bool {
+        let known_product = self.product.is_some() && (self.named() || self.in_pairing_mode());
+        (self.naming == Naming::Sent || known_product) && !self.hidden
+    }
+
+    #[must_use]
+    pub(crate) fn in_pairing_mode(&self) -> bool {
+        self.advert.is_some_and(|advert| advert.pairing_mode)
+    }
+
+    #[must_use]
+    pub(crate) fn seeks_twin(&self) -> bool {
+        self.in_pairing_mode() && self.address_kind == AddressKind::Random
+    }
+
+    #[must_use]
+    pub(crate) fn is(&self, product: products::ProductIndex) -> bool {
+        self.product.is_some_and(|known| known.product == product)
+    }
+
+    #[must_use]
+    pub(crate) fn named(&self) -> bool {
+        self.naming != Naming::Unnamed
+    }
+
+    #[must_use]
+    pub(crate) fn signal(&self) -> f64 {
+        self.rssi.unwrap_or(NO_SIGNAL_RSSI)
+    }
 }
 
 pub(crate) struct Read {
@@ -151,20 +218,47 @@ pub(super) fn read(objs: Option<&Objects>) -> Read {
 }
 
 fn device_of(path: &str, d: &Map<String, Value>, battery: Option<&Map<String, Value>>) -> Dev {
-    let named = d.get("Name").is_some_and(|v| !v.is_null());
+    let address = s_of(d.get("Address")).unwrap_or_default();
+    let own_alias = d
+        .get("Alias")
+        .filter(|alias| py::truthy_opt(Some(alias)))
+        .and_then(Value::as_str)
+        .is_some_and(|alias| alias != address.replace(':', "-"));
+    let naming = if d.get("Name").is_some_and(|v| !v.is_null()) {
+        Naming::Sent
+    } else if own_alias {
+        Naming::Alias
+    } else {
+        Naming::Unnamed
+    };
+    let address_kind = if s_of(d.get("AddressType")).is_none_or(|kind| kind == PUBLIC_ADDRESS) {
+        AddressKind::Public
+    } else {
+        AddressKind::Random
+    };
+    let heard = products::adverts_of(d, address_kind);
+    let advert = heard.first().copied();
     Dev {
         path: path.to_string(),
         name: alias_or_name(d)
             .unwrap_or_else(|| s_of(d.get("Address")).unwrap_or_else(|| "?".into())),
-        address: s_of(d.get("Address")).unwrap_or_default(),
+        naming,
+        address,
+        address_kind,
         icon: s_of(d.get("Icon")),
         paired: py::truthy_opt(d.get("Paired")) || py::truthy_opt(d.get("Bonded")),
         connected: py::truthy_opt(d.get("Connected")),
-        listed_when_found: named && !py::truthy_opt(d.get("Blocked")),
         rssi: d.get("RSSI").and_then(Value::as_f64),
         battery: battery
             .and_then(|b| b.get("Percentage"))
             .and_then(Value::as_i64),
+        heard,
+        advert,
+        product: None,
+        twin_of: None,
+        pairs_through: None,
+        hidden: py::truthy_opt(d.get("Blocked")),
+        shown: None,
     }
 }
 
@@ -176,7 +270,7 @@ impl Order {
         let found: BTreeMap<&str, &Dev> = s
             .devices
             .iter()
-            .filter(|d| !d.paired && d.listed_when_found)
+            .filter(|d| !d.paired && d.listed_when_found())
             .map(|d| (d.path.as_str(), d))
             .collect();
         let mut have: Vec<&str> = found.keys().copied().collect();
@@ -189,11 +283,7 @@ impl Order {
                 .iter()
                 .filter(|d| found.contains_key(d.path.as_str()))
                 .collect();
-            nearest_first.sort_by(|a, b| {
-                b.rssi
-                    .unwrap_or(NO_SIGNAL_RSSI)
-                    .total_cmp(&a.rssi.unwrap_or(NO_SIGNAL_RSSI))
-            });
+            nearest_first.sort_by(|a, b| b.signal().total_cmp(&a.signal()));
             self.0 = nearest_first.iter().map(|d| d.path.clone()).collect();
         }
         self.0
@@ -260,13 +350,27 @@ pub(super) fn main(s: &Read, order: &mut Order, warn_at: i64) -> (Value, Vec<Val
 }
 
 fn device_row(d: &Dev, group: &str, warn_at: i64) -> Value {
-    let (kind, glyph) = icon_info(d.icon.as_deref());
+    let icon = d
+        .shown
+        .as_ref()
+        .and_then(|shown| shown.icon)
+        .or(d.icon.as_deref());
+    let (bluez_kind, glyph) = icon_info(icon);
+    let kind = d.shown.as_ref().map_or(bluez_kind, |shown| shown.kind);
+    let sub = if d.connected {
+        Value::from("Connected")
+    } else {
+        maker_line(d).map_or(Value::Null, Value::from)
+    };
     let mut row = json!({
         "id": d.path, "group": group, "name": d.name, "glyph": glyph,
-        "sub": if d.connected { Value::from("Connected") } else { Value::Null },
+        "sub": sub,
         "connected": d.connected, "paired": d.paired, "info": d.paired,
         "kind": kind, "address": d.address,
     });
+    if let (Some(row), Some(shown)) = (row.as_object_mut(), d.shown.as_ref()) {
+        row.insert("product".into(), product_fields(shown));
+    }
     let level = d.battery;
     if let (Some(row), Some(shown)) = (
         row.as_object_mut(),
@@ -333,4 +437,19 @@ fn bar_of(kind: &str, devices: &[String]) -> Value {
         _ => devices.join("\n"),
     };
     json!({"kind": kind, "devices": devices, "glyph": glyph, "tooltip": tip})
+}
+
+fn maker_line(d: &Dev) -> Option<String> {
+    let shown = d.shown.as_ref()?;
+    if d.paired || products::names_brand(&d.name, &shown.brand) {
+        return None;
+    }
+    Some(shown.brand.clone())
+}
+
+fn product_fields(shown: &Shown) -> Value {
+    json!({
+        "id": shown.id, "brand": shown.brand, "name": shown.full_name,
+        "kind": shown.kind, "picture": shown.picture, "extension": shown.extension,
+    })
 }

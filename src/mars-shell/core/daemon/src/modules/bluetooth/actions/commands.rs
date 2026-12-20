@@ -78,8 +78,12 @@ impl Watcher {
                     .err(CmdError::bad_request("device: missing".into())),
             },
             "bluetooth.cancel_pair" => {
-                self.stop_pairing_again();
-                self.cancel_pairing();
+                if let Some(device) = device_arg(&cmd) {
+                    self.cancel_pairing_of(device);
+                } else {
+                    self.stop_pairing_again();
+                    self.cancel_pairing();
+                }
                 cmd.reply.ok(json!({}));
             }
             "prompt.cancel" => {

@@ -8,7 +8,7 @@ use zbus::Connection;
 use zbus::message::Header;
 use zbus::zvariant::OwnedObjectPath;
 
-use super::view::BLUEZ;
+use super::bluetoothd::sent_by_bluetoothd;
 
 pub(super) const AGENT_PATH: &str = "/com/marslinux/shell/bluetooth_agent";
 const RESTARTING: &str = "restarting";
@@ -73,18 +73,6 @@ pub(super) struct Agent {
 }
 
 impl Agent {
-    async fn sent_by_bluetoothd(&self, header: &Header<'_>) -> bool {
-        let Ok(dbus) = zbus::fdo::DBusProxy::new(&self.conn).await else {
-            return false;
-        };
-        let Ok(name) = zbus::names::BusName::try_from(BLUEZ) else {
-            return false;
-        };
-        let owner = dbus.get_name_owner(name).await.ok();
-        let sender = header.sender().map(ToString::to_string);
-        owner.is_some_and(|owner| Some(owner.to_string()) == sender)
-    }
-
     async fn ask(
         &self,
         header: &Header<'_>,
@@ -92,7 +80,7 @@ impl Agent {
         question: Question,
         code: String,
     ) -> Result<Answer, AgentError> {
-        if !self.sent_by_bluetoothd(header).await {
+        if !sent_by_bluetoothd(&self.conn, header).await {
             return Err(AgentError::Rejected(NOT_BLUETOOTHD.into()));
         }
         let (answer, answered) = oneshot::channel();
