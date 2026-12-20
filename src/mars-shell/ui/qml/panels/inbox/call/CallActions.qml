@@ -6,6 +6,7 @@ SlideRow {
     required property CallCard card
     readonly property var call: card.call
     readonly property bool phone: !!call.phone
+    readonly property bool taking: phone && !!call.taking
     readonly property bool full: card.active && !card.collapsed && !phone
     readonly property real fullHeight: Tokens.roundControl + Tokens.roundControlCaptionGap + mic.captionHeight
     signal trayAsked(string which)
@@ -32,7 +33,7 @@ SlideRow {
     }
     CallControl {
         id: mic
-        present: !actions.card.ringing && !actions.phone
+        present: !actions.card.ringing && (!actions.phone || (actions.card.active && !!actions.call.here))
         glyph: actions.call.muted ? Tokens.glyphMicOff : Tokens.glyphMic
         on: !!actions.call.muted
         caption: actions.call.muted ? "Muted" : "Mic"
@@ -81,7 +82,7 @@ SlideRow {
     CallControl {
         objectName: "inbox.call.decline"
         present: actions.card.ringing && (!actions.phone || !!actions.call.decline)
-        usable: !actions.card.holding
+        usable: !actions.card.holding && !actions.taking
         kind: "stop"
         glyph: Tokens.glyphHangUp
         caption: "Decline"
@@ -89,12 +90,12 @@ SlideRow {
     }
     CallControl {
         objectName: "inbox.call.answer"
-        present: actions.card.ringing && (!actions.phone || !!actions.call.answer)
-        usable: !actions.card.holding
+        present: actions.card.ringing && (!actions.phone || !!actions.call.answer || actions.taking)
+        usable: !actions.card.holding && !actions.taking
         kind: "go"
         glyph: actions.call.video ? Tokens.glyphVideoCall : Tokens.glyphVoiceCall
         caption: "Answer"
-        tip: actions.phone ? "Answer on your phone" : ""
+        tip: actions.phone ? "Answer on this laptop" : ""
         onClicked: actions.card.act("inbox.call_answer", {}, true)
     }
     CallControl {

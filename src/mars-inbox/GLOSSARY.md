@@ -259,7 +259,7 @@ browser.
 _Avoid_: call (a WhatsApp call rings in the app)
 
 **Call**:
-A voice or video call, one to one or a group, answered from the call card. WhatsApp's, or a linked phone's cellular call, which is answered on the phone.
+A voice or video call, one to one or a group, answered from the call card. WhatsApp's, or a linked phone's cellular call, which is answered on the laptop over Bluetooth hands-free when the phone can reach it, and otherwise on the phone.
 _Avoid_: ring, huddle
 
 ## Mail

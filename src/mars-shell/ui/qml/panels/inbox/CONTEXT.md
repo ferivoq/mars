@@ -62,10 +62,14 @@ sign-in asks and the accounts page, `call/` the call card, `status/` stories.
 - The chat menu offers no choices for a chat with no message yet.
 - The call card hangs under the inbox icon on its own keyboard-less layer; the add-someone
   search takes the keyboard on demand only while that tray is out.
-- A call with `phone: true` (the phone link's, answered on the phone, not here) has no mic,
-  camera, share, hand, react or add: the card shows only what the call dict says works
-  (`answer`, `decline`, `hang_up`). Its Answer says "Answer on your phone" and its line is "Incoming
-  call · NUMBER · on DEVICE" (`line` is the number, `service_name` the device). With no Inbox
+- A call with `phone: true` (the phone link's) has no camera, share, hand, react or add: the
+  card shows only what the call dict says works (`answer`, `decline`, `hang_up`). Ringing, its
+  line is "Incoming call · NUMBER · on DEVICE"; with `answer` false there is no Answer and the line
+  is "Incoming call · NUMBER · Answer on your phone" (no device). With `taking` the line says
+  "Answering…" in place of the hint, and Answer and Decline are unusable. With `answer` its Answer
+  says "Answer on this laptop". Active
+  and `here`: Mic and Hang up, line "Call · NUMBER · on this laptop · 0:12"; not `here`: Hang up
+  only, "on DEVICE". The dict's `note` ends the line. `line` is the number, `service_name` the device. With no Inbox
   account the bar has no inbox icon and `Shell.iconSpan` answers `{end: true}` alone, so the card
   hangs in the top corner on the bar's end side (`CallCard.hang`'s fallback), not under an icon.
 

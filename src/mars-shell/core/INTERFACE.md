@@ -3726,8 +3726,10 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   `inbox.bar` (it never turns the icon on or "away"), the chat views and `inbox.recent`, and never
   asks it for chats or threads. Its `Call` feeds `inbox.call` like any other, with `service_name`
   its `Account` (the device) and the Call dict's `phone: true`, `line` (the number, may be empty),
-  `answer`, `decline`, `hang_up` (booleans: which presses work) passed on. `inbox.call_answer` and
-  `inbox.call_hang_up` reach it as `Answer` and `HangUp`, through the same gate as any call verb.
+  `answer` (Answer here takes the call on the laptop over hands-free), `decline`, `hang_up`
+  (booleans: which presses work), `here` (the call's sound is on the laptop), `muted` (the laptop's
+  mic is off) and `note` (a short failure line) passed on. `inbox.call_answer`, `inbox.call_hang_up`
+  and `inbox.call_mute` reach it as `Answer`, `HangUp` and `Mute`, through the same gate as any call verb.
   A daemon that doesn't have `Chats` has chats.
 - **Read side:** the ui reaches the daemons only through core. Every
   call goes through one gate (`modules/inbox/bridge.rs`): the reads (every read except Media, Stream, ViewingTopic) always; those three (they write into the daemon's cache, or move
