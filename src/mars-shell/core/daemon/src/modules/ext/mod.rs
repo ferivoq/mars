@@ -2,6 +2,8 @@ mod installs;
 mod link;
 mod manifest;
 mod off_list;
+mod offers;
+mod own_devices;
 mod running;
 mod session;
 #[cfg(test)]

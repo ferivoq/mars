@@ -15,6 +15,7 @@ use crate::util::user_manager::UserManager;
 use crate::util::xdg;
 
 use super::manifest::{Manifest, Wake};
+use super::own_devices::{self, OwnDevices};
 use super::session::{Ended, Session};
 use super::triggers::Triggers;
 
@@ -36,6 +37,7 @@ pub(super) struct Link {
     pub ctx: Ctx,
     pub hooks: Hooks,
     pub manifest: Arc<Manifest>,
+    pub socket: PathBuf,
     pub commands: mpsc::Receiver<Cmd>,
 }
 
@@ -49,9 +51,16 @@ enum Woken {
 impl Link {
     pub(super) async fn run(mut self) {
         let triggers = Triggers::watching(&self.manifest);
+        let mut devices = (self.manifest.wake == Wake::Devices)
+            .then(|| OwnDevices::following(&self.ctx.hub, &self.manifest.id));
         let mut woken = Woken::Started;
         let mut failures = 0;
         loop {
+            if let Some(devices) = devices.as_mut()
+                && !devices.any_connected()
+            {
+                woken = self.without_a_device(woken, devices).await;
+            }
             let first = match woken {
                 Woken::Removed => return,
                 Woken::Asked(cmd) => Some(cmd),
@@ -61,7 +70,7 @@ impl Link {
             let ended = match self.connected().await {
                 Ok(stream) => {
                     Session::new(&self.ctx, &self.hooks, &self.manifest, stream)
-                        .run(first, &mut self.commands, &triggers)
+                        .run(first, &mut self.commands, &triggers, devices.as_mut())
                         .await
                 }
                 Err(error) => {
@@ -71,15 +80,17 @@ impl Link {
                 }
             };
             failures = match ended {
+                Ended::NoDevice => 0,
                 Ended::Stopped { .. } if began.elapsed() >= STEADY => 0,
                 Ended::Stopped { triggered: false } if self.manifest.wake == Wake::Triggers => 0,
                 _ => failures + 1,
             };
             woken = match (ended, self.manifest.wake) {
                 (Ended::Removed, _) => Woken::Removed,
+                (Ended::NoDevice, _) => Woken::Started,
                 (Ended::Stopped { triggered: true }, Wake::Triggers)
-                | (Ended::Stopped { .. } | Ended::NotStarted, Wake::WhileOn) => {
-                    self.paused(retry_pause(failures)).await
+                | (Ended::Stopped { .. } | Ended::NotStarted, Wake::WhileOn | Wake::Devices) => {
+                    self.paused(retry_pause(failures), devices.as_mut()).await
                 }
                 (Ended::Stopped { .. } | Ended::NotStarted, Wake::Triggers) => {
                     self.asleep(&triggers).await
@@ -95,16 +106,34 @@ impl Link {
         }
     }
 
-    async fn paused(&mut self, pause: Duration) -> Woken {
+    async fn paused(&mut self, pause: Duration, devices: Option<&mut OwnDevices>) -> Woken {
         tokio::select! {
             cmd = self.commands.recv() => cmd.map_or(Woken::Removed, Woken::Asked),
             () = time::sleep(pause) => Woken::Started,
+            () = own_devices::none_connected(devices) => Woken::Started,
+        }
+    }
+
+    async fn without_a_device(&mut self, woken: Woken, devices: &mut OwnDevices) -> Woken {
+        match woken {
+            Woken::Removed => return Woken::Removed,
+            Woken::Asked(cmd) => refuse_without_a_device(cmd, &self.manifest),
+            Woken::Started | Woken::Triggered => {}
+        }
+        loop {
+            tokio::select! {
+                () = devices.connected() => return Woken::Started,
+                cmd = self.commands.recv() => match cmd {
+                    Some(cmd) => refuse_without_a_device(cmd, &self.manifest),
+                    None => return Woken::Removed,
+                },
+            }
         }
     }
 
     async fn connected(&self) -> anyhow::Result<UnixStream> {
-        let socket = socket_path(&self.manifest.id);
-        match UnixStream::connect(&socket).await {
+        let socket = &self.socket;
+        match UnixStream::connect(socket).await {
             Ok(stream) => return Ok(stream),
             Err(error)
                 if matches!(
@@ -115,7 +144,7 @@ impl Link {
         }
         let unit = socket_unit(&self.manifest.id);
         UserManager::shared().await?.ran(&unit).await?;
-        Ok(UnixStream::connect(&socket).await?)
+        Ok(UnixStream::connect(socket).await?)
     }
 }
 
@@ -135,8 +164,15 @@ fn refuse_unstarted(first: Option<Cmd>, manifest: &Manifest) {
     }
 }
 
+fn refuse_without_a_device(cmd: Cmd, manifest: &Manifest) {
+    cmd.reply.err(CmdError::unavailable(format!(
+        "{} has no device connected",
+        manifest.name
+    )));
+}
+
 #[must_use]
-fn socket_path(id: &str) -> PathBuf {
+pub(super) fn socket_path(id: &str) -> PathBuf {
     xdg::runtime().join(SOCKETS).join(format!("{id}.sock"))
 }
 

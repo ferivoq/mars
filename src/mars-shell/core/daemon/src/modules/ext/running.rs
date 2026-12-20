@@ -17,6 +17,7 @@ use crate::modules::theme::settings_file::SettingsError;
 use super::link::{self, Link};
 use super::manifest::{self, Manifest};
 use super::off_list::OffList;
+use super::offers::{self, Offers};
 use super::topic;
 use super::{SWITCH, TOPIC};
 
@@ -79,11 +80,14 @@ impl Running {
         for manifest in on {
             self.link(manifest);
         }
+        let offering = Offers::new(&self.ctx.hub, &self.installed, offers::record()).run();
+        tokio::pin!(offering);
         loop {
             tokio::select! {
                 cmd = self.ctx.cmd() => self.answer(cmd).await,
                 Some(removed) = removals.recv() => self.unlink_removed(removed).await,
                 Some(ended) = self.links.join_next(), if !self.links.is_empty() => log_link_end(ended),
+                never = &mut offering => match never {},
             }
         }
     }
@@ -95,6 +99,7 @@ impl Running {
             Link {
                 ctx: self.ctx.clone(),
                 hooks: self.hooks.clone(),
+                socket: link::socket_path(&id),
                 manifest,
                 commands,
             }
@@ -148,6 +153,9 @@ impl Running {
         if cmd.verb == SWITCH {
             let switched = self.switch(&cmd.args).await;
             return cmd.reply.send(switched);
+        }
+        if cmd.verb == offers::ANSWERED {
+            return offers::answered(&self.ctx.hub, cmd);
         }
         self.route(cmd);
     }

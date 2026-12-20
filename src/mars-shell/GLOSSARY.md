@@ -43,7 +43,8 @@ _Avoid_: plugin.json, descriptor
 
 **Trigger**:
 Something core watches on an extension's behalf (for now, a path changing) that starts the
-extension when it happens. An extension either wakes on triggers or runs while it is on.
+extension when it happens. An extension wakes on triggers, runs while it is on, or runs while a
+Bluetooth device of its own is connected.
 _Avoid_: activation event, hook
 
 **Hook**:
