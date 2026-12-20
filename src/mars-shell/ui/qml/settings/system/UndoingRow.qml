@@ -7,15 +7,18 @@ SettingsRow {
     required property UpdateHistoryState history
     required property Menu menu
     required property var run
+    signal restartFailed(string problem)
 
-    function restart(from: Item): void {
-        menu.confirm(from, "Restart", "Restart now? Save your work first.", () => row.run("session.reboot", {}, null))
-    }
     function keep(): void {
         keeping.run(null, done => row.run("history.cancel", {}, done))
     }
 
     InFlight { id: keeping }
+    RestartAsk {
+        id: restart
+        menu: row.menu
+        onFailed: problem => row.restartFailed(problem)
+    }
 
     visible: history.armed
     titleLines: 2
@@ -37,7 +40,7 @@ SettingsRow {
                 kind: "primary"
                 enabled: !keeping.running
                 text: "Restart Now"
-                onClicked: row.restart(restartButton)
+                onClicked: restart.ask(restartButton)
             }
         }
     }

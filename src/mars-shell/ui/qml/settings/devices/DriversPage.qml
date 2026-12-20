@@ -13,6 +13,7 @@ SettingsPage {
     readonly property string darkScreenNote: "After the restart you'll be asked to keep it. If the screen stays dark, restart once more and Mars goes back to the built-in driver."
     readonly property bool busy: driverChanges.busy
     property bool keeping: false
+    readonly property int firmwareWaiting: firmwareTopic.data.count ?? 0
 
     function goBack(): void {
         driverChanges.change(trial.device, { id: "builtin", action: "remove" }, "")
@@ -40,8 +41,17 @@ SettingsPage {
 
     listShown: driverChanges.ready
 
+    Topic { id: firmwareTopic; name: page.seen ? "store.firmware_waiting" : "" }
+
     Gap {}
     PageNote { text: page.drivers.summary ?? "" }
+    Button {
+        x: Tokens.pad
+        visible: page.firmwareWaiting > 0
+        kind: "link"
+        text: page.firmwareWaiting === 1 ? "A firmware update is ready in the Store" : "Firmware updates are ready in the Store"
+        onClicked: page.run("store.open", { page: "installed" }, null)
+    }
     PageNote { visible: driverChanges.jobNotice !== ""; text: driverChanges.jobNotice }
 
     Header { text: "Trying a driver"; above: Tokens.groupGap; visible: page.trial !== null }

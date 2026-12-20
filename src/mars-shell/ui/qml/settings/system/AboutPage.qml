@@ -103,6 +103,7 @@ SettingsPage {
             history: historyState
             menu: restartMenu
             run: page.run
+            onRestartFailed: problem => page.showFailure("session.reboot", problem)
         }
         SettingsRow {
             title: "Update History…"

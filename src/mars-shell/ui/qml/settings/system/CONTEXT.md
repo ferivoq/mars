@@ -15,8 +15,8 @@ About and Play are in `../CONTEXT.md`, About's Update History below.
   Steam…"), and a "Before you undid it" row names `redoes` ("Redo 2 Updates…"), whose question
   says what comes back. While an undo is armed (`undoing`) no row
   has a button, the "Before you undid it" point made for it (`undoing.before`) is left out, and
-  `UndoingRow` (in About and the list) offers Restart Now (asked first with `Menu.confirm`, as
-  Secure Boot's restart is; off while Don't Undo runs) and Don't Undo (`history.cancel`, no
+  `UndoingRow` (in About and the list) offers Restart Now (`RestartAsk`, as Secure Boot's restart
+  is; off while Don't Undo runs; a refusal goes to its owner through `restartFailed`) and Don't Undo (`history.cancel`, no
   password). A `blocked` reason
   is one line and takes the buttons away. The question is `ConfirmDialog.askWithAlternative`:
   Undo and Restart sends `history.undo_to` and then `session.reboot`, At Next Restart only the

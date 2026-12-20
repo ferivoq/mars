@@ -63,6 +63,7 @@ WindowDialog {
             history: sheet.history
             menu: sheet.menu
             run: sheet.call
+            onRestartFailed: problem => sheet.failure = problem
         }
     }
     ScrollBox {

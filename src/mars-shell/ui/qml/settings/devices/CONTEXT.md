@@ -286,6 +286,10 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
   An ended job of the page's already there at a click is left to `askWith`'s own dismiss.
 - Offline, an install is blocked with core's reason; a remove still works (it reads only
   pacman's local db), so Go back works offline.
+- Firmware updates are the Store's alone (only the Store window may start one): the page shows
+  one link line under the summary, "Firmware updates are ready in the Store" ("A firmware update is ready in the Store" for one), while core's
+  `store.firmware_waiting` has `count` above 0 (followed while the page is on screen), opening
+  Store > Installed (`store.open {page: "installed"}`). No second list here.
 - The trial row (Keep, Go back) shows while `trial` is set; Keep only while the trial's driver is
   bound (core refuses it otherwise). Both wait while a Keep is unanswered. Go back is the remove
   of the trial's packages, the same plan as Use on the built-in driver. While the mask is on (`off`) a note says why.
