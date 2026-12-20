@@ -30,6 +30,7 @@ use crate::bluez::app::CharacteristicObject;
 use crate::bluez::device_seen;
 use crate::bluez::devices_of;
 use crate::bluez::objects;
+use crate::bluez::telephony;
 use crate::bluez::tolerate_repeats;
 use crate::bluez::transports_of;
 use crate::gatt::ReportKind;
@@ -74,6 +75,7 @@ pub(crate) async fn run(
     broadcasts: mpsc::Receiver<(ReportKind, Vec<u8>)>,
 ) {
     tokio::spawn(broadcast(system.clone(), broadcasts));
+    tokio::spawn(telephony::watch(Arc::clone(&shared)));
     let streams = match Streams::open(&system).await {
         Ok(streams) => streams,
         Err(error) => {
@@ -352,13 +354,13 @@ fn plan(shared: &Shared) -> Option<Plan> {
         .filter(|(_, trusted, allowed)| trusted != allowed)
         .map(|(path, _, allowed)| (path.clone(), allowed))
         .collect();
-    let mut hush: Vec<String> = hub
-        .sounding
-        .iter()
-        .filter_map(|transport| hub.device_of(transport))
-        .filter(|path| !hub.sound_allowed(path))
-        .collect();
-    hush.dedup();
+    let hush = telephony::refused(
+        &hub.devices,
+        &hub.sounding,
+        &hub.hands_free,
+        |path| hub.sound_allowed(path),
+        |object| hub.device_of(object),
+    );
     Some(Plan {
         adapter,
         calling,

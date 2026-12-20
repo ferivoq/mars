@@ -79,6 +79,7 @@ pub(crate) struct Hub {
     pub(crate) registered: bool,
     pub(crate) greeted: BTreeMap<String, Greeting>,
     pub(crate) sounding: BTreeSet<String>,
+    pub(crate) hands_free: BTreeSet<String>,
 }
 
 impl Hub {

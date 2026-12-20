@@ -2,6 +2,7 @@ pub(crate) mod advert;
 pub(crate) mod agent;
 pub(crate) mod app;
 pub(crate) mod follow;
+pub(crate) mod telephony;
 
 use std::collections::HashMap;
 
@@ -54,9 +55,17 @@ pub(crate) type Properties = HashMap<String, OwnedValue>;
 pub(crate) type Objects = HashMap<OwnedObjectPath, HashMap<String, Properties>>;
 
 pub(crate) async fn objects(system: &Connection) -> zbus::Result<Objects> {
-    let objects = ObjectManagerProxy::builder(system)
-        .destination(BLUEZ)?
-        .path("/")?
+    managed(system, BLUEZ, "/").await
+}
+
+pub(crate) async fn managed(
+    connection: &Connection,
+    destination: &'static str,
+    path: &'static str,
+) -> zbus::Result<Objects> {
+    let objects = ObjectManagerProxy::builder(connection)
+        .destination(destination)?
+        .path(path)?
         .build()
         .await?
         .get_managed_objects()

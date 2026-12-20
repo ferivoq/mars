@@ -111,10 +111,21 @@ its media and calls here, as to a speaker. Refused by default, allowed per devic
   authorisation), so A2DP, AVRCP and HFP from it are turned away. The LE HID route needs no
   authorisation. The shell's Bluetooth panel trusts what it pairs; that is how an earlier
   classic-only bond played its sound here.
-- A safety net for connections the laptop starts (the shell's Connect, WirePlumber): a
-  `MediaTransport1` object under such a device makes the loop call `DisconnectProfile` for every
-  audio profile (A2DP, AVRCP, HSP, HFP). Each trust change and disconnect is tried at most
-  once per 5 s while it is still wanted.
+- A safety net for connections the laptop starts (the shell's Connect, WirePlumber), or that a
+  phone keeps up: the loop calls `DisconnectProfile` for every audio profile (A2DP, AVRCP, HSP,
+  HFP) of a refused, claimed device when either signal shows sound for it. A `MediaTransport1`
+  object under the device (A2DP, and what BlueZ's own HFP makes). And a hands-free link:
+  PipeWire's native HFP backend never creates a `MediaTransport1`, and BlueZ's Device1 has no
+  per-profile connected state (`Connected` is true for the LE link too), so the signal is
+  `org.pipewire.Telephony` on the session bus (`bluez/telephony.rs`): an `AudioGateway1` object
+  per connected phone, its `Address` the device's. Read with `GetManagedObjects`, kept by
+  `InterfacesAdded`/`Removed`, and read again whenever the name changes owner (WirePlumber
+  restarting); the crate opens its own session connection, retried every minute while there
+  is none, and without it only the transport signal works. `telephony::refused` is the pure
+  decision (devices, transports, hands-free addresses, who is allowed). Each trust change and
+  disconnect is tried at most once per 5 s while it is still wanted. "Allowed" is one yes/no
+  here (`Hub::sound_allowed`); a later "allowed for calls only" state would pass the
+  hands-free signal through and still refuse the transport.
 - Devices nobody claimed (headphones, anything paired by hand) are never touched.
 
 ## Why broadcasts exist at all
