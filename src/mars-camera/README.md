@@ -472,6 +472,20 @@ sensor (the driver's line-time model is off: 2244 lines take 24.6 ms, not 33.3).
 - An fd opened on a loopback device before a user switch keeps working for that app: the
   kernel doesn't revoke open fds, and the daemon only restarts the streams the leaving user
   was previewing so their previews end.
+- The loopback keeps the seat user read-write on purpose: Chromium, Firefox, ffmpeg and
+  GStreamer open capture devices read-write, and OBS's virtual camera writes as the user, so a
+  read-only seat ACL would break every app. Frames are kept from other writers by v4l2loopback
+  allowing one producer: while the daemon holds the slot (black or held frames when idle) a
+  program of the seat user gets `EBUSY`. Only while the daemon is down could one become the
+  producer and send spoofed video (not leak frames). If that is ever closed, the daemon should
+  treat `EBUSY` on its own loopback as someone else producing.
+- The name an app shows in the in-use list is the reader's process name, so a program can
+  fake it; that it is listed and counted, and so the bar's indicator, can't be dodged. A better
+  label would come from the app's cgroup scope (`app-ID-*.scope`), which same-user code can fake
+  too.
+- usbfs nodes are world-readable, as everywhere on Linux, so a seat user can read a camera's USB
+  descriptors (model, serial) but not claim it or take frames; `/sys/bus/usb/devices/*/serial`
+  is readable anyway.
 
 ## Checking it
 
