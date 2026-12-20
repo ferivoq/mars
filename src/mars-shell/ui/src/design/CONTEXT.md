@@ -147,7 +147,12 @@ Hyprland adds the xdg_toplevel `suspended` state to its configure when the works
 (and drops it when shown), and a frame callback that doesn't arrive within 100 ms also counts.
 Each change reaches the QWindow as a `QEvent::Expose` (QWindow has no signal for it), which
 `OnScreen` watches through an event filter. `OnScreen.shown` is the item's `visible` and its
-window's `isVisible() && isExposed()`; a window that shows without focus stays shown. Loops
+window's `isVisible() && isExposed()`; a window that shows without focus stays shown. Losing
+only the expose keeps `shown` for 2 s first: a late frame callback (a busy machine, a VM while
+fwupd starts) flipped it for a moment, and a page whose topics follow it (Drivers, Activity,
+Extensions, Game) let go of its data and sat blank while core read it all again. A hidden
+workspace stays unexposed, so it still drops after the hold (its loops tick 2 s more, unseen);
+an item or window hidden drops at once. Loops
 (spinners, shimmer, the marquee, the lens wash, the shortcut demo, animated pictures) run on it.
 One-shot motion that picks animate-or-jump keeps the plain `visible` check: a window isn't
 exposed until its first configure, and a late frame callback would make it jump.

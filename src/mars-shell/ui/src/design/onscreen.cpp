@@ -2,10 +2,19 @@
 
 #include <QEvent>
 
+using namespace std::chrono_literals;
+
+namespace {
+constexpr auto UNEXPOSED_HOLD = 2s;
+}
+
 OnScreen::OnScreen(QQuickItem *item)
     : QObject(item)
     , m_item(item)
 {
+    m_unexposedHold.setSingleShot(true);
+    m_unexposedHold.setInterval(UNEXPOSED_HOLD);
+    connect(&m_unexposedHold, &QTimer::timeout, this, &OnScreen::holdEnded);
     connect(item, &QQuickItem::windowChanged, this, &OnScreen::follow);
     connect(item, &QQuickItem::visibleChanged, this, &OnScreen::check);
     follow();
@@ -40,10 +49,30 @@ void OnScreen::follow()
     check();
 }
 
+bool OnScreen::mapped() const
+{
+    return m_window && m_item->isVisible() && m_window->isVisible();
+}
+
 void OnScreen::check()
 {
-    const bool shown =
-        m_window && m_item->isVisible() && m_window->isVisible() && m_window->isExposed();
+    const bool shown = mapped() && m_window->isExposed();
+    if (!shown && m_shown && mapped()) {
+        if (!m_unexposedHold.isActive())
+            m_unexposedHold.start();
+        return;
+    }
+    m_unexposedHold.stop();
+    show(shown);
+}
+
+void OnScreen::holdEnded()
+{
+    show(mapped() && m_window->isExposed());
+}
+
+void OnScreen::show(bool shown)
+{
     if (shown == m_shown)
         return;
     m_shown = shown;

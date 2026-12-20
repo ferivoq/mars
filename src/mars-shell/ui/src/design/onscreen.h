@@ -4,6 +4,7 @@
 #include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
 class OnScreen : public QObject
@@ -27,9 +28,13 @@ protected:
 
 private:
     void follow();
+    bool mapped() const;
     void check();
+    void holdEnded();
+    void show(bool shown);
 
     QQuickItem *m_item;
     QPointer<QQuickWindow> m_window;
+    QTimer m_unexposedHold;
     bool m_shown = false;
 };
