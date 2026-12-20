@@ -26,6 +26,18 @@
 //                  (web pages only, never a private window's)
 //   focus <id>  -> {"ok": true, "title": the window's title} once the tab is in front; raising
 //                  the window is the asker's job (Wayland doesn't let an app raise itself)
+//   sharing     -> {"sharing": [{site, tab, camera, microphone, screen}]} now, and again on
+//                  every change, until the asker closes the connection. One entry per page
+//                  using a device: site is the tab's host (http and https only, the top page's
+//                  even when a frame in it asked), tab its id for focus; both null in a private
+//                  window. screen is any screen or window share: on Wayland every one a page
+//                  makes reaches the browser as a window share.
+//   screen-asked -> {"site": the site whose screen or window share was allowed in the last 5 s,
+//                  or null when none or more than one was}: the share picker that follows a
+//                  page's request names it
+//   stop-screen <id> -> {"ok": true} once the tab's screen or window share is told to stop, the
+//                  way the browser's own Stop Sharing does it; {"ok": false} for a tab that
+//                  shares none
 
 const { NetUtil } = ChromeUtils.importESModule("resource://gre/modules/NetUtil.sys.mjs");
 const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
@@ -35,6 +47,11 @@ const { PrivateBrowsingUtils } = ChromeUtils.importESModule(
 const { AddonManager } = ChromeUtils.importESModule(
   "resource://gre/modules/AddonManager.sys.mjs"
 );
+
+const lazy = {};
+ChromeUtils.defineESModuleGetters(lazy, {
+  webrtcUI: "resource:///modules/webrtcUI.sys.mjs",
+});
 
 const SEEDED_MODS = "mars.mods.seeded";
 const SEEDED_EXTENSIONS = "mars.extensions.seeded";
@@ -207,6 +224,197 @@ async function focusTab(id) {
   return { ok: false };
 }
 
+function stopScreen(id) {
+  for (const window of browserWindows()) {
+    const tab = [...tabsOf(window)].find(each => idOf(each) === id);
+    if (!tab) {
+      continue;
+    }
+    const browser = tab.linkedBrowser;
+    if (!browser?._sharingState?.webRTC?.screen) {
+      return { ok: false };
+    }
+    lazy.webrtcUI.clearPermissionsAndStopSharing(["screen"], browser);
+    return { ok: true };
+  }
+  return { ok: false };
+}
+
+const SCREEN_ASK_FRESH_MS = 5000;
+const screenGrants = [];
+
+// Allowing a page's share grants it the one-shot MediaManagerVideo permission and files the
+// device under its window in webrtcUI.activePerms, as "screen" or "window" for a screen share.
+function noteScreenGrant(subject, _topic, change) {
+  const permission = subject?.QueryInterface(Ci.nsIPermission);
+  if (!["added", "changed"].includes(change) || permission?.type !== "MediaManagerVideo") {
+    return;
+  }
+  const { principal } = permission;
+  const web = ["http", "https"].some(scheme => principal.schemeIs(scheme));
+  if (principal.privateBrowsingId || !web) {
+    return;
+  }
+  const now = Date.now();
+  while (screenGrants.length && now - screenGrants[0].at > SCREEN_ASK_FRESH_MS) {
+    screenGrants.shift();
+  }
+  screenGrants.push({ site: Services.io.newURI(principal.spec).displayHostPort, at: now });
+}
+
+function sharesScreen(site) {
+  for (const window of browserWindows()) {
+    for (const tab of tabsOf(window)) {
+      const browser = tab.linkedBrowser;
+      if (!browser || siteOf(browser) !== site) {
+        continue;
+      }
+      const frames = browser.browsingContext?.getAllBrowsingContextsInSubtree() ?? [];
+      for (const frame of frames) {
+        const devices = lazy.webrtcUI.activePerms.get(frame.currentWindowGlobal?.outerWindowId);
+        if ([...(devices?.values() ?? [])].some(source => ["screen", "window"].includes(source))) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function screenAsked() {
+  const now = Date.now();
+  const sites = new Set(
+    screenGrants.filter(grant => now - grant.at <= SCREEN_ASK_FRESH_MS).map(grant => grant.site)
+  );
+  const [site] = sites;
+  return { site: sites.size === 1 && sharesScreen(site) ? site : null };
+}
+
+function siteOf(browser) {
+  const address = browser.currentURI;
+  return ["http", "https"].includes(address?.scheme) ? address.displayHostPort : null;
+}
+
+// webrtcUI forgets a closed tab's or window's streams only later, and tells no one when it
+// does, so every list leaves out pages on their way out
+function stillOpen(stream) {
+  return (
+    stream.browser?.isConnected &&
+    !stream.tab?.closing &&
+    !stream.browser.ownerDocument?.defaultView?.closed
+  );
+}
+
+// a muted microphone or a paused camera is still listed, as disabled
+function capturing(state) {
+  return state === Ci.nsIMediaManagerService.STATE_CAPTURE_ENABLED;
+}
+
+function sharingNow() {
+  const streams = lazy.webrtcUI.getActiveStreams(true, true, true, false, true);
+  return streams
+    .filter(stillOpen)
+    .map(stream => {
+      const hidden = PrivateBrowsingUtils.isBrowserPrivate(stream.browser);
+      return {
+        site: hidden ? null : siteOf(stream.browser),
+        tab: hidden || !stream.tab ? null : idOf(stream.tab),
+        camera: capturing(stream.types.camera),
+        microphone: capturing(stream.types.microphone),
+        screen: capturing(stream.types.screen) || capturing(stream.types.window),
+      };
+    });
+}
+
+const sharingWatchers = new Set();
+const sharingWindows = new Map();
+
+function tellSharing() {
+  const line = `${JSON.stringify({ sharing: sharingNow() })}\n`;
+  for (const watcher of sharingWatchers) {
+    if (watcher.sent === line) {
+      continue;
+    }
+    watcher.sent = line;
+    let whole = false;
+    try {
+      whole = watcher.output.writeString(line);
+      watcher.output.flush();
+    } catch {}
+    if (!whole) {
+      stopWatchingSharing(watcher);
+    }
+  }
+}
+
+function followSharingIn(window) {
+  if (sharingWindows.has(window) || !window.gBrowser) {
+    return;
+  }
+  const listeners = {
+    TabAttrModified: event => {
+      if (event.detail.changed.includes("sharing")) {
+        tellSharing();
+      }
+    },
+    TabClose: () => tellSharing(),
+    unload: () => {
+      unfollowSharingIn(window);
+      tellSharing();
+    },
+  };
+  for (const [type, listener] of Object.entries(listeners)) {
+    window.addEventListener(type, listener);
+  }
+  sharingWindows.set(window, listeners);
+}
+
+function unfollowSharingIn(window) {
+  for (const [type, listener] of Object.entries(sharingWindows.get(window) ?? {})) {
+    window.removeEventListener(type, listener);
+  }
+  sharingWindows.delete(window);
+}
+
+function windowOpened(window) {
+  followSharingIn(window);
+}
+
+// A watcher's output never blocks: one that stops reading is dropped when its socket fills,
+// rather than holding up the browser, and loses nothing, as each line is the whole list.
+function watchSharing(transport, input) {
+  const output = textOutput(transport, 0);
+  const watcher = { input, output, sent: null };
+  if (!sharingWatchers.size) {
+    for (const window of Services.wm.getEnumerator("navigator:browser")) {
+      followSharingIn(window);
+    }
+    Services.obs.addObserver(windowOpened, "browser-delayed-startup-finished");
+  }
+  sharingWatchers.add(watcher);
+  tellSharing();
+  input.asyncWait(
+    { onInputStreamReady: () => stopWatchingSharing(watcher) },
+    0,
+    0,
+    Services.tm.mainThread
+  );
+}
+
+function stopWatchingSharing(watcher) {
+  if (!sharingWatchers.delete(watcher)) {
+    return;
+  }
+  watcher.output.close();
+  watcher.input.close();
+  if (!sharingWatchers.size) {
+    Services.obs.removeObserver(windowOpened, "browser-delayed-startup-finished");
+    for (const window of [...sharingWindows.keys()]) {
+      unfollowSharingIn(window);
+    }
+  }
+}
+
 async function answerTo(request) {
   const [verb, argument] = request.trim().split(" ");
   if (verb === "restyle") {
@@ -222,15 +430,25 @@ async function answerTo(request) {
   if (verb === "focus") {
     return focusTab(argument);
   }
+  if (verb === "screen-asked") {
+    return screenAsked();
+  }
+  if (verb === "stop-screen") {
+    return stopScreen(argument);
+  }
   return { ok: false };
+}
+
+function textOutput(transport, flags) {
+  const output = Cc["@mozilla.org/intl/converter-output-stream;1"].createInstance(
+    Ci.nsIConverterOutputStream
+  );
+  output.init(transport.openOutputStream(flags, 0, 0), "UTF-8");
+  return output;
 }
 
 function serve(transport) {
   const input = transport.openInputStream(0, 0, 0).QueryInterface(Ci.nsIAsyncInputStream);
-  const output = Cc["@mozilla.org/intl/converter-output-stream;1"].createInstance(
-    Ci.nsIConverterOutputStream
-  );
-  output.init(transport.openOutputStream(Ci.nsITransport.OPEN_BLOCKING, 0, 0), "UTF-8");
   let request = "";
   const wholeLine = {
     onInputStreamReady(stream) {
@@ -244,9 +462,14 @@ function serve(transport) {
         stream.asyncWait(wholeLine, 0, 0, Services.tm.mainThread);
         return;
       }
+      if (request.trim() === "sharing") {
+        watchSharing(transport, input);
+        return;
+      }
       answerTo(request)
         .catch(error => ({ ok: false, error: String(error) }))
         .then(answer => {
+          const output = textOutput(transport, Ci.nsITransport.OPEN_BLOCKING);
           output.writeString(`${JSON.stringify(answer)}\n`);
           output.flush();
           output.close();
@@ -371,6 +594,7 @@ for (const part of [restyle, sharedDefaults, machineDefaults]) {
 Services.obs.addObserver(function uiStarted() {
   Services.obs.removeObserver(uiStarted, "final-ui-startup");
   answerWhenAsked();
+  Services.obs.addObserver(noteScreenGrant, "perm-changed");
 }, "final-ui-startup");
 
 Services.obs.addObserver(function firstWindow(window) {
