@@ -12,6 +12,8 @@ const APP: &str = "Software Update";
 const KEY: &str = "store:update";
 const SUMMARY: &str = "A Mars update is ready";
 const URGENT_SUMMARY: &str = "An important Mars update is ready";
+const FIRMWARE_SUMMARY: &str = "A firmware update is ready";
+const URGENT_FIRMWARE_SUMMARY: &str = "An important firmware update is ready";
 const BODY: &str = "Open the Store to install it.";
 const OPEN_ACTION: &str = "default";
 const OPEN_LABEL: &str = "Open Store";
@@ -20,11 +22,7 @@ pub(super) fn post(ctx: &Ctx, cmd: Cmd) {
     if let Err(refusal) = ctx.acting() {
         return cmd.reply.err(refusal);
     }
-    let summary = if cmd.args["urgent"] == true {
-        URGENT_SUMMARY
-    } else {
-        SUMMARY
-    };
+    let summary = summary_of(&cmd.args);
     answered_by_notify(
         ctx,
         cmd,
@@ -32,6 +30,15 @@ pub(super) fn post(ctx: &Ctx, cmd: Cmd) {
         json!({"app": APP, "summary": summary, "body": BODY, "icon": APP_ID, "key": KEY,
                "actions": [[OPEN_ACTION, OPEN_LABEL]], "answer_to": ANSWERED}),
     );
+}
+
+fn summary_of(args: &Value) -> &'static str {
+    match (args["urgent"] == true, args["firmware_only"] == true) {
+        (false, false) => SUMMARY,
+        (true, false) => URGENT_SUMMARY,
+        (false, true) => FIRMWARE_SUMMARY,
+        (true, true) => URGENT_FIRMWARE_SUMMARY,
+    }
 }
 
 pub(super) fn withdraw(ctx: &Ctx, cmd: Cmd) {

@@ -1,5 +1,6 @@
 mod backend;
 mod firmware_naming;
+mod firmware_waiting;
 mod update_note;
 mod window_gate;
 
@@ -18,6 +19,7 @@ use crate::modules::settings::watched::{self, Watched};
 use crate::util::peer_pidfd::{self, KernelSupport};
 use crate::util::pidfd_pid;
 use backend::Backend;
+use firmware_waiting::WaitingMirror;
 use window_gate::{Refusal, Sender};
 
 const APP: &str = "store";
@@ -69,6 +71,7 @@ impl Module for Store {
             ("store.installed.rows", Kind::List),
             ("store.installed.system", Kind::List),
             ("store.installed.firmware", Kind::List),
+            (firmware_waiting::TOPIC, Kind::State),
             (JOB, Kind::State),
         ]
         .into_iter()
@@ -94,6 +97,7 @@ impl Module for Store {
                 backend: None,
                 open_families: BTreeMap::new(),
                 job_follow,
+                firmware_waiting: WaitingMirror::started(&ctx).await,
                 opens: 0,
                 peer_pidfds,
             };
@@ -113,6 +117,9 @@ impl Module for Store {
                         store.backend = None;
                         backend::mark_failed(&ctx, &ended);
                     }
+                    seen = store.firmware_waiting.next() => {
+                        store.firmware_waiting.mirror(&ctx, seen?).await;
+                    }
                     cmd = ctx.cmd() => store.handle(&ctx, cmd),
                 }
             }
@@ -125,6 +132,7 @@ struct Process {
     backend: Option<Backend>,
     open_families: BTreeMap<String, Value>,
     job_follow: watch::Receiver<bool>,
+    firmware_waiting: WaitingMirror,
     opens: u64,
     peer_pidfds: KernelSupport,
 }

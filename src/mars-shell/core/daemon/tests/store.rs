@@ -5,7 +5,7 @@
 
 pub mod common;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use common::{Bus, BusKind, Core, LONG_WAIT, eventually, snap};
 use mars_core_proto::Role;
@@ -282,6 +282,18 @@ fn the_update_notification_is_posted_once_and_withdrawn_after_the_update() {
     let listed = snap(&core.socket(), "notify.list");
     assert_eq!(listed.as_array().unwrap().len(), 1);
     assert_eq!(listed[0]["summary"], "An important Mars update is ready");
+    for (args, summary) in [
+        (json!({"firmware_only": true}), "A firmware update is ready"),
+        (
+            json!({"urgent": true, "firmware_only": true}),
+            "An important firmware update is ready",
+        ),
+    ] {
+        client.call("store.update_waiting", args).unwrap().unwrap();
+        let listed = snap(&core.socket(), "notify.list");
+        assert_eq!(listed.as_array().unwrap().len(), 1);
+        assert_eq!(listed[0]["summary"], summary);
+    }
     client
         .call("store.update_done", json!({}))
         .unwrap()
@@ -311,4 +323,47 @@ fn an_observing_core_posts_no_update_notification() {
         .unwrap_err();
     assert_eq!(refused.code, "denied");
     common::remove_dir_if_present(&bin);
+}
+
+fn firmware_waiting_written(folder: &Path, count: u64) {
+    std::fs::create_dir_all(folder).unwrap();
+    let beside = folder.join("firmware-waiting.part");
+    std::fs::write(&beside, json!({ "count": count }).to_string()).unwrap();
+    std::fs::rename(&beside, folder.join("firmware-waiting")).unwrap();
+}
+
+#[test]
+fn waiting_firmware_updates_follow_the_stores_file_while_someone_follows_them() {
+    let core = Core::start(&["--modules", "store"]);
+    let folder = core.dir.join("state/mars/store");
+    let mut follower = core.client(Role::Ctl);
+    follower.sub(&["store.firmware_waiting"]).unwrap().unwrap();
+    eventually(LONG_WAIT, || {
+        snap(&core.socket(), "store.firmware_waiting") == json!({"count": 0})
+    });
+    firmware_waiting_written(&folder, 2);
+    eventually(LONG_WAIT, || {
+        snap(&core.socket(), "store.firmware_waiting") == json!({"count": 2})
+    });
+    std::fs::write(folder.join("firmware-waiting"), "not a count").unwrap();
+    eventually(LONG_WAIT, || {
+        snap(&core.socket(), "store.firmware_waiting") == json!({"count": 0})
+    });
+    firmware_waiting_written(&folder, 1);
+    eventually(LONG_WAIT, || {
+        snap(&core.socket(), "store.firmware_waiting") == json!({"count": 1})
+    });
+    std::fs::remove_file(folder.join("firmware-waiting")).unwrap();
+    eventually(LONG_WAIT, || {
+        snap(&core.socket(), "store.firmware_waiting") == json!({"count": 0})
+    });
+}
+
+#[test]
+fn waiting_firmware_updates_are_read_when_the_topic_is_first_followed() {
+    let core = Core::start(&["--modules", "store"]);
+    firmware_waiting_written(&core.dir.join("state/mars/store"), 3);
+    eventually(LONG_WAIT, || {
+        snap(&core.socket(), "store.firmware_waiting") == json!({"count": 3})
+    });
 }

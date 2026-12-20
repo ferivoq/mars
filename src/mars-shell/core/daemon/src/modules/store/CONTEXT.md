@@ -47,7 +47,15 @@ it or must not depend on it.
   (`store.update_answered`). `mars-store check` decides when and asks for it with
   `store.update_waiting`, answered only when `notify` has answered, as the check remembers a
   notification only once it was posted; its key is fixed, so a new one takes the old one's place
-  and `store.update_done` withdraws it.
+  and `store.update_done` withdraws it. `firmware_only` changes only its words: the check
+  decides, and a waiting firmware update never posts a second notification.
+- `store.firmware_waiting {count}` is core's own (the backend can't set it, like `store.events`
+  and `store.page`), mirrored from the file mars-store writes after each fwupd read
+  (`../../../../store/CONTEXT.md`, "Firmware waiting"). Settings > Drivers follows it with no
+  Store window, so it must not need the backend or fwupd: core only reads the file, when the
+  topic gains its first follower and on each change (`StateFileWatch`, dropped when the last
+  follower leaves). Nothing is published before the first follower (the topic isn't ready, never
+  a made-up 0); between followers the last value stays and is read again at the next one.
 - Tests: `tests/store.rs` starts a test core with a stand-in `mars-ui` on PATH and
   `MARS_STORE_PROGRAM=tests/standins/fake_store.py` (honoured only by dev and test cores; a test
   core without it starts no backend, never the installed mars-store).

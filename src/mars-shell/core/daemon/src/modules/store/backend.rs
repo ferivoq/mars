@@ -16,6 +16,7 @@ use crate::options::Profile;
 use crate::util::helper::{Call, Helper, HelperError, Reply};
 
 use super::firmware_naming::FirmwareNaming;
+use super::firmware_waiting;
 use super::{EVENTS, JOB, PAGE, RUN, STATE};
 
 const PROGRAM: &str = "mars-store";
@@ -211,7 +212,8 @@ impl Following {
 }
 
 fn is_backend_topic(topic: &str) -> bool {
-    (topic == STATE || topic.starts_with("store.")) && ![EVENTS, PAGE].contains(&topic)
+    (topic == STATE || topic.starts_with("store."))
+        && ![EVENTS, PAGE, firmware_waiting::TOPIC].contains(&topic)
 }
 
 fn apply(hub: &Hub, mut note: Value) {
@@ -247,5 +249,19 @@ fn refusal(error: &HelperError) -> CmdError {
         }
         HelperError::Gone => CmdError::unavailable("the Store's backend stopped".to_string()),
         other => CmdError::new("failed", other.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_backend_sets_only_the_store_topics_that_are_not_cores_own() {
+        assert!(is_backend_topic(STATE));
+        assert!(is_backend_topic("store.installed.firmware"));
+        for core_own in [EVENTS, PAGE, firmware_waiting::TOPIC, "settings"] {
+            assert!(!is_backend_topic(core_own), "{core_own}");
+        }
     }
 }

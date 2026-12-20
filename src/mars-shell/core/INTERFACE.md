@@ -2905,10 +2905,20 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   (`mars-ext-ID`, 3.25i); cards and the app page carry it too. Installed lists every installed
   extension package. A repo package's install subtitle and variant label name its repo: "Mars"
   for `[mars]`, else "Arch Linux".
-- `store.update_waiting {urgent?: b}` → `{}`: posts "A Mars update is ready" (sent by `mars-store
-  check`, at most weekly), or with `urgent` "An important Mars update is ready", whose click is `store.update_answered` and opens the Store at Installed. `denied`
+- `store.update_waiting {urgent?: b, firmware_only?: b}` → `{}`: posts "A Mars update is ready"
+  (sent by `mars-store check`, at most weekly), or with `urgent` "An important Mars update is
+  ready"; with `firmware_only` (no package waits, only firmware) "A firmware update is ready", or
+  with both "An important firmware update is ready". One notification either way (a fixed key),
+  whose click is `store.update_answered` and opens the Store at Installed. `denied`
   in observe mode; any answer but `{}` means nothing was posted. `store.update_done` → `{}`
-  withdraws it once the system was updated. Core's own, no backend needed.
+  withdraws it once neither packages nor firmware wait. Core's own, no backend needed.
+- State `store.firmware_waiting {count}`: how many firmware updates wait (the `firmware.count`
+  below), core's own, mirrored from mars-store's `$XDG_STATE_HOME/mars/store/firmware-waiting`
+  (`{"count": n}`, written by `mars-store check` and after each fwupd read while the Store window
+  runs). Not ready until the topic's first follower; read then and again on each change of the
+  file, followed only while someone follows the topic; it never starts the backend or fwupd. No
+  file, or one that doesn't read, is `count` 0. Settings > Drivers shows it as "Firmware updates
+  are ready in the Store" ("A firmware update is ready in the Store" for one).
 - State `store {backend: starting|ready|failed, online, catalog: {ready, built,
   refreshing}, other_pm, half_done, news_blocking}`. `refreshing` while a newer catalog
   downloads: an app `gone` from the old one may be in it. Core sets `{backend: starting}` when it starts the backend and
@@ -2964,10 +2974,12 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   the undone version, or the offered one of an ignored package). Versions about holds are as people see them, without epoch or pkgrel
   (`shown_version`); the others are pacman's.
 - `store.installed` also carries `firmware: {state: reading|ready|unavailable, count, checked:
-  n|null, last_result: {name, ok, at}|null, maker_note: s|null}`: `state` `reading` until the
+  n|null, last_result: {device, name, ok, at}|null, maker_note: s|null}`: `state` `reading` until the
   first read lands, `unavailable` where fwupd isn't installed or can't start, the first read
-  failed, or in the live session (no rows then); `count` the firmware updates waiting (skipped
-  ones not counted), `checked` the later of when fwupd last downloaded LVFS's list and the last
+  failed, or in the live session (no rows then); `count` the firmware updates waiting (not
+  Skipped ones, nor rows held back by something no one can fix soon: an update already waiting
+  for a restart or under way, firmware locked in the computer's setup, insecure-platform or
+  missing-licence refusals), counted with the packages in `summary`'s updates, size and restart, `checked` the later of when fwupd last downloaded LVFS's list and the last
   successful `fwupd-refresh.service` run (unix seconds; null: fwupd never downloaded the list,
   which the page says as "Not checked yet", never "up to date"), `last_result` the newest
   firmware update that finished while the computer started (needs-reboot or needs-shutdown; `at`
