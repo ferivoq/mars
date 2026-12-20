@@ -101,6 +101,19 @@ no_extract() {
   echo "$patterns"
 }
 
+# with_retries CMD...: CMD, run again a minute later while it fails, five tries in all. For the
+# downloads from the Arch Archive, which stalls now and then: pacman gives a server up after 10
+# seconds without data, and a retry keeps what was already fetched
+with_retries() {
+  local try
+  for try in 1 2 3 4; do
+    "$@" && return 0
+    echo "$script: $1 failed (try $try of 5), again in 60 s" >&2
+    sleep 60
+  done
+  "$@"
+}
+
 die() {
   echo "$script: $*" >&2
   exit 1

@@ -46,8 +46,9 @@ probe=$work/snapshot-probe
 install -d "$probe/db" "$probe/cache"
 printf '%s\n' '[options]' 'Architecture = auto' 'SigLevel = Required' 'LocalFileSigLevel = Required' '' \
   '[mars]' "Include = $mars_mirrorlist" >"$probe/pacman.conf"
-pacman --config "$probe/pacman.conf" --dbpath "$probe/db" --cachedir "$probe/cache" --logfile /dev/null \
-  --noconfirm --noprogressbar -Swdd --refresh -- mars-snapshot >/dev/null
+with_retries pacman --config "$probe/pacman.conf" --dbpath "$probe/db" --cachedir "$probe/cache" \
+  --logfile /dev/null --noconfirm --noprogressbar -Swdd --refresh -- mars-snapshot >/dev/null ||
+  die "mars-snapshot didn't download"
 snapshot_packages=("$probe"/cache/mars-snapshot-*.pkg.tar.zst)
 [ "${#snapshot_packages[@]}" = 1 ] && [ -f "${snapshot_packages[0]}" ] ||
   die "[mars] gave no single mars-snapshot package: ${snapshot_packages[*]}"
@@ -89,8 +90,16 @@ optional=$(MARS_SYSROOT=$work/no-gpu unprivileged "$src/root/packages" store) ||
 rm -rf "$work/no-gpu"
 mapfile -t optional_packages < <(awk '$2 == "optional" { print $1 }' <<<"$optional")
 [ ${#optional_packages[@]} -gt 0 ] || die "packages.txt names no optional package"
-pacstrap -C "$conf" -c -K -M "$root" base linux-zen linux-zen-headers linux-firmware amd-ucode intel-ucode mars \
-  "${optional_packages[@]}" "${image_packages[@]}"
+root_packages=(base linux-zen linux-zen-headers linux-firmware amd-ucode intel-ucode mars
+  "${optional_packages[@]}" "${image_packages[@]}")
+# Downloaded first into the host's cache, where pacstrap -c finds them: pacstrap can't run again
+# on a half-made root, a download can
+prefetch=$work/prefetch-db
+install -d "$prefetch"
+with_retries pacman --config "$conf" --dbpath "$prefetch" --logfile /dev/null --noconfirm --noprogressbar \
+  -Syw -- "${root_packages[@]}" || die "the root's packages didn't download"
+rm -rf "$prefetch"
+pacstrap -C "$conf" -c -K -M "$root" "${root_packages[@]}"
 
 # need_release WHERE: the packages on stdin ("NAME VERSION" lines) are this release's
 need_release() {
@@ -169,12 +178,14 @@ root_pacman=(pacman --root "$root" --dbpath "$root/var/lib/pacman" --config "$co
   --noconfirm --noprogressbar)
 install -d "$work/store" "$work/live-packages"
 if [ "${#gpu_packages[@]}" -gt 0 ]; then
-  "${root_pacman[@]}" -Sw --needed --cachedir "$work/store" -- "${gpu_packages[@]}"
+  with_retries "${root_pacman[@]}" -Sw --needed --cachedir "$work/store" -- "${gpu_packages[@]}" ||
+    die "the package store didn't download"
   pacman -Qp "$work"/store/*.pkg.tar.zst | need_release "the package store"
 fi
 # sway, the installer session's compositor, with what it needs that the root lacks (pacman -Sw
 # fetches only those): build-iso puts their files in the live layer
-"${root_pacman[@]}" -Sw --cachedir "$work/live-packages" -- sway
+with_retries "${root_pacman[@]}" -Sw --cachedir "$work/live-packages" -- sway ||
+  die "sway didn't download"
 
 # Removed from inside the root, where an absolute link in it leads. Per-machine state is not
 # removed here: build-image refuses an image that has any

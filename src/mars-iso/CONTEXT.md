@@ -281,6 +281,9 @@ signed boot image, so Mars finds the file itself:
   each maker beyond what it lists on one with none, so the builder's own graphics never count;
   every maker's go in the package store, downloaded by the builder's pacman on the root's
   database (`pacman --root -Sw`), as sway is for the live layer.
+- Every download from the Arch Archive goes through `with_retries` (lib.sh): the archive
+  stalls now and then, and one stalled `.sig` would fail the whole build. The root's packages
+  are fetched into the host's cache before pacstrap, which can't run again on a half-made root.
 - The state seed (`mars/state-seed/` beside the store, in the manifest): what the installer
   copies into the new account's `~/.local/state` (rooted there so no name on the medium starts
   with a dot, which a file-copy stick could lose). `build-image` puts the depth model there as the depth module's
