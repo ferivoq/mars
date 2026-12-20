@@ -141,6 +141,9 @@ impl Thread {
             let Some(now) = chat.get(field) else {
                 continue;
             };
+            if field == "name" && now.as_str().is_none_or(|name| name.trim().is_empty()) {
+                continue;
+            }
             if self.chat.get(field) != Some(now) {
                 self.chat.insert(field.into(), now.clone());
                 changed = true;
@@ -223,7 +226,8 @@ mod tests {
     #[test]
     fn an_open_chat_takes_the_name_and_picture_a_change_brings() {
         let mut thread = Thread::new(fields(&json!({"id": "1@lid", "name": "1"})), TimeZone::UTC);
-        let changed = fields(&json!({"id": "1@lid", "name": "Bob", "picture": "/bob.jpg", "unread": 3}));
+        let changed =
+            fields(&json!({"id": "1@lid", "name": "Bob", "picture": "/bob.jpg", "unread": 3}));
         assert!(thread.chat_changed(&changed));
         assert_eq!(thread.chat["name"], "Bob");
         assert_eq!(thread.chat["picture"], "/bob.jpg");

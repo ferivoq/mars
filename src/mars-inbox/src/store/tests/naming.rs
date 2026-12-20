@@ -67,6 +67,24 @@ fn a_chat_is_named_by_its_other_id_and_shows_what_they_call_themselves() {
 }
 
 #[test]
+fn a_person_with_no_chat_yet_is_named_under_either_id() {
+    let store = Store::in_memory().unwrap();
+    store
+        .set_person("15555550100@s.whatsapp.net", Some("Alice Smith"), None)
+        .unwrap();
+    store
+        .set_alias("15555550100@s.whatsapp.net", "5@lid")
+        .unwrap();
+    assert!(store.chat("5@lid").unwrap().is_none());
+    for id in ["5@lid", "15555550100@s.whatsapp.net"] {
+        let chat = store.person_chat(id).unwrap();
+        assert_eq!((chat.id.as_str(), chat.name.as_str()), (id, "Alice Smith"));
+    }
+    assert!(store.person_chat("9@lid").is_none());
+    assert!(store.person_chat("1-2@g.us").is_none());
+}
+
+#[test]
 fn your_own_chat_is_named_you() {
     let store = Store::in_memory().unwrap();
     store.set_meta("account", "+15555550199").unwrap();

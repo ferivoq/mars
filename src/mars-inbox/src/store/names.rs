@@ -2,7 +2,7 @@ use crate::lock::lock;
 use anyhow::Result;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use super::{Shown, Store};
+use super::{Chat, Shown, Store};
 
 macro_rules! known {
     ($who:literal) => {
@@ -155,6 +155,24 @@ impl Store {
         }
         let is_me = !me.is_empty() && (names.number == me || id == me);
         title(&names, id, member, is_me)
+    }
+
+    pub(crate) fn person_chat(&self, id: &str) -> Option<Chat> {
+        if id.ends_with("@g.us") {
+            return None;
+        }
+        let db = lock(&self.db);
+        let names = Self::known_names(&db, id);
+        if names.saved.is_empty() && names.own.is_empty() && names.number.is_empty() {
+            return None;
+        }
+        let (name, about) = person_title_and_about(&names, id, &Self::me(&db));
+        Some(Chat {
+            id: id.to_string(),
+            name,
+            about,
+            ..Chat::default()
+        })
     }
 
     pub(crate) fn known_name(&self, id: &str) -> Option<String> {

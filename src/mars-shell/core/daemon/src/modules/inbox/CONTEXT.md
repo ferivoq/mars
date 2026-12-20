@@ -173,7 +173,9 @@ UI reaches the daemons only through core.
   each asking is an IMAP search. `History("")` asks them again like every list.
 - An open conversation's chat is what GetChat said, except `name`, `picture`, `labels`, `draft`
   and `huddle`, which follow ChatChanged (a contact saved or renamed while the chat is open, the
-  chat state's `labels`, the reply box's draft and the head's "Huddle on" must be current).
+  chat state's `labels`, the reply box's draft and the head's "Huddle on" must be current). A
+  ChatChanged reaches every open conversation of that chat, reply threads included; only the
+  chat itself asks its pins again. A blank `name` never replaces a name.
 - `inbox.save_draft` and `drop_draft` are quiet: the ui shows neither a wait nor a failure (it
   saves again on the next change); core logs a failure at info and still answers it.
 
@@ -287,9 +289,11 @@ U+001C..U+001F. Links keep their marks.
   doing and a message from someone else, that one is taken back too.
 - A chat GetChat doesn't know is opened as itself (name: the id before `@`, a group if it ends
   in `@g.us`).
-- A GetChat that fails (a timeout, a busy daemon) is not a chat it doesn't know: the
-  conversation keeps waiting and asks again 2 s later, so a slow answer never leaves the head
-  showing the id.
+- GetChat answers a chat it doesn't know with an empty `id`: that chat is `missing`. A GetChat
+  that fails (a timeout, a busy daemon) is not one: the conversation opens on the same stand-in
+  name without `missing`, its messages load, and GetChat is asked again after 2 s, then twice as
+  long each time up to 60 s, until an answer replaces the stand-in chat. An answer that comes while the
+  conversation waits for its service (the daemon left meanwhile) is dropped: it opens nothing.
 - The chat state's `calls`: an app with calls, in a chat that isn't a group.
 - A ChatChanged of an open chat asks its pins 400 ms later, once,
   however often it changes meanwhile.

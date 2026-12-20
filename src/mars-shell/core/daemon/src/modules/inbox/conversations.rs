@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use jiff::tz::TimeZone;
 use serde_json::{Map, Value, json};
 
+use super::bridge::BridgeError;
 use super::chats::ChatKey;
 use super::thread::{self, Call, Thread};
 use super::{Reader, Tag, look, now_s, obj, replies_rows};
@@ -11,7 +12,8 @@ use crate::util::py;
 
 const PINS_WAIT: Duration = Duration::from_millis(400);
 const VIEWING_EVERY: Duration = Duration::from_secs(20);
-const CHAT_AGAIN: Duration = Duration::from_secs(2);
+const CHAT_AGAIN_FIRST: Duration = Duration::from_secs(2);
+const CHAT_AGAIN_MOST: Duration = Duration::from_mins(1);
 const THREAD: &str = "inbox.thread/";
 const REPLIES: &str = "inbox.replies/";
 const REPLIES_HEAD: &str = "inbox.replies_head/";
@@ -29,13 +31,43 @@ pub(super) struct Conversation {
     pub phase: Phase,
     pub pins_at: Option<Instant>,
     pub viewing_at: Option<Instant>,
-    pub chat_at: Option<Instant>,
+    pub chat_again: Option<Instant>,
+    pub chat_wait: Duration,
 }
 
 impl Conversation {
     pub(super) fn is_open(&self) -> bool {
         self.phase == Phase::Open
     }
+}
+
+fn known(chat: Option<Map<String, Value>>) -> Option<Map<String, Value>> {
+    chat.filter(|chat| {
+        chat.get("id")
+            .and_then(Value::as_str)
+            .is_some_and(|id| !id.is_empty())
+    })
+}
+
+fn named(key: &ChatKey, mut chat: Map<String, Value>) -> Map<String, Value> {
+    if chat
+        .get("name")
+        .and_then(Value::as_str)
+        .is_none_or(|name| name.trim().is_empty())
+    {
+        let readable = key.chat.split('@').next().unwrap_or(key.chat.as_str());
+        chat.insert("name".into(), readable.into());
+    }
+    chat
+}
+
+fn stand_in(key: &ChatKey, missing: bool) -> Map<String, Value> {
+    let mut chat = unknown_chat(&key.chat);
+    chat.insert("group".into(), key.chat.ends_with("@g.us").into());
+    if missing {
+        chat.insert("missing".into(), true.into());
+    }
+    chat
 }
 
 fn unknown_chat(id: &str) -> Map<String, Value> {
@@ -83,7 +115,8 @@ impl Reader {
                 phase: Phase::Waiting,
                 pins_at: None,
                 viewing_at: None,
-                chat_at: None,
+                chat_again: None,
+                chat_wait: Duration::ZERO,
             });
         conversation.topics.insert(topic.to_string());
         if let Some(head) = head.filter(|_| !conversation.is_open()) {
@@ -112,6 +145,10 @@ impl Reader {
             return;
         }
         conversation.phase = Phase::AskedForChat;
+        self.ask_chat(key);
+    }
+
+    fn ask_chat(&self, key: &ChatKey) {
         self.ask(
             &key.service,
             "GetChat",
@@ -120,17 +157,40 @@ impl Reader {
         );
     }
 
-    pub(super) fn chat_unanswered(&mut self, key: &ChatKey) {
+    pub(super) fn chat_answered(&mut self, key: &ChatKey, answer: Result<Value, BridgeError>) {
         let Some(conversation) = self.conversations.get_mut(key) else {
             return;
         };
-        if conversation.phase == Phase::AskedForChat {
-            conversation.phase = Phase::Waiting;
-            conversation.chat_at = Some(Instant::now() + CHAT_AGAIN);
+        if conversation.phase == Phase::Waiting {
+            return;
+        }
+        let open = conversation.is_open();
+        let Ok(chat) = answer else {
+            conversation.chat_wait =
+                (conversation.chat_wait * 2).clamp(CHAT_AGAIN_FIRST, CHAT_AGAIN_MOST);
+            conversation.chat_again = Some(Instant::now() + conversation.chat_wait);
+            if !open {
+                self.open_chat(key, stand_in(key, false));
+            }
+            return;
+        };
+        let answered = known(obj(&chat));
+        if !open {
+            conversation.chat_wait = Duration::ZERO;
+            let chat = answered.unwrap_or_else(|| stand_in(key, true));
+            return self.open_chat(key, chat);
+        }
+        if conversation.chat_wait.is_zero() {
+            return;
+        }
+        conversation.chat_wait = Duration::ZERO;
+        if let Some(chat) = answered {
+            conversation.model.chat = named(key, chat);
+            self.publish_conversation(key);
         }
     }
 
-    pub(super) fn got_chat(&mut self, key: &ChatKey, chat: Option<Map<String, Value>>) {
+    fn open_chat(&mut self, key: &ChatKey, chat: Map<String, Value>) {
         let tz = self.tz.clone();
         let account = self
             .daemons
@@ -140,22 +200,7 @@ impl Reader {
         let Some(conversation) = self.conversations.get_mut(key) else {
             return;
         };
-        let chat = chat.filter(|c| !c.is_empty()).unwrap_or_else(|| {
-            json!({"id": key.chat, "name": key.chat.split('@').next().unwrap_or(""), "group": key.chat.ends_with("@g.us"), "missing": true})
-                .as_object()
-                .cloned()
-                .unwrap_or_default()
-        });
-        let mut chat = chat;
-        if chat
-            .get("name")
-            .and_then(Value::as_str)
-            .is_none_or(|name| name.trim().is_empty())
-        {
-            let readable = key.chat.split('@').next().unwrap_or(key.chat.as_str());
-            chat.insert("name".into(), readable.into());
-        }
-        let mut model = Thread::new(chat, tz);
+        let mut model = Thread::new(named(key, chat), tz);
         model.carry_over(&conversation.model);
         model.account = account;
         conversation.model = model;
@@ -383,18 +428,23 @@ impl Reader {
                     .and_then(|c| c.get("id"))
                     .and_then(Value::as_str)
                     .unwrap_or_default();
-                let key = ChatKey::of_chat(service, chat);
-                let Some(conversation) = self.conversations.get_mut(&key).filter(|c| c.is_open())
-                else {
+                let Some(changed) = args.first().and_then(Value::as_object) else {
                     return;
                 };
-                conversation.pins_at = Some(Instant::now() + PINS_WAIT);
-                let changed = args
-                    .first()
-                    .and_then(Value::as_object)
-                    .is_some_and(|chat| conversation.model.chat_changed(chat));
-                if changed {
-                    self.publish_conversation(&key);
+                for key in self.keys_of_chat(service, chat) {
+                    let conversation = self
+                        .conversations
+                        .get_mut(&key)
+                        .expect("a listed key is a conversation");
+                    if !conversation.is_open() {
+                        continue;
+                    }
+                    if !key.is_replies() {
+                        conversation.pins_at = Some(Instant::now() + PINS_WAIT);
+                    }
+                    if conversation.model.chat_changed(changed) {
+                        self.publish_conversation(&key);
+                    }
                 }
             }
             _ => {}
@@ -497,9 +547,9 @@ impl Reader {
                 .conversations
                 .get_mut(&key)
                 .expect("a listed key is a conversation");
-            if conversation.chat_at.is_some_and(|at| at <= now) {
-                conversation.chat_at = None;
-                self.open_conversation(&key);
+            if conversation.chat_again.is_some_and(|at| at <= now) {
+                conversation.chat_again = None;
+                self.ask_chat(&key);
             }
             let conversation = self
                 .conversations

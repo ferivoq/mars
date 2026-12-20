@@ -66,13 +66,7 @@ impl Reader {
                     self.got_recent(&service, bridge::rows(rows));
                 }
             }
-            Tag::Chat { key } => match answer {
-                Ok(chat) if self.conversations.get(&key).is_some_and(|c| !c.is_open()) => {
-                    self.got_chat(&key, obj(&chat));
-                }
-                Ok(_) => {}
-                Err(_) => self.chat_unanswered(&key),
-            },
+            Tag::Chat { key } => self.chat_answered(&key, answer),
             Tag::Page { key, serial, kind } => self.got_page(&key, serial, kind, answer),
             Tag::Pins { key, serial } => self.got_pins(&key, serial, answer),
             Tag::Media {

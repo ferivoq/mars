@@ -163,6 +163,8 @@ impl Reader {
     fn in_spec(&self, topic: &str, service: &str) -> bool {
         match self.views.get(topic).map(|v| &v.spec) {
             Some(Spec::Window { view, .. }) => {
+            conversation.chat_again = None;
+            conversation.chat_wait = Duration::ZERO;
                 chats::view_includes(view, service, &self.hidden_in_all)
             }
             Some(Spec::Peek { .. }) => true,

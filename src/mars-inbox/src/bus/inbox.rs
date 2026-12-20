@@ -97,7 +97,10 @@ impl Inbox {
     }
 
     fn get_chat(&self, chat: &str) -> fdo::Result<Chat> {
-        let mut found = self.store.chat(chat).map_err(failed)?.unwrap_or_default();
+        let mut found = match self.store.chat(chat).map_err(failed)? {
+            Some(found) => found,
+            None => self.store.person_chat(chat).unwrap_or_default(),
+        };
         if !found.id.is_empty() {
             dressed(&*self.backend, &mut found);
         }
