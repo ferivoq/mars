@@ -113,6 +113,7 @@ FocusScope {
     property bool tapping: false
     property string renaming: ""
     property string notice: ""
+    property var noticeAction: null
     property string revealing: ""
     property string windowToken: ""
     property var renamesPacked: null
@@ -405,6 +406,7 @@ FocusScope {
     function pin(path: string): void { run("files.pin", { path: path }, null) }
     function unpin(path: string): void { run("files.unpin", { path: path }, null) }
 
+    onNoticeChanged: noticeAction = null
     onChosenFilesChanged: {
         quickLookFollowsChoice()
         if (revealing !== "")
@@ -494,12 +496,26 @@ FocusScope {
                 height: main.height - pathBar.height - noticeLine.height - footerHolder.height
                 focus: true
             }
-            Footer {
+            Item {
                 id: noticeLine
                 visible: fileBrowser.notice !== ""
-                height: visible ? implicitHeight : 0
-                tone: "danger"
-                text: fileBrowser.notice
+                width: main.width
+                height: visible ? Math.max(noticeText.height, noticeButton.visible ? noticeButton.y + noticeButton.height : 0) : 0
+                Footer {
+                    id: noticeText
+                    width: Math.min(main.width - 2 * inset - (noticeButton.visible ? noticeButton.width + Tokens.controlGap : 0), Tokens.readWidth)
+                    tone: "danger"
+                    text: fileBrowser.notice
+                }
+                Button {
+                    id: noticeButton
+                    visible: fileBrowser.noticeAction !== null
+                    x: noticeText.x + noticeText.contentWidth + Tokens.controlGap
+                    y: noticeText.topPadding + (noticeText.contentHeight - height) / 2
+                    kind: "link"
+                    text: fileBrowser.noticeAction?.text ?? ""
+                    onClicked: fileBrowser.noticeAction?.run(noticeButton)
+                }
             }
             Item {
                 id: footerHolder

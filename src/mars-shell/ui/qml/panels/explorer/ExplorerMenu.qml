@@ -34,7 +34,24 @@ QtObject {
         if (files.length === 1 && browser.opensAsFolder(files[0]))
             browser.goTo(files[0].path)
         else if (opened.length > 0)
-            browser.unpacked(opened, paths => browser.run("handlers.open", { paths: paths, order: browser.order }, null))
+            browser.unpacked(opened, paths => openPaths(paths, files.filter(row => row.kind !== "folder")))
+    }
+    function openPaths(paths: list<string>, rows: list<var>): void {
+        browser.notice = ""
+        Core.call("handlers.open", { paths: paths, order: browser.order }, (ok, reply) => {
+            if (ok)
+                return
+            if (reply.code !== "no_app") {
+                menu.browser.notice = Format.failure(reply)
+                return
+            }
+            menu.browser.notice = rows.length === 1 ? `No app opens “${rows[0].name}”` : "No app opens some of these files"
+            if (rows.length !== 1)
+                return
+            const row = rows[0]
+            menu.openWith.ask(row.mime)
+            menu.browser.noticeAction = { text: "Open With…", run: at => menu.browser.menu.over(at, menu.browser.fileMenu.openWithChoices(row), "Open with") }
+        })
     }
     function openIn(paths: list<string>, app: string, remember: bool): void {
         browser.unpacked(paths, local => browser.run("handlers.open", { paths: local, app: app, remember: remember }, null))

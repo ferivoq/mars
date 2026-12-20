@@ -152,6 +152,10 @@ Contract: `core/INTERFACE.md` 3.1q `explorer`; core half: `core/daemon/src/modul
   `apps_stamp` differs from the stamp of the list held (first use, or the installed apps
   changed: core rereads `.desktop` files when an `applications` folder's mtime moves). Nothing
   is fetched while no menu opens.
+- Opening a file no app opens (`no_app`, and core raised no install prompt) says so by name in
+  the notice line, never core's MIME text, and for one file gives it an Open With… link
+  (`browser.noticeAction`, cleared whenever the notice changes) that pops the same Open with
+  choices upward from the link. Several such files get the words alone.
 - Rename is offered only while `browser.canRename` ("Rename N Items…" while `canRenameMany`); Paste only while the folder can change
   and the clipboard holds files; Cut and Move to Trash are off in a folder that can't change
   (Recents and search rows, whose folders vary, keep them).
