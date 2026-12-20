@@ -3,7 +3,7 @@ use std::path::Path;
 use super::loopback_users::{Holder, Whose};
 use super::snapshot::{CameraFacts, Snapshot};
 use crate::util::viewers::pipewire_readers::Source;
-use crate::util::viewers::{Use, Viewer};
+use crate::util::viewers::{Use, Viewer, add_use};
 
 const PIPEWIRE: &str = "pipewire";
 
@@ -35,20 +35,7 @@ impl InUse {
     }
 
     fn add(&mut self, viewer: Viewer, camera: &str) {
-        let known = self
-            .uses
-            .iter_mut()
-            .find(|known| known.viewer.key == viewer.key);
-        let Some(known) = known else {
-            self.uses.push(Use {
-                viewer,
-                on: vec![camera.to_string()],
-            });
-            return;
-        };
-        if !known.on.iter().any(|other| other == camera) {
-            known.on.push(camera.to_string());
-        }
+        add_use(&mut self.uses, viewer, &[camera.to_string()]);
     }
 
     #[must_use]

@@ -32,7 +32,11 @@ struct Matched<'tab> {
 }
 
 #[must_use]
-pub(super) fn rows<'tab>(words: &[String], tabs: &'tab [Tab], icon: Option<&str>) -> TabRows<'tab> {
+pub(super) fn rows<'tab>(
+    words: &[String],
+    tabs: &'tab [Tab],
+    icon_of: impl Fn(&Tab) -> Option<String>,
+) -> TabRows<'tab> {
     let mut matched: Vec<Matched> = tabs.iter().filter_map(|tab| matched(tab, words)).collect();
     matched.sort_by(|a, b| {
         b.quality
@@ -55,7 +59,7 @@ pub(super) fn rows<'tab>(words: &[String], tabs: &'tab [Tab], icon: Option<&str>
         .iter()
         .map(|found| {
             let mut row = row(found);
-            row.icon = icon.map(String::from);
+            row.icon = icon_of(found.tab);
             row
         })
         .collect();
@@ -96,7 +100,7 @@ fn row(found: &Matched) -> Row {
         found.title.clone(),
         "Switch to Tab",
         found.quality * TAB_WEIGHT,
-        format!("tab:{}:{}", tab.zen, tab.id),
+        format!("tab:{}:{}", tab.pid, tab.id),
     );
     row.sub = match tab.space.as_deref().map(str::trim) {
         Some(space) if !space.is_empty() => format!("{} · {space}", found.site),
@@ -106,7 +110,7 @@ fn row(found: &Matched) -> Row {
     row.running = true;
     row.act = Some(Act::command(
         FOCUS_TAB,
-        json!({"zen": tab.zen, "tab": tab.id}),
+        json!({"zen": tab.pid, "tab": tab.id}),
     ));
     row
 }

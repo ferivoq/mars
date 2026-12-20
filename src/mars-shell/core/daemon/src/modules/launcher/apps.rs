@@ -166,6 +166,14 @@ impl Apps {
     }
 
     #[must_use]
+    pub(super) fn icon_of_pid(&self, pid: u32) -> Option<&str> {
+        self.windows
+            .iter()
+            .filter(|window| window.pid == Some(pid))
+            .find_map(|window| self.installed[window.app?].entry.icon.as_deref())
+    }
+
+    #[must_use]
     pub(super) fn window_keys_titled(&self, pid: u32, title_start: &str) -> Vec<String> {
         self.windows
             .iter()

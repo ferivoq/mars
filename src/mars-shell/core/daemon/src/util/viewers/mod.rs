@@ -7,5 +7,5 @@ mod viewer;
 
 pub use recent::{HOLD, Moment, RecentViewers, Took};
 pub use shell_process::shell_pid;
-pub use use_board::{Use, UseBoard};
-pub use viewer::Viewer;
+pub use use_board::{Use, UseBoard, add_use};
+pub use viewer::{Site, Viewer};

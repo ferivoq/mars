@@ -203,8 +203,9 @@ impl Runner {
             return;
         }
         let Some(folder) = self.tabs.folder().map(Path::to_path_buf) else {
-            cmd.reply
-                .err(CmdError::unavailable("no folder for Zen's sockets".into()));
+            cmd.reply.err(CmdError::unavailable(
+                "no folder for the browsers' sockets".into(),
+            ));
             return;
         };
         let hub = self.ctx.hub.clone();

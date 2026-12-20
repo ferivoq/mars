@@ -1,4 +1,3 @@
-use std::future;
 use std::mem;
 
 use serde_json::{Value, json};
@@ -10,16 +9,37 @@ use super::lineages::Lineages;
 use super::look::{self, Look};
 use super::microphones;
 use super::reading::{self, Reading};
-use crate::util::viewers::{Moment, UseBoard};
+use crate::util::browser_sites::{BrowserSites, Device};
+use crate::util::viewers::{Moment, Use, UseBoard, Viewer};
 
-#[derive(Default)]
 pub(in super::super) struct InUseWatch {
     readings: Vec<Reading>,
     lineages: Lineages,
     board: UseBoard,
+    uses: Vec<Use>,
+    named: Vec<Use>,
+    sites: BrowserSites,
     listed_readers: Vec<u32>,
+    readers: Vec<(u32, Viewer)>,
     looking: JoinSet<Look>,
     look_again: bool,
+}
+
+impl Default for InUseWatch {
+    fn default() -> InUseWatch {
+        InUseWatch {
+            readings: Vec::new(),
+            lineages: Lineages::default(),
+            board: UseBoard::default(),
+            uses: Vec::new(),
+            named: Vec::new(),
+            sites: BrowserSites::new(Device::Microphone),
+            listed_readers: Vec::new(),
+            readers: Vec::new(),
+            looking: JoinSet::new(),
+            look_again: false,
+        }
+    }
 }
 
 impl InUseWatch {
@@ -49,18 +69,55 @@ impl InUseWatch {
         self.looking = JoinSet::new();
         self.look_again = false;
         self.listed_readers.clear();
-        self.board.update(&[], Moment::now());
+        self.readers.clear();
+        self.take(Vec::new());
+    }
+
+    fn take(&mut self, uses: Vec<Use>) {
+        self.uses = uses;
+        self.sites
+            .follow(self.uses.iter().map(|using| &using.viewer));
+        self.show_uses();
+    }
+
+    fn show_uses(&mut self) {
+        self.named = self.sites.named(&self.uses);
+        self.board.update(&self.named, Moment::now());
+    }
+
+    #[cfg(test)]
+    pub(super) fn read_by(readers: Vec<(u32, Viewer)>, named: Vec<Use>) -> InUseWatch {
+        InUseWatch {
+            named,
+            readers,
+            ..InUseWatch::default()
+        }
+    }
+
+    #[must_use]
+    pub(in super::super) fn site_reading(&self, node: u32) -> Option<&str> {
+        let (_, reader) = self.readers.iter().find(|(read_by, _)| *read_by == node)?;
+        let browser = reader.browser.as_ref()?;
+        let mut uses = self
+            .named
+            .iter()
+            .filter(|using| using.viewer.browser.as_ref() == Some(browser));
+        let site = uses.next()?.viewer.site.as_ref()?;
+        uses.next().is_none().then_some(site.name.as_str())
     }
 
     pub(in super::super) async fn found(&mut self) {
-        let Some(looked) = self.looking.join_next().await else {
-            return future::pending().await;
-        };
-        let looked = looked.expect("a look never panics");
-        self.board.update(&looked.uses, Moment::now());
-        self.listed_readers = looked.listed_readers;
-        if mem::take(&mut self.look_again) {
-            self.look();
+        tokio::select! {
+            Some(looked) = self.looking.join_next() => {
+                let looked = looked.expect("a look never panics");
+                self.take(looked.uses);
+                self.listed_readers = looked.listed_readers;
+                self.readers = looked.readers;
+                if mem::take(&mut self.look_again) {
+                    self.look();
+                }
+            }
+            () = self.sites.changed() => self.show_uses(),
         }
     }
 

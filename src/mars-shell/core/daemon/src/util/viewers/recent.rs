@@ -73,11 +73,10 @@ impl RecentViewers {
         self.0
             .iter()
             .map(|recent| {
-                json!({
-                    "key": recent.viewer.key, "name": recent.viewer.name,
-                    "icon": recent.viewer.icon, "at": recent.ended.wall,
-                    "picture": recent.took == Took::Picture,
-                })
+                let mut seen = recent.viewer.to_json();
+                seen["at"] = json!(recent.ended.wall);
+                seen["picture"] = json!(recent.took == Took::Picture);
+                seen
             })
             .collect()
     }

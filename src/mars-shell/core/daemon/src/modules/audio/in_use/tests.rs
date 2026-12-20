@@ -6,8 +6,11 @@ use super::super::pw::{Client, Link, Model, Node};
 use super::lineages::Lineages;
 use super::microphones::{all_muted, microphones};
 use super::reading::{Reading, readings};
+use super::watch::InUseWatch;
 use super::who::{Facts, Who, who};
+use crate::util::browser_sites::Browser;
 use crate::util::process_stat::{self, Ancestor};
+use crate::util::viewers::{Site, Use, Viewer};
 
 const RUNNING: i32 = 3;
 const SUSPENDED: i32 = 1;
@@ -353,4 +356,50 @@ fn with_nobody_reading_muted_is_the_default_microphones_mute() {
     assert!(all_muted(&read, muted_when(&[ONE_MICROPHONE])));
     assert!(!all_muted(&read, muted_when(&[MICROPHONE])));
     assert!(!all_muted(&microphones(&model, &[], None), |_| true));
+}
+
+fn browser_reader(pid: u32) -> Viewer {
+    Viewer {
+        browser: Some(Browser {
+            pid,
+            socket: format!("/run/zen/{pid}.sock").into(),
+        }),
+        ..Viewer::named("Zen".into(), None)
+    }
+}
+
+fn at_site(reader: &Viewer, name: &str) -> Use {
+    Use {
+        viewer: reader.at_site(&Site {
+            name: name.into(),
+            tabs: vec!["1".into()],
+        }),
+        on: Vec::new(),
+    }
+}
+
+#[test]
+fn a_browser_recording_is_named_by_its_site_only_while_one_site_alone_uses_the_microphone() {
+    let zen = browser_reader(4242);
+    let readers = vec![(APP, zen.clone())];
+    let one = InUseWatch::read_by(readers.clone(), vec![at_site(&zen, "meet.example")]);
+    assert_eq!(one.site_reading(APP), Some("meet.example"));
+    assert_eq!(one.site_reading(MICROPHONE), None);
+    let two = vec![at_site(&zen, "meet.example"), at_site(&zen, "talk.example")];
+    assert_eq!(
+        InUseWatch::read_by(readers.clone(), two).site_reading(APP),
+        None
+    );
+    let with_private = vec![
+        at_site(&zen, "meet.example"),
+        Use {
+            viewer: zen.clone(),
+            on: Vec::new(),
+        },
+    ];
+    assert_eq!(
+        InUseWatch::read_by(readers, with_private).site_reading(APP),
+        None,
+        "a page with no site (a private window) may be the one recording"
+    );
 }

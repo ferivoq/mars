@@ -110,7 +110,7 @@ fn named_as_linked_devices(ctx: &Ctx, devices: &mut [Endpoint]) {
     }
 }
 
-fn publish(ctx: &Ctx, read: &mut endpoints::Read) {
+fn publish(ctx: &Ctx, read: &mut endpoints::Read, in_use: &InUseWatch) {
     named_as_linked_devices(ctx, &mut read.sinks);
     named_as_linked_devices(ctx, &mut read.sources);
     ctx.list("audio.sinks", view::devices(&read.sinks, read.default_sink));
@@ -121,7 +121,17 @@ fn publish(ctx: &Ctx, read: &mut endpoints::Read) {
     let apps = desktop::installed_apps();
     let icons = |e: &Endpoint| stream_icons(&apps, e);
     ctx.list("audio.streams", view::streams(&read.streams, &icons));
-    ctx.list("audio.recording", view::streams(&read.recordings, &icons));
+    let mut recordings = view::streams(&read.recordings, &icons);
+    for row in &mut recordings {
+        let node = row["node"]
+            .as_u64()
+            .and_then(|node| u32::try_from(node).ok());
+        if let Some(site) = node.and_then(|node| in_use.site_reading(node)) {
+            row["site"] = json!(site);
+            row["title"] = json!(site);
+        }
+    }
+    ctx.list("audio.recording", recordings);
     ctx.state("audio", view::state(read, Status::Ready));
 }
 
@@ -146,7 +156,7 @@ struct Connected<'a> {
 impl Connected<'_> {
     fn publish(&mut self, ctx: &Ctx) -> endpoints::Read {
         let mut read = self.mixer.read(&self.reader.model);
-        publish(ctx, &mut read);
+        publish(ctx, &mut read, &self.in_use);
         self.default_source = read.default_source;
         self.publish_in_use(ctx);
         read
@@ -318,7 +328,9 @@ async fn read_until_lost(ctx: &Ctx, connected: &mut Connected<'_>) -> std::io::E
             () = util::sleep_until(connected.tuner.retires_at()) => {
                 connected.publish_and_follow(ctx).await;
             }
-            () = connected.in_use.found() => connected.publish_in_use(ctx),
+            () = connected.in_use.found() => {
+                connected.publish(ctx);
+            }
             () = util::sleep_until(in_use_expires_at) => connected.in_use_expired(ctx),
         }
     }

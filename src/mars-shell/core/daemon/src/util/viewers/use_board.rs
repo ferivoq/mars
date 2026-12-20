@@ -10,6 +10,24 @@ pub struct Use {
     pub on: Vec<String>,
 }
 
+pub fn add_use(uses: &mut Vec<Use>, viewer: Viewer, on: &[String]) {
+    let Some(known) = uses.iter_mut().find(|known| known.viewer.key == viewer.key) else {
+        uses.push(Use {
+            viewer,
+            on: on.to_vec(),
+        });
+        return;
+    };
+    if known.viewer.browser != viewer.browser {
+        known.viewer.browser = None;
+    }
+    for device in on {
+        if !known.on.contains(device) {
+            known.on.push(device.clone());
+        }
+    }
+}
+
 #[derive(Debug)]
 struct Entry {
     viewer: Viewer,
@@ -20,10 +38,10 @@ struct Entry {
 
 impl Entry {
     fn to_json(&self) -> Value {
-        json!({
-            "key": self.viewer.key, "name": self.viewer.name, "icon": self.viewer.icon,
-            "since": self.started.wall, "live": self.ended.is_none(),
-        })
+        let mut app = self.viewer.to_json();
+        app["since"] = json!(self.started.wall);
+        app["live"] = json!(self.ended.is_none());
+        app
     }
 }
 
@@ -35,12 +53,14 @@ pub struct UseBoard {
 
 impl UseBoard {
     pub fn update(&mut self, uses: &[Use], now: Moment) {
+        self.name_sites(uses);
         for entry in &mut self.entries {
             match uses
                 .iter()
                 .find(|using| using.viewer.key == entry.viewer.key)
             {
                 Some(using) => {
+                    entry.viewer.clone_from(&using.viewer);
                     entry.on.clone_from(&using.on);
                     entry.ended = None;
                 }
@@ -50,11 +70,7 @@ impl UseBoard {
             }
         }
         for using in uses {
-            let shown = self
-                .entries
-                .iter()
-                .any(|entry| entry.viewer.key == using.viewer.key);
-            if !shown {
+            if !self.shows(&using.viewer.key) {
                 self.entries.push(Entry {
                     viewer: using.viewer.clone(),
                     on: using.on.clone(),
@@ -63,6 +79,30 @@ impl UseBoard {
                 });
             }
         }
+    }
+
+    fn name_sites(&mut self, uses: &[Use]) {
+        for using in uses.iter().filter(|using| using.viewer.site.is_some()) {
+            if self.shows(&using.viewer.key) {
+                continue;
+            }
+            let browser_row = self.entries.iter_mut().find(|entry| {
+                entry.ended.is_none()
+                    && entry.viewer.site.is_none()
+                    && entry.viewer.browser.is_some()
+                    && entry.viewer.browser == using.viewer.browser
+                    && !uses
+                        .iter()
+                        .any(|other| other.viewer.key == entry.viewer.key)
+            });
+            if let Some(entry) = browser_row {
+                entry.viewer.clone_from(&using.viewer);
+            }
+        }
+    }
+
+    fn shows(&self, key: &str) -> bool {
+        self.entries.iter().any(|entry| entry.viewer.key == key)
     }
 
     pub fn expire(&mut self, now: Instant) {
@@ -114,6 +154,8 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+    use crate::util::browser_sites::Browser;
+    use crate::util::viewers::Site;
 
     fn using(name: &str) -> Use {
         Use {
@@ -164,6 +206,65 @@ mod tests {
         board.expire(start + Duration::from_secs(30));
         assert_eq!(shown(&board), [("Zen".into(), true)]);
         assert_eq!(board.next_deadline(), None);
+    }
+
+    fn zen_in(browser: &Browser) -> Viewer {
+        Viewer {
+            browser: Some(browser.clone()),
+            ..Viewer::named("Zen".to_string(), None)
+        }
+    }
+
+    #[test]
+    fn two_copies_of_one_browser_are_one_row_that_names_no_site() {
+        let copy = |pid: u32| {
+            zen_in(&Browser {
+                pid,
+                socket: format!("/run/{pid}.sock").into(),
+            })
+        };
+        let mut uses = Vec::new();
+        add_use(&mut uses, copy(7), &["mic".to_string()]);
+        add_use(&mut uses, copy(7), &["mic".to_string()]);
+        assert!(uses[0].viewer.browser.is_some());
+        add_use(&mut uses, copy(8), &["usb".to_string()]);
+        assert_eq!(uses.len(), 1);
+        assert_eq!(uses[0].viewer.browser, None);
+        assert_eq!(uses[0].on, ["mic", "usb"]);
+    }
+
+    #[test]
+    fn a_browser_row_named_late_becomes_its_site_without_ending() {
+        let start = Instant::now();
+        let browser = Browser {
+            pid: 7,
+            socket: "/run/7.sock".into(),
+        };
+        let zen = zen_in(&browser);
+        let meet = zen.at_site(&Site {
+            name: "meet.example.org".into(),
+            tabs: vec!["1".into()],
+        });
+        let mut board = UseBoard::default();
+        board.update(
+            &[Use {
+                viewer: zen,
+                on: vec![],
+            }],
+            at(start, 0),
+        );
+        board.update(
+            &[Use {
+                viewer: meet,
+                on: vec![],
+            }],
+            at(start, 1),
+        );
+        board.expire(start + Duration::from_secs(30));
+        assert_eq!(board.apps().len(), 1);
+        assert_eq!(board.apps()[0]["site"], "meet.example.org");
+        assert_eq!(board.apps()[0]["since"], json!(0.0));
+        assert!(board.recent().is_empty());
     }
 
     #[test]

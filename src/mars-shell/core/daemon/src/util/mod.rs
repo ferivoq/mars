@@ -4,6 +4,7 @@ pub mod app_scope;
 pub mod arrivals;
 pub mod atomic_file;
 pub mod base64;
+pub mod browser_sites;
 pub mod bus_call;
 pub mod bus_json;
 pub mod charge;

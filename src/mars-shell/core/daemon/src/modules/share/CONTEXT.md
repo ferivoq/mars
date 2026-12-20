@@ -27,6 +27,10 @@ a guess by time, not a link: a call up to 3 s before or after the pick began nam
 the frontend makes to xdph carries only an app id (empty for an app that isn't sandboxed), so it
 names less. Two apps asking at once could swap names; without the monitor the row has none.
 
+When the asker is a hooked browser (`util/browser_sites`), its hook is asked `screen-asked`
+(peer checked): the one site whose share it allowed in the last 5 s, else null. It becomes the
+requester's `site`, given only with an `app`.
+
 ## Where the windows are
 
 `hypr.overview` per offered screen (through the hub), so stacking, the scrolling layout's

@@ -26,6 +26,7 @@ use super::things;
 use super::things::Thing;
 use super::timers;
 use super::timers::Pending;
+use super::zen_tabs;
 use super::zen_tabs::Tab;
 use crate::util::py;
 
@@ -90,14 +91,22 @@ pub(super) fn ranked(
 
 fn zen_rows(words: &[String], index: &Index, joined: Joined, now: f64) -> ZenRows {
     let icon = index.apps.icon(pages::ZEN_DESKTOP_ID);
-    let tabs = tabs::rows(words, joined.tabs, icon);
+    let icon_of = |tab: &Tab| {
+        let zen_icon = icon.filter(|_| tab.browser == zen_tabs::ZEN_FOLDER);
+        index
+            .apps
+            .icon_of_pid(tab.pid)
+            .or(zen_icon)
+            .map(String::from)
+    };
+    let tabs = tabs::rows(words, joined.tabs, icon_of);
     let claimed_windows = tabs
         .fronts
         .iter()
         .flat_map(|tab| {
             index
                 .apps
-                .window_keys_titled(tab.zen, &tabs::shown_title(tab))
+                .window_keys_titled(tab.pid, &tabs::shown_title(tab))
         })
         .collect();
     let open_urls: HashSet<&str> = joined.tabs.iter().map(|tab| tab.url.as_str()).collect();

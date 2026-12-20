@@ -14,7 +14,7 @@ Facts the code can't show. Goldens in `core/goldens/launcher.jsonl`
 - A query that also reads as a conversion skips the Things: "100 c to f" is not "Connect VPN
   to France".
 - Zen's pages (bookmarks and history) are looked up off the loop after every keystroke, its open
-  tabs once per open; both join the rows a moment later ("Pages from Zen", "Open tabs in Zen").
+  tabs once per open; both join the rows a moment later ("Pages from Zen", "Open tabs in the browsers").
 - The slow side (a conversion through qalc, a look-up) is asked 250 ms after typing stops, one
   job at a time; a query asked while qalc runs waits, and only the newest one does. An answer
   for an older generation is dropped. qalc's answers are remembered (64), a failure is not.
@@ -346,26 +346,30 @@ Arithmetic is worked out here with CPython's number rules, which the goldens pin
   rows are listed.
 - Not here: open tabs (they need a browser extension).
 
-## Open tabs in Zen (`zen_tabs.rs`, `tabs.rs`)
+## Open tabs in the browsers (`zen_tabs.rs`, `tabs.rs`)
 
-- Zen's startup hook (`mars/.local/share/mars/browser/startup.sys.mjs`, shared by the Firefox
-  family) listens on `$XDG_RUNTIME_DIR/mars-browser/zen/<zen pid>.sock`, one per Zen process
-  (the other browsers' sockets sit in folders of their own: their tabs would show Zen's icon). One request per connection,
-  one line each way: `tabs` gives `{tabs: [{id, title, url, space, selected, last_used, …}]}`
-  (http(s) only, no private windows); `focus ID` selects the tab and answers `{ok, title}`, the
-  title of its window afterwards. A refused connection (a Zen that died), EOF or garbage (a hook
-  from before this protocol) means no tabs. Core never deletes a socket: mars-theme does. A test
-  core reads only `MARS_CORE_ZEN_TABS`.
+- The browser startup hook (`mars/.local/share/mars/browser/startup.sys.mjs`, shared by the
+  Firefox family) listens on `$XDG_RUNTIME_DIR/mars-browser/<app>/<pid>.sock`, one per browser
+  process (`zen`, `firefox`…), and every one is asked. One request per connection, one line
+  each way: `tabs` gives `{tabs: [{id, title, url, space, selected, last_used, …}]}` (http(s)
+  only, no private windows; `space` is Zen's); `focus ID` selects the tab and answers `{ok,
+  title}`, the title of its window afterwards. A refused connection (a browser that died), EOF
+  or garbage (a hook from before this protocol) means no tabs. Core never deletes a socket:
+  mars-theme does. A test core reads only `MARS_CORE_BROWSER_SOCKETS` (the folder holding the
+  `<app>` folders).
+- A tab row has the icon of its browser's window (the desktop entry of a window with that pid),
+  else Zen's for a tab of Zen's folder, else none: a Firefox tab never shows Zen's icon.
 - Asked once per open, at the first query with 3 or more letters, every socket at once, each
-  with 500 ms to answer (a hung Zen costs the tabs, never the typing); held until the launcher
+  with 500 ms to answer (a hung browser costs its tabs, never the typing); held until the launcher
   hides. Without the launcher shown (a test, ctl) they are dropped after the answer is shown.
 - An open tab is closer to a window than to a page: score = match × 0.9 on title, site and
   address (windows are × 0.92), adjacent letters only, at most 3, ties to the newest
   `last_used`. Same 3-letter minimum as pages. A page whose URL is open in a tab is not shown as
-  a page; a Zen window whose title starts with the title of a shown tab that is its front tab
+  a page; a browser window whose title starts with the title of a shown tab that is its front tab
   (`selected`) is not shown as a window. Tabs don't count against the web fallback.
 - A row: the title (else the address), the site and the space below it, caption "Switch to Tab",
-  Zen's icon with the running dot. Enter is `launcher.focus_tab {zen, tab}`: Zen selects it
+  its browser's icon with the running dot. Enter is `launcher.focus_tab {zen: pid, tab}` (`zen`
+  is any hooked browser's pid): the browser selects it
   (switching space), but it can't raise its own window on Wayland, so core then focuses that
   pid's window through `hypr.focus_window`: the one whose title is the title Zen answered, else
   that pid's most recently focused one (a tab that was unloaded answers before its page has a

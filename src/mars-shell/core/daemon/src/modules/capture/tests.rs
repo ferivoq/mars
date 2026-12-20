@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use super::board::{Board, EntryId, Route};
@@ -9,7 +9,8 @@ use super::session::{Kind, Session, SessionId, Share};
 use super::shot_notes::Shot;
 use super::tools::{Area, Kept, Tool};
 use super::viewer::Watching;
-use crate::util::viewers::{Moment, Viewer};
+use crate::util::browser_sites::Browser;
+use crate::util::viewers::{Moment, Site, Viewer};
 
 fn screen(target: &str) -> Share {
     Share {
@@ -19,11 +20,48 @@ fn screen(target: &str) -> Share {
 }
 
 fn app(name: &str) -> Viewer {
+    Viewer::named(name.into(), Some(format!("{}-icon", name.to_lowercase())))
+}
+
+fn zen() -> Viewer {
     Viewer {
-        key: name.to_lowercase(),
-        name: Some(name.into()),
-        icon: Some(format!("{}-icon", name.to_lowercase())),
+        browser: Some(Browser {
+            pid: 4242,
+            socket: "/run/zen/4242.sock".into(),
+        }),
+        ..app("Zen")
     }
+}
+
+fn at_site(name: &str, tabs: &[&str]) -> Viewer {
+    zen().at_site(&Site {
+        name: name.into(),
+        tabs: tabs.iter().map(|tab| (*tab).into()).collect(),
+    })
+}
+
+fn share_by_zen(board: &mut Board, id: u64, now: Moment) {
+    board.start(
+        EntryId::Named(SessionId(id)),
+        &screen("eDP-1"),
+        Watching {
+            route: Route::Direct,
+            viewers: vec![zen()],
+        },
+        now,
+    );
+}
+
+fn live_keys(board: &Board) -> Vec<String> {
+    board.view(true)["apps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|app| app["live"] == json!(true))
+        .map(|app| app["key"].as_str().unwrap().to_string())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect()
 }
 
 fn at(start: Instant, seconds: f64) -> Moment {
@@ -214,7 +252,10 @@ fn a_single_picture_is_held_then_remembered() {
     assert!(shown["apps"].as_array().unwrap().is_empty());
     assert_eq!(
         shown["recent"],
-        json!([{"key": "ghostty", "name": "Ghostty", "icon": "ghostty-icon", "at": 1000.4, "picture": true}])
+        json!([{
+            "key": "ghostty", "name": "Ghostty", "icon": "ghostty-icon", "site": null,
+            "browser": null, "tabs": [], "at": 1000.4, "picture": true,
+        }])
     );
     board.expire(start + Duration::from_secs(700));
     assert!(board.view(true)["recent"].as_array().unwrap().is_empty());
@@ -256,7 +297,7 @@ fn a_recording_is_live_and_stoppable_until_it_ends() {
         obs["shares"],
         json!([{"kind": "screen", "target": "eDP-1"}, {"kind": "window", "target": "Notes"}])
     );
-    assert_eq!(board.live_sessions_of("obs"), [SessionId(4), SessionId(5)]);
+    assert_eq!(board.stops_of("obs").sessions, [SessionId(4), SessionId(5)]);
 
     board.end(SessionId(4), at(start, 60.0));
     let shown = board.view(true);
@@ -267,7 +308,7 @@ fn a_recording_is_live_and_stoppable_until_it_ends() {
     board.end(SessionId(5), at(start, 61.0));
     let shown = board.view(true);
     assert_eq!(shown["apps"][0]["picture"], false);
-    assert!(board.live_sessions_of("obs").is_empty());
+    assert!(board.stops_of("obs").sessions.is_empty());
 }
 
 #[test]
@@ -287,7 +328,7 @@ fn a_portal_share_shows_every_app_reading_it() {
     assert_eq!(shown["apps"][0]["name"], "Zen");
     assert_eq!(shown["apps"][1]["name"], "Discord");
     assert_eq!(shown["apps"][1]["portal"], true);
-    assert_eq!(board.live_sessions_of("discord"), [SessionId(9)]);
+    assert_eq!(board.stops_of("discord").sessions, [SessionId(9)]);
 }
 
 #[test]
@@ -330,7 +371,7 @@ fn a_plugin_that_leaves_hands_its_captures_to_hyprlands_count() {
         at(start, 0.0),
     );
     board.unname_live();
-    assert!(board.live_sessions_of("obs").is_empty());
+    assert!(board.stops_of("obs").sessions.is_empty());
     assert_eq!(board.view(false)["apps"][0]["name"], "OBS");
     board.end_unnamed(&screen("eDP-1"), at(start, 5.0));
     assert_eq!(board.view(false)["apps"][0]["live"], false);
@@ -378,13 +419,143 @@ fn a_new_portal_share_is_credited_to_the_app_that_just_joined() {
         portal(vec![app("Zen"), app("Discord")]),
         at(start, 1.0),
     );
-    assert_eq!(board.live_sessions_of("zen"), [SessionId(1)]);
-    assert_eq!(board.live_sessions_of("discord"), [SessionId(2)]);
+    assert_eq!(board.stops_of("zen").sessions, [SessionId(1)]);
+    assert_eq!(board.stops_of("discord").sessions, [SessionId(2)]);
     board.start(
         EntryId::Named(SessionId(3)),
         &screen("DP-1"),
         portal(vec![app("Zen"), app("Discord")]),
         at(start, 2.0),
     );
-    assert_eq!(board.live_sessions_of("zen"), [SessionId(1), SessionId(3)]);
+    assert_eq!(board.stops_of("zen").sessions, [SessionId(1), SessionId(3)]);
+}
+
+#[test]
+fn a_browser_share_split_into_its_sites_ends_whole_once_unnamed() {
+    let start = Instant::now();
+    let mut board = Board::default();
+    share_by_zen(&mut board, 1, at(start, 0.0));
+    let named = [
+        at_site("meet.example", &["3"]),
+        at_site("docs.example", &["4"]),
+    ];
+    board.rename(EntryId::Named(SessionId(1)), &zen(), &named, at(start, 1.0));
+    assert_eq!(live_keys(&board), ["zen/docs.example", "zen/meet.example"]);
+    board.unname_live();
+    board.rename(EntryId::Unnamed(1), &zen(), &named, at(start, 2.0));
+    assert_eq!(live_keys(&board).len(), 2);
+    board.end_unnamed(&screen("eDP-1"), at(start, 3.0));
+    assert!(live_keys(&board).is_empty());
+}
+
+#[test]
+fn a_site_row_stops_its_own_shares_whole_and_its_tabs_in_shared_ones() {
+    let start = Instant::now();
+    let mut board = Board::default();
+    share_by_zen(&mut board, 1, at(start, 0.0));
+    let one = [at_site("meet.example", &["3"])];
+    board.rename(EntryId::Named(SessionId(1)), &zen(), &one, at(start, 1.0));
+    let alone = board.stops_of("zen/meet.example");
+    assert_eq!(alone.sessions, [SessionId(1)]);
+    assert!(alone.tabs.is_empty());
+    share_by_zen(&mut board, 2, at(start, 2.0));
+    let two = [
+        at_site("meet.example", &["3"]),
+        at_site("docs.example", &["4"]),
+    ];
+    for id in [1, 2] {
+        board.rename(EntryId::Named(SessionId(id)), &zen(), &two, at(start, 3.0));
+    }
+    let zen_browser = zen().browser.unwrap();
+    for (key, tab) in [("zen/meet.example", "3"), ("zen/docs.example", "4")] {
+        let stops = board.stops_of(key);
+        assert!(stops.sessions.is_empty(), "{key} shares its captures");
+        assert_eq!(stops.tabs, [(zen_browser.clone(), tab.to_string())]);
+    }
+    let view = board.view(true);
+    let stoppable: Vec<&Value> = view["apps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|app| &app["stoppable"])
+        .collect();
+    assert_eq!(stoppable, [&json!(true), &json!(true)]);
+}
+
+#[test]
+fn a_site_opened_in_another_tab_keeps_its_row() {
+    let start = Instant::now();
+    let mut board = Board::default();
+    share_by_zen(&mut board, 1, at(start, 0.0));
+    let id = EntryId::Named(SessionId(1));
+    board.rename(
+        id,
+        &zen(),
+        &[at_site("meet.example", &["3"])],
+        at(start, 1.0),
+    );
+    let both = [at_site("meet.example", &["3", "5"])];
+    board.rename(id, &zen(), &both, at(start, 2.0));
+    let apps = board.view(true)["apps"].clone();
+    assert_eq!(apps.as_array().unwrap().len(), 1);
+    assert_eq!(apps[0]["since"], json!(1000.0));
+    assert_eq!(apps[0]["tabs"], json!(["3", "5"]));
+}
+
+#[test]
+fn two_unnamed_browser_shares_end_one_at_a_time() {
+    let start = Instant::now();
+    let mut board = Board::default();
+    let named = [at_site("meet.example", &["3"])];
+    for id in [1, 2] {
+        share_by_zen(
+            &mut board,
+            id,
+            at(start, f64::from(u8::try_from(id).unwrap())),
+        );
+        board.rename(
+            EntryId::Named(SessionId(id)),
+            &zen(),
+            &named,
+            at(start, 2.5),
+        );
+    }
+    board.unname_live();
+    board.end_unnamed(&screen("eDP-1"), at(start, 3.0));
+    assert_eq!(live_keys(&board), ["zen/meet.example"]);
+    board.end_unnamed(&screen("eDP-1"), at(start, 4.0));
+    assert!(live_keys(&board).is_empty());
+}
+
+#[test]
+fn a_site_that_leaves_soon_after_joining_a_long_share_took_no_picture() {
+    let start = Instant::now();
+    let mut board = Board::default();
+    share_by_zen(&mut board, 1, at(start, 0.0));
+    let id = EntryId::Named(SessionId(1));
+    board.rename(
+        id,
+        &zen(),
+        &[at_site("meet.example", &["3"])],
+        at(start, 1.0),
+    );
+    let both = [
+        at_site("meet.example", &["3"]),
+        at_site("docs.example", &["4"]),
+    ];
+    board.rename(id, &zen(), &both, at(start, 60.0));
+    board.rename(
+        id,
+        &zen(),
+        &[at_site("meet.example", &["3"])],
+        at(start, 60.5),
+    );
+    let apps = board.view(true)["apps"].clone();
+    let docs = apps
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|app| app["key"] == "zen/docs.example")
+        .unwrap();
+    assert_eq!(docs["picture"], false);
 }

@@ -9,7 +9,7 @@ use super::reading::Reading;
 use super::who::{self, Facts};
 use crate::util::process_stat::{self, Ancestor};
 use crate::util::user_manager::UserManager;
-use crate::util::viewers::Use;
+use crate::util::viewers::{Use, Viewer, add_use};
 
 const PULSE_UNIT: &str = "pipewire-pulse.service";
 const OWN_UNITS: [&str; 3] = [
@@ -29,6 +29,7 @@ struct MainPids {
 pub(super) struct Look {
     pub uses: Vec<Use>,
     pub listed_readers: Vec<u32>,
+    pub readers: Vec<(u32, Viewer)>,
 }
 
 pub(super) async fn look(readings: Vec<Reading>, lineages: HashMap<u32, Vec<Ancestor>>) -> Look {
@@ -39,12 +40,8 @@ pub(super) async fn look(readings: Vec<Reading>, lineages: HashMap<u32, Vec<Ance
             continue;
         };
         look.listed_readers.push(reading.node);
-        if !look.uses.iter().any(|known| known.viewer.key == viewer.key) {
-            look.uses.push(Use {
-                viewer,
-                on: Vec::new(),
-            });
-        }
+        look.readers.push((reading.node, viewer.clone()));
+        add_use(&mut look.uses, viewer, &[]);
     }
     look
 }

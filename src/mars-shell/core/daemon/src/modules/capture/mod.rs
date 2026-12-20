@@ -24,6 +24,7 @@ use tokio::time::Instant;
 use crate::mailbox::{Cmd, CmdError};
 use crate::module::{BoxFuture, Ctx, Module};
 use crate::modules::hypr::socket;
+use crate::util::browser_sites::{self, BrowserSites, Device};
 use crate::util::process_stat::Ancestor;
 use crate::util::sleep_until;
 use crate::util::viewers::Moment;
@@ -66,8 +67,10 @@ impl Module for Capture {
                     () = sleep_until(watcher.board.next_deadline()) => {
                         watcher.board.expire(Instant::now());
                     }
+                    () = watcher.sites.changed() => watcher.name_sites(),
                     cmd = ctx.cmd() => watcher.answer(&ctx, cmd).await,
                 }
+                watcher.sites.follow(watcher.board.live_askers());
                 ctx.state(TOPIC, watcher.board.view(watcher.named));
             }
         })
@@ -76,6 +79,7 @@ impl Module for Capture {
 
 struct Watcher {
     board: Board,
+    sites: BrowserSites,
     named: bool,
     own: OwnProcesses,
     picker: Option<Picker>,
@@ -92,6 +96,7 @@ impl Watcher {
     fn new(ended: UnboundedSender<Ancestor>) -> Watcher {
         Watcher {
             board: Board::default(),
+            sites: BrowserSites::new(Device::Screen),
             named: false,
             own: OwnProcesses::default(),
             picker: None,
@@ -166,6 +171,11 @@ impl Watcher {
             watching,
             Moment::now(),
         );
+        self.name_sites();
+    }
+
+    fn name_sites(&mut self) {
+        self.board.name_sites(&mut self.sites, Moment::now());
     }
 
     async fn answer(&mut self, ctx: &Ctx, cmd: Cmd) {
@@ -318,19 +328,26 @@ impl Watcher {
                 .reply
                 .err(CmdError::bad_request("capture.stop needs {key}".into()));
         };
-        let sessions = self.board.live_sessions_of(key);
-        if sessions.is_empty() {
+        let stops = self.board.stops_of(key);
+        if stops.sessions.is_empty() && stops.tabs.is_empty() {
             return cmd
                 .reply
                 .err(CmdError::not_found(format!("nothing of {key} to stop")));
         }
         let mut stopped = 0;
-        for id in sessions {
+        for id in stops.sessions {
             let code = format!("return hl.plugin.mars_capture.stop({id})");
             if socket::lua_returned(&code)
                 .await
                 .is_ok_and(|said| said == "true")
             {
+                stopped += 1;
+            }
+        }
+        for (browser, tab) in stops.tabs {
+            let said: Option<Value> =
+                browser_sites::ask(&browser.socket, &format!("stop-screen {tab}")).await;
+            if said.is_some_and(|said| said["ok"] == true) {
                 stopped += 1;
             }
         }

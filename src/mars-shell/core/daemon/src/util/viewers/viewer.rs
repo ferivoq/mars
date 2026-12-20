@@ -1,14 +1,25 @@
+use serde_json::{Value, json};
+
 use super::pipewire_readers::{self, Reader, Source};
+use crate::util::browser_sites::Browser;
 use crate::util::desktop;
 use crate::util::requester::Requester;
 
 const UNKNOWN_KEY: &str = "unknown";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Site {
+    pub name: String,
+    pub tabs: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Viewer {
     pub key: String,
     pub name: Option<String>,
     pub icon: Option<String>,
+    pub site: Option<Site>,
+    pub browser: Option<Browser>,
 }
 
 impl Viewer {
@@ -18,6 +29,8 @@ impl Viewer {
             key: UNKNOWN_KEY.to_string(),
             name: None,
             icon: None,
+            site: None,
+            browser: None,
         }
     }
 
@@ -30,13 +43,36 @@ impl Viewer {
             key: name.to_lowercase(),
             name: Some(name),
             icon,
+            site: None,
+            browser: None,
         }
     }
 
     pub async fn of_process(pid: u32) -> Option<Viewer> {
         let requester = Requester::of(pid).await?;
         let name = requester.app.unwrap_or(requester.process);
-        Some(Viewer::named(name, requester.icon))
+        let viewer = Viewer::named(name, requester.icon);
+        let browser = Browser::of_process(pid).await;
+        Some(Viewer { browser, ..viewer })
+    }
+
+    #[must_use]
+    pub fn at_site(&self, site: &Site) -> Viewer {
+        Viewer {
+            key: format!("{}/{}", self.key, site.name),
+            site: Some(site.clone()),
+            ..self.clone()
+        }
+    }
+
+    #[must_use]
+    pub fn to_json(&self) -> Value {
+        json!({
+            "key": self.key, "name": self.name, "icon": self.icon,
+            "site": self.site.as_ref().map(|site| &site.name),
+            "browser": self.browser.as_ref().map(|browser| browser.pid),
+            "tabs": self.site.as_ref().map_or(&[][..], |site| &site.tabs[..]),
+        })
     }
 
     pub async fn all_reading(source: &Source) -> Vec<Viewer> {

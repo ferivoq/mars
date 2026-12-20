@@ -75,7 +75,9 @@ PipeWire can and cannot say is here; the guarantee and its limits are in
   `stoppable` while a named capture of it is live.
 - `capture.stop {key}` calls `hl.plugin.mars_capture.stop(ID)` for each live named capture of
   that app. Hyprland ends the session; a wlr-screencopy client gets `failed` and may ask again,
-  and then shows again.
+  and then shows again. A website's row (`util/browser_sites`) whose capture other sites of
+  that browser also name can't end it: it asks the browser to stop that site's tabs' shares
+  instead (`stop-screen TAB`), and the capture ends once the last tab using it stops.
 
 ## Screenshot notes
 

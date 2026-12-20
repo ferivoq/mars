@@ -1,4 +1,3 @@
-use std::future;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -10,6 +9,7 @@ use tokio::time::Instant;
 use super::in_use::{Certainty, InUse};
 use super::loopback_users;
 use super::snapshot::Snapshot;
+use crate::util::browser_sites::{BrowserSites, Device};
 use crate::util::viewers::{self, Moment, UseBoard};
 
 const SETTLES_AFTER: Duration = Duration::from_millis(400);
@@ -23,14 +23,28 @@ pub(super) struct Looked {
     pub settings_pid: Option<u32>,
 }
 
-#[derive(Default)]
 pub(super) struct UseWatch {
     in_use: InUse,
     board: UseBoard,
+    sites: BrowserSites,
     looking: JoinSet<InUse>,
     look_again: bool,
     next_look_at: Option<Instant>,
     streaming_since: Option<Instant>,
+}
+
+impl Default for UseWatch {
+    fn default() -> UseWatch {
+        UseWatch {
+            in_use: InUse::default(),
+            board: UseBoard::default(),
+            sites: BrowserSites::new(Device::Camera),
+            looking: JoinSet::new(),
+            look_again: false,
+            next_look_at: None,
+            streaming_since: None,
+        }
+    }
 }
 
 impl UseWatch {
@@ -74,14 +88,23 @@ impl UseWatch {
     }
 
     fn take(&mut self, in_use: InUse) {
-        self.board.update(in_use.uses(), Moment::now());
         self.in_use = in_use;
+        let viewers = self.in_use.uses().iter().map(|using| &using.viewer);
+        self.sites.follow(viewers);
+        self.show_uses();
+    }
+
+    fn show_uses(&mut self) {
+        let named = self.sites.named(self.in_use.uses());
+        self.board.update(&named, Moment::now());
     }
 
     pub(super) async fn found(&mut self) {
-        match self.looking.join_next().await {
-            Some(looked) => self.take(looked.expect("a look never panics")),
-            None => future::pending().await,
+        tokio::select! {
+            Some(looked) = self.looking.join_next() => {
+                self.take(looked.expect("a look never panics"));
+            }
+            () = self.sites.changed() => self.show_uses(),
         }
     }
 

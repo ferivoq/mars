@@ -658,9 +658,14 @@ fn zens_that_say_nothing(folder: &Path) {
 }
 
 fn tabs_world() -> (World, Heard, Heard) {
-    let mut world = world("tabs");
+    tabs_world_named("tabs")
+}
+
+fn tabs_world_named(name: &str) -> (World, Heard, Heard) {
+    let mut world = world(name);
     let run = world.dir.join("run");
-    let tabs = world.dir.join("tabs");
+    let browsers = world.dir.join("browsers");
+    let tabs = browsers.join("zen");
     fs::create_dir_all(&tabs).unwrap();
     let hyprland = fake_hyprland(&run);
     let zen = fake_zen(&tabs);
@@ -674,7 +679,10 @@ fn tabs_world() -> (World, Heard, Heard) {
             "HYPRLAND_INSTANCE_SIGNATURE".to_string(),
             HYPRLAND_SIGNATURE.to_string(),
         ),
-        ("MARS_CORE_ZEN_TABS".to_string(), tabs.display().to_string()),
+        (
+            "MARS_CORE_BROWSER_SOCKETS".to_string(),
+            browsers.display().to_string(),
+        ),
     ]);
     (world, hyprland, zen)
 }
@@ -753,6 +761,7 @@ fn open_tabs_rank_above_pages_and_enter_switches_to_them() {
     );
     assert_eq!(shown["rows"][0]["id"], format!("tab:{ZEN_PID}:1"));
     assert_eq!(shown["rows"][0]["lead"]["running"], true);
+    assert_eq!(shown["rows"][0]["lead"]["icons"], json!(["zen-browser"]));
     let shown = typed(&mut ui, &mut results, 2, "mail");
     assert_eq!(
         rows_seen(&shown)[0],
@@ -762,4 +771,46 @@ fn open_tabs_rank_above_pages_and_enter_switches_to_them() {
     drop(core);
     drop(browser);
     remove_dir_if_present(&world.dir);
+}
+
+#[test]
+fn a_tab_of_another_hooked_browser_is_listed_and_shown_through_its_socket() {
+    const FIREFOX_PID: u32 = 5150;
+    let (world, _hyprland, _zen) = tabs_world_named("tabs-firefox");
+    let firefox_folder = world.dir.join("browsers/firefox");
+    fs::create_dir_all(&firefox_folder).unwrap();
+    let listener = UnixListener::bind(firefox_folder.join(format!("{FIREFOX_PID}.sock"))).unwrap();
+    let firefox = serve(listener, |request| match request {
+        "tabs" => {
+            "{\"tabs\":[{\"id\":\"7\",\"title\":\"Talk\",\"url\":\"https://talk.example.com/\"}]}\n"
+                .into()
+        }
+        "focus 7" => "{\"ok\":true,\"title\":\"Talk — Firefox\"}\n".into(),
+        _ => "{\"ok\":false}\n".into(),
+    });
+    let core = start_modules(&world, "launcher,spawn,hypr");
+    let mut results = Results::follow(&core);
+    let mut ui = core.client(Role::Ui);
+    let shown = typed(&mut ui, &mut results, 1, "talk");
+    assert_eq!(
+        rows_seen(&shown)[0],
+        seen("Talk", "talk.example.com", "Switch to Tab")
+    );
+    assert_eq!(shown["rows"][0]["id"], format!("tab:{FIREFOX_PID}:7"));
+    assert!(
+        shown["rows"][0]["lead"]["icons"].is_null(),
+        "a browser with no window to take an icon from shows no Zen icon"
+    );
+    let refused = ui
+        .call(
+            "launcher.focus_tab",
+            json!({"zen": FIREFOX_PID, "tab": "7"}),
+        )
+        .unwrap()
+        .unwrap_err();
+    assert_eq!(heard(&firefox), ["tabs", "focus 7"]);
+    assert_eq!(
+        refused.code, "not_found",
+        "the tab is in front; Hyprland has no window of that browser to raise"
+    );
 }

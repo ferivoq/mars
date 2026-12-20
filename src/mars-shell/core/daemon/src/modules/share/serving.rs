@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use tokio::task::JoinSet;
 use tokio::time::Instant;
 
-use super::asking_app::{Asked, AskingApps};
+use super::asking_app::{self, Asked, AskingApps};
 use super::offer::Offer;
 use super::picking::Picking;
 use super::screens::Screens;
@@ -17,7 +17,6 @@ use crate::hub::Follower;
 use crate::mailbox::{Cmd, CmdError};
 use crate::module::Ctx;
 use crate::util::desktop::{self, AppIndex};
-use crate::util::requester::Requester;
 use crate::util::sleep_until;
 
 pub(super) const PICK: &str = "share.pick";
@@ -146,12 +145,12 @@ impl Serving {
             .last_asked
             .filter(|asked| asked.names_a_pick_begun(began));
         let requester = match asked {
-            Some(asked) => Requester::of(asked.pid).await,
+            Some(asked) => asking_app::asker(asked.pid).await,
             None => None,
         };
         let apps = installed_apps().await;
         let fields = json!({
-            "requester": requester.as_ref().map(Requester::to_json),
+            "requester": requester,
             "screens": screens.rows(&offer, &apps),
         });
         self.picks_begun += 1;
@@ -258,13 +257,12 @@ impl Serving {
         if picking.named || !asked.names_a_pick_begun(picking.began) {
             return;
         }
-        let requester = Requester::of(asked.pid).await;
+        let requester = asking_app::asker(asked.pid).await;
         if let Some(picking) = self.picking.as_mut().filter(|_| requester.is_some()) {
             picking.named = true;
-            self.ctx.hub.prompt_update(
-                &picking.row,
-                &json!({"requester": requester.as_ref().map(Requester::to_json)}),
-            );
+            self.ctx
+                .hub
+                .prompt_update(&picking.row, &json!({"requester": requester}));
         }
     }
 }

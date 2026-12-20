@@ -1,10 +1,13 @@
 use std::time::Duration;
 
+use serde_json::{Value, json};
 use tokio::time::Instant;
 use zbus::Connection;
 
 use crate::util::activatable_app;
+use crate::util::browser_sites::{self, Browser};
 use crate::util::method_calls::{self, MethodCalls};
+use crate::util::requester::Requester;
 
 const SCREEN_CAST: &str = "org.freedesktop.portal.ScreenCast";
 const SELECT_SOURCES: &str = "SelectSources";
@@ -48,4 +51,19 @@ impl AskingApps {
             }
         }
     }
+}
+
+pub(super) async fn asker(pid: u32) -> Option<Value> {
+    let requester = Requester::of(pid).await?;
+    let mut asker = requester.to_json();
+    if requester.app.is_some() {
+        asker["site"] = json!(asking_site(pid).await);
+    }
+    Some(asker)
+}
+
+async fn asking_site(pid: u32) -> Option<String> {
+    let browser = Browser::of_process(pid).await?;
+    let said: Value = browser_sites::ask_browser(&browser, "screen-asked").await?;
+    said.get("site")?.as_str().map(String::from)
 }

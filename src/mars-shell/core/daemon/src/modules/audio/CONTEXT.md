@@ -28,6 +28,9 @@ structural change, which dropped a click made right after a preset.
 
 - Recording apps (`Stream/Input/Audio`) are bound too and listed in `audio.recording`; a stream
   that captures an output's monitor (`stream.capture.sink`, cava's) isn't an app using the mic.
+  A browser's recording row is titled by its site (and carries `site`) when `audio.in_use` names
+  that browser by one site alone: a stream doesn't say which tab it is for, so with two sites,
+  or a page without one, it stays the browser's.
 - An app's output or mic is WirePlumber's `target.object` in the "default" metadata, keyed by the
   stream's id: `audio.route` writes it with `pw-metadata` (no `to`: deleted, the app follows the
   default again). WirePlumber's restore-stream remembers it per app. The value can be a node name

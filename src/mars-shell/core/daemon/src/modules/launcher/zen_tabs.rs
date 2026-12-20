@@ -1,24 +1,14 @@
 use std::env;
-use std::fs;
-use std::io;
 use std::path::Path;
 use std::path::PathBuf;
-use std::time::Duration;
 
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
 use serde_json::Value;
 use serde_json::json;
-use tokio::io::AsyncBufReadExt;
-use tokio::io::AsyncReadExt;
-use tokio::io::AsyncWriteExt;
-use tokio::io::BufReader;
-use tokio::net::UnixStream;
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::task::JoinSet;
-use tokio::time;
 
 use super::apps;
 use crate::hub::Hub;
@@ -26,19 +16,19 @@ use crate::mailbox::CmdError;
 use crate::module::Ctx;
 use crate::modules::hypr;
 use crate::options::Profile;
+use crate::util::browser_sites;
 use crate::util::send_if_listening;
-use crate::util::xdg;
 
 pub(super) const FOCUS_TAB: &str = "launcher.focus_tab";
-const TEST_TABS_FOLDER: &str = "MARS_CORE_ZEN_TABS";
-const SOCKET_SUFFIX: &str = ".sock";
-const ANSWER_TIMEOUT: Duration = Duration::from_millis(500);
-const LONGEST_ANSWER_BYTES: u64 = 8 * 1024 * 1024;
+pub(super) const ZEN_FOLDER: &str = "zen";
+const TEST_SOCKETS_FOLDER: &str = "MARS_CORE_BROWSER_SOCKETS";
 
 #[derive(Clone, Debug, Deserialize)]
 pub(super) struct Tab {
     #[serde(skip)]
-    pub zen: u32,
+    pub pid: u32,
+    #[serde(skip)]
+    pub browser: String,
     pub id: String,
     #[serde(default)]
     pub title: Option<String>,
@@ -85,8 +75,8 @@ pub(super) struct OpenTabs {
 #[must_use]
 pub(super) fn tabs_folder(profile: Profile) -> Option<PathBuf> {
     let folder = match profile {
-        Profile::Test => env::var_os(TEST_TABS_FOLDER).map(PathBuf::from),
-        Profile::Live | Profile::Dev => Some(xdg::runtime().join("mars-browser").join("zen")),
+        Profile::Test => env::var_os(TEST_SOCKETS_FOLDER).map(PathBuf::from),
+        Profile::Live | Profile::Dev => Some(browser_sites::sockets_folder()),
     };
     folder.filter(|folder| !folder.as_os_str().is_empty())
 }
@@ -151,16 +141,17 @@ impl OpenTabs {
 }
 
 async fn open_tabs(folder: PathBuf) -> Vec<Tab> {
-    let sockets = tokio::task::spawn_blocking(move || zen_sockets(&folder))
-        .await
-        .expect("listing the Zen sockets doesn't panic");
     let mut asked = JoinSet::new();
-    for (zen, socket) in sockets {
+    for (browser, pid, socket) in browser_sites::browser_sockets(&folder).await {
         asked.spawn(async move {
-            let answer: Option<TabsAnswer> = answer_of(&socket, "tabs\n").await;
+            let answer: Option<TabsAnswer> = browser_sites::ask(&socket, "tabs").await;
             let tabs = answer.map(|answer| answer.tabs).unwrap_or_default();
             tabs.into_iter()
-                .map(|tab| Tab { zen, ..tab })
+                .map(|tab| Tab {
+                    pid,
+                    browser: browser.clone(),
+                    ..tab
+                })
                 .collect::<Vec<Tab>>()
         });
     }
@@ -169,39 +160,6 @@ async fn open_tabs(folder: PathBuf) -> Vec<Tab> {
         tabs.extend(answered);
     }
     tabs
-}
-
-fn zen_sockets(folder: &Path) -> Vec<(u32, PathBuf)> {
-    let Ok(entries) = fs::read_dir(folder) else {
-        return Vec::new();
-    };
-    entries
-        .flatten()
-        .filter_map(|entry| {
-            let path = entry.path();
-            let name = path.file_name()?.to_str()?;
-            let zen: u32 = name.strip_suffix(SOCKET_SUFFIX)?.parse().ok()?;
-            Some((zen, path))
-        })
-        .collect()
-}
-
-async fn answer_of<T: DeserializeOwned>(socket: &Path, request: &str) -> Option<T> {
-    let line = time::timeout(ANSWER_TIMEOUT, answer_line(socket, request))
-        .await
-        .ok()?
-        .ok()?;
-    serde_json::from_str(&line).ok()
-}
-
-async fn answer_line(socket: &Path, request: &str) -> io::Result<String> {
-    let mut stream = UnixStream::connect(socket).await?;
-    stream.write_all(request.as_bytes()).await?;
-    let mut line = String::new();
-    BufReader::new(stream.take(LONGEST_ANSWER_BYTES))
-        .read_line(&mut line)
-        .await?;
-    Ok(line)
 }
 
 pub(super) async fn switch_to(hub: Hub, folder: PathBuf, args: Value) -> Result<Value, CmdError> {
@@ -214,19 +172,22 @@ pub(super) async fn switch_to(hub: Hub, folder: PathBuf, args: Value) -> Result<
         .get("tab")
         .and_then(Value::as_str)
         .ok_or_else(|| CmdError::bad_request("tab: the tab's id".into()))?;
-    let socket = folder.join(format!("{zen}{SOCKET_SUFFIX}"));
-    let answer: Option<FocusAnswer> = answer_of(&socket, &format!("focus {tab}\n")).await;
+    let socket = browser_sites::socket_of(&folder, zen).await;
+    let answer: Option<FocusAnswer> = match socket {
+        Some(socket) => browser_sites::ask(&socket, &format!("focus {tab}")).await,
+        None => None,
+    };
     let Some(FocusAnswer { ok: true, title }) = answer else {
         return Err(CmdError::new(
             "failed",
-            "Zen didn't switch to the tab".into(),
+            "the browser didn't switch to the tab".into(),
         ));
     };
     let clients = hypr::socket::query("clients")
         .await
         .map_err(|error| CmdError::new("failed", format!("Hyprland: {error}")))?;
     let address = zen_window(&clients, zen, title.as_deref().unwrap_or(""))
-        .ok_or_else(|| CmdError::not_found("no window of that Zen shows the tab".into()))?;
+        .ok_or_else(|| CmdError::not_found("no window of that browser shows the tab".into()))?;
     hub.ask("hypr.focus_window", json!({"address": address}))
         .await
         .unwrap_or_else(|_| Err(CmdError::new("internal", "no answer".into())))

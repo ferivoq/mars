@@ -5,6 +5,7 @@ use tokio::time::Instant;
 
 use super::session::{SessionId, Share};
 use super::viewer::Watching;
+use crate::util::browser_sites::{Browser, BrowserSites};
 use crate::util::viewers::{HOLD, Moment, RecentViewers, Took, Viewer};
 
 const PICTURE_LONGEST: Duration = Duration::from_millis(1500);
@@ -21,22 +22,36 @@ pub(super) enum Route {
     Portal,
 }
 
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct Stops {
+    pub sessions: Vec<SessionId>,
+    pub tabs: Vec<(Browser, String)>,
+}
+
+impl Stops {
+    fn any(&self) -> bool {
+        !self.sessions.is_empty() || !self.tabs.is_empty()
+    }
+}
+
 #[derive(Debug)]
 struct Entry {
     id: EntryId,
+    asker: Viewer,
     viewer: Viewer,
     share: Share,
     route: Route,
     started: Moment,
+    share_started: Moment,
     ended: Option<Moment>,
 }
 
 impl Entry {
     fn picture(&self) -> bool {
         matches!(self.id, EntryId::Named(_))
-            && self
-                .ended
-                .is_some_and(|ended| ended.at.duration_since(self.started.at) < PICTURE_LONGEST)
+            && self.ended.is_some_and(|ended| {
+                ended.at.duration_since(self.share_started.at) < PICTURE_LONGEST
+            })
     }
 }
 
@@ -53,10 +68,12 @@ impl Board {
         for viewer in self.not_yet_credited(watching) {
             self.entries.push(Entry {
                 id,
+                asker: viewer.clone(),
                 viewer,
                 share: share.clone(),
                 route,
                 started: now,
+                share_started: now,
                 ended: None,
             });
         }
@@ -68,7 +85,7 @@ impl Board {
         }
         let credited = |viewer: &Viewer| {
             self.entries.iter().any(|entry| {
-                entry.route == Route::Portal && entry.ended.is_none() && entry.viewer == *viewer
+                entry.route == Route::Portal && entry.ended.is_none() && entry.asker == *viewer
             })
         };
         let fresh: Vec<Viewer> = watching
@@ -81,6 +98,70 @@ impl Board {
             watching.viewers
         } else {
             fresh
+        }
+    }
+
+    pub(super) fn live_askers(&self) -> impl Iterator<Item = &Viewer> {
+        self.entries
+            .iter()
+            .filter(|entry| entry.ended.is_none())
+            .map(|entry| &entry.asker)
+    }
+
+    pub(super) fn name_sites(&mut self, sites: &mut BrowserSites, now: Moment) {
+        let mut askers: Vec<(EntryId, Viewer)> = Vec::new();
+        for entry in self.live_mut() {
+            let asked = (entry.id, entry.asker.clone());
+            if entry.asker.browser.is_some() && !askers.contains(&asked) {
+                askers.push(asked);
+            }
+        }
+        for (id, asker) in askers {
+            let named = sites.named_viewers(std::slice::from_ref(&asker));
+            self.rename(id, &asker, &named, now);
+        }
+    }
+
+    pub(super) fn rename(&mut self, id: EntryId, asker: &Viewer, named: &[Viewer], now: Moment) {
+        let is_its = |entry: &Entry| entry.id == id && entry.asker == *asker;
+        let Some(first) = self.entries.iter().find(|entry| is_its(entry)) else {
+            return;
+        };
+        let (share, route, share_started) = (first.share.clone(), first.route, first.share_started);
+        let mut fresh: Vec<&Viewer> = Vec::new();
+        for viewer in named {
+            let shown = self
+                .live_mut()
+                .any(|entry| is_its(entry) && entry.viewer.key == viewer.key);
+            if !shown {
+                fresh.push(viewer);
+            }
+        }
+        for entry in self.live_mut().filter(|entry| is_its(entry)) {
+            if let Some(viewer) = named.iter().find(|viewer| viewer.key == entry.viewer.key) {
+                entry.viewer.clone_from(viewer);
+                continue;
+            }
+            match fresh.pop() {
+                Some(viewer) if entry.viewer.site.is_none() => entry.viewer.clone_from(viewer),
+                Some(viewer) => {
+                    fresh.push(viewer);
+                    entry.ended = Some(now);
+                }
+                None => entry.ended = Some(now),
+            }
+        }
+        for viewer in fresh {
+            self.entries.push(Entry {
+                id,
+                asker: asker.clone(),
+                viewer: viewer.clone(),
+                share: share.clone(),
+                route,
+                started: now,
+                share_started,
+                ended: None,
+            });
         }
     }
 
@@ -122,8 +203,9 @@ impl Board {
         let oldest = self
             .live_mut()
             .filter(|entry| matches!(entry.id, EntryId::Unnamed(_)) && entry.share == *share)
-            .min_by_key(|entry| entry.started.at);
-        if let Some(entry) = oldest {
+            .min_by_key(|entry| entry.started.at)
+            .map(|entry| entry.id);
+        for entry in self.live_mut().filter(|entry| Some(entry.id) == oldest) {
             entry.ended = Some(now);
         }
     }
@@ -134,31 +216,56 @@ impl Board {
     }
 
     pub(super) fn unname_live(&mut self) {
+        let mut renamed: Vec<(SessionId, u64)> = Vec::new();
         let mut next = self.next_unnamed;
         for entry in self
             .entries
             .iter_mut()
             .filter(|entry| entry.ended.is_none())
         {
-            if matches!(entry.id, EntryId::Named(_)) {
-                next += 1;
-                entry.id = EntryId::Unnamed(next);
-            }
+            let EntryId::Named(session) = entry.id else {
+                continue;
+            };
+            let unnamed =
+                if let Some((_, unnamed)) = renamed.iter().find(|(was, _)| *was == session) {
+                    *unnamed
+                } else {
+                    next += 1;
+                    renamed.push((session, next));
+                    next
+                };
+            entry.id = EntryId::Unnamed(unnamed);
         }
         self.next_unnamed = next;
     }
 
-    pub(super) fn live_sessions_of(&self, key: &str) -> Vec<SessionId> {
-        let mut ids: Vec<SessionId> = Vec::new();
-        for entry in &self.entries {
-            if let (EntryId::Named(id), None) = (entry.id, entry.ended)
-                && entry.viewer.key == key
-                && !ids.contains(&id)
-            {
-                ids.push(id);
+    pub(super) fn stops_of(&self, key: &str) -> Stops {
+        let live = || self.entries.iter().filter(|entry| entry.ended.is_none());
+        let mut stops = Stops::default();
+        for entry in live().filter(|entry| entry.viewer.key == key) {
+            let EntryId::Named(id) = entry.id else {
+                continue;
+            };
+            let shared = live().any(|other| {
+                other.id == entry.id && other.asker == entry.asker && other.viewer.key != key
+            });
+            if !shared {
+                if !stops.sessions.contains(&id) {
+                    stops.sessions.push(id);
+                }
+                continue;
+            }
+            let (Some(browser), Some(site)) = (&entry.viewer.browser, &entry.viewer.site) else {
+                continue;
+            };
+            for tab in &site.tabs {
+                let stop = (browser.clone(), tab.clone());
+                if !stops.tabs.contains(&stop) {
+                    stops.tabs.push(stop);
+                }
             }
         }
-        ids
+        stops
     }
 
     pub(super) fn expire(&mut self, now: Instant) {
@@ -237,13 +344,14 @@ impl Board {
             .iter()
             .map(|entry| entry.started.wall)
             .fold(f64::INFINITY, f64::min);
-        json!({
-            "key": key, "name": viewer.name, "icon": viewer.icon,
-            "shares": shares, "since": since, "live": live,
-            "picture": !live && entries.iter().all(|entry| entry.picture()),
-            "portal": entries.iter().any(|entry| entry.route == Route::Portal),
-            "stoppable": !self.live_sessions_of(key).is_empty(),
-        })
+        let mut app = viewer.to_json();
+        app["shares"] = json!(shares);
+        app["since"] = json!(since);
+        app["live"] = json!(live);
+        app["picture"] = json!(!live && entries.iter().all(|entry| entry.picture()));
+        app["portal"] = json!(entries.iter().any(|entry| entry.route == Route::Portal));
+        app["stoppable"] = json!(self.stops_of(key).any());
+        app
     }
 
     fn live_mut(&mut self) -> impl Iterator<Item = &mut Entry> {

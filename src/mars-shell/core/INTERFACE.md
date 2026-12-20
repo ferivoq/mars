@@ -2654,7 +2654,7 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   `{kind: "region", output, x, y, w, h}` (whole logical px, on that screen). `canceled` when
   dismissed or the caller left, `busy` while another pick is up, `unavailable` with no ui (and
   30 s after the ui left mid-pick), `denied` where core may not act.
-- Prompts kind `share` {requester: {app, icon, process, pid, command}|null,
+- Prompts kind `share` {requester: {app, icon, process, pid, command, site?}|null,
   screens: [{name, width, height, focused: b, active: i, workspaces: [{num, label, key, windows:
   [{handle, app, icon, x, y, w, h} | {late: true, app, icon, x, y, w, h}]}]}]}. `requester` is the app whose ScreenCast `SelectSources` call came up to
   3 s from the pick, and may arrive by an update. A screen's `workspaces` are its own with a window
@@ -2819,7 +2819,7 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 - **As built (privacy):** state `audio.in_use`, who reads a microphone, and the command
   `audio.microphones {mute}` that mutes every microphone read (3.17c).
 - **As built (apps):** list `audio.recording` (apps using a mic, rows as
-  `audio.streams`); stream rows add `balance` (-1 left .. 1 right) and `target` (the output or mic
+  `audio.streams`; a browser's row may carry `site`, then also its `title`); stream rows add `balance` (-1 left .. 1 right) and `target` (the output or mic
   the app was sent to, else null) and `serial` (PipeWire's object serial). Commands `audio.route {node, to?}` (no `to`: follow the
   default), `audio.balance {node, balance}`.
 
@@ -3441,6 +3441,11 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   recent: [{key, name: s?, icon: s?, at: ts, picture: false}], off: b}`. `name` null is an app that
   can't be told ("An app"); an app that stops stays 3 s (`live` false); `off`: every camera is
   switched off. mars-ui's previews and core's own captures are never listed.
+- Each app and recent entry also carries `site: s?, browser: pid?, tabs: [ID]`: a browser of the
+  Firefox family is one row per website using the device (`key` "BROWSERKEY/SITE", `name` the
+  browser's, `site` the host with its port, `tabs` the browser's tab ids for its `focus`),
+  `browser` the browser's pid on any of its rows; `site` null and `tabs` empty otherwise
+  (util/browser_sites/CONTEXT.md). The same fields are on `audio.in_use` and `capture`.
 
 ### 3.17c `audio.in_use`
 - Who reads a microphone, for the privacy indicator; from the `audio` module (audio/CONTEXT.md,
@@ -3467,8 +3472,8 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   [{key, name: s?, icon: s?, at: ts, picture: b}], named: b}`. `name` null is an app that can't
   be told ("An app"). A capture that ends stays 3 s (`live` false); `picture` is one that lasted
   under 1.5 s. Mars's own captures (GLOSSARY) are never listed.
-- Command `capture.stop {key}` -> `{stopped: n}`; `not_found` when nothing of that app can be
-  stopped.
+- Command `capture.stop {key}` -> `{stopped: n}` (captures ended, plus browser tabs told to
+  stop sharing); `not_found` when nothing of that app can be stopped.
 - Mars's capture tools, run by this module so their captures are known as its own (all `{}`,
   `unavailable` when the program can't start, `--allow capture` in a dev core):
   `capture.screenshot {area: "region"|"window"|"screen" = region, clipboard: b}`
