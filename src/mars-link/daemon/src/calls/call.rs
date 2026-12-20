@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::collections::HashSet;
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -10,7 +9,6 @@ const LONGEST_KEY: usize = 512;
 const LONGEST_NAME: usize = 300;
 const LONGEST_NUMBER: usize = 64;
 const UNKNOWN_CALLER: &str = "Unknown";
-const ANSWER: &str = "answer";
 const DECLINE: &str = "decline";
 const HANG_UP: &str = "hang_up";
 
@@ -37,6 +35,25 @@ impl Phase {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Own {
+    pub(super) answer: bool,
+    pub(super) here: Option<Mic>,
+    pub(super) taking: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Mic {
+    Live,
+    Muted,
+}
+
+impl Mic {
+    pub(super) fn of(muted: bool) -> Self {
+        if muted { Self::Muted } else { Self::Live }
+    }
+}
+
 #[derive(Deserialize)]
 struct Told {
     key: String,
@@ -47,6 +64,8 @@ struct Told {
     number: Option<String>,
     #[serde(default)]
     video: bool,
+    #[serde(default)]
+    cellular: bool,
     #[serde(default)]
     since: Option<u64>,
     #[serde(default)]
@@ -60,6 +79,7 @@ pub(super) struct DeviceCall {
     pub(super) name: String,
     pub(super) number: String,
     pub(super) video: bool,
+    pub(super) cellular: bool,
     pub(super) since_s: i64,
     since_told: bool,
     can: Vec<String>,
@@ -92,6 +112,7 @@ impl DeviceCall {
             name,
             number,
             video: told.video,
+            cellular: told.cellular,
             since_s,
             since_told: told.since.is_some(),
             can: told.can,
@@ -115,8 +136,18 @@ impl DeviceCall {
         self.can.iter().any(|can| can == what)
     }
 
-    pub(super) fn answer_press(&self) -> Option<&'static str> {
-        (self.phase == Phase::Ringing && self.can(ANSWER)).then_some(ANSWER)
+    pub(super) fn answered(&self, now_s: i64) -> Self {
+        Self {
+            phase: Phase::Active,
+            since_s: now_s,
+            since_told: false,
+            note: None,
+            ..self.clone()
+        }
+    }
+
+    pub(super) fn answer_shows(&self, hands_free_ready: bool) -> bool {
+        self.phase == Phase::Ringing && self.cellular && hands_free_ready
     }
 
     pub(super) fn hang_up_press(&self) -> &'static str {
@@ -126,7 +157,7 @@ impl DeviceCall {
         }
     }
 
-    pub(super) fn dict(&self) -> HashMap<String, OwnedValue> {
+    pub(super) fn dict(&self, own: Own) -> HashMap<String, OwnedValue> {
         let ringing = self.phase == Phase::Ringing;
         let mut fields: Vec<(&str, Variant)> = vec![
             ("id", self.key.clone().into()),
@@ -136,12 +167,18 @@ impl DeviceCall {
             ("since", self.since_s.into()),
             ("video", self.video.into()),
             ("phone", true.into()),
-            ("answer", self.answer_press().is_some().into()),
+            ("answer", own.answer.into()),
+            ("here", own.here.is_some().into()),
+            ("muted", (own.here == Some(Mic::Muted)).into()),
+            ("taking", own.taking.into()),
             (
                 "decline",
                 (ringing && (self.can(DECLINE) || self.can(HANG_UP))).into(),
             ),
-            ("hang_up", (!ringing && self.can(HANG_UP)).into()),
+            (
+                "hang_up",
+                (!ringing && (own.here.is_some() || self.can(HANG_UP))).into(),
+            ),
         ];
         if let Some(note) = self.note {
             fields.push(("note", note.into()));
@@ -150,82 +187,6 @@ impl DeviceCall {
             .into_iter()
             .filter_map(|(key, value)| Some((key.to_owned(), value.try_into_owned().ok()?)))
             .collect()
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(super) struct View {
-    pub(super) call: Option<DeviceCall>,
-    pub(super) account: String,
-}
-
-struct Slot {
-    call: DeviceCall,
-    device_name: String,
-    order: u64,
-}
-
-type SlotKey = (String, String);
-
-#[derive(Default)]
-pub(super) struct Held {
-    slots: HashMap<SlotKey, Slot>,
-    counter: u64,
-}
-
-impl Held {
-    pub(super) fn heard(&mut self, device: &str, device_name: &str, call: DeviceCall) {
-        self.counter += 1;
-        let at = (device.to_owned(), call.key.clone());
-        let call = call.keeping_clock_of(self.slots.get(&at).map(|slot| &slot.call));
-        self.slots.insert(
-            at,
-            Slot {
-                call,
-                device_name: device_name.to_owned(),
-                order: self.counter,
-            },
-        );
-    }
-
-    pub(super) fn ended(&mut self, device: &str, key: &str) {
-        self.slots.remove(&(device.to_owned(), key.to_owned()));
-    }
-
-    pub(super) fn keep_only(&mut self, device: &str, keys: &HashSet<String>) {
-        self.slots
-            .retain(|(owner, key), _| owner != device || keys.contains(key));
-    }
-
-    pub(super) fn noted(&mut self, device: &str, key: &str, note: &'static str) {
-        if let Some(slot) = self.slots.get_mut(&(device.to_owned(), key.to_owned())) {
-            slot.call.note = Some(note);
-        }
-    }
-
-    pub(super) fn drop_device(&mut self, device: &str) {
-        self.slots.retain(|(owner, _), _| owner != device);
-    }
-
-    pub(super) fn keep_linked(&mut self, linked: &HashSet<String>) {
-        self.slots.retain(|(device, _), _| linked.contains(device));
-    }
-
-    pub(super) fn shown(&self) -> Option<(&str, &DeviceCall, &str)> {
-        self.slots
-            .iter()
-            .max_by_key(|(_, slot)| (slot.call.phase == Phase::Ringing, slot.order))
-            .map(|((device, _), slot)| (device.as_str(), &slot.call, slot.device_name.as_str()))
-    }
-
-    pub(super) fn view(&self) -> View {
-        match self.shown() {
-            Some((_, call, device_name)) => View {
-                call: Some(call.clone()),
-                account: device_name.to_owned(),
-            },
-            None => View::default(),
-        }
     }
 }
 
@@ -251,6 +212,7 @@ mod tests {
             "name": "Alice",
             "number": "+15550100",
             "video": false,
+            "cellular": true,
             "can": ["answer", "decline"],
         })
     }
@@ -262,7 +224,6 @@ mod tests {
         assert_eq!(call.name, "Alice");
         assert_eq!(call.number, "+15550100");
         assert_eq!(call.since_s, 100);
-        assert_eq!(call.answer_press(), Some("answer"));
         assert_eq!(call.hang_up_press(), "decline");
     }
 
@@ -292,13 +253,12 @@ mod tests {
     }
 
     #[test]
-    fn a_ringing_call_that_only_hangs_up_hides_answer_and_shows_decline() {
+    fn a_ringing_call_that_only_hangs_up_shows_decline_and_no_answer_of_its_own() {
         let mut body = told();
         body["can"] = json!(["hang_up"]);
         let call = DeviceCall::read(&body, 0).unwrap();
-        assert_eq!(call.answer_press(), None);
         assert_eq!(call.hang_up_press(), "decline");
-        let dict = call.dict();
+        let dict = call.dict(Own::default());
         assert!(!bool::try_from(dict["answer"].try_clone().unwrap()).unwrap());
         assert!(bool::try_from(dict["decline"].try_clone().unwrap()).unwrap());
         assert!(!bool::try_from(dict["hang_up"].try_clone().unwrap()).unwrap());
@@ -309,7 +269,7 @@ mod tests {
         let body = json!({"key": "k", "state": "active", "can": ["hang_up"], "video": true});
         let call = DeviceCall::read(&body, 0).unwrap();
         assert_eq!(call.hang_up_press(), "hang_up");
-        let dict = call.dict();
+        let dict = call.dict(Own::default());
         assert!(bool::try_from(dict["hang_up"].try_clone().unwrap()).unwrap());
         assert!(!bool::try_from(dict["decline"].try_clone().unwrap()).unwrap());
         assert!(bool::try_from(dict["video"].try_clone().unwrap()).unwrap());
@@ -317,7 +277,11 @@ mod tests {
 
     #[test]
     fn the_dict_carries_what_the_card_reads() {
-        let dict = DeviceCall::read(&told(), 100).unwrap().dict();
+        let own = Own {
+            answer: true,
+            ..Own::default()
+        };
+        let dict = DeviceCall::read(&told(), 100).unwrap().dict(own);
         assert_eq!(
             String::try_from(dict["id"].try_clone().unwrap()).unwrap(),
             "0|com.example.incall|1"
@@ -340,64 +304,45 @@ mod tests {
     }
 
     #[test]
-    fn an_active_call_keeps_its_clock_when_told_again_without_one() {
-        let mut held = Held::default();
-        let active = json!({"key": "k", "state": "active", "name": "A"});
-        held.heard("d", "Phone", DeviceCall::read(&active, 10).unwrap());
-        held.heard("d", "Phone", DeviceCall::read(&active, 50).unwrap());
-        assert_eq!(held.view().call.unwrap().since_s, 10);
+    fn an_answered_call_is_active_from_now_and_keeps_who_called() {
+        let call = DeviceCall::read(&told(), 5).unwrap().answered(90);
+        assert_eq!(call.phase, Phase::Active);
+        assert_eq!(call.since_s, 90);
+        assert_eq!(call.name, "Alice");
+        assert_eq!(call.key, "0|com.example.incall|1");
     }
 
     #[test]
-    fn a_device_holds_several_calls_and_the_ringing_one_shows() {
-        let mut held = Held::default();
-        let active = json!({"key": "a", "state": "active", "name": "A"});
-        held.heard("one", "Pixel", DeviceCall::read(&active, 0).unwrap());
-        held.heard("one", "Pixel", DeviceCall::read(&told(), 0).unwrap());
-        assert_eq!(held.view().call.unwrap().name, "Alice");
-        held.ended("one", "0|com.example.incall|1");
-        assert_eq!(held.view().call.unwrap().key, "a");
-        held.ended("one", "a");
-        assert_eq!(held.view(), View::default());
+    fn answer_shows_only_for_a_ringing_call_whose_phone_can_take_hands_free() {
+        let ringing = DeviceCall::read(&told(), 0).unwrap();
+        assert!(ringing.answer_shows(true));
+        assert!(!ringing.answer_shows(false));
+        let active = json!({"key": "k", "state": "active", "can": ["hang_up"]});
+        assert!(!DeviceCall::read(&active, 0).unwrap().answer_shows(true));
+        let mut app = told();
+        app["cellular"] = json!(false);
+        assert!(!DeviceCall::read(&app, 0).unwrap().answer_shows(true));
+        let mut old = told();
+        old.as_object_mut().unwrap().remove("cellular");
+        assert!(!DeviceCall::read(&old, 0).unwrap().answer_shows(true));
     }
 
     #[test]
-    fn a_full_set_from_a_device_drops_the_calls_it_no_longer_lists() {
-        let mut held = Held::default();
-        let active = json!({"key": "a", "state": "active", "name": "A"});
-        held.heard("one", "Pixel", DeviceCall::read(&active, 0).unwrap());
-        held.heard("one", "Pixel", DeviceCall::read(&told(), 0).unwrap());
-        held.heard("two", "Tab", DeviceCall::read(&active, 0).unwrap());
-        held.keep_only("one", &HashSet::from(["a".to_owned()]));
-        assert_eq!(held.view().call.unwrap().name, "A");
-        held.ended("two", "a");
-        assert_eq!(held.view().account, "Pixel");
-    }
-
-    #[test]
-    fn a_note_shows_in_the_dict_until_the_next_call_packet() {
-        let mut held = Held::default();
-        held.heard("d", "Phone", DeviceCall::read(&told(), 0).unwrap());
-        held.noted("d", "other", "no_answer");
-        assert!(held.view().call.unwrap().note.is_none());
-        held.noted("d", "0|com.example.incall|1", "open_here");
-        let dict = held.view().call.unwrap().dict();
-        assert_eq!(
-            String::try_from(dict["note"].try_clone().unwrap()).unwrap(),
-            "open_here"
-        );
-        held.heard("d", "Phone", DeviceCall::read(&told(), 0).unwrap());
-        assert!(!held.view().call.unwrap().dict().contains_key("note"));
-    }
-
-    #[test]
-    fn a_device_that_unlinks_or_is_forgotten_loses_its_call() {
-        let mut held = Held::default();
-        held.heard("one", "Pixel", DeviceCall::read(&told(), 0).unwrap());
-        held.heard("two", "Tab", DeviceCall::read(&told(), 0).unwrap());
-        held.keep_linked(&HashSet::from(["two".to_owned()]));
-        assert_eq!(held.view().account, "Tab");
-        held.drop_device("two");
-        assert_eq!(held.view(), View::default());
+    fn a_call_here_carries_here_and_muted_and_can_always_hang_up() {
+        let active = json!({"key": "k", "state": "active"});
+        let call = DeviceCall::read(&active, 0).unwrap();
+        let there = call.dict(Own::default());
+        assert!(!bool::try_from(there["hang_up"].try_clone().unwrap()).unwrap());
+        assert!(!bool::try_from(there["here"].try_clone().unwrap()).unwrap());
+        let own = Own {
+            answer: false,
+            here: Some(Mic::Muted),
+            taking: false,
+        };
+        let here = call.dict(own);
+        assert!(bool::try_from(here["hang_up"].try_clone().unwrap()).unwrap());
+        assert!(bool::try_from(here["here"].try_clone().unwrap()).unwrap());
+        assert!(bool::try_from(here["muted"].try_clone().unwrap()).unwrap());
+        assert!(!bool::try_from(here["answer"].try_clone().unwrap()).unwrap());
     }
 }

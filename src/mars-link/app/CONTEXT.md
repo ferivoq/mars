@@ -306,12 +306,14 @@ well) and follows the same "Notifications on the laptop" switch; no per-app swit
 - A call is a notification with template `Notification$CallStyle`, or category `call` with an
   `android.callType`. `NoteReader` returns nothing for it, so it never also travels as a note.
 - `mars.call {key, state, name, number?, video, since?, can}`: `name` is the title, else the
-  `android.callPerson` name, else "Call"; `number` the person's `tel:` uri; `can` the `answer` /
-  `decline` / `hang_up` whose `android.answerIntent` / `declineIntent` / `hangUpIntent` really
-  exist (no synthetic decline). `since` is the moment the app saw the call turn active, kept for
+  `android.callPerson` name, else "Call"; `number` the person's `tel:` uri; `can` the `decline` /
+  `hang_up` whose `android.declineIntent` / `hangUpIntent` really exist (no synthetic decline);
+  never `answer`: the laptop answers over Bluetooth hands-free, and a `mars.call.press` of
+  `answer` is refused with `done: false, needs: "unsupported"`. `since` is the moment the app saw the call turn active, kept for
   that key (the notification's `when` is not trusted). A secret notification (`VISIBILITY_SECRET`,
   notification or channel) sends name "Call" and no number. An unchanged repost sends nothing; a
   live removal sends `mars.call.ended {key}`.
+- `cellular: true` is sent only when the notification's package is `TelecomManager.getDefaultDialerPackage()` (read once, again when the listener reconnects): hands-free carries only those calls, so the laptop offers Answer only for them.
 - Snapshots: a link opening, a link replaced and a send the link refused (5 s later) send
   `mars.call` for each current call, then `mars.call.active {keys}` (every live call key, possibly
   empty). The listener unbound, access taken away or the switch turned off sends

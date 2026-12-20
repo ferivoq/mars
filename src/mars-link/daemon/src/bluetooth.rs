@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use mars_link_bluetooth::Bluetooth;
+use mars_link_bluetooth::Linked;
 use mars_link_bluetooth::Options;
 use mars_link_bluetooth::Outgoing;
 use mars_link_bluetooth::Port;
@@ -16,6 +17,7 @@ use mars_link_pointer::report::Report;
 use mars_link_proto::PublicKey;
 use serde_json::Value;
 use tokio::sync::mpsc;
+use tokio::sync::watch;
 use zbus::Connection;
 use zbus::object_server::SignalEmitter;
 
@@ -112,6 +114,30 @@ impl BluetoothRoute {
 
     pub(crate) fn allow_sound(&self, device: &str, on: bool) -> bool {
         self.bluetooth.allow_sound(device, on)
+    }
+
+    pub(crate) fn hands_free_ready(&self, device: &str) -> bool {
+        self.bluetooth.hands_free_ready(device)
+    }
+
+    pub(crate) fn address(&self, device: &str) -> Option<String> {
+        self.bluetooth.address(device)
+    }
+
+    pub(crate) fn call_here(&self, device: &str, on: bool) {
+        self.bluetooth.call_here(device, on);
+    }
+
+    pub(crate) fn hands_free_readiness(&self) -> watch::Receiver<BTreeSet<String>> {
+        self.bluetooth.hands_free_readiness()
+    }
+
+    pub(crate) async fn connect_hands_free(&self, address: &str) -> zbus::Result<Linked> {
+        self.bluetooth.connect_hands_free(address).await
+    }
+
+    pub(crate) async fn disconnect_hands_free(&self, address: &str) -> zbus::Result<()> {
+        self.bluetooth.disconnect_hands_free(address).await
     }
 
     pub(crate) fn on_linked(&self, peer: PublicKey) {

@@ -1,7 +1,17 @@
+mod actions;
+mod answer;
 mod call;
+mod events;
+mod hands_free;
+mod held;
+mod lines;
+mod over;
 mod server;
+mod transport;
+mod uplink;
 mod words;
 
+use std::collections::BTreeSet;
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -12,73 +22,40 @@ use mars_link_core::NodeHandle;
 use mars_link_core::lock;
 use mars_link_proto::PublicKey;
 use serde_json::Value;
-use serde_json::json;
 use tokio::sync::mpsc;
+use tokio::sync::oneshot;
+use tokio::sync::watch;
 use zbus::Connection;
 
 use self::call::DeviceCall;
-use self::call::Held;
-use self::call::View;
+use self::call::Phase;
+use self::events::Event;
+use self::events::Events;
+use self::events::Reply;
+use self::events::Told;
+use self::events::Wish;
+use self::hands_free::Here;
+use self::hands_free::Link;
+use self::held::Held;
+use self::held::Mine;
+use self::held::View;
 use self::server::BUS_NAME;
 use self::server::OBJECT_PATH;
 use self::server::Phone;
+use crate::bluetooth::BluetoothRoute;
 use crate::desktop_notice::Note;
 use crate::desktop_notice::Notifier;
 use crate::devices::Devices;
 use crate::devices::device_name;
-use crate::packet::CALL;
-use crate::packet::CALL_ACTIVE;
-use crate::packet::CALL_ENDED;
-use crate::packet::CALL_PRESS;
-use crate::packet::CALL_PRESSED;
-use crate::packet::Packet;
 use crate::presses::Press;
 use crate::presses::Presses;
 
-const QUEUE: usize = 64;
 const OPEN_HERE: &str = "open_here";
-const NO_ANSWER: &str = "no_answer";
 const UNSUPPORTED: &str = "unsupported";
-const NOT_PRESSED: &str = "not_pressed";
-
-pub(super) enum Wish {
-    Answer,
-    HangUp,
-}
-
-pub(super) enum Told {
-    Call,
-    Ended,
-    Active,
-    Pressed,
-}
-
-impl Told {
-    fn of(kind: &str) -> Option<Self> {
-        Some(match kind {
-            CALL => Self::Call,
-            CALL_ENDED => Self::Ended,
-            CALL_ACTIVE => Self::Active,
-            CALL_PRESSED => Self::Pressed,
-            _ => return None,
-        })
-    }
-}
-
-pub(super) enum Event {
-    Told {
-        peer: PublicKey,
-        told: Told,
-        body: Value,
-    },
-    Wish(Wish),
-    DevicesChanged,
-    Forgotten(String),
-}
 
 #[derive(Clone)]
 pub(crate) struct Calls {
-    events: mpsc::Sender<Event>,
+    events: Events,
 }
 
 impl Calls {
@@ -87,16 +64,17 @@ impl Calls {
         node: NodeHandle,
         devices: &Devices,
         notifier: Notifier,
+        bluetooth: Option<BluetoothRoute>,
     ) -> Self {
-        let (events, received) = mpsc::channel(QUEUE);
+        let (events, received) = mpsc::unbounded_channel();
         let forgetting = events.clone();
         devices.on_forget(move |device| {
-            forgetting
-                .try_send(Event::Forgotten(device.to_owned()))
-                .ok();
+            forgetting.send(Event::Forgotten(device.to_owned())).ok();
         });
         let view = Arc::new(Mutex::new(View::default()));
         let phone = Phone::new(Arc::clone(&view), events.clone());
+        let own_events = events.clone();
+        let ready = bluetooth.as_ref().map(BluetoothRoute::hands_free_readiness);
         tokio::spawn(async move {
             if let Err(error) = claim(&bus, phone).await {
                 log::warn!("calls can't reach the desktop: {error}");
@@ -109,6 +87,13 @@ impl Calls {
                 view,
                 held: Held::default(),
                 presses: Presses::default(),
+                bluetooth,
+                events: own_events,
+                here: None,
+                taking: None,
+                releasing: None,
+                generation: 0,
+                ready,
             };
             actor.run(received).await;
         });
@@ -123,18 +108,20 @@ impl Calls {
         let Some(told) = Told::of(kind) else {
             return;
         };
-        let event = Event::Told { peer, told, body };
-        if let Err(mpsc::error::TrySendError::Full(event)) = self.events.try_send(event) {
-            log::debug!("{peer} sent {kind} faster than calls keep up; waiting");
-            let events = self.events.clone();
-            tokio::spawn(async move {
-                events.send(event).await.ok();
-            });
+        if self.events.send(Event::Told { peer, told, body }).is_err() {
+            log::debug!("{peer} sent {kind} after calls stopped");
         }
     }
 
     pub(crate) fn devices_changed(&self) {
-        self.events.try_send(Event::DevicesChanged).ok();
+        self.events.send(Event::DevicesChanged).ok();
+    }
+
+    pub(crate) async fn shut_down(&self) {
+        let (done, stopped) = oneshot::channel();
+        if self.events.send(Event::Stop(done)).is_ok() {
+            stopped.await.ok();
+        }
     }
 }
 
@@ -150,24 +137,58 @@ struct Actor {
     view: Arc<Mutex<View>>,
     held: Held,
     presses: Presses,
+    bluetooth: Option<BluetoothRoute>,
+    events: Events,
+    here: Option<Here>,
+    taking: Option<Taking>,
+    releasing: Option<tokio::task::JoinHandle<()>>,
+    generation: u64,
+    ready: Option<watch::Receiver<BTreeSet<String>>>,
+}
+
+struct Taking {
+    id: u64,
+    device: String,
+    device_name: String,
+    call: DeviceCall,
+    address: String,
+    handle: tokio::task::JoinHandle<()>,
+    checking: bool,
+    link: Arc<Link>,
+}
+
+async fn readiness_changed(ready: &mut Option<watch::Receiver<BTreeSet<String>>>) {
+    if let Some(ready) = ready
+        && ready.changed().await.is_ok()
+    {
+        return;
+    }
+    std::future::pending::<()>().await;
 }
 
 impl Actor {
-    async fn run(mut self, mut events: mpsc::Receiver<Event>) {
+    async fn run(mut self, mut events: mpsc::UnboundedReceiver<Event>) {
         loop {
             tokio::select! {
                 Some(event) = events.recv() => {
-                    let before = self.held.view();
-                    self.on_event(event).await;
-                    let after = self.held.view();
+                    let before = self.view();
+                    if self.on_event(event).await {
+                        return;
+                    }
+                    self.check_taking();
+                    let after = self.view();
                     if after != before {
                         self.publish(after).await;
                     }
                 }
+                () = readiness_changed(&mut self.ready) => {
+                    let after = self.view();
+                    self.publish(after).await;
+                }
                 press = self.presses.next_overdue() => {
-                    let before = self.held.view();
+                    let before = self.view();
                     self.press_overdue(&press).await;
-                    let after = self.held.view();
+                    let after = self.view();
                     if after != before {
                         self.publish(after).await;
                     }
@@ -177,7 +198,20 @@ impl Actor {
         }
     }
 
-    async fn on_event(&mut self, event: Event) {
+    fn view(&self) -> View {
+        let ready = |device: &str| {
+            self.bluetooth
+                .as_ref()
+                .is_some_and(|bluetooth| bluetooth.hands_free_ready(device))
+        };
+        let mine = Mine {
+            ready: &ready,
+            taking: self.taking.is_some(),
+        };
+        self.held.view(&mine, self.here.as_ref())
+    }
+
+    async fn on_event(&mut self, event: Event) -> bool {
         match event {
             Event::Told { peer, told, body } => match told {
                 Told::Call => self.heard(peer, &body).await,
@@ -185,10 +219,30 @@ impl Actor {
                 Told::Active => self.active(peer, &body),
                 Told::Pressed => self.pressed(peer, &body).await,
             },
-            Event::Wish(wish) => self.wished(&wish).await,
+            Event::Wish(wish) => self.wished(wish).await,
+            Event::Taken { id, result } => self.taken(id, result).await,
+            Event::TakeLost(id) => self.take_lost(id).await,
+            Event::Muted {
+                generation,
+                on,
+                result,
+            } => self.muted(generation, on, result).await,
+            Event::HereEnded(generation, end) => self.here_ended(generation, end).await,
+            Event::TakeChecked { id, over } => self.take_checked(id, over).await,
             Event::DevicesChanged => self.keep_linked().await,
-            Event::Forgotten(device) => self.held.drop_device(&device),
+            Event::Forgotten(device) => {
+                self.held.drop_device(&device);
+                if self.here.as_ref().is_some_and(|here| here.device == device) {
+                    self.release();
+                }
+            }
+            Event::Stop(done) => {
+                self.stop().await;
+                done.send(()).ok();
+                return true;
+            }
         }
+        false
     }
 
     async fn heard(&mut self, peer: PublicKey, body: &Value) {
@@ -197,12 +251,34 @@ impl Actor {
             return;
         };
         let name = device_name(&self.node, peer).await;
-        self.held.heard(&peer.to_string(), &name, call);
+        let device = peer.to_string();
+        let key = call.key.clone();
+        let active = call.phase == Phase::Active;
+        let lost_key = self
+            .here
+            .as_ref()
+            .is_some_and(|here| here.device == device && !self.held.has_key(&device, &here.key));
+        self.held.heard(&device, &name, call);
+        if lost_key
+            && active
+            && let Some(here) = self.here.as_mut()
+        {
+            here.key = key;
+        }
     }
 
     fn ended(&mut self, peer: PublicKey, body: &Value) {
-        if let Some(key) = body.get("key").and_then(Value::as_str) {
-            self.held.ended(&peer.to_string(), key);
+        let Some(key) = body.get("key").and_then(Value::as_str) else {
+            return;
+        };
+        let device = peer.to_string();
+        self.held.ended(&device, key);
+        if let Some(here) = self.here.as_mut()
+            && here.device == device
+            && here.key == key
+            && let Some(next) = self.held.active_key(&device)
+        {
+            here.key = next;
         }
     }
 
@@ -230,36 +306,6 @@ impl Actor {
         self.held.keep_linked(&linked);
     }
 
-    async fn wished(&mut self, wish: &Wish) {
-        let Some((device, call, name)) = self.held.shown() else {
-            return;
-        };
-        let what = match wish {
-            Wish::Answer => match call.answer_press() {
-                Some(what) => what,
-                None => return,
-            },
-            Wish::HangUp => call.hang_up_press(),
-        };
-        let (device, key, name) = (device.to_owned(), call.key.clone(), name.to_owned());
-        let Ok(peer) = device.parse::<PublicKey>() else {
-            return;
-        };
-        let packet = Packet::new(CALL_PRESS, json!({ "key": key, "what": what }));
-        if self
-            .node
-            .send(peer, packet.to_bytes())
-            .await
-            .unwrap_or(false)
-        {
-            self.presses.sent(&device, &key, what);
-            return;
-        }
-        let title = format!("{name} isn't connected");
-        self.notice(&title, "The call can be answered on the phone.")
-            .await;
-    }
-
     async fn pressed(&mut self, peer: PublicKey, body: &Value) {
         let (Some(key), Some(what)) = (
             body.get("key").and_then(Value::as_str),
@@ -275,9 +321,18 @@ impl Actor {
         let needs = body.get("needs").and_then(Value::as_str);
         let done = body.get("done").and_then(Value::as_bool);
         let (note, title) = match (needs, done) {
-            (Some(OPEN_HERE), _) => (OPEN_HERE, words::open_here(&self.name_of(peer).await)),
-            (Some(UNSUPPORTED), _) => (UNSUPPORTED, words::unsupported(&self.name_of(peer).await)),
-            (_, Some(false)) => (NOT_PRESSED, words::not_pressed(&self.name_of(peer).await)),
+            (Some(OPEN_HERE), _) => (
+                words::OPEN_HERE_NOTE,
+                words::open_here(&self.name_of(peer).await),
+            ),
+            (Some(UNSUPPORTED), _) => (
+                words::UNSUPPORTED_NOTE,
+                words::unsupported(&self.name_of(peer).await),
+            ),
+            (_, Some(false)) => (
+                words::NOT_PRESSED_NOTE,
+                words::not_pressed(&self.name_of(peer).await),
+            ),
             _ => return,
         };
         self.held.noted(&device, key, note);
@@ -292,7 +347,8 @@ impl Actor {
         let Ok(peer) = press.device.parse::<PublicKey>() else {
             return;
         };
-        self.held.noted(&press.device, &press.key, NO_ANSWER);
+        self.held
+            .noted(&press.device, &press.key, words::NO_ANSWER_NOTE);
         let name = self.name_of(peer).await;
         let body = words::maybe_not_pressed(&press.action);
         self.notice(&words::no_answer(&name), &body).await;
@@ -321,7 +377,7 @@ impl Actor {
     }
 }
 
-fn now_s() -> i64 {
+pub(super) fn now_s() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .ok()

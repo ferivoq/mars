@@ -206,7 +206,14 @@ async fn run(options: Options) -> anyhow::Result<()> {
     let media = Media::spawn(bus.clone(), handle.clone(), &devices);
     let notifications =
         Notifications::start(bus.clone(), handle.clone(), &devices, &state_dir, radios);
-    let calls = Calls::start(bus.clone(), handle.clone(), &devices, notifier.clone());
+    let calls = Calls::start(
+        bus.clone(),
+        handle.clone(),
+        &devices,
+        notifier.clone(),
+        bluetooth.clone(),
+    );
+    let calls_stopping = calls.clone();
     let (plugged, on_plugged) = mpsc::channel(PLUGGED_QUEUE);
     let features = Features::new(FeatureParts {
         node: handle.clone(),
@@ -239,7 +246,11 @@ async fn run(options: Options) -> anyhow::Result<()> {
         .then(|| tokio::spawn(bluetooth_channel::listen(handle.clone())));
     let _watching = tokio::spawn(forward_network_changes(handle));
     run_until_stopped(node).await?;
-    tokio::join!(displays.shut_down(), sound.shut_down());
+    tokio::join!(
+        displays.shut_down(),
+        sound.shut_down(),
+        calls_stopping.shut_down()
+    );
     universal::stop(universal).await;
     setup.shut_down().await;
     reach.shut_down().await;
