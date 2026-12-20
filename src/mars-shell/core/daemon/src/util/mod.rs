@@ -38,6 +38,7 @@ pub mod memory_info;
 pub mod method_calls;
 pub mod name_owner;
 pub mod objmgr;
+pub mod offered_record;
 pub mod package_energy;
 pub mod pci;
 pub mod peer_pidfd;
