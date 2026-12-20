@@ -104,7 +104,7 @@ pacstrap -C "$conf" -c -K -M "$root" "${root_packages[@]}"
 # need_release WHERE: the packages on stdin ("NAME VERSION" lines) are this release's
 need_release() {
   local others
-  [ "$release" != test ] || return 0
+  [ "$release" != test ] || { cat >/dev/null; return 0; }
   others=$(other_releases "$release")
   [ -z "$others" ] || die "$1 has Mars packages that are not $release's: $(paste -sd ' ' <<<"$others")"
 }
