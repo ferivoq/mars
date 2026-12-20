@@ -18,7 +18,7 @@ Item {
     readonly property bool ready: driversTopic.ready
     readonly property var groups: drivers.groups ?? []
     readonly property string offline: drivers.online === false ? "Connect to the internet to change drivers" : ""
-    readonly property list<string> choiceLabels: groups.flatMap(group => (group.devices ?? []).flatMap(device => (device.choices ?? []).map(choice => choice.label)))
+    readonly property list<string> choiceLabels: labelsOf(groups)
     readonly property var job: flow.job
     readonly property bool jobRuns: flow.ourJobRuns
     readonly property var jobChoice: jobRuns ? choiceTitled(flow.job.title, groups) : null
@@ -26,6 +26,16 @@ Item {
     readonly property string busyDevice: changing ? askedDevice : jobChoice?.device ?? ""
     readonly property string busyChoice: changing ? askedChoice : jobChoice?.choice ?? ""
 
+    function labelsOf(listed: var): list<string> {
+        const labels = []
+        for (const group of listed) {
+            for (const device of group.devices ?? []) {
+                for (const choice of device.choices ?? [])
+                    labels.push(choice.label)
+            }
+        }
+        return labels
+    }
     function choiceTitled(title: string, listed: var): var {
         for (const group of listed) {
             for (const device of group.devices ?? []) {
