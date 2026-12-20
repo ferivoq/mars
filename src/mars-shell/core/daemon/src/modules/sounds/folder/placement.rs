@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 
-use super::super::catalog::{CONVERTED_EXTENSION, Cut, FREEDESKTOP, Remote, Source};
+use super::super::catalog::{CONVERTED_EXTENSION, Cut, MARS_THEME, Remote, Source};
 use super::super::choice::{Chosen, Effective};
 use super::super::events::EventId;
 use super::super::fetching;
@@ -71,7 +71,7 @@ fn wanted_slots(effective: &Effective) -> Vec<Wanted<'_>> {
 fn placed_for(wanted: &Wanted<'_>) -> Option<Placed> {
     let stem = wanted.slot.stem();
     match (wanted.slot, wanted.source) {
-        (Slot::Main(_), Source::Installed(_)) if wanted.theme == FREEDESKTOP => None,
+        (Slot::Main(_), Source::Installed(_)) if wanted.theme == MARS_THEME => None,
         (Slot::Variant(..), Source::Installed(_)) => None,
         (Slot::Main(_), Source::Installed(path)) => Some(Placed {
             key: path.display().to_string(),

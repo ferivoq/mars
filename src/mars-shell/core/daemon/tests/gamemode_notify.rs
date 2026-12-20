@@ -29,7 +29,7 @@ use serde_json::json;
 const SOON: Duration = Duration::from_secs(3);
 const CRITICAL: i64 = 2;
 const SAME_SOUND_DROPPED_WITHIN: Duration = Duration::from_millis(200);
-const FREEDESKTOP_SOUNDS: &str = include_str!("../../../../../theme/sounds/freedesktop.toml");
+const MARS_SOUNDS: &str = include_str!("../../../../../theme/sounds/mars-belen.toml");
 
 struct Table {
     desk: Desk,
@@ -50,7 +50,7 @@ impl Table {
         let prefix = desk.root.join("prefix");
         let sounds = prefix.join("share/mars/theme/sounds");
         fs::create_dir_all(&sounds).unwrap();
-        fs::write(sounds.join("freedesktop.toml"), FREEDESKTOP_SOUNDS).unwrap();
+        fs::write(sounds.join("mars-belen.toml"), MARS_SOUNDS).unwrap();
         let core = desk.core(
             "hypr,gamemode,notify,sounds",
             &[],

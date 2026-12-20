@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
 
-use super::catalog::{Catalog, FREEDESKTOP, Source};
+use super::catalog::{Catalog, MARS_THEME, Source};
 use super::events::{ByDefault, EventId};
 use super::folder::Placement;
 use crate::modules::clicks::Cuts;
@@ -54,7 +54,7 @@ impl Pick {
 impl Default for Choice {
     fn default() -> Choice {
         Choice {
-            theme: FREEDESKTOP.into(),
+            theme: MARS_THEME.into(),
             picks: BTreeMap::new(),
         }
     }
@@ -69,18 +69,17 @@ impl Choice {
             .filter_map(|(event, word)| Some((EventId::known(event)?, Pick::from_word(word))))
             .collect();
         Choice {
-            theme: setting.theme.clone().unwrap_or_else(|| FREEDESKTOP.into()),
+            theme: setting.theme.clone().unwrap_or_else(|| MARS_THEME.into()),
             picks,
         }
     }
 
     #[must_use]
     pub(super) fn with_theme(&self, theme: &str) -> Choice {
-        let chosen = Pick::Theme(theme.to_string());
         let picks = self
             .picks
             .iter()
-            .filter(|(event, pick)| event.by_default() == ByDefault::Silent || **pick != chosen)
+            .filter(|(event, _)| event.by_default() == ByDefault::Silent)
             .map(|(event, pick)| (*event, pick.clone()))
             .collect();
         Choice {
@@ -119,7 +118,7 @@ impl Choice {
             None if event.by_default() == ByDefault::Silent => return None,
             None => None,
         };
-        let mut candidates = picked.into_iter().chain([self.theme.as_str(), FREEDESKTOP]);
+        let mut candidates = picked.into_iter().chain([self.theme.as_str(), MARS_THEME]);
         candidates.find_map(|theme| {
             if !catalog.has(theme) {
                 return placement.kept(theme, event);

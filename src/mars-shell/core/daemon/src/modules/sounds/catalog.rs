@@ -13,7 +13,7 @@ use super::events::{EventId, KEY_PRESS, POINTER_CLICK};
 use crate::modules::clicks::{Cuts, Role};
 use mars_fetch::http::{self, Quoting};
 
-pub(super) const FREEDESKTOP: &str = "freedesktop";
+pub(super) const MARS_THEME: &str = "mars-belen";
 const CATALOG_EXTENSION: &str = "toml";
 const RAW_FILES: &str = "https://raw.githubusercontent.com";
 const READ_AS_THEY_ARE: [&str; 3] = ["oga", "ogg", "wav"];
@@ -192,7 +192,7 @@ impl Catalog {
     #[must_use]
     pub(super) fn listing(&self) -> Value {
         let mut themes: Vec<(&String, &Theme)> = self.themes.iter().collect();
-        themes.sort_by_key(|(id, theme)| (id.as_str() != FREEDESKTOP, theme.name.to_lowercase()));
+        themes.sort_by_key(|(id, theme)| (id.as_str() != MARS_THEME, theme.name.to_lowercase()));
         let themes: Vec<Value> = themes
             .into_iter()
             .map(|(id, theme)| {

@@ -20,7 +20,7 @@ pub(super) use slot::Slot;
 const STEREO: &str = "stereo";
 const VARIANTS: &str = "variants";
 const INDEX_THEME: &str = "index.theme";
-const INDEX: &str = "[Sound Theme]\nName=mars\nInherits=freedesktop\nDirectories=stereo\n\n[stereo]\nOutputProfile=stereo\n";
+const INDEX: &str = "[Sound Theme]\nName=mars\nInherits=mars-belen\nDirectories=stereo\n\n[stereo]\nOutputProfile=stereo\n";
 const PLACEMENT_FILE: &str = "sources.json";
 const INCOMING: &str = "incoming";
 

@@ -17,8 +17,8 @@ use crate::mailbox::CmdError;
 use crate::modules::theme::settings_file::SoundsSetting;
 use crate::util::uevent::Uevent;
 
-const FREEDESKTOP_TOML: &str = r#"name = "Freedesktop"
-dir = "/usr/share/sounds/freedesktop/stereo"
+const MARS_TOML: &str = r#"name = "Mars · Belén"
+dir = "/usr/share/sounds/mars-belen/stereo"
 
 [sounds]
 message = "message.oga"
@@ -58,7 +58,7 @@ pub(super) fn scratch(name: &str) -> PathBuf {
 
 fn fixture_catalog(name: &str) -> (PathBuf, Catalog) {
     let dir = scratch(name);
-    fs::write(dir.join("freedesktop.toml"), FREEDESKTOP_TOML).unwrap();
+    fs::write(dir.join("mars-belen.toml"), MARS_TOML).unwrap();
     fs::write(dir.join("ocean.toml"), OCEAN_TOML).unwrap();
     fs::write(dir.join("blue.toml"), BLUE_TOML).unwrap();
     fs::write(dir.join("broken.toml"), "name = \"Broken\"\n[sounds\n").unwrap();
@@ -108,7 +108,7 @@ fn the_catalog_says_which_events_follow_the_theme_and_which_are_typing_sounds() 
 }
 
 #[test]
-fn the_catalog_lists_freedesktop_first_then_by_name_with_the_events_each_has() {
+fn the_catalog_lists_the_mars_theme_first_then_by_name_with_the_events_each_has() {
     let (dir, catalog) = fixture_catalog("listing");
     let listing = catalog.listing();
     assert_eq!(
@@ -119,7 +119,7 @@ fn the_catalog_lists_freedesktop_first_then_by_name_with_the_events_each_has() {
     assert_eq!(
         listing["themes"],
         json!([
-            {"id": "freedesktop", "name": "Freedesktop", "sounds": ["message", "dialog-warning", "complete", "bell"]},
+            {"id": "mars-belen", "name": "Mars · Belén", "sounds": ["message", "dialog-warning", "complete", "bell"]},
             {"id": "blue", "name": "Blue switch", "sounds": ["battery-low", "x-mars-key"]},
             {"id": "ocean", "name": "Ocean", "sounds": ["message", "dialog-warning", "desktop-login", "x-mars-click"]},
         ]),
@@ -132,9 +132,9 @@ fn the_catalog_lists_freedesktop_first_then_by_name_with_the_events_each_has() {
 fn sources_come_from_the_installed_folder_or_a_pinned_commit() {
     let (dir, catalog) = fixture_catalog("sources");
     assert_eq!(
-        catalog.source("freedesktop", event("bell")),
+        catalog.source("mars-belen", event("bell")),
         Some(Source::Installed(PathBuf::from(
-            "/usr/share/sounds/freedesktop/stereo/bell.oga"
+            "/usr/share/sounds/mars-belen/stereo/bell.oga"
         )))
     );
     let Some(Source::Remote(message)) = catalog.source("ocean", event("message")) else {
@@ -189,7 +189,7 @@ fn choice(theme: &str, picks: &[(&str, &str)]) -> Choice {
 }
 
 #[test]
-fn each_event_follows_its_pick_then_the_theme_then_freedesktop() {
+fn each_event_follows_its_pick_then_the_theme_then_the_mars_theme() {
     let (dir, catalog) = fixture_catalog("effective");
     let effective = choice("ocean", &[("bell", "none"), ("complete", "blue")])
         .effective(&catalog, &Placement::default());
@@ -200,7 +200,7 @@ fn each_event_follows_its_pick_then_the_theme_then_freedesktop() {
     assert_eq!(chosen_theme(&effective, "bell"), None, "picked none");
     assert_eq!(
         chosen_theme(&effective, "complete").as_deref(),
-        Some("freedesktop"),
+        Some("mars-belen"),
         "blue has no complete, nor has ocean"
     );
     assert_eq!(
@@ -224,13 +224,13 @@ fn each_event_follows_its_pick_then_the_theme_then_freedesktop() {
             .get(&event("battery-low"))
             .map(|chosen| &chosen.source),
         Some(&Source::Installed(PathBuf::from(
-            "/usr/share/sounds/freedesktop/stereo/dialog-warning.oga"
+            "/usr/share/sounds/mars-belen/stereo/dialog-warning.oga"
         )))
     );
     let missing = choice("gone", &[]).effective(&catalog, &Placement::default());
     assert_eq!(
         chosen_theme(&missing, "message").as_deref(),
-        Some("freedesktop")
+        Some("mars-belen")
     );
     fs::remove_dir_all(dir).unwrap();
 }
@@ -266,9 +266,9 @@ fn login_keys_and_clicks_stay_silent_until_picked() {
 }
 
 #[test]
-fn choosing_a_theme_clears_the_picks_it_now_covers() {
+fn choosing_a_theme_clears_every_pick_of_an_event_that_follows_it() {
     let before = choice(
-        "freedesktop",
+        "mars-belen",
         &[
             ("message", "ocean"),
             ("bell", "blue"),
@@ -284,11 +284,7 @@ fn choosing_a_theme_clears_the_picks_it_now_covers() {
         .collect();
     assert_eq!(
         picks,
-        BTreeMap::from([
-            ("bell", "blue"),
-            ("dialog-warning", "none"),
-            ("desktop-login", "ocean"),
-        ]),
+        BTreeMap::from([("desktop-login", "ocean")]),
         "a silent-by-default event keeps its pick: the theme wouldn't play it"
     );
     assert_eq!(after.theme, "ocean");
@@ -362,9 +358,9 @@ async fn only_the_sounds_in_use_stay_on_disk() {
         (
             event("complete"),
             chosen(
-                "freedesktop",
+                "mars-belen",
                 Source::Installed(PathBuf::from(
-                    "/usr/share/sounds/freedesktop/stereo/complete.oga",
+                    "/usr/share/sounds/mars-belen/stereo/complete.oga",
                 )),
             ),
         ),
@@ -387,7 +383,7 @@ async fn only_the_sounds_in_use_stay_on_disk() {
         KEPT_SOUND
     );
     let index = fs::read_to_string(folder.join("index.theme")).unwrap();
-    assert!(index.contains("Inherits=freedesktop"), "{index}");
+    assert!(index.contains("Inherits=mars-belen"), "{index}");
     assert_eq!(Placement::read(&folder), after);
     let message = effective.0.get(&event("message")).unwrap();
     assert_eq!(

@@ -30,8 +30,10 @@ variants of other events are ignored, so the format can grow without breaking a 
 
 - A theme is a folder under `$XDG_DATA_HOME/sounds` or `$XDG_DATA_DIRS/sounds` with an
   `index.theme`; a name not found in the theme is looked up in its `Inherits`, and finally in
-  `freedesktop`. So `mars` holds only the sounds that don't come from freedesktop: a folder
-  that is missing or empty still sounds like freedesktop.
+  `freedesktop`. The applied `mars` folder inherits `mars-belen` (the Mars theme, below), so it
+  holds only the sounds that don't come from the Mars theme: a folder that is missing or empty
+  still sounds like Mars. GTK's last step to `freedesktop` can't be turned off, so an event the
+  Mars theme leaves quiet on purpose can still sound in a GTK app.
 - The lookup tries the extensions `.disabled`, `.oga`, `.ogg`, `.wav` only. A cut piece and any
   file in another format (an mp3) is written as Ogg Vorbis (`.oga`) by ffmpeg.
 
@@ -56,7 +58,7 @@ variants of other events are ignored, so the format can grow without breaking a 
   repo provides `.local/share/sounds`, so stow never folds it (only `~/.local/share/mars` is a
   link into the repo, where nothing may be written).
 - `stereo/<event>.<ext>` per event whose sound comes from a download (or a symlink, for an
-  installed theme other than freedesktop). For Keys and Clicks this is the pack's main cut, which
+  installed theme other than the Mars theme). For Keys and Clicks this is the pack's main cut, which
   is what GTK and a core that doesn't know variants play.
 - `variants/<event>/<role>-<n>.<ext>` per downloaded cut of a key or click pack's variants
   (`press-0`, `release-3`, `space-0`, ...), outside `stereo/` so GTK never sees them. Cuts from
@@ -128,13 +130,27 @@ renders it (its own mapping, variation and mixer, `clicks::burst_wav`) into
 `<sha1 of the cuts>.wav` in the preview cache; the cuts come from the applied folder when that
 pack is the one in use, else they are fetched into the preview cache like any preview.
 
+## The Mars theme
+
+- `mars-belen` (Mars · Belén) is Mars's own theme and the default: every event without a sound
+  of its own falls back to it. Its sounds live in their own repo (`shipped_from` at
+  `shipped_commit` in its catalog file) and are installed, not downloaded on apply: in
+  `/usr/share/sounds/mars-belen`, by the mars-desktop package (mars-packages' `tools/sounds`)
+  or, from a checkout, by `root/apply.sh`, both checking each file against
+  `theme/sounds/mars-belen.sha256`. A new machine has them with no network.
+- It has no sound for unplugging power or for connecting or removing a device, on purpose: under
+  a theme without them too, those events are quiet.
+- A new sound for it is a new commit in its repo: `shipped_commit` and the sums file change
+  together.
+
 ## Choosing
 
-- An event follows its pick, else the chosen theme, else freedesktop, else is silent; a theme
+- An event follows its pick, else the chosen theme, else the Mars theme, else is silent; a theme
   without `battery-low` warns with its own `dialog-warning`. `desktop-login`, `x-mars-key` and
   `x-mars-click` play nothing unless picked, whatever the theme has.
-- `sounds.theme` clears picks equal to the new theme, except for those three (a pick is the only
-  thing that turns them on).
+- `sounds.theme` clears the pick of every event that follows the theme, so the whole theme is
+  heard; Login, Keys and Clicks keep theirs (a pick is the only thing that turns them on). Picks
+  are made after the theme, never kept across a change of it.
 - `defaults` in the state is what each event would play without its pick.
 - The event table (`events.rs`) is the one list of events: `sounds.catalog` publishes each
   row's label, kind ("alert" or "typing": the page's two sections, and a theme whose only events

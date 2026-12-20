@@ -575,7 +575,7 @@ Glyphs are sent as Nerd Font code points.
 ### 3.1c `sounds`
 - State `sounds.catalog {events: [{id, label, kind: "alert"|"typing", follows_theme: b}],
   themes: [{id, name, sounds: [s]}]}` (the events in core's order; the themes from the repo's
-  `theme/sounds/*.toml`, freedesktop first, then by name). An event with `follows_theme` false
+  `theme/sounds/*.toml`, the Mars theme `mars-belen` first, then by name). An event with `follows_theme` false
   plays nothing unless picked. State `sounds {theme, volumes:
   {notifications: f, system: f}, picks: {event: id|"none"}, effective: {event: id|"none"}, defaults: {event: id|"none"},
   busy: [event], bytes: i}`. `effective` and `defaults` can name a theme `sounds.catalog` no longer

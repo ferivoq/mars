@@ -16,7 +16,7 @@ use common::{Core, LONG_WAIT, calls, eventually, logging_script, remove_dir_if_p
 use mars_core_proto::Role;
 use serde_json::json;
 
-const CATALOG: &str = r#"name = "Freedesktop"
+const CATALOG: &str = r#"name = "Mars · Belén"
 repo = "someone/sounds"
 commit = "66ee3d17a8ff1ba0fd5c76303a7b860a19542c79"
 
@@ -52,7 +52,7 @@ impl Machine {
         logging_script(&bin, "pw-play", "");
         let themes = machine.root.join("prefix/share/mars/theme/sounds");
         fs::create_dir_all(&themes).unwrap();
-        fs::write(themes.join("freedesktop.toml"), CATALOG).unwrap();
+        fs::write(themes.join("mars-belen.toml"), CATALOG).unwrap();
         machine
     }
 
@@ -62,7 +62,7 @@ impl Machine {
 
     fn catalog(&self) -> PathBuf {
         self.root
-            .join("prefix/share/mars/theme/sounds/freedesktop.toml")
+            .join("prefix/share/mars/theme/sounds/mars-belen.toml")
     }
 
     fn placed(&self, file: &str) -> PathBuf {
@@ -106,7 +106,7 @@ impl Machine {
         core.client(Role::Ctl)
             .call(
                 "sounds.pick",
-                json!({"event": "x-mars-key", "id": "freedesktop"}),
+                json!({"event": "x-mars-key", "id": "mars-belen"}),
             )
             .unwrap()
             .unwrap();
@@ -175,7 +175,7 @@ fn a_catalog_that_goes_away_during_a_download_keeps_the_sounds_on_disk() {
 
     fs::write(machine.catalog(), CATALOG.replace("66ee", "77ee")).unwrap();
     eventually(LONG_WAIT, || machine.times_called("curl") > downloads);
-    let renamed = CATALOG.replace("\"Freedesktop\"", "\"Renamed\"");
+    let renamed = CATALOG.replace("\"Mars · Belén\"", "\"Renamed\"");
     fs::write(machine.catalog(), renamed).unwrap();
     eventually(LONG_WAIT, || themes()[0]["name"] == "Renamed");
     fs::remove_file(machine.catalog()).unwrap();
@@ -256,7 +256,7 @@ fn a_theme_gone_from_the_catalog_keeps_its_sounds_until_another_is_chosen() {
     let machine = Machine::new("theme-gone");
     let other = machine.catalog().with_file_name("other.toml");
     let sounds = CATALOG
-        .replace("Freedesktop", "Other")
+        .replace("Mars · Belén", "Other")
         .replace("message = \"message.wav\"", "bell = \"bell.wav\"");
     fs::write(&other, sounds).unwrap();
     let bell = machine.placed("bell.wav");
@@ -292,7 +292,7 @@ fn a_theme_gone_from_the_catalog_keeps_its_sounds_until_another_is_chosen() {
     ctl.call("sounds.preview", json!({"event": "bell", "id": null}))
         .unwrap()
         .unwrap();
-    ctl.call("sounds.theme", json!({"id": "freedesktop"}))
+    ctl.call("sounds.theme", json!({"id": "mars-belen"}))
         .unwrap()
         .unwrap();
     assert!(!bell.exists());

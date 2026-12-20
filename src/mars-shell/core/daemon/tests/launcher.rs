@@ -34,7 +34,7 @@ const POLL: Duration = Duration::from_millis(50);
 const FIREFOX_ENTRY: &str =
     "[Desktop Entry]\nType=Application\nName=Firefox\nExec=sh\nIcon=firefox\n";
 const FILES_ENTRY: &str = "[Desktop Entry]\nType=Application\nName=Files\nExec=sh\n";
-const FREEDESKTOP_SOUNDS: &str = "name = \"Freedesktop\"\ndir = \"/usr/share/sounds/freedesktop/stereo\"\n[sounds]\n\"alarm-clock-elapsed\" = \"alarm-clock-elapsed.oga\"\n";
+const MARS_SOUNDS: &str = "name = \"Mars · Belén\"\ndir = \"/usr/share/sounds/mars-belen/stereo\"\n[sounds]\n\"alarm-clock-elapsed\" = \"alarm-clock-elapsed.oga\"\n";
 
 fn write_program(program: &Path, script: &str) {
     fs::write(program, script).unwrap();
@@ -723,7 +723,7 @@ fn ringing_takes_it_off_sounds_and_notifies(core: &Core, ui: &mut Client, bin: &
     assert_eq!(
         programs_run(bin, "pw-play"),
         [
-            "pw-play --media-role Notification --properties { state.restore-props = false mars.system-sound = true } --volume 0.700 /usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"
+            "pw-play --media-role Notification --properties { state.restore-props = false mars.system-sound = true } --volume 0.700 /usr/share/sounds/mars-belen/stereo/alarm-clock-elapsed.oga"
         ]
     );
     let shown = programs_run(bin, "notify-send")[0].clone();
@@ -783,7 +783,7 @@ fn copy_web_shell_and_timer_rows_act() {
     common::logging_script(&bin, "systemctl", "");
     let sounds = dir.join("prefix/share/mars/theme/sounds");
     fs::create_dir_all(&sounds).unwrap();
-    fs::write(sounds.join("freedesktop.toml"), FREEDESKTOP_SOUNDS).unwrap();
+    fs::write(sounds.join("mars-belen.toml"), MARS_SOUNDS).unwrap();
     variables.push((
         "MARS_PREFIX".into(),
         dir.join("prefix").display().to_string(),
