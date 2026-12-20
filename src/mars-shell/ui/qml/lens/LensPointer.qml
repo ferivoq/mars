@@ -9,6 +9,9 @@ MouseArea {
     required property LensCanvas canvas
     property string gesture: ""
     property point start
+    property point pressedAt
+    property string grip: ""
+    property rect boxBefore
     readonly property int pad: 8
     readonly property int smallest: 16
     readonly property int still: 4
@@ -16,10 +19,18 @@ MouseArea {
     readonly property int onWordSlack: 6
     readonly property int nearWordSlack: 40
     readonly property real strokeLetGo: 0.6
+    readonly property var gripCursors: ({
+        "top left": Qt.SizeFDiagCursor, "bottom right": Qt.SizeFDiagCursor,
+        "top right": Qt.SizeBDiagCursor, "bottom left": Qt.SizeBDiagCursor,
+        "left": Qt.SizeHorCursor, "right": Qt.SizeHorCursor,
+        "top": Qt.SizeVerCursor, "bottom": Qt.SizeVerCursor
+    })
+    readonly property bool overGrip: choice.boxed && grip !== ""
 
     acceptedButtons: Qt.LeftButton
     preventStealing: true
-    cursorShape: lens.waitingForWords ? Qt.BusyCursor : lens.mode === "text" ? Qt.IBeamCursor : Qt.CrossCursor
+    hoverEnabled: true
+    cursorShape: overGrip ? gripCursors[grip] : lens.waitingForWords ? Qt.BusyCursor : lens.mode === "text" ? Qt.IBeamCursor : Qt.CrossCursor
 
     function textGestureAt(p: point, shift: bool): void {
         const onWord = choice.wordAt(p.x, p.y, onWordSlack)
@@ -42,7 +53,12 @@ MouseArea {
 
     function begin(p: point, shift: bool): void {
         const handle = choice.handleAt(p.x, p.y)
-        if (handle >= 0) {
+        grip = choice.gripAt(p.x, p.y)
+        if (grip !== "") {
+            gesture = "resize"
+            pressedAt = p
+            boxBefore = choice.box
+        } else if (handle >= 0) {
             gesture = "text"
             const other = handle === choice.first ? choice.last : choice.first
             choice.anchorWord = other
@@ -58,6 +74,10 @@ MouseArea {
     }
 
     function follow(p: point, moved: real): void {
+        if (gesture === "resize") {
+            choice.resize(grip, boxBefore, p.x - pressedAt.x, p.y - pressedAt.y)
+            return
+        }
         if (gesture === "text") {
             if (moved >= still)
                 choice.focusWord = choice.wordAt(p.x, p.y, -1)
@@ -101,6 +121,10 @@ MouseArea {
             choice.clear()
         else if (was === "circle")
             finishCircle()
+        else if (was === "resize" && moved >= still)
+            choice.settle()
+        else if (was === "resize")
+            choice.box = boxBefore
     }
 
     onPressed: mouse => {
@@ -108,6 +132,12 @@ MouseArea {
         start = Qt.point(mouse.x, mouse.y)
         begin(canvas.toDoc(mouse.x, mouse.y), (mouse.modifiers & Qt.ShiftModifier) !== 0)
     }
-    onPositionChanged: mouse => follow(canvas.toDoc(mouse.x, mouse.y), Math.hypot(mouse.x - start.x, mouse.y - start.y))
+    onPositionChanged: mouse => {
+        const p = canvas.toDoc(mouse.x, mouse.y)
+        if (pressed)
+            follow(p, Math.hypot(mouse.x - start.x, mouse.y - start.y))
+        else
+            grip = choice.gripAt(p.x, p.y)
+    }
     onReleased: mouse => finish(Math.hypot(mouse.x - start.x, mouse.y - start.y))
 }

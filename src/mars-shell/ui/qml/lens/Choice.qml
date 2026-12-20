@@ -8,6 +8,7 @@ QtObject {
     property bool boxed: false
     property rect box
     property rect boxFrom
+    property rect boxAtRest
     readonly property real reveal: unfolding.value
     property int anchorWord: -1
     property int focusWord: -1
@@ -26,6 +27,10 @@ QtObject {
     readonly property int handleReach: 10
     readonly property int tapSlack: 4
     readonly property real lineWeight: 3
+    readonly property int gripReach: 12
+    readonly property int cornerReach: 34
+    readonly property real cornerShare: 3
+    readonly property int smallestSide: 24
     readonly property rect boxShown: Qt.rect(
         boxFrom.x + (box.x - boxFrom.x) * reveal,
         boxFrom.y + (box.y - boxFrom.y) * reveal,
@@ -120,12 +125,51 @@ QtObject {
         pickOwed = false
         boxFrom = boxed ? boxShown : Qt.rect(x + w * growsFrom, y + h * growsFrom, w * (1 - 2 * growsFrom), h * (1 - 2 * growsFrom))
         box = Qt.rect(x, y, w, h)
+        boxAtRest = box
         boxed = true
         anchorWord = -1
         focusWord = -1
         unfolding.jump(0)
         unfolding.target = 1
         lens.regionChosen(box)
+    }
+
+    function gripAt(x: real, y: real): string {
+        if (!boxed)
+            return ""
+        const left = Math.abs(x - box.x)
+        const right = Math.abs(x - box.x - box.width)
+        const top = Math.abs(y - box.y)
+        const bottom = Math.abs(y - box.y - box.height)
+        const outside = Math.max(box.x - x, x - box.x - box.width, box.y - y, y - box.y - box.height)
+        if (outside > gripReach || Math.min(left, right, top, bottom) > gripReach)
+            return ""
+        const cornerWide = Math.max(gripReach, Math.min(cornerReach, box.width / cornerShare))
+        const cornerTall = Math.max(gripReach, Math.min(cornerReach, box.height / cornerShare))
+        const across = Math.min(left, right) > cornerWide ? "" : left <= right ? "left" : "right"
+        const along = Math.min(top, bottom) > cornerTall ? "" : top <= bottom ? "top" : "bottom"
+        return `${along} ${across}`.trim()
+    }
+
+    function resize(grip: string, from: rect, dx: real, dy: real): void {
+        let left = from.x
+        let top = from.y
+        let right = from.x + from.width
+        let bottom = from.y + from.height
+        if (grip.includes("left"))
+            left = Math.max(0, Math.min(left + dx, right - smallestSide))
+        if (grip.includes("right"))
+            right = Math.min(lens.shotWidth, Math.max(right + dx, left + smallestSide))
+        if (grip.includes("top"))
+            top = Math.max(0, Math.min(top + dy, bottom - smallestSide))
+        if (grip.includes("bottom"))
+            bottom = Math.min(lens.shotHeight, Math.max(bottom + dy, top + smallestSide))
+        unfolding.jump(1)
+        box = Qt.rect(left, top, right - left, bottom - top)
+    }
+
+    function settle(): void {
+        selectRegion(box.x, box.y, box.width, box.height)
     }
 
     function clear(): void {
