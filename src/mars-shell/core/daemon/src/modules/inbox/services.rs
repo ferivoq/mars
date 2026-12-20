@@ -20,6 +20,13 @@ pub(super) enum Presence {
 
 impl Reader {
     pub(super) fn services(&self) -> Vec<&Service> {
+        self.call_sources()
+            .into_iter()
+            .filter(|s| s.has_chats())
+            .collect()
+    }
+
+    pub(super) fn call_sources(&self) -> Vec<&Service> {
         let mut services: Vec<&Service> = self.daemons.values().map(|d| &d.service).collect();
         services.sort_by(|a, b| order::in_order(&self.order, &a.name, &b.name));
         services
@@ -28,7 +35,7 @@ impl Reader {
     pub(super) fn connected(&self, name: &str) -> bool {
         self.daemons
             .get(name)
-            .is_some_and(|d| d.service.state() == chats::CONNECTED)
+            .is_some_and(|d| d.service.has_chats() && d.service.state() == chats::CONNECTED)
     }
 
     pub(super) fn bus_of(&self, name: &str) -> Option<String> {
@@ -50,7 +57,7 @@ impl Reader {
         self.ctx
             .list("inbox.services", list.iter().map(|s| s.row()).collect());
         self.ctx.state("inbox.bar", view::bar(&list));
-        self.ctx.state("inbox.call", view::call(&list));
+        self.ctx.state("inbox.call", view::call(&self.call_sources()));
         let views: Vec<Value> = chats::views(&list, "", &self.hidden_in_all)
             .into_iter()
             .map(|line| {

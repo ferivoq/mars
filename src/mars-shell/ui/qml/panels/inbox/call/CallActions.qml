@@ -5,7 +5,8 @@ SlideRow {
     id: actions
     required property CallCard card
     readonly property var call: card.call
-    readonly property bool full: card.active && !card.collapsed
+    readonly property bool phone: !!call.phone
+    readonly property bool full: card.active && !card.collapsed && !phone
     readonly property real fullHeight: Tokens.roundControl + Tokens.roundControlCaptionGap + mic.captionHeight
     signal trayAsked(string which)
 
@@ -31,7 +32,7 @@ SlideRow {
     }
     CallControl {
         id: mic
-        present: !actions.card.ringing
+        present: !actions.card.ringing && !actions.phone
         glyph: actions.call.muted ? Tokens.glyphMicOff : Tokens.glyphMic
         on: !!actions.call.muted
         caption: actions.call.muted ? "Muted" : "Mic"
@@ -39,7 +40,7 @@ SlideRow {
         onClicked: actions.card.act("inbox.call_mute", { on: !actions.call.muted }, false)
     }
     CallControl {
-        present: actions.card.active && !actions.card.bar
+        present: actions.card.active && !actions.card.bar && !actions.phone
         glyph: actions.call.camera ? Tokens.glyphVideoCall : Tokens.glyphVideoOff
         on: !actions.call.camera && !!actions.call.video
         caption: !actions.call.camera && !!actions.call.video ? "Camera off" : "Camera"
@@ -79,7 +80,7 @@ SlideRow {
     }
     CallControl {
         objectName: "inbox.call.decline"
-        present: actions.card.ringing
+        present: actions.card.ringing && (!actions.phone || !!actions.call.decline)
         usable: !actions.card.holding
         kind: "stop"
         glyph: Tokens.glyphHangUp
@@ -88,16 +89,17 @@ SlideRow {
     }
     CallControl {
         objectName: "inbox.call.answer"
-        present: actions.card.ringing
+        present: actions.card.ringing && (!actions.phone || !!actions.call.answer)
         usable: !actions.card.holding
         kind: "go"
         glyph: actions.call.video ? Tokens.glyphVideoCall : Tokens.glyphVoiceCall
         caption: "Answer"
+        tip: actions.phone ? "Answer on your phone" : ""
         onClicked: actions.card.act("inbox.call_answer", {}, true)
     }
     CallControl {
         objectName: "inbox.call.hang_up"
-        present: !actions.card.ringing
+        present: !actions.card.ringing && (!actions.phone || !!actions.call.hang_up)
         usable: !actions.card.holding
         kind: "stop"
         glyph: Tokens.glyphHangUp

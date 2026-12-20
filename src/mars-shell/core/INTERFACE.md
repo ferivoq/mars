@@ -3720,6 +3720,15 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   GetAll (never auto-starting) + PropertiesChanged; no other method is called, so nothing is
   sent, marked read or changed on a real account (tested with a fake daemon that logs every
   method). The Demo daemon is listed in the dev and test profiles.
+- **Calls-only services:** a daemon whose `Chats` property is false (the phone link's
+  `org.mars.Inbox.Phone`: `State` "connected", `Unread` 0, `Account` the device's name) is a source
+  of calls and nothing else. Core leaves it out of `inbox.services`, `inbox.accounts`,
+  `inbox.bar` (it never turns the icon on or "away"), the chat views and `inbox.recent`, and never
+  asks it for chats or threads. Its `Call` feeds `inbox.call` like any other, with `service_name`
+  its `Account` (the device) and the Call dict's `phone: true`, `line` (the number, may be empty),
+  `answer`, `decline`, `hang_up` (booleans: which presses work) passed on. `inbox.call_answer` and
+  `inbox.call_hang_up` reach it as `Answer` and `HangUp`, through the same gate as any call verb.
+  A daemon that doesn't have `Chats` has chats.
 - **Read side:** the ui reaches the daemons only through core. Every
   call goes through one gate (`modules/inbox/bridge.rs`): the reads (every read except Media, Stream, ViewingTopic) always; those three (they write into the daemon's cache, or move
   what it fetches) only in a core that may act, never a dev core; nothing else in this build (every

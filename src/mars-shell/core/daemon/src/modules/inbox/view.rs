@@ -27,6 +27,10 @@ impl Service {
         WAITING_FOR_YOU.contains(&self.state().as_str())
     }
 
+    pub(super) fn has_chats(&self) -> bool {
+        !matches!(self.props.get("Chats"), Some(Value::Bool(false)))
+    }
+
     pub(super) fn unread(&self) -> i64 {
         look::int(self.props.get("Unread"))
     }
@@ -83,6 +87,13 @@ impl Service {
         }
     }
 
+    fn call_source_name(&self, among: &[&Service]) -> String {
+        match self.account() {
+            device if !self.has_chats() && !device.is_empty() => device,
+            _ => self.shown_name(among),
+        }
+    }
+
     fn call_now(&self) -> Map<String, Value> {
         match self.props.get("Call") {
             Some(Value::Object(c)) if c.get("id").is_some_and(|id| py::truthy_opt(Some(id))) => {
@@ -127,17 +138,24 @@ pub(super) fn bar(list: &[&Service]) -> Value {
 }
 
 pub(super) fn call(by_name: &[&Service]) -> Value {
-    for s in by_name {
-        let c = s.call_now();
-        if !c.is_empty() {
-            let mut out = c;
-            out.insert("service".into(), s.name.clone().into());
-            out.insert("service_name".into(), s.shown_name(by_name).into());
-            out.insert("on".into(), true.into());
-            return Value::Object(out);
-        }
-    }
-    json!({"on": false})
+    let ringing = |c: &Map<String, Value>| c.get("state").and_then(Value::as_str) == Some("ringing");
+    let calls: Vec<(&Service, Map<String, Value>)> = by_name
+        .iter()
+        .map(|s| (*s, s.call_now()))
+        .filter(|(_, c)| !c.is_empty())
+        .collect();
+    let first = calls
+        .iter()
+        .find(|(_, c)| ringing(c))
+        .or_else(|| calls.first());
+    let Some((s, c)) = first else {
+        return json!({"on": false});
+    };
+    let mut out = c.clone();
+    out.insert("service".into(), s.name.clone().into());
+    out.insert("service_name".into(), s.call_source_name(by_name).into());
+    out.insert("on".into(), true.into());
+    Value::Object(out)
 }
 
 #[cfg(test)]
@@ -179,5 +197,28 @@ mod goldens {
             n += 1;
         }
         assert_eq!(n, 239);
+    }
+}
+
+#[cfg(test)]
+mod call_tests {
+    use super::*;
+
+    fn service(name: &str, state: &str) -> Service {
+        let mut props = Map::new();
+        props.insert("Call".into(), json!({"id": name, "state": state}));
+        Service {
+            name: name.into(),
+            bus: String::new(),
+            props,
+        }
+    }
+
+    #[test]
+    fn a_ringing_call_wins_over_an_active_one_of_an_earlier_service() {
+        let (active, ringing) = (service("Alpha", "active"), service("Beta", "ringing"));
+        assert_eq!(call(&[&active, &ringing])["service"], "Beta");
+        assert_eq!(call(&[&active])["service"], "Alpha");
+        assert_eq!(call(&[])["on"], false);
     }
 }

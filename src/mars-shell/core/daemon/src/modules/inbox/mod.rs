@@ -399,7 +399,7 @@ impl Reader {
     fn connected_names(&self) -> BTreeSet<String> {
         self.daemons
             .values()
-            .filter(|d| d.service.state() == chats::CONNECTED)
+            .filter(|d| d.service.has_chats() && d.service.state() == chats::CONNECTED)
             .map(|d| d.service.name.clone())
             .collect()
     }
