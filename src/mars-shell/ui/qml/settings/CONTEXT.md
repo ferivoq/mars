@@ -141,8 +141,8 @@ Facts the code can't show:
 - Your pictures are core's kept copies (`wallpaper.yours`, newest first): an Add picture tile
   (the portal's chooser or a drop, then the editor), then one tile per copy, recoloured as
   `recolours.other` says at the picture's own `strength`, with × on hover or focus, and beside it,
-  while `recolours.other` is on, a tune mark that opens the editor for that picture at its
-  strength, or Delete (`wallpaper.yours_remove`, one call
+  while `recolours.other` is on, a tune mark (or the Menu key) that opens the editor for that
+  picture at its strength, or Delete (`wallpaper.yours_remove`, one call
   per picture at a time through the page's `run`; core answers one already gone as done). A tap tries it by `path`, which
   core reuses without a new copy and moves to the front of `yours`. No heart: a favourite is a URL.
   The tiles are rows of a ListModel changed by path, not refilled: while the section is held

@@ -528,8 +528,13 @@ impl Change<'_> {
     }
 
     pub(super) async fn strength_set(&self, strength: f64) -> Result<(), CmdError> {
+        let origin = in_effect_settings(self.files).await?.wallpaper.origin;
         let entries = vec![("strength", Entry::Number(strength))];
-        written(self.files, self.mode, entries).await.map(drop)
+        written(self.files, self.mode, entries).await?;
+        match origin {
+            Some(origin) => yours::strength_kept(self.files, self.mode, origin, strength).await,
+            None => Ok(()),
+        }
     }
 }
 

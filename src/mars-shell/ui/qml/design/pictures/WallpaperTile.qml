@@ -80,6 +80,9 @@ Nudge {
         } else if (event.key === Qt.Key_Delete && tile.removable) {
             event.accepted = true
             tile.removed()
+        } else if (ListKeys.asksMenu(event) && tile.tunable) {
+            event.accepted = true
+            tile.tuneAsked()
         }
     }
 

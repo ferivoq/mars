@@ -8,7 +8,7 @@ use sha1::{Digest, Sha1};
 
 use super::names::picture_name;
 use super::setting::{picture_extension, removed};
-use super::state::wallpaper_dir;
+use super::state::{file_origin, wallpaper_dir};
 use crate::mailbox::CmdError;
 use crate::modules::theme::settings_file::{
     self, SettingsError, Update, WhenMissing, YOURS, YourPicture, your_pictures_entry,
@@ -34,21 +34,24 @@ pub(super) async fn kept(
     listed: &[YourPicture],
     stamp: i64,
 ) -> Result<YourPicture, CmdError> {
-    if is_kept_copy(chosen) {
-        if let Some(picture) = listed.iter().find(|picture| picture.path == chosen) {
-            return Ok(picture.clone());
-        }
-        return Ok(YourPicture {
-            path: chosen.to_path_buf(),
+    let path = if is_kept_copy(chosen) {
+        chosen.to_path_buf()
+    } else {
+        copied_in(chosen, stamp).await?
+    };
+    Ok(listed_or_new(listed, path, chosen))
+}
+
+fn listed_or_new(listed: &[YourPicture], path: PathBuf, chosen: &Path) -> YourPicture {
+    listed
+        .iter()
+        .find(|picture| picture.path == path)
+        .cloned()
+        .unwrap_or_else(|| YourPicture {
+            path,
             name: name_of_file(chosen),
             strength: None,
-        });
-    }
-    Ok(YourPicture {
-        path: copied_in(chosen, stamp).await?,
-        name: name_of_file(chosen),
-        strength: None,
-    })
+        })
 }
 
 fn name_of_file(path: &Path) -> String {
@@ -107,6 +110,23 @@ pub(super) async fn put_first(
         pictures.retain(|listed| listed.path != picture.path);
         if picture.path.is_file() {
             pictures.insert(0, picture.clone());
+        }
+    })
+    .await
+    .map(drop)
+}
+
+pub(super) async fn strength_kept(
+    files: &SettingsFiles,
+    mode: Mode,
+    origin: String,
+    strength: f64,
+) -> Result<(), CmdError> {
+    lists_changed(files, mode, move |pictures| {
+        for picture in pictures.iter_mut() {
+            if file_origin(&picture.path) == origin {
+                picture.strength = Some(strength);
+            }
         }
     })
     .await
@@ -199,5 +219,28 @@ mod tests {
         assert_eq!(first, second);
         assert_ne!(first, other);
         assert_eq!(first, http::hex(&Sha1::digest(&bytes)));
+    }
+
+    fn picture(path: &str, strength: Option<f64>) -> YourPicture {
+        YourPicture {
+            path: PathBuf::from(path),
+            name: "lake".into(),
+            strength,
+        }
+    }
+
+    #[test]
+    fn a_listed_copy_keeps_its_name_and_strength() {
+        let listed = [picture("/w/yours/a.jpg", Some(0.4))];
+        let found = listed_or_new(&listed, PathBuf::from("/w/yours/a.jpg"), Path::new("/p/x.jpg"));
+        assert_eq!(found, listed[0]);
+    }
+
+    #[test]
+    fn an_unlisted_copy_is_named_after_the_chosen_file_with_no_strength() {
+        let found = listed_or_new(&[], PathBuf::from("/w/yours/b.jpg"), Path::new("/p/dunes.jpg"));
+        assert_eq!(found.path, PathBuf::from("/w/yours/b.jpg"));
+        assert_eq!(found.name, name_of_file(Path::new("/p/dunes.jpg")));
+        assert_eq!(found.strength, None);
     }
 }

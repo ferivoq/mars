@@ -51,7 +51,7 @@ fn your_picture_of(picture: &dyn TableLike) -> Option<YourPicture> {
         name: picture.get(YOUR_PICTURE_NAME)?.as_str()?.to_string(),
         strength: picture
             .get(YOUR_PICTURE_STRENGTH)
-            .and_then(Item::as_float)
+            .and_then(number_of)
             .filter(|strength| (0.0..=1.0).contains(strength)),
     })
 }
@@ -101,7 +101,10 @@ pub(super) fn flags_under(table: Option<&Table>, key: &str) -> BTreeMap<String, 
 }
 
 pub(super) fn number_in(table: Option<&Table>, key: &str) -> Option<f64> {
-    let value = table?.get(key)?;
+    number_of(table?.get(key)?)
+}
+
+fn number_of(value: &Item) -> Option<f64> {
     value
         .as_float()
         .or_else(|| value.as_integer().map(|whole| whole as f64))

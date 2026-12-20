@@ -109,7 +109,7 @@ works it out again from the scheme in effect and swaps it.
   tables read the same); `name` is stored because the kept copy's file name is a hash. A path
   already in `yours/` is used as it is and moves to the front. `strength` is the picture's own:
   a pick with a `strength` stores it, one without places the picture at its stored strength (else
-  the default).
+  the default), and `wallpaper.strength` on a kept picture in effect stores it too.
 - The STAMP-original is a hard link to the kept copy (a copy only where linking fails), so the
   picture is stored once, and deleting either name never touches the other:
   `wallpaper.yours_remove` of the picture in effect leaves it on screen.
