@@ -1,6 +1,5 @@
 use std::hash::{BuildHasher, Hasher};
 use std::path::Path;
-use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Result, anyhow, bail};
@@ -10,6 +9,7 @@ use log::info;
 use super::held::{gone, keep};
 use super::listing::by_number;
 use super::story::{number_of, parse_id, shape, story_id};
+use crate::media_tool::{self, PROBE_FOR, ffprobe};
 use crate::store::STATUS_CHAT;
 use crate::telegram::{Tg, format};
 
@@ -57,17 +57,16 @@ fn posting_of(path: &str) -> Result<Posting> {
 }
 
 fn video_shape(path: &str) -> Option<(i32, i32, f64)> {
-    let probed = Command::new("ffprobe")
+    let mut probe = ffprobe();
+    probe
         .args(["-v", "error", "-select_streams", "v:0", "-show_entries"])
         .args([
             "stream=width,height:stream_side_data=rotation:format=duration",
             "-of",
             "default=nw=1",
         ])
-        .arg(path)
-        .stdin(Stdio::null())
-        .output()
-        .ok()?;
+        .arg(path);
+    let probed = media_tool::run(probe, None, PROBE_FOR)?;
     probed_shape(&String::from_utf8_lossy(&probed.stdout))
 }
 

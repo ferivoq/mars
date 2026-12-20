@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 use anyhow::{Result, anyhow};
 use log::warn;
 
+use crate::media_tool;
+
 pub(crate) const LONGEST: Duration = Duration::from_mins(10);
 pub(crate) const SHORTEST: Duration = Duration::from_millis(700);
 
@@ -85,14 +87,12 @@ impl Recording {
 }
 
 pub(crate) fn waveform(file: &Path, count: usize) -> Option<Vec<u8>> {
-    let heard = Command::new("ffmpeg")
-        .args(["-hide_banner", "-loglevel", "error", "-i"])
+    let mut decode = media_tool::ffmpeg();
+    decode
+        .args(["-loglevel", "error", "-i"])
         .arg(file)
-        .args(["-f", "s16le", "-ac", "1", "-ar", "8000", "-"])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
+        .args(["-f", "s16le", "-ac", "1", "-ar", "8000", "-"]);
+    let heard = media_tool::run(decode, None, media_tool::CONVERT_FOR)?;
     let samples: Vec<i16> = heard
         .stdout
         .chunks_exact(2)

@@ -1,5 +1,6 @@
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+
+use crate::media_tool::{self, CONVERT_FOR, PROBE_FOR, ffmpeg, ffprobe};
 
 #[derive(Default)]
 pub(super) struct Looked {
@@ -17,17 +18,18 @@ pub(super) fn look_at(path: &str) -> Looked {
 }
 
 fn probe_shape(path: &str, looked: &mut Looked) {
-    let probed = Command::new("ffprobe")
+    let mut probe = ffprobe();
+    probe
         .args(["-v", "error", "-select_streams", "v:0", "-show_entries"])
         .args([
             "stream=width,height:stream_side_data=rotation:format=duration",
             "-of",
             "default=nw=1",
         ])
-        .arg(path)
-        .stdin(Stdio::null())
-        .output();
-    let Ok(out) = probed else { return };
+        .arg(path);
+    let Some(out) = media_tool::run(probe, None, PROBE_FOR) else {
+        return;
+    };
     let mut turned = false;
     for line in String::from_utf8_lossy(&out.stdout).lines() {
         match line.split_once('=') {
@@ -53,7 +55,8 @@ fn rounded_seconds(text: &str) -> u32 {
 }
 
 fn first_frame_preview(path: &str) -> Option<Vec<u8>> {
-    let preview = Command::new("ffmpeg")
+    let mut preview = ffmpeg();
+    preview
         .args([
             "-v",
             "error",
@@ -68,11 +71,8 @@ fn first_frame_preview(path: &str) -> Option<Vec<u8>> {
             "-c:v",
             "mjpeg",
         ])
-        .args(["-q:v", "6", "pipe:1"])
-        .stdin(Stdio::null())
-        .output();
-    preview
-        .ok()
+        .args(["-q:v", "6", "pipe:1"]);
+    media_tool::run(preview, None, PROBE_FOR)
         .map(|out| out.stdout)
         .filter(|jpeg| jpeg.starts_with(b"\xFF\xD8"))
 }
@@ -82,8 +82,8 @@ pub(super) async fn make_poster(video: PathBuf, poster: PathBuf) {
         if let Some(dir) = poster.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        Command::new("ffmpeg")
-            .args(["-v", "error", "-threads", "1", "-y", "-i"])
+        let mut make = ffmpeg();
+        make.args(["-v", "error", "-y", "-i"])
             .arg(&video)
             .args([
                 "-frames:v",
@@ -93,9 +93,9 @@ pub(super) async fn make_poster(video: PathBuf, poster: PathBuf) {
                 "-q:v",
                 "4",
             ])
-            .arg(&poster)
-            .stdin(Stdio::null())
-            .status()
+            .arg(&poster);
+        media_tool::run(make, None, CONVERT_FOR);
+        Ok::<(), std::io::Error>(())
     })
     .await
     .ok();

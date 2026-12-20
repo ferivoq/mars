@@ -4,6 +4,7 @@ mod chat_notes;
 mod clock;
 mod gmail;
 mod lock;
+mod media_tool;
 mod mime;
 mod notify;
 mod screen;

@@ -1,23 +1,12 @@
-use std::process::{Command, Stdio};
+use crate::media_tool::{self, PROBE_FOR, ffmpeg};
 
 pub(super) fn jpeg(bytes: &[u8], across: u32) -> Option<Vec<u8>> {
-    use std::io::Write;
-    let mut child = Command::new("ffmpeg")
+    let mut convert = ffmpeg();
+    convert
         .args(["-v", "error", "-i", "pipe:0", "-frames:v", "1", "-vf"])
         .arg(format!("scale='min({across},iw)':-2"))
-        .args(["-f", "image2", "-c:v", "mjpeg", "-q:v", "5", "pipe:1"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    let mut stdin = child.stdin.take()?;
-    let input = bytes.to_vec();
-    let feeder = std::thread::spawn(move || {
-        stdin.write_all(&input).ok();
-    });
-    let out = child.wait_with_output().ok()?;
-    feeder.join().ok();
+        .args(["-f", "image2", "-c:v", "mjpeg", "-q:v", "5", "pipe:1"]);
+    let out = media_tool::run(convert, Some(bytes.to_vec()), PROBE_FOR)?;
     out.stdout.starts_with(b"\xFF\xD8").then_some(out.stdout)
 }
 pub(super) fn jpeg_size(jpeg: &[u8]) -> Option<(u32, u32)> {

@@ -5,6 +5,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Value, json};
 
 use super::{Sl, text};
+use crate::media_tool;
 use crate::store::Shown;
 
 const LARGEST_UPLOAD_BYTES: u64 = 1 << 30;
@@ -71,17 +72,17 @@ pub(super) async fn send_clip(
     let webm = recording.with_extension("webm");
     let (from, to) = (recording.to_path_buf(), webm.clone());
     let remuxed = tokio::task::spawn_blocking(move || {
-        std::process::Command::new("ffmpeg")
-            .args(["-hide_banner", "-loglevel", "error", "-i"])
+        let mut remux = media_tool::ffmpeg();
+        remux
+            .args(["-loglevel", "error", "-i"])
             .arg(&from)
             .args(["-c:a", "copy", "-y"])
-            .arg(&to)
-            .stdin(std::process::Stdio::null())
-            .status()
+            .arg(&to);
+        media_tool::run(remux, None, media_tool::CONVERT_FOR)
     })
     .await?
-    .context("ffmpeg didn't start")?;
-    if !remuxed.success() {
+    .context("ffmpeg didn't start or took too long")?;
+    if !remuxed.status.success() {
         std::fs::remove_file(&webm).ok();
         bail!("the recording couldn't be made ready for Slack");
     }
