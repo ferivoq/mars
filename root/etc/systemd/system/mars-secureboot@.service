@@ -22,8 +22,9 @@ TimeoutStartSec=6min
 # apply.sh makes the folder where that subvolume is). Signing writes beside the files on the
 # ESP (/efi, the installer's automount: RequiresMountsFor mounts it before the namespace is set
 # up, readable under ProtectSystem=strict, writable through ReadWritePaths), beside mars-undo's
-# copies of the image in /var/lib/mars-boot/images, and systemd-boot's .signed copy beside its
-# own; enrolling writes the key variables in efivarfs (writable through ReadWritePaths under
+# copies of the image in /var/lib/mars-boot/images, and systemd-boot's and fwupd's loader's
+# .signed copies beside theirs (fwupd's folder is optional: fwupd-efi may be missing); enrolling
+# writes the key variables in efivarfs (writable through ReadWritePaths under
 # ProtectKernelTunables), after this clears their immutable flag (CAP_LINUX_IMMUTABLE,
 # CAP_FOWNER); this boot's id goes to /var/lib/mars-secureboot/enrolled at an enroll; the lock
 # is /run/mars-secureboot/lock, kept between requests (RuntimeDirectoryPreserve) so one request
@@ -43,7 +44,7 @@ StateDirectoryMode=0700
 RuntimeDirectory=mars-secureboot
 RuntimeDirectoryMode=0700
 RuntimeDirectoryPreserve=yes
-ReadWritePaths=-/var/lib/mars-boot/sbctl -/var/lib/mars-boot/images -/efi -/usr/lib/systemd/boot/efi -/sys/firmware/efi/efivars -/var/lib/pacman
+ReadWritePaths=-/var/lib/mars-boot/sbctl -/var/lib/mars-boot/images -/efi -/usr/lib/systemd/boot/efi -/usr/lib/fwupd/efi -/sys/firmware/efi/efivars -/var/lib/pacman
 ReadOnlyPaths=-/var/lib/pacman/local -/var/lib/pacman/sync
 ProtectKernelTunables=yes
 ProtectHome=yes

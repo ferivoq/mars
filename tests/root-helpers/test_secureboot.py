@@ -115,6 +115,8 @@ class SecureBootCase(unittest.TestCase):
                         self.esp / "EFI/BOOT/BOOTX64.EFI")
         self.systemd_boot = root / "usr/lib/systemd/boot/efi/systemd-bootx64.efi"
         self.signed_copy = Path(f"{self.systemd_boot}.signed")
+        self.fwupd = root / "usr/lib/fwupd/efi/fwupdx64.efi"
+        self.fwupd_signed = Path(f"{self.fwupd}.signed")
         for path in (self.image, *self.loaders, self.systemd_boot):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(self.unsigned_bytes(path))
@@ -140,6 +142,7 @@ class SecureBootCase(unittest.TestCase):
                             ("LOADER", str(self.loaders[0])),
                             ("FALLBACK", str(self.loaders[1])),
                             ("SYSTEMD_BOOT", str(self.systemd_boot)),
+                            ("FWUPD_LOADER", str(self.fwupd)),
                             ("ENROLLED_IN", str(self.enrolled_in)),
                             ("BOOT_ID", str(self.boot_id)),
                             ("LOCK", str(self.lock)),
@@ -159,6 +162,7 @@ class SecureBootCase(unittest.TestCase):
         self.enrol_words = ""
         self.enrol_takes = 0
         self.sign_code = 0
+        self.wont_sign = set()
         self.undo_code = 0
         self.undo_words = ""
         self.create_code = 0
@@ -212,6 +216,8 @@ class SecureBootCase(unittest.TestCase):
     def signing(self, argv):
         """sbctl sign -o OUTPUT FILE: FILE signed with the db key, to OUTPUT."""
         source, output = argv[-1], argv[argv.index("-o") + 1]
+        if source in self.wont_sign:
+            return 1
         if self.sign_code == 0:
             Path(output).write_bytes(signed_pe(Path(source).read_bytes(), DB_CERTIFICATE))
         return self.sign_code
@@ -302,17 +308,17 @@ class SecureBootCase(unittest.TestCase):
 class Status(SecureBootCase):
     def test_the_image_alone_makes_it_apply_and_sbctl_never_runs(self):
         self.assertEqual(self.status(), {"image": True, "enrolled": "no", "other_os": False,
-                                         "sbctl": True, "finished": False})
+                                         "sbctl": True, "finished": False, "fwupd": False})
         self.image.unlink()
         self.assertEqual(self.status(), {"image": False, "enrolled": "no", "other_os": False,
-                                         "sbctl": True, "finished": False})
+                                         "sbctl": True, "finished": False, "fwupd": False})
         self.assertEqual(self.sbctl_runs(), [])
 
     def test_sbctls_platform_key_in_the_firmware_reads_as_enrolled_earlier(self):
         self.make_keys()
         self.firmware(False, OWN_CERTIFICATE)
         self.assertEqual(self.status(), {"image": True, "enrolled": "earlier", "other_os": False,
-                                         "sbctl": True, "finished": False})
+                                         "sbctl": True, "finished": False, "fwupd": True})
 
     def test_keys_put_in_during_this_boot_say_so_and_from_another_boot_dont(self):
         self.make_keys()
@@ -927,6 +933,14 @@ class Updating(SecureBootCase):
                   for value in self.unit_settings(key)]
         self.assertEqual(hiding, ["strict"])
 
+    def test_the_unit_can_write_each_signed_copy_beside_its_source(self):
+        helper = (support.HELPERS / "secureboot").read_text()
+        written = self.unit_settings("ReadWritePaths")
+        for name in ("SYSTEMD_BOOT", "FWUPD_LOADER"):
+            source = helper.split(f'\n{name} = "', 1)[1].split('"', 1)[0]
+            with self.subTest(name=name):
+                self.assertIn(f"-{os.path.dirname(source)}", written)
+
     def test_the_unit_writes_sbctls_state_only_on_the_boot_state_subvolume(self):
         written = self.unit_settings("ReadWritePaths")
         self.assertIn("-/var/lib/mars-boot/sbctl", written)
@@ -1383,7 +1397,7 @@ class Served(SecureBootCase):
         told = self.served(b"status\n")
         self.assertEqual(json.loads(told.removeprefix("ok ")),
                          {"image": True, "enrolled": "no", "other_os": False, "sbctl": True,
-                          "finished": False})
+                          "finished": False, "fwupd": False})
         self.assertTrue(told.endswith("\n"))
 
     def test_enroll_through_a_connection_asks_polkit_about_the_peer(self):
@@ -1488,6 +1502,205 @@ class Completeness(SecureBootCase):
         self.assertFalse(self.status()["finished"])
 
 
+class FwupdLoader(SecureBootCase):
+    def setUp(self):
+        super().setUp()
+        self.make_keys()
+        self.fwupd.parent.mkdir(parents=True)
+        self.fwupd.write_bytes(UNSIGNED)
+
+    def fwupd_listing(self):
+        return {str(self.fwupd): {"file": str(self.fwupd), "output_file": str(self.fwupd_signed)}}
+
+    def everything_registered(self):
+        return {**self.all_registered(), **self.fwupd_listing()}
+
+    def keys_in_and_boot_files_done(self):
+        self.firmware(False, OWN_CERTIFICATE)
+        self.sign_all()
+        self.register_all()
+
+    def test_turning_on_signs_fwupds_loader_to_its_signed_copy_and_lists_it(self):
+        self.firmware(True)
+        self.assertEqual(self.asked("enroll\n"), "ok")
+        runs = self.sbctl_runs()
+        self.assertEqual(runs[runs.index(["enroll-keys", "--microsoft"]) + 1:],
+                         [["sign", "-o", f"{self.fwupd_signed}{secureboot.BESIDE}", str(self.fwupd)]])
+        self.assertTrue(is_signed(self.fwupd_signed))
+        self.assertEqual(self.fwupd.read_bytes(), UNSIGNED)
+        self.assertEqual(self.registered(), self.everything_registered())
+        told = self.status()
+        self.assertEqual((told["finished"], told["fwupd"]), (True, True))
+
+    def test_a_loader_that_wont_sign_never_stops_the_keys_going_in_and_says_why_after(self):
+        self.firmware(True)
+        self.wont_sign = {str(self.fwupd)}
+        told = self.asked("enroll\n")
+        self.assertEqual(told, secureboot.FIRMWARE_UPDATES + "sbctl stopped without saying why")
+        self.assertFalse(told.startswith(secureboot.KEYS_IN))
+        self.assertEqual(len(self.enrolments()), 1)
+        self.assertEqual(self.signs().count(str(self.fwupd)), 1)
+        self.assertTrue(all(is_signed(path) for path in self.all_boot_files()))
+        self.assertFalse(self.fwupd_signed.exists())
+        self.assertEqual(self.registered(), self.everything_registered())
+        status = self.status()
+        self.assertEqual((status["finished"], status["fwupd"]), (True, False))
+        self.assertFalse(self.pacman_lock.exists())
+
+    def test_no_time_left_for_fwupds_loader_still_lets_the_keys_in(self):
+        self.firmware(True)
+        real = secureboot.sbctl
+
+        def slow_for_fwupd(args, ends):
+            if args[-1] == str(self.fwupd):
+                raise subprocess.TimeoutExpired(["sbctl", *args], 0)
+            return real(args, ends)
+        with mock.patch.object(secureboot, "sbctl", slow_for_fwupd):
+            told = self.asked("enroll\n")
+        self.assertEqual(told, secureboot.FIRMWARE_UPDATES + "sbctl took too long")
+        self.assertEqual(len(self.enrolments()), 1)
+
+    def test_a_slow_sign_of_fwupds_loader_never_takes_enroll_keys_time(self):
+        self.firmware(True)
+        real = self.signing
+
+        def slow_for_fwupd(argv):
+            if argv[-1] == str(self.fwupd):
+                self.now += secureboot.SERVICE_WITHIN_SECONDS - secureboot.SBCTL_WITHIN_SECONDS
+            return real(argv)
+        self.commands.answers[("sbctl", "sign")] = (slow_for_fwupd, "")
+        self.assertEqual(self.asked("enroll\n"), "ok")
+        self.assertEqual(len(self.enrolments()), 1)
+        self.assertTrue(is_signed(self.fwupd_signed))
+
+    def test_boot_files_left_unsigned_are_told_before_fwupds_loader(self):
+        self.keys_in_and_boot_files_done()
+        self.image.write_bytes(UNSIGNED)
+        self.wont_sign = {str(self.image), str(self.fwupd)}
+        with contextlib.redirect_stderr(io.StringIO()):
+            told = self.asked("enroll\n")
+        self.assertEqual(told, secureboot.keys_in_unsigned([str(self.image)]))
+        self.assertNotIn(str(self.fwupd), self.signs())
+
+    def test_keys_in_before_fwupd_came_are_finished_for_it_with_one_try_again(self):
+        self.keys_in_and_boot_files_done()
+        told = self.status()
+        self.assertEqual((told["finished"], told["fwupd"]), (True, False))
+        self.assertEqual(self.asked("enroll\n"), "ok")
+        self.assertEqual(self.commands.given("pkcheck", "--action-id", secureboot.ENROLL), [None])
+        self.assertEqual(self.changes(), [["sign", "-o", f"{self.fwupd_signed}{secureboot.BESIDE}",
+                                           str(self.fwupd)]])
+        self.assertEqual(self.registered(), self.everything_registered())
+        self.assertTrue(self.status()["fwupd"])
+
+    def test_a_try_again_that_still_cant_sign_it_says_so_and_never_that_the_keys_went_in(self):
+        self.keys_in_and_boot_files_done()
+        self.wont_sign = {str(self.fwupd)}
+        self.commands.answers[("sbctl", "sign")] = (self.signing, lambda argv: "✗ couldn't read the file")
+        told = self.asked("enroll\n")
+        self.assertEqual(told, "failed: firmware updates: couldn't read the file")
+        self.assertFalse(told.startswith(secureboot.KEYS_IN))
+        self.assertEqual(self.registered(), self.everything_registered())
+
+    def test_a_refusal_with_only_fwupds_loader_left_is_said_as_one_of_firmware_updates(self):
+        self.keys_in_and_boot_files_done()
+        self.pacman_lock.write_text("")
+        self.assertEqual(self.asked("enroll\n"),
+                         secureboot.FIRMWARE_UPDATES + secureboot.UPDATING.removeprefix("refused: "))
+        self.pacman_lock.unlink()
+        self.authorized = False
+        self.assertEqual(self.asked("enroll\n"), "denied")
+
+    def test_a_refusal_before_the_keys_are_in_stays_a_secure_boot_one(self):
+        self.firmware(True)
+        self.pacman_lock.write_text("")
+        self.assertEqual(self.asked("enroll\n"), secureboot.UPDATING)
+
+    def test_a_boot_file_unsigned_since_stays_a_keys_in_failure(self):
+        self.keys_in_and_boot_files_done()
+
+        def image_unsigned_meanwhile():
+            self.image.write_bytes(UNSIGNED)
+        self.during_ask = image_unsigned_meanwhile
+        self.wont_sign = {str(self.image)}
+        with contextlib.redirect_stderr(io.StringIO()):
+            told = self.asked("enroll\n")
+        self.assertEqual(told, secureboot.keys_in_unsigned([str(self.image)]))
+
+    def test_a_signed_loader_files_db_wont_take_says_so(self):
+        self.keys_in_and_boot_files_done()
+        real = secureboot.registered
+
+        def full_disk(files, files_db):
+            return f"{files_db}: No space left on device" if files == secureboot.fwupd_loader() else real(files, files_db)
+        with mock.patch.object(secureboot, "registered", full_disk):
+            told = self.asked("enroll\n")
+        self.assertEqual(told, secureboot.FIRMWARE_UPDATES + f"{self.files_db}: No space left on device")
+        self.assertTrue(is_signed(self.fwupd_signed))
+
+    def test_a_sign_that_says_it_worked_but_left_it_unsigned_says_so(self):
+        self.keys_in_and_boot_files_done()
+
+        def signed_by_another_key(argv):
+            output = argv[argv.index("-o") + 1]
+            Path(output).write_bytes(signed_pe(Path(argv[-1]).read_bytes(), VENDOR_CERTIFICATE))
+            return 0
+        self.commands.answers[("sbctl", "sign")] = (signed_by_another_key, "")
+        self.assertEqual(self.asked("enroll\n"),
+                         secureboot.FIRMWARE_UPDATES + secureboot.FWUPD_UNSIGNED)
+
+    def test_everything_fwupds_loader_included_done_is_ok_without_asking(self):
+        self.keys_in_and_boot_files_done()
+        self.fwupd_signed.write_bytes(signed_pe(UNSIGNED, DB_CERTIFICATE))
+        self.files_db.write_text(json.dumps(self.everything_registered()))
+        self.assertTrue(self.status()["fwupd"])
+        self.assertEqual(self.asked("enroll\n"), "ok")
+        self.assertEqual(self.commands.argvs, [])
+
+    def test_a_signed_copy_another_key_signed_is_signed_again(self):
+        self.keys_in_and_boot_files_done()
+        self.fwupd_signed.write_bytes(signed_pe(UNSIGNED, VENDOR_CERTIFICATE))
+        self.files_db.write_text(json.dumps(self.everything_registered()))
+        self.assertFalse(self.status()["fwupd"])
+        self.assertEqual(self.asked("enroll\n"), "ok")
+        self.assertTrue(is_signed(self.fwupd_signed))
+
+    def test_a_signed_copy_files_db_doesnt_list_is_unfinished_for_firmware_updates_only(self):
+        self.keys_in_and_boot_files_done()
+        self.fwupd_signed.write_bytes(signed_pe(UNSIGNED, DB_CERTIFICATE))
+        told = self.status()
+        self.assertEqual((told["finished"], told["fwupd"]), (True, False))
+        self.assertEqual(self.asked("enroll\n"), "ok")
+        self.assertEqual(self.changes(), [])
+        self.assertEqual(self.registered(), self.everything_registered())
+
+    def test_an_unreadable_files_db_leaves_fwupd_unfinished(self):
+        self.keys_in_and_boot_files_done()
+        self.fwupd_signed.write_bytes(signed_pe(UNSIGNED, DB_CERTIFICATE))
+        self.files_db.write_text("{not json")
+        self.assertFalse(self.status()["fwupd"])
+
+    def test_without_fwupd_installed_nothing_of_it_is_signed_listed_or_waited_for(self):
+        self.fwupd.unlink()
+        self.firmware(True)
+        self.assertEqual(self.asked("enroll\n"), "ok")
+        self.assertNotIn(str(self.fwupd), self.signs())
+        self.assertEqual(self.registered(), self.all_registered())
+        self.assertTrue(self.status()["fwupd"])
+
+    def test_fwupds_unsigned_copy_on_the_esp_never_stops_turning_on(self):
+        on_esp = self.esp / "EFI/systemd/fwupdx64.efi"
+        on_esp.write_bytes(UNSIGNED)
+        self.firmware(True)
+        self.assertEqual(self.asked("enroll\n"), "ok")
+        self.assertNotIn(str(on_esp), self.signs())
+
+    def test_not_enrolled_says_nothing_of_fwupd(self):
+        self.firmware(True)
+        self.assertFalse(self.status()["fwupd"])
+        self.assertEqual(self.sbctl_runs(), [])
+
+
 class WithoutSbctl(SecureBootCase):
     def setUp(self):
         super().setUp()
@@ -1501,7 +1714,7 @@ class WithoutSbctl(SecureBootCase):
         self.register_all()
         self.firmware(False, OWN_CERTIFICATE)
         self.assertEqual(self.status(), {"image": True, "enrolled": "earlier", "other_os": False,
-                                         "sbctl": False, "finished": True})
+                                         "sbctl": False, "finished": True, "fwupd": True})
 
     def test_enroll_is_refused_and_asks_nothing(self):
         self.firmware(True)

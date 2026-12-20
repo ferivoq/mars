@@ -4,7 +4,7 @@
   secureboot serve   mars-secureboot.socket runs this once per connection; anyone may connect.
                      It reads one line, a verb, and answers one line:
                        status   "ok " and {"image", "enrolled", "other_os", "sbctl",
-                                "finished"} as JSON, for anyone
+                                "finished", "fwupd"} as JSON, for anyone
                        enroll   this machine's keys into the firmware, or, once they are in,
                                 its boot files signed and kept signed: polkit's
                                 com.marslinux.secureboot.enroll decides (an admin's password,
@@ -12,8 +12,10 @@
                      enroll answers "ok", "denied" (polkit said no, the ask was dismissed or
                      timed out, or the caller couldn't be named for certain), "refused: why"
                      (not now, or NOT_INSTALLED without sbctl) or "failed: why" (sbctl's own
-                     words). Any other line is refused and runs nothing; neither verb takes an
-                     argument.
+                     words; "failed: firmware updates: why", refusals too, when nothing but
+                     fwupd's loader was left or is left after, so Secure Boot is set up and
+                     restarting is safe). Any other line is refused and runs nothing; neither
+                     verb takes an argument.
 
 It serves the installer's layout only: systemd-boot on the ESP at ESP, the boot image at IMAGE
 signed by sbctl's pacman hook, and mars-undo's copies of it (undo-N.efi beside it, and N.efi in
@@ -40,6 +42,12 @@ ESP (SYSTEMD_ESP_PATH) rather than looking for it through lsblk.
                       carries this machine's db signature and files_db lists each one updates
                       sign again (all_finished), so restarting starts. False with the keys in
                       means restarting now might not start
+  fwupd               only while enrolled isn't "no" (else false): fwupd's loader, where
+                      fwupd-efi put one (FWUPD_LOADER), carries this machine's signature in its
+                      signed copy and files_db lists it (fwupd_finished). With Secure Boot on,
+                      fwupd starts that copy at the restart that finishes a firmware update; left
+                      unsigned, those updates fail, but the machine still starts, so it never
+                      counts against finished
 
 A file counts as signed when its PE certificate table (data directory 4) holds this machine's
 db certificate: sbctl puts the certificate it signs with in the PKCS#7 of the WIN_CERTIFICATE it
@@ -53,6 +61,8 @@ SYSTEMD_BOOT.signed as sbctl does it, which `bootctl update` installs in its pla
 into files_db by the helper ({FILE: {"file": FILE, "output_file": OUTPUT}}, as sbctl keeps it;
 other entries stay), beside it, synced and renamed over it. `sbctl sign -s` won't do it: on a
 file our key has signed already it says "File has already been signed" and records nothing.
+fwupd's loader is listed the same way, to FWUPD_LOADER.signed, wherever it is installed; a
+listing left after fwupd-efi is removed makes sbctl's hook print an error and sign the rest.
 mars-undo's copies are signed once and never listed: it makes them from a signed image. Its
 images in UNDO_IMAGES are links of the files it stores by sum, so the helper never signs them
 beside and renames: `MARS_UNDO sign-images` signs them in place under mars-undo's own lock, and
@@ -90,16 +100,21 @@ have written). enroll-keys writes PK, KEK and db only (neither flag touches dbx)
 firmware's revocation list stays as it is and keeps its flag. Whenever enroll-keys stops, timed
 out or failed, the PK is read again: ours there, the keys count as in. Last, the boot files are
 finished as below. Enrolling and finishing sign, verify and list through one step
-(signed_and_listed); only what they answer differs.
+(signed_and_listed); only what they answer differs. fwupd's loader is signed and listed only
+once the keys are in and every boot file is done (fwupd_loader_finished), since nothing needs it
+before the firmware trusts the key: it never takes the time enroll-keys needs, and its failure is
+answered as FIRMWARE_UPDATES and sbctl's words.
 
 enroll with the firmware's PK already ours (pending, switch_off, or on) finishes instead and
 never runs enroll-keys, whatever Setup Mode says: before the ask it answers "ok" at once when
-every file verifies and files_db lists those updates sign again; otherwise, after polkit and
-under both locks, whatever isn't signed is signed beside and renamed, files_db is completed, and
-every file is verified again. Another loader's missing signature doesn't stop it: those files
-are not Mars's to sign, and Mars's own must be signed now that the keys are in. Once the keys
+every file verifies, fwupd's loader too, and files_db lists those updates sign again;
+otherwise, after polkit and under both locks, whatever isn't signed is signed beside and renamed,
+files_db is completed, and every file is verified again. Another loader's missing signature
+doesn't stop it: those files are not Mars's to sign, and Mars's own must be signed now that the
+keys are in. Once the keys
 are in, every failure says so (KEYS_IN): the state is then pending, and restarting with an
-unsigned file wouldn't start. sbctl's words reach the answer as its last line said, without its
+unsigned file wouldn't start; fwupd's loader alone left unsigned is FIRMWARE_UPDATES instead,
+since restarting is safe. sbctl's words reach the answer as its last line said, without its
 marks. An OSError anywhere in enroll is answered as failed in its own words.
 
 Time: one deadline, SERVICE_WITHIN_SECONDS from when the request starts being read, ends
@@ -165,6 +180,7 @@ LISTED_BY_ITSELF = "EFI/Linux"
 STARTS = ("uki", "linux", "efi")
 OTHER_OS = "EFI/Microsoft"
 SYSTEMD_BOOT = "/usr/lib/systemd/boot/efi/systemd-bootx64.efi"
+FWUPD_LOADER = "/usr/lib/fwupd/efi/fwupdx64.efi"
 SIGNED_COPY = ".signed"
 BESIDE = ".mars-new"
 ENROLLED_IN = "/var/lib/mars-secureboot/enrolled"
@@ -213,6 +229,10 @@ KEYS_IN_UNSIGNED = KEYS_IN + "{} isn't signed. Don't restart until it is."
 KEYS_IN_ALL_UNSIGNED = KEYS_IN + "{} aren't signed. Don't restart until they are."
 KEYS_IN_UNREGISTERED = (KEYS_IN + "updates wouldn't sign the boot files again ({}). "
                         "Try again before the next update.")
+FAILED = "failed: "
+REFUSED = "refused: "
+FIRMWARE_UPDATES = FAILED + "firmware updates: "
+FWUPD_UNSIGNED = "fwupd's loader isn't signed"
 UNREADABLE_FILES_DB = "{} can't be read"
 SBCTL_MARKS = "✓✗‼! \t"
 os.environ.update(PATH="/usr/bin", LC_ALL="C", SYSTEMD_ESP_PATH=ESP)
@@ -344,11 +364,12 @@ def sbctl(args: list[str], ends: float) -> subprocess.CompletedProcess:
 def status() -> dict:
     told = {"image": os.path.isfile(IMAGE), "enrolled": "no",
             "other_os": os.path.isdir(f"{ESP}/{OTHER_OS}"),
-            "sbctl": shutil.which("sbctl") is not None, "finished": False}
+            "sbctl": shutil.which("sbctl") is not None, "finished": False, "fwupd": False}
     settings = sbctl_settings()
     if settings is not None and enrolled(settings.keydir):
         told["enrolled"] = "this_boot" if enrolled_this_boot() else "earlier"
         told["finished"] = all_finished(settings)
+        told["fwupd"] = fwupd_finished(settings)
     return told
 
 
@@ -398,6 +419,18 @@ def boot_files() -> list[tuple[str, str]]:
     return [(SYSTEMD_BOOT, SYSTEMD_BOOT + SIGNED_COPY), *on_esp]
 
 
+def fwupd_loader() -> list[tuple[str, str]]:
+    """(source, signed copy) for fwupd's loader where fwupd-efi installed it: with Secure Boot
+    on, fwupd starts the signed copy at the restart that finishes a firmware update."""
+    if not os.path.isfile(FWUPD_LOADER):
+        return []
+    return [(FWUPD_LOADER, FWUPD_LOADER + SIGNED_COPY)]
+
+
+def targets_of(files: list[tuple[str, str]]) -> list[str]:
+    return [target for _, target in files]
+
+
 def undo_copies() -> list[str]:
     """mars-undo's copies of the image on the ESP, signed once: an undo puts one back over
     IMAGE."""
@@ -420,8 +453,9 @@ def to_sign() -> list[tuple[str, str]]:
 
 
 def to_verify() -> list[str]:
-    """Every file Mars signs: what the helper signs, and mars-undo's images."""
-    return [*(target for _, target in to_sign()), *undo_images()]
+    """Every file Mars signs for the machine to start: what the helper signs, and mars-undo's
+    images."""
+    return [*targets_of(to_sign()), *undo_images()]
 
 
 def pe_head(path: str) -> tuple[bytes, int] | None:
@@ -694,15 +728,26 @@ def keys_went_in(settings: Sbctl, ends: float) -> str | None:
     return None
 
 
-def all_finished(settings: Sbctl) -> bool:
-    """Every file Mars signs carries this machine's signature, and files_db lists each one
-    updates sign again."""
-    if unsigned(to_verify(), signing_certificate(settings)):
+def finished_for(verified: list[str], listed: list[tuple[str, str]], settings: Sbctl) -> bool:
+    """Each of verified carries this machine's signature, and files_db lists each of listed."""
+    if unsigned(verified, signing_certificate(settings)):
         return False
     try:
-        return not unregistered(boot_files(), files_listed(settings.files_db))
+        return not unregistered(listed, files_listed(settings.files_db))
     except (OSError, ValueError):
         return False
+
+
+def all_finished(settings: Sbctl) -> bool:
+    """Every file Mars signs for the machine to start carries this machine's signature, and
+    files_db lists each one updates sign again."""
+    return finished_for(to_verify(), boot_files(), settings)
+
+
+def fwupd_finished(settings: Sbctl) -> bool:
+    """fwupd's loader, where there is one, signed by this machine's key and listed in files_db."""
+    loader = fwupd_loader()
+    return not loader or finished_for(targets_of(loader), loader, settings)
 
 
 class Signing(NamedTuple):
@@ -760,14 +805,37 @@ def signed_and_listed(settings: Sbctl, ends: float) -> Signing:
     return Signing(failure, still, None if still else registered(boot_files(), settings.files_db))
 
 
+def fwupd_loader_finished(settings: Sbctl, ends: float) -> str | None:
+    """fwupd's loader, where there is one, signed beside its signed copy and renamed over it
+    unless this machine's key signed that copy already, and listed in files_db whether or not it
+    signed, so sbctl's hook tries it again after updates. Why it isn't signed or listed, or
+    None."""
+    loader = fwupd_loader()
+    der = signing_certificate(settings)
+    try:
+        failure = signed(loader, unsigned(targets_of(loader), der), ends)
+    except subprocess.TimeoutExpired:
+        failure = SBCTL_SLOW
+    except OSError as error:
+        failure = in_plain_words(error)
+    unlisted = registered(loader, settings.files_db)
+    if unsigned(targets_of(loader), der):
+        return failure.removeprefix(FAILED) if failure else FWUPD_UNSIGNED
+    return unlisted
+
+
 def finished(settings: Sbctl, ends: float) -> str:
-    """With the keys in: signed and listed, and any failure says the keys went in."""
+    """With the keys in: the boot files signed and listed, any failure there saying the keys
+    went in, then fwupd's loader, whose failure is answered as FIRMWARE_UPDATES."""
     done = signed_and_listed(settings, ends)
     if done.failure:
         print(f"secureboot: signing once the keys were in: {done.failure}", file=sys.stderr)
     if done.unsigned:
         return keys_in_unsigned(done.unsigned)
-    return KEYS_IN_UNREGISTERED.format(done.unregistered) if done.unregistered else OK
+    if done.unregistered:
+        return KEYS_IN_UNREGISTERED.format(done.unregistered)
+    why = fwupd_loader_finished(settings, ends)
+    return FIRMWARE_UPDATES + why if why else OK
 
 
 def signed_then_enrolled(settings: Sbctl, ends: float) -> str:
@@ -817,9 +885,25 @@ def in_plain_words(error: OSError) -> str:
 
 def enroll(caller: Callable[[], Caller], ends: float) -> str:
     try:
-        return enrolled_if_allowed(caller, ends)
+        fwupd_only = only_fwupd_left()
+        told = enrolled_if_allowed(caller, ends)
     except OSError as error:
-        return in_plain_words(error)
+        fwupd_only, told = False, in_plain_words(error)
+    return for_firmware_updates(told) if fwupd_only else told
+
+
+def only_fwupd_left() -> bool:
+    """The keys are in and every boot file is done, so nothing but fwupd's loader can be left."""
+    settings = sbctl_settings()
+    return settings is not None and enrolled(settings.keydir) and all_finished(settings)
+
+
+def for_firmware_updates(told: str) -> str:
+    """A failure while only fwupd's loader was left, said as one of firmware updates: Secure Boot
+    is on or pending either way."""
+    if told in (OK, DENIED) or told.startswith((FIRMWARE_UPDATES, KEYS_IN)):
+        return told
+    return FIRMWARE_UPDATES + told.removeprefix(FAILED).removeprefix(REFUSED)
 
 
 def enrolled_if_allowed(caller: Callable[[], Caller], ends: float) -> str:
@@ -829,7 +913,7 @@ def enrolled_if_allowed(caller: Callable[[], Caller], ends: float) -> str:
     if not os.path.isfile(IMAGE):
         return NO_IMAGE
     if enrolled(settings.keydir):
-        if all_finished(settings):
+        if all_finished(settings) and fwupd_finished(settings):
             return OK
     else:
         early = enrol_refusal()
