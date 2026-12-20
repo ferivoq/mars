@@ -30,7 +30,8 @@ An empty `chatId` shows nothing and follows no topic.
   list's "Draft:" lines (shared with the chat list).
 - `closed()`: Escape reached the conversation with nothing left to step back from.
 - `chatPicked(service, chatId)`: a name in a message, a contact card's Message, or a member in
-  the details was clicked: the host opens that chat.
+  the details was clicked, or the chat state's `moved_to` names the chat this one is kept
+  under: the host opens that chat.
 - `photoPicked(messageId)`: narrow only, see above.
 - `messagePicked(service, chatId, messageId, ts)`: a row of a listed-elsewhere chat (Threads,
   Activity) that opens in its own chat: the host opens that chat, then calls `seek`.

@@ -221,3 +221,43 @@ fn a_chats_person_company_and_members_and_a_loud_group() {
     store.set_person("U9", Some("Zed"), None).unwrap();
     assert_eq!(store.chats(10, "zed").unwrap()[0].person, "");
 }
+
+#[test]
+fn a_person_with_a_dm_is_found_as_that_dm_once() {
+    let store = Store::in_memory().unwrap();
+    store
+        .add_message(
+            message("D1", "1.0", "U1", "", false, 10, "hi"),
+            false,
+            false,
+        )
+        .unwrap();
+    store.set_details("D1", Some("U1"), None, None).unwrap();
+    store.set_person("U1", Some("Alice Smith"), None).unwrap();
+    store.set_person("U2", Some("Alice Brown"), None).unwrap();
+    let found: Vec<String> = store
+        .chats(10, "alice")
+        .unwrap()
+        .into_iter()
+        .map(|chat| chat.id)
+        .collect();
+    assert_eq!(found, ["D1", "U2"]);
+    assert_eq!(store.chat_kept_for("U1").unwrap().unwrap().id, "D1");
+    assert!(store.chat_kept_for("U2").unwrap().is_none());
+}
+
+#[test]
+fn a_number_opens_the_chat_kept_under_the_hidden_id() {
+    let store = Store::in_memory().unwrap();
+    let (lid, pn) = ("5@lid", "15555550100@s.whatsapp.net");
+    store
+        .add_message(
+            message(lid, "m1", lid, "Alice", false, 10, "hi"),
+            false,
+            true,
+        )
+        .unwrap();
+    store.set_alias(pn, lid).unwrap();
+    assert_eq!(store.chat_kept_for(pn).unwrap().unwrap().id, lid);
+    assert!(store.chat_kept_for(lid).unwrap().is_none());
+}

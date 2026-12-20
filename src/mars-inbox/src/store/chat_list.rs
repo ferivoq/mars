@@ -99,6 +99,25 @@ impl Store {
             .optional()?)
     }
 
+    pub(crate) fn chat_kept_for(&self, id: &str) -> Result<Option<Chat>> {
+        let kept: Option<String> = {
+            let db = lock(&self.db);
+            db.query_row(
+                "SELECT c.id FROM chats c WHERE c.person = ?1 AND c.person != '' AND c.is_group = 0
+                 UNION ALL
+                 SELECT c.id FROM people p JOIN chats c ON c.id = p.alias_of WHERE p.id = ?1
+                 LIMIT 1",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()?
+        };
+        match kept {
+            Some(kept) => self.chat(&kept),
+            None => Ok(None),
+        }
+    }
+
     pub(crate) fn chats(&self, limit: u32, search: &str) -> Result<Vec<Chat>> {
         let db = lock(&self.db);
         let search = search.trim();
@@ -122,11 +141,14 @@ impl Store {
         );
         let sql = format!(
             "{CHAT} WHERE (c.last_ts > 0 OR c.is_group) AND
-                (c.name LIKE ?3 ESCAPE '\\' OR p.name LIKE ?3 ESCAPE '\\' OR p.push_name LIKE ?3 ESCAPE '\\')
+                (c.name LIKE ?3 ESCAPE '\\' OR p.name LIKE ?3 ESCAPE '\\' OR p.push_name LIKE ?3 ESCAPE '\\'
+                 OR (c.person != '' AND EXISTS (SELECT 1 FROM people dp WHERE dp.id = c.person
+                    AND (dp.name LIKE ?3 ESCAPE '\\' OR dp.push_name LIKE ?3 ESCAPE '\\'))))
              UNION ALL
              SELECT p.id, '', {}, 0, 0, 0, '', 0, 0, p.name, 0, 0, 0, 0, 0, '', 0, '', '', '', '', 0, 0 FROM people p
              WHERE p.alias_of = '' AND p.name LIKE ?3 ESCAPE '\\'
                 AND NOT EXISTS (SELECT 1 FROM chats c WHERE c.id = p.id AND c.last_ts > 0)
+                AND NOT EXISTS (SELECT 1 FROM chats c WHERE c.person = p.id AND c.person != '' AND c.last_ts > 0)
              ORDER BY 8 DESC, 12 COLLATE NOCASE LIMIT ?2",
             known!("p.id")
         );

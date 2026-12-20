@@ -145,7 +145,8 @@ impl Store {
         db.execute_batch(SCHEMA)?;
         migrations::migrate(&db, if has_chats { version } else { SCHEMA_VERSION })?;
         db.execute_batch(
-            "CREATE INDEX IF NOT EXISTS messages_by_parent ON messages (chat, parent, ts)",
+            "CREATE INDEX IF NOT EXISTS messages_by_parent ON messages (chat, parent, ts);
+             CREATE INDEX IF NOT EXISTS chats_by_person ON chats (person) WHERE person != '';",
         )?;
         if version != VERSION {
             db.pragma_update(None, "user_version", VERSION)?;

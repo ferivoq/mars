@@ -84,7 +84,8 @@ milliseconds in `ts`.
   the shell shows no field.
 - `Chat.person`, `org`, `members`: the one person a DM is with where that is not its id
   (Slack), a shared channel's or outside person's company, and a channel's size (0 when not
-  told).
+  told). `chats_by_person` indexes `person` so a search can leave out a person who has a DM and
+  `chat_kept_for` can find it.
 - `Shown.quoted` is the answered message as one line kept with the answer (it stays when the
   original is deleted); `quoted_id` is its id in this chat, empty when elsewhere (a Status)
   or unknown.

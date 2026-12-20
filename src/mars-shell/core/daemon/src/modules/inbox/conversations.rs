@@ -33,6 +33,7 @@ pub(super) struct Conversation {
     pub viewing_at: Option<Instant>,
     pub chat_again: Option<Instant>,
     pub chat_wait: Duration,
+    pub moved_to: Option<String>,
 }
 
 impl Conversation {
@@ -59,6 +60,11 @@ fn named(key: &ChatKey, mut chat: Map<String, Value>) -> Map<String, Value> {
         chat.insert("name".into(), readable.into());
     }
     chat
+}
+
+fn kept_elsewhere(key: &ChatKey, chat: &Map<String, Value>) -> Option<String> {
+    let id = chat.get("id").and_then(Value::as_str)?;
+    (id != key.chat && !key.is_replies()).then(|| id.to_string())
 }
 
 fn stand_in(key: &ChatKey, missing: bool) -> Map<String, Value> {
@@ -117,6 +123,7 @@ impl Reader {
                 viewing_at: None,
                 chat_again: None,
                 chat_wait: Duration::ZERO,
+                moved_to: None,
             });
         conversation.topics.insert(topic.to_string());
         if let Some(head) = head.filter(|_| !conversation.is_open()) {
@@ -175,6 +182,11 @@ impl Reader {
             return;
         };
         let answered = known(obj(&chat));
+        if let Some(kept) = answered.as_ref().and_then(|chat| kept_elsewhere(key, chat)) {
+            conversation.chat_wait = Duration::ZERO;
+            conversation.moved_to = Some(kept);
+            return self.publish_conversation(key);
+        }
         if !open {
             conversation.chat_wait = Duration::ZERO;
             let chat = answered.unwrap_or_else(|| stand_in(key, true));
@@ -380,6 +392,9 @@ impl Reader {
                 state["huddle"] = py::truthy_opt(conversation.model.chat.get("huddle")).into();
                 state["readonly"] = py::truthy_opt(conversation.model.chat.get("readonly")).into();
                 state["missing"] = py::truthy_opt(conversation.model.chat.get("missing")).into();
+                if let Some(kept) = &conversation.moved_to {
+                    state["moved_to"] = kept.as_str().into();
+                }
                 self.dress_chat_state(key, &conversation.model.chat, &mut state);
                 state
             };

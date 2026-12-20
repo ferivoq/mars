@@ -294,6 +294,9 @@ U+001C..U+001F. Links keep their marks.
   name without `missing`, its messages load, and GetChat is asked again after 2 s, then twice as
   long each time up to 60 s, until an answer replaces the stand-in chat. An answer that comes while the
   conversation waits for its service (the daemon left meanwhile) is dropped: it opens nothing.
+- A GetChat answered with another `id` (a person asked by an id their chat isn't kept under: a
+  Slack user, a WhatsApp number) opens nothing: the chat state says `moved_to` that id and the
+  ui opens it instead, so the person's messages are never asked under the wrong id.
 - The chat state's `calls`: an app with calls, in a chat that isn't a group.
 - A ChatChanged of an open chat asks its pins 400 ms later, once,
   however often it changes meanwhile.
