@@ -481,7 +481,7 @@ fn installed_lists_skipped_packages_after_the_updates_and_says_so() {
     assert_eq!(installed["held"], json!({"apps": 1, "system": 1}));
     assert_eq!(
         installed["summary"],
-        "1 update · 1 MB · no restart needed · firefox 146.0 and 1 more are skipped"
+        "1 update · 150 KB · no restart needed · firefox 146.0 and 1 more are skipped"
     );
     let rows = store.pushed("store.installed.rows", |_| true);
     assert_eq!(

@@ -14,7 +14,9 @@ use crate::pacman::Update;
 use crate::pacman::shown_version;
 use crate::pages::Pages;
 
-const BYTES_PER_MB: u64 = 1_000_000;
+const BYTES_PER_KB: u64 = 1_000;
+const KB_PER_MB: u64 = 1_000;
+const BYTES_PER_MB: u64 = BYTES_PER_KB * KB_PER_MB;
 const MB_PER_TENTH_GB: u64 = 100;
 const TENTHS_PER_GB: u64 = 10;
 const MB_PER_GB: u64 = MB_PER_TENTH_GB * TENTHS_PER_GB;
@@ -237,6 +239,9 @@ impl WaitingUpdates {
         } else {
             "no restart needed"
         };
+        if self.bytes == 0 {
+            return format!("{updates} · {restart}");
+        }
         format!("{updates} · {} · {restart}", size_text(self.bytes))
     }
 }
@@ -257,6 +262,10 @@ impl Skipped {
 
 #[must_use]
 pub(crate) fn size_text(bytes: u64) -> String {
+    let kilobytes = ((bytes + BYTES_PER_KB / 2) / BYTES_PER_KB).max(1);
+    if kilobytes < KB_PER_MB {
+        return format!("{kilobytes} KB");
+    }
     let megabytes = bytes.div_ceil(BYTES_PER_MB);
     if megabytes < MB_PER_GB {
         return format!("{megabytes} MB");
@@ -281,6 +290,7 @@ mod tests {
     #[test]
     fn summary_counts_updates_and_says_whether_to_restart() {
         assert_eq!(updates_summary(0, 0, false), "Up to date");
+        assert_eq!(updates_summary(1, 0, true), "1 update · restart needed");
         assert_eq!(
             updates_summary(1, 84_000_000, false),
             "1 update · 84 MB · no restart needed"
@@ -358,8 +368,12 @@ mod tests {
     }
 
     #[test]
-    fn sizes_round_up_to_megabytes_and_tenths_of_a_gigabyte() {
-        assert_eq!(size_text(300_000), "1 MB");
+    fn sizes_show_kilobytes_as_rows_do_and_round_up_megabytes() {
+        assert_eq!(size_text(300), "1 KB");
+        assert_eq!(size_text(1_000), "1 KB");
+        assert_eq!(size_text(150_400), "150 KB");
+        assert_eq!(size_text(300_000), "300 KB");
+        assert_eq!(size_text(999_999), "1 MB");
         assert_eq!(size_text(340_200_000), "341 MB");
         assert_eq!(size_text(1_250_000_000), "1.3 GB");
         assert_eq!(size_text(12_000_000_000), "12.0 GB");
