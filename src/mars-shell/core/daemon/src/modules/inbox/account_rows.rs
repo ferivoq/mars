@@ -196,7 +196,7 @@ impl Reader {
                 PAIRING => ("attention", "Waiting for a scan"),
                 PASSWORD => ("attention", "Needs its password"),
                 SIGN_IN => ("attention", "Needs signing in"),
-                LOGGED_OUT => ("alert", "Signed out"),
+                LOGGED_OUT => ("danger", "Signed out"),
                 _ => ("", "Connecting…"),
             }
         };

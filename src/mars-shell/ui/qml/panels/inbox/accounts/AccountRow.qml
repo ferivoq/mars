@@ -30,7 +30,7 @@ SettingsRow {
                 anchors.verticalCenter: parent.verticalCenter
                 combos: accountRow.keys
             }
-            StateLine { dot: accountRow.account.dot === "alert" ? "danger" : accountRow.account.dot ?? ""; word: accountRow.account.word ?? "" }
+            StateLine { dot: accountRow.account.dot ?? ""; word: accountRow.account.word ?? "" }
         }
     }
     trail: Component {
