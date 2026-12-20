@@ -3,6 +3,7 @@ use tokio::sync::watch;
 use zbus::Connection;
 
 use super::calls::bluetooth_audio_now;
+use super::calls::bluetooth_name_now;
 use super::calls::displays_now;
 use super::calls::faces_now;
 use super::calls::place_pointers;
@@ -67,6 +68,11 @@ impl Follower {
                 bluetooth_audio_now(service).await
             } else {
                 Vec::new()
+            }));
+            seen.push(Seen::BluetoothName(if owned {
+                bluetooth_name_now(service).await
+            } else {
+                String::new()
             }));
             seen.push(Seen::PointerSharing(if owned {
                 pointer_sharing_now(service).await

@@ -75,6 +75,7 @@ pub struct State {
     pub bluetooth_pairable: Vec<String>,
     pub bluetooth_asked: Vec<String>,
     pub bluetooth_audio: Option<Vec<String>>,
+    pub bluetooth_name: String,
     pub bluetooth_audio_claimed: Vec<String>,
     pub pointer_withheld: Option<Vec<String>>,
     pub cameras: Option<Vec<CameraRow>>,
@@ -410,6 +411,10 @@ impl LinkIface {
         }
         state.bluetooth_asked.push(device.into());
         true
+    }
+
+    fn bluetooth_name(&self) -> String {
+        self.state.lock().unwrap().bluetooth_name.clone()
     }
 
     fn bluetooth_audio(&self) -> fdo::Result<Vec<String>> {

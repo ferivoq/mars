@@ -14,10 +14,15 @@ use crate::modules::link::devices::Link;
 pub(super) const TOPIC: &str = "arrangement";
 const NO_ROUTE_NO_BLUETOOTH: &str = "Plug in the cable to share the pointer";
 const NOT_PAIRED: &str = "Not paired over Bluetooth yet";
+const PAIR: &str = "Pair over Bluetooth";
+const PAIR_AGAIN: &str = "Pair again";
+const ASK_AGAIN: &str = "Ask again";
+const THIS_LAPTOP: &str = "this laptop";
 
-pub(super) struct Reach {
+pub(super) struct Reach<'a> {
     pub asked: bool,
     pub through_off: Option<String>,
+    pub bluetooth_name: &'a str,
 }
 
 pub(super) struct Shown<'a> {
@@ -120,7 +125,7 @@ pub(super) fn device(
     placed: &Placed,
     place: &DevicePlace,
     display: Option<&Display>,
-    reach: &Reach,
+    reach: &Reach<'_>,
 ) -> Value {
     let display = match display {
         Some(display) => json!({
@@ -148,6 +153,7 @@ pub(super) fn device(
         "can_pair": pointer.route == Route::NoInput && pointer.bluetooth.can_pair(),
         "bluetooth_paired": pointer.bluetooth.is_paired(),
         "pair_asked": reach.asked,
+        "pair_label": pair_label(pointer.bluetooth, reach.asked),
         "display": display,
         "screen": pointer.screen.json(),
     })
@@ -165,25 +171,55 @@ fn beside_json(beside: &Beside) -> Value {
     }
 }
 
-fn pointer_note(pointer: &Pointer, reach: &Reach) -> String {
+fn pair_label(bluetooth: Bluetooth, asked: bool) -> &'static str {
+    match (bluetooth, asked) {
+        (_, true) => ASK_AGAIN,
+        (Bluetooth::OldPairing, false) => PAIR_AGAIN,
+        (_, false) => PAIR,
+    }
+}
+
+fn pointer_note(pointer: &Pointer, reach: &Reach<'_>) -> String {
     if pointer.route != Route::NoInput {
         return reach.through_off.as_ref().map_or_else(String::new, |name| {
             format!("Reached through {name}, whose pointer is off")
         });
     }
-    let asked = reach.asked;
-    if pointer.link == Link::Cable && pointer.bluetooth != Bluetooth::Unpaired {
-        return format!("Can't reach {} right now", pointer.name);
+    let name = &pointer.name;
+    if pointer.link == Link::Cable && !pointer.bluetooth.needs_pairing() {
+        return format!("Can't reach {name} right now");
     }
-    match (pointer.bluetooth, asked) {
+    let laptop = if reach.bluetooth_name.is_empty() {
+        THIS_LAPTOP.to_owned()
+    } else {
+        format!("\u{201c}{}\u{201d}", reach.bluetooth_name)
+    };
+    match (pointer.bluetooth, reach.asked) {
         (Bluetooth::Off, _) => NO_ROUTE_NO_BLUETOOTH.into(),
         (Bluetooth::Unpaired, false) => NOT_PAIRED.into(),
-        (Bluetooth::Unpaired, true) => format!("Accept the request on {}", pointer.name),
-        (Bluetooth::Paired, false) => format!(
-            "Not connected: turn on Bluetooth on {} or plug in the cable",
-            pointer.name
-        ),
-        (Bluetooth::Paired, true) => format!("Waiting for {} to connect", pointer.name),
+        (Bluetooth::Unpaired | Bluetooth::OldPairing, true) => {
+            format!("Confirm the pairing code on {name}")
+        }
+        (Bluetooth::OldPairing, false) => {
+            format!("{name} has an old pairing with this laptop. Pair again to replace it.")
+        }
+        (Bluetooth::OldPairingByHand, _) => {
+            format!("On {name}, unpair {laptop} in Bluetooth settings, then pair here")
+        }
+        (Bluetooth::Away, _) => {
+            format!(
+                "Paired, but not connected. Bring {name} close with Bluetooth on, or plug in the cable."
+            )
+        }
+        (Bluetooth::NoKeyboard, _) => {
+            format!("On {name}, tap {laptop} in Bluetooth settings to finish connecting")
+        }
+        (Bluetooth::ClassicTried, _) => {
+            format!("On {name}, turn Bluetooth off and on, then tap {laptop} in Bluetooth settings")
+        }
+        (Bluetooth::Unheard, _) => {
+            format!("Connected, but {name} isn't taking the pointer. Plug in the cable for now.")
+        }
         (Bluetooth::Reachable, _) => String::new(),
     }
 }

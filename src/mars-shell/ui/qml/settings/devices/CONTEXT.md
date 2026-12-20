@@ -94,8 +94,8 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
   pointer and keyboard" (`arrangement.device`). That switch is greyed (the shared disabled
   state of the row and `Switch`) while core says `pointer_able` is false, keeps showing the saved
   `pointer`, and `pointer_note` is its sub line. A "Bluetooth" row with the pair button shows
-  when `can_pair` (`arrangement.pair_bluetooth`; the button reads "Ask again" while
-  `pair_asked`). A "Play its sound on this laptop" switch follows it when `bluetooth_paired`
+  when `can_pair` (`arrangement.pair_bluetooth`; the button's words are core's
+  `pair_label`). A "Play its sound on this laptop" switch follows it when `bluetooth_paired`
   (`arrangement.device {id, bluetooth_audio}`, shows `bluetooth_audio`). All wording comes from
   core.
 - Night Light (`NightLightGroup`) sits under the screen's groups and is the same for every

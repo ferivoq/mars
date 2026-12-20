@@ -203,6 +203,10 @@ impl Service {
         self.call("BluetoothAudio", &(), ANSWER_LIMIT).await
     }
 
+    pub async fn bluetooth_name(&self) -> Result<String, CallError> {
+        self.call("BluetoothName", &(), ANSWER_LIMIT).await
+    }
+
     pub async fn set_bluetooth_audio(&self, key: &str, on: bool) -> Result<bool, CallError> {
         self.call("SetBluetoothAudio", &(key, on), ANSWER_LIMIT)
             .await

@@ -65,7 +65,7 @@ Column {
             title: "Bluetooth"
             trail: Component {
                 Button {
-                    text: device.thing.pair_asked ? "Ask again" : "Pair over Bluetooth"
+                    text: device.thing.pair_label ?? ""
                     filled: true
                     onClicked: device.act("arrangement.pair_bluetooth", { id: device.thing.id }, null)
                 }

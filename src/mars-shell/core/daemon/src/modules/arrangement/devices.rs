@@ -5,7 +5,7 @@ use super::arranging::Arranging;
 use super::chains;
 use super::device_places::{DeviceKey, DevicePlace};
 use super::identity;
-use super::pointers::{Display, PlaceRow, Pointer, Route, Seen};
+use super::pointers::{Bluetooth, Display, PlaceRow, Pointer, Route, Seen};
 use super::things;
 
 fn shown_device(pointer: &Pointer) -> ShownDevice {
@@ -67,6 +67,7 @@ impl Arranging {
                 let reach = things::Reach {
                     asked: self.pair_asked.iter().any(|(key, _)| *key == device.key),
                     through_off: self.switched_off_above(device, placed),
+                    bluetooth_name: &self.bluetooth_name,
                 };
                 let mut shown =
                     things::device(pointer, device, place, self.display(&device.key), &reach);
@@ -131,6 +132,10 @@ impl Arranging {
                 self.bluetooth_audio = keys;
                 self.publish();
             }
+            Seen::BluetoothName(name) => {
+                self.bluetooth_name = name;
+                self.publish();
+            }
             Seen::PointerSharing(keys) => {
                 self.pointer_shared = keys;
                 self.publish();
@@ -141,12 +146,14 @@ impl Arranging {
     async fn pointers_seen(&mut self, pointers: Vec<Pointer>) {
         self.pointers = pointers;
         let pointers = &self.pointers;
-        self.pair_asked.retain(|(key, bluetooth)| {
-            pointers.iter().any(|pointer| {
-                pointer.key == *key
-                    && pointer.bluetooth == *bluetooth
-                    && pointer.route == Route::NoInput
-            })
+        self.pair_asked.retain_mut(|(key, asked_at)| {
+            let Some(pointer) = pointers.iter().find(|pointer| pointer.key == *key) else {
+                return false;
+            };
+            if pointer.bluetooth == Bluetooth::Unpaired {
+                *asked_at = Bluetooth::Unpaired;
+            }
+            pointer.bluetooth == *asked_at && pointer.route == Route::NoInput
         });
         self.devices_seen().await;
         self.publish();

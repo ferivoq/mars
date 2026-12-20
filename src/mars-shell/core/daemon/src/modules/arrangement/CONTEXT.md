@@ -182,17 +182,29 @@ note left alone leaves it extended.
   `[{id, screen, face}]` beside `devices`, so a device that is away is still drawn with its
   own shape and face; `paired` never joins the picture. An older mars-link without `Screens`
   (`UnknownMethod`) leaves it empty.
-- `bluetooth` is `off` (the laptop's Bluetooth pointer isn't running), `unpaired` (no bond has
-  claimed for the device), `paired` (bonded, not reachable now) or `reachable`; an unknown word
-  reads as `off`. A device with no route can't take the pointer: `pointer_able` false and
-  `pointer_note` says why (cable for `off`; not paired yet; not connected). `can_pair` is true
-  for `unpaired` and `paired` without a route. `arrangement.pair_bluetooth {id}` calls
+- `bluetooth` is `off` (the laptop's Bluetooth pointer isn't running) or mars-link's standing
+  for the device: `unpaired`, `old_pairing` (the device holds a pairing the laptop doesn't and
+  its app can remove it), `old_pairing_by_hand` (only its owner can), `away` (paired, no
+  Bluetooth link), `no_keyboard` (linked, but the device hasn't connected the keyboard and
+  mouse), `classic_tried` (the same, after it tried classic Bluetooth, which Android then
+  keeps trying until its Bluetooth restarts), `unheard` (connected, reports not listened to)
+  or `reachable`; an unknown word reads as `off`. A device with no route can't take the
+  pointer: `pointer_able` false and `pointer_note` says the state and, where there is one,
+  what to do, naming the laptop as the device lists it (mars-link's `BluetoothName()`, read
+  wherever `Pointers()` is; "this laptop" when it is empty or the service has no such method).
+  A note that asks for something on the device starts with it ("On NAME, tap …"): the row
+  shows one line and cuts the end, and both names can be long.
+  `can_pair` is true for `unpaired` and `old_pairing` without a route, the only states where
+  asking does anything, and `pair_label` is the button's words ("Pair over Bluetooth", "Pair
+  again", "Ask again" once asked). `arrangement.pair_bluetooth {id}` calls
   `PairBluetooth(id)` inline (it answers at once) and remembers, in memory, that the device was
-  asked at that `bluetooth` state: `pair_asked` is true, and the note turns to "Accept the
-  request on NAME" (`unpaired`) or "Waiting for NAME to connect" (`paired`), until the state
-  or the route changes or the device goes. A false answer is `unavailable`. The saved
-  `pointer` choice is never touched by a missing route; mars-link simply has no way to arm it.
-- `bluetooth_paired` is true for `paired` and `reachable`. `bluetooth_audio` is true when
+  asked at that `bluetooth` state: `pair_asked` is true, and the note turns to "Confirm the
+  pairing code on NAME", until the state or the route changes or the device goes. One change
+  keeps it: an old pairing turning `unpaired`, which is its replacement under way (the old
+  bond removed, the new one not made yet); from there any other state ends it. A false
+  answer is `unavailable`. The saved `pointer` choice is never touched by a missing route;
+  mars-link simply has no way to arm it.
+- `bluetooth_paired` is true from `away` on (the laptop holds the device's bond). `bluetooth_audio` is true when
   mars-link's `BluetoothAudio()` (read wherever `Pointers()` is) lists the device; an old service
   without the method reads as empty. `arrangement.device {id, bluetooth_audio}` calls
   `SetBluetoothAudio` inline and publishes nothing itself: mars-link's `PointersChanged` brings

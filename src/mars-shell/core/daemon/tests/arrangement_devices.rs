@@ -61,6 +61,11 @@ fn with_bluetooth(mut row: PointerRow, bluetooth: &str) -> PointerRow {
     row
 }
 
+fn on_a_cable(mut row: PointerRow) -> PointerRow {
+    row.12 = "cable".into();
+    row
+}
+
 fn landscape_tablet() -> PointerRow {
     row(TABLET, "Tablet", "cable", (1400, 876), 0)
 }
@@ -495,17 +500,7 @@ fn a_device_without_a_route_says_why_its_pointer_cannot_be_shared() {
     });
     assert_eq!(note_of(&core, PHONE), "Not paired over Bluetooth yet");
     assert_eq!(device(&core, PHONE)["can_pair"], true);
-
-    rt.block_on(fake.set_pointers(vec![
-        landscape_tablet(),
-        with_bluetooth(phone_row(""), "paired"),
-    ]));
-    eventually(LONG_WAIT, || device(&core, PHONE)["bluetooth"] == "paired");
-    assert_eq!(
-        note_of(&core, PHONE),
-        "Not connected: turn on Bluetooth on Phone or plug in the cable"
-    );
-    assert_eq!(device(&core, PHONE)["can_pair"], true);
+    assert_eq!(device(&core, PHONE)["pair_label"], "Pair over Bluetooth");
 
     rt.block_on(fake.set_pointers(vec![
         landscape_tablet(),
@@ -514,6 +509,137 @@ fn a_device_without_a_route_says_why_its_pointer_cannot_be_shared() {
     eventually(LONG_WAIT, || device(&core, PHONE)["pointer_able"] == true);
     assert_eq!(note_of(&core, PHONE), "");
     assert_eq!(device(&core, PHONE)["can_pair"], false);
+}
+
+const STANDING_NOTES: [(&str, &str, Option<&str>); 6] = [
+    (
+        "old_pairing",
+        "Phone has an old pairing with this laptop. Pair again to replace it.",
+        Some("Pair again"),
+    ),
+    (
+        "old_pairing_by_hand",
+        "On Phone, unpair \u{201c}Desk Laptop\u{201d} in Bluetooth settings, then pair here",
+        None,
+    ),
+    (
+        "away",
+        "Paired, but not connected. Bring Phone close with Bluetooth on, or plug in the cable.",
+        None,
+    ),
+    (
+        "no_keyboard",
+        "On Phone, tap \u{201c}Desk Laptop\u{201d} in Bluetooth settings to finish connecting",
+        None,
+    ),
+    (
+        "classic_tried",
+        "On Phone, turn Bluetooth off and on, then tap \u{201c}Desk Laptop\u{201d} in \
+         Bluetooth settings",
+        None,
+    ),
+    (
+        "unheard",
+        "Connected, but Phone isn't taking the pointer. Plug in the cable for now.",
+        None,
+    ),
+];
+
+#[test]
+fn each_bluetooth_standing_without_a_route_has_its_own_note_and_button() {
+    let Linked {
+        screens: _screens,
+        rt,
+        fake,
+        core,
+    } = linked("devices-standings", vec![landscape_tablet(), phone_row("")]);
+
+    rt.block_on(fake.set_pointers(vec![
+        landscape_tablet(),
+        with_bluetooth(phone_row(""), "no_keyboard"),
+    ]));
+    eventually(LONG_WAIT, || {
+        device(&core, PHONE)["bluetooth"] == "no_keyboard"
+    });
+    assert_eq!(
+        note_of(&core, PHONE),
+        "On Phone, tap this laptop in Bluetooth settings to finish connecting"
+    );
+
+    fake.state.lock().unwrap().bluetooth_name = "Desk Laptop".into();
+    for (bluetooth, note, pair_label) in STANDING_NOTES {
+        rt.block_on(fake.set_pointers(vec![
+            landscape_tablet(),
+            with_bluetooth(phone_row(""), bluetooth),
+        ]));
+        eventually(LONG_WAIT, || device(&core, PHONE)["bluetooth"] == bluetooth);
+        let phone = device(&core, PHONE);
+        assert_eq!(phone["pointer_note"], note, "{bluetooth}");
+        assert_eq!(phone["can_pair"], pair_label.is_some(), "{bluetooth}");
+        if let Some(label) = pair_label {
+            assert_eq!(phone["pair_label"], label);
+        }
+    }
+}
+
+#[test]
+fn a_device_on_a_cable_that_gives_no_route_names_bluetooth_only_where_pairing_helps() {
+    let Linked {
+        screens: _screens,
+        rt,
+        fake,
+        core,
+    } = linked(
+        "devices-cable-no-route",
+        vec![
+            landscape_tablet(),
+            on_a_cable(with_bluetooth(phone_row(""), "away")),
+        ],
+    );
+    eventually(LONG_WAIT, || device(&core, PHONE)["bluetooth"] == "away");
+    assert_eq!(note_of(&core, PHONE), "Can't reach Phone right now");
+
+    rt.block_on(fake.set_pointers(vec![
+        landscape_tablet(),
+        on_a_cable(with_bluetooth(phone_row(""), "old_pairing")),
+    ]));
+    eventually(LONG_WAIT, || {
+        device(&core, PHONE)["bluetooth"] == "old_pairing"
+    });
+    assert_eq!(
+        note_of(&core, PHONE),
+        "Phone has an old pairing with this laptop. Pair again to replace it."
+    );
+}
+
+#[test]
+fn an_ask_to_replace_an_old_pairing_ends_when_the_device_cannot_remove_it() {
+    let Linked {
+        screens: _screens,
+        rt,
+        fake,
+        core,
+    } = linked(
+        "devices-pair-refused",
+        vec![
+            with_bluetooth(phone_row(""), "old_pairing"),
+            landscape_tablet(),
+        ],
+    );
+    eventually(LONG_WAIT, || !device(&core, PHONE).is_null());
+    fake.state.lock().unwrap().bluetooth_pairable = vec![PHONE.into()];
+    let mut ui = core.client(Role::Ui);
+    ask(&mut ui, "arrangement.pair_bluetooth", json!({"id": PHONE})).unwrap();
+    assert_eq!(device(&core, PHONE)["pair_asked"], true);
+    for refused in ["old_pairing_by_hand", "unpaired"] {
+        rt.block_on(fake.set_pointers(vec![
+            with_bluetooth(phone_row(""), refused),
+            landscape_tablet(),
+        ]));
+        eventually(LONG_WAIT, || device(&core, PHONE)["bluetooth"] == refused);
+        assert_eq!(device(&core, PHONE)["pair_asked"], false, "{refused}");
+    }
+    assert_eq!(note_of(&core, PHONE), "Not paired over Bluetooth yet");
 }
 
 #[test]
@@ -526,7 +652,7 @@ fn pairing_over_bluetooth_asks_mars_link_and_waits_for_the_state_to_change() {
     } = linked(
         "devices-pair",
         vec![
-            with_bluetooth(phone_row(""), "unpaired"),
+            with_bluetooth(phone_row(""), "old_pairing"),
             landscape_tablet(),
         ],
     );
@@ -535,22 +661,32 @@ fn pairing_over_bluetooth_asks_mars_link_and_waits_for_the_state_to_change() {
     let mut ui = core.client(Role::Ui);
     ask(&mut ui, "arrangement.pair_bluetooth", json!({"id": PHONE})).unwrap();
     assert_eq!(fake.bluetooth_asked(), vec![PHONE.to_string()]);
-    assert_eq!(note_of(&core, PHONE), "Accept the request on Phone");
+    assert_eq!(note_of(&core, PHONE), "Confirm the pairing code on Phone");
     assert_eq!(device(&core, PHONE)["pair_asked"], true);
 
     rt.block_on(fake.set_pointers(vec![
         with_bluetooth(phone_row(""), "unpaired"),
         landscape_tablet(),
     ]));
-    thread::sleep(QUIET_FOR);
-    assert_eq!(note_of(&core, PHONE), "Accept the request on Phone");
+    eventually(LONG_WAIT, || {
+        device(&core, PHONE)["bluetooth"] == "unpaired"
+    });
+    assert_eq!(note_of(&core, PHONE), "Confirm the pairing code on Phone");
+    assert_eq!(device(&core, PHONE)["pair_label"], "Ask again");
 
     rt.block_on(fake.set_pointers(vec![
-        with_bluetooth(phone_row(""), "paired"),
+        with_bluetooth(phone_row(""), "unpaired"),
+        landscape_tablet(),
+    ]));
+    thread::sleep(QUIET_FOR);
+    assert_eq!(device(&core, PHONE)["pair_asked"], true);
+
+    rt.block_on(fake.set_pointers(vec![
+        with_bluetooth(phone_row(""), "away"),
         landscape_tablet(),
     ]));
     eventually(LONG_WAIT, || device(&core, PHONE)["pair_asked"] == false);
-    assert_eq!(device(&core, PHONE)["can_pair"], true);
+    assert_eq!(device(&core, PHONE)["can_pair"], false);
 
     for (args, error) in [
         (json!({"id": "nobody"}), "unknown_thing"),
@@ -580,7 +716,7 @@ fn a_paired_device_can_be_allowed_to_play_its_sound_on_the_laptop() {
         core,
     } = linked(
         "devices-bluetooth-audio",
-        vec![with_bluetooth(phone_row(""), "paired"), landscape_tablet()],
+        vec![with_bluetooth(phone_row(""), "away"), landscape_tablet()],
     );
     {
         let mut state = fake.state.lock().unwrap();
@@ -668,7 +804,7 @@ fn bluetooth_audio_is_refused_for_what_mars_link_has_no_bond_for() {
         core,
     } = linked(
         "devices-bluetooth-audio-refused",
-        vec![with_bluetooth(phone_row(""), "paired"), landscape_tablet()],
+        vec![with_bluetooth(phone_row(""), "away"), landscape_tablet()],
     );
     fake.state.lock().unwrap().bluetooth_audio = Some(Vec::new());
     let mut ui = core.client(Role::Ui);
@@ -703,7 +839,7 @@ fn an_older_mars_link_without_bluetooth_audio_shows_the_field_off() {
         core,
     } = linked(
         "devices-bluetooth-audio-old",
-        vec![with_bluetooth(phone_row(""), "paired"), landscape_tablet()],
+        vec![with_bluetooth(phone_row(""), "away"), landscape_tablet()],
     );
     eventually(LONG_WAIT, || {
         device(&core, PHONE)["bluetooth_paired"] == true

@@ -68,6 +68,16 @@ pub(super) async fn bluetooth_audio_now(service: &Service) -> Vec<DeviceKey> {
     }
 }
 
+pub(super) async fn bluetooth_name_now(service: &Service) -> String {
+    match service.bluetooth_name().await {
+        Ok(name) => name,
+        Err(error) => {
+            log::debug!("arrangement: mars-link's BluetoothName: {error}");
+            String::new()
+        }
+    }
+}
+
 pub(super) async fn pointer_sharing_now(service: &Service) -> Option<Vec<DeviceKey>> {
     match service.pointer_sharing().await {
         Ok(keys) => Some(keys.into_iter().map(DeviceKey).collect()),

@@ -66,6 +66,7 @@ pub(crate) enum Seen {
     Displays(Vec<Display>),
     Faces(Vec<Face>),
     BluetoothAudio(Vec<DeviceKey>),
+    BluetoothName(String),
     PointerSharing(Option<Vec<DeviceKey>>),
 }
 
@@ -104,13 +105,30 @@ impl Route {
 pub(crate) enum Bluetooth {
     Off,
     Unpaired,
-    Paired,
+    OldPairing,
+    OldPairingByHand,
+    Away,
+    NoKeyboard,
+    ClassicTried,
+    Unheard,
     Reachable,
 }
 
 impl Bluetooth {
+    const ALL: [Bluetooth; 9] = [
+        Bluetooth::Off,
+        Bluetooth::Unpaired,
+        Bluetooth::OldPairing,
+        Bluetooth::OldPairingByHand,
+        Bluetooth::Away,
+        Bluetooth::NoKeyboard,
+        Bluetooth::ClassicTried,
+        Bluetooth::Unheard,
+        Bluetooth::Reachable,
+    ];
+
     fn named(word: &str) -> Bluetooth {
-        [Bluetooth::Unpaired, Bluetooth::Paired, Bluetooth::Reachable]
+        Bluetooth::ALL
             .into_iter()
             .find(|state| state.as_str() == word)
             .unwrap_or(Bluetooth::Off)
@@ -121,19 +139,39 @@ impl Bluetooth {
         match self {
             Bluetooth::Off => "off",
             Bluetooth::Unpaired => "unpaired",
-            Bluetooth::Paired => "paired",
+            Bluetooth::OldPairing => "old_pairing",
+            Bluetooth::OldPairingByHand => "old_pairing_by_hand",
+            Bluetooth::Away => "away",
+            Bluetooth::NoKeyboard => "no_keyboard",
+            Bluetooth::ClassicTried => "classic_tried",
+            Bluetooth::Unheard => "unheard",
             Bluetooth::Reachable => "reachable",
         }
     }
 
     #[must_use]
     pub(crate) fn can_pair(self) -> bool {
-        matches!(self, Bluetooth::Unpaired | Bluetooth::Paired)
+        matches!(self, Bluetooth::Unpaired | Bluetooth::OldPairing)
+    }
+
+    #[must_use]
+    pub(crate) fn needs_pairing(self) -> bool {
+        matches!(
+            self,
+            Bluetooth::Unpaired | Bluetooth::OldPairing | Bluetooth::OldPairingByHand
+        )
     }
 
     #[must_use]
     pub(crate) fn is_paired(self) -> bool {
-        matches!(self, Bluetooth::Paired | Bluetooth::Reachable)
+        matches!(
+            self,
+            Bluetooth::Away
+                | Bluetooth::NoKeyboard
+                | Bluetooth::ClassicTried
+                | Bluetooth::Unheard
+                | Bluetooth::Reachable
+        )
     }
 }
 
