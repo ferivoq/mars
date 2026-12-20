@@ -27,8 +27,8 @@ AppWindow {
     readonly property var sections: [
         { key: "theme", name: "Theme", glyph: Tokens.glyphPalette, heading: "Look & Feel", page: themePage },
         { key: "fonts", name: "Fonts", glyph: Tokens.glyphFont, heading: "Look & Feel", page: fontsPage },
-        { key: "sounds", name: "Sounds", glyph: Tokens.glyphSound, heading: "Look & Feel", page: soundsPage },
         { key: "pointer", name: "Pointer", glyph: Tokens.glyphPointer, heading: "Look & Feel", page: pointerPage },
+        { key: "sounds", name: "Sounds", glyph: Tokens.glyphSound, heading: "Look & Feel", page: soundsPage },
         { key: "windows", name: "Windows", glyph: Tokens.glyphWindows, heading: "Look & Feel", page: windowsPage },
         { key: "bar", name: "Bar & Panels", glyph: Tokens.glyphBar, heading: "Look & Feel", page: barPage },
         { key: "apps", name: "Apps", glyph: Tokens.glyphApps, heading: "Look & Feel", page: appsPage },
