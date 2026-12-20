@@ -12,6 +12,7 @@ const FAILED_TRANSIENT: u64 = 5;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct LastResult {
+    pub(super) device: String,
     pub(super) name: String,
     pub(super) ok: bool,
     pub(super) at: SystemTime,
@@ -35,6 +36,7 @@ fn ended_update(entry: &Fields) -> Option<LastResult> {
     let at = UNIX_EPOCH.checked_add(Duration::from_secs(entry.number("Modified")?))?;
     Some(LastResult {
         name: naming::plain_name(&device),
+        device: device.id,
         ok,
         at,
     })

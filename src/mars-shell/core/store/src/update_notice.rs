@@ -18,6 +18,8 @@ use serde_json::json;
 use thiserror::Error;
 
 use crate::check_exit::CheckExit;
+use crate::firmware;
+use crate::firmware::FirmwareWaiting;
 use crate::live;
 use crate::pacman::PackageDbs;
 use crate::pacman::PackageDbsError;
@@ -32,6 +34,11 @@ const WAITING: &str = "store.update_waiting";
 const DONE: &str = "store.update_done";
 const RELEASE_PACKAGE: &str = "mars-system";
 const URGENT_RELEASE: &str = "mars-urgent";
+const FIRMWARE_MARK: &str = "firmware";
+const WORDING_MARK: &str = "wording";
+const FIRMWARE_ONLY: &str = "firmware_only";
+const WITHDRAWN: &str = "withdrawn";
+const MARK_SEPARATOR: char = '\t';
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum UpdateNotice {
@@ -61,12 +68,19 @@ enum Waiting {
     Urgent { release: String },
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Wording {
+    urgent: bool,
+    firmware_only: bool,
+}
+
 trait Machine {
     fn now(&self) -> SystemTime;
     fn last_upgrade(&self) -> Option<SystemTime>;
     fn pacman_is_running(&self) -> bool;
     fn waiting(&self) -> Result<Waiting, UpdateNoticeError>;
-    fn post(&self, urgent: bool) -> Result<(), UpdateNoticeError>;
+    fn firmware_waiting(&self) -> Option<FirmwareWaiting>;
+    fn post(&self, wording: Wording) -> Result<(), UpdateNoticeError>;
     fn withdraw(&self) -> Result<(), UpdateNoticeError>;
 }
 
@@ -109,8 +123,15 @@ impl Machine for ThisMachine {
         Ok(waiting_in(&live::read_now()?.packages))
     }
 
-    fn post(&self, urgent: bool) -> Result<(), UpdateNoticeError> {
-        told_to_core(WAITING, json!({ "urgent": urgent }))
+    fn firmware_waiting(&self) -> Option<FirmwareWaiting> {
+        firmware::read_and_recorded()
+    }
+
+    fn post(&self, wording: Wording) -> Result<(), UpdateNoticeError> {
+        told_to_core(
+            WAITING,
+            json!({ "urgent": wording.urgent, "firmware_only": wording.firmware_only }),
+        )
     }
 
     fn withdraw(&self) -> Result<(), UpdateNoticeError> {
@@ -163,44 +184,117 @@ fn checked_on(
     machine: &impl Machine,
     posted_file: &Path,
 ) -> Result<UpdateNotice, UpdateNoticeError> {
-    withdrawn_once_updated(machine, posted_file)?;
-    let urgent_release = match machine.waiting()? {
-        Waiting::Nothing => return Ok(UpdateNotice::NothingWaiting),
-        Waiting::Update => None,
-        Waiting::Urgent { release } => Some(release),
+    let packages = machine.waiting();
+    let firmware = machine.firmware_waiting();
+    withdrawn_once_nothing_waits(
+        machine,
+        posted_file,
+        packages.as_ref().ok(),
+        firmware.as_ref(),
+    )?;
+    let packages = packages?;
+    let firmware = firmware.unwrap_or_default();
+    let urgent = urgent_marks(&packages, &firmware);
+    let Some(wording) = wording(&packages, &firmware, &urgent) else {
+        return Ok(UpdateNotice::NothingWaiting);
     };
-    let is_news = urgent_release.is_some() && urgent_release != urgent_release_posted(posted_file);
-    if !(is_news || a_week_passed(machine, posted_file)) || machine.pacman_is_running() {
+    let told = marks_posted(posted_file);
+    let is_news = urgent.iter().any(|mark| !told.contains(mark));
+    let due = a_week_passed(machine, posted_file, !wording.firmware_only);
+    if !(is_news || due) || machine.pacman_is_running() {
+        withdrawn_while_its_words_are_wrong(machine, posted_file, &told, wording)?;
         return Ok(UpdateNotice::NotDue);
     }
-    machine.post(urgent_release.is_some())?;
-    remembered(posted_file, machine.now(), urgent_release.as_deref())
-        .map_err(remember_failed(posted_file))?;
+    machine.post(wording)?;
+    let marks: Vec<String> = urgent.into_iter().chain(wording_mark(wording)).collect();
+    remembered(posted_file, machine.now(), &marks).map_err(remember_failed(posted_file))?;
     Ok(UpdateNotice::Posted)
 }
 
-fn withdrawn_once_updated(
+fn wording_mark(wording: Wording) -> Option<String> {
+    wording.firmware_only.then(firmware_only_mark)
+}
+
+fn firmware_only_mark() -> String {
+    format!("{WORDING_MARK}{MARK_SEPARATOR}{FIRMWARE_ONLY}")
+}
+
+fn withdrawn_mark() -> String {
+    format!("{WORDING_MARK}{MARK_SEPARATOR}{WITHDRAWN}")
+}
+
+fn wording(packages: &Waiting, firmware: &FirmwareWaiting, urgent: &[String]) -> Option<Wording> {
+    let packages_wait = *packages != Waiting::Nothing;
+    if !packages_wait && firmware.is_empty() {
+        return None;
+    }
+    Some(Wording {
+        urgent: !urgent.is_empty(),
+        firmware_only: !packages_wait,
+    })
+}
+
+fn urgent_marks(packages: &Waiting, firmware: &FirmwareWaiting) -> Vec<String> {
+    let release = match packages {
+        Waiting::Urgent { release } => Some(release.clone()),
+        Waiting::Nothing | Waiting::Update => None,
+    };
+    let firmware_releases = firmware.urgent.iter().map(|urgent| {
+        format!(
+            "{FIRMWARE_MARK}{MARK_SEPARATOR}{}{MARK_SEPARATOR}{}",
+            urgent.device, urgent.version
+        )
+    });
+    release.into_iter().chain(firmware_releases).collect()
+}
+
+fn withdrawn_once_nothing_waits(
     machine: &impl Machine,
     posted_file: &Path,
+    packages: Option<&Waiting>,
+    firmware: Option<&FirmwareWaiting>,
 ) -> Result<(), UpdateNoticeError> {
-    let (Some(posted), Some(upgraded)) = (posted_at(posted_file), machine.last_upgrade()) else {
+    let Some(posted) = posted_at(posted_file) else {
         return Ok(());
     };
-    if upgraded <= posted {
+    let updated_since = machine
+        .last_upgrade()
+        .is_some_and(|upgraded| upgraded > posted);
+    let packages_done = updated_since || packages == Some(&Waiting::Nothing);
+    let firmware_done = firmware.is_some_and(FirmwareWaiting::is_empty);
+    if !packages_done || !firmware_done {
         return Ok(());
     }
     machine.withdraw()?;
     fs::remove_file(posted_file).map_err(remember_failed(posted_file))
 }
 
-fn a_week_passed(machine: &impl Machine, posted_file: &Path) -> bool {
+fn withdrawn_while_its_words_are_wrong(
+    machine: &impl Machine,
+    posted_file: &Path,
+    told: &[String],
+    wording: Wording,
+) -> Result<(), UpdateNoticeError> {
+    let Some(posted) = posted_at(posted_file) else {
+        return Ok(());
+    };
+    let told_firmware_only = told.contains(&firmware_only_mark());
+    if !wording.firmware_only || told_firmware_only || told.contains(&withdrawn_mark()) {
+        return Ok(());
+    }
+    machine.withdraw()?;
+    let marks: Vec<String> = told.iter().cloned().chain([withdrawn_mark()]).collect();
+    remembered(posted_file, posted, &marks).map_err(remember_failed(posted_file))
+}
+
+fn a_week_passed(machine: &impl Machine, posted_file: &Path, packages_wait: bool) -> bool {
     let now = machine.now();
     let a_week_ago_or_more = |last: SystemTime| {
         now.duration_since(last)
             .map_or(true, |age| age >= AT_MOST_EVERY)
     };
     posted_at(posted_file).is_none_or(a_week_ago_or_more)
-        && machine.last_upgrade().is_none_or(a_week_ago_or_more)
+        && (!packages_wait || machine.last_upgrade().is_none_or(a_week_ago_or_more))
 }
 
 fn posted_at(posted_file: &Path) -> Option<SystemTime> {
@@ -209,16 +303,21 @@ fn posted_at(posted_file: &Path) -> Option<SystemTime> {
         .ok()
 }
 
-fn urgent_release_posted(posted_file: &Path) -> Option<String> {
-    fs::read_to_string(posted_file).ok()
+fn marks_posted(posted_file: &Path) -> Vec<String> {
+    fs::read_to_string(posted_file)
+        .unwrap_or_default()
+        .lines()
+        .filter(|mark| !mark.is_empty())
+        .map(String::from)
+        .collect()
 }
 
-fn remembered(posted_file: &Path, now: SystemTime, urgent_release: Option<&str>) -> io::Result<()> {
+fn remembered(posted_file: &Path, now: SystemTime, marks: &[String]) -> io::Result<()> {
     if let Some(folder) = posted_file.parent() {
         fs::create_dir_all(folder)?;
     }
     let mut file = fs::File::create(posted_file)?;
-    file.write_all(urgent_release.unwrap_or_default().as_bytes())?;
+    file.write_all(marks.join("\n").as_bytes())?;
     file.set_modified(now)
 }
 

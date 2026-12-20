@@ -27,6 +27,7 @@ use crate::catalog_file::CatalogFile;
 use crate::catalog_file::RefreshError;
 use crate::firmware::Firmware;
 use crate::firmware::FirmwareNews;
+use crate::firmware::FirmwareWaiting;
 use crate::firmware::FirmwareWatch;
 use crate::firmware::install;
 use crate::firmware::install::InstallTarget;
@@ -720,6 +721,9 @@ impl Server {
         let summary = json!({"firmware": firmware.summary});
         self.firmware = Some(firmware);
         self.publish_topic(INSTALLED_FIRMWARE)?;
+        if self.pages().is_some() {
+            return self.publish_topic(INSTALLED);
+        }
         self.note(INSTALLED, Push::Merge(summary))
     }
 
@@ -960,17 +964,32 @@ impl Server {
             EXTENSIONS => Some(pages.extensions().map(Push::List)),
             INSTALLED => Some(
                 pages
-                    .installed()
+                    .installed(&self.firmware_waiting())
                     .map(|page| Push::Snap(self.with_firmware_summary(page.state))),
             ),
-            INSTALLED_ROWS => Some(pages.installed().map(|page| Push::List(page.rows))),
-            INSTALLED_SYSTEM => Some(pages.installed().map(|page| Push::List(page.system))),
+            INSTALLED_ROWS => Some(
+                pages
+                    .installed(&self.firmware_waiting())
+                    .map(|page| Push::List(page.rows)),
+            ),
+            INSTALLED_SYSTEM => Some(
+                pages
+                    .installed(&self.firmware_waiting())
+                    .map(|page| Push::List(page.system)),
+            ),
             RESULTS => self
                 .last_found
                 .as_ref()
                 .map(|found| results(&pages, found).map(Push::Snap)),
             _ => self.family_built(&pages, name),
         }
+    }
+
+    fn firmware_waiting(&self) -> FirmwareWaiting {
+        self.firmware
+            .as_ref()
+            .map(Firmware::waiting)
+            .unwrap_or_default()
     }
 
     fn with_firmware_summary(&self, mut state: Value) -> Value {

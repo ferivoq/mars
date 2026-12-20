@@ -38,6 +38,8 @@ const INSECURE_PLATFORM: u64 = 1 << 13;
 const FIRMWARE_LOCKED: u64 = 1 << 14;
 
 const POWER_PROBLEMS: u64 = REQUIRE_AC_POWER | SYSTEM_POWER_TOO_LOW | LID_IS_CLOSED | POWER_TOO_LOW;
+const OUT_OF_REACH: u64 =
+    UPDATE_PENDING | UPDATE_IN_PROGRESS | FIRMWARE_LOCKED | INSECURE_PLATFORM | MISSING_LICENSE;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum HeldBack {
@@ -93,6 +95,11 @@ impl Problems {
     #[must_use]
     pub(super) fn holds_for_power(self) -> bool {
         self.0 & POWER_PROBLEMS != 0
+    }
+
+    #[must_use]
+    pub(super) fn out_of_reach(self) -> bool {
+        self.0 & OUT_OF_REACH != 0
     }
 }
 

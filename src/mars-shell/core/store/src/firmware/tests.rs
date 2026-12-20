@@ -17,6 +17,7 @@ use zbus::zvariant::Value;
 
 use super::bus;
 use super::device::Device;
+use super::device::Restart;
 use super::fields::Fields;
 use super::history;
 use super::machine::Machine;
@@ -29,6 +30,8 @@ use super::shown::Firmware;
 use super::shown::FirmwareUpdate;
 use super::shown::FwupdState;
 use super::skipped::Failures;
+use super::waiting::FirmwareWaiting;
+use super::waiting::UrgentRelease;
 use super::watch;
 
 const CAMERA_ID: &str = "08d460be0f1f9f128413f816022a6439e0078018";
@@ -45,6 +48,8 @@ const NEEDS_SHUTDOWN: u64 = 1 << 17;
 const ALLOW_GENERIC_MESSAGE: u64 = 1;
 const REPLUG: &str = "Unplug the webcam and plug it in again.";
 const REQUIRE_AC_POWER: u64 = 1 << 4;
+const UPDATE_PENDING: u64 = 1 << 3;
+const FIRMWARE_LOCKED: u64 = 1 << 14;
 const SUPPORTED: u64 = 1 << 5;
 const LVFS_CHECKED: u64 = 1_797_699_579;
 const NEVER_DOWNLOADED: u64 = u64::MAX;
@@ -287,6 +292,15 @@ fn a_device_that_needs_a_shutdown_says_so() {
 }
 
 #[test]
+fn a_restart_fwupd_names_only_after_the_update_still_counts() {
+    let before = device("cam", "Webcam", "test", UPDATABLE_SUPPORTED).restart();
+    let after = device("cam", "Webcam", "test", UPDATABLE_SUPPORTED | NEEDS_REBOOT).restart();
+    assert_eq!(before.max(after), Restart::ToFinish);
+    assert_eq!(Restart::Shutdown.max(after), Restart::Shutdown);
+    assert_eq!(before.max(Restart::None), Restart::None);
+}
+
+#[test]
 fn kek_and_pk_updates_are_hidden_with_mars_keys_since_only_mars_signs_for_its_platform_key() {
     let own_keys = Machine { mars_keys: true };
     for (name, plugin) in [("KEK CA", "uefi_kek"), ("Platform Key", "uefi_pk")] {
@@ -339,6 +353,66 @@ fn a_release_that_failed_twice_is_skipped_and_not_counted() {
     assert_eq!(firmware.rows[0]["skipped"], true);
     assert_eq!(firmware.rows[0]["action"], Json::Null);
     assert_eq!(firmware.summary["count"], 0);
+}
+
+#[test]
+fn waiting_firmware_leaves_skipped_releases_out_of_the_count_and_the_urgent_ones() {
+    let urgent_release = Release::from_fields(&release_fields(4, &[])).unwrap();
+    let dbx = device("dbx", "UEFI dbx", "uefi_dbx", DBX_FLAGS);
+    let updates = vec![
+        FirmwareUpdate {
+            device: camera(),
+            release: urgent_release.clone(),
+        },
+        FirmwareUpdate {
+            device: dbx,
+            release: urgent_release,
+        },
+    ];
+    let failures = Failures::parse("dbx\t1.2.4\t2\n");
+    let firmware = Firmware::shown(&state(updates), Machine::default(), &failures);
+    assert_eq!(
+        FirmwareWaiting::of(&firmware.offered),
+        FirmwareWaiting {
+            count: 1,
+            bytes: 10,
+            restart: false,
+            urgent: vec![UrgentRelease {
+                device: CAMERA_ID.to_string(),
+                version: "1.2.4".to_string(),
+            }],
+        }
+    );
+}
+
+#[test]
+fn waiting_firmware_counts_what_the_page_shows() {
+    let kek = device("kek", "Key Exchange Key", "uefi_kek", KEK_FLAGS);
+    let held_back = system_firmware(UPDATABLE_HIDDEN, REQUIRE_AC_POWER);
+    let firmware = shown(&state(vec![
+        update(camera()),
+        update(kek),
+        update(held_back),
+    ]));
+    let waiting = FirmwareWaiting::of(&firmware.offered);
+    assert_eq!(waiting.count, 2);
+    assert_eq!(firmware.summary["count"], 2);
+    assert!(waiting.urgent.is_empty());
+    assert!(FirmwareWaiting::of(&Firmware::unavailable().offered).is_empty());
+}
+
+#[test]
+fn an_update_nobody_can_start_soon_is_shown_but_not_counted_as_waiting() {
+    for problem in [UPDATE_PENDING, FIRMWARE_LOCKED] {
+        let firmware = shown(&state(vec![update(system_firmware(
+            UPDATABLE_HIDDEN,
+            problem,
+        ))]));
+        assert_eq!(firmware.rows.len(), 1);
+        assert!(firmware.rows[0]["unavailable"].is_string());
+        assert_eq!(firmware.summary["count"], 0);
+        assert!(FirmwareWaiting::of(&firmware.offered).is_empty());
+    }
 }
 
 #[test]
@@ -410,7 +484,7 @@ fn the_last_result_is_the_newest_ended_update_that_finished_while_starting() {
     fwupd.last_result = history::last_result(&history);
     assert_eq!(
         shown(&fwupd).summary["last_result"],
-        json!({"name": "Integrated Webcam", "ok": true, "at": 300})
+        json!({"device": CAMERA_ID, "name": "Integrated Webcam", "ok": true, "at": 300})
     );
 }
 

@@ -24,26 +24,47 @@ core.
 - `check` asks core for one notification, "A Mars update is ready" (`store.update_waiting`), when
   an update waits and 7 days have passed since both the last one (the time of
   `$XDG_STATE_HOME/mars/store/update-notice`) and the last system upgrade that completed
-  (pacman's log). Nothing else says an update waits: there is no icon in the bar.
+  (pacman's log). Nothing else says an update waits: there is no icon in the bar, and only
+  Settings > Drivers says that firmware updates are ready (`store.firmware_waiting`).
   An installed machine reads one fixed day of Arch, so its updates come when Mars ships, and a
   weekly limit keeps even frequent releases quiet. AUR packages are never counted.
 - An urgent release doesn't wait for the 7 days: each one is told once as soon as a check sees
   it ("An important Mars update is ready"), then weekly like the rest. Its mark is the
   `mars-urgent=VERSION` that `mars-system` provides in the package list, the last release tagged
   urgent (`docs/RELEASES.md`). Later releases carry it on, so a machine that skipped the urgent
-  one still hears of it. The file above holds the urgent release last told. Every check downloads
+  one still hears of it. The file above holds what was last told urgent (below). Every check downloads
   the lists, as that is where the mark is.
 - What waits is the Installed page's own list (`PackageDbs::updates`), so the page a click opens
   always shows it. Not pacman's `-Sup`: it fails when an update can't be worked out (an AUR
   package that needs an old library), which would keep the user from ever hearing of it, and it
   counts replacements, which the page doesn't list.
 - Nothing is said while pacman runs (`db.lck`), looked at after the lists downloaded.
-- A check that finds the system updated since the notification withdraws it
-  (`store.update_done`) and forgets it.
 - The timer is by the clock (`OnCalendar`): `OnUnitActiveSec` stands still while the machine
   sleeps, which on a laptop stretches 12 hours to days.
 - A machine that never upgraded is told at once: its packages are as old as its ISO.
 - Offline or with no core running, nothing is remembered and the next check tries again.
+- Firmware joins the same notification, never a second one. After the lists, `check` reads fwupd
+  once (`firmware::read_and_recorded`: the watch's own read, no watch; never in the live
+  session): what waits is the summary's `count` (`Firmware::waiting`: Skipped releases and rows
+  no one can fix soon left out). fwupd not installed or not startable is no firmware waiting; a
+  read that fails or times out is not known, never a failure of the check. Only firmware waiting
+  is "A firmware update is ready" (`firmware_only`); packages and firmware together read as a
+  Mars update. pacman's last upgrade holds back only a notice about packages: it says nothing of
+  firmware.
+- An urgent firmware release (`Release::is_urgent`, as its row says) is told at once, like
+  `mars-urgent`. The posted file holds one mark per line: the urgent release version,
+  `firmware<TAB>DEVICE<TAB>VERSION` for each urgent firmware release, and `wording<TAB>
+  firmware_only` when that was the wording (a file from before firmware counted holds only the
+  version, which still reads, and no wording line: it was about packages). An urgent mark not
+  in the file is news; one that left (installed) is not. A change of wording is not news: it
+  waits for the week like any notice, so each upgrade with firmware left waiting adds no toast.
+  A Mars notice standing when only firmware waits is withdrawn without a new one, and the file
+  keeps its time with a `wording<TAB>withdrawn` mark, so the firmware notice follows a week
+  after the first.
+- The notification is withdrawn (`store.update_done`) and forgotten once neither packages nor
+  firmware wait: packages are done when the system was upgraded since the notification or none
+  waits, and firmware when a read said none waits (a failed read keeps it). A check whose lists
+  failed to download still withdraws on the upgrade alone.
 
 ## Catalog data and live data
 
@@ -273,6 +294,14 @@ core.
 - The live session (the ISO, told by `/usr/lib/mars-live`, which only the live layer has) shows
   no rows, `state: unavailable`, and never asks fwupd. Nothing in Mars told the live session
   apart before this.
+- Firmware waiting: `$XDG_STATE_HOME/mars/store/firmware-waiting` holds `{"count": n}` (the
+  summary's `count`), written beside (`.part-PID`: the window's backend and `check` both write
+  it) and renamed over after every read that landed: each
+  of the watch's (so an update installed from the window clears it at once) and `check`'s. fwupd
+  not installed is a read that landed (0); a failed read, and the live session, leave the file as
+  it was. The same value is not written again, so core's watch on it doesn't fire for nothing.
+  Core mirrors only `count` (`store.firmware_waiting`, Settings > Drivers); mars-store is the
+  only writer and the only one that counts.
 
 ## Firmware install job (`firmware/install/`)
 

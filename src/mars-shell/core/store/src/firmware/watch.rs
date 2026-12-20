@@ -81,6 +81,9 @@ async fn shown_after_each_change(landed: &dyn Fn(Firmware) -> bool) {
     let mut shown_once = false;
     loop {
         let read = firmware_now().await;
+        if let Some(firmware) = &read {
+            firmware.waiting().record_in_state_folder();
+        }
         let failed = read.is_none();
         let firmware = match read {
             Some(firmware) => Some(firmware),
@@ -114,7 +117,7 @@ async fn shown_after_each_change(landed: &dyn Fn(Firmware) -> bool) {
     }
 }
 
-async fn firmware_now() -> Option<Firmware> {
+pub(super) async fn firmware_now() -> Option<Firmware> {
     let state = match bus::fwupd_state().await {
         Ok(Some(state)) => state,
         Ok(None) => return Some(Firmware::unavailable()),

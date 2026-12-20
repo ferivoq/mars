@@ -9,6 +9,7 @@ use mars_store_catalog::Contents;
 use mars_store_catalog::Today;
 
 use super::*;
+use crate::firmware::FirmwareWaiting;
 use crate::pacman::PackageDbs;
 
 const WEATHER_DESC: &str =
@@ -91,4 +92,29 @@ fn a_repo_package_says_when_it_was_built_and_one_without_a_date_says_nothing() {
     assert!(row["value"].as_str().unwrap().starts_with("2025-12-0"));
     assert_eq!(row["date"], true);
     assert_eq!(updated("pkg:mars-ext-weather"), None);
+}
+
+#[test]
+fn waiting_firmware_is_in_the_installed_summary_but_not_in_update_all() {
+    let catalog = empty_catalog();
+    let live = Live::default();
+    let icons = CachedIcons::scanned(&env::temp_dir().join("mars-store-pages-no-icons"));
+    let pages = Pages {
+        catalog: &catalog,
+        live: &live,
+        icons: &icons,
+        online: true,
+        aur: None,
+    };
+    let firmware = FirmwareWaiting {
+        count: 1,
+        bytes: 18_000_000,
+        restart: true,
+        ..FirmwareWaiting::default()
+    };
+    let page = pages.installed(&firmware).unwrap();
+    assert_eq!(page.state["summary"], "1 update · 18 MB · restart needed");
+    assert_eq!(page.state["updates"]["count"], 0);
+    let nothing = pages.installed(&FirmwareWaiting::default()).unwrap();
+    assert_eq!(nothing.state["summary"], "Up to date");
 }

@@ -23,7 +23,7 @@ pub(super) enum Kind {
     Other,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Restart {
     None,
     ToFinish,
@@ -130,6 +130,11 @@ impl Device {
     #[must_use]
     pub(super) fn unavailable(&self) -> Option<&'static str> {
         self.problems.first_line()
+    }
+
+    #[must_use]
+    pub(super) fn is_out_of_reach(&self) -> bool {
+        self.problems.out_of_reach()
     }
 
     #[must_use]

@@ -11,6 +11,7 @@ use crate::firmware::machine::Machine;
 use crate::firmware::naming;
 use crate::firmware::release::Release;
 use crate::firmware::skipped::Failures;
+use crate::firmware::waiting::FirmwareWaiting;
 use crate::pages;
 
 const INSTALL: &str = "install";
@@ -103,6 +104,11 @@ impl Firmware {
     }
 
     #[must_use]
+    pub(crate) fn waiting(&self) -> FirmwareWaiting {
+        FirmwareWaiting::of(&self.offered)
+    }
+
+    #[must_use]
     pub(super) fn shown(state: &FwupdState, machine: Machine, failures: &Failures) -> Firmware {
         let mut shown: Vec<&FirmwareUpdate> = state
             .updates
@@ -118,12 +124,12 @@ impl Firmware {
             })
             .collect();
         let rows: Vec<Value> = offered.iter().map(row).collect();
-        let waiting = offered.iter().filter(|offered| !offered.skipped).count();
         let summary = json!({
             "state": Reading::Ready.as_str(),
-            "count": waiting,
+            "count": FirmwareWaiting::of(&offered).count,
             "checked": state.checked.map(pages::unix_seconds),
             "last_result": state.last_result.as_ref().map(|result| json!({
+                "device": result.device,
                 "name": result.name,
                 "ok": result.ok,
                 "at": pages::unix_seconds(result.at),

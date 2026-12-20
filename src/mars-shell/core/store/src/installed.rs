@@ -6,6 +6,7 @@ use mars_store_catalog::CatalogError;
 use serde_json::Value;
 use serde_json::json;
 
+use crate::firmware::FirmwareWaiting;
 use crate::pacman::HeldPackage;
 use crate::pacman::InstallReason;
 use crate::pacman::LocalPackage;
@@ -38,11 +39,19 @@ struct Skipped {
 }
 
 impl Pages<'_> {
-    pub(crate) fn installed(&self) -> Result<InstalledPage, CatalogError> {
+    pub(crate) fn installed(
+        &self,
+        firmware: &FirmwareWaiting,
+    ) -> Result<InstalledPage, CatalogError> {
         let packages = &self.live.packages;
         let apps = self.installed_apps_by_package()?;
         let updates = packages.updates();
         let waiting = self.waiting(&updates);
+        let with_firmware = WaitingUpdates {
+            count: waiting.count + firmware.count,
+            bytes: waiting.bytes + firmware.bytes,
+            restart: waiting.restart || firmware.restart,
+        };
         let (app_updates, system_updates): (Vec<&Update<'_>>, Vec<&Update<'_>>) = updates
             .iter()
             .partition(|update| self.is_listed_app(update.installed, &apps));
@@ -76,7 +85,7 @@ impl Pages<'_> {
                 "apps": held_rows.len(),
                 "system": held_system.len(),
             },
-            "summary": summary(&waiting, &skipped),
+            "summary": summary(&with_firmware, &skipped),
         });
         rows.extend(held_rows);
         rows.extend(listed);
