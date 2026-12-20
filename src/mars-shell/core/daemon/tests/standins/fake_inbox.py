@@ -184,7 +184,8 @@ MSGS[STATUS] = [
     dict(id="st3", sender="bo@demo", name="Bo Lindqvist", me=False, ts=now - 7200, kind="text", text="Back in Stockholm", background="#a62c71", status=3),
     dict(id="st4", sender="", name="", me=True, ts=now - 3000, kind="text", text="Packing list done ✅", background="#54c265"),
 ]
-state = {"State": "connected", "PairingCode": "", "Account": "+00 demo", "call": {}}
+state = {"State": "connected", "PairingCode": "", "Account": "+00 demo", "call": {}, "chat_fails": False}
+KEPT_UNDER = {"alice@number": "alice@demo"}
 conn = None
 
 def props():
@@ -227,6 +228,8 @@ def demo(what):
     elif what == "open": emit("Open", "(s)", "alice@demo")
     elif what == "typing": emit("Activity", "(sa{sv})", "alice@demo", activity_v("alice@demo", "Alice Smith", "typing"))
     elif what == "idle": emit("Activity", "(sa{sv})", "alice@demo", activity_v("alice@demo", "Alice Smith", ""))
+    elif what == "chat-fails": state["chat_fails"] = True
+    elif what == "chat-answers": state["chat_fails"] = False
     elif what == "progress": emit("Progress", "(sstt)", "alice@demo", "m4", 50, 200)
 
 def on_call(_c, _s, _p, _i, method, params, inv):
@@ -237,8 +240,11 @@ def on_call(_c, _s, _p, _i, method, params, inv):
         rows = sorted((c for c in CHATS if q in c["name"].lower() and not c.get("archived")),
                       key=lambda c: (not c.get("pinned"), -c["ts"]))[:a[0]]
         out = V("(aa{sv})", ([chat_v(c) for c in rows],))
+    elif method == "GetChat" and state["chat_fails"]:
+        return inv.return_dbus_error("org.freedesktop.DBus.Error.Failed", "busy")
     elif method == "GetChat":
-        c = next((c for c in CHATS if c["id"] == a[0]), None)
+        kept = KEPT_UNDER.get(a[0], a[0])
+        c = next((c for c in CHATS if c["id"] == kept), None)
         out = V("(a{sv})", (chat_v(c) if c else {},))
     elif method == "ListMessages":
         before = a[1] or 1 << 60

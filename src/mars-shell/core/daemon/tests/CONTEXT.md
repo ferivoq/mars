@@ -387,6 +387,12 @@ A monitor writes a `u` argument as `uint32 N`, an `x` as `int64 N`, and an empty
 The dev core in it shares the first core's map cache, to show a dev core reads cached tiles and
 downloads nothing.
 
+## inbox_get_chat.rs
+
+The Demo daemon's `Demo("chat-fails")` makes every GetChat fail until `Demo("chat-answers")`;
+its GetChat answers `alice@number` with `alice@demo`, a person asked by an id their chat isn't
+kept under.
+
 ## lock.rs
 
 Real libpam with `MARS_PAM_DIR` pointing at a folder of the test's own: a `mars-lock` service of
