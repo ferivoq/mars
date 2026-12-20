@@ -9,6 +9,7 @@ use super::answer::{Answer, RETRY_AFTER_DEFAULT};
 use super::client::Api;
 
 const CHUNK: usize = 64 * 1024;
+const LARGEST_FILE_BYTES: u64 = 1 << 30;
 
 struct Fetch {
     url: String,
@@ -107,6 +108,14 @@ fn fetch_file(
         .get("content-length")
         .and_then(|v| v.to_str().ok()?.parse().ok())
         .unwrap_or(0);
+    if total > LARGEST_FILE_BYTES {
+        bail!("bigger than any file Slack keeps ({total} bytes)");
+    }
+    let most = if total == 0 {
+        LARGEST_FILE_BYTES
+    } else {
+        total
+    };
     let part = fetch.to.with_extension("part");
     let mut file = std::fs::File::create(&part)?;
     let mut reader = response.body_mut().with_config().limit(u64::MAX).reader();
@@ -119,6 +128,11 @@ fn fetch_file(
         }
         file.write_all(&buffer[..n])?;
         done += n as u64;
+        if done > most {
+            drop(file);
+            std::fs::remove_file(&part).ok();
+            bail!("the file kept coming past {most} bytes");
+        }
         if !progress(done, total.max(done)) {
             drop(file);
             std::fs::remove_file(&part).ok();

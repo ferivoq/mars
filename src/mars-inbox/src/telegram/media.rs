@@ -19,6 +19,7 @@ use crate::store::{STATUS_CHAT, Shown};
 
 const PICTURE_FOR: Duration = Duration::from_hours(168);
 const PROGRESS_EVERY: Duration = Duration::from_millis(250);
+const LARGEST_FILE_BYTES: u64 = 4 << 30;
 
 pub(super) fn cached_picture(pictures: &Path, chat: &str) -> String {
     let path = sync::picture_path(pictures, chat);
@@ -326,6 +327,9 @@ async fn download(
 ) -> Result<()> {
     let Target { chat, id } = *target;
     let total = media.size().unwrap_or(0) as u64;
+    if total > LARGEST_FILE_BYTES {
+        bail!("bigger than any file Telegram keeps ({total} bytes)");
+    }
     let bus = tg.bus.get();
     if let Some(bus) = bus {
         bus.progress(chat, id, 0, total).await;
@@ -334,8 +338,11 @@ async fn download(
     let mut pieces = client.iter_download(media);
     let (mut done, mut told) = (0u64, Instant::now());
     while let Some(piece) = pieces.next().await? {
-        file.write_all(&piece)?;
         done += piece.len() as u64;
+        if done > LARGEST_FILE_BYTES {
+            bail!("the file kept coming past {LARGEST_FILE_BYTES} bytes");
+        }
+        file.write_all(&piece)?;
         if let Some(bus) = bus
             && told.elapsed() >= PROGRESS_EVERY
         {
