@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,9 +19,10 @@ use crate::bluez::ADAPTER;
 use crate::bluez::AGENT_MANAGER;
 use crate::bluez::AGENT_PATH;
 use crate::bluez::BLUEZ;
+use crate::bluez::CALL_PROFILES;
 use crate::bluez::DEVICE;
+use crate::bluez::MEDIA_PROFILES;
 use crate::bluez::Properties;
-use crate::bluez::SOUND_PROFILES;
 use crate::bluez::TRANSPORT;
 use crate::bluez::adapter_of;
 use crate::bluez::advert;
@@ -29,11 +31,15 @@ use crate::bluez::app;
 use crate::bluez::app::CharacteristicObject;
 use crate::bluez::device_seen;
 use crate::bluez::devices_of;
+use crate::bluez::flag;
 use crate::bluez::objects;
 use crate::bluez::telephony;
+use crate::bluez::telephony::Refusal;
+use crate::bluez::telephony::Sound;
 use crate::bluez::tolerate_repeats;
 use crate::bluez::transports_of;
 use crate::gatt::ReportKind;
+use crate::shared::Hub;
 use crate::shared::Shared;
 
 const CHECK_EVERY: Duration = Duration::from_secs(1);
@@ -42,6 +48,9 @@ const AGENT_CAPABILITY: &str = "DisplayYesNo";
 const TRY_AGAIN_AFTER: Duration = Duration::from_secs(5);
 const TRUST: &str = "trust ";
 const HUSH: &str = "hush ";
+const HUSH_MEDIA: &str = "hush-media ";
+const REJECT: &str = "reject ";
+const HUSH_LIMIT: Duration = Duration::from_secs(3);
 
 #[derive(Debug, Default)]
 struct Doing {
@@ -92,6 +101,7 @@ async fn listen(streams: Streams, shared: Arc<Shared>, restarted: Arc<Notify>) {
     let Streams {
         mut owners,
         mut changes,
+        mut adapter_changes,
         mut added,
         mut removed,
     } = streams;
@@ -99,6 +109,7 @@ async fn listen(streams: Streams, shared: Arc<Shared>, restarted: Arc<Notify>) {
         tokio::select! {
             Some(_) = owners.next() => start_over(&shared, &restarted, "bluetoothd changed hands"),
             Some(Ok(message)) = changes.next() => device_changed(&shared, &message),
+            Some(Ok(message)) = adapter_changes.next() => adapter_changed(&shared, &message),
             Some(Ok(message)) = added.next() => device_added(&shared, &message),
             Some(Ok(message)) = removed.next() => {
                 if adapter_went(&shared, &message) {
@@ -144,6 +155,7 @@ async fn keep_in_step(system: &Connection, shared: &Shared, restarted: &Notify) 
 struct Streams {
     owners: MessageStream,
     changes: MessageStream,
+    adapter_changes: MessageStream,
     added: MessageStream,
     removed: MessageStream,
 }
@@ -164,6 +176,13 @@ impl Streams {
             .member("PropertiesChanged")?
             .arg(0, DEVICE)?
             .build();
+        let adapter_changes = MatchRule::builder()
+            .msg_type(Type::Signal)
+            .sender(BLUEZ)?
+            .interface("org.freedesktop.DBus.Properties")?
+            .member("PropertiesChanged")?
+            .arg(0, ADAPTER)?
+            .build();
         let added = MatchRule::builder()
             .msg_type(Type::Signal)
             .sender(BLUEZ)?
@@ -179,6 +198,7 @@ impl Streams {
         Ok(Streams {
             owners: MessageStream::for_match_rule(owners, system, None).await?,
             changes: MessageStream::for_match_rule(changes, system, None).await?,
+            adapter_changes: MessageStream::for_match_rule(adapter_changes, system, None).await?,
             added: MessageStream::for_match_rule(added, system, None).await?,
             removed: MessageStream::for_match_rule(removed, system, None).await?,
         })
@@ -203,6 +223,29 @@ fn device_changed(shared: &Shared, message: &Message) {
     }
     hub.device_changed(&path, seen);
     shared.changed(&hub);
+}
+
+fn adapter_changed(shared: &Shared, message: &Message) {
+    let Some(path) = message.header().path().map(ToString::to_string) else {
+        return;
+    };
+    let Ok((_, properties, _)) = message
+        .body()
+        .deserialize::<(String, Properties, Vec<String>)>()
+    else {
+        return;
+    };
+    let Some(powered) = flag(&properties, "Powered") else {
+        return;
+    };
+    let mut hub = shared.hub();
+    if let Some(adapter) = hub.adapter.as_mut()
+        && adapter.path == path
+        && adapter.powered != powered
+    {
+        adapter.powered = powered;
+        shared.changed(&hub);
+    }
 }
 
 fn device_added(shared: &Shared, message: &Message) {
@@ -319,7 +362,8 @@ struct Plan {
     agent: bool,
     remove: Vec<String>,
     trust: Vec<(String, bool)>,
-    hush: Vec<String>,
+    hush: Vec<Refusal>,
+    reject: Vec<(String, String)>,
 }
 
 fn plan(shared: &Shared) -> Option<Plan> {
@@ -354,13 +398,7 @@ fn plan(shared: &Shared) -> Option<Plan> {
         .filter(|(_, trusted, allowed)| trusted != allowed)
         .map(|(path, _, allowed)| (path.clone(), allowed))
         .collect();
-    let hush = telephony::refused(
-        &hub.devices,
-        &hub.sounding,
-        &hub.hands_free,
-        |path| hub.sound_allowed(path),
-        |object| hub.device_of(object),
-    );
+    let (hush, reject) = gate(&hub);
     Some(Plan {
         adapter,
         calling,
@@ -368,7 +406,47 @@ fn plan(shared: &Shared) -> Option<Plan> {
         remove,
         trust,
         hush,
+        reject,
     })
+}
+
+fn gate(hub: &Hub) -> (Vec<Refusal>, Vec<(String, String)>) {
+    let fresh: BTreeSet<String> = hub
+        .hands_free
+        .keys()
+        .filter(|address| !hub.hands_free_hushed.contains(*address))
+        .cloned()
+        .collect();
+    let hush = telephony::refused(
+        &hub.devices,
+        &hub.sounding,
+        &fresh,
+        |path| {
+            if hub.sound_allowed(path) {
+                Sound::Allowed
+            } else if hub.calls_allowed(path) {
+                Sound::CallHere
+            } else {
+                Sound::Refused
+            }
+        },
+        |object| hub.device_of(object),
+    );
+    let cut: Vec<String> = hush
+        .iter()
+        .filter(|refusal| !refusal.media_only)
+        .filter_map(|refusal| hub.address_of_path(&refusal.path))
+        .map(|address| address.to_ascii_uppercase())
+        .filter(|address| fresh.contains(address))
+        .collect();
+    let reject = cut
+        .into_iter()
+        .filter_map(|address| {
+            let gateway = hub.hands_free.get(&address).cloned()?;
+            Some((address, gateway))
+        })
+        .collect();
+    (hush, reject)
 }
 
 async fn reconcile(system: &Connection, shared: &Shared, doing: &mut Doing) {
@@ -393,7 +471,7 @@ async fn reconcile(system: &Connection, shared: &Shared, doing: &mut Doing) {
             Err(error) => log::warn!("Bluetooth advertising ({:?}): {error}", plan.calling),
         }
     }
-    guard_sound(system, &plan.trust, &plan.hush, doing).await;
+    guard_sound(system, shared, &plan, doing).await;
     for path in plan.remove {
         log::info!("removing a Bluetooth bond that was never claimed or was forgotten");
         let device = ObjectPath::try_from(path.as_str()).map(OwnedObjectPath::from);
@@ -421,20 +499,44 @@ async fn reconcile(system: &Connection, shared: &Shared, doing: &mut Doing) {
     }
 }
 
-async fn guard_sound(
-    system: &Connection,
-    trust: &[(String, bool)],
-    hush_paths: &[String],
-    doing: &mut Doing,
-) {
-    let wanted = trust
+async fn guard_sound(system: &Connection, shared: &Shared, plan: &Plan, doing: &mut Doing) {
+    let wanted = plan
+        .reject
         .iter()
-        .map(|(path, trusted)| format!("{TRUST}{trusted} {path}"))
-        .chain(hush_paths.iter().map(|path| format!("{HUSH}{path}")))
+        .map(|(address, gateway)| format!("{REJECT}{address} {gateway}"))
+        .chain(
+            plan.trust
+                .iter()
+                .map(|(path, trusted)| format!("{TRUST}{trusted} {path}")),
+        )
+        .chain(plan.hush.iter().map(|refusal| {
+            let prefix = if refusal.media_only { HUSH_MEDIA } else { HUSH };
+            format!("{prefix}{}", refusal.path)
+        }))
         .collect();
     for what in doing.fresh_attempts(wanted, Instant::now()) {
-        if let Some(path) = what.strip_prefix(HUSH) {
-            hush(system, path).await;
+        if let Some((address, gateway)) = what
+            .strip_prefix(REJECT)
+            .and_then(|rest| rest.split_once(' '))
+        {
+            if shared.hub().calling_address(address) {
+                continue;
+            }
+            if telephony::reject_sound(gateway).await {
+                if shared.hub().calling_address(address) {
+                    telephony::allow_sound(gateway).await;
+                } else {
+                    shared.hub().hands_free_hushed.insert(address.to_owned());
+                }
+            }
+        } else if let Some(path) = what.strip_prefix(HUSH_MEDIA) {
+            hush(system, shared, path, MEDIA_PROFILES).await;
+        } else if let Some(path) = what.strip_prefix(HUSH) {
+            if shared.hub().calls_allowed(path) {
+                continue;
+            }
+            let all = MEDIA_PROFILES.iter().chain(CALL_PROFILES).copied();
+            hush(system, shared, path, &all.collect::<Vec<_>>()).await;
         } else if let Some((trusted, path)) = what
             .strip_prefix(TRUST)
             .and_then(|rest| rest.split_once(' '))
@@ -463,20 +565,19 @@ async fn set_trusted(system: &Connection, path: &str, trusted: bool) {
     }
 }
 
-async fn hush(system: &Connection, path: &str) {
+async fn hush(system: &Connection, shared: &Shared, path: &str, profiles: &[&str]) {
     log::info!("a paired device started its sound here over Bluetooth; disconnecting it");
-    for profile in SOUND_PROFILES {
-        let call = system
-            .call_method(
-                Some(BLUEZ),
-                path,
-                Some(DEVICE),
-                "DisconnectProfile",
-                &(*profile,),
-            )
-            .await;
-        if let Err(error) = call {
-            log::debug!("disconnecting {profile}: {error}");
+    for profile in profiles {
+        if CALL_PROFILES.contains(profile) && shared.hub().calls_allowed(path) {
+            log::debug!("{profile} is kept: the call is being taken here");
+            continue;
+        }
+        let body = (*profile,);
+        let call = system.call_method(Some(BLUEZ), path, Some(DEVICE), "DisconnectProfile", &body);
+        match tokio::time::timeout(HUSH_LIMIT, call).await {
+            Ok(Ok(_)) => {}
+            Ok(Err(error)) => log::debug!("disconnecting {profile}: {error}"),
+            Err(_) => log::debug!("disconnecting {profile} took too long"),
         }
     }
 }

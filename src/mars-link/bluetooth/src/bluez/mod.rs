@@ -21,16 +21,19 @@ pub(crate) const GATT_MANAGER: &str = "org.bluez.GattManager1";
 pub const ADVERTISING: &str = "org.bluez.LEAdvertisingManager1";
 pub(crate) const AGENT_MANAGER: &str = "org.bluez.AgentManager1";
 pub(crate) const TRANSPORT: &str = "org.bluez.MediaTransport1";
-pub(crate) const SOUND_PROFILES: &[&str] = &[
+pub(crate) const MEDIA_PROFILES: &[&str] = &[
     "0000110a-0000-1000-8000-00805f9b34fb",
     "0000110b-0000-1000-8000-00805f9b34fb",
     "0000110c-0000-1000-8000-00805f9b34fb",
     "0000110e-0000-1000-8000-00805f9b34fb",
+];
+pub(crate) const CALL_PROFILES: &[&str] = &[
     "00001108-0000-1000-8000-00805f9b34fb",
     "00001112-0000-1000-8000-00805f9b34fb",
     "0000111e-0000-1000-8000-00805f9b34fb",
     "0000111f-0000-1000-8000-00805f9b34fb",
 ];
+pub(crate) const HANDS_FREE_AG: &str = "0000111f-0000-1000-8000-00805f9b34fb";
 pub(crate) const APP_PATH: &str = "/org/mars/Link/hid";
 pub(crate) const ADVERT_PATH: &str = "/org/mars/Link/hid_advert";
 pub(crate) const AGENT_PATH: &str = "/org/mars/Link/bluetooth_agent";
@@ -96,6 +99,12 @@ pub(crate) fn text(properties: &Properties, name: &str) -> Option<String> {
         .and_then(|value| String::try_from(value.try_clone().ok()?).ok())
 }
 
+pub(crate) fn strings(properties: &Properties, name: &str) -> Option<Vec<String>> {
+    properties
+        .get(name)
+        .and_then(|value| Vec::<String>::try_from(value.try_clone().ok()?).ok())
+}
+
 pub(crate) fn flag(properties: &Properties, name: &str) -> Option<bool> {
     properties
         .get(name)
@@ -114,6 +123,7 @@ pub(crate) fn adapter_of(objects: &Objects) -> Option<AdapterSeen> {
         path: path.to_string(),
         address: text(properties, "Address").unwrap_or_default(),
         alias: text(properties, "Alias").unwrap_or_default(),
+        powered: flag(properties, "Powered").unwrap_or(true),
     })
 }
 
@@ -130,6 +140,9 @@ pub(crate) fn device_seen(properties: &Properties, known: Option<&DeviceSeen>) -
     }
     if let Some(trusted) = flag(properties, "Trusted") {
         seen.trusted = trusted;
+    }
+    if let Some(uuids) = strings(properties, "UUIDs") {
+        seen.uuids = uuids;
     }
     seen
 }

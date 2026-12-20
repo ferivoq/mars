@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -6,6 +7,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use futures_lite::StreamExt;
+use tokio::sync::OnceCell;
 use zbus::Connection;
 use zbus::MatchRule;
 use zbus::Message;
@@ -23,8 +25,11 @@ use crate::shared::Shared;
 const TELEPHONY: &str = "org.pipewire.Telephony";
 const TELEPHONY_PATH: &str = "/org/pipewire/Telephony";
 const GATEWAY: &str = "org.pipewire.Telephony.AudioGateway1";
+const GATEWAY_TRANSPORT: &str = "org.pipewire.Telephony.AudioGatewayTransport1";
+static SESSION: OnceCell<Connection> = OnceCell::const_new();
 static NO_SESSION_TOLD: AtomicBool = AtomicBool::new(false);
 const OPEN_AGAIN_AFTER: Duration = Duration::from_mins(1);
+const REJECT_LIMIT: Duration = Duration::from_secs(3);
 
 pub(crate) async fn watch(shared: Arc<Shared>) {
     loop {
@@ -37,7 +42,7 @@ pub(crate) async fn watch(shared: Arc<Shared>) {
 }
 
 async fn follow(shared: &Shared) -> zbus::Result<()> {
-    let session = Connection::session().await.inspect_err(|error| {
+    let session = session().await.inspect_err(|error| {
         if NO_SESSION_TOLD.swap(true, Ordering::Relaxed) {
             log::debug!("no session bus for the hands-free watch: {error}");
         } else {
@@ -64,7 +69,11 @@ async fn follow(shared: &Shared) -> zbus::Result<()> {
         tokio::select! {
             Some(_) = owners.next() => reload(&session, &mut gateways).await,
             Some(Ok(message)) = added.next() => gateway_added(&mut gateways, &message),
-            Some(Ok(message)) = removed.next() => gateway_removed(&mut gateways, &message),
+            Some(Ok(message)) = removed.next() => {
+                if gateway_removed(&message) {
+                    reload(&session, &mut gateways).await;
+                }
+            }
             else => return Ok(()),
         }
         publish(shared, &gateways);
@@ -94,6 +103,57 @@ async fn reload(session: &Connection, gateways: &mut HashMap<String, String>) {
     }
 }
 
+async fn session() -> zbus::Result<Connection> {
+    SESSION.get_or_try_init(Connection::session).await.cloned()
+}
+
+pub(crate) async fn reject_sound(gateway: &str) -> bool {
+    set_reject(gateway, true).await
+}
+
+pub(crate) async fn allow_sound(gateway: &str) -> bool {
+    set_reject(gateway, false).await
+}
+
+async fn set_reject(gateway: &str, reject: bool) -> bool {
+    let session = match session().await {
+        Ok(session) => session,
+        Err(error) => {
+            log::warn!("no session bus to refuse hands-free sound: {error}");
+            return false;
+        }
+    };
+    let body = (
+        GATEWAY_TRANSPORT,
+        "RejectSCO",
+        zbus::zvariant::Value::from(reject),
+    );
+    let set = session.call_method(
+        Some(TELEPHONY),
+        gateway,
+        Some("org.freedesktop.DBus.Properties"),
+        "Set",
+        &body,
+    );
+    match tokio::time::timeout(REJECT_LIMIT, set).await {
+        Ok(Ok(_)) => {
+            log::info!(
+                "a paired device's call sound is {} here",
+                if reject { "refused" } else { "allowed" }
+            );
+            true
+        }
+        Ok(Err(error)) => {
+            log::warn!("the hands-free link's call sound was not refused: {error}");
+            false
+        }
+        Err(_) => {
+            log::warn!("refusing the hands-free link's call sound took too long");
+            false
+        }
+    }
+}
+
 fn is_gone(error: &zbus::Error) -> bool {
     matches!(
         error,
@@ -107,9 +167,15 @@ fn is_gone(error: &zbus::Error) -> bool {
 }
 
 fn publish(shared: &Shared, gateways: &HashMap<String, String>) {
-    let heard: BTreeSet<String> = gateways.values().cloned().collect();
+    let heard: BTreeMap<String, String> = gateways
+        .iter()
+        .map(|(path, address)| (address.clone(), path.clone()))
+        .collect();
     let mut hub = shared.hub();
     if hub.hands_free != heard {
+        let old = std::mem::take(&mut hub.hands_free);
+        hub.hands_free_hushed
+            .retain(|address| heard.get(address) == old.get(address));
         hub.hands_free = heard;
         drop(hub);
         shared.wake.notify_one();
@@ -128,16 +194,11 @@ fn gateway_added(gateways: &mut HashMap<String, String>, message: &Message) {
     }
 }
 
-fn gateway_removed(gateways: &mut HashMap<String, String>, message: &Message) {
-    let Ok((path, interfaces)) = message
+fn gateway_removed(message: &Message) -> bool {
+    message
         .body()
         .deserialize::<(OwnedObjectPath, Vec<String>)>()
-    else {
-        return;
-    };
-    if interfaces.iter().any(|name| name == GATEWAY) {
-        gateways.remove(path.as_str());
-    }
+        .is_ok_and(|(_, interfaces)| interfaces.iter().any(|name| name == GATEWAY))
 }
 
 fn address_of(properties: &Properties) -> Option<String> {
@@ -154,25 +215,47 @@ fn gateways_of(objects: &Objects) -> HashMap<String, String> {
         .collect()
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Sound {
+    Allowed,
+    CallHere,
+    Refused,
+}
+
+pub(crate) struct Refusal {
+    pub(crate) path: String,
+    pub(crate) media_only: bool,
+}
+
 pub(crate) fn refused(
     devices: &HashMap<String, DeviceSeen>,
     sounding: &BTreeSet<String>,
     hands_free: &BTreeSet<String>,
-    allowed: impl Fn(&str) -> bool,
+    sound: impl Fn(&str) -> Sound,
     device_of: impl Fn(&str) -> Option<String>,
-) -> Vec<String> {
-    let by_transport = sounding.iter().filter_map(|object| device_of(object));
-    let by_hands_free = devices
-        .iter()
-        .filter(|(_, device)| hands_free.contains(&device.address.to_ascii_uppercase()))
-        .map(|(path, _)| path.clone());
-    let mut paths: Vec<String> = by_transport
-        .chain(by_hands_free)
-        .filter(|path| !allowed(path))
-        .collect();
-    paths.sort();
-    paths.dedup();
-    paths
+) -> Vec<Refusal> {
+    let mut wanted: BTreeMap<String, bool> = BTreeMap::new();
+    for path in sounding.iter().filter_map(|object| device_of(object)) {
+        match sound(&path) {
+            Sound::Allowed => {}
+            Sound::CallHere => {
+                wanted.insert(path, true);
+            }
+            Sound::Refused => {
+                wanted.insert(path, false);
+            }
+        }
+    }
+    for (path, device) in devices {
+        let linked = hands_free.contains(&device.address.to_ascii_uppercase());
+        if linked && sound(path) == Sound::Refused {
+            wanted.insert(path.clone(), false);
+        }
+    }
+    wanted
+        .into_iter()
+        .map(|(path, media_only)| Refusal { path, media_only })
+        .collect()
 }
 
 #[cfg(test)]
@@ -197,46 +280,80 @@ mod tests {
         ])
     }
 
-    fn only_tab_refused(path: &str) -> bool {
-        path != "/d/tab"
+    fn only_tab_refused(path: &str) -> Sound {
+        if path == "/d/tab" {
+            Sound::Refused
+        } else {
+            Sound::Allowed
+        }
+    }
+
+    fn tab_calls_here(path: &str) -> Sound {
+        if path == "/d/tab" {
+            Sound::CallHere
+        } else {
+            Sound::Allowed
+        }
     }
 
     fn under(object: &str) -> Option<String> {
         object.split("/sep").next().map(str::to_owned)
     }
 
+    fn paths(refusals: &[Refusal]) -> Vec<(&str, bool)> {
+        refusals
+            .iter()
+            .map(|refusal| (refusal.path.as_str(), refusal.media_only))
+            .collect()
+    }
+
     #[test]
     fn a_refused_device_with_a_hands_free_link_is_hushed() {
         let hands_free = BTreeSet::from(["40:DE:00:00:00:01".to_owned()]);
-        let paths = refused(
+        let found = refused(
             &rig(),
             &BTreeSet::new(),
             &hands_free,
             only_tab_refused,
             under,
         );
-        assert_eq!(paths, ["/d/tab"]);
+        assert_eq!(paths(&found), [("/d/tab", false)]);
     }
 
     #[test]
     fn an_allowed_device_is_never_hushed() {
         let hands_free = BTreeSet::from(["40:DE:00:00:00:02".to_owned()]);
-        let paths = refused(
+        let found = refused(
             &rig(),
             &BTreeSet::new(),
             &hands_free,
             only_tab_refused,
             under,
         );
-        assert!(paths.is_empty());
+        assert!(found.is_empty());
     }
 
     #[test]
     fn a_transport_and_a_hands_free_link_name_the_device_once() {
         let hands_free = BTreeSet::from(["40:DE:00:00:00:01".to_owned()]);
         let sounding = BTreeSet::from(["/d/tab/sep1/fd0".to_owned()]);
-        let paths = refused(&rig(), &sounding, &hands_free, only_tab_refused, under);
-        assert_eq!(paths, ["/d/tab"]);
+        let found = refused(&rig(), &sounding, &hands_free, only_tab_refused, under);
+        assert_eq!(paths(&found), [("/d/tab", false)]);
+    }
+
+    #[test]
+    fn a_call_here_device_keeps_its_hands_free_link() {
+        let hands_free = BTreeSet::from(["40:DE:00:00:00:01".to_owned()]);
+        let found = refused(&rig(), &BTreeSet::new(), &hands_free, tab_calls_here, under);
+        assert!(found.is_empty());
+    }
+
+    #[test]
+    fn a_call_here_device_still_loses_its_media_transport_and_only_that() {
+        let hands_free = BTreeSet::from(["40:DE:00:00:00:01".to_owned()]);
+        let sounding = BTreeSet::from(["/d/tab/sep1/fd0".to_owned()]);
+        let found = refused(&rig(), &sounding, &hands_free, tab_calls_here, under);
+        assert_eq!(paths(&found), [("/d/tab", true)]);
     }
 
     #[test]

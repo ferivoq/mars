@@ -123,9 +123,39 @@ its media and calls here, as to a speaker. Refused by default, allowed per devic
   restarting); the crate opens its own session connection, retried every minute while there
   is none, and without it only the transport signal works. `telephony::refused` is the pure
   decision (devices, transports, hands-free addresses, who is allowed). Each trust change and
-  disconnect is tried at most once per 5 s while it is still wanted. "Allowed" is one yes/no
-  here (`Hub::sound_allowed`); a later "allowed for calls only" state would pass the
-  hands-free signal through and still refuse the transport.
+  disconnect is tried at most once per 5 s while it is still wanted. PipeWire keeps its
+  gateway (and the RFCOMM link) after `DisconnectProfile` answers success, so a refused
+  hands-free link is cut once per gateway object (`Hub::hands_free_hushed`, forgotten when the
+  gateway goes or comes back as another object) and its `AudioGatewayTransport1.RejectSCO` is
+  set: PipeWire then turns down the call's audio link itself. Allowing the device later lifts
+  that only when the gateway is made again (the next connection). "Allowed" is one yes/no
+  here (`Hub::sound_allowed`).
+- A third state, "call here" (`Bluetooth::call_here`, `Hub::calling`, device keys, in memory
+  only): the daemon sets it while it takes a call on the laptop. A call-here device's
+  hands-free link is not hushed and its gateway keeps `RejectSCO` false; a `MediaTransport1` for
+  it is still refused, with only `MEDIA_PROFILES` (A2DP, AVRCP) disconnected, where a full hush
+  also drops `CALL_PROFILES` (HSP, HFP). `telephony::refused` returns each path with that
+  `media_only` flag. Unmarking lets the next reconcile hush a gateway that is still there.
+- `calling.rs`: what the daemon calls to take a call. `hands_free_ready` and its watch
+  `hands_free_readiness` (device keys; bonded, connected now (BlueZ `Connected`, any bearer), the UUIDs list the
+  hands-free gateway `0000111f`, adapter powered, `can_take`; the adapter's `Powered` is followed through its PropertiesChanged;
+  `Connected` is also true for the LE link, which is enough to say the phone is in range), `address`, `call_here`, and `connect_hands_free` / `disconnect_hands_free`, which
+  take the phone's address: `ConnectProfile` / `DisconnectProfile` of `0000111f` on the device
+  (found by address, so it works after the owner is forgotten). BlueZ's InProgress and
+  AlreadyConnected come back as `Linked::Pending` / `Linked::Already`, `Linked::Made` when the
+  connect was ours. BlueZ matches the UUID against a service's remote UUID, which is PipeWire's
+  hands-free unit (its own UUID `111e` matches nothing), and for a connected one sends PipeWire
+  `RequestDisconnection`, which frees the RFCOMM link. A service BlueZ thinks is already
+  disconnected answers success and does nothing; the hush above is the net for that.
+- Refusing a gateway: the loop sets `RejectSCO` first, then hushes through BlueZ. A gateway is
+  recorded as hushed only after `RejectSCO` was set, so a failure is tried again with the 5 s
+  back-off. The Telephony watch and `RejectSCO` share one session-bus connection. The loop
+  re-reads the "call here" mark just before `RejectSCO` and before a full hush and skips both for
+  a marked phone; if the mark appears while `RejectSCO` is being set, it is set back to false at
+  once and the phone is not recorded as hushed. A full hush re-reads the mark before each profile
+  and bounds each `DisconnectProfile` to 3 s. The Telephony watch re-lists gateways on any
+  gateway removal, so a reused `/agN` can't be applied out of order. `call_here(false)` also forgets the phone's address in `hands_free_hushed`, so
+  a gateway that outlives the call is looked at again.
 - Devices nobody claimed (headphones, anything paired by hand) are never touched.
 
 ## Why broadcasts exist at all

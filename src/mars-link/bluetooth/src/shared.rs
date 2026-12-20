@@ -17,6 +17,7 @@ use tokio::sync::Notify;
 use tokio::sync::mpsc;
 use tokio::sync::watch;
 
+use crate::calling::can_take;
 use crate::gatt::ReportKind;
 use crate::pairing::CLAIM_WAIT;
 use crate::pairing::Pairings;
@@ -38,6 +39,7 @@ pub(crate) struct DeviceSeen {
     pub(crate) connected: bool,
     pub(crate) bonded: bool,
     pub(crate) trusted: bool,
+    pub(crate) uuids: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -45,6 +47,7 @@ pub(crate) struct AdapterSeen {
     pub(crate) path: String,
     pub(crate) address: String,
     pub(crate) alias: String,
+    pub(crate) powered: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,7 +82,9 @@ pub(crate) struct Hub {
     pub(crate) registered: bool,
     pub(crate) greeted: BTreeMap<String, Greeting>,
     pub(crate) sounding: BTreeSet<String>,
-    pub(crate) hands_free: BTreeSet<String>,
+    pub(crate) hands_free: BTreeMap<String, String>,
+    pub(crate) hands_free_hushed: BTreeSet<String>,
+    pub(crate) calling: BTreeSet<String>,
 }
 
 impl Hub {
@@ -119,6 +124,34 @@ impl Hub {
             .get(path)
             .and_then(|device| self.routes.owners().get(&device.address))
             .is_none_or(|owner| self.saved.sound.contains(owner))
+    }
+
+    pub(crate) fn ready_devices(&self) -> BTreeSet<String> {
+        let powered = self.adapter.as_ref().is_some_and(|adapter| adapter.powered);
+        self.routes
+            .owners()
+            .iter()
+            .filter(|(address, _)| {
+                self.path_of_address(address)
+                    .and_then(|path| self.devices.get(&path))
+                    .is_some_and(|seen| can_take(seen, powered))
+            })
+            .map(|(_, device)| device.clone())
+            .collect()
+    }
+
+    pub(crate) fn calling_address(&self, address: &str) -> bool {
+        self.routes
+            .owners()
+            .get(address)
+            .is_some_and(|owner| self.calling.contains(owner))
+    }
+
+    pub(crate) fn calls_allowed(&self, path: &str) -> bool {
+        self.devices
+            .get(path)
+            .and_then(|device| self.routes.owners().get(&device.address))
+            .is_some_and(|owner| self.calling.contains(owner))
     }
 
     pub(crate) fn device_gone(&mut self, path: &str) -> bool {
@@ -212,6 +245,7 @@ pub(crate) struct Shared {
     hub: Mutex<Hub>,
     reach: watch::Sender<BTreeSet<String>>,
     standings: watch::Sender<Standings>,
+    ready: watch::Sender<BTreeSet<String>>,
     pub(crate) broadcasts: mpsc::Sender<(ReportKind, Vec<u8>)>,
     pub(crate) outgoing: mpsc::UnboundedSender<Outgoing>,
     pub(crate) passkeys: Notify,
@@ -244,6 +278,7 @@ impl Shared {
             hub: Mutex::new(hub),
             reach: watch::Sender::new(BTreeSet::new()),
             standings: watch::Sender::new(Standings::default()),
+            ready: watch::Sender::new(BTreeSet::new()),
             broadcasts,
             outgoing,
             passkeys: Notify::new(),
@@ -267,6 +302,14 @@ impl Shared {
             let differs = *known != reachable;
             if differs {
                 known.clone_from(&reachable);
+            }
+            differs
+        });
+        let ready = hub.ready_devices();
+        self.ready.send_if_modified(|known| {
+            let differs = *known != ready;
+            if differs {
+                known.clone_from(&ready);
             }
             differs
         });
@@ -299,6 +342,10 @@ impl Shared {
 
     pub(crate) fn reachable(&self) -> watch::Receiver<BTreeSet<String>> {
         self.reach.subscribe()
+    }
+
+    pub(crate) fn ready(&self) -> watch::Receiver<BTreeSet<String>> {
+        self.ready.subscribe()
     }
 
     pub(crate) fn standings(&self) -> watch::Receiver<Standings> {
@@ -398,6 +445,7 @@ mod tests {
             path: "/org/bluez/hci0".to_owned(),
             address: "30:00:00:00:00:01".to_owned(),
             alias: "Test Laptop".to_owned(),
+            powered: true,
         });
         hub.registered = true;
         shared.changed(&hub);

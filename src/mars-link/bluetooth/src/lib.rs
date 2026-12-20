@@ -1,4 +1,5 @@
 mod bluez;
+mod calling;
 pub mod gatt;
 pub mod pairing;
 pub mod port;
@@ -20,6 +21,7 @@ pub use crate::bluez::ADVERTISING;
 pub use crate::bluez::BLUEZ;
 pub use crate::bluez::adapter_with;
 pub use crate::bluez::tolerate_repeats;
+pub use crate::calling::Linked;
 use crate::pairing::Opening;
 pub use crate::port::Port;
 use crate::routes::KeyboardLink;
@@ -45,6 +47,7 @@ pub struct Options {
 #[derive(Clone)]
 pub struct Bluetooth {
     shared: Arc<Shared>,
+    system: Option<Connection>,
 }
 
 impl Bluetooth {
@@ -65,11 +68,15 @@ impl Bluetooth {
             )
             .await?;
         tokio::spawn(bluez::follow::run(
-            system,
+            system.clone(),
             Arc::clone(&shared),
             channels.broadcasts,
         ));
-        Ok((Bluetooth { shared }, channels.outgoing))
+        let bluetooth = Bluetooth {
+            shared,
+            system: Some(system),
+        };
+        Ok((bluetooth, channels.outgoing))
     }
 
     #[must_use]
@@ -210,6 +217,7 @@ impl Bluetooth {
 
     pub fn forget(&self, device: &str) {
         let mut hub = self.shared.hub();
+        hub.calling.remove(device);
         let address = hub.routes.disown(device);
         hub.saved.forget(device);
         if let Some(path) = address.and_then(|address| hub.path_of_address(&address)) {
@@ -254,7 +262,10 @@ mod tests {
             hub.adapter = Some(shared::AdapterSeen::default());
             hub.registered = true;
         }
-        let bluetooth = Bluetooth { shared };
+        let bluetooth = Bluetooth {
+            shared,
+            system: None,
+        };
         let linked = BTreeSet::from(["tab".to_owned()]);
         let mut greeted = || channels.outgoing.try_recv().ok().map(|hello| hello.body);
         bluetooth.linked(linked.clone());
