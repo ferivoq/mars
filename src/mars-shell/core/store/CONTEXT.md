@@ -228,7 +228,10 @@ core.
   (`reading` until the first read lands).
 - Device flag bits (`FwupdDeviceFlags`): updatable `1 << 1`, supported `1 << 5`, needs-reboot
   `1 << 8` (`restart: to_finish`), needs-shutdown `1 << 17` (`shutdown`), updatable-hidden
-  `1 << 37`. `Problems` is `FwupdDeviceProblem`. `Urgency` is 1 low .. 4 critical; urgent is
+  `1 << 37`. Some plugins set needs-reboot only once the write is done (the `test` plugin's
+  `NeedsReboot`, then UpdateState 4 and the old version until the restart), so a job that
+  installed reads its device again and keeps the stronger of the two restarts. `Problems` is
+  `FwupdDeviceProblem`. `Urgency` is 1 low .. 4 critical; urgent is
   high, critical, or any `Issues` (CVE ids).
 - `flags.rs` is the one table of plain lines for what holds an update back (charger, battery,
   lid, ...). The install job's own power checks reuse its lines (`HeldBack`).
@@ -290,7 +293,9 @@ core.
 - Skipped: a release that failed twice on a device is skipped until a newer one is out.
   `$XDG_STATE_HOME/mars/store/firmware-failures` holds `DEVICE_ID<TAB>VERSION<TAB>COUNT`, written
   beside and renamed over; recording a failure for one version forgets the device's others. The
-  install job records the failures (`FailuresFile::record_failure`).
+  install job records the failures (`FailuresFile::record_failure`), and an install that worked
+  (Install Anyway included) forgets all of its device's (`record_success`), so the same version
+  offered again later, as after the device went back to older firmware, isn't Skipped.
 - The live session (the ISO, told by `/usr/lib/mars-live`, which only the live layer has) shows
   no rows, `state: unavailable`, and never asks fwupd. Nothing in Mars told the live session
   apart before this.

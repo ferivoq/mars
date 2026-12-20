@@ -64,6 +64,12 @@ impl Failures {
         self
     }
 
+    fn without_device(mut self, device: &str) -> Option<Failures> {
+        let before = self.counts.len();
+        self.counts.retain(|release, _| release.device != device);
+        (self.counts.len() != before).then_some(self)
+    }
+
     fn to_text(&self) -> String {
         use std::fmt::Write;
 
@@ -102,12 +108,22 @@ impl FailuresFile {
     }
 
     pub(super) fn record_failure(&self, device: &str, version: &str) -> io::Result<()> {
-        let recorded = self.failures().with_failure(device, version);
+        self.written(&self.failures().with_failure(device, version))
+    }
+
+    pub(super) fn record_success(&self, device: &str) -> io::Result<()> {
+        match self.failures().without_device(device) {
+            Some(left) => self.written(&left),
+            None => Ok(()),
+        }
+    }
+
+    fn written(&self, failures: &Failures) -> io::Result<()> {
         if let Some(folder) = self.path.parent() {
             fs::create_dir_all(folder)?;
         }
         let beside = self.path.with_extension(BESIDE);
-        fs::write(&beside, recorded.to_text())?;
+        fs::write(&beside, failures.to_text())?;
         fs::rename(&beside, &self.path)
     }
 }
@@ -147,6 +163,26 @@ mod tests {
         assert!(!failures.skips("camera", "1.2.4"));
         assert!(!failures.skips("camera", "1.2.5"));
         fs::remove_file(&file.path).ok();
+    }
+
+    #[test]
+    fn a_release_that_installed_is_no_longer_skipped() {
+        let file = file("installed");
+        file.record_failure("camera", "1.2.4").unwrap();
+        file.record_failure("camera", "1.2.4").unwrap();
+        file.record_failure("dock", "2.0").unwrap();
+        file.record_success("camera").unwrap();
+        let failures = file.failures();
+        assert!(!failures.skips("camera", "1.2.4"));
+        assert_eq!(failures.counts.len(), 1);
+        fs::remove_file(&file.path).ok();
+    }
+
+    #[test]
+    fn a_success_with_nothing_recorded_writes_no_file() {
+        let file = file("nothing");
+        file.record_success("camera").unwrap();
+        assert!(!file.path.exists());
     }
 
     #[test]

@@ -269,6 +269,18 @@ impl<R: Fn(Report)> FirmwareJob<R> {
         }));
         let error = match answer {
             Ok(()) => {
+                match runtime.block_on(session.restart_now(&target.device_id)) {
+                    Ok(Some(after)) => target.restart = target.restart.max(after),
+                    Ok(None) => {}
+                    Err(error) => {
+                        log::info!("reading {} again after its update: {error}", target.title);
+                    }
+                }
+                if let Err(error) =
+                    FailuresFile::in_state_folder().record_success(&target.device_id)
+                {
+                    log::warn!("forgetting the firmware update's earlier failures: {error}");
+                }
                 run.progress.done_needing(target.restart_word());
                 return;
             }

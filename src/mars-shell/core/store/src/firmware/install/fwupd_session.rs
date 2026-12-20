@@ -15,6 +15,9 @@ use zbus::zvariant::Value;
 
 use crate::firmware::bus;
 use crate::firmware::bus::ReadError;
+use crate::firmware::device::Device;
+use crate::firmware::device::Restart;
+use crate::firmware::fields::Fields;
 use crate::firmware::install::download::SealedRelease;
 use crate::firmware::install::status::FwupdStatus;
 use crate::firmware::install::status::Heard;
@@ -63,6 +66,24 @@ impl FwupdSession {
         device_id: &str,
     ) -> Result<Option<Release>, ReadError> {
         bus::answered_in_time(bus::offered_release(&self.fwupd, device_id)).await
+    }
+
+    pub(super) async fn restart_now(&self, device_id: &str) -> Result<Option<Restart>, ReadError> {
+        bus::answered_in_time(async {
+            let records = self
+                .fwupd
+                .call::<_, _, Vec<HashMap<String, OwnedValue>>>("GetDevices", &())
+                .await?;
+            Ok::<_, zbus::Error>(
+                records
+                    .into_iter()
+                    .map(Fields::from)
+                    .filter_map(|fields| Device::from_fields(&fields))
+                    .find(|device| device.id == device_id)
+                    .map(|device| device.restart()),
+            )
+        })
+        .await
     }
 
     pub(super) async fn installed(
