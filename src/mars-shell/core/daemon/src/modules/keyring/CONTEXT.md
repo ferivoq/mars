@@ -65,9 +65,10 @@ nameless.
 ## Life
 
 - Acts only where it may (the live profile, `--allow keyring`): it owns real names on whatever
-  session bus it has, so a dev core with `--allow keyring` takes the prompter from the live one.
-- Names asked for with replace + allow replacement, queued: one held by `gcr-prompter` (it
-  allows no replacement) comes to core when that exits. `mars/.local/share/dbus-1/services`
+  session bus it has. A dev core with `--allow keyring` cannot take the prompter from the live
+  one (see below); it gets it only while the live core is stopped.
+- Names asked for with replace and no allow replacement, queued: one held by `gcr-prompter` (it
+  allows no replacement either) comes to core when that exits. `mars/.local/share/dbus-1/services`
   shadows gcr's activation file, so a prompt while core is down starts mars-core.service, not
   gcr-prompter.
 - gnome-keyring checks the password itself; nothing here touches PAM or faillock, so tests run
@@ -97,10 +98,9 @@ nameless.
   within milliseconds; one that never does was dismissed while its begin was in flight (gcr then
   unregisters the callback without `StopPrompting`), or lost its `PromptReady` as above. Without
   this it would hold `active` and queue every later prompt behind it.
-- The gate does not close a separate hole: core asks for `SystemPrompter` with `AllowReplacement`
-  (so a dev core can take the prompter from the live one), so any peer can `ReplaceExisting` and
-  become the prompter itself, bypassing the gate. Closing that means giving up dev-core takeover,
-  so it is a deliberate, documented residual, not fixed here.
+- Core holds `SystemPrompter` without `AllowReplacement`, so no peer can `ReplaceExisting` it
+  away and become the prompter itself, bypassing the gate. The cost is dev-core takeover of the
+  live prompter. Left open: a peer queued behind core gets the name while core restarts.
 - Calls to gnome-keyring's callback (`PromptReady`, `PromptDone`) are sent with no reply
   expected, as gcr's prompter can afford to: the client's handlers return at once. Whether the
   client is still there is followed by its name instead (`NameOwnerChanged` for its unique name,

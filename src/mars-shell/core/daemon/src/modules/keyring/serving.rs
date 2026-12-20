@@ -114,7 +114,7 @@ impl Serving {
                 .conn
                 .request_name_with_flags(
                     name,
-                    RequestNameFlags::AllowReplacement | RequestNameFlags::ReplaceExisting,
+                    RequestNameFlags::ReplaceExisting.into(),
                 )
                 .await;
             match asked {
