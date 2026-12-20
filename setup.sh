@@ -815,7 +815,7 @@ changed mars-kbd-backlight-hotkey mars/.local/share/mars/bin/mars-kbd-backlight-
   ! feature_off laptop && try_restart mars-kbd-backlight-hotkey.service
 
 # GTK apps' event sounds come from the sound theme mars-core applies in
-# ~/.local/share/sounds/mars (it inherits freedesktop, so a missing folder still sounds).
+# ~/.local/share/sounds/mars (it inherits Mars · Belén, so a missing folder still sounds).
 # GTK on Wayland reads these through the settings portal; settings.ini says the same.
 [ "$(gsettings get org.gnome.desktop.sound theme-name)" = "'mars'" ] ||
   gsettings set org.gnome.desktop.sound theme-name mars

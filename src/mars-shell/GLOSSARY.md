@@ -1352,6 +1352,12 @@ A set of sounds for every event, picked on Settings > Sounds and downloaded when
 apps get it too.
 _Avoid_: sound scheme, sound pack (a variant of key or click sounds inside one theme)
 
+**Mars theme** (sounds):
+Mars's own sound theme, Mars · Belén: the default, and what every event plays when the chosen
+theme has no sound for it. Installed with Mars, never downloaded on apply. Later Mars themes
+are named Mars · and a name.
+_Avoid_: fallback theme, default sounds
+
 **Notifications volume** / **System volume**:
 The two volumes under System sounds in the Sound panel: Notifications covers messages, warnings, calls and alarms;
 System covers every other event.

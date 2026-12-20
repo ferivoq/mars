@@ -211,6 +211,38 @@ missing_wallpapers() {
     [ -f "$default_wallpapers/$depth" ] || echo "$depth $commit $depth_sha256"
   done
 }
+# Mars's own sound theme (theme/sounds/mars-belen.toml, played from the folder its dir names): the
+# files of shipped_from at shipped_commit, each checked against theme/sounds/mars-belen.sha256.
+# Every event falls back to it, so a new machine has it with no network
+mars_sounds=/usr/share/sounds/mars-belen
+mars_sounds_catalog=theme/sounds/mars-belen.toml
+mars_sounds_sums=theme/sounds/mars-belen.sha256
+sound_max_bytes=$((8 * 1024 * 1024))
+# one line per file of it missing or different: PATH URL SHA256
+missing_mars_sounds() {
+  local from commit sum path
+  from=$(scheme_value $mars_sounds_catalog shipped_from)
+  commit=$(scheme_value $mars_sounds_catalog shipped_commit)
+  if [[ ! $from =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/[A-Za-z0-9._/-]+$ || /$from/ == */../* ||
+    ! $commit =~ ^[0-9a-f]{40}$ ]]; then
+    echo "$mars_sounds_catalog: shipped_from needs owner/repo/folder, and shipped_commit a commit" >&2
+    return 1
+  fi
+  while read -r sum path; do
+    if [[ ! $sum =~ ^[0-9a-f]{64}$ || ! $path =~ ^[A-Za-z0-9._/-]+$ || /$path/ == */../* ]]; then
+      echo "$mars_sounds_sums: each line needs a sha256 and a path inside the theme" >&2
+      return 1
+    fi
+    sha256sum -c --status <<<"$sum  $mars_sounds/$path" 2>/dev/null ||
+      echo "$path https://raw.githubusercontent.com/${from%%/*}/$(cut -d/ -f2 <<<"$from")/$commit/${from#*/*/}/$path $sum"
+  done <$mars_sounds_sums
+}
+# files in it that the sums no longer list
+stale_mars_sounds() {
+  [ -d $mars_sounds ] || return 0
+  comm -23 <(cd $mars_sounds && find . -type f -printf '%P\n' | sort) \
+    <(awk '{print $2}' $mars_sounds_sums | sort)
+}
 # the boot menu settings (root/etc/default/grub.d), only where GRUB is the bootloader
 grub_here() { command -v grub-mkconfig >/dev/null && [ -f /boot/grub/grub.cfg ]; }
 # The Hyprland session's default apps are Mars's own list in a data folder
@@ -553,6 +585,8 @@ if [ "$mode" = check ]; then
     pending+=("$fetch_logo_dest (the logo fetch tools show)")
   wallpapers=$(missing_wallpapers) || exit 2
   [ -n "$wallpapers" ] && pending+=("$default_wallpapers (each theme's first wallpaper)")
+  sounds=$(missing_mars_sounds) || exit 2
+  [ -n "$sounds$(stale_mars_sounds)" ] && pending+=("$mars_sounds (Mars's own sound theme)")
   changed root/etc/xdg/fastfetch/config.jsonc && pending+=("/etc/xdg/fastfetch/config.jsonc (fastfetch shows the Mars logo)")
   changed root/etc/xdg/xdg-terminals.list && pending+=("/etc/xdg/xdg-terminals.list (Ghostty is the terminal until one is chosen)")
   changed root/etc/pinentry/preexec && pending+=("/etc/pinentry/preexec (GnuPG asks for passphrases and PINs in the shell's own sheet)")
@@ -821,6 +855,23 @@ if wallpapers=$(missing_wallpapers); then
     fi
     rm -f "$download"
   done <<<"$wallpapers"
+else
+  pkg_failed=1
+fi
+if sounds=$(missing_mars_sounds); then
+  while read -r path url sha256; do
+    [ -n "$path" ] || continue
+    download=$(mktemp)
+    if curl -fsSL --retry 3 --max-time 120 --max-filesize $sound_max_bytes -o "$download" "$url" &&
+      sha256sum -c --status <<<"$sha256  $download"; then
+      install -Dm644 "$download" "$mars_sounds/$path"
+    else
+      echo "couldn't download $mars_sounds/$path" >&2
+      pkg_failed=1
+    fi
+    rm -f "$download"
+  done <<<"$sounds"
+  stale_mars_sounds | while read -r path; do rm -f "$mars_sounds/$path"; done
 else
   pkg_failed=1
 fi
