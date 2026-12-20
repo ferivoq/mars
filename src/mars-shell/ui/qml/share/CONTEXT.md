@@ -35,6 +35,8 @@ slot when the row appears; the picker closes itself when it goes, whoever ended 
   gesture (the strip, a key) can't be followed, so the frames fade out for Hyprland's workspace
   slide (`workspaceSlideMs`, its `workspaces` animation) and come back on the new rows.
 - No requester means core couldn't tie the call to an app: the note says "An app", never a
-  guess from the focused window.
+  guess from the focused window. A requester's `site` (a browser's page that just asked) is
+  only ever said with the app beside it ("meet.example.com in Zen Browser"): any app can answer
+  for itself on the browser socket, so the site alone could pass an app off as a website.
 - `send share preview` shows a made-up row (three workspaces, an app named) for the rig, which
   has no Hyprland and so no overview to build a real one; its answers only close the picker.

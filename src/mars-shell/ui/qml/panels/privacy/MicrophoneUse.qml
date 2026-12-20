@@ -8,6 +8,8 @@ Column {
     required property bool muted
     property string refusal: ""
 
+    signal tabShown()
+
     function hear(on: bool, done: var): void {
         refusal = ""
         Core.call("audio.microphones", { mute: !on }, (ok, reply) => {
@@ -28,6 +30,7 @@ Column {
                 required property var modelData
                 app: modelData
                 doing: Format.microphoneDoing(modelData)
+                onTabShown: use.tabShown()
                 glyph: Tokens.glyphMic
             }
         }

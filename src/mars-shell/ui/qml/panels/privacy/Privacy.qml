@@ -59,12 +59,14 @@ Popover {
                     Core.call("settings.open", { page: "camera" }, Core.logged("privacy: open camera settings"))
                     privacy.close()
                 }
+                onTabShown: privacy.close()
             }
             MicrophoneUse {
                 visible: privacy.microphoneListed
                 width: parent.width
                 apps: privacy.microphoneApps
                 muted: privacy.microphoneMuted
+                onTabShown: privacy.close()
             }
             Group {
                 visible: privacy.screenApps.length > 0
@@ -76,6 +78,7 @@ Popover {
                         app: modelData
                         doing: Format.inUseDoing(modelData)
                         glyph: Tokens.glyphShareScreen
+                        onTabShown: privacy.close()
                     }
                 }
             }

@@ -15,6 +15,7 @@ Column {
     readonly property bool framingMissing: (choices.cameras ?? []).some(camera => camera.key === watchedCamera && camera.framing === "unavailable")
     property string refusal: ""
     signal settingsAsked()
+    signal tabShown()
 
     function run(verb: string, args: var, done: var): void {
         refusal = ""
@@ -43,6 +44,7 @@ Column {
                 required property var modelData
                 app: modelData
                 doing: Format.cameraDoing(modelData)
+                onTabShown: use.tabShown()
                 glyph: Tokens.glyphCamera
             }
         }

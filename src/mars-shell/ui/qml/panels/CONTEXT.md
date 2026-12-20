@@ -72,7 +72,9 @@ Microphone switch that mutes the default microphone and every one an app reads:
 `audio.microphones`), then
 the screen's (core's `capture`: icon, name or "An app", what it does with
 which share, Stop while `stoppable`), then "Recently", every kind by time. The words are
-`Format.inUse*`, `Format.cameraDoing` and `Format.microphoneDoing`, shared with the bar item's tooltip. The bar item
+`Format.inUse*`, `Format.cameraDoing` and `Format.microphoneDoing`, shared with the bar item's tooltip. A row
+core named by a website (`site`, from a browser of the Firefox family) is titled by the site,
+with the browser and its tab count after what it does ("Using your camera in Zen"). The bar item
 (`bar/PrivacyModule`) shows only while any of the three topics has an app, as one `InUsePill`
 (design/status, shared with the lock's notice): white glyphs, one per kind in use (camera,
 microphone, screen), on a fixed green (`Tokens.inUseGround`), not a theme colour, so it reads on

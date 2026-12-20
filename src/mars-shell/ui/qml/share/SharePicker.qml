@@ -20,7 +20,7 @@ LayerSurface {
     readonly property bool unasked: prompts.ready && !asked
     readonly property var preview: ({
         id: "",
-        requester: { app: "Zen Browser", icon: "zen", process: "zen-bin" },
+        requester: { app: "Zen Browser", icon: "zen", process: "zen-bin", site: "meet.example.com" },
         screens: [{
             name: Shell.pinnedOutput !== "" ? Shell.pinnedOutput : Shell.outputs[0] ?? "",
             width: width,
@@ -45,7 +45,8 @@ LayerSurface {
     })
     readonly property var requester: asked?.requester ?? null
     readonly property string appName: requester?.app ?? ""
-    readonly property string who: appName !== "" ? appName : "An app"
+    readonly property var asker: ({ name: appName !== "" ? appName : null, site: appName !== "" ? requester?.site ?? null : null })
+    readonly property string who: Format.inUseName(asker) + Format.inBrowser(asker)
     readonly property var screens: asked?.screens ?? []
     readonly property var screen: screens.find(s => s.name === here) ?? null
     readonly property var workspaces: screen?.workspaces ?? []

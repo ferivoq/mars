@@ -269,7 +269,13 @@ QtObject {
                   code: "Code", archive: "Archive" })[kind] ?? "File"
     }
     function inUseName(app: var): string {
-        return app.name ?? "An app"
+        return app.site ?? app.name ?? "An app"
+    }
+    function inBrowser(app: var): string {
+        if (!app.site || !app.name)
+            return ""
+        const tabs = (app.tabs ?? []).length
+        return tabs > 1 ? ` in ${tabs} ${app.name} tabs` : ` in ${app.name}`
     }
     function inUseWhat(share: var): string {
         return share.kind === "window" ? `the window “${share.target}”`
@@ -281,15 +287,16 @@ QtObject {
         const what = shares.length === 0 ? "your screen"
                    : inUseWhat(shares[0]) + (shares.length > 1 ? ` and ${shares.length - 1} more` : "")
         if (app.picture)
-            return `Took a picture of ${what}`
+            return `Took a picture of ${what}${inBrowser(app)}`
         const verb = app.portal ? "sharing" : "recording"
-        return app.live ? `${verb.charAt(0).toUpperCase()}${verb.slice(1)} ${what}` : `Stopped ${verb} ${what}`
+        const doing = app.live ? `${verb.charAt(0).toUpperCase()}${verb.slice(1)} ${what}` : `Stopped ${verb} ${what}`
+        return doing + inBrowser(app)
     }
     function cameraDoing(app: var): string {
-        return app.live ? "Using your camera" : "Stopped using your camera"
+        return (app.live ? "Using your camera" : "Stopped using your camera") + inBrowser(app)
     }
     function microphoneDoing(app: var): string {
-        return app.live ? "Using your microphone" : "Stopped using your microphone"
+        return (app.live ? "Using your microphone" : "Stopped using your microphone") + inBrowser(app)
     }
     function inUseKinds(camera: bool, microphone: bool, screen: bool): string {
         const kinds = [camera ? "camera" : "", microphone ? "microphone" : "", screen ? "screen" : ""].filter(kind => kind !== "")
@@ -299,10 +306,10 @@ QtObject {
     function inUseSentence(apps: var, doing: var, what: string): string {
         return apps.length === 0 ? ""
              : apps.length === 1 ? `${inUseName(apps[0])} · ${doing(apps[0])}`
-             : `${apps.length} apps ${apps.every(app => app.live) ? "are using" : "used"} your ${what}`
+             : `${apps.length} ${apps.every(app => app.site) ? "sites" : "apps"} ${apps.every(app => app.live) ? "are using" : "used"} your ${what}`
     }
     function inUseRecently(entry: var): string {
         const did = entry.camera ? "Used your camera" : entry.microphone ? "Used your microphone" : entry.picture ? "Took a picture of your screen" : "Used your screen"
-        return `${did} · ${since(entry.at * 1000)}`
+        return `${did}${inBrowser(entry)} · ${since(entry.at * 1000)}`
     }
 }
