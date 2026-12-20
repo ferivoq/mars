@@ -8,7 +8,7 @@ use super::msg::drawn_map;
 use super::{Bubble, Item, Msg, Thread};
 use crate::util::py;
 
-const FIELDS_FOLLOWING_THE_CHAT: [&str; 3] = ["labels", "draft", "huddle"];
+const FIELDS_FOLLOWING_THE_CHAT: [&str; 5] = ["name", "picture", "labels", "draft", "huddle"];
 
 impl Thread {
     #[cfg(test)]
@@ -218,6 +218,17 @@ mod tests {
 
     fn row(thread: &Thread) -> Msg {
         thread.typing_row(thread.about.typist().unwrap())
+    }
+
+    #[test]
+    fn an_open_chat_takes_the_name_and_picture_a_change_brings() {
+        let mut thread = Thread::new(fields(&json!({"id": "1@lid", "name": "1"})), TimeZone::UTC);
+        let changed = fields(&json!({"id": "1@lid", "name": "Bob", "picture": "/bob.jpg", "unread": 3}));
+        assert!(thread.chat_changed(&changed));
+        assert_eq!(thread.chat["name"], "Bob");
+        assert_eq!(thread.chat["picture"], "/bob.jpg");
+        assert!(!thread.chat.contains_key("unread"));
+        assert!(!thread.chat_changed(&changed));
     }
 
     #[test]

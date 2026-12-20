@@ -11,6 +11,7 @@ use crate::util::py;
 
 const PINS_WAIT: Duration = Duration::from_millis(400);
 const VIEWING_EVERY: Duration = Duration::from_secs(20);
+const CHAT_AGAIN: Duration = Duration::from_secs(2);
 const THREAD: &str = "inbox.thread/";
 const REPLIES: &str = "inbox.replies/";
 const REPLIES_HEAD: &str = "inbox.replies_head/";
@@ -28,6 +29,7 @@ pub(super) struct Conversation {
     pub phase: Phase,
     pub pins_at: Option<Instant>,
     pub viewing_at: Option<Instant>,
+    pub chat_at: Option<Instant>,
 }
 
 impl Conversation {
@@ -81,6 +83,7 @@ impl Reader {
                 phase: Phase::Waiting,
                 pins_at: None,
                 viewing_at: None,
+                chat_at: None,
             });
         conversation.topics.insert(topic.to_string());
         if let Some(head) = head.filter(|_| !conversation.is_open()) {
@@ -115,6 +118,16 @@ impl Reader {
             vec![key.chat.clone().into()],
             Tag::Chat { key: key.clone() },
         );
+    }
+
+    pub(super) fn chat_unanswered(&mut self, key: &ChatKey) {
+        let Some(conversation) = self.conversations.get_mut(key) else {
+            return;
+        };
+        if conversation.phase == Phase::AskedForChat {
+            conversation.phase = Phase::Waiting;
+            conversation.chat_at = Some(Instant::now() + CHAT_AGAIN);
+        }
     }
 
     pub(super) fn got_chat(&mut self, key: &ChatKey, chat: Option<Map<String, Value>>) {
@@ -479,6 +492,14 @@ impl Reader {
             if conversation.viewing_at.is_some_and(|at| at <= now) {
                 conversation.model.calls.push(Call::Viewing(true));
                 self.run_calls(&key);
+            }
+            let conversation = self
+                .conversations
+                .get_mut(&key)
+                .expect("a listed key is a conversation");
+            if conversation.chat_at.is_some_and(|at| at <= now) {
+                conversation.chat_at = None;
+                self.open_conversation(&key);
             }
             let conversation = self
                 .conversations

@@ -329,6 +329,7 @@ impl Reader {
         due.extend(self.views.values().filter_map(|v| v.reload_at));
         due.extend(self.conversations.values().filter_map(|c| c.pins_at));
         due.extend(self.conversations.values().filter_map(|c| c.viewing_at));
+        due.extend(self.conversations.values().filter_map(|c| c.chat_at));
         due.extend(
             self.conversations
                 .values()

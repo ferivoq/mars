@@ -171,9 +171,9 @@ UI reaches the daemons only through core.
   daemon answered, archived threads included. A ChatChanged updates a chat listed there in place
   and nothing else comes in; they aren't asked again 0.4 s later as Telegram's folders are, since
   each asking is an IMAP search. `History("")` asks them again like every list.
-- An open conversation's chat is what GetChat said, except `labels`, `draft` and
-  `huddle`, which follow ChatChanged (the chat state's `labels`, the reply box's draft and the
-  head's "Huddle on" must be current).
+- An open conversation's chat is what GetChat said, except `name`, `picture`, `labels`, `draft`
+  and `huddle`, which follow ChatChanged (a contact saved or renamed while the chat is open, the
+  chat state's `labels`, the reply box's draft and the head's "Huddle on" must be current).
 - `inbox.save_draft` and `drop_draft` are quiet: the ui shows neither a wait nor a failure (it
   saves again on the next change); core logs a failure at info and still answers it.
 
@@ -287,6 +287,9 @@ U+001C..U+001F. Links keep their marks.
   doing and a message from someone else, that one is taken back too.
 - A chat GetChat doesn't know is opened as itself (name: the id before `@`, a group if it ends
   in `@g.us`).
+- A GetChat that fails (a timeout, a busy daemon) is not a chat it doesn't know: the
+  conversation keeps waiting and asks again 2 s later, so a slow answer never leaves the head
+  showing the id.
 - The chat state's `calls`: an app with calls, in a chat that isn't a group.
 - A ChatChanged of an open chat asks its pins 400 ms later, once,
   however often it changes meanwhile.
