@@ -140,7 +140,9 @@ Facts the code can't show:
   the Depth effects feature (`activity.feature {id: "depth"}`; on unless `depth.model` is `off`).
 - Your pictures are core's kept copies (`wallpaper.yours`, newest first): an Add picture tile
   (the portal's chooser or a drop, then the editor), then one tile per copy, recoloured as
-  `recolours.other` says, with × on hover or focus, or Delete (`wallpaper.yours_remove`, one call
+  `recolours.other` says at the picture's own `strength`, with × on hover or focus, and beside it,
+  while `recolours.other` is on, a tune mark that opens the editor for that picture at its
+  strength, or Delete (`wallpaper.yours_remove`, one call
   per picture at a time through the page's `run`; core answers one already gone as done). A tap tries it by `path`, which
   core reuses without a new copy and moves to the front of `yours`. No heart: a favourite is a URL.
   The tiles are rows of a ListModel changed by path, not refilled: while the section is held
@@ -169,8 +171,9 @@ Facts the code can't show:
   wherever the pick was made; a core without a command answers `unknown`, which shows too.
 - There is no current-wallpaper card: the preview shows it. Follow stays as saved.
   Strength is the placed picture's: only the Your pictures editor has a slider, and a tile or a scheme
-  pick sends none, so core places it at its default. That default is the `wallpaper` topic's
-  `default_strength`: the tiles draw at it and the slider starts at it for each picture.
+  pick sends none, so core places a web picture at its default and one of yours at its own. That
+  default is the `wallpaper` topic's `default_strength`: web tiles draw at it, and a new picture's
+  slider starts at it.
 
 ## Apps
 

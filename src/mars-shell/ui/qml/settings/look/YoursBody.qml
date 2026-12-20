@@ -20,6 +20,7 @@ Column {
     signal used(string path, real strength)
     signal picked(string path)
 
+    readonly property real editingStrength: kept.find(picture => picture.path === editing)?.strength ?? defaultStrength
     readonly property real editorPad: editing === "" ? 0 : Tokens.settingsCardPad
 
     function choose(): void {
@@ -55,6 +56,7 @@ Column {
         onAdding: yours.choose()
         onDropped: path => yours.opened(path)
         onPicked: path => yours.picked(path)
+        onTuning: path => yours.opened(path)
     }
     WallpaperEditor {
         x: Tokens.settingsCardPad
@@ -62,7 +64,7 @@ Column {
         visible: yours.editing !== ""
         path: yours.editing
         colours: yours.colours
-        startStrength: yours.defaultStrength
+        startStrength: yours.editingStrength
         schemeName: yours.schemeName
         onCancelled: yours.cancelled()
         onUsed: strength => yours.used(yours.editing, strength)

@@ -3,7 +3,9 @@ use std::path::PathBuf;
 
 use toml_edit::{Item, Table, TableLike};
 
-use super::keys::{FAVOURITES, PICK, YOUR_PICTURE_NAME, YOUR_PICTURE_PATH, YOURS};
+use super::keys::{
+    FAVOURITES, PICK, YOUR_PICTURE_NAME, YOUR_PICTURE_PATH, YOUR_PICTURE_STRENGTH, YOURS,
+};
 use super::types::YourPicture;
 
 pub(super) fn text_in(table: Option<&Table>, key: &str) -> Option<String> {
@@ -47,6 +49,10 @@ fn your_picture_of(picture: &dyn TableLike) -> Option<YourPicture> {
     Some(YourPicture {
         path: PathBuf::from(picture.get(YOUR_PICTURE_PATH)?.as_str()?),
         name: picture.get(YOUR_PICTURE_NAME)?.as_str()?.to_string(),
+        strength: picture
+            .get(YOUR_PICTURE_STRENGTH)
+            .and_then(Item::as_float)
+            .filter(|strength| (0.0..=1.0).contains(strength)),
     })
 }
 

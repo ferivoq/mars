@@ -63,7 +63,13 @@ fn yours_of(setting: &WallpaperSetting) -> Value {
     let pictures: Vec<Value> = setting
         .yours
         .iter()
-        .map(|picture| json!({"path": picture.path, "name": picture.name}))
+        .map(|picture| {
+            json!({
+                "path": picture.path,
+                "name": picture.name,
+                "strength": picture.strength.unwrap_or(settings_file::DEFAULT_STRENGTH),
+            })
+        })
         .collect();
     json!(pictures)
 }

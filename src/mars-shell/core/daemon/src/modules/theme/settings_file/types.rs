@@ -33,10 +33,11 @@ pub struct WallpaperEffects {
     pub blur: i64,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct YourPicture {
     pub path: PathBuf,
     pub name: String,
+    pub strength: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

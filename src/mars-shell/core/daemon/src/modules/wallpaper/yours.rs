@@ -35,18 +35,19 @@ pub(super) async fn kept(
     stamp: i64,
 ) -> Result<YourPicture, CmdError> {
     if is_kept_copy(chosen) {
-        let name = listed
-            .iter()
-            .find(|picture| picture.path == chosen)
-            .map_or_else(|| name_of_file(chosen), |picture| picture.name.clone());
+        if let Some(picture) = listed.iter().find(|picture| picture.path == chosen) {
+            return Ok(picture.clone());
+        }
         return Ok(YourPicture {
             path: chosen.to_path_buf(),
-            name,
+            name: name_of_file(chosen),
+            strength: None,
         });
     }
     Ok(YourPicture {
         path: copied_in(chosen, stamp).await?,
         name: name_of_file(chosen),
+        strength: None,
     })
 }
 

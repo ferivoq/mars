@@ -12,6 +12,7 @@ FocusScope {
     signal used(real strength)
 
     property real strength: startStrength
+    onStartStrengthChanged: strength = startStrength
     onPathChanged: {
         strength = startStrength
         if (path !== "")

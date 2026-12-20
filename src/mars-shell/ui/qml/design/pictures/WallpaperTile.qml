@@ -14,6 +14,7 @@ Nudge {
     property bool favourite: false
     property bool favourable: false
     property bool removable: false
+    property bool tunable: false
     property bool savable: false
     property bool saving: false
     property bool saved: false
@@ -21,6 +22,7 @@ Nudge {
     signal favourited(bool on)
     signal saveAsked()
     signal removed()
+    signal tuneAsked()
 
     readonly property bool ready: picture.status === Image.Ready
     readonly property bool lost: picture.status === Image.Error
@@ -28,7 +30,7 @@ Nudge {
     readonly property real labelPad: 8
     readonly property real labelBelow: 5
     readonly property real markInset: 6
-    readonly property bool pointed: hover.hovered || heart.hovered || saveMark.hovered || closeMark.hovered
+    readonly property bool pointed: hover.hovered || heart.hovered || saveMark.hovered || closeMark.hovered || tuneMark.hovered
 
     component CornerMark: Item {
         id: mark
@@ -175,6 +177,14 @@ Nudge {
         visible: tile.removable && (tile.pointed || tile.activeFocus)
         glyph: Tokens.glyphClose
         onTapped: tile.removed()
+    }
+    CornerMark {
+        id: tuneMark
+        visible: tile.tunable && (tile.pointed || tile.activeFocus)
+        place: tile.removable ? 1 : 0
+        glyph: Tokens.glyphTune
+        tip: "Recolour strength"
+        onTapped: tile.tuneAsked()
     }
 
     Pending { id: waiting; active: tile.busy }

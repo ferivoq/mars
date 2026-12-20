@@ -5,6 +5,7 @@ pub(super) const FAVOURITES: &str = "favourites";
 pub const YOURS: &str = "yours";
 pub(super) const YOUR_PICTURE_PATH: &str = "path";
 pub(super) const YOUR_PICTURE_NAME: &str = "name";
+pub(super) const YOUR_PICTURE_STRENGTH: &str = "strength";
 pub const SOUNDS: &str = "sounds";
 pub const SOUND_PICKS: &str = "sounds.pick";
 pub const NOTIFICATIONS_VOLUME: &str = "volume";

@@ -91,10 +91,12 @@ impl Request {
         let Source::Local(chosen) = &self.source else {
             return Ok((self, None));
         };
-        let picture = yours::kept(chosen, listed, stamp).await?;
+        let mut picture = yours::kept(chosen, listed, stamp).await?;
+        let strength = self.strength.or(picture.strength);
+        picture.strength = strength;
         let request = Request {
             source: Source::Local(picture.path.clone()),
-            strength: self.strength,
+            strength,
         };
         Ok((request, Some(picture)))
     }

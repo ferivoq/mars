@@ -66,10 +66,12 @@ fn your_pictures_and_the_wallpaper_effects_round_trip_in_their_order() {
         YourPicture {
             path: PathBuf::from("/w/yours/b.jpg"),
             name: "a \"quoted\" lake".into(),
+            strength: Some(0.6),
         },
         YourPicture {
             path: PathBuf::from("/w/yours/a.png"),
             name: "dunes".into(),
+            strength: None,
         },
     ];
     let settings = update_table(
@@ -101,7 +103,7 @@ fn your_pictures_read_as_a_list_of_tables_and_an_unreadable_list_is_marked() {
         read_settings(&path).unwrap().wallpaper
     };
     let tables = written(
-        "[[wallpaper.yours]]\npath = \"/w/yours/b.jpg\"\nname = \"lake\"\n\n[[wallpaper.yours]]\npath = \"/w/yours/a.png\"\nname = \"dunes\"\n",
+        "[[wallpaper.yours]]\npath = \"/w/yours/b.jpg\"\nname = \"lake\"\nstrength = 0.4\n\n[[wallpaper.yours]]\npath = \"/w/yours/a.png\"\nname = \"dunes\"\n",
     );
     assert_eq!(
         tables.yours,
@@ -109,10 +111,12 @@ fn your_pictures_read_as_a_list_of_tables_and_an_unreadable_list_is_marked() {
             YourPicture {
                 path: PathBuf::from("/w/yours/b.jpg"),
                 name: "lake".into(),
+                strength: Some(0.4),
             },
             YourPicture {
                 path: PathBuf::from("/w/yours/a.png"),
                 name: "dunes".into(),
+                strength: None,
             },
         ]
     );

@@ -4,7 +4,7 @@ use std::path::Path;
 use toml_edit::{DocumentMut, Item, Table};
 
 use super::file_access::{document, locked_folder, replace_atomically};
-use super::keys::{YOUR_PICTURE_NAME, YOUR_PICTURE_PATH};
+use super::keys::{YOUR_PICTURE_NAME, YOUR_PICTURE_PATH, YOUR_PICTURE_STRENGTH};
 use super::reading::settings_in;
 use super::types::{Settings, SettingsError, YourPicture};
 
@@ -17,7 +17,7 @@ pub enum Entry {
     Integer(i64),
     Integers(Vec<(String, i64)>),
     TextTable(Vec<(String, String)>),
-    TextTables(Vec<Vec<(String, String)>>),
+    InlineTables(Vec<Vec<(String, Entry)>>),
     Table(Vec<(String, Entry)>),
     Absent,
 }
@@ -46,9 +46,9 @@ fn entry_item(entry: &Entry) -> Option<Item> {
             }
             Item::Table(named)
         }
-        Entry::TextTables(tables) => {
+        Entry::InlineTables(tables) => {
             let list: toml_edit::Array =
-                tables.iter().map(Vec::as_slice).map(inline_texts).collect();
+                tables.iter().map(Vec::as_slice).map(inline_table).collect();
             toml_edit::value(list)
         }
         Entry::Table(entries) => {
@@ -64,10 +64,12 @@ fn entry_item(entry: &Entry) -> Option<Item> {
     })
 }
 
-fn inline_texts(texts: &[(String, String)]) -> toml_edit::InlineTable {
+fn inline_table(entries: &[(String, Entry)]) -> toml_edit::InlineTable {
     let mut named = toml_edit::InlineTable::new();
-    for (name, text) in texts {
-        named.insert(name.as_str(), toml_edit::Value::from(text.as_str()));
+    for (name, entry) in entries {
+        if let Some(value) = entry_item(entry).and_then(|item| item.into_value().ok()) {
+            named.insert(name.as_str(), value);
+        }
     }
     named
 }
@@ -83,13 +85,20 @@ pub fn your_pictures_entry(pictures: &[YourPicture]) -> Entry {
             vec![
                 (
                     YOUR_PICTURE_PATH.to_string(),
-                    picture.path.display().to_string(),
+                    Entry::Text(picture.path.display().to_string()),
                 ),
-                (YOUR_PICTURE_NAME.to_string(), picture.name.clone()),
+                (
+                    YOUR_PICTURE_NAME.to_string(),
+                    Entry::Text(picture.name.clone()),
+                ),
+                (
+                    YOUR_PICTURE_STRENGTH.to_string(),
+                    picture.strength.map_or(Entry::Absent, Entry::Number),
+                ),
             ]
         })
         .collect();
-    Entry::TextTables(tables)
+    Entry::InlineTables(tables)
 }
 
 pub fn update_table(

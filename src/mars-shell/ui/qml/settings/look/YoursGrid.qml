@@ -17,6 +17,7 @@ WallpaperTiles {
     signal adding()
     signal dropped(string path)
     signal picked(string path)
+    signal tuning(string path)
 
     readonly property list<string> keptPaths: kept.map(picture => picture.path)
 
@@ -35,7 +36,7 @@ WallpaperTiles {
         const had = shownPaths()
         const added = kept.filter(picture => !had.includes(picture.path))
         for (const picture of added.reverse())
-            shown.insert(0, { keptPath: picture.path, keptName: picture.name ?? "" })
+            shown.insert(0, { keptPath: picture.path, keptName: picture.name ?? "", keptStrength: picture.strength ?? grid.defaultStrength })
     }
     function followOrder(): void {
         const order = shownPaths()
@@ -47,16 +48,20 @@ WallpaperTiles {
             order.splice(at, 0, order.splice(from, 1)[0])
         }
     }
-    function renamed(): void {
+    function refreshed(): void {
         for (let i = 0; i < shown.count; ++i) {
-            const name = kept.find(picture => picture.path === shown.get(i).keptPath)?.name ?? ""
+            const picture = kept.find(picture => picture.path === shown.get(i).keptPath)
+            const name = picture?.name ?? ""
+            const strength = picture?.strength ?? grid.defaultStrength
             if (shown.get(i).keptName !== name)
                 shown.setProperty(i, "keptName", name)
+            if (shown.get(i).keptStrength !== strength)
+                shown.setProperty(i, "keptStrength", strength)
         }
     }
     function sync(): void {
         dropGone()
-        renamed()
+        refreshed()
         addNew()
         if (!steady)
             followOrder()
@@ -83,6 +88,7 @@ WallpaperTiles {
             id: tile
             required property string keptPath
             required property string keptName
+            required property real keptStrength
             readonly property bool wanted: grid.visible && nearness.near
             property bool seen: false
             onWantedChanged: if (wanted) seen = true
@@ -99,11 +105,13 @@ WallpaperTiles {
             source: tile.seen && grid.visible ? Tokens.fileUrl(tile.keptPath) : ""
             colours: grid.colours
             recolour: grid.recolour
-            strength: grid.defaultStrength
+            strength: tile.keptStrength
             name: tile.keptName
             chosen: "file:" + tile.keptPath === grid.current
             busy: grid.pictureTry.runsFor(tile.keptPath) || removal.running
             removable: true
+            tunable: grid.recolour
+            onTuneAsked: grid.tuning(tile.keptPath)
             onPicked: grid.picked(tile.keptPath)
             onRemoved: removal.run(tile.keptPath, done => grid.removeKept(tile.keptPath, done))
         }
