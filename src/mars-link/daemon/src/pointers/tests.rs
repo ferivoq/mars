@@ -75,24 +75,3 @@ fn an_extended_screen_is_given_in_its_output_size() {
     assert_eq!((extended.width, extended.height), (405, 900));
     assert_eq!(extended.corners, vec![36, 36, 36, 36]);
 }
-
-#[test]
-fn bluetooth_state_tells_off_unpaired_paired_and_reachable() {
-    assert_eq!(BluetoothState::of(false, true, true), BluetoothState::Off);
-    assert_eq!(
-        BluetoothState::of(true, false, false),
-        BluetoothState::Unpaired
-    );
-    assert_eq!(
-        BluetoothState::of(true, true, false),
-        BluetoothState::Paired
-    );
-    assert_eq!(
-        BluetoothState::of(true, true, true),
-        BluetoothState::Reachable
-    );
-    assert_eq!(BluetoothState::Off.word(), "off");
-    assert_eq!(BluetoothState::Unpaired.word(), "unpaired");
-    assert_eq!(BluetoothState::Paired.word(), "paired");
-    assert_eq!(BluetoothState::Reachable.word(), "reachable");
-}

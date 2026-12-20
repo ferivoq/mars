@@ -9,6 +9,7 @@ use mars_link_bluetooth::Bluetooth;
 use mars_link_bluetooth::Options;
 use mars_link_bluetooth::Outgoing;
 use mars_link_bluetooth::Port;
+use mars_link_bluetooth::Standing;
 use mars_link_core::DeviceView;
 use mars_link_core::NodeHandle;
 use mars_link_pointer::report::Report;
@@ -97,8 +98,12 @@ impl BluetoothRoute {
         self.bluetooth.reachable().borrow().contains(device)
     }
 
-    pub(crate) fn paired(&self, device: &str) -> bool {
-        self.bluetooth.paired().contains(device)
+    pub(crate) fn standing(&self, device: &str) -> Standing {
+        self.bluetooth.standing(device)
+    }
+
+    pub(crate) fn alias(&self) -> Option<String> {
+        self.bluetooth.alias()
     }
 
     pub(crate) fn sound(&self) -> BTreeSet<String> {
@@ -150,13 +155,13 @@ pub(crate) fn follow(
 
 async fn follow_reach(route: BluetoothRoute, bus: Connection, universal: Option<Universal>) {
     let emitter = SignalEmitter::new(&bus, OBJECT_PATH).expect("the object path is valid");
-    let mut reachable = route.bluetooth.reachable();
-    let mut paired = route.bluetooth.paired();
+    let reachable = route.bluetooth.reachable();
+    let mut standings = route.bluetooth.standings();
     let mut ports: HashMap<String, Arc<dyn HidPort>> = HashMap::new();
     let mut tick = tokio::time::interval(CHECK_EVERY);
     loop {
         tokio::select! {
-            changed = reachable.changed() => {
+            changed = standings.changed() => {
                 if changed.is_err() {
                     return;
                 }
@@ -173,11 +178,6 @@ async fn follow_reach(route: BluetoothRoute, bus: Connection, universal: Option<
             .map(|device| device.key)
             .collect();
         route.bluetooth.linked(linked);
-        let now_paired = route.bluetooth.paired();
-        if now_paired != paired {
-            paired = now_paired;
-            LinkService::pointers_changed(&emitter).await.ok();
-        }
         if let Some(universal) = &universal {
             let now = reachable.borrow().clone();
             offer_ports(&route, universal, &mut ports, &now);

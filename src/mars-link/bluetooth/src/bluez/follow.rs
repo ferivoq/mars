@@ -95,18 +95,27 @@ async fn listen(streams: Streams, shared: Arc<Shared>, restarted: Arc<Notify>) {
     } = streams;
     loop {
         tokio::select! {
-            Some(_) = owners.next() => {
-                log::info!("bluetoothd changed hands; the Bluetooth pointer starts over");
-                shared.hub().bluez_restarted();
-                shared.changed(&shared.hub());
-                restarted.notify_one();
-            }
+            Some(_) = owners.next() => start_over(&shared, &restarted, "bluetoothd changed hands"),
             Some(Ok(message)) = changes.next() => device_changed(&shared, &message),
             Some(Ok(message)) = added.next() => device_added(&shared, &message),
-            Some(Ok(message)) = removed.next() => device_removed(&shared, &message),
+            Some(Ok(message)) = removed.next() => {
+                if adapter_went(&shared, &message) {
+                    start_over(&shared, &restarted, "the Bluetooth adapter went away");
+                } else {
+                    device_removed(&shared, &message);
+                }
+            }
             else => return,
         }
     }
+}
+
+fn start_over(shared: &Shared, restarted: &Notify, why: &str) {
+    log::info!("{why}; the Bluetooth pointer starts over");
+    let mut hub = shared.hub();
+    hub.bluez_restarted();
+    shared.changed(&hub);
+    restarted.notify_one();
 }
 
 async fn keep_in_step(system: &Connection, shared: &Shared, restarted: &Notify) {
@@ -216,6 +225,21 @@ fn device_added(shared: &Shared, message: &Message) {
     shared.changed(&hub);
 }
 
+fn adapter_went(shared: &Shared, message: &Message) -> bool {
+    let Ok((path, interfaces)) = message
+        .body()
+        .deserialize::<(OwnedObjectPath, Vec<String>)>()
+    else {
+        return false;
+    };
+    interfaces.iter().any(|name| name == ADAPTER)
+        && shared
+            .hub()
+            .adapter
+            .as_ref()
+            .is_some_and(|adapter| adapter.path == path.as_str())
+}
+
 fn device_removed(shared: &Shared, message: &Message) {
     let Ok((path, interfaces)) = message
         .body()
@@ -279,7 +303,9 @@ async fn sync(system: &Connection, shared: &Shared, doing: &mut Doing) {
     match app::register(system, &adapter.path).await {
         Ok(()) => {
             log::info!("the Bluetooth keyboard and mouse are registered with BlueZ");
-            shared.hub().registered = true;
+            let mut hub = shared.hub();
+            hub.registered = true;
+            shared.changed(&hub);
         }
         Err(error) => log::error!("BlueZ refused the Bluetooth keyboard and mouse: {error}"),
     }
@@ -312,7 +338,7 @@ fn plan(shared: &Shared) -> Option<Plan> {
     let remove: Vec<String> = hub
         .unclaimed
         .iter()
-        .filter(|(_, deadline)| **deadline <= now)
+        .filter(|(_, awaited)| awaited.by <= now)
         .map(|(path, _)| path.clone())
         .collect();
     for path in &remove {

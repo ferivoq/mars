@@ -471,6 +471,7 @@ async fn claim_the_tab(rig: &mut Rig) {
     assert!(rig.outgoing.try_recv().is_err());
     assert_eq!(hello["address"], "30:00:00:00:00:01");
     assert_eq!(hello["alias"], "Test Laptop");
+    assert_eq!(hello["bonded"], false);
     let hex = hello["token"].as_str().expect("hex").to_owned();
     let token: Vec<u8> = (0..hex.len())
         .step_by(2)
@@ -478,6 +479,11 @@ async fn claim_the_tab(rig: &mut Rig) {
         .collect();
     assert!(!write_claim(rig, vec![0u8; 16]).await);
     assert!(write_claim(rig, token).await);
+    rig.bluetooth
+        .linked(BTreeSet::from(["tab".to_owned(), "phone".to_owned()]));
+    let held = rig.outgoing.recv().await.expect("a hello after the claim");
+    assert_eq!((held.device.as_str(), held.kind), ("tab", HELLO));
+    assert_eq!(held.body["bonded"], true);
     assert!(
         rig.bluetooth
             .on_packet("tab", STATE, &json!({ "input": true }))
@@ -618,8 +624,10 @@ async fn the_agent_confirms_only_the_asked_pairing(rig: &Rig) {
         (agent && advert).then_some(())
     })
     .await;
-    rig.bluetooth
-        .on_packet("tab", PAIR, &json!({ "passkey": PASSKEY }));
+    assert!(
+        rig.bluetooth
+            .on_packet("tab", PAIR, &json!({ "passkey": PASSKEY }))
+    );
     let impostor = connect(&rig.address).await;
     assert!(!confirm(&impostor, &rig.app, STRANGER, PASSKEY).await);
     assert!(!confirm(&rig.bluez, &rig.app, STRANGER, 654_321).await);

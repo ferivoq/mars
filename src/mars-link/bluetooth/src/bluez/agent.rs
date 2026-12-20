@@ -129,7 +129,7 @@ impl Agent {
                     }
                 );
                 let mut hub = self.shared.hub();
-                hub.await_claim(device.as_str(), Instant::now() + CLAIM_WAIT);
+                hub.await_claim(device.as_str(), Instant::now() + CLAIM_WAIT, Some(&linked));
                 self.shared.save(&mut hub);
                 Ok(())
             }

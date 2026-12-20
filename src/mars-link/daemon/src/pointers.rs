@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::MutexGuard;
 
+use mars_link_bluetooth::Standing;
 use mars_link_core::DeviceView;
 use mars_link_core::LinkKind;
 use mars_link_core::NodeHandle;
@@ -57,34 +58,6 @@ pub(crate) struct PointerRow {
     pub(crate) folds: Vec<FoldRow>,
     pub(crate) bluetooth: String,
     pub(crate) link: String,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum BluetoothState {
-    Off,
-    Unpaired,
-    Paired,
-    Reachable,
-}
-
-impl BluetoothState {
-    pub(crate) fn of(running: bool, paired: bool, reachable: bool) -> Self {
-        match (running, paired, reachable) {
-            (false, _, _) => BluetoothState::Off,
-            (true, _, true) => BluetoothState::Reachable,
-            (true, true, false) => BluetoothState::Paired,
-            (true, false, false) => BluetoothState::Unpaired,
-        }
-    }
-
-    pub(crate) fn word(self) -> &'static str {
-        match self {
-            BluetoothState::Off => "off",
-            BluetoothState::Unpaired => "unpaired",
-            BluetoothState::Paired => "paired",
-            BluetoothState::Reachable => "reachable",
-        }
-    }
 }
 
 #[derive(Clone, Debug, Deserialize, Type)]
@@ -219,7 +192,7 @@ impl Pointers {
                 );
                 Some(PointerRow {
                     route: Route::word(route).to_owned(),
-                    bluetooth: self.bluetooth_state(&device.key).word().to_owned(),
+                    bluetooth: self.bluetooth_word(&device.key).to_owned(),
                     link: device.link.map_or("", LinkKind::as_str).to_owned(),
                     key: device.key,
                     name: device.name,
@@ -296,13 +269,11 @@ impl Pointers {
         was_displaying != output.is_some()
     }
 
-    fn bluetooth_state(&self, device: &str) -> BluetoothState {
-        match &self.bluetooth {
-            None => BluetoothState::Off,
-            Some(bluetooth) => {
-                BluetoothState::of(true, bluetooth.paired(device), bluetooth.reachable(device))
-            }
-        }
+    fn bluetooth_word(&self, device: &str) -> &'static str {
+        self.bluetooth
+            .as_ref()
+            .map_or(Standing::Off, |bluetooth| bluetooth.standing(device))
+            .word()
     }
 
     fn cable_reaches(&self, device: &str) -> bool {

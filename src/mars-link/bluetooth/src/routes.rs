@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::fmt;
 
 use crate::gatt::ReportKind;
 
@@ -16,6 +17,155 @@ pub enum Delivery {
     Socket(String),
     Broadcast,
     Nowhere,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum KeyboardLink {
+    #[default]
+    Untold,
+    Connecting,
+    Connected,
+    Dropped,
+    Failed,
+}
+
+impl KeyboardLink {
+    #[must_use]
+    pub fn named(word: &str) -> KeyboardLink {
+        match word {
+            "connecting" => KeyboardLink::Connecting,
+            "connected" => KeyboardLink::Connected,
+            "dropped" => KeyboardLink::Dropped,
+            "failed" => KeyboardLink::Failed,
+            _ => KeyboardLink::Untold,
+        }
+    }
+
+    fn word(self) -> &'static str {
+        match self {
+            KeyboardLink::Untold => "untold",
+            KeyboardLink::Connecting => "connecting",
+            KeyboardLink::Connected => "connected",
+            KeyboardLink::Dropped => "dropped",
+            KeyboardLink::Failed => "failed",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Told {
+    pub bonded: Option<bool>,
+    pub input: bool,
+    pub old_pairing: Option<Removal>,
+    pub keyboard: KeyboardLink,
+    pub classic: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Removal {
+    ByItsApp,
+    ByHand,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Standing {
+    Off,
+    Unpaired,
+    OldPairing(Removal),
+    Away,
+    NoKeyboard,
+    ClassicTried,
+    Unheard,
+    Reachable,
+}
+
+impl Standing {
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            Standing::Off => "off",
+            Standing::Unpaired => "unpaired",
+            Standing::OldPairing(Removal::ByItsApp) => "old_pairing",
+            Standing::OldPairing(Removal::ByHand) => "old_pairing_by_hand",
+            Standing::Away => "away",
+            Standing::NoKeyboard => "no_keyboard",
+            Standing::ClassicTried => "classic_tried",
+            Standing::Unheard => "unheard",
+            Standing::Reachable => "reachable",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Facts {
+    pub bonded_here: bool,
+    pub connected: bool,
+    pub mouse: Subscription,
+    pub keyboard: Subscription,
+    pub delivered: bool,
+    pub told: Told,
+}
+
+impl Facts {
+    #[must_use]
+    pub fn reachable(&self) -> bool {
+        self.told.input && self.delivered
+    }
+
+    #[must_use]
+    pub fn standing(&self) -> Standing {
+        if self.reachable() {
+            return Standing::Reachable;
+        }
+        if !self.bonded_here {
+            return self
+                .told
+                .old_pairing
+                .map_or(Standing::Unpaired, Standing::OldPairing);
+        }
+        if self.told.bonded == Some(false) {
+            return Standing::Unpaired;
+        }
+        if !self.connected {
+            return Standing::Away;
+        }
+        if self.told.input {
+            Standing::Unheard
+        } else if self.told.keyboard == KeyboardLink::Failed && self.told.classic {
+            Standing::ClassicTried
+        } else {
+            Standing::NoKeyboard
+        }
+    }
+}
+
+impl fmt::Display for Facts {
+    fn fmt(&self, line: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let yes_no = |yes: bool| if yes { "yes" } else { "no" };
+        write!(
+            line,
+            "bonded here {}, bonded there {}, link {}, input devices {}, mouse {:?}, keyboard {:?}, \
+             its own keyboard and mouse connection {}{}",
+            yes_no(self.bonded_here),
+            match (self.told.bonded, self.told.old_pairing) {
+                (_, Some(Removal::ByItsApp)) => "an old pairing its app can remove",
+                (_, Some(Removal::ByHand)) => "an old pairing only its owner can remove",
+                (Some(true), None) => "yes",
+                (Some(false), None) => "no",
+                (None, None) => "untold",
+            },
+            if self.connected { "up" } else { "down" },
+            yes_no(self.told.input),
+            self.mouse,
+            self.keyboard,
+            self.told.keyboard.word(),
+            if self.told.classic {
+                " over classic"
+            } else {
+                ""
+            },
+        )
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -62,8 +212,7 @@ impl Peer {
 pub struct Routes {
     peers: BTreeMap<String, Peer>,
     owners: BTreeMap<String, String>,
-    input_seen: BTreeMap<String, bool>,
-    bond_told: BTreeMap<String, bool>,
+    told: BTreeMap<String, Told>,
 }
 
 impl Routes {
@@ -75,8 +224,7 @@ impl Routes {
     pub fn disown(&mut self, device: &str) -> Option<String> {
         let address = self.address_of(device)?;
         self.owners.remove(&address);
-        self.input_seen.remove(device);
-        self.bond_told.remove(device);
+        self.told.remove(device);
         Some(address)
     }
 
@@ -136,21 +284,41 @@ impl Routes {
         self.peers.clear();
     }
 
-    pub fn input_seen(&mut self, device: &str, seen: bool) {
-        self.input_seen.insert(device.to_owned(), seen);
+    pub fn told(&mut self, device: &str, told: Told) {
+        self.told.insert(device.to_owned(), told);
     }
 
-    pub fn bond_told(&mut self, device: &str, bonded: bool) {
-        self.bond_told.insert(device.to_owned(), bonded);
+    fn told_by(&self, device: &str) -> Told {
+        self.told.get(device).copied().unwrap_or_default()
+    }
+
+    #[must_use]
+    pub fn bonded_here(&self, device: &str) -> bool {
+        self.address_of(device)
+            .and_then(|address| self.peers.get(&address))
+            .is_some_and(|peer| peer.bonded)
     }
 
     #[must_use]
     pub fn needs_pairing(&self, device: &str) -> bool {
-        let bonded_here = self
+        !self.bonded_here(device) || self.told_by(device).bonded == Some(false)
+    }
+
+    #[must_use]
+    pub fn facts(&self, device: &str) -> Facts {
+        let peer = self
             .address_of(device)
             .and_then(|address| self.peers.get(&address))
-            .is_some_and(|peer| peer.bonded);
-        !bonded_here || self.bond_told.get(device) == Some(&false)
+            .cloned()
+            .unwrap_or_default();
+        Facts {
+            bonded_here: peer.bonded,
+            connected: peer.connected,
+            mouse: peer.mouse,
+            keyboard: peer.keyboard,
+            delivered: self.delivered(device),
+            told: self.told_by(device),
+        }
     }
 
     #[must_use]
@@ -181,16 +349,17 @@ impl Routes {
             .all(|(other, peer)| other == address || !peer.hears(kind))
     }
 
+    fn delivered(&self, device: &str) -> bool {
+        ReportKind::BOTH
+            .into_iter()
+            .all(|kind| self.delivery(device, kind) != Delivery::Nowhere)
+    }
+
     #[must_use]
     pub fn reachable(&self) -> BTreeSet<String> {
         self.owners
             .values()
-            .filter(|device| self.input_seen.get(*device).copied().unwrap_or(false))
-            .filter(|device| {
-                ReportKind::BOTH
-                    .into_iter()
-                    .all(|kind| self.delivery(device, kind) != Delivery::Nowhere)
-            })
+            .filter(|device| self.facts(device).reachable())
             .cloned()
             .collect()
     }
@@ -215,9 +384,21 @@ mod tests {
         assert!(routes.needs_pairing("tab"));
         routes.seen(TAB, false, true);
         assert!(!routes.needs_pairing("tab"));
-        routes.bond_told("tab", true);
+        routes.told(
+            "tab",
+            Told {
+                bonded: Some(true),
+                ..Told::default()
+            },
+        );
         assert!(!routes.needs_pairing("tab"));
-        routes.bond_told("tab", false);
+        routes.told(
+            "tab",
+            Told {
+                bonded: Some(false),
+                ..Told::default()
+            },
+        );
         assert!(routes.needs_pairing("tab"));
     }
 
@@ -227,7 +408,13 @@ mod tests {
     fn routes_with_tab() -> Routes {
         let mut routes = Routes::default();
         routes.own(TAB, "tab");
-        routes.input_seen("tab", true);
+        routes.told(
+            "tab",
+            Told {
+                input: true,
+                ..Told::default()
+            },
+        );
         routes.seen(TAB, true, true);
         routes
     }
@@ -289,7 +476,13 @@ mod tests {
         assert_eq!(routes.reachable(), BTreeSet::from(["tab".to_owned()]));
 
         routes.own(PHONE, "phone");
-        routes.input_seen("phone", true);
+        routes.told(
+            "phone",
+            Told {
+                input: true,
+                ..Told::default()
+            },
+        );
         routes.seen(PHONE, true, true);
         subscribe_both(&mut routes, PHONE);
         assert_eq!(routes.delivery("tab", ReportKind::Mouse), Delivery::Nowhere);
@@ -310,10 +503,97 @@ mod tests {
     fn the_device_must_have_seen_its_input_devices() {
         let mut routes = routes_with_tab();
         subscribe_both(&mut routes, TAB);
-        routes.input_seen("tab", false);
+        routes.told(
+            "tab",
+            Told {
+                input: false,
+                ..Told::default()
+            },
+        );
         assert!(routes.reachable().is_empty());
-        routes.input_seen("tab", true);
+        routes.told(
+            "tab",
+            Told {
+                input: true,
+                ..Told::default()
+            },
+        );
         assert_eq!(routes.reachable().len(), 1);
+    }
+
+    #[test]
+    fn a_pairing_only_the_device_holds_is_an_old_pairing() {
+        let mut routes = Routes::default();
+        assert_eq!(routes.facts("tab").standing(), Standing::Unpaired);
+        let old = Told {
+            bonded: Some(true),
+            old_pairing: Some(Removal::ByHand),
+            ..Told::default()
+        };
+        routes.told("tab", old);
+        assert_eq!(
+            routes.facts("tab").standing(),
+            Standing::OldPairing(Removal::ByHand)
+        );
+        routes.own(TAB, "tab");
+        routes.seen(TAB, false, true);
+        assert_eq!(routes.facts("tab").standing(), Standing::Away);
+    }
+
+    #[test]
+    fn a_device_that_lost_its_side_of_the_bond_is_unpaired() {
+        let mut routes = routes_with_tab();
+        routes.told(
+            "tab",
+            Told {
+                bonded: Some(false),
+                ..Told::default()
+            },
+        );
+        assert_eq!(routes.facts("tab").standing(), Standing::Unpaired);
+    }
+
+    #[test]
+    fn a_linked_bond_without_input_devices_says_what_the_device_tried() {
+        let mut routes = routes_with_tab();
+        subscribe_both(&mut routes, TAB);
+        assert_eq!(routes.facts("tab").standing(), Standing::Reachable);
+        routes.told("tab", Told::default());
+        assert_eq!(routes.facts("tab").standing(), Standing::NoKeyboard);
+        let failed = Told {
+            keyboard: KeyboardLink::Failed,
+            ..Told::default()
+        };
+        routes.told("tab", failed);
+        assert_eq!(routes.facts("tab").standing(), Standing::NoKeyboard);
+        routes.told(
+            "tab",
+            Told {
+                classic: true,
+                ..failed
+            },
+        );
+        assert_eq!(routes.facts("tab").standing(), Standing::ClassicTried);
+        routes.seen(TAB, false, true);
+        assert_eq!(routes.facts("tab").standing(), Standing::Away);
+    }
+
+    #[test]
+    fn input_devices_without_both_reports_are_unheard() {
+        let mut routes = routes_with_tab();
+        routes.subscribed(TAB, ReportKind::Mouse);
+        assert_eq!(routes.facts("tab").standing(), Standing::Unheard);
+    }
+
+    #[test]
+    fn the_facts_read_as_one_line() {
+        let mut routes = routes_with_tab();
+        routes.subscribed(TAB, ReportKind::Mouse);
+        assert_eq!(
+            routes.facts("tab").to_string(),
+            "bonded here yes, bonded there untold, link up, input devices yes, mouse Live, \
+             keyboard None, its own keyboard and mouse connection untold"
+        );
     }
 
     #[test]

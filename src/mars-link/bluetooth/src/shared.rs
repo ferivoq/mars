@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::os::fd::OwnedFd;
@@ -19,7 +20,9 @@ use tokio::sync::watch;
 use crate::gatt::ReportKind;
 use crate::pairing::CLAIM_WAIT;
 use crate::pairing::Pairings;
+use crate::routes::Facts;
 use crate::routes::Routes;
+use crate::routes::Standing;
 use crate::state::Saved;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -44,6 +47,25 @@ pub(crate) struct AdapterSeen {
     pub(crate) alias: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Greeting {
+    bonded: bool,
+    unclaimed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Awaited {
+    pub(crate) by: Instant,
+    device: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Standings {
+    registered: bool,
+    alias: Option<String>,
+    devices: BTreeMap<String, Facts>,
+}
+
 #[derive(Default)]
 pub(crate) struct Hub {
     pub(crate) routes: Routes,
@@ -51,11 +73,11 @@ pub(crate) struct Hub {
     pub(crate) pairings: Pairings,
     pub(crate) saved: Saved,
     pub(crate) devices: HashMap<String, DeviceSeen>,
-    pub(crate) unclaimed: HashMap<String, Instant>,
+    pub(crate) unclaimed: HashMap<String, Awaited>,
     pub(crate) linked: BTreeSet<String>,
     pub(crate) adapter: Option<AdapterSeen>,
     pub(crate) registered: bool,
-    pub(crate) greeted: BTreeSet<String>,
+    pub(crate) greeted: BTreeMap<String, Greeting>,
     pub(crate) sounding: BTreeSet<String>,
 }
 
@@ -110,8 +132,12 @@ impl Hub {
         self.claim_settled(path)
     }
 
-    pub(crate) fn await_claim(&mut self, path: &str, deadline: Instant) {
-        self.unclaimed.insert(path.to_owned(), deadline);
+    pub(crate) fn await_claim(&mut self, path: &str, deadline: Instant, device: Option<&str>) {
+        let awaited = Awaited {
+            by: deadline,
+            device: device.map(str::to_owned),
+        };
+        self.unclaimed.insert(path.to_owned(), awaited);
         let left = deadline.saturating_duration_since(Instant::now());
         self.saved
             .unclaimed
@@ -123,11 +149,45 @@ impl Hub {
         self.saved.unclaimed.remove(path).is_some()
     }
 
+    pub(crate) fn greeting(&self, device: &str, now: Instant) -> Greeting {
+        Greeting {
+            bonded: self.routes.bonded_here(device),
+            unclaimed: self.unclaimed.values().any(|awaited| {
+                awaited.by > now && awaited.device.as_deref().is_none_or(|its| its == device)
+            }),
+        }
+    }
+
+    pub(crate) fn standing(&self, device: &str) -> Standing {
+        if self.registered {
+            self.routes.facts(device).standing()
+        } else {
+            Standing::Off
+        }
+    }
+
+    fn standings(&self) -> Standings {
+        Standings {
+            registered: self.registered,
+            alias: self.adapter.as_ref().map(|adapter| adapter.alias.clone()),
+            devices: self
+                .linked
+                .iter()
+                .chain(self.routes.owners().values())
+                .map(|device| (device.clone(), self.routes.facts(device)))
+                .collect(),
+        }
+    }
+
     fn restore_unclaimed(&mut self) {
         let (now, wall) = (Instant::now(), unix_seconds(SystemTime::now()));
         for (path, by) in &self.saved.unclaimed {
             let left = Duration::from_secs(by.saturating_sub(wall)).min(CLAIM_WAIT);
-            self.unclaimed.insert(path.clone(), now + left);
+            let awaited = Awaited {
+                by: now + left,
+                device: None,
+            };
+            self.unclaimed.insert(path.clone(), awaited);
         }
     }
 
@@ -150,6 +210,7 @@ fn unix_seconds(at: SystemTime) -> u64 {
 pub(crate) struct Shared {
     hub: Mutex<Hub>,
     reach: watch::Sender<BTreeSet<String>>,
+    standings: watch::Sender<Standings>,
     pub(crate) broadcasts: mpsc::Sender<(ReportKind, Vec<u8>)>,
     pub(crate) outgoing: mpsc::UnboundedSender<Outgoing>,
     pub(crate) passkeys: Notify,
@@ -181,6 +242,7 @@ impl Shared {
         let shared = Shared {
             hub: Mutex::new(hub),
             reach: watch::Sender::new(BTreeSet::new()),
+            standings: watch::Sender::new(Standings::default()),
             broadcasts,
             outgoing,
             passkeys: Notify::new(),
@@ -207,6 +269,23 @@ impl Shared {
             }
             differs
         });
+        let standings = hub.standings();
+        self.standings.send_if_modified(|known| {
+            let differs = *known != standings;
+            if differs {
+                let all = known.registered != standings.registered;
+                for (device, facts) in &standings.devices {
+                    if all || known.devices.get(device) != Some(facts) {
+                        log::info!(
+                            "{device} over Bluetooth: {} ({facts})",
+                            hub.standing(device).word()
+                        );
+                    }
+                }
+                known.clone_from(&standings);
+            }
+            differs
+        });
         self.wake.notify_one();
     }
 
@@ -221,6 +300,10 @@ impl Shared {
         self.reach.subscribe()
     }
 
+    pub(crate) fn standings(&self) -> watch::Receiver<Standings> {
+        self.standings.subscribe()
+    }
+
     pub(crate) fn hello(&self, device: &str, ask: bool) -> Option<Value> {
         let mut hub = self.hub();
         let adapter = hub.adapter.clone()?;
@@ -232,12 +315,15 @@ impl Shared {
         if !known {
             self.save(&mut hub);
         }
-        hub.greeted.insert(device.to_owned());
+        let greeting = hub.greeting(device, Instant::now());
+        hub.greeted.insert(device.to_owned(), greeting);
         Some(json!({
             "address": adapter.address,
             "alias": adapter.alias,
             "token": token,
             "ask": ask,
+            "bonded": greeting.bonded,
+            "unclaimed": greeting.unclaimed,
         }))
     }
 
@@ -254,16 +340,18 @@ impl Shared {
 }
 
 #[cfg(test)]
+pub(crate) fn test_folder(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("mars-link-bt-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    dir
+}
+
+#[cfg(test)]
 mod tests {
+    use super::test_folder as folder;
     use super::*;
 
     const BOND: &str = "/org/bluez/hci0/dev_AA_AA_AA_AA_AA_01";
-
-    fn folder(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("mars-link-bt-{name}-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("temp dir");
-        dir
-    }
 
     #[test]
     fn a_bond_waiting_for_its_claim_is_still_removed_after_a_restart() {
@@ -272,8 +360,12 @@ mod tests {
         let (shared, _channels) = Shared::new(path.clone());
         {
             let mut hub = shared.hub();
-            hub.await_claim(BOND, Instant::now() + CLAIM_WAIT);
-            hub.await_claim("/org/bluez/hci0/dev_AA_AA_AA_AA_AA_02", Instant::now());
+            hub.await_claim(BOND, Instant::now() + CLAIM_WAIT, None);
+            hub.await_claim(
+                "/org/bluez/hci0/dev_AA_AA_AA_AA_AA_02",
+                Instant::now(),
+                None,
+            );
             shared.save(&mut hub);
         }
         drop(shared);
@@ -282,9 +374,9 @@ mod tests {
         {
             let hub = shared.hub();
             assert_eq!(hub.unclaimed.len(), 2);
-            let due = hub.unclaimed[BOND];
+            let due = hub.unclaimed[BOND].by;
             assert!(due <= now + CLAIM_WAIT && due > now, "{:?}", due - now);
-            assert!(hub.unclaimed["/org/bluez/hci0/dev_AA_AA_AA_AA_AA_02"] <= now);
+            assert!(hub.unclaimed["/org/bluez/hci0/dev_AA_AA_AA_AA_AA_02"].by <= now);
         }
         {
             let mut hub = shared.hub();
@@ -299,12 +391,71 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    fn registered(shared: &Shared) {
+        let mut hub = shared.hub();
+        hub.adapter = Some(AdapterSeen {
+            path: "/org/bluez/hci0".to_owned(),
+            address: "30:00:00:00:00:01".to_owned(),
+            alias: "Test Laptop".to_owned(),
+        });
+        hub.registered = true;
+        shared.changed(&hub);
+    }
+
+    #[test]
+    fn a_greeting_tells_a_bond_that_still_waits_for_its_claim() {
+        let dir = folder("greeting");
+        let (shared, _channels) = Shared::new(dir.join("bluetooth.json"));
+        assert_eq!(shared.hello("tab", false), None);
+        registered(&shared);
+        let hello = shared.hello("tab", false).expect("a hello");
+        assert_eq!(
+            (&hello["bonded"], &hello["unclaimed"]),
+            (&json!(false), &json!(false))
+        );
+        let soon = Instant::now() + CLAIM_WAIT;
+        shared.hub().await_claim(BOND, soon, Some("tab"));
+        let hello = shared.hello("tab", false).expect("a hello");
+        assert_eq!(
+            (&hello["bonded"], &hello["unclaimed"]),
+            (&json!(false), &json!(true))
+        );
+        let other = shared.hello("phone", false).expect("a hello");
+        assert_eq!(other["unclaimed"], false);
+        shared.hub().await_claim(BOND, soon, None);
+        let other = shared.hello("phone", false).expect("a hello");
+        assert_eq!(other["unclaimed"], true);
+        shared.hub().await_claim(BOND, Instant::now(), Some("tab"));
+        let hello = shared.hello("tab", false).expect("a hello");
+        assert_eq!(hello["unclaimed"], false);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_device_reads_off_until_the_keyboard_is_registered_and_that_is_told() {
+        let dir = folder("off");
+        let (shared, _channels) = Shared::new(dir.join("bluetooth.json"));
+        let mut standings = shared.standings();
+        assert_eq!(shared.hub().standing("tab"), Standing::Off);
+        registered(&shared);
+        assert!(standings.has_changed().expect("the sender lives"));
+        standings.mark_unchanged();
+        assert_eq!(shared.hub().standing("tab"), Standing::Unpaired);
+        let mut hub = shared.hub();
+        hub.bluez_restarted();
+        shared.changed(&hub);
+        assert_eq!(hub.standing("tab"), Standing::Off);
+        drop(hub);
+        assert!(standings.has_changed().expect("the sender lives"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     #[test]
     fn a_restart_of_bluetoothd_keeps_the_bonds_waiting_for_a_claim() {
         let dir = folder("restart");
         let (shared, _channels) = Shared::new(dir.join("bluetooth.json"));
         let mut hub = shared.hub();
-        hub.await_claim(BOND, Instant::now() + CLAIM_WAIT);
+        hub.await_claim(BOND, Instant::now() + CLAIM_WAIT, None);
         hub.bluez_restarted();
         assert!(hub.unclaimed.contains_key(BOND));
         drop(hub);

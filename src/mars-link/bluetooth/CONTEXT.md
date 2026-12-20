@@ -15,6 +15,16 @@ Constraints found by testing the Bluetooth LE keyboard-and-mouse and edge-crossi
   being a mouse.
 - Pair over LE from the device's side, never classic (the tablet remembering the laptop as
   DUAL looped). Recovery from a looping pairing: `bluetoothctl power off` / `power on`.
+- Android's HID host settles on one transport per address and keeps it. The first connection
+  attempt picks it (`btif_hh_transport_select`: classic when the HID over GATT service isn't
+  known yet, as on a pairing the laptop no longer holds), `HidHostService` stores it, and
+  unpairing doesn't clear it: only Bluetooth going off on the device does. A phone that once
+  tried classic (`BTHH_ERR_SDP`: the laptop has no classic HID record) kept trying classic
+  after a fresh LE pairing and never got its keyboard and mouse. An app can neither set the
+  transport nor start the connection (both are privileged), so the cure is the owner's:
+  Bluetooth off and on, then a tap on the laptop in the device's Bluetooth settings. Seen on
+  Android 17 (One UI 9); the cure's second half is read from the platform source, not yet
+  watched working.
 
 ## Shape
 
@@ -32,7 +42,19 @@ Constraints found by testing the Bluetooth LE keyboard-and-mouse and edge-crossi
   device was subscribed when its link dropped) or none. Owners: address → device key, set by
   a claim. A device is reachable when it owns an address, its app saw the HID input devices,
   and both reports have a delivery: its own socket, or a broadcast while it is the only
-  connected device subscribed to that report.
+  connected device subscribed to that report (`Facts::reachable`, the one rule behind both
+  the reachable set and the `reachable` standing). `Facts` is everything known of one device
+  (the bond here, the link, the subscriptions, what its app told) and `Facts::standing` the
+  one state the shell shows: `reachable` first (a working pointer outweighs whatever else was
+  told), then `unpaired` (also a bond here the device said it lost), `old_pairing` /
+  `old_pairing_by_hand` (the device holds a bond the laptop doesn't; its app can remove it,
+  or only its owner can), `away` (bonded, no link), `no_keyboard` (linked, no input devices
+  on the device), `classic_tried` (the same, after the device's keyboard connection failed
+  over classic), `unheard` (input devices, but a report has no delivery). `Hub::standing`
+  puts `off` before all of them while the keyboard and mouse aren't registered with BlueZ.
+  `shared.rs` logs a device's standing and facts at info each time they change, and its
+  `Standings` watch (registered or not, the adapter's alias, every linked or owning device's
+  facts) is what the daemon turns into `PointersChanged`.
 - `pairing.rs`: the pairing window, pure. Opened for 1 minute by a linked device's
   `mars.bluetooth.pair`; one confirmation per window; the passkey the device read from its
   own pairing request must match; with no passkey within 10 s, only the window's first request
@@ -111,25 +133,48 @@ CCC reconnects) would remove this.
 ## The link packets
 
 Laptop → device:
-- `mars.bluetooth` `{address, alias, token, ask}` when a link opens (on `mars.capabilities`),
-  to a linked device not greeted since the app was registered (the daemon's 1 s check, e.g.
-  after bluetoothd restarted), and on `PairBluetooth` (Arrangement) with `ask: true`. Only while
-  the app is registered with BlueZ. `address` is the adapter's identity address, `alias` its
-  Bluetooth name.
+- `mars.bluetooth` `{address, alias, token, ask, bonded, unclaimed}` when a link opens (on
+  `mars.capabilities`), to a linked device not greeted since the app was registered (the
+  daemon's 1 s check, e.g. after bluetoothd restarted) or greeted with another `bonded` or
+  `unclaimed` (only a device that still has its token: a forgotten one is not greeted
+  again), and on `PairBluetooth` (Arrangement) with `ask: true`. Only while the app is
+  registered with BlueZ. `address` is the adapter's identity address, `alias` its Bluetooth
+  name, `bonded` whether the laptop holds a claimed bond for the device (an app that doesn't
+  hear it takes it as true), `unclaimed` whether a bond here still waits for that device's
+  claim: the one confirmed in its pairing window (kept in memory with the wait; a wait
+  restored after a restart has no device and is told to every linked device).
 - `mars.pointer.here` `{here}` when the pointer arrives on / leaves the device (the HID port's
   keyboard switch).
 
 Device → laptop:
 - `mars.bluetooth.pair` `{}`: the app is about to bond; opens the window. Then
   `{passkey}` once it reads the numbers from its own pairing request.
-- `mars.bluetooth.state` `{bonded, input}`: on every change; `input` is whether Android has an
-  input device from the laptop (vendor 1d6b product 0246, or named after the alias); `bonded`
-  false lets a device bonded here open a pairing window again.
+- `mars.bluetooth.state` `{bonded, input, old, removable, keyboard, transport}`: on every
+  change; `input` is whether Android has an input device from the laptop (vendor 1d6b product
+  0246, or named after the alias); `bonded` false lets a device bonded here open a pairing
+  window again. The app leaves `bonded` and `old` out while its Bluetooth is off or its
+  permission is gone: Android lists no bonds then, and "not bonded" would read as unpaired
+  here. `old` is true while the device holds a bond the laptop said it doesn't (`removable`:
+  its app can remove it, and hasn't been refused). `keyboard` is what Android's HID host last
+  did with the laptop since the app started (`connecting`, `connected`, `dropped`, `failed`; absent
+  when it saw nothing) and `transport` how (`classic` or `le`). An older app sends only the
+  first two.
 
 ## The app's side (the app's source, `backends/mars/BluetoothHid.kt`)
 
-- On `mars.bluetooth`: bonded to that address → open a GATT client (autoConnect) and write the
-  token to the claim characteristic on every connection. Not bonded and not declined before
+- On `mars.bluetooth`: bonded to that address, and the laptop says `bonded` or `unclaimed`
+  → open a GATT client (autoConnect) and write the token to the claim characteristic on
+  every connection. Bonded only on the device (`LaptopBond.old`) → an old pairing: no GATT
+  client (a link on a bond the laptop lacks only fails to encrypt), `old` goes in the state,
+  and on `ask` the app removes the bond and bonds afresh when Android lets it:
+  `CompanionDeviceManager.removeBond` (Android 16), which needs a companion association for
+  the laptop's address, so it works where Open notifications here was allowed.
+  `BluetoothDevice.removeBond` is a system API. A removal Android refuses, or that takes
+  over 10 s, makes the state say `removable: false`, so Settings asks the owner to unpair in
+  Android's settings; the app tells the new state when the bond goes. Whether a bond is old
+  is worked out from the laptop's last greeting each time (it greets again whenever its side
+  changes), and a bond made or gone since that greeting is never old: the app keeps no timer
+  of its own. Not bonded and not declined before
   (or `ask`) → send `pair`, scan 30 s for the presence UUID (waiting for Android's scan limit
   when it is reached), connect over LE to the first connectable result, then `createBond()` on
   that connection (so it can't go classic). The bond must be asked for: one Android starts by
@@ -137,9 +182,19 @@ Device → laptop:
   shows its "Pair with …?" dialog with the numbers: one tap, once. The passkey from
   `ACTION_PAIRING_REQUEST` (BLUETOOTH_CONNECT is enough to receive it) goes to the laptop.
   Declining is remembered until the laptop asks again.
+- While the device's Bluetooth is off (Android's "Bluetooth scanning" can keep LE scans
+  working then, though it lists no bonds), a greeting only tells the state. Bluetooth coming
+  on does for every laptop what a greeting without `ask` does, so a device greeted while off
+  claims (or bonds) then, not at its next link.
 - On `mars.pointer.here`: `requestConnectionPriority(HIGH)` (11.25-15 ms) at once; BALANCED
   30 s after the pointer left. BlueZ has no per-link interval control for a peripheral, so the
   central (the device) sets it.
+- The HID host's connection broadcast (`android.bluetooth.input.profile.action.
+  CONNECTION_STATE_CHANGED`, a hidden class's constant, sent to holders of BLUETOOTH_CONNECT
+  with `EXTRA_TRANSPORT`) is where `keyboard` and `transport` come from (`LaptopKeyboard.kt`).
+  What it saw is dropped when Bluetooth goes off, since that is what clears Android's stored
+  transport, and when the bond changes. The action is a protected broadcast, so no other app
+  can send it.
 - First run asks BLUETOOTH_SCAN and BLUETOOTH_CONNECT together (one "Nearby devices" prompt).
 
 ## The on-screen keyboard

@@ -114,6 +114,18 @@ Bluetooth LE used when no network or cable reaches a device: a link channel, and
 acting as the device's keyboard and mouse. A device bonds once and then "claims" its bond.
 _Avoid_: Bluetooth link alone (it is a `LinkKind`, but the pointer route is a separate thing)
 
+**Standing**:
+The one state of a device on the Bluetooth route, worked out from everything known of it: off,
+unpaired, old pairing, away, no keyboard, classic tried, unheard, reachable. Settings words it
+under "Share pointer and keyboard", and the log says it on every change.
+_Avoid_: Bluetooth state (`mars.bluetooth.state` is the app's packet, one of its inputs), status
+
+**Old pairing**:
+A Bluetooth bond a device still holds for the laptop after the laptop lost its side. It can't
+be used: it is replaced ("Pair again", where the app may remove it) or unpaired by hand in the
+device's Bluetooth settings.
+_Avoid_: stale bond, half pairing
+
 ## The app
 
 **The app**:

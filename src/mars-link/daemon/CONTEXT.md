@@ -273,8 +273,9 @@ pointer sharing. Every second (and on each reachability
 change) it tells the route which devices are linked (for its advertising) and offers each
 reachable device's port to pointer sharing (`Universal::offer_port`: taken only when no port
 is there, so the cable wins while plugged in; `withdraw_port` removes only its own), and emits
-`PointersChanged` when reachability or the paired set changes (`Bluetooth::paired`: the devices
-that own an address). Its packets go out over the link; `mars.bluetooth`
+`PointersChanged` when the route's `Standings` change (`Bluetooth::standings`: any device's facts, which
+reachability is part of, the keyboard's registration with BlueZ, the adapter's alias). Its
+packets go out over the link; `mars.bluetooth`
 on `mars.capabilities`, `mars.bluetooth.state` / `.pair` in through `features.rs`, `Forget`
 also forgets the device's Bluetooth bond.
 
@@ -312,16 +313,20 @@ display, as (key, name, route: "cable", "bluetooth" or "" (linked, no input rout
 height (the device's logical px as turned now; while extended, the output's: see above), rotation, width_mm, height_mm (0 when no dpi),
 corners (logical px; empty when unknown), cutouts (left, top, right, bottom, logical px),
 folds (orientation "vertical"/"horizontal", left, top, right, bottom, state
-"flat"/"half_opened"), bluetooth: "off" (the Bluetooth route isn't running: it runs
-only with pointer sharing), "unpaired" (running, no bond has claimed
-for this device), "paired" (it owns an address but isn't reachable now) or "reachable"), link:
+"flat"/"half_opened"), bluetooth: "off" (the Bluetooth route isn't running, as it runs
+only with pointer sharing, or its keyboard isn't registered with BlueZ) or the route's
+standing for the device ("unpaired", "old_pairing",
+"old_pairing_by_hand", "away", "no_keyboard", "classic_tried", "unheard", "reachable":
+`../bluetooth/CONTEXT.md`, `routes.rs`), link:
 the same kind `Devices()` gives (one value per link, `DeviceView::link` in the core).
 `PointersChanged` on a new or changed display, when a device's display turns on or off, on every `DevicesChanged`, when reachability
-changes and when the set of paired devices changes (checked on the route's 1 s tick). `PlacePointers(a(siiii))` (key, x, y, width, height in the
+changes and when a device's Bluetooth standing changes. `PlacePointers(a(siiii))` (key, x, y, width, height in the
 compositor's logical layout) replaces every placement; the shell's arrangement module sends it
 at start, on each change, and when the service gets a new owner (kept in memory only).
 `PairBluetooth(s) -> b` asks the device to bond over Bluetooth now (false when the route is
-off). `BluetoothAudio() -> as` (devices whose own sound may play on the laptop over
+off). `BluetoothName() -> s` is the name devices list the laptop under in their Bluetooth
+settings (the adapter's alias; "" while the route is off or no adapter is known).
+`BluetoothAudio() -> as` (devices whose own sound may play on the laptop over
 Bluetooth; empty while the route is off) and `SetBluetoothAudio(s device, b on) -> b` (false
 when the route is off or the device owns no Bluetooth address; sends `PointersChanged`); the
 rule behind it is in `../bluetooth/CONTEXT.md`. `PointerOn() -> s` (key of the device holding the pointer, "" for the laptop) and the signal

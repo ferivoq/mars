@@ -16,6 +16,7 @@ use zbus::interface;
 use zbus::object_server::SignalEmitter;
 use zbus::zvariant::Type;
 
+use crate::bluetooth::BluetoothRoute;
 use crate::cameras::CameraRow;
 use crate::cameras::Cameras;
 use crate::clipboard::text_packet;
@@ -170,6 +171,13 @@ impl LinkService {
             .pointers
             .bluetooth()
             .is_some_and(|bluetooth| bluetooth.ask_to_pair(key)))
+    }
+
+    fn bluetooth_name(&self) -> String {
+        self.pointers
+            .bluetooth()
+            .and_then(BluetoothRoute::alias)
+            .unwrap_or_default()
     }
 
     fn bluetooth_audio(&self) -> Vec<String> {
