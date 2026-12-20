@@ -22,6 +22,7 @@ Item {
     readonly property real oy: height * (1 - k) / 2 + pan.value
     readonly property alias ink: stroke
     readonly property alias inkAmount: inked
+    readonly property real markArm: areaMarks.arm
 
     function toDoc(x: real, y: real): point {
         return Qt.point((x - ox) / k, (y - oy) / k)
@@ -126,6 +127,7 @@ Item {
         }
 
         CornerMarks {
+            id: areaMarks
             visible: shaded.value > canvas.hidden
             area: canvas.choice.boxShown
             color: Theme.alpha(Theme.fgBright, shaded.value)

@@ -35,13 +35,17 @@ Everything chosen is in "doc" coordinates: logical px of the frozen shot. The ca
 - A loop smaller than 16 px past its 8 px pad is a tap: a word, else core's section under the
   point, else it clears. With words chosen, a drag on text changes them; a press inside a
   multi-word choice drags its nearer end; Shift moves only the focus end.
-- An area's frame is dragged to resize it: a press within 12 px of its line takes that edge, and
-  within 34 px of a corner along it (a third of a short side) both. The area keeps to the shot
-  and to 24 px a side. Core hears of the new area on release (`lens.select` crops and reads),
-  and a drag of under 4 px puts the area back.
+- An area's frame is dragged to resize it, in circle mode: a press within 12 px outside its line
+  or a quarter of its shorter side inside (12 px at most) takes that edge, and both edges where
+  the corner mark's arm reaches (`CornerMarks.arm`). The area keeps to the shot and to 24 px a
+  side, or its own side when that is less. A press that moves under 4 px is the tap it always
+  was (a one-line area is mostly frame).
+- While an edge is held, `Choice.box` is still the area core has; only what is drawn follows the
+  pointer (`resizedBox`), and core hears on release (`lens.select` crops and reads). So the
+  card's slide waits too: a pan under the pointer would move the edge it holds, which moves the
+  pan again.
 - The card slides up so the sheet doesn't cover the choice, never pushing it under the top bar
-  (84 + 50 px). The slide follows the area as it was last sent (`Choice.boxAtRest`): a pan under
-  the pointer would move the edge it holds, which moves the pan again.
+  (84 + 50 px).
 - Keys (LensKeys): Escape steps back one thing at a time; letters are shortcuts only while the
   sheet is up and no field has the keyboard; typing with nothing chosen goes into the search
   pill. A field forwards its keys first.

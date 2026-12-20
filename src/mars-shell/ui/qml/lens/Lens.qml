@@ -169,7 +169,7 @@ LayerSurface {
     function panFor(sheetHeight: real): real {
         if (!sheetUp)
             return 0
-        const box = picks.boxed ? picks.boxAtRest : picks.pickedBox()
+        const box = picks.boxed ? picks.box : picks.pickedBox()
         const k = view.k
         const top = box.y * k + height * (1 - k) / 2
         const bottom = (box.y + box.height) * k + height * (1 - k) / 2

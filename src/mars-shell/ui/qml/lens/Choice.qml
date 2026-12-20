@@ -8,7 +8,8 @@ QtObject {
     property bool boxed: false
     property rect box
     property rect boxFrom
-    property rect boxAtRest
+    property bool resizing: false
+    property rect resizedBox
     readonly property real reveal: unfolding.value
     property int anchorWord: -1
     property int focusWord: -1
@@ -28,10 +29,10 @@ QtObject {
     readonly property int tapSlack: 4
     readonly property real lineWeight: 3
     readonly property int gripReach: 12
-    readonly property int cornerReach: 34
-    readonly property real cornerShare: 3
+    readonly property real gripInnerShare: 4
     readonly property int smallestSide: 24
-    readonly property rect boxShown: Qt.rect(
+    readonly property rect boxShown: resizing ? resizedBox : boxUnfolding
+    readonly property rect boxUnfolding: Qt.rect(
         boxFrom.x + (box.x - boxFrom.x) * reveal,
         boxFrom.y + (box.y - boxFrom.y) * reveal,
         Math.max(1, boxFrom.width + (box.width - boxFrom.width) * reveal),
@@ -54,6 +55,7 @@ QtObject {
     function moved(): void {
         ++changes
         tapHeld = false
+        resizing = false
     }
 
     function sendPick(): void {
@@ -121,11 +123,11 @@ QtObject {
     }
 
     function selectRegion(x: real, y: real, w: real, h: real): void {
+        const shownNow = boxShown
         moved()
         pickOwed = false
-        boxFrom = boxed ? boxShown : Qt.rect(x + w * growsFrom, y + h * growsFrom, w * (1 - 2 * growsFrom), h * (1 - 2 * growsFrom))
+        boxFrom = boxed ? shownNow : Qt.rect(x + w * growsFrom, y + h * growsFrom, w * (1 - 2 * growsFrom), h * (1 - 2 * growsFrom))
         box = Qt.rect(x, y, w, h)
-        boxAtRest = box
         boxed = true
         anchorWord = -1
         focusWord = -1
@@ -134,42 +136,44 @@ QtObject {
         lens.regionChosen(box)
     }
 
-    function gripAt(x: real, y: real): string {
+    function gripAt(x: real, y: real, cornerArm: real): string {
         if (!boxed)
             return ""
-        const left = Math.abs(x - box.x)
-        const right = Math.abs(x - box.x - box.width)
-        const top = Math.abs(y - box.y)
-        const bottom = Math.abs(y - box.y - box.height)
-        const outside = Math.max(box.x - x, x - box.x - box.width, box.y - y, y - box.y - box.height)
-        if (outside > gripReach || Math.min(left, right, top, bottom) > gripReach)
+        const left = x - box.left
+        const right = box.right - x
+        const top = y - box.top
+        const bottom = box.bottom - y
+        const inside = Math.min(left, right, top, bottom)
+        const reachInside = Math.min(gripReach, Math.min(box.width, box.height) / gripInnerShare)
+        if (inside < -gripReach || inside > reachInside)
             return ""
-        const cornerWide = Math.max(gripReach, Math.min(cornerReach, box.width / cornerShare))
-        const cornerTall = Math.max(gripReach, Math.min(cornerReach, box.height / cornerShare))
-        const across = Math.min(left, right) > cornerWide ? "" : left <= right ? "left" : "right"
-        const along = Math.min(top, bottom) > cornerTall ? "" : top <= bottom ? "top" : "bottom"
+        const across = Math.min(left, right) > cornerArm ? "" : left <= right ? "left" : "right"
+        const along = Math.min(top, bottom) > cornerArm ? "" : top <= bottom ? "top" : "bottom"
         return `${along} ${across}`.trim()
     }
 
-    function resize(grip: string, from: rect, dx: real, dy: real): void {
-        let left = from.x
-        let top = from.y
-        let right = from.x + from.width
-        let bottom = from.y + from.height
-        if (grip.includes("left"))
-            left = Math.max(0, Math.min(left + dx, right - smallestSide))
-        if (grip.includes("right"))
-            right = Math.min(lens.shotWidth, Math.max(right + dx, left + smallestSide))
-        if (grip.includes("top"))
-            top = Math.max(0, Math.min(top + dy, bottom - smallestSide))
-        if (grip.includes("bottom"))
-            bottom = Math.min(lens.shotHeight, Math.max(bottom + dy, top + smallestSide))
-        unfolding.jump(1)
-        box = Qt.rect(left, top, right - left, bottom - top)
+    function resize(grip: string, dx: real, dy: real): void {
+        if (!resizing)
+            moved()
+        const leastWide = Math.min(smallestSide, box.width)
+        const leastTall = Math.min(smallestSide, box.height)
+        const left = grip.includes("left") ? Math.max(0, Math.min(box.left + dx, box.right - leastWide)) : box.left
+        const right = grip.includes("right") ? Math.min(lens.shotWidth, Math.max(box.right + dx, box.left + leastWide)) : box.right
+        const top = grip.includes("top") ? Math.max(0, Math.min(box.top + dy, box.bottom - leastTall)) : box.top
+        const bottom = grip.includes("bottom") ? Math.min(lens.shotHeight, Math.max(box.bottom + dy, box.top + leastTall)) : box.bottom
+        resizedBox = Qt.rect(left, top, right - left, bottom - top)
+        resizing = true
     }
 
     function settle(): void {
-        selectRegion(box.x, box.y, box.width, box.height)
+        if (resizedBox === box)
+            dropResize()
+        else
+            selectRegion(resizedBox.x, resizedBox.y, resizedBox.width, resizedBox.height)
+    }
+
+    function dropResize(): void {
+        resizing = false
     }
 
     function clear(): void {
