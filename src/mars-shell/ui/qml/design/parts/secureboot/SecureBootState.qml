@@ -14,6 +14,9 @@ QtObject {
     readonly property bool besideWindows: told.other_os === true
     readonly property string failure: told.message ?? ""
     readonly property bool unfinished: told.unfinished === true
+    readonly property bool fwupdUnsigned: told.fwupd_unsigned === true
+    readonly property string fwupdFailure: told.fwupd_message ?? ""
+    readonly property bool signsFwupdAgain: fwupdUnsigned && bootState === "on"
     readonly property bool signsUpdates: told.sbctl !== false
     readonly property string unreadable: told.unavailable ?? ""
     readonly property bool troubled: trouble !== "" || (failure !== "" || unreadable !== "") && !enrolling
@@ -44,7 +47,7 @@ QtObject {
 
     function act(from: Item): void {
         trouble = ""
-        if (unfinished) {
+        if (unfinished || signsFwupdAgain) {
             turnOn()
             return
         }
@@ -90,13 +93,17 @@ QtObject {
         case "switch_off":
             return "Almost on. It needs turning on in the firmware settings."
         case "on":
-            return "On. Only software you trust can start this computer."
+            return fwupdUnsigned ? "On. Firmware updates that install during a restart need one more step."
+                                 : "On. Only software you trust can start this computer."
         }
         return "Only lets software you trust start this computer."
     }
     function noteNow(): string {
         if (unfinished || !signsUpdates)
             return ""
+        return stepsNow() || fwupdFailure
+    }
+    function stepsNow(): string {
         const opening = opensFirmware ? "1. Restart into the firmware settings with the button."
                                       : "1. Restart, and while it starts press the key that opens the firmware settings, often F2, F10, F12 or Delete."
         switch (bootState) {
@@ -112,6 +119,8 @@ QtObject {
             return ""
         if (unfinished && (bootState === "pending" || bootState === "switch_off" || bootState === "on"))
             return "Try again"
+        if (signsFwupdAgain)
+            return fwupdFailure !== "" ? "Try again" : "Finish"
         switch (bootState) {
         case "off":
         case "switch_off":

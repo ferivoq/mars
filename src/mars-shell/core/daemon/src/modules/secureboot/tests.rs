@@ -10,8 +10,8 @@ use std::process;
 use std::thread;
 
 use super::firmware::{self, Firmware};
-use super::root_half::RootHalf;
-use super::state::{self, Enrolled, Installed, Machine, State};
+use super::root_half::{RootHalf, Stopped};
+use super::state::{self, Enrolled, Installed, Machine, Seen, State};
 
 const GLOBAL: &str = "8be4df61-93ca-11d2-aa0d-00e098032b8c";
 
@@ -32,6 +32,7 @@ fn ready(enrolled: Enrolled) -> Machine {
         enrolled,
         other_os: false,
         finished: true,
+        fwupd: true,
     }
 }
 
@@ -211,7 +212,7 @@ fn states_go_on_the_wire_in_snake_case() {
 fn the_helpers_status_is_the_machine() {
     let (root, heard) = helper_answering(
         "status",
-        "ok {\"image\":true,\"enrolled\":\"this_boot\",\"other_os\":true,\"sbctl\":true,\"finished\":false}\n",
+        "ok {\"image\":true,\"enrolled\":\"this_boot\",\"other_os\":true,\"sbctl\":true,\"finished\":false,\"fwupd\":false}\n",
     );
     let machine = RootHalf::at(root.clone()).machine().unwrap();
     assert_eq!(heard.join().unwrap(), "status\n");
@@ -226,6 +227,7 @@ fn the_helpers_status_is_the_machine() {
             enrolled: Enrolled::ThisBoot,
             other_os: true,
             finished: false,
+            fwupd: false,
         }
     );
 }
@@ -237,15 +239,66 @@ fn keys_in_with_a_boot_file_left_unsigned_are_unfinished() {
         finished: false,
         ..ready(enrolled)
     };
-    let unfinished = |machine| state::state_of(off, machine).map(|seen| seen.unfinished);
+    let unfinished = |machine| state::state_of(off, machine).map(Seen::unfinished);
     assert_eq!(unfinished(left(Enrolled::ThisBoot)), Some(true));
     assert_eq!(unfinished(left(Enrolled::Earlier)), Some(true));
     assert_eq!(unfinished(left(Enrolled::No)), Some(false));
     assert_eq!(unfinished(ready(Enrolled::Earlier)), Some(false));
     let on = firmware(Some(true), false);
     assert_eq!(
-        state::state_of(on, left(Enrolled::Earlier)).map(|seen| (seen.state, seen.unfinished)),
+        state::state_of(on, left(Enrolled::Earlier)).map(|seen| (seen.state, seen.unfinished())),
         Some((State::On, true))
+    );
+}
+
+#[test]
+fn keys_in_with_fwupds_loader_unsigned_say_so_and_are_not_unfinished() {
+    let off = firmware(Some(false), false);
+    let left = |enrolled| Machine {
+        fwupd: false,
+        ..ready(enrolled)
+    };
+    let told = |machine| {
+        state::state_of(off, machine).map(|seen| (seen.unfinished(), seen.fwupd_unsigned()))
+    };
+    assert_eq!(told(left(Enrolled::Earlier)), Some((false, true)));
+    assert_eq!(told(left(Enrolled::ThisBoot)), Some((false, true)));
+    assert_eq!(told(left(Enrolled::No)), Some((false, false)));
+    assert_eq!(told(ready(Enrolled::Earlier)), Some((false, false)));
+}
+
+#[test]
+fn a_helper_that_says_nothing_of_fwupd_counts_its_loader_signed() {
+    let (root, heard) = helper_answering(
+        "no-fwupd-word",
+        "ok {\"image\":true,\"enrolled\":\"earlier\",\"other_os\":false,\"sbctl\":true,\"finished\":true}\n",
+    );
+    let machine = RootHalf::at(root.clone()).machine().unwrap();
+    heard.join().unwrap();
+    fs::remove_dir_all(&root).unwrap();
+    assert!(machine.fwupd);
+}
+
+#[test]
+fn fwupds_loader_left_unsigned_reads_as_firmware_updates_not_secure_boot() {
+    let (root, heard) = helper_answering(
+        "fwupd-unsigned",
+        "failed: firmware updates: couldn't read the file\n",
+    );
+    let failure = RootHalf::at(root.clone()).enroll().unwrap_err();
+    heard.join().unwrap();
+    fs::remove_dir_all(&root).unwrap();
+    assert_eq!(
+        (
+            failure.error.code,
+            failure.error.msg.as_str(),
+            failure.stopped
+        ),
+        (
+            "failed",
+            "fwupd's loader isn't ready: couldn't read the file.",
+            Stopped::AtFwupdsLoader
+        )
     );
 }
 
@@ -300,7 +353,7 @@ fn a_helper_failure_reads_as_a_sentence() {
             "Secure Boot wasn't turned on: the firmware refused the keys."
         )
     );
-    assert!(!failure.keys_in);
+    assert_eq!(failure.stopped, Stopped::BeforeTheKeys);
 }
 
 #[test]
@@ -312,7 +365,7 @@ fn a_failure_after_the_keys_went_in_is_told_apart() {
     let failure = RootHalf::at(root.clone()).enroll().unwrap_err();
     heard.join().unwrap();
     fs::remove_dir_all(&root).unwrap();
-    assert!(failure.keys_in);
+    assert_eq!(failure.stopped, Stopped::WithBootFilesLeft);
     assert_eq!(
         failure.error.msg,
         "Secure Boot wasn't turned on: the keys went in, but /efi/EFI/mars/mars.efi isn't signed. Don't restart until it is."
@@ -326,7 +379,7 @@ fn a_dismissed_password_is_denied() {
     heard.join().unwrap();
     fs::remove_dir_all(&root).unwrap();
     assert_eq!(failure.error.code, "denied");
-    assert!(!failure.keys_in);
+    assert_eq!(failure.stopped, Stopped::BeforeTheKeys);
 }
 
 #[test]
@@ -406,7 +459,7 @@ fn without_sbctl_keys_already_in_still_apply_and_say_sbctl_is_missing() {
     fs::remove_dir_all(&root).unwrap();
     let seen = state.unwrap().seen.unwrap();
     assert_eq!(
-        (seen.state, seen.sbctl, seen.unfinished),
+        (seen.state, seen.sbctl, seen.unfinished()),
         (State::On, false, false)
     );
 }

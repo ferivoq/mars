@@ -3,7 +3,7 @@ use std::mem;
 use serde_json::{Value, json};
 
 use super::firmware::Firmware;
-use super::root_half::EnrollFailure;
+use super::root_half::{EnrollFailure, Stopped};
 use super::state::{Seen, StateRead};
 use crate::mailbox::CmdError;
 
@@ -34,6 +34,7 @@ pub(super) struct Tracked {
     seen: Option<Seen>,
     message: Option<String>,
     keys_in_failure: Option<String>,
+    fwupd_failure: Option<String>,
     enrolling: bool,
     reading: Reading,
 }
@@ -105,9 +106,16 @@ impl Tracked {
         self.enrolling = false;
         self.take(after);
         match outcome {
-            Ok(()) => self.keys_in_failure = None,
-            Err(failure) if failure.keys_in => {
+            Ok(()) => {
+                self.keys_in_failure = None;
+                self.fwupd_failure = None;
+            }
+            Err(failure) if failure.stopped == Stopped::WithBootFilesLeft => {
                 self.keys_in_failure = Some(failure.error.msg.clone());
+            }
+            Err(failure) if failure.stopped == Stopped::AtFwupdsLoader => {
+                self.keys_in_failure = None;
+                self.fwupd_failure = Some(failure.error.msg.clone());
             }
             Err(failure) if failure.error.code != DENIED => {
                 self.message = Some(failure.error.msg.clone());
@@ -138,8 +146,10 @@ impl Tracked {
             Known::Unavailable(why) => Some(why.as_str()),
             Known::Unread | Known::Read => None,
         };
-        let unfinished = self.seen.is_some_and(|seen| seen.unfinished);
+        let unfinished = self.seen.is_some_and(Seen::unfinished);
+        let fwupd_unsigned = self.seen.is_some_and(Seen::fwupd_unsigned);
         let keys_in_failure = self.keys_in_failure.as_deref().filter(|_| unfinished);
+        let fwupd_failure = self.fwupd_failure.as_deref().filter(|_| fwupd_unsigned);
         json!({
             "read": self.known != Known::Unread,
             "applies": self.seen.is_some(),
@@ -148,6 +158,8 @@ impl Tracked {
             "enrolling": self.enrolling,
             "message": self.message.as_deref().or(keys_in_failure),
             "unfinished": unfinished,
+            "fwupd_unsigned": fwupd_unsigned,
+            "fwupd_message": fwupd_failure,
             "sbctl": self.seen.is_none_or(|seen| seen.sbctl),
             "unavailable": unavailable,
             "firmware_setup": self.firmware.is_some_and(|firmware| firmware.opens_setup),
@@ -160,8 +172,11 @@ impl Tracked {
                 if seen.map(|seen| seen.state) != self.seen.map(|seen| seen.state) {
                     self.message = None;
                 }
-                if !seen.is_some_and(|seen| seen.unfinished) {
+                if !seen.is_some_and(Seen::unfinished) {
                     self.keys_in_failure = None;
+                }
+                if !seen.is_some_and(Seen::fwupd_unsigned) {
+                    self.fwupd_failure = None;
                 }
                 self.firmware = Some(firmware);
                 self.seen = seen;

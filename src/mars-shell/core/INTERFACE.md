@@ -4178,8 +4178,8 @@ whether Windows shares the ESP come from the root helper `/usr/lib/mars/root/sec
 variable, and only when a client starts following the topic or `secureboot.read` asks (the
 Welcome's module, while its stage isn't `finished`). Nothing polls.
 - State `secureboot {read: b, applies: b, state: "off"|"setup_mode"|"pending"|"switch_off"|"on",
-  enrolling: b, message: s|null, unfinished: b, sbctl: b, unavailable: s|null, firmware_setup: b,
-  other_os: b}`. `read` once a read
+  enrolling: b, message: s|null, unfinished: b, fwupd_unsigned: b, fwupd_message: s|null, sbctl: b,
+  unavailable: s|null, firmware_setup: b, other_os: b}`. `read` once a read
   finished, or at start where the firmware has no `SecureBoot` variable or couldn't be read.
   `firmware_setup`, from the last firmware read, is bit 0 of the firmware's `OsIndicationsSupported` (it can be asked to open its
   settings at the next start): while false, offer no restart into the firmware settings and say to
@@ -4205,7 +4205,15 @@ Welcome's module, while its stage isn't `finished`). Nothing polls.
   the keys in and left it so ("… the keys went in, but …") keeps that sentence in `message`
   (under a later failure, and back once that one goes) while `unfinished` stays, until a later
   `secureboot.enroll` succeeds; neither nobody following nor a dismissed password clears it.
-  Without such a sentence (a core started since) the ui words it itself. `unavailable` why the last read failed (the helper, or a firmware
+  Without such a sentence (a core started since) the ui words it itself. `fwupd_unsigned` from
+  the helper's status too: the platform key is the machine's own and fwupd's loader
+  (`/usr/lib/fwupd/efi/fwupdx64.efi`, where fwupd-efi is installed) has no copy signed by its key
+  or isn't listed for re-signing, so firmware updates that finish at a restart fail with Secure
+  Boot on. The machine still starts, so it is never `unfinished`, and false while `unfinished`
+  (finishing signs both); a helper that doesn't say counts it signed. `fwupd_message` the last
+  enrolment's failure to sign it ("fwupd's loader isn't ready: WHY."), never in
+  `message`, shown only while `fwupd_unsigned` and gone once a `secureboot.enroll` succeeds or the
+  status says it is signed. `unavailable` why the last read failed (the helper, or a firmware
   variable that couldn't be read), a sentence, while the state stays the last one read; null once
   a read works. A first read that failed shows `read` and `unavailable` with `applies` false: the
   Welcome sends `secureboot.read` again once each time it opens while it shows so, and Settings >
@@ -4237,7 +4245,12 @@ Welcome's module, while its stage isn't `finished`). Nothing polls.
   isn't signed. Don't restart until it is.", "FILE, FILE aren't signed. Don't restart until
   they are.", or "… updates wouldn't sign the boot files again (WHY). Try again before the next
   update."); the state is then `pending` (or whatever it was) with that `message` and
-  `unfinished`. `denied` for a refused,
+  `unfinished`. fwupd's loader is signed to its `.signed` copy and listed the same way, only
+  once the keys are in and every boot file is done, so it never stops the keys going in: failing,
+  it is `failed` with "fwupd's loader isn't ready: WHY." (sbctl's words), kept as
+  `fwupd_message` with `fwupd_unsigned`; a machine whose keys went in before fwupd came finishes
+  it with one more `secureboot.enroll`, and while that is all that is left every failure but
+  `denied` is worded so, refusals too. `denied` for a refused,
   dismissed or timed-out password, `failed` with the sentence `message` shows, `unavailable`
   when the helper's socket isn't installed yet ("Secure Boot can't be turned on from here until
   the next update."; also, before any helper is asked, where the firmware has no `SecureBoot`

@@ -479,7 +479,12 @@ on with `unfinished` (the helper's status: the keys are in but a boot file isn't
 listed for re-signing, so restarting might not start) says files still need signing (or shows
 the failure's `message`) and offers Try again, which sends `secureboot.enroll` to finish it,
 and no steps. With `sbctl` false (keys in, sbctl removed) it says updates won't be signed until
-sbctl is installed again, with no button and no steps. A refusal only the reply
+sbctl is installed again, with no button and no steps. On with `fwupd_unsigned` (only fwupd's
+loader is left to sign: restarting is safe, firmware updates that install at a restart aren't)
+says firmware updates need one more step and offers Finish, or Try again once a try failed;
+before it is on that waits. A failure to sign it (`fwupd_message`) is a plain note under the
+row, where the steps aren't, never the red failure words, so pending still reads Restart to
+finish with its Restart. A refusal only the reply
 carries (another session acting, one already running, no answer) and a restart that didn't
 start show the reply until the state moves.
 

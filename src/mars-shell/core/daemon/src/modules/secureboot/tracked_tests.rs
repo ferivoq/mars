@@ -1,8 +1,8 @@
 use serde_json::{Value, json};
 
 use super::firmware::Firmware;
-use super::root_half::EnrollFailure;
-use super::state::{Seen, State, StateRead};
+use super::root_half::{EnrollFailure, Stopped};
+use super::state::{LeftToSign, Seen, State, StateRead};
 use super::tracked::{self, Tracked};
 use crate::mailbox::CmdError;
 
@@ -25,7 +25,7 @@ fn turning_on_failed() -> Result<(), EnrollFailure> {
 fn keys_in_unsigned() -> Result<(), EnrollFailure> {
     Err(EnrollFailure {
         error: CmdError::new("failed", KEYS_IN_UNSIGNED.into()),
-        keys_in: true,
+        stopped: Stopped::WithBootFilesLeft,
     })
 }
 
@@ -47,7 +47,7 @@ fn seen(state: State) -> Seen {
     Seen {
         state,
         other_os: false,
-        unfinished: false,
+        left_to_sign: LeftToSign::Nothing,
         sbctl: true,
     }
 }
@@ -56,7 +56,7 @@ fn found_unfinished(state: State) -> StateRead {
     StateRead {
         firmware: with_secure_boot(),
         seen: Some(Seen {
-            unfinished: true,
+            left_to_sign: LeftToSign::BootFiles,
             ..seen(state)
         }),
     }
@@ -382,4 +382,81 @@ fn whether_sbctl_is_installed_is_published_from_the_status() {
     );
     read_in(&mut tracked, State::SwitchOff);
     assert_eq!(tracked.published()["sbctl"], json!(true));
+}
+
+#[test]
+fn fwupds_loader_left_unsigned_is_published_from_the_status() {
+    let mut tracked = Tracked::default();
+    assert!(tracked.read_now());
+    assert!(!tracked.read_done(Ok(StateRead {
+        firmware: with_secure_boot(),
+        seen: Some(Seen {
+            left_to_sign: LeftToSign::FwupdLoader,
+            ..seen(State::On)
+        }),
+    })));
+    let shown = tracked.published();
+    assert_eq!(
+        (shown["fwupd_unsigned"].clone(), shown["unfinished"].clone()),
+        (json!(true), json!(false))
+    );
+    read_in(&mut tracked, State::On);
+    assert_eq!(tracked.published()["fwupd_unsigned"], json!(false));
+}
+
+const FWUPD_FAILED: &str = "fwupd's loader isn't ready: couldn't read the file.";
+
+fn fwupd_failed() -> Result<(), EnrollFailure> {
+    Err(EnrollFailure {
+        error: CmdError::new("failed", FWUPD_FAILED.into()),
+        stopped: Stopped::AtFwupdsLoader,
+    })
+}
+
+fn found_fwupd_unsigned(state: State) -> StateRead {
+    StateRead {
+        firmware: with_secure_boot(),
+        seen: Some(Seen {
+            left_to_sign: LeftToSign::FwupdLoader,
+            ..seen(state)
+        }),
+    }
+}
+
+#[test]
+fn fwupds_loader_failing_keeps_its_words_apart_from_the_message() {
+    let mut tracked = Tracked::default();
+    read_in(&mut tracked, State::SetupMode);
+    tracked.enroll_started();
+    tracked.enroll_done(&fwupd_failed(), Ok(found_fwupd_unsigned(State::Pending)));
+    let shown = tracked.published();
+    assert_eq!(shown["message"], Value::Null);
+    assert_eq!(shown["fwupd_message"], json!(FWUPD_FAILED));
+    assert_eq!(shown["unfinished"], json!(false));
+    tracked.unfollowed();
+    assert_eq!(tracked.published()["fwupd_message"], json!(FWUPD_FAILED));
+}
+
+#[test]
+fn fwupds_loaders_words_go_once_the_status_says_it_is_signed() {
+    let mut tracked = Tracked::default();
+    read_in(&mut tracked, State::SetupMode);
+    tracked.enroll_started();
+    tracked.enroll_done(&fwupd_failed(), Ok(found_fwupd_unsigned(State::On)));
+    read_in(&mut tracked, State::On);
+    assert_eq!(tracked.published()["fwupd_message"], Value::Null);
+    assert!(tracked.read_now());
+    assert!(!tracked.read_done(Ok(found_fwupd_unsigned(State::On))));
+    assert_eq!(tracked.published()["fwupd_message"], Value::Null);
+}
+
+#[test]
+fn a_try_again_that_works_drops_fwupds_loaders_words() {
+    let mut tracked = Tracked::default();
+    read_in(&mut tracked, State::On);
+    tracked.enroll_started();
+    tracked.enroll_done(&fwupd_failed(), Ok(found_fwupd_unsigned(State::On)));
+    tracked.enroll_started();
+    tracked.enroll_done(&Ok(()), Ok(found_fwupd_unsigned(State::On)));
+    assert_eq!(tracked.published()["fwupd_message"], Value::Null);
 }

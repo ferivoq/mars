@@ -34,14 +34,40 @@ pub(super) struct Machine {
     pub(super) enrolled: Enrolled,
     pub(super) other_os: bool,
     pub(super) finished: bool,
+    #[serde(default = "signed_where_not_told")]
+    pub(super) fwupd: bool,
+}
+
+fn signed_where_not_told() -> bool {
+    true
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum LeftToSign {
+    #[default]
+    Nothing,
+    FwupdLoader,
+    BootFiles,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Seen {
     pub(super) state: State,
     pub(super) other_os: bool,
-    pub(super) unfinished: bool,
+    pub(super) left_to_sign: LeftToSign,
     pub(super) sbctl: bool,
+}
+
+impl Seen {
+    #[must_use]
+    pub(super) fn unfinished(self) -> bool {
+        self.left_to_sign == LeftToSign::BootFiles
+    }
+
+    #[must_use]
+    pub(super) fn fwupd_unsigned(self) -> bool {
+        self.left_to_sign == LeftToSign::FwupdLoader
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,7 +96,19 @@ pub(super) fn state_of(firmware: Firmware, machine: Machine) -> Option<Seen> {
     Some(Seen {
         state,
         other_os: machine.other_os,
-        unfinished: keys_in && !machine.finished,
+        left_to_sign: left_to_sign(keys_in, machine),
         sbctl,
     })
+}
+
+fn left_to_sign(keys_in: bool, machine: Machine) -> LeftToSign {
+    if !keys_in {
+        LeftToSign::Nothing
+    } else if !machine.finished {
+        LeftToSign::BootFiles
+    } else if !machine.fwupd {
+        LeftToSign::FwupdLoader
+    } else {
+        LeftToSign::Nothing
+    }
 }

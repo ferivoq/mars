@@ -73,11 +73,30 @@ Firewall's Secure Boot row. Facts the code can't show:
   in and not to restart. Whether that is still so comes from the helper's status
   (`finished`: with our PK in, every file signed by our db key and listed), so `unfinished`, the
   "Try again" and the missing Restart survive a core restart. Core keeps the failure's words
-  ("failed: the keys went in, but …", `EnrollFailure::keys_in`) only for `message`: unlike
+  ("failed: the keys went in, but …", `Stopped::WithBootFilesLeft`) only for `message`: unlike
   other messages they outlast nobody following and a dismissed password, and go once the status
   says finished or an enrol succeeds. Without them the ui words it itself. An enrol with the keys already in (pending, switch_off, or on)
   finishes the signing and listing without enrolling again; it answers at once, without asking,
   only when nothing is left to do.
+- fwupd's loader (`/usr/lib/fwupd/efi/fwupdx64.efi`): with Secure Boot on and
+  `DisableShimForSecureBoot` (Mars boots without shim), fwupd copies `fwupdx64.efi.signed` to the
+  ESP for the restart that finishes a UEFI capsule update, and refuses the update when it is
+  missing. The helper signs it to that copy and lists it in files_db (sbctl's hook watches
+  `usr/lib/**/efi/*.efi*`, so fwupd-efi updates re-sign it). It is reported apart (`fwupd` in the
+  status, `LeftToSign::FwupdLoader` here) because an unsigned one never stops the machine
+  starting: it never counts as `unfinished`, never says not to restart, and the helper signs it
+  only once the keys are in and the boot files are done, so it never stops them going in or takes
+  enroll-keys' time. Its failure is "failed: firmware updates: …" from the helper
+  (`Stopped::AtFwupdsLoader`), worded here as "fwupd's loader isn't ready: …",
+  never "Secure Boot wasn't turned on", and kept as `fwupd_message`, not `message`, the way the
+  keys-in failure is kept: only while the status says it is still unsigned. When only the loader
+  was left before the ask, the helper words every failure so, refusals too (an update running,
+  another enrol): Secure Boot is set up either way. A machine enrolled
+  before fwupd came shows it on its Firewall row once on, and Finish signs it. fwupd's copy on the
+  ESP lands in `EFI/systemd` (fwupd tries systemd-boot's folder before the os-release `ID`'s),
+  which the unsigned-loader check skips. A listing
+  left after fwupd-efi is removed makes sbctl's hook print an error; it still signs every other
+  file.
 - `enroll` takes no arguments: the helper signs and checks only its fixed paths, and polkit's
   `com.marslinux.secureboot.enroll` asks an admin's password every time (`auth_admin`: it
   changes what the firmware trusts), giving up after 3 minutes. A dismissed password is

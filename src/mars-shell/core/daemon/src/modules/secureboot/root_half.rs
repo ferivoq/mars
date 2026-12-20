@@ -13,6 +13,9 @@ const FAILED: &str = "failed";
 const HELPER_FAILED: &str = "failed: ";
 const HELPER_REFUSED: &str = "refused: ";
 const HELPER_KEYS_IN: &str = "failed: the keys went in, but ";
+const HELPER_FIRMWARE_UPDATES: &str = "failed: firmware updates: ";
+const TURNED_ON: &str = "Secure Boot wasn't turned on";
+const FWUPD_NOT_READY: &str = "fwupd's loader isn't ready";
 const WORDING: Wording = Wording {
     not_set_up: "Secure Boot can't be turned on from here until the next update.",
     denied: "Secure Boot wasn't turned on: not allowed.",
@@ -23,17 +26,24 @@ pub(super) struct RootHalf {
     root: PathBuf,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Stopped {
+    BeforeTheKeys,
+    WithBootFilesLeft,
+    AtFwupdsLoader,
+}
+
 #[derive(Debug)]
 pub(super) struct EnrollFailure {
     pub(super) error: CmdError,
-    pub(super) keys_in: bool,
+    pub(super) stopped: Stopped,
 }
 
 impl From<CmdError> for EnrollFailure {
     fn from(error: CmdError) -> EnrollFailure {
         EnrollFailure {
             error,
-            keys_in: false,
+            stopped: Stopped::BeforeTheKeys,
         }
     }
 }
@@ -82,17 +92,29 @@ impl RootHalf {
     }
 
     pub(super) fn enroll(&self) -> Result<(), EnrollFailure> {
-        root_socket::asked(&self.root.join(SOCKET), ENROLL, PASSWORD_ASK_WITHIN).map_err(
-            |failure| EnrollFailure {
-                keys_in: left_keys_in(&failure),
-                error: in_words(&failure, "Secure Boot wasn't turned on"),
-            },
-        )
+        root_socket::asked(&self.root.join(SOCKET), ENROLL, PASSWORD_ASK_WITHIN)
+            .map_err(|failure| enroll_failure(&failure))
     }
 }
 
-fn left_keys_in(failure: &RootFailure) -> bool {
-    matches!(failure, RootFailure::Refused(reason) if reason.starts_with(HELPER_KEYS_IN))
+fn enroll_failure(failure: &RootFailure) -> EnrollFailure {
+    let RootFailure::Refused(reason) = failure else {
+        return EnrollFailure::from(failure.to_cmd_error(&WORDING));
+    };
+    if let Some(said) = reason.strip_prefix(HELPER_FIRMWARE_UPDATES) {
+        return EnrollFailure {
+            error: said_in_words(FWUPD_NOT_READY, said),
+            stopped: Stopped::AtFwupdsLoader,
+        };
+    }
+    EnrollFailure {
+        error: in_words(failure, TURNED_ON),
+        stopped: if reason.starts_with(HELPER_KEYS_IN) {
+            Stopped::WithBootFilesLeft
+        } else {
+            Stopped::BeforeTheKeys
+        },
+    }
 }
 
 fn in_words(failure: &RootFailure, outcome: &str) -> CmdError {
@@ -103,10 +125,14 @@ fn in_words(failure: &RootFailure, outcome: &str) -> CmdError {
         .strip_prefix(HELPER_FAILED)
         .or_else(|| reason.strip_prefix(HELPER_REFUSED))
     {
-        Some(said) => CmdError::new(
-            FAILED,
-            format!("{outcome}: {}.", said.trim_end_matches('.')),
-        ),
+        Some(said) => said_in_words(outcome, said),
         None => failure.to_cmd_error(&WORDING),
     }
+}
+
+fn said_in_words(outcome: &str, said: &str) -> CmdError {
+    CmdError::new(
+        FAILED,
+        format!("{outcome}: {}.", said.trim_end_matches('.')),
+    )
 }

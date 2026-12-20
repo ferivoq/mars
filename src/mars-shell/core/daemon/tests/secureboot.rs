@@ -34,6 +34,7 @@ const SETTLE: Duration = Duration::from_millis(600);
 struct Helper {
     enrolled: &'static str,
     finished: bool,
+    fwupd: bool,
     heard: Vec<String>,
     held: Vec<&'static str>,
 }
@@ -48,6 +49,7 @@ impl Helper {
                     "other_os": false,
                     "sbctl": true,
                     "finished": self.enrolled != "no" && self.finished,
+                    "fwupd": self.enrolled != "no" && self.fwupd,
                 });
                 format!("ok {machine}")
             }
@@ -87,6 +89,7 @@ impl Machine {
             helper: Arc::new(Mutex::new(Helper {
                 enrolled: "no",
                 finished: true,
+                fwupd: true,
                 heard: Vec::new(),
                 held: Vec::new(),
             })),
@@ -412,4 +415,22 @@ fn keys_in_with_a_boot_file_unsigned_are_unfinished_from_the_status_alone() {
     assert_eq!(state["unfinished"], true);
     assert_eq!(state["message"], Value::Null);
     assert_eq!(state["sbctl"], true);
+}
+
+#[test]
+fn keys_in_with_fwupds_loader_unsigned_say_so_without_being_unfinished() {
+    let machine = Machine::new("fwupd-unsigned").in_setup_mode().with_helper();
+    machine.leaves_setup_mode();
+    {
+        let mut helper = machine.helper.lock().unwrap();
+        helper.enrolled = "earlier";
+        helper.fwupd = false;
+    }
+    let core = machine.core();
+
+    let state = Follower::of(&core).state_when(is_read);
+
+    assert_eq!(state["state"], "switch_off");
+    assert_eq!(state["fwupd_unsigned"], true);
+    assert_eq!(state["unfinished"], false);
 }
