@@ -22,6 +22,10 @@ QtObject {
     readonly property string action: actionNow()
     readonly property Component below: note !== "" ? noting : null
     readonly property Component trail: action !== "" ? acting : null
+    readonly property RestartAsk restart: RestartAsk {
+        menu: secureBoot.menu
+        onFailed: problem => secureBoot.trouble = problem
+    }
 
     readonly property Component noting: Component {
         RowNote {
@@ -47,13 +51,13 @@ QtObject {
         switch (bootState) {
         case "off":
         case "switch_off":
-            menu.confirm(from, "Restart", "Restart into the firmware settings? Save your work first.", () => secureBoot.restartWith("session.reboot_firmware"))
+            restart.askIntoFirmwareSettings(from)
             break
         case "setup_mode":
             turnOn()
             break
         case "pending":
-            menu.confirm(from, "Restart", "Restart now? Save your work first.", () => secureBoot.restartWith("session.reboot"))
+            restart.ask(from)
             break
         }
     }
@@ -61,13 +65,6 @@ QtObject {
         Core.call("secureboot.enroll", {}, (ok, reply) => {
             Core.logged("secure boot: turn on")(ok, reply)
             if (!ok && reply.code !== "denied" && reply.code !== "failed")
-                secureBoot.trouble = Format.failure(reply)
-        })
-    }
-    function restartWith(verb: string): void {
-        Core.call(verb, {}, (ok, reply) => {
-            Core.logged("secure boot: " + verb)(ok, reply)
-            if (!ok)
                 secureBoot.trouble = Format.failure(reply)
         })
     }

@@ -8,6 +8,7 @@ Item {
     property string text
     property string action
     property real inset: 0
+    readonly property Item control: button
     signal acted()
 
     implicitHeight: Math.max(button.implicitHeight, words.implicitHeight)
@@ -22,7 +23,7 @@ Item {
     Txt {
         id: words
         x: mark.x + mark.width + Tokens.controlGap
-        width: Math.max(0, button.x - x - Tokens.controlGap)
+        width: Math.max(0, (button.visible ? button.x - Tokens.controlGap : line.width - line.inset) - x)
         height: parent.height
         elide: Text.ElideRight
         role: "sub"
@@ -33,6 +34,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: line.inset
         anchors.verticalCenter: parent.verticalCenter
+        visible: line.action !== ""
         text: line.action
         onClicked: line.acted()
     }

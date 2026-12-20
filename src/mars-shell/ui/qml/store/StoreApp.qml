@@ -20,6 +20,7 @@ AppWindow {
     property string openedName
     property real pageOpens: 0
     property string pageSession: ""
+    property var firmwareResult: null
 
     onQueryChanged: expand.leave()
 
@@ -55,6 +56,16 @@ AppWindow {
         const installed = pages.item as InstalledPage
         pairList?.moveCursor(0)
         installed?.moveCursor(0)
+    }
+    function noteFirmwareResult(): void {
+        const result = installedTopic.data.firmware?.last_result ?? null
+        if (seen.firmwareResultAt === 0) {
+            seen.firmwareResultAt = Math.max(result?.at ?? 0, Math.floor(Date.now() / 1000))
+            return
+        }
+        if (result === null || result.at <= seen.firmwareResultAt)
+            return
+        firmwareResult = result
     }
     function planAsked(kind: string, id: string): void {
         planFlow.ask(kind, id)
@@ -103,7 +114,12 @@ AppWindow {
 
     Topic { id: storeTopic; name: "store" }
     Topic { id: categoriesTopic; name: "store.categories" }
-    Topic { id: installedTopic; name: "store.installed" }
+    Topic {
+        id: installedTopic
+        name: "store.installed"
+        onChanged: app.noteFirmwareResult()
+    }
+    StoreSeen { id: seen }
     Topic {
         name: "store.page"
         onChanged: {
@@ -166,6 +182,9 @@ AppWindow {
             onUpdateAllAsked: app.planAsked("update_all", "")
             onRemoveAsked: id => app.planAsked("remove", id)
             onInstallAnywayAsked: id => app.planAsked("install_anyway", id)
+            firmwareResult: app.firmwareResult
+            onFirmwareResultShown: at => seen.firmwareResultAt = Math.max(seen.firmwareResultAt, at)
+            onFirmwareResultAnswered: app.firmwareResult = null
         }
     }
 
@@ -220,7 +239,7 @@ AppWindow {
             height: parent.height
             current: app.place
             categories: app.categories
-            updatesWaiting: installedTopic.data.updates?.count ?? 0
+            updatesWaiting: (installedTopic.data.updates?.count ?? 0) + (installedTopic.data.firmware?.count ?? 0)
             onPicked: chosen => app.go(chosen)
             onStepAsked: app.stepIntoPage()
         }

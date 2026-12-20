@@ -8,6 +8,7 @@ Column {
     required property int index
     property string heading
     property Component fold: null
+    property Component firmware: null
     property string headingAfterFold
     property bool waiting: false
     readonly property var heldVersions: row.held ?? null
@@ -42,6 +43,11 @@ Column {
         width: installedLine.width
         active: installedLine.fold !== null
         sourceComponent: installedLine.fold
+    }
+    Loader {
+        width: installedLine.width
+        active: installedLine.firmware !== null
+        sourceComponent: installedLine.firmware
     }
     Header {
         visible: installedLine.headingAfterFold !== ""

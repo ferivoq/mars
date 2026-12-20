@@ -471,9 +471,8 @@ pieces, so both surfaces show the one copy: `below` (the steps in a `RowNote`, o
 `trail` (the button, or null); each row sets its own `busy` from `enrolling` (SettingsRow's and
 OptionalRow's spinner). Where the firmware can't be asked to open its settings
 (`firmware_setup` false) there is no restart button there, and the first step says to press the
-firmware's key while the computer starts. Both restarts go through session
-(`session.reboot_firmware`, `session.reboot`), which answer once systemctl did, and ask first
-with `menu.confirm` under the button; the owner hands over the `Menu` its surface has. A failed
+firmware's key while the computer starts. Both restarts go through `RestartAsk` (below); the
+owner hands over the `Menu` its surface has. A failed
 turn-on shows the core's `message`, a failed read its `unavailable` (with no steps and no button
 while it doesn't apply). Pending with a `message` offers no Restart. Pending, switched off or
 on with `unfinished` (the helper's status: the keys are in but a boot file isn't signed or
@@ -483,6 +482,17 @@ and no steps. With `sbctl` false (keys in, sbctl removed) it says updates won't 
 sbctl is installed again, with no button and no steps. A refusal only the reply
 carries (another session acting, one already running, no answer) and a restart that didn't
 start show the reply until the state moves.
+
+## Asking to restart (parts/session)
+
+`RestartAsk` is the one way a surface restarts the computer: `ask(from)` puts "Restart now? Save
+your work first." under `from` (`menu.confirm`, the owner's `Menu`) and sends `session.reboot`;
+`askIntoFirmwareSettings(from)` asks "Restart into the firmware settings?" and sends
+`session.reboot_firmware`. Both answer once systemctl accepted the restart; a refusal comes back
+as `failed(problem)` (core's words), which the owner shows where it shows its other failures.
+Update History's undo row, Secure Boot and the Store's firmware restart line use it. The session
+sheet's Restart and Update History's Undo and Restart don't: the sheet is the choice, and the
+undo's own dialog already asked.
 
 ## App icons (glyphs/AppIcon)
 

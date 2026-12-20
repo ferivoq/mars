@@ -10,8 +10,12 @@ FocusScope {
     signal updateAllAsked()
     signal removeAsked(string id)
     signal installAnywayAsked(string id)
+    signal firmwareResultShown(real at)
+    signal firmwareResultAnswered()
 
     property int cursor: -1
+    property var firmwareResult: null
+    property list<string> openNotes
     readonly property var installed: installedTopic.data
     readonly property int updatesCount: installed.updates?.count ?? 0
     readonly property int appUpdates: installed.updates?.apps ?? 0
@@ -20,16 +24,29 @@ FocusScope {
     readonly property int heldSystem: installed.held?.system ?? 0
     readonly property int updatesSection: appUpdates + heldApps
     readonly property bool systemShown: systemUpdates + heldSystem > 0
-    readonly property bool updatesShown: updatesSection > 0 || systemShown
+    readonly property var firmware: installed.firmware ?? ({})
+    readonly property bool firmwareRead: firmware.state === "ready"
+    readonly property int firmwareCount: firmware.count ?? 0
+    readonly property string makerNote: firmware.maker_note ?? ""
+    readonly property bool firmwareUnchecked: firmwareRead && firmware.checked === null
+    readonly property bool firmwareShown: firmwareRead && (firmwareTopic.rows.count > 0 || makerNote !== "")
+    readonly property bool firmwareAlone: firmwareShown && rowsTopic.ready && rowsTopic.rows.count === 0
+    readonly property bool updatesShown: updatesSection > 0 || systemShown || firmwareShown
     property bool systemOpen: false
     readonly property var job: jobTopic.data
     readonly property bool updatingAll: job.kind === "update_all" && !["done", "failed", "canceled"].includes(job.stage)
     readonly property bool updateAllFailed: job.kind === "update_all" && job.stage === "failed"
-    readonly property string summaryLine: updatesCount + heldApps + heldSystem > 0 ? installed.summary ?? ""
-                                          : (installed.count ?? 0) > 0 ? "Everything is up to date" : ""
+    readonly property string summaryLine: summaryNow()
     readonly property real columnWidth: Math.min(Tokens.storePageWidth, width - 2 * Tokens.storePageX)
     readonly property real columnX: (width - columnWidth) / 2
 
+    function summaryNow(): string {
+        if (updatesCount + firmwareCount + heldApps + heldSystem > 0)
+            return installed.summary ?? ""
+        if ((installed.count ?? 0) === 0)
+            return ""
+        return firmwareUnchecked ? "Firmware updates haven't been checked yet. Everything else is up to date." : "Everything is up to date"
+    }
     function headingAt(index: int): string {
         return updatesShown && index === 0 ? "Updates" : ""
     }
@@ -64,6 +81,16 @@ FocusScope {
         rowMenu.held = shownRow
         rowMenu.popup(shownRow, x, y, choices, "")
     }
+    function offerFirmwareChoices(shownRow: FirmwareRow, x: real, y: real): void {
+        if (!shownRow.skipped)
+            return
+        rowMenu.held = null
+        const row = shownRow.row
+        rowMenu.popup(shownRow, x, y, [[[Tokens.glyphUpdated, `Install ${row.to} Anyway`], () => firmwareRun.start(row, true)]], "")
+    }
+    function toggleNotes(id: string): void {
+        openNotes = openNotes.includes(id) ? openNotes.filter(open => open !== id) : [...openNotes, id]
+    }
     function askRemove(shownRow: AppRow): void {
         const id = shownRow.row.id
         rowMenu.confirm(shownRow, "Remove", `Remove ${shownRow.row.name} from this computer?`, () => installedPage.removeAsked(id))
@@ -81,6 +108,11 @@ FocusScope {
     Topic { id: rowsTopic; name: "store.installed.rows" }
     Topic { id: systemTopic; name: "store.installed.system" }
     Topic { id: jobTopic; name: "store.job" }
+    Topic { id: firmwareTopic; name: "store.installed.firmware" }
+    FirmwareRun { id: firmwareRun }
+
+    onFirmwareResultChanged: if (firmwareResult !== null) firmwareResultShown(firmwareResult.at)
+    Component.onCompleted: if (firmwareResult !== null) firmwareResultShown(firmwareResult.at)
 
     ScrollList {
         id: rowList
@@ -137,6 +169,29 @@ FocusScope {
                 wrapMode: Text.Wrap
                 text: installedPage.job.error?.msg ?? ""
             }
+            FirmwareNews {
+                width: parent.width
+                result: installedPage.firmwareResult
+                job: installedPage.job
+                rows: firmwareTopic.list
+                run: firmwareRun
+                menu: rowMenu
+                onResultAnswered: installedPage.firmwareResultAnswered()
+            }
+            Header {
+                visible: installedPage.firmwareAlone
+                first: true
+                inset: 0
+                below: Tokens.storeHeadingBelow
+                role: "headline"
+                text: "Updates"
+            }
+            Loader {
+                width: parent.width
+                active: installedPage.firmwareAlone
+                visible: active
+                sourceComponent: firmwareUpdates
+            }
             EmptyState {
                 visible: rowsTopic.ready && rowsTopic.rows.count === 0
                 glyph: Tokens.glyphApps
@@ -150,6 +205,7 @@ FocusScope {
             waiting: shownLine.index < installedPage.appUpdates
             heading: installedPage.headingAt(shownLine.index)
             fold: shownLine.index === installedPage.updatesSection && installedPage.systemShown ? systemFold : null
+            firmware: shownLine.index === installedPage.updatesSection && installedPage.firmwareShown ? firmwareUpdates : null
             headingAfterFold: installedPage.headingAfterFoldAt(shownLine.index)
             onReached: installedPage.cursor = shownLine.index
             onAimed: (source, parts, corner, id) => installedPage.aimed(source, parts, corner, id)
@@ -174,6 +230,18 @@ FocusScope {
                 width: shownFold.lineWidth
                 piece: row
             }
+        }
+    }
+
+    Component {
+        id: firmwareUpdates
+        FirmwareUpdates {
+            rows: firmwareTopic.rows
+            run: firmwareRun
+            openNotes: installedPage.openNotes
+            makerNote: installedPage.makerNote
+            onNotesToggled: id => installedPage.toggleNotes(id)
+            onMenuAsked: (shownRow, x, y) => installedPage.offerFirmwareChoices(shownRow, x, y)
         }
     }
 

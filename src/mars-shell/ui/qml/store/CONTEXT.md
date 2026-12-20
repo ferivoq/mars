@@ -107,6 +107,47 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   button is Settings (`settings.open {page: "extensions"}`), not Open: an extension has no
   `.desktop` file. Nothing else about an extension differs in the Store.
 
+## Firmware updates
+
+- Rows are `store.installed.firmware`, one `FirmwareRow` per device, in `FirmwareUpdates` after
+  the package rows of Updates (the delegate that holds the system fold, after it), never part
+  of Update all, each with its own Update (`ProgressButton`) and no confirmation: the
+  installer's password prompt is the second step, and the quiet line under the button says it
+  can't be undone from Update History. The release notes fold under "What's new". With no
+  catalog yet (no app rows: the firmware read doesn't wait for one) the part sits in the
+  header under its own "Updates" heading. They are not rows for the page's keyboard cursor:
+  Tab reaches each row (the Menu key opens its menu) and its buttons. A row's open "What's new"
+  is kept on the page (`openNotes`, by device id), since the list rebuilds its delegates.
+- `FirmwareRun` is the one `store.run {kind: firmware}` sender (Update, Install Anyway, Try
+  again): it holds the device asked for until the reply (the button spins) and a refusal's line
+  (`stale`, `power`, `blocked`, `busy`...) for that device, which shows on its row in the danger
+  tone, as a failed job's `error.msg` does. The job is the row's while `store.job` is kind
+  `firmware` with the row's id in `apps`; its stage words are `Format.storeStage`'s, and the ring
+  fills from `fraction` (core's, which counts the bytes while it downloads). The backend
+  words every failure by how far it got, so the row adds nothing to it.
+- A skipped release wears the "Skipped" pill instead of its button and has Install VERSION
+  Anyway in its menu (right click), sending `anyway: true` at once: the menu is the second
+  step, and there is no plan for a dialog to show. From the ask until its job ends the row
+  shows the button (spinning, then the ring and Cancel) in place of the pill. `unavailable` blocks the button (its
+  tooltip) and is a line on the row as well. `maker_note` is one line after the rows; it alone
+  shows the Updates part.
+- A done firmware job keeps `store.job` (its `outcome.restart` is true whenever
+  `restart_when` is set, so the flow doesn't dismiss it) and `FirmwareNews` says "Restart to
+  finish the NAME update." with Restart Now (`RestartAsk`), or the shutdown line with no button:
+  the row itself is read again after the job and may be gone. A job with nothing to say is
+  dismissed by the flow and the row's leaving is the result.
+- `last_result` stays in the summary for as long as it is fwupd's newest boot-time result, so
+  it is shown once: `StoreSeen` (a QtCore `Settings` in the state folder) keeps the last `at`
+  the Installed page showed (not one that only arrived while another page was up), and StoreApp
+  holds the result for the rest of the window's life. The first window ever only remembers the
+  newest result, so an old one from before Mars counted them never shows. A failed one offers
+  Try again when the row for its `device` can still be installed; any run asked for that device
+  (Try again, Update, Install Anyway) hides it.
+- The summary under the title: core's whenever packages or firmware wait or something is
+  skipped (core counts waiting firmware into its updates, size and restart); else "Everything is
+  up to date", unless fwupd never downloaded its list (`checked` null), when it says firmware
+  updates haven't been checked yet. The sidebar's Installed count adds `firmware.count` too.
+
 ## Plans and jobs
 
 - The flow and its sheets (`PlanFlow`, `PlanSheet`, `AurSheet`, `PackageFold`, `PlanPackage`,
