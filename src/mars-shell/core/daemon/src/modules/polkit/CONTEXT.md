@@ -140,3 +140,34 @@ user's manager or graphical session scope while that session is active and local
   pam_fprintd's own limit is per conversation, and its misses never reach pam_faillock.
 - The guard line makes a closed conversation free: it fails at the guard, before pam_unix and
   faillock. Only a wrong password counts; an empty one would too, so it is refused here.
+
+### pam_fprintd and the helper's sandbox (measured, polkit 128, fprintd 1.94)
+
+- pam_fprintd ignores the return values of its conversation calls, so a closed socket doesn't
+  stop it. Only its timeout, a match, a no-match, an error status, fprintd's name changing owner
+  or SIGINT ends its wait, and the agent can do none of them (the helper is root). Without the
+  guard line, a conversation closed during the touch wait ends in pam_unix after the timeout and
+  counts one failed login; that is why the guard exists.
+- `timeout` starts again with every try, so the worst case is `max-tries` x `timeout`; a timeout
+  ends the module at once (AUTHINFO_UNAVAIL) without using up the tries. The stack's
+  `max-tries=3` is the count people know and `timeout=20` bounds how long an abandoned helper
+  keeps the reader. A `timeout` under 1 is 1, `max-tries=0` is 3, a negative `timeout` or
+  `max-tries` is no limit.
+- A second pam_fprintd's Claim fails while an abandoned helper holds the reader, and it then
+  falls to the password with no info line: a request started inside the 20 s of an abandoned
+  step never shows the touch. The lock's own verify is dead for that time too.
+- pam_fprintd's remote check looks at the helper's own session, and a socket-activated helper is
+  in no session: an ssh peer's request reaches pam_fprintd too. The gate is what keeps it out.
+- The gate and pam_exec run as root with PAM_USER, PAM_RUSER and PAM_SERVICE set and PAM_TTY and
+  PAM_RHOST empty. The helper's sandbox hides `/run/user` (ProtectHome) and `/tmp` (PrivateTmp):
+  a gate can read `/proc`, `/run` and the other system paths, nothing under the user's runtime
+  dir. The helper takes the LANG of systemd's PID 1, not the user's: key on line types, not texts.
+- The helper unit's `/run` is writable on systemd 262 although ProtectSystem=strict says
+  otherwise: ProtectControlGroups or ProtectKernelTunables (polkit's unit sets both) turns it
+  rw. The drop-in's `ReadWritePaths` is for a systemd that behaves as documented.
+- A same-user program in the user's manager (any desktop app) can still ask `offer-touch` for
+  itself while the owner sits at the unlocked desktop and then open its own helper conversation.
+  It still needs the owner's finger within one try, and it can't take mars-core's offer; an ssh
+  session's process or another user's gets no offer.
+- A reader on USB is ignored while the lid is shut (one lid rule serves the lock and PAM). An
+  enrol ended by the lock can leave fprintd's password ask on the sheet behind it.
