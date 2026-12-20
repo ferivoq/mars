@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -10,11 +11,14 @@ use crate::modules::files::commands;
 use crate::modules::files::renaming::{FactCache, Preview, ROWS_FAMILY, Rule, STATE_FAMILY};
 use crate::util::jobs::StopOnDrop;
 
+const UNFOLLOWED_KEPT_FOR: Duration = Duration::from_mins(1);
+
 #[derive(Default)]
 pub(super) struct Renaming {
     rows_followed: bool,
     state_followed: bool,
     asked: Option<Asked>,
+    asked_at: Option<Instant>,
     facts: Arc<FactCache>,
     work: Option<StopOnDrop>,
 }
@@ -28,6 +32,13 @@ impl Renaming {
     #[must_use]
     pub(super) fn followed(&self) -> bool {
         self.rows_followed || self.state_followed
+    }
+
+    fn stale(&self, now: Instant) -> bool {
+        !self.followed()
+            && self
+                .asked_at
+                .is_none_or(|at| now.duration_since(at) >= UNFOLLOWED_KEPT_FOR)
     }
 
     fn set_followed(&mut self, family: &str, followed: bool) {
@@ -70,8 +81,20 @@ impl Serving {
             Ok(asked) => asked,
             Err(error) => return reply.err(error),
         };
+        let now = Instant::now();
+        let stale: Vec<String> = self
+            .renamings
+            .iter()
+            .filter(|(other, renaming)| **other != id && renaming.stale(now))
+            .map(|(other, _)| other.clone())
+            .collect();
+        for other in stale {
+            self.renamings.remove(&other);
+            self.shown_plans.forget(&other);
+        }
         let renaming = self.renamings.entry(id.clone()).or_default();
         renaming.asked = Some(asked);
+        renaming.asked_at = Some(now);
         renaming.work = None;
         if renaming.followed() {
             self.start_renaming(&id).await;
