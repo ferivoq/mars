@@ -84,5 +84,5 @@ nobody sees. A live core gives `ui` only to mars-ui (`daemon/src/CONTEXT.md`, Co
   `~/.cache/mars-lens/lens-upload-<ms>.html` (the user's cache, also from a dev core) and opens
   it. The browser reads it once on load, so it is removed a minute later, and the folder is
   emptied when core starts (a restart inside that minute). The endpoint is unofficial.
-- Save goes to `~/$HYPRSHOT_DIR` (default `Pictures/screenshots`), `lens-%Y-%m-%d-%H%M%S.png`,
+- Save goes to `screenshots` in the Pictures folder `user-dirs.dirs` names (`~/Pictures` when it names none), `lens-%Y-%m-%d-%H%M%S.png`,
   `-2`, `-3`... when that name is taken.

@@ -1,4 +1,3 @@
-use std::env;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -18,7 +17,7 @@ const SEARCH_MOST_CHARS: usize = 500;
 const HEX_DIGITS: &[u8; 16] = b"0123456789ABCDEF";
 const IMAGE_SEARCH_UPLOAD: &str = "https://lens.google.com/v3/upload";
 const IMAGE_SEARCH_LARGEST_SIDE: usize = 2000;
-const SAVE_FOLDER: &str = "Pictures/screenshots";
+const SAVE_FOLDER: &str = "screenshots";
 const UPLOAD_FOLDER: &str = "mars-lens";
 pub(super) const KEEP_UPLOAD_PAGE: Duration = Duration::from_mins(1);
 
@@ -89,7 +88,8 @@ async fn unused_path(folder: &Path, stem: &str) -> PathBuf {
 }
 
 pub(super) async fn save(picture: Arc<Picture>) -> Result<PathBuf, ActError> {
-    let folder = xdg::home().join(env::var("HYPRSHOT_DIR").unwrap_or_else(|_| SAVE_FOLDER.into()));
+    let pictures = xdg::user_dir_named("PICTURES").unwrap_or_else(|| xdg::home().join("Pictures"));
+    let folder = pictures.join(SAVE_FOLDER);
     let stamp = jiff::Zoned::now().strftime("%Y-%m-%d-%H%M%S").to_string();
     let written = |path: &Path, source| ActError::Write {
         path: tilde(path),

@@ -26,8 +26,6 @@ hl.env("XDG_SESSION_TYPE", "wayland")
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 
-hl.env("HYPRSHOT_DIR", "Pictures/screenshots")
-
 hl.config({
     xwayland = {
         force_zero_scaling = true,

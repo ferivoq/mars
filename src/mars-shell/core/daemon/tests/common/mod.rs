@@ -46,8 +46,7 @@ const NO_DISPLAY: &str = "mars-core-test-no-display";
 const NO_GH_ACCOUNT: &str = "gh-signed-out";
 const EMPTY_PREFIX: &str = "empty-prefix";
 const OWN_HOME: &str = "home";
-const USER_FOLDERS: [&str; 5] = [
-    "HYPRSHOT_DIR",
+const USER_FOLDERS: [&str; 4] = [
     "XDG_CONFIG_HOME",
     "XDG_DATA_HOME",
     "XDG_STATE_HOME",

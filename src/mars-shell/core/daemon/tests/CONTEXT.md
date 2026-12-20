@@ -5,7 +5,7 @@ Each file here is its own test crate, run against a real `mars-core` binary star
 parent-death signal, so a core never outlives the test that started it. Its `MARS_PREFIX` is an
 empty folder unless the test passes its own: a test core never reads the machine's installed
 data (`/usr/share/mars`), and a test that needs some builds a prefix holding just that. Its `HOME`
-is an empty folder too, with the session's `XDG_*_HOME` and `HYPRSHOT_DIR`
+is an empty folder too, with the session's `XDG_*_HOME`
 removed (they would win over `HOME`), unless the test passes its own: a test core acts, so on the user's folders it
 would change their files. `XDG_RUNTIME_DIR` is still the session's unless the test passes one.
 
