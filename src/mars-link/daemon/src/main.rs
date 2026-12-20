@@ -4,6 +4,7 @@ mod bluetooth;
 mod bluetooth_channel;
 mod bus;
 mod cable;
+mod calls;
 mod cameras;
 mod claim_watch;
 mod clipboard;
@@ -29,6 +30,7 @@ mod packet;
 mod pairing_request;
 mod path_watch;
 mod pointers;
+mod presses;
 mod reach;
 mod readable_fd;
 mod root_state;
@@ -57,6 +59,7 @@ use tokio::sync::mpsc;
 use crate::bus::BUS_NAME;
 use crate::bus::LinkService;
 use crate::bus::OBJECT_PATH;
+use crate::calls::Calls;
 use crate::cameras::Cameras;
 use crate::clipboard::Clipboard;
 use crate::desktop_notice::Notifier;
@@ -203,6 +206,7 @@ async fn run(options: Options) -> anyhow::Result<()> {
     let media = Media::spawn(bus.clone(), handle.clone(), &devices);
     let notifications =
         Notifications::start(bus.clone(), handle.clone(), &devices, &state_dir, radios);
+    let calls = Calls::start(bus.clone(), handle.clone(), &devices, notifier.clone());
     let (plugged, on_plugged) = mpsc::channel(PLUGGED_QUEUE);
     let features = Features::new(FeatureParts {
         node: handle.clone(),
@@ -217,6 +221,7 @@ async fn run(options: Options) -> anyhow::Result<()> {
         devices: devices.clone(),
         notifier,
         notifications,
+        calls,
         reach: reach.clone(),
     });
     let _signalling = tokio::spawn(bus::signal_notices(

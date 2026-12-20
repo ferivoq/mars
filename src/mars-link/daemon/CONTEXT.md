@@ -6,7 +6,7 @@ what is laptop-specific: D-Bus, the network watch, the hostname, the packets it 
 and the three ways a device reaches the laptop beside a shared network: the USB cable, the
 direct Wi-Fi group, and the Bluetooth marker that tells a device to join the group.
 Subfolders keep their own CONTEXT.md: `setup/`, `files/` (with app updates), `media/`,
-`sound/`, `cameras/`, `universal/`, `notifications/` (a device's notifications on the desktop).
+`sound/`, `cameras/`, `universal/`, `notifications/` (a device's notifications on the desktop), `calls/` (a device's call, served as `org.mars.Inbox.Phone`).
 
 - `main.rs`: state in `~/.local/state/mars-link` (the root helper reads the group's settings
   from there, so no `XDG_STATE_HOME`); starts the node with the hostname as the name sent to
@@ -41,6 +41,7 @@ Subfolders keep their own CONTEXT.md: `setup/`, `files/` (with app updates), `me
   kept in `devices.json`, shown in `Devices()`) gets a notification instead ("NAME sent a
   link", the link, Open); clicking it or Open opens the link, closing it drops it.
   `mars.notification*` (a device's own notifications): `notifications/` (its CONTEXT.md).
+  `mars.call*` (a device's call): `calls/` (its CONTEXT.md).
   `mars.cable.plugged`: see the cable below.
 - `devices.rs`: the one registry of per-device facts. Kept across restarts in `devices.json`:
   face, the last `mars.display` body, model, android, the last link (unix seconds, stamped

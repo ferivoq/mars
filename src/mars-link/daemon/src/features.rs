@@ -8,6 +8,7 @@ use zbus::object_server::SignalEmitter;
 use crate::app_log;
 use crate::bus::LinkService;
 use crate::cable::Plug;
+use crate::calls::Calls;
 use crate::cameras::Cameras;
 use crate::clipboard::Clipboard;
 use crate::desktop_notice;
@@ -58,6 +59,7 @@ pub(crate) struct FeatureParts {
     pub(crate) devices: Devices,
     pub(crate) notifier: Notifier,
     pub(crate) notifications: Notifications,
+    pub(crate) calls: Calls,
     pub(crate) reach: Reach,
 }
 
@@ -74,6 +76,7 @@ pub(crate) struct Features {
     devices: Devices,
     notifier: Notifier,
     notifications: Notifications,
+    calls: Calls,
     reach: Reach,
 }
 
@@ -92,6 +95,7 @@ impl Features {
             devices: parts.devices,
             notifier: parts.notifier,
             notifications: parts.notifications,
+            calls: parts.calls,
             reach: parts.reach,
         }
     }
@@ -152,6 +156,9 @@ impl Features {
             kind if Notifications::handles(kind) => {
                 self.notifications.on_packet(peer, kind, packet.body);
             }
+            kind if Calls::handles(kind) => {
+                self.calls.on_packet(peer, kind, packet.body);
+            }
             kind if self.pointers.bluetooth().is_some_and(|bluetooth| {
                 bluetooth.on_packet(&peer.to_string(), kind, &packet.body)
             }) => {}
@@ -165,6 +172,7 @@ impl Features {
             return;
         };
         let synced = self.devices.sync(&views);
+        self.calls.devices_changed();
         for key in &synced.info_changed {
             LinkService::device_info_changed(emitter, key).await.ok();
         }

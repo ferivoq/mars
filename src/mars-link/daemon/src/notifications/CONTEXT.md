@@ -27,7 +27,7 @@ Device → laptop:
   `google.navigation:`), none when its screen is inside the app; `opened` when the device opened
   that screen itself (nothing is shown here), `locked` when it would have but was locked or
   asleep. Taken only within 15 s of a press this laptop sent for that key and action
-  (`presses.rs`); otherwise a device could open links here unasked and go around **Opens links**.
+  (`presses.rs`, shared with calls); otherwise a device could open links here unasked and go around **Opens links**.
 
 Laptop → device: `mars.notification.action {key, action, label}`, `.reply {key, action, label,
 text}` (text at most 4000 characters; `action` is the index, `label` its title so the device can
@@ -53,7 +53,7 @@ active notification again, silent, then `.active`).
 - The app's icon is the note's picture (`image-path`); a note whose icon isn't saved yet shows
   without and is replaced, silently, when it arrives.
 - `resident`: an action press leaves the note; the device's own update or removal closes it.
-  A press answers within 15 s or the notice "<device> didn't answer" shows (`presses.rs`).
+  A press answers within 15 s or the notice "<device> didn't answer" shows (`presses.rs`, shared with calls).
 - A click on the note itself is the `default` action, given only to a note that came with
   `opens`; it is sent as the action `tap` and answered like a `screens` button, below. Without
   `opens` (an older app, Android before 14, a tap that runs the app's own code) a click only

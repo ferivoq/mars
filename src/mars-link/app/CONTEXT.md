@@ -297,6 +297,47 @@ its `mars.capabilities` answer lists `mars.notification` (`LaptopNotifications.l
   `QUERY_ALL_PACKAGES`); an app without a launcher shows its package name and no icon.
 - One worker thread owns the state; contents are never logged.
 
+## Calls on the laptop (`backends/mars/call/`)
+
+A ringing or active call shows on a laptop whose `mars.capabilities` answer lists `mars.call`
+(`LaptopCalls.laptopAnswered`); packets: `../daemon` and `CALLS.plan.md`. It rides the
+notification listener (`NotificationsListener` hands each post and removal to `LaptopCalls` as
+well) and follows the same "Notifications on the laptop" switch; no per-app switch.
+- A call is a notification with template `Notification$CallStyle`, or category `call` with an
+  `android.callType`. `NoteReader` returns nothing for it, so it never also travels as a note.
+- `mars.call {key, state, name, number?, video, since?, can}`: `name` is the title, else the
+  `android.callPerson` name, else "Call"; `number` the person's `tel:` uri; `can` the `answer` /
+  `decline` / `hang_up` whose `android.answerIntent` / `declineIntent` / `hangUpIntent` really
+  exist (no synthetic decline). `since` is the moment the app saw the call turn active, kept for
+  that key (the notification's `when` is not trusted). A secret notification (`VISIBILITY_SECRET`,
+  notification or channel) sends name "Call" and no number. An unchanged repost sends nothing; a
+  live removal sends `mars.call.ended {key}`.
+- Snapshots: a link opening, a link replaced and a send the link refused (5 s later) send
+  `mars.call` for each current call, then `mars.call.active {keys}` (every live call key, possibly
+  empty). The listener unbound, access taken away or the switch turned off sends
+  `mars.call.active {keys: []}`. A laptop's feed (worker, linked set, resend after a refused
+  send) is `LaptopFeed`, shared with `LaptopNotifications`; the listener stays bound while a
+  laptop takes either.
+- The state is not only the notification's `callType`: Samsung's one in-call notification says
+  `callType` 2 also while a call-waiting call rings, with only a "Hang up" intent. `callType` 1
+  and 3 ring; for 2 (and with no `callType`) the `AudioManager` mode decides (`CallRules.state`):
+  ringtone is `ringing`, in-call or in-communication `active`. Call waiting keeps the mode at
+  in-call while the second call rings, which is why an explicit 1 or 3 wins. The mode needs no
+  permission. From Android 12 a mode listener is registered before the first read and stays while
+  a call is sent; a changed state sends the call again. On Android 11 the mode is read when the
+  notification updates.
+- `mars.call.press {key, what}`: the live notification's intent for `what` is sent through
+  `LaptopNotifications.fire`, which allows a background start from Android 14. `decline` falls
+  back to the hang-up intent and `hang_up` to the decline intent, whichever exists. These are
+  activities and need what notes' screens need (`LaptopNotifications.opensHere`: the laptop's
+  marker, the per-laptop **Open notifications here** switch, the companion association,
+  Android 14). Missing, the answer is `mars.call.pressed {key, what, done: false, needs}` with
+  `open_here` when the device and laptop support it (Android 14 and the laptop lists
+  `mars.marker.show`) and `unsupported` otherwise. Otherwise `done: true`, or `false` without
+  `needs` when the notification, intent or send is gone. The notes' locked-or-asleep gate does
+  not apply: the in-call screen shows over the lock screen.
+- Pure logic: `CallRules`, tested in `CallRulesTest`.
+
 ## Links and text from the laptop (`backends/mars/OpenLink.kt`)
 
 - `mars.url.open {url}`: Android 10+ blocks activity starts from the background, so the app posts a

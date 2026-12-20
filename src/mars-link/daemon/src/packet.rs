@@ -33,6 +33,11 @@ pub(crate) const NOTIFICATION_REPLY: &str = "mars.notification.reply";
 pub(crate) const NOTIFICATION_DISMISS: &str = "mars.notification.dismiss";
 pub(crate) const NOTIFICATION_ICON_ASK: &str = "mars.notification.icon.ask";
 pub(crate) const NOTIFICATION_RESEND: &str = "mars.notification.resend";
+pub(crate) const CALL: &str = "mars.call";
+pub(crate) const CALL_ACTIVE: &str = "mars.call.active";
+pub(crate) const CALL_ENDED: &str = "mars.call.ended";
+pub(crate) const CALL_PRESSED: &str = "mars.call.pressed";
+pub(crate) const CALL_PRESS: &str = "mars.call.press";
 const FILE_OFFER: &str = mars_link_files::OFFER;
 const FILE_ANSWER: &str = mars_link_files::ANSWER;
 const FILE_ACK: &str = mars_link_files::ACK;
@@ -75,6 +80,10 @@ pub(crate) const RECEIVED: &[&str] = &[
     NOTIFICATION_ICON,
     NOTIFICATION_REPLIED,
     NOTIFICATION_PRESSED,
+    CALL,
+    CALL_ENDED,
+    CALL_ACTIVE,
+    CALL_PRESSED,
     DISPLAY_READY,
     DISPLAY_ACK,
     DISPLAY_ENDED,
@@ -98,6 +107,7 @@ pub(crate) const SENT: &[&str] = &[
     NOTIFICATION_DISMISS,
     NOTIFICATION_ICON_ASK,
     NOTIFICATION_RESEND,
+    CALL_PRESS,
     BLUETOOTH_HELLO,
     POINTER_HERE,
     DISPLAY_START,
