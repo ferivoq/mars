@@ -6,7 +6,7 @@
 #                                               PREFIX /usr only, /etc files listed for its backup=
 #   make dev-install [PREFIX=~/.local/share/mars/dev]   the same tree as links into this checkout
 #   make dev-uninstall [PREFIX=...]             removes what dev-install made
-#   make dev-install-ext ID=claude [PREFIX=...] an extension (src/extensions/ID) built and linked
+#   make dev-install-ext ID=claude [PREFIX=...] an extension (src/extensions/ID) built and installed
 #                                               into the dev prefix; never part of dev-install
 # PREFIX is left empty here so each target picks its own default.
 PREFIX     ?=

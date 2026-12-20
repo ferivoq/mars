@@ -99,8 +99,9 @@ The same tree for a machine run from this checkout:
   and programs first on PATH, the prefix's `share` first in `XDG_DATA_DIRS` (uwsm's env file,
   desktop entries) and its `etc/xdg` first in `XDG_CONFIG_DIRS` (GTK's settings, the portals). It takes effect at the next login.
 - `share/mars/dev-checkout` holds the checkout's path, for tools that only make sense there.
-- Extensions aren't part of it: `make dev-install-ext ID=claude` builds one and links its
-  `share` folder and program into the prefix, as its package would put them.
+- Extensions aren't part of it: `make dev-install-ext ID=claude` builds one, links its
+  `share` folder and copies its program into the prefix, as its package would put them (a copy,
+  so clearing the build cache leaves it running).
 
 It never replaces a file it didn't make, outside the prefix; links to nothing or into the
 checkout (stow's) it does replace. Run again, it adds what is new and removes the links it made

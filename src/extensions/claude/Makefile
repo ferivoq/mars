@@ -23,7 +23,7 @@ install: program check
 dev-install: program check
 	mkdir -p $(dir $(SHARE_DIR)) $(LIB_DIR) $(ICON_DIR)
 	ln -sfnT $(CURDIR)/share $(SHARE_DIR)
-	ln -sfn $(PROGRAM) $(LIB_DIR)/run
+	install -C -m755 $(PROGRAM) $(LIB_DIR)/run.new && mv -f $(LIB_DIR)/run.new $(LIB_DIR)/run
 	ln -sfn -t $(ICON_DIR) $(abspath $(wildcard icons/*.svg))
 
 .PHONY: all program check install dev-install

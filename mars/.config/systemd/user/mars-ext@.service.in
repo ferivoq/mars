@@ -3,6 +3,8 @@ Description=Mars extension %I (src/mars-shell/core/daemon/src/modules/ext)
 After=graphical-session.target
 PartOf=graphical-session.target
 Requires=mars-ext@%i.socket
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Environment=MARS_PREFIX=@MARS_PREFIX@
