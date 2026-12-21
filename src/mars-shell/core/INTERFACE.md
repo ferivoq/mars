@@ -3236,7 +3236,8 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   retried every 30 s), the choice of player, position clocks (own counting; ask at most every 2 s;
   frozen detection 1.5 s; "lost" drop to 0), art and length remembered per track, YouTube
   thumbnails (`maxresdefault` then `mqdefault`), art cache `~/.cache/mars-media/` (sha1, 40 kept),
-  `cava` (only while `media.wave` is subscribed and something plays), lyrics (LRCLIB, NetEase,
+  `cava` (only while `media.wave` is subscribed and something plays), `pw-record` (the music
+  wallpaper's listening, while it is on and something plays), lyrics (LRCLIB, NetEase,
   SponsorBlock, caches of 500, 24 h misses, offline failures not cached), auto-sync (`pw-record` +
   `hear ID PATH` to `$XDG_RUNTIME_DIR/mars-dictate.sock`, while `media` is shown and the song has
   synced lyrics without a shift), hidden sources (from `audio.streams` and `/proc` ancestry).
@@ -3249,8 +3250,9 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   tooltip, shift: f, caption: s?, caption_seq: i, plain: s?, lines: [{t: f, text, sub: s?,
   words: [{t, end, text}]?}]}`: **times already in the player's clock** (shift and SponsorBlock cuts
   applied), so the ui and locker only compare with the position (plus the 0.25 s lead).
-  Stream `media.wave [f; 5]` raw 0..1 at cava's 20 fps (60 while the music wallpaper is on);
-  easing (rise 18/s, fall 6/s) is drawing. Event `media.beat {strength: f}` on the `media.now` channel on
+  Stream `media.wave [f; 5]` raw 0..1 at cava's 20 fps (the listener's song-relative levels, ~47
+  a second, while the music wallpaper is on);
+  easing (rise 18/s, fall 6/s) is drawing. Event `media.beat {strength: f}` (0.22..0.85) on the `media.now` channel on
   each beat, only while the music wallpaper is on. `media.now.music_wallpaper: b`.
 - Commands: `media.control {cmd, player?}` (`next|previous` debounced 0.7 s), `media.seek {pos}`,
   `media.pick {player}`, `media.shift {by}`, `media.mark_line {index}`, `media.lyrics_retry`,

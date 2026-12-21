@@ -78,7 +78,8 @@ libarchive 7zip
 wireplumber brightnessctl
 # the Sound panel's effects (PipeWire runs them): compressor, limiter, gate, bass and treble
 # overtones; noise removal for the microphone
-# (pipewire-audio is the LADSPA host they ask for: without it pacman picks Ardour, a whole DAW)
+# (pipewire-audio is the LADSPA host they ask for: without it pacman picks Ardour, a whole DAW;
+# its pw-record is also how the music wallpaper hears the music)
 swh-plugins noise-suppression-for-voice pipewire-audio
 # dotfiles plumbing (jq: the scripts read hyprctl's JSON with it)
 stow python jq
