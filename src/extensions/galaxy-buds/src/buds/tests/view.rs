@@ -1,4 +1,5 @@
 use serde_json::json;
+use tokio::time::Instant;
 
 use super::*;
 
@@ -35,8 +36,11 @@ fn hold_options() -> Value {
     ])
 }
 
-fn hold_options_of_both_sides() -> Value {
-    json!({"left": hold_options(), "right": hold_options()})
+fn holding(left: Option<&str>, right: Option<&str>) -> Value {
+    json!({
+        "left": {"chosen": left, "options": hold_options()},
+        "right": {"chosen": right, "options": hold_options()},
+    })
 }
 
 fn every_switch_as_captured() -> Value {
@@ -67,15 +71,15 @@ fn buds_still_connecting_list_each_choice_with_its_name_and_hold_no_value() {
         connecting(BUDS4_PRO).view(),
         json!({
             "link": "connecting",
-            "battery": {"left": null, "right": null, "case": null},
-            "charging": {"left": false, "right": false, "case": false},
-            "noise": {"mode": null, "modes": noise_modes()},
+            "battery": {"single": null, "left": null, "right": null, "case": null},
+            "charging": {"single": false, "left": false, "right": false, "case": false},
+            "noise": {"chosen": null, "options": noise_modes()},
             "noise_cycle": {"left": null, "right": null, "modes": noise_modes(), "at_least": 2},
             "ambient_level": {"value": null, "max": 4},
             "anc_level": {"value": null, "max": 4},
             "balance": {"value": null, "max": 32},
-            "eq": {"preset": null, "presets": equalizer_presets()},
-            "touch_hold": {"left": null, "right": null, "options": hold_options_of_both_sides()},
+            "eq": {"chosen": null, "options": equalizer_presets()},
+            "touch_hold": holding(None, None),
             "switches": {},
             "about": [],
             "ringing": false,
@@ -89,9 +93,9 @@ fn the_captured_buds4_pro_extended_status_makes_the_link_ready_with_its_values()
         ready(BUDS4_PRO).view(),
         json!({
             "link": "ready",
-            "battery": {"left": 70, "right": 89, "case": null},
-            "charging": {"left": false, "right": false, "case": false},
-            "noise": {"mode": "anc", "modes": noise_modes()},
+            "battery": {"single": null, "left": 70, "right": 89, "case": null},
+            "charging": {"single": false, "left": false, "right": false, "case": false},
+            "noise": {"chosen": "anc", "options": noise_modes()},
             "noise_cycle": {
                 "left": ["anc", "ambient"],
                 "right": ["anc", "adaptive"],
@@ -101,12 +105,8 @@ fn the_captured_buds4_pro_extended_status_makes_the_link_ready_with_its_values()
             "ambient_level": {"value": 2, "max": 4},
             "anc_level": {"value": 4, "max": 4},
             "balance": {"value": 16, "max": 32},
-            "eq": {"preset": "normal", "presets": equalizer_presets()},
-            "touch_hold": {
-                "left": "noise",
-                "right": "noise",
-                "options": hold_options_of_both_sides(),
-            },
+            "eq": {"chosen": "normal", "options": equalizer_presets()},
+            "touch_hold": holding(Some("noise"), Some("noise")),
             "switches": every_switch_as_captured(),
             "about": [],
             "ringing": false,
@@ -124,8 +124,8 @@ fn a_model_on_another_transport_is_unsupported_with_every_control_null() {
         buds.view(),
         json!({
             "link": "unsupported",
-            "battery": {"left": null, "right": null, "case": null},
-            "charging": {"left": false, "right": false, "case": false},
+            "battery": {"single": null, "left": null, "right": null, "case": null},
+            "charging": {"single": false, "left": false, "right": false, "case": false},
             "noise": null,
             "noise_cycle": null,
             "ambient_level": null,
@@ -166,19 +166,15 @@ fn a_buds3_pro_topic_has_the_anc_level_and_no_ambient_level_cycle_or_details() {
         ready(BUDS3_PRO).view(),
         json!({
             "link": "ready",
-            "battery": {"left": 70, "right": 89, "case": null},
-            "charging": {"left": false, "right": false, "case": false},
-            "noise": {"mode": "anc", "modes": noise_modes()},
+            "battery": {"single": null, "left": 70, "right": 89, "case": null},
+            "charging": {"single": false, "left": false, "right": false, "case": false},
+            "noise": {"chosen": "anc", "options": noise_modes()},
             "noise_cycle": null,
             "ambient_level": null,
             "anc_level": {"value": 4, "max": 4},
             "balance": {"value": 16, "max": 32},
-            "eq": {"preset": "normal", "presets": equalizer_presets()},
-            "touch_hold": {
-                "left": "noise",
-                "right": "noise",
-                "options": hold_options_of_both_sides(),
-            },
+            "eq": {"chosen": "normal", "options": equalizer_presets()},
+            "touch_hold": holding(Some("noise"), Some("noise")),
             "switches": {"voice_detect": false, "noise_with_one_earbud": false},
             "about": null,
             "ringing": false,
@@ -264,26 +260,27 @@ fn a_cycle_lists_only_modes_the_model_has() {
 fn a_value_without_a_key_is_other_and_is_listed_so_it_can_be_shown() {
     let mut buds = connecting(BUDS4_PRO);
     buds.received(&extended_status_with(9, 7));
-    assert_eq!(buds.view()["eq"]["preset"], "other");
+    assert_eq!(buds.view()["eq"]["chosen"], "other");
     assert_eq!(
-        buds.view()["eq"]["presets"],
+        buds.view()["eq"]["options"],
         with_one_more(equalizer_presets(), "other", "Custom")
     );
     buds.received(&extended_status_with(12, 9));
-    assert_eq!(buds.view()["noise"]["mode"], "other");
+    assert_eq!(buds.view()["noise"]["chosen"], "other");
     assert_eq!(
-        buds.view()["noise"]["modes"],
+        buds.view()["noise"]["options"],
         with_one_more(noise_modes(), "other", "Other")
     );
-    assert_eq!(buds.view()["eq"]["presets"], equalizer_presets());
+    assert_eq!(buds.view()["eq"]["options"], equalizer_presets());
     buds.received(&extended_status_with(11, 0x52));
-    assert_eq!(buds.view()["touch_hold"]["left"], "other");
-    assert_eq!(buds.view()["touch_hold"]["right"], "noise");
     assert_eq!(
-        buds.view()["touch_hold"]["options"],
+        buds.view()["touch_hold"],
         json!({
-            "left": with_one_more(hold_options(), "other", "Other"),
-            "right": hold_options(),
+            "left": {
+                "chosen": "other",
+                "options": with_one_more(hold_options(), "other", "Other"),
+            },
+            "right": {"chosen": "noise", "options": hold_options()},
         })
     );
 }
@@ -308,8 +305,8 @@ fn a_level_above_the_models_highest_is_shown_as_none() {
 fn a_mode_the_model_is_not_offered_is_still_listed_while_the_buds_hold_it() {
     let mut buds = connecting(BUDS2_PRO);
     buds.received(&extended_status_with(12, 3));
-    assert_eq!(buds.view()["noise"]["mode"], "adaptive");
-    assert_eq!(buds.view()["noise"]["modes"], noise_modes());
+    assert_eq!(buds.view()["noise"]["chosen"], "adaptive");
+    assert_eq!(buds.view()["noise"]["options"], noise_modes());
 }
 
 #[test]
@@ -320,12 +317,12 @@ fn a_status_brings_battery_and_charging_and_keeps_the_settings() {
     let view = buds.view();
     assert_eq!(
         view["battery"],
-        json!({"left": 80, "right": 75, "case": 60})
+        json!({"single": null, "left": 80, "right": 75, "case": 60})
     );
     assert_eq!(
         view["charging"],
-        json!({"left": true, "right": true, "case": false})
+        json!({"single": false, "left": true, "right": true, "case": false})
     );
     assert_eq!(view["link"], "ready");
-    assert_eq!(view["noise"]["mode"], "anc");
+    assert_eq!(view["noise"]["chosen"], "anc");
 }

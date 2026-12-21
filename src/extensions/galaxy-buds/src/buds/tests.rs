@@ -7,6 +7,7 @@ use crate::frame;
 use crate::frame::Frames;
 
 mod about;
+mod accessory;
 mod link;
 mod models;
 mod sets;

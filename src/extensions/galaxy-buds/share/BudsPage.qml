@@ -10,9 +10,14 @@ Item {
     width: parent ? parent.width : implicitWidth
     implicitHeight: pages.implicitHeight
 
-    BudsState {
+    Extension { id: ext }
+
+    AccessoryState {
         id: budsState
         device: page.device
+        extension: ext
+        topicName: "buds"
+        objectPrefix: "buds"
         onReadyChanged: if (!ready) pages.home()
         onDeviceIdChanged: pages.startAt("main")
     }
@@ -33,12 +38,11 @@ Item {
         Page {
             name: "eq"
             title: "Equalizer"
-            BudsChoices {
+            AccessoryChoices {
                 width: parent.width
-                buds: budsState
+                accessory: budsState
                 control: "eq"
-                options: budsState.equalizer ? budsState.equalizer.presets : []
-                chosen: budsState.equalizer ? budsState.equalizer.preset : null
+                choice: budsState.control("eq")
             }
         }
 

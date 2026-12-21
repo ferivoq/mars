@@ -15,18 +15,12 @@ name = "mars-ext-galaxy-buds"
 path = "src/main.rs"
 
 [dependencies]
-mars-ext = { path = "../../mars-shell/core/mars-ext" }
-anyhow = "1.0.104"
-env_logger = { version = "0.11.11", default-features = false, features = ["auto-color", "humantime"] }
-log = "0.4.35"
-rustix = "1.1.6"
+mars-ext-accessory = { path = "../shared/accessory" }
 serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
 thiserror = { version = "2.0.21", default-features = false }
-tokio = { version = "1.54.1", features = ["rt", "net", "time", "sync", "macros"] }
-zbus = { version = "5.19.0", default-features = false, features = ["tokio"] }
 
 [dev-dependencies]
-tokio = { version = "1.54.1", features = ["test-util"] }
+tokio = { version = "1.54.1", features = ["time"] }
 
 [profile.dev]
 debug = "line-tables-only"

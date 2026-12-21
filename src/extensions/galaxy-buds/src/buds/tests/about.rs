@@ -1,4 +1,5 @@
 use serde_json::json;
+use tokio::time::Instant;
 
 use super::*;
 
@@ -44,7 +45,7 @@ fn the_three_details_are_asked_once_the_buds_are_ready_and_once_a_link() {
 fn details_given_up_on_are_not_asked_again_on_the_same_link() {
     let mut buds = ready(BUDS4_PRO);
     buds.sent(Request::Ask(Detail::ModelNumber));
-    buds.ask_no_more_details();
+    buds.ask_no_more();
     assert!(buds.details_to_ask().is_empty());
     buds.received(&frame_in(BUDS4_PRO_EXTENDED_STATUS));
     assert!(buds.details_to_ask().is_empty());

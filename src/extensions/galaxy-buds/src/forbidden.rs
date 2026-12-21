@@ -1,5 +1,7 @@
 use thiserror::Error;
 
+use super::frame::Frames;
+
 const ASKED_EMPTY_ALL_THE_SAME: [u8; 2] = [0x22, 0x29];
 
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
@@ -36,6 +38,16 @@ pub(super) fn sendable(id: u8, payload: &[u8]) -> Result<(), NeverSent> {
     }
 }
 
+#[must_use]
+pub(super) fn frame_never_sent(bytes: &[u8]) -> bool {
+    let mut frames = Frames::default();
+    frames.received(bytes);
+    match (frames.next(), frames.next()) {
+        (Some(frame), None) => sendable(frame.id, &frame.payload).is_err(),
+        _ => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -55,6 +67,20 @@ mod tests {
             assert_eq!(sendable(id, &[]), Ok(()), "{id:#04x}");
             assert_eq!(sendable(id, &[0]), Err(NeverSent(id)), "{id:#04x}");
         }
+    }
+
+    #[test]
+    fn a_frame_is_never_sent_when_its_id_is_on_the_list_or_it_is_no_whole_frame() {
+        use crate::frame;
+
+        assert!(frame_never_sent(&frame::encoded(0xd4, &[])));
+        assert!(frame_never_sent(&frame::encoded(0x22, &[0])));
+        assert!(!frame_never_sent(&frame::encoded(0x22, &[])));
+        assert!(!frame_never_sent(&frame::encoded(0x78, &[1])));
+        assert!(frame_never_sent(&[0xfd, 0x03]));
+        assert!(frame_never_sent(&[]));
+        let two = [frame::encoded(0x78, &[1]), frame::encoded(0x78, &[1])].concat();
+        assert!(frame_never_sent(&two));
     }
 
     #[test]

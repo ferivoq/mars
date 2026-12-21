@@ -13,7 +13,9 @@ and the ids that are never sent. The rest is beside the code it is about:
   (0x42).
 - `src/model/CONTEXT.md`: what each model is offered and why, and how a model is told.
 - `src/buds/CONTEXT.md`: the topic entry, when a verb is done, the verbs' failure codes.
-- `src/watcher/CONTEXT.md`: the BlueZ profile, the link's retries, what ends the program.
+- `../shared/accessory/CONTEXT.md`: what every RFCOMM accessory extension shares and this one
+  builds on: the BlueZ profile, the link's retries, what ends the program, how a set flows,
+  what the brand supplies.
 
 Samsung publishes none of this protocol. Everything below was worked out by other projects or
 read from Samsung's own Android client; this file says which fact comes from where and how far
@@ -73,7 +75,8 @@ tests for those build payloads from the documented layout.
   and frame. None of those is handled: the one profile registered is for this service.
 - The model id is not asked over this service: BlueZ holds it in `Device1.UUIDs`
   (`src/model/CONTEXT.md`).
-- How BlueZ hands over the socket, and how it is read and written: `src/watcher/CONTEXT.md`.
+- How BlueZ hands over the socket, and how it is read and written:
+  `../shared/accessory/CONTEXT.md`.
 
 ## Frame
 
@@ -158,11 +161,14 @@ caller outside tests, and `Request` is a closed set: `Set` of a `Setting` (a fix
 variant, and per `Flag` for the one-byte switches), `Ask` of a `Detail`, and the two rings. The
 list is `forbidden.rs`, and `Request::frame` asks it before a frame is built: an id on it is
 refused (`NeverSent`, which fails the call as `internal`), and the two exceptions pass only
-with an empty payload. So a request that came to carry such an id is never written, whoever
-sends it. Two tests go over the closed set besides: one through every request with every
-value, listed through exhaustive matches so that a new variant does not build until it is
-listed, and one through every control each family takes. A new request means a new variant,
-never a caller that passes an id of its own.
+with an empty payload. The base asks the list a second time over the exact bytes, before every
+write: `Buds::never_sent` is `forbidden::frame_never_sent`, which reads the frame back and
+refuses what is on the list, what is no whole frame and what has a payload the two exceptions
+do not allow (`../shared/accessory/CONTEXT.md`, "The never-send rule"). So a request that came to
+carry such an id is never written, whoever sends it. Two tests go over the closed set besides:
+one through every request with every value, listed through exhaustive matches so that a new
+variant does not build until it is listed, and one through every control each family takes. A
+new request means a new variant, never a caller that passes an id of its own.
 
 ## The page
 
@@ -172,13 +178,16 @@ picture, the battery line, then a heading and a card each for Noise, Sound, Cont
 and About, then Find my earbuds. It builds from the topic alone: a control the entry has as
 null or lacks has no row, and a section none of whose rows shows is not drawn. Nothing but the
 picture, the battery line and the link's notice shows until `ready`. `BudsPage` holds only the
-subpages; `BudsState` is the device's entry, the calls and the one refusal every part reads
-(`trouble`, `refuses`), and every part takes it as `buds`. Beside them: `BudsMain` (the main
-page), `BudsNoise` (the discs and their levels), `BudsTouchHold` (that subpage), `BudsBattery`
-(the line under the picture), `BudsSection` (a heading over a card), `BudsWords` (each section's
-switches: control, title, the sentence under it), `BudsSwitches` (one section's switch rows),
-`BudsLevel` (a slider row for a `{value, max}` control), `BudsChoices` (a checked list for a
-control that holds one key) and `BudsCycle` (one that holds several).
+subpages and makes the page's `Extension` and the Kit's `AccessoryState` (the device's entry,
+the calls and the one refusal every part reads; given `buds` as its topic and `buds` as the start
+of object names, the noun following the product's kind; `ui/qml/design/parts/accessory/CONTEXT.md`). The
+other brands' pages build from the same Kit parts: `AccessorySection`, `AccessorySwitches`,
+`AccessoryLevel`, `AccessoryChoices`, `AccessoryCycle`, `AccessoryDiscs`, `AccessoryHeader` and
+`AccessoryAbout`. What stays here
+is Samsung's own: `BudsMain` (the main page), `BudsNoise` (the discs and their levels),
+`BudsTouchHold` (that subpage) and `BudsWords` (each section's switches: control, title, the
+sentence under it). Each takes the state as `buds` and reads its controls with
+`buds.control(KEY)`.
 
 - The noise modes are discs in the topic's order, each with the glyph of its key (`off`, `anc`,
   `ambient`, `adaptive`); `other` has the three dots. The
@@ -204,7 +213,7 @@ control that holds one key) and `BudsCycle` (one that holds several).
   `switches`. A list filtered by the topic would make the rows anew on every publish and lose a
   switch's slide and what it holds.
 - A set that fails is said where it was asked: under the discs, in the slider's or switch's
-  row, or in the list row that was picked (`BudsState.refused`; a list keeps the row it asked
+  row, or in the list row that was picked (`AccessoryState.refused`; a list keeps the row it asked
   for), with the cause its code names: `timeout` (the earbuds didn't answer), `failed` (the
   link broke while writing), `unavailable` (no link); any other code has the plain sentence.
   The earbuds send no reason of their own: 0x42 says only the value they hold. `busy` is not said:
@@ -223,4 +232,4 @@ control that holds one key) and `BudsCycle` (one that holds several).
 
 The other decisions are with the code they bind: what a set or a ring waits for and when the
 details are asked in `src/buds/CONTEXT.md`, the link's retries and what ends the program in
-`src/watcher/CONTEXT.md`.
+`../shared/accessory/CONTEXT.md`.

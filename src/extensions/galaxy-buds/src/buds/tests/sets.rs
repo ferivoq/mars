@@ -1,4 +1,5 @@
 use serde_json::json;
+use tokio::time::Instant;
 
 use super::*;
 use crate::choices::EqPreset;
@@ -68,13 +69,13 @@ fn a_set_that_was_sent_holds_the_value_asked() {
         set(&mut buds, control, &value);
     }
     let view = buds.view();
-    assert_eq!(view["noise"]["mode"], "adaptive");
+    assert_eq!(view["noise"]["chosen"], "adaptive");
     assert_eq!(view["ambient_level"]["value"], 4);
     assert_eq!(view["anc_level"]["value"], 1);
     assert_eq!(view["balance"]["value"], 20);
-    assert_eq!(view["eq"]["preset"], "bass_boost");
-    assert_eq!(view["touch_hold"]["left"], "voice_assistant");
-    assert_eq!(view["touch_hold"]["right"], "noise");
+    assert_eq!(view["eq"]["chosen"], "bass_boost");
+    assert_eq!(view["touch_hold"]["left"]["chosen"], "voice_assistant");
+    assert_eq!(view["touch_hold"]["right"]["chosen"], "noise");
     assert_eq!(view["noise_cycle"]["left"], json!(["anc", "ambient"]));
     assert_eq!(view["noise_cycle"]["right"], json!(["off", "ambient"]));
     let switches = &view["switches"];
@@ -90,17 +91,17 @@ fn a_control_can_be_set_again_right_after_a_set_of_it_was_sent() {
     set(&mut buds, Control::Noise, &json!("ambient"));
     let again = set(&mut buds, Control::Noise, &json!("off"));
     assert_eq!(again, Request::Set(Setting::Noise(NoiseMode::Off)));
-    assert_eq!(buds.view()["noise"]["mode"], "off");
+    assert_eq!(buds.view()["noise"]["chosen"], "off");
 }
 
 #[test]
 fn a_noise_change_from_the_buds_overrides_the_mode_a_set_holds() {
     let mut buds = ready(BUDS4_PRO);
     set(&mut buds, Control::Noise, &json!("adaptive"));
-    assert_eq!(buds.view()["noise"]["mode"], "adaptive");
+    assert_eq!(buds.view()["noise"]["chosen"], "adaptive");
     let ambient = frame::encoded(NOISE_CHANGED, &[NoiseMode::Ambient.wire()]);
     buds.received(&frame_in(&ambient));
-    assert_eq!(buds.view()["noise"]["mode"], "ambient");
+    assert_eq!(buds.view()["noise"]["chosen"], "ambient");
 }
 
 #[test]
@@ -110,13 +111,13 @@ fn an_extended_status_from_the_buds_overrides_what_the_sets_hold() {
     set(&mut buds, Control::Equalizer, &json!("soft"));
     buds.received(&extended_status_with(NOISE_AT, NoiseMode::Off.wire()));
     let view = buds.view();
-    assert_eq!(view["noise"]["mode"], "off");
-    assert_eq!(view["eq"]["preset"], "normal");
+    assert_eq!(view["noise"]["chosen"], "off");
+    assert_eq!(view["eq"]["chosen"], "normal");
     buds.received(&extended_status_with(
         EQUALIZER_AT,
         EqPreset::Dynamic.wire(),
     ));
-    assert_eq!(buds.view()["eq"]["preset"], "dynamic");
+    assert_eq!(buds.view()["eq"]["chosen"], "dynamic");
 }
 
 #[test]
@@ -139,7 +140,7 @@ fn an_acknowledgement_of_a_noise_set_changes_nothing() {
     let mut buds = ready(BUDS4_PRO);
     set(&mut buds, Control::Noise, &json!("adaptive"));
     buds.received(&acknowledgement(&[0x78, 0]));
-    assert_eq!(buds.view()["noise"]["mode"], "adaptive");
+    assert_eq!(buds.view()["noise"]["chosen"], "adaptive");
 }
 
 #[test]
@@ -163,8 +164,8 @@ fn a_side_set_keeps_what_the_other_side_was_just_set_to() {
     let sent = set(&mut buds, left, &json!("noise"));
     assert_eq!(sent, hold_set(2, 1, no_assistant));
     let view = buds.view();
-    assert_eq!(view["touch_hold"]["left"], "noise");
-    assert_eq!(view["touch_hold"]["right"], "voice_assistant");
+    assert_eq!(view["touch_hold"]["left"]["chosen"], "noise");
+    assert_eq!(view["touch_hold"]["right"]["chosen"], "voice_assistant");
 }
 
 #[test]

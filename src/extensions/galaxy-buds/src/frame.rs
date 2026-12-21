@@ -1,3 +1,5 @@
+use mars_ext_accessory::Deframer;
+
 const START: u8 = 0xfd;
 const END: u8 = 0xdd;
 const LENGTH_BITS: u16 = 0x03ff;
@@ -68,6 +70,12 @@ impl Frames {
             }),
             Start::Broken | Start::Unfinished => None,
         })
+    }
+}
+
+impl Deframer for Frames {
+    fn received(&mut self, bytes: &[u8]) {
+        Frames::received(self, bytes);
     }
 }
 

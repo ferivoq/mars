@@ -1,4 +1,8 @@
+use std::time::Duration;
+
+use mars_ext_accessory::Retry;
 use serde_json::json;
+use tokio::time::Instant;
 
 use super::*;
 
@@ -59,11 +63,11 @@ fn a_link_that_got_ready_and_closed_starts_its_retries_afresh() {
     buds.link_lost(now);
     let view = buds.view();
     assert_eq!(view["link"], "connecting");
-    assert_eq!(view["noise"]["mode"], Value::Null);
+    assert_eq!(view["noise"]["chosen"], Value::Null);
     assert_eq!(view["ringing"], false);
     assert_eq!(
         view["battery"],
-        json!({"left": null, "right": null, "case": null})
+        json!({"single": null, "left": null, "right": null, "case": null})
     );
     assert_eq!(buds.next_deadline(), Some(now + RETRY_WAITS[0]));
 }
@@ -74,10 +78,10 @@ fn a_link_made_again_shows_what_the_buds_report_not_what_was_set_before() {
     set(&mut buds, Control::Noise, &json!("off"));
     let now = Instant::now();
     buds.link_lost(now);
-    assert_eq!(buds.view()["noise"]["mode"], Value::Null);
+    assert_eq!(buds.view()["noise"]["chosen"], Value::Null);
     assert!(buds.begin_retry_if_due(now + RETRY_WAITS[0]));
     buds.received(&frame_in(BUDS4_PRO_EXTENDED_STATUS));
-    assert_eq!(buds.view()["noise"]["mode"], "anc");
+    assert_eq!(buds.view()["noise"]["chosen"], "anc");
 }
 
 #[test]
@@ -144,7 +148,7 @@ fn a_link_bluez_asked_to_disconnect_waits_for_no_retry_and_shows_as_failed() {
     for mut buds in disconnected(now) {
         let view = buds.view();
         assert_eq!(view["link"], "failed");
-        assert_eq!(view["noise"]["mode"], Value::Null);
+        assert_eq!(view["noise"]["chosen"], Value::Null);
         assert_eq!(buds.next_deadline(), None);
         assert!(!buds.wants_a_link());
         assert!(!buds.begin_retry_if_due(now + Duration::from_hours(1)));

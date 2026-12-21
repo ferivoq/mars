@@ -1,15 +1,21 @@
-use std::time::Duration;
-
-use thiserror::Error;
-use tokio::time::Instant;
+use mars_ext_accessory::Accessory;
+use mars_ext_accessory::Link;
+use mars_ext_accessory::NeverSent;
+use mars_ext_accessory::Refused;
+use mars_ext_accessory::Services;
+use mars_ext_accessory::Socket;
+use serde_json::Value;
 
 use super::about::Answer;
 use super::about::Detail;
+use super::forbidden;
 use super::frame::Frame;
+use super::frame::Frames;
 use super::message::Battery;
 use super::message::Charging;
 use super::message::Heard;
 use super::message::Request;
+use super::model;
 use super::model::Model;
 use super::settings::Setting;
 use super::settings::Settings;
@@ -19,9 +25,9 @@ use super::switch::Switch;
 mod requests;
 mod view;
 
-const RETRIES_AT_MOST: u32 = 3;
-const FIRST_RETRY_AFTER: Duration = Duration::from_secs(3);
-const RETRY_WAIT_GROWTH: u32 = 2;
+const SERVICE: &str = "2e73a4ad-332d-41fc-90e2-16bef06523f2";
+const PROFILE_PATH: &str = "/com/marslinux/ext/galaxy_buds/profile";
+const TOPIC: &str = "buds";
 const CYCLE_MODES_AT_LEAST: u32 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,58 +78,11 @@ impl Control {
     }
 }
 
-#[derive(Debug, Error, PartialEq, Eq)]
-pub(super) enum Refused {
-    #[error("the earbuds aren't ready")]
-    NotReady,
-    #[error("this model isn't supported")]
-    UnsupportedModel,
-    #[error("this model has no {0}")]
-    NotOnThisModel(&'static str),
-    #[error("the earbuds haven't reported their {0}")]
-    NotReported(&'static str),
-    #[error("{control} takes {takes}")]
-    BadValue {
-        control: &'static str,
-        takes: String,
-    },
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub(super) enum Retry {
-    Begun,
-    NotNeeded,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Link {
-    Trying {
-        retries_made: u32,
-    },
-    Waiting {
-        retries_made: u32,
-        retry_at: Instant,
-    },
-    Disconnected,
-    Ready(Settings),
-    Failed,
-    Unsupported,
-}
-
-impl Link {
-    fn word(self) -> &'static str {
-        match self {
-            Link::Trying { .. } | Link::Waiting { .. } => "connecting",
-            Link::Ready(_) => "ready",
-            Link::Disconnected | Link::Failed => "failed",
-            Link::Unsupported => "unsupported",
-        }
-    }
-}
-
 pub(super) struct Buds {
+    product: String,
     model: Model,
     link: Link,
+    settings: Option<Settings>,
     battery: Battery,
     charging: Charging,
     ringing: bool,
@@ -134,13 +93,11 @@ pub(super) struct Buds {
 impl Buds {
     #[must_use]
     pub(super) fn connecting(model: Model) -> Buds {
-        Buds::with_link(model, Link::Trying { retries_made: 0 })
-    }
-
-    fn with_link(model: Model, link: Link) -> Buds {
         Buds {
+            product: String::new(),
             model,
-            link,
+            link: Link::Trying { retries_made: 0 },
+            settings: None,
             battery: Battery::default(),
             charging: Charging::default(),
             ringing: false,
@@ -156,35 +113,6 @@ impl Buds {
         }
     }
 
-    #[must_use]
-    pub(super) fn wants_a_link(&self) -> bool {
-        matches!(self.link, Link::Trying { .. } | Link::Ready(_))
-    }
-
-    pub(super) fn keep_arriving_socket(&mut self) -> bool {
-        match self.link {
-            Link::Waiting { retries_made, .. } => {
-                self.link = Link::Trying { retries_made };
-                true
-            }
-            Link::Disconnected => {
-                self.link = Link::Trying { retries_made: 0 };
-                true
-            }
-            Link::Trying { .. } | Link::Ready(_) => true,
-            Link::Failed | Link::Unsupported => false,
-        }
-    }
-
-    pub(super) fn received(&mut self, frame: &Frame) {
-        let Some(features) = self.model.features() else {
-            return;
-        };
-        if let Some(heard) = Heard::in_frame(frame, &features) {
-            self.heard(heard);
-        }
-    }
-
     fn heard(&mut self, heard: Heard) {
         match heard {
             Heard::Status { battery, charging } => {
@@ -193,7 +121,8 @@ impl Buds {
             }
             Heard::ExtendedStatus { battery, settings } => {
                 self.battery = battery;
-                self.link = Link::Ready(settings);
+                self.settings = Some(settings);
+                self.link = Link::Ready;
             }
             Heard::NoiseChanged(mode) => self.hold(Setting::Noise(mode)),
             Heard::Acknowledged(setting) => self.hold(setting),
@@ -217,11 +146,103 @@ impl Buds {
             .collect()
     }
 
-    pub(super) fn ask_no_more_details(&mut self) {
+    fn hold(&mut self, setting: Setting) {
+        if let Some(settings) = &mut self.settings {
+            settings.hold(setting);
+        }
+    }
+
+    fn settings(&self) -> Result<&Settings, Refused> {
+        match (self.link, &self.settings) {
+            (Link::Unsupported, _) => Err(Refused::UnsupportedModel),
+            (_, Some(settings)) => Ok(settings),
+            (_, None) => Err(Refused::NotReady),
+        }
+    }
+}
+
+impl Accessory for Buds {
+    type Transport = Socket<Frames>;
+    type Control = Control;
+    type Request = Request;
+
+    const LINKED_BY: Services = Services::named(&[SERVICE], PROFILE_PATH);
+    const TOPIC: &'static str = TOPIC;
+
+    fn of_product(product: &str) -> Buds {
+        Buds {
+            product: product.to_string(),
+            ..Buds::connecting(Model::known(None, product))
+        }
+    }
+
+    fn services_read(&mut self, uuids: &[String]) {
+        let id = model::id_in_uuids(uuids);
+        self.identified(Model::known(id, &self.product));
+    }
+
+    fn link(&self) -> Link {
+        self.link
+    }
+
+    fn set_link(&mut self, link: Link) {
+        self.link = link;
+    }
+
+    fn forget_the_link(&mut self) {
+        self.settings = None;
+        self.battery = Battery::default();
+        self.charging = Charging::default();
+        self.ringing = false;
+        self.details_asked.clear();
+        self.about.clear();
+    }
+
+    fn received(&mut self, frame: &Frame) {
+        let Some(features) = self.model.features() else {
+            return;
+        };
+        if let Some(heard) = Heard::in_frame(frame, &features) {
+            self.heard(heard);
+        }
+    }
+
+    fn to_ask(&self) -> Vec<Request> {
+        let details = self.details_to_ask().into_iter();
+        details.map(Request::Ask).collect()
+    }
+
+    fn ask_no_more(&mut self) {
         self.details_asked = Detail::ALL.to_vec();
     }
 
-    pub(super) fn sent(&mut self, request: Request) {
+    fn control(word: &str) -> Option<Control> {
+        Control::from_word(word)
+    }
+
+    fn set_request(&self, control: Control, value: &Value) -> Result<Request, Refused> {
+        self.request_to_set(control, value)
+    }
+
+    fn ring_request(&self, on: bool) -> Result<Request, Refused> {
+        self.settings()?;
+        Ok(if on {
+            Request::RingStart
+        } else {
+            Request::RingStop
+        })
+    }
+
+    fn framed(request: Request) -> Result<Vec<u8>, NeverSent> {
+        let frame = request.frame();
+        frame.map_err(|never_sent| NeverSent(never_sent.to_string()))
+    }
+
+    fn never_sent(frame: &[u8]) -> bool {
+        forbidden::frame_never_sent(frame)
+    }
+
+    fn sent(&mut self, request: Request) {
         match request {
             Request::Set(setting) => self.hold(setting),
             Request::Ask(detail) => self.details_asked.push(detail),
@@ -230,87 +251,8 @@ impl Buds {
         }
     }
 
-    fn hold(&mut self, setting: Setting) {
-        if let Link::Ready(settings) = &mut self.link {
-            settings.hold(setting);
-        }
-    }
-
-    #[must_use]
-    pub(super) fn next_deadline(&self) -> Option<Instant> {
-        match self.link {
-            Link::Waiting { retry_at, .. } => Some(retry_at),
-            Link::Trying { .. }
-            | Link::Disconnected
-            | Link::Ready(_)
-            | Link::Failed
-            | Link::Unsupported => None,
-        }
-    }
-
-    pub(super) fn link_lost(&mut self, now: Instant) {
-        let retries_made = match self.link {
-            Link::Trying { retries_made } => retries_made,
-            Link::Ready(_) => 0,
-            Link::Waiting { .. } | Link::Disconnected | Link::Failed | Link::Unsupported => return,
-        };
-        let link = if retries_made < RETRIES_AT_MOST {
-            let wait = FIRST_RETRY_AFTER * RETRY_WAIT_GROWTH.pow(retries_made);
-            Link::Waiting {
-                retries_made,
-                retry_at: now + wait,
-            }
-        } else {
-            Link::Failed
-        };
-        *self = Buds::with_link(self.model, link);
-    }
-
-    pub(super) fn disconnected(&mut self) {
-        match self.link {
-            Link::Trying { .. } | Link::Waiting { .. } | Link::Ready(_) => {
-                *self = Buds::with_link(self.model, Link::Disconnected);
-            }
-            Link::Disconnected | Link::Failed | Link::Unsupported => {}
-        }
-    }
-
-    pub(super) fn begin_retry_if_due(&mut self, now: Instant) -> bool {
-        let Link::Waiting {
-            retries_made,
-            retry_at,
-        } = self.link
-        else {
-            return false;
-        };
-        if now < retry_at {
-            return false;
-        }
-        self.link = Link::Trying {
-            retries_made: retries_made + 1,
-        };
-        true
-    }
-
-    pub(super) fn retry(&mut self) -> Result<Retry, Refused> {
-        match self.link {
-            Link::Disconnected | Link::Failed => {
-                self.link = Link::Trying { retries_made: 0 };
-                Ok(Retry::Begun)
-            }
-            Link::Trying { .. } | Link::Waiting { .. } | Link::Ready(_) => Ok(Retry::NotNeeded),
-            Link::Unsupported => Err(Refused::UnsupportedModel),
-        }
-    }
-
-    fn settings(&self) -> Result<&Settings, Refused> {
-        match &self.link {
-            Link::Ready(settings) => Ok(settings),
-            Link::Unsupported => Err(Refused::UnsupportedModel),
-            Link::Trying { .. } | Link::Waiting { .. } | Link::Disconnected | Link::Failed => {
-                Err(Refused::NotReady)
-            }
-        }
+    fn view(&self) -> Value {
+        self.entry()
     }
 }
 

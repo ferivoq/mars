@@ -1,22 +1,22 @@
+use mars_ext_accessory::choices;
+use mars_ext_accessory::choices::Held;
 use serde_json::Value;
-use serde_json::json;
 
-const UNNAMED_KEY: &str = "other";
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Choice {
-    pub key: &'static str,
-    pub name: &'static str,
-}
+const CUSTOM: Held<'static> = Held::Named {
+    key: "other",
+    name: "Custom",
+};
 
 pub(super) trait Worded: Copy {
-    const UNNAMED: Choice;
+    const UNNAMED: Held<'static>;
 
-    fn choice(self) -> Choice;
+    fn key(self) -> &'static str;
+
+    fn name(self) -> &'static str;
 }
 
 macro_rules! worded {
-    ($kind:ident, $unnamed:literal {
+    ($kind:ident, $unnamed:path {
         $($variant:ident = $key:literal, $name:literal;)+
     }) => {
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,19 +35,22 @@ macro_rules! worded {
         }
 
         impl Worded for $kind {
-            const UNNAMED: Choice = Choice {
-                key: UNNAMED_KEY,
-                name: $unnamed,
-            };
+            const UNNAMED: Held<'static> = $unnamed;
 
-            fn choice(self) -> Choice {
+            fn key(self) -> &'static str {
                 match self {
-                    $($kind::$variant => Choice { key: $key, name: $name }),+
+                    $($kind::$variant => $key),+
+                }
+            }
+
+            fn name(self) -> &'static str {
+                match self {
+                    $($kind::$variant => $name),+
                 }
             }
         }
     };
-    ($kind:ident, $unnamed:literal {
+    ($kind:ident, $unnamed:path {
         $($variant:ident = $wire:literal, $key:literal, $name:literal;)+
     }) => {
         worded!($kind, $unnamed {
@@ -75,14 +78,14 @@ macro_rules! worded {
     };
 }
 
-worded!(NoiseMode, "Other" {
+worded!(NoiseMode, Held::Unnamed {
     Off = 0, "off", "Off";
     Anc = 1, "anc", "Noise canceling";
     Ambient = 2, "ambient", "Ambient sound";
     Adaptive = 3, "adaptive", "Adaptive";
 });
 
-worded!(EqPreset, "Custom" {
+worded!(EqPreset, CUSTOM {
     Normal = 0, "normal", "Normal";
     BassBoost = 1, "bass_boost", "Bass boost";
     Soft = 2, "soft", "Soft";
@@ -91,7 +94,7 @@ worded!(EqPreset, "Custom" {
     TrebleBoost = 5, "treble_boost", "Treble boost";
 });
 
-worded!(HoldAction, "Other" {
+worded!(HoldAction, Held::Unnamed {
     VoiceAssistant = "voice_assistant", "Voice assistant";
     Noise = "noise", "Noise control";
     Volume = "volume", "Volume";
@@ -111,57 +114,55 @@ impl NoiseMode {
 }
 
 #[must_use]
-pub(super) fn key_of<W: Worded>(held: Option<W>) -> &'static str {
-    held.map_or(W::UNNAMED, W::choice).key
+pub(super) fn keys<W: Worded>(offered: &[W]) -> String {
+    choices::keys(offered.iter().copied().map(W::key))
 }
 
 #[must_use]
-pub(super) fn keys<W: Worded>(offered: &[W]) -> Vec<&'static str> {
-    offered.iter().map(|worded| worded.choice().key).collect()
-}
-
-#[must_use]
-pub(super) fn listed<W: Worded>(
-    offered: &[W],
-    held: impl IntoIterator<Item = Option<W>>,
-) -> Vec<Value> {
-    let mut choices: Vec<Choice> = offered.iter().copied().map(W::choice).collect();
-    for value in held {
-        let choice = value.map_or(W::UNNAMED, W::choice);
-        if !choices.contains(&choice) {
-            choices.push(choice);
-        }
-    }
-    choices
-        .into_iter()
-        .map(|choice| json!({"key": choice.key, "name": choice.name}))
+pub(super) fn options<W: Worded>(offered: &[W]) -> Vec<Value> {
+    let offered = offered.iter();
+    offered
+        .map(|worded| choices::option(worded.key(), worded.name()))
         .collect()
+}
+
+#[must_use]
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is a value the buds have not reported, the inner one a reported value with no name"
+)]
+pub(super) fn view<W: Worded>(offered: &[W], held: Option<Option<W>>) -> Value {
+    let held = match held {
+        None => Held::Unreported,
+        Some(None) => W::UNNAMED,
+        Some(Some(worded)) => Held::Named {
+            key: worded.key(),
+            name: worded.name(),
+        },
+    };
+    let offered = offered.iter();
+    choices::view(offered.map(|worded| (worded.key(), worded.name())), held)
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     fn names<W: Worded>(offered: &[W]) -> Vec<&'static str> {
-        offered.iter().map(|worded| worded.choice().name).collect()
+        offered.iter().map(|worded| worded.name()).collect()
     }
 
     #[test]
     fn keys_and_wire_values_name_the_same_choices() {
         for &mode in NoiseMode::ALL {
             assert_eq!(NoiseMode::from_wire(mode.wire()), Some(mode));
-            assert_eq!(NoiseMode::from_key(mode.choice().key), Some(mode));
+            assert_eq!(NoiseMode::from_key(mode.key()), Some(mode));
         }
         assert_eq!(
             keys(EqPreset::ALL),
-            [
-                "normal",
-                "bass_boost",
-                "soft",
-                "dynamic",
-                "clear",
-                "treble_boost"
-            ]
+            "normal, bass_boost, soft, dynamic, clear, treble_boost"
         );
         assert_eq!(EqPreset::from_wire(6), None);
         assert_eq!(HoldAction::from_key("spotify"), Some(HoldAction::Spotify));
@@ -207,27 +208,34 @@ mod tests {
     #[test]
     fn a_held_value_outside_the_offered_ones_is_listed_after_them() {
         let offered = [NoiseMode::Off, NoiseMode::Anc];
+        let off = json!({"key": "off", "name": "Off"});
+        let anc = json!({"key": "anc", "name": "Noise canceling"});
+        assert_eq!(options(&offered), [off.clone(), anc.clone()]);
         assert_eq!(
-            listed(&offered, [Some(NoiseMode::Anc)]),
-            [
-                json!({"key": "off", "name": "Off"}),
-                json!({"key": "anc", "name": "Noise canceling"}),
-            ]
+            view(&offered, None),
+            json!({"chosen": null, "options": [off, anc]})
         );
         assert_eq!(
-            listed(&offered, [Some(NoiseMode::Adaptive), None, None]),
-            [
-                json!({"key": "off", "name": "Off"}),
-                json!({"key": "anc", "name": "Noise canceling"}),
-                json!({"key": "adaptive", "name": "Adaptive"}),
-                json!({"key": "other", "name": "Other"}),
-            ]
+            view(&offered, Some(Some(NoiseMode::Anc))),
+            json!({"chosen": "anc", "options": [off, anc]})
         );
+        let adaptive = json!({"key": "adaptive", "name": "Adaptive"});
         assert_eq!(
-            listed(EqPreset::ALL, [None]).last(),
-            Some(&json!({"key": "other", "name": "Custom"}))
+            view(&offered, Some(Some(NoiseMode::Adaptive))),
+            json!({"chosen": "adaptive", "options": [off, anc, adaptive]})
         );
-        assert_eq!(key_of::<EqPreset>(None), "other");
-        assert_eq!(key_of(Some(HoldAction::Noise)), "noise");
+        let other = json!({"key": "other", "name": "Other"});
+        assert_eq!(
+            view(&offered, Some(None)),
+            json!({"chosen": "other", "options": [off, anc, other]})
+        );
+    }
+
+    #[test]
+    fn an_equaliser_preset_without_a_key_is_other_named_custom() {
+        let held = view(EqPreset::ALL, Some(None));
+        assert_eq!(held["chosen"], "other");
+        let custom = json!({"key": "other", "name": "Custom"});
+        assert_eq!(held["options"][EqPreset::ALL.len()], custom);
     }
 }

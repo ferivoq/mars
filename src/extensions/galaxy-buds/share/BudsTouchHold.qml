@@ -5,10 +5,10 @@ import Mars.Kit
 Column {
     id: hold
 
-    required property BudsState buds
+    required property AccessoryState buds
 
-    readonly property var choices: buds.touchHold
-    readonly property var noiseCycle: buds.noiseCycle
+    readonly property var choices: buds.control("touch_hold")
+    readonly property var noiseCycle: buds.control("noise_cycle")
 
     BudsWords { id: words }
 
@@ -20,21 +20,21 @@ Column {
             required property int index
             readonly property string key: modelData.key
             readonly property var cycle: hold.noiseCycle ? (hold.noiseCycle[key] ?? null) : null
-            readonly property bool cycles: cycle !== null && !!hold.choices && hold.choices[key] === "noise"
+            readonly property var choice: hold.choices ? hold.choices[key] : null
+            readonly property bool cycles: cycle !== null && !!choice && choice.chosen === "noise"
             width: parent.width
             Header { first: side.index === 0; text: side.modelData.name }
-            BudsChoices {
+            AccessoryChoices {
                 width: parent.width
-                buds: hold.buds
+                accessory: hold.buds
                 control: "touch_hold_" + side.key
-                options: hold.choices ? hold.choices.options[side.key] : []
-                chosen: hold.choices ? hold.choices[side.key] : null
+                choice: side.choice
             }
             Header { visible: side.cycles; text: "Noise control switches between" }
-            BudsCycle {
+            AccessoryCycle {
                 width: parent.width
                 visible: side.cycles
-                buds: hold.buds
+                accessory: hold.buds
                 control: "noise_cycle_" + side.key
                 modes: hold.noiseCycle ? hold.noiseCycle.modes : []
                 picked: side.cycle

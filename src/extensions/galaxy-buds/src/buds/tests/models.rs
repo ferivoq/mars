@@ -48,9 +48,8 @@ fn presets() -> Value {
 
 fn holding_noise(options: &Value) -> Value {
     json!({
-        "left": "noise",
-        "right": "noise",
-        "options": {"left": options, "right": options},
+        "left": {"chosen": "noise", "options": options},
+        "right": {"chosen": "noise", "options": options},
     })
 }
 
@@ -71,11 +70,11 @@ fn two_hold_actions() -> Value {
 }
 
 fn battery(left: u8, right: u8, case: Option<u8>) -> Value {
-    json!({"left": left, "right": right, "case": case})
+    json!({"single": null, "left": left, "right": right, "case": case})
 }
 
 fn charging([left, right, case]: [bool; 3]) -> Value {
-    json!({"left": left, "right": right, "case": case})
+    json!({"single": false, "left": left, "right": right, "case": case})
 }
 
 fn listed(view: &Value, control: Control) -> bool {
@@ -122,12 +121,12 @@ fn the_buds2_capture_gives_a_topic_with_exactly_what_buds2_have() {
             "link": "ready",
             "battery": battery(100, 100, Some(51)),
             "charging": charging(NOT_CHARGING),
-            "noise": {"mode": "anc", "modes": three_modes()},
+            "noise": {"chosen": "anc", "options": three_modes()},
             "noise_cycle": null,
             "ambient_level": {"value": 1, "max": 2},
             "anc_level": null,
             "balance": {"value": 16, "max": 32},
-            "eq": {"preset": "dynamic", "presets": presets()},
+            "eq": {"chosen": "dynamic", "options": presets()},
             "touch_hold": holding_noise(&four_hold_actions()),
             "switches": {"noise_with_one_earbud": false},
             "about": null,
@@ -144,12 +143,12 @@ fn the_buds2_pro_capture_gives_a_topic_with_exactly_what_buds2_pro_have() {
             "link": "ready",
             "battery": battery(100, 100, Some(88)),
             "charging": charging(NOT_CHARGING),
-            "noise": {"mode": "off", "modes": three_modes()},
+            "noise": {"chosen": "off", "options": three_modes()},
             "noise_cycle": null,
             "ambient_level": null,
             "anc_level": null,
             "balance": {"value": 16, "max": 32},
-            "eq": {"preset": "bass_boost", "presets": presets()},
+            "eq": {"chosen": "bass_boost", "options": presets()},
             "touch_hold": holding_noise(&four_hold_actions()),
             "switches": {"voice_detect": true, "noise_with_one_earbud": true},
             "about": null,
@@ -166,7 +165,7 @@ fn the_buds_fe_capture_gives_a_topic_with_battery_and_noise_modes_only() {
             "link": "ready",
             "battery": battery(58, 89, None),
             "charging": charging(NOT_CHARGING),
-            "noise": {"mode": "off", "modes": three_modes()},
+            "noise": {"chosen": "off", "options": three_modes()},
             "noise_cycle": null,
             "ambient_level": null,
             "anc_level": null,
@@ -190,7 +189,7 @@ fn a_buds4_status_gives_a_topic_with_exactly_what_buds4_have() {
             "link": "ready",
             "battery": battery(70, 89, None),
             "charging": charging(NOT_CHARGING),
-            "noise": {"mode": "anc", "modes": four_modes()},
+            "noise": {"chosen": "anc", "options": four_modes()},
             "noise_cycle": {
                 "left": ["anc", "ambient"],
                 "right": ["anc", "adaptive"],
@@ -200,7 +199,7 @@ fn a_buds4_status_gives_a_topic_with_exactly_what_buds4_have() {
             "ambient_level": null,
             "anc_level": null,
             "balance": {"value": 16, "max": 32},
-            "eq": {"preset": "normal", "presets": presets()},
+            "eq": {"chosen": "normal", "options": presets()},
             "touch_hold": holding_noise(&two_hold_actions()),
             "switches": {
                 "noise_with_one_earbud": false,
@@ -261,7 +260,7 @@ fn a_model_left_out_shows_no_control_and_reads_nothing_it_is_sent() {
             buds.view(),
             json!({
                 "link": "unsupported",
-                "battery": {"left": null, "right": null, "case": null},
+                "battery": {"single": null, "left": null, "right": null, "case": null},
                 "charging": charging(NOT_CHARGING),
                 "noise": null,
                 "noise_cycle": null,
@@ -337,9 +336,9 @@ fn buds2_hold_for_volume_on_both_sides_or_neither() {
     };
     assert_eq!(set(&mut buds, left, &json!("spotify")), hold_set(4, 2));
     assert_eq!(set(&mut buds, left, &json!("volume")), hold_set(3, 3));
-    assert_eq!(buds.view()["touch_hold"]["right"], "volume");
+    assert_eq!(buds.view()["touch_hold"]["right"]["chosen"], "volume");
     assert_eq!(set(&mut buds, right, &json!("spotify")), hold_set(2, 4));
-    assert_eq!(buds.view()["touch_hold"]["left"], "noise");
+    assert_eq!(buds.view()["touch_hold"]["left"]["chosen"], "noise");
 }
 
 #[test]

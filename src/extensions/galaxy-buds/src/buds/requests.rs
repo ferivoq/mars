@@ -1,13 +1,14 @@
+use mars_ext_accessory::Refused;
 use serde_json::Value;
 
 use super::Buds;
 use super::CYCLE_MODES_AT_LEAST;
 use super::Control;
-use super::Refused;
 use crate::choices;
 use crate::choices::EqPreset;
 use crate::choices::HoldAction;
 use crate::choices::NoiseMode;
+use crate::choices::Worded;
 use crate::message::Request;
 use crate::model::Features;
 use crate::settings::Setting;
@@ -16,16 +17,11 @@ use crate::settings::Side;
 use crate::switch::Switch;
 
 impl Buds {
-    pub(crate) fn ring_request(&self, on: bool) -> Result<Request, Refused> {
-        self.settings()?;
-        Ok(if on {
-            Request::RingStart
-        } else {
-            Request::RingStop
-        })
-    }
-
-    pub(crate) fn set_request(&self, control: Control, value: &Value) -> Result<Request, Refused> {
+    pub(super) fn request_to_set(
+        &self,
+        control: Control,
+        value: &Value,
+    ) -> Result<Request, Refused> {
         let settings = self.settings()?;
         let features = self.model.features().ok_or(Refused::UnsupportedModel)?;
         let setting = match control {
@@ -56,7 +52,7 @@ fn noise_setting(features: &Features, value: &Value) -> Result<Setting, Refused>
     let mode = value.as_str().and_then(NoiseMode::from_key);
     mode.filter(|mode| modes.contains(mode))
         .map(Setting::Noise)
-        .ok_or_else(|| bad_value(Control::Noise, one_of(&choices::keys(modes))))
+        .ok_or_else(|| not_one_of(Control::Noise, modes))
 }
 
 fn noise_cycle_setting(
@@ -76,7 +72,7 @@ fn noise_cycle_setting(
     let mask = mask
         .filter(|mask| mask.count_ones() >= CYCLE_MODES_AT_LEAST)
         .ok_or_else(|| {
-            let keys = choices::keys(modes).join(", ");
+            let keys = choices::keys(modes);
             bad_value(control, format!("{CYCLE_MODES_AT_LEAST} or more of {keys}"))
         })?;
     Ok(Setting::NoiseCycle(held.with(side, mask)))
@@ -117,7 +113,7 @@ fn equalizer_setting(features: &Features, value: &Value) -> Result<Setting, Refu
     preset
         .filter(|preset| presets.contains(preset))
         .map(Setting::Equalizer)
-        .ok_or_else(|| bad_value(Control::Equalizer, one_of(&choices::keys(presets))))
+        .ok_or_else(|| not_one_of(Control::Equalizer, presets))
 }
 
 fn touch_hold_setting(
@@ -131,10 +127,7 @@ fn touch_hold_setting(
     let hold = hold.ok_or_else(|| Refused::NotOnThisModel(control.word()))?;
     let action = value.as_str().and_then(HoldAction::from_key);
     let actions = action.and_then(|action| hold.with_action(settings.touch_hold, side, action));
-    let actions = actions.ok_or_else(|| {
-        let offered = choices::keys(&hold.actions());
-        bad_value(control, one_of(&offered))
-    })?;
+    let actions = actions.ok_or_else(|| not_one_of(control, &hold.actions()))?;
     Ok(Setting::TouchHold {
         actions,
         assistants: hold.assistants(),
@@ -164,6 +157,6 @@ fn bad_value(control: Control, takes: String) -> Refused {
     }
 }
 
-fn one_of(keys: &[&str]) -> String {
-    format!("one of {}", keys.join(", "))
+fn not_one_of<W: Worded>(control: Control, offered: &[W]) -> Refused {
+    Refused::not_one_of(control.word(), offered.iter().copied().map(W::key))
 }

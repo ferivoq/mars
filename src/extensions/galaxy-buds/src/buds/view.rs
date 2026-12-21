@@ -1,5 +1,4 @@
-use std::iter;
-
+use mars_ext_accessory::Cell;
 use serde_json::Map;
 use serde_json::Value;
 use serde_json::json;
@@ -11,6 +10,9 @@ use crate::about::Detail;
 use crate::choices;
 use crate::choices::EqPreset;
 use crate::choices::NoiseMode;
+use crate::choices::Worded;
+use crate::message::Battery;
+use crate::message::Charging;
 use crate::model::TouchHold;
 use crate::settings::Settings;
 use crate::settings::Side;
@@ -20,25 +22,18 @@ type Reported = fn(&Settings) -> Option<u8>;
 
 impl Buds {
     #[must_use]
-    pub(crate) fn view(&self) -> Value {
+    pub(super) fn entry(&self) -> Value {
         let features = self.model.features();
         let settings = self.settings().ok();
         let about = features.filter(|has| has.about);
         let noise_cycle = features.filter(|has| has.noise_cycle);
         let equalizer = features.filter(|has| !has.eq_presets.is_empty());
         let touch_hold = features.and_then(|has| has.touch_hold);
+        let battery = battery_shown(self.battery, self.charging);
         json!({
             "link": self.link.word(),
-            "battery": {
-                "left": self.battery.left,
-                "right": self.battery.right,
-                "case": self.battery.case,
-            },
-            "charging": {
-                "left": self.charging.left,
-                "right": self.charging.right,
-                "case": self.charging.case,
-            },
+            "battery": battery.levels(),
+            "charging": battery.charging(),
             "noise": features.map(|has| noise_view(has.noise_modes, settings)),
             "noise_cycle": noise_cycle
                 .and_then(|has| noise_cycle_view(has.noise_modes, settings)),
@@ -58,12 +53,18 @@ impl Buds {
     }
 }
 
+fn battery_shown(battery: Battery, charging: Charging) -> mars_ext_accessory::Battery {
+    let cell = |level: Option<u8>, charging: bool| level.map(|level| Cell { level, charging });
+    mars_ext_accessory::Battery {
+        single: None,
+        left: cell(battery.left, charging.left),
+        right: cell(battery.right, charging.right),
+        case: cell(battery.case, charging.case),
+    }
+}
+
 fn noise_view(modes: &[NoiseMode], settings: Option<&Settings>) -> Value {
-    let held = settings.map(|heard| heard.noise);
-    json!({
-        "mode": held.map(choices::key_of),
-        "modes": choices::listed(modes, held),
-    })
+    choices::view(modes, settings.map(|heard| heard.noise))
 }
 
 fn noise_cycle_view(modes: &[NoiseMode], settings: Option<&Settings>) -> Option<Value> {
@@ -74,13 +75,13 @@ fn noise_cycle_view(modes: &[NoiseMode], settings: Option<&Settings>) -> Option<
     let cycled = |side: Side| {
         let mask = held?.on(side);
         let modes = modes.iter().copied();
-        let in_cycle: Vec<NoiseMode> = modes.filter(|mode| mask & mode.cycle_bit() != 0).collect();
-        Some(choices::keys(&in_cycle))
+        let in_cycle = modes.filter(|mode| mask & mode.cycle_bit() != 0);
+        Some(in_cycle.map(NoiseMode::key).collect::<Vec<_>>())
     };
     Some(json!({
         "left": cycled(Side::Left),
         "right": cycled(Side::Right),
-        "modes": choices::listed(modes, iter::empty()),
+        "modes": choices::options(modes),
         "at_least": CYCLE_MODES_AT_LEAST,
     }))
 }
@@ -98,11 +99,7 @@ fn level_view(max: Option<u8>, settings: Option<&Settings>, reported: Reported) 
 }
 
 fn equalizer_view(presets: &[EqPreset], settings: Option<&Settings>) -> Value {
-    let held = settings.map(|heard| heard.equalizer);
-    json!({
-        "preset": held.map(choices::key_of),
-        "presets": choices::listed(presets, held),
-    })
+    choices::view(presets, settings.map(|heard| heard.equalizer))
 }
 
 fn touch_hold_view(hold: &TouchHold, settings: Option<&Settings>) -> Value {
@@ -111,12 +108,8 @@ fn touch_hold_view(hold: &TouchHold, settings: Option<&Settings>) -> Value {
     let right = held.map(|actions| hold.action_of(actions.right));
     let offered = hold.actions();
     json!({
-        "left": left.map(choices::key_of),
-        "right": right.map(choices::key_of),
-        "options": {
-            "left": choices::listed(&offered, left),
-            "right": choices::listed(&offered, right),
-        },
+        "left": choices::view(&offered, left),
+        "right": choices::view(&offered, right),
     })
 }
 
