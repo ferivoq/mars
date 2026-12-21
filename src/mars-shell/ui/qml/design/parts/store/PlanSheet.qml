@@ -45,6 +45,7 @@ WindowDialog {
     }
     function fail(asked: string, words: string): void {
         kind = asked
+        plan = null
         loading = false
         running = false
         problem = words
@@ -101,6 +102,13 @@ WindowDialog {
         role: "sub"
         wrapMode: Text.Wrap
         text: sheet.summary()
+    }
+    Txt {
+        width: parent.width
+        visible: sheet.plan?.vaurMatched === true
+        role: "sub"
+        wrapMode: Text.Wrap
+        text: "All AUR build files exactly match VAUR’s reviewed copies."
     }
     Txt {
         width: parent.width

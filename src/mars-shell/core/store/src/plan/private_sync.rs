@@ -12,8 +12,8 @@ use mars_fetch::http::Request;
 use mars_pacman::SYNC_FOLDER;
 use thiserror::Error;
 
+use crate::live;
 use crate::pacman::LISTS_CHANGED_FILE;
-use crate::pacman::PACMAN_DB_FOLDER;
 use crate::pacman::SyncDb;
 use crate::pacman::SyncDbError;
 
@@ -70,7 +70,7 @@ impl PrivateSync {
 
     pub(crate) fn linked_to_local(&self) -> Result<(), SyncError> {
         let link = self.db_path.join(LOCAL_FOLDER);
-        let local = Path::new(PACMAN_DB_FOLDER).join(LOCAL_FOLDER);
+        let local = live::pacman_db_folder().join(LOCAL_FOLDER);
         if fs::read_link(&link).is_ok_and(|target| target == local) {
             return Ok(());
         }

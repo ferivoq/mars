@@ -18,7 +18,11 @@ worked out before the password prompt (STORE-BUILD.plan.md contract §4).
   page answers any http address with 200, and its date of now would keep every later request a
   304. One refresh serves every plan for 5 minutes, and a lock on `sync/`
   keeps `mars-store check` and an open Store from downloading into it at once. A remove reads only
-  `local`, so it never downloads.
+  `local`, so it never downloads. The local link follows the same `MARS_STORE_PACMAN_DB`
+  override as the live package list so an isolated Store never plans against the host.
+- For an install with the VAUR filter on, all AUR builds (including dependencies) need a
+  fresh version and tree match before the Store can issue a plan id. The helper still gets
+  the original pinned AUR commits. See ../aur/CONTEXT.md.
 - Behind: an install whose `-Sp` list holds a package that is already installed is a partial
   upgrade (the new app needs newer versions of installed packages). The plan becomes
   `-Sup --needed -- APP` and `system_first` counts the updates in it.

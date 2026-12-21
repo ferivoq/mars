@@ -4,6 +4,7 @@ mod offer;
 mod pinned;
 mod rpc;
 mod srcinfo;
+pub(crate) mod vaur;
 
 pub(crate) use builds::AurPlan;
 pub(crate) use builds::AurPlanError;

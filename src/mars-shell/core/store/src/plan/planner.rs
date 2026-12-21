@@ -20,6 +20,7 @@ use crate::aur;
 use crate::aur::AurPlan;
 use crate::aur::AurPlanError;
 use crate::aur::AurRecord;
+use crate::aur::vaur::Filter;
 use crate::pacman::PackageDbs;
 use crate::pacman::last_full_upgrade;
 use crate::pacman::shown_version;
@@ -62,6 +63,7 @@ pub(crate) struct Planner {
 struct Ask {
     call: u64,
     change: Change,
+    filter: Filter,
 }
 
 struct Planning {
@@ -95,9 +97,13 @@ impl Planner {
         Planner { asks }
     }
 
-    pub(crate) fn ask(&self, call: u64, change: Change) {
+    pub(crate) fn ask(&self, call: u64, change: Change, filter: Filter) {
         self.asks
-            .send(Ask { call, change })
+            .send(Ask {
+                call,
+                change,
+                filter,
+            })
             .expect("the plan thread runs until its Planner drops");
     }
 }
@@ -110,7 +116,7 @@ fn plan_until_dropped(asked: &Receiver<Ask>, planned: &impl Fn(Planned)) {
         made: 0,
     };
     while let Ok(ask) = asked.recv() {
-        let plan = planning.plan(&ask.change);
+        let plan = planning.plan(&ask.change, ask.filter);
         planned(Planned {
             call: ask.call,
             plan,
@@ -119,7 +125,7 @@ fn plan_until_dropped(asked: &Receiver<Ask>, planned: &impl Fn(Planned)) {
 }
 
 impl Planning {
-    fn plan(&mut self, change: &Change) -> Result<Value, PlanError> {
+    fn plan(&mut self, change: &Change, filter: Filter) -> Result<Value, PlanError> {
         if change.removes() {
             self.sync.linked_to_local()?;
         } else {
@@ -127,6 +133,7 @@ impl Planning {
         }
         let dbs = PackageDbs::read(self.sync.db_path())?;
         let changes = self.repo_changes(change, &dbs)?;
+        filter.check(&changes.aur)?;
         let mut rows: Vec<PackageRow> = changes
             .printed
             .iter()
@@ -149,7 +156,7 @@ impl Planning {
                 checked: true,
             }
         };
-        let aur = AurParts::of(&changes.aur);
+        let aur = AurParts::of(&changes.aur, filter);
         let services = Services::planned(change, &rows);
         self.made += 1;
         Ok(json!({

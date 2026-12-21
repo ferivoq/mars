@@ -6,6 +6,7 @@ use super::super::private_sync::SyncError;
 use crate::aur::AurPlanError;
 use crate::aur::PinError;
 use crate::aur::RpcError;
+use crate::aur::vaur::VerificationError;
 use crate::pacman::PackageDbsError;
 
 pub(super) const SYSTEM_ROOT: &str = "/";
@@ -37,6 +38,8 @@ pub(crate) enum PlanError {
     #[error(transparent)]
     Aur(#[from] AurPlanError),
     #[error(transparent)]
+    Vaur(#[from] VerificationError),
+    #[error(transparent)]
     Replace(#[from] ReplaceError),
 }
 
@@ -63,8 +66,10 @@ impl PlanError {
     #[must_use]
     pub(crate) fn code(&self) -> &'static str {
         match self {
-            PlanError::Sync(SyncError::Offline)
+            PlanError::Vaur(VerificationError::Unavailable)
+            | PlanError::Sync(SyncError::Offline)
             | PlanError::Aur(AurPlanError::Rpc(RpcError::Offline(_))) => "unavailable",
+            PlanError::Vaur(_) => "vaur_mismatch",
             PlanError::Sync(_) | PlanError::Aur(AurPlanError::Pin(PinError::Clone { .. })) => {
                 "download_failed"
             }
@@ -82,6 +87,7 @@ impl PlanError {
     #[must_use]
     pub(crate) fn message(&self) -> String {
         match self {
+            PlanError::Vaur(error) => error.to_string(),
             PlanError::Sync(SyncError::Offline) => {
                 "Can't work out the changes while offline.".to_string()
             }

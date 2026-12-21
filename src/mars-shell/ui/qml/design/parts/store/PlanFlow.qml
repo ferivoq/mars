@@ -6,6 +6,7 @@ Item {
 
     property bool seeing: false
     property bool follows: true
+    property bool vaur: false
     property int asked: 0
     property var plan: null
     property list<string> jobTitles
@@ -37,10 +38,14 @@ Item {
     signal ourJobEnded(ended: var, problem: string, notice: string)
 
     function ask(kind: string, id: string): void {
-        StorePlanning.id = ["install", "install_anyway"].includes(kind) ? id : ""
+        const installing = ["install", "install_anyway"].includes(kind)
+        StorePlanning.id = installing ? id : ""
         if (kind === "update_all" || kind === "repair")
             planSheet.wait(kind)
-        askWith("store.plan", id === "" ? { kind: kind } : { kind: kind, id: id }, kind, "")
+        const args = id === "" ? { kind: kind } : { kind: kind, id: id }
+        if (installing && vaur)
+            args.vaur = true
+        askWith("store.plan", args, kind, "")
     }
     function askWith(verb: string, args: var, kind: string, note: string): void {
         if (jobEnded)
@@ -58,12 +63,19 @@ Item {
                 planSheet.fail(kind, Format.failure(reply))
                 return
             }
-            flow.plan = flow.planFrom(reply.plan)
+            const nextPlan = flow.planFrom(reply.plan)
+            if (args.vaur === true && reply.plan.aur?.length > 0 && !nextPlan.vaurMatched) {
+                StorePlanning.id = ""
+                planSheet.fail(kind, "The Store did not confirm the VAUR check. Restart the Store and try again.")
+                return
+            }
+            flow.plan = nextPlan
             flow.planned()
         })
     }
     function planFrom(given: var): var {
         const first = given.system_first ?? null
+        const aur = given.aur ?? []
         return {
             id: given.id, kind: given.kind, title: given.title ?? "",
             packages: given.packages ?? [], download: given.download ?? 0,
@@ -71,6 +83,7 @@ Item {
             enoughSpace: given.enough_space !== false, restart: given.restart === true,
             systemFirst: first === null ? null : { count: first.count, download: first.download, restart: first.restart === true },
             firstAur: given.first_aur ?? [], news: given.news ?? [], newsChecked: given.news_checked !== false,
+            vaurMatched: aur.length > 0 && aur.every(piece => piece.vaur_match === true),
             endsHolds: given.ends_holds === true, held: given.held ?? null, replaces: given.replaces ?? [],
             services: { start: given.services?.start ?? [], join: given.services?.join ?? [] }
         }

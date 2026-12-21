@@ -167,30 +167,10 @@ core.
 - Restart needed (`restart_rule.rs`) is the contract's proposed list; the running kernel's
   package is read from `/usr/lib/modules/$(uname -r)/pkgbase`.
 
-## AUR live data (`aur/`)
+## AUR live data
 
-- The catalog's AUR facts are a day old and were linked by the builder, so an app page asks the
-  AUR RPC (v5) when it opens: `search by=provides` on the stripped name, then one `info` for
-  those names plus the app's package (search answers carry no `Provides`). Answers are kept in
-  memory 10 minutes (failures 30 s, 64 packages at most); offline gives `live: failed` and the
-  page keeps catalog data. The thread starts with the first app page.
-- Re-check (contract Q12b): an AUR-linked app is installable only if the live `URL` normalizes
-  (storecat's `normalized_homepage`, never a generic forge host) to the catalog homepage and
-  `package_matches_app` holds, or a `[[link]]` or `[[app]]` in any of Mars's
-  curated files (`$MARS_PREFIX/share/mars/store/curated/*.toml`) names the pair; a file that
-  doesn't parse is skipped with a warning, the rest still count. Otherwise the page has `button: null`, no variants, and search
-  lists the package under Other packages.
-- Variants use storecat's `is_variant` (shared with the builder) plus the catalog's variant
-  fixes; a `Joins` fix may name a repo package (an older major such as `fltk1.3`, labelled with
-  the app's name and storecat's `version_suffix`: "FLUID 1.3"). Install picks repo > `-bin` > source build, never `-git`; an installed variant is shown
-  instead of the pick.
-- Clones: `$XDG_CACHE_HOME/mars/store/aur/<pkgbase>`, `git clone --depth 1` as the user with
-  hooks off and https only, nothing in it is ever run. A clone younger than 10 minutes is
-  reused, so the plan, `store.script` and the helper's `COMMIT` agree.
-- Build minutes (contract §4, PROPOSED): `$XDG_STATE_HOME/mars/store/aur-build-times`
-  (`PACKAGE SECONDS` per line, last line wins) replaces the rule once the jobs slice writes it.
-  `aur-installed` (one name per line, also the jobs slice's) keeps a package out of `first_aur`
-  after its first install.
+See [src/aur/CONTEXT.md](src/aur/CONTEXT.md) for live app links, variants, build files and
+the optional VAUR filter.
 
 ## Firmware updates (`firmware/`)
 

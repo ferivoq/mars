@@ -9,6 +9,7 @@ Nudge {
     property bool selected: false
     property bool held: false
     property alias iconSize: lockup.iconSize
+    property alias kicker: lockup.kicker
     property string pill: ""
     signal aimed(Item source, list<Item> parts, real corner, string id)
     signal picked(Item source, list<Item> parts, real corner, string id)
@@ -48,6 +49,7 @@ Nudge {
     }
     Accessible.role: Accessible.Button
     Accessible.name: Format.storeSpokenName(row)
+    Accessible.description: lockup.kicker
     Accessible.onPressAction: appRow.pick()
 
     Tint {
@@ -102,7 +104,7 @@ Nudge {
         text: appRow.pill
     }
 
-    TipHover { id: hover; parent: appRow.hits }
+    TipHover { id: hover; parent: appRow.hits; text: lockup.kicker }
     TapHandler {
         id: tap
         parent: appRow.hits

@@ -8,13 +8,14 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::os::fd::AsFd;
 use std::path::Path;
+use std::time::Duration;
 
 use mars_core_proto::Kind;
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
 use crate::mailbox::{Cmd, CmdError};
-use crate::module::{BoxFuture, Ctx, Module};
+use crate::module::{BoxFuture, Ctx, DEFAULT_COMMAND_TIMEOUT, Module};
 use crate::modules::settings::watched::{self, Watched};
 use crate::util::peer_pidfd::{self, KernelSupport};
 use crate::util::pidfd_pid;
@@ -35,6 +36,7 @@ const CLOSE: &str = "store.close";
 const JOB: &str = "store.job";
 const RUN: &str = "run";
 const CANCEL: &str = "cancel";
+const PLAN_TIMEOUT: Duration = Duration::from_mins(3);
 const ACTING_VERBS: [&str; 2] = [RUN, CANCEL];
 const CLIENT_OPS: [&str; 9] = [
     "catalog",
@@ -79,6 +81,13 @@ impl Module for Store {
         .collect()
     }
 
+    fn timeout(&self, verb: &str) -> Option<Duration> {
+        Some(match verb {
+            "store.plan" => PLAN_TIMEOUT,
+            _ => DEFAULT_COMMAND_TIMEOUT,
+        })
+    }
+
     fn run(&self, ctx: Ctx) -> BoxFuture {
         Box::pin(async move {
             let job_follow = ctx
@@ -106,7 +115,7 @@ impl Module for Store {
                 tokio::select! {
                     ended = window_ended(&mut store.window), if store.window.is_some() => {
                         log::info!("store ended: {ended}");
-                        store.window = None;
+                        store.window_gone(&ctx);
                         store.keep_backend_while_wanted(&ctx);
                     }
                     changed = store.job_follow.changed() => {
@@ -159,9 +168,16 @@ async fn backend_ended(backend: &mut Option<Backend>) -> String {
 }
 
 impl Process {
+    fn window_gone(&mut self, ctx: &Ctx) {
+        self.window = None;
+        if let Some(backend) = &self.backend {
+            backend.cancel_search(ctx);
+        }
+    }
+
     fn window_running(&mut self, ctx: &Ctx) -> bool {
         if self.window.as_mut().is_some_and(|window| !window.alive()) {
-            self.window = None;
+            self.window_gone(ctx);
         }
         if self.window.is_none() {
             self.window = Watched::adopted(&watched::lock_path(ctx, LOCK_FILE));
