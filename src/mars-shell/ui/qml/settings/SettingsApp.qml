@@ -84,7 +84,7 @@ AppWindow {
     function open(key: string): void {
         if (key === current)
             return
-        if (trying)
+        if (trying || shownPage?.preparingTrial)
             revert()
         current = key
     }

@@ -11,6 +11,7 @@ FocusScope {
     property bool titled: true
     property bool listShown: true
     property bool saveBarShown: false
+    property bool preparingTrial: false
     property real reach: 0
     property var lastSent: ({})
     readonly property int revealWaitMs: 1500

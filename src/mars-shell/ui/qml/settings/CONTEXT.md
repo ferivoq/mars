@@ -54,7 +54,10 @@ Facts the code can't show:
   hidden one, else the page top, and stops. A scroll, wheel or click, or the page hiding, stops
   it. The sidebar's search (`ListSearch`; Ctrl+F) asks `settings.search`
   on each key (`NewestCall`) and lists the results in place of the sections; Enter opens the
-  selected one, opening its `row` (null for a page's own result). Arrows and Ctrl+J/K/N/P move;
+  selected one, opening its `row` (null for a page's own result). While the next answer is
+  pending, the previous hits stay visible but can't be opened. Enter waits for that answer
+  unless the query changes or the field loses focus. Opening a stale hit could revert a
+  trial on the current page. Arrows and Ctrl+J/K/N/P move;
   Tab leaves the field. Every row and header title a page shows must
   be in `index.json` (core's search and the launcher read it; `tools/settingsindex.py` checks
   it): a new row means a new entry, with the words people would type for it.
@@ -90,6 +93,11 @@ Facts the code can't show:
   Escape are `settings.revert`. Closing the window needs nothing: core reverts when the
   process exits. Going to another page reverts too (`SettingsApp.open`): the rest of the shell
   shows only what is saved, and another page's own trial would share the one Save bar.
+- A scheme's `accents` replace the usual eight swatches when present. An older choice can
+  still match by colour when its role has no dot of its own (Catppuccin's `accent_dim`
+  and `accent_alt` are both Blue). The saved role stays intact when the UI shows that dot.
+  The terminal preview uses the rendered `terminal_*` colours on each side of the comparison
+  because the scheme's own ANSI colours don't include the chosen accent.
 - The preview stays pinned at the top (about `previewShare` of the window) while the schemes and
   wallpapers scroll under it. It is the shell's own parts on a scene the size of this window's
   output: the wallpaper file, an editor, terminal and inbox window laid out as a desk,
@@ -401,6 +409,12 @@ line, "Label: value", on the clipboard (`clipboard.copy`, logged as Commands' co
   Save bar is SettingsApp's; Shake and Press in where you click save and apply at once
   (`windows.set`), as Windows' switches do, each greyed with its sub line saying why while
   `windows.shake.installed` / `windows.press.installed` is false.
+- Install from file and a file dropped on the page both try an Xcursor archive
+  (`pointer.import`). The button asks `pointer.choose` for the path first. A cancelled chooser
+  leaves the current trial alone. Save keeps a new theme and Cancel discards it.
+- Installed themes are the `pointer.themes` entries with source `installed` or `imported`.
+  Their one colour needs no swatch. A single line scrolls with the page. A longer list makes
+  only the lines near its own view, so a large collection never asks for every preview on open.
 - The size slider's range is the `pointer` topic's `sizes`.
 - Only the chosen theme's card shows its colour dots; the others say how many they have, so the
   grid no longer reads as eight rows of dots. Shake and Press explain themselves in an ⓘ
