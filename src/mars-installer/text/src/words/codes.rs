@@ -206,6 +206,9 @@ pub(crate) fn error_words(code: ErrorCode) -> &'static str {
             "The start-up order couldn't be put back. The computer may start another system first."
         }
         ErrorCode::PowerLost => "The power was cut.",
+        ErrorCode::ClockWrong => {
+            "This computer's clock is set to a date before Mars was made, so Mars's keys look like they come from the future."
+        }
         ErrorCode::Cancelled => "The install was stopped.",
         ErrorCode::AnswerRefused => "One of your answers couldn't be used. Go back and check it.",
     }

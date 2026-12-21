@@ -411,6 +411,7 @@ pub(crate) mod finish {
     pub(crate) const KEPT: &str = "Kept";
     pub(crate) const HINT: &str =
         "If it stops again, try another USB port, or write the stick again.";
+    pub(crate) const CLOCK_HINT: &str = "Set today's date in the computer's firmware settings (often F2 or Del as it starts), then start from this USB stick again.";
 
     #[must_use]
     pub(crate) fn checks(encrypted: bool) -> &'static str {

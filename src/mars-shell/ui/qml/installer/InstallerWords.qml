@@ -293,7 +293,8 @@ QtObject {
         logFailed: "Couldn't save the log there.",
         answersKept: "Your answers",
         kept: "Kept",
-        hint: "If it stops again, try another USB port, or write the stick again.",
+        hint: code => code === "clock_wrong" ? "Set today's date in the computer's firmware settings (often F2 or Del as it starts), then start from this USB stick again."
+                                             : "If it stops again, try another USB port, or write the stick again.",
         stopped: "What stopped",
         exited: code => `Exited with ${code}`,
         logTitle: "The install log",

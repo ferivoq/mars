@@ -225,6 +225,12 @@ set and `rustfmt.toml` here are copies of that workspace's.
   the account's own (0644, folders 0755), streamed and compared with the source after the rename.
   It holds the depth model (mars-iso's `build-image`), so Depth effects start without a download. A
   folder, file or link of anything else stops the step; a medium without the folder seeds nothing.
+- Before S11's keyring, the clock is set to the image's `/usr/lib/clock-epoch` (`steps/clock.rs`,
+  `date --utc --set=@N`) when it reads earlier: the install is offline, and gpg refuses a key or
+  signature made after its clock. mars-iso's `build-image` dates that file to the newest key and
+  signature the install checks. A keyring or package step whose error names the clock (a key "in
+  the future", "time warp") fails as `clock_wrong`, whose words send the user to the firmware's
+  date in place of another USB port.
 - S11's pacman.conf: `CacheDir = /mnt/` so packages are used in place (nothing copied into
   `@cache`), `-Sy` fetches only `mars-machine`'s database, which is deleted afterwards. The
   repository is `SigLevel = PackageRequired DatabaseNever`: its database isn't signed (the medium's
