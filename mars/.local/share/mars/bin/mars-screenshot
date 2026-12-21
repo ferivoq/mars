@@ -64,7 +64,10 @@ if [ "$clipboard" = 1 ]; then
   mkdir -p "$dir"
   file="$dir/$(date +%Y-%m-%d-%H%M%S)_screenshot.png"
 else
-  dir="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/screenshots"
+  # xdg-user-dir answers $HOME for a folder user-dirs.dirs doesn't name.
+  pictures="$(xdg-user-dir PICTURES 2>/dev/null)"
+  [ -n "$pictures" ] && [ "$pictures" != "$HOME" ] || pictures="$HOME/Pictures"
+  dir="$pictures/screenshots"
   mkdir -p "$dir"
   file="$dir/$(date +%Y-%m-%d-%H%M%S)_screenshot.png"
 fi
