@@ -12,6 +12,7 @@ use mars_power_state::battery::DISCHARGING;
 use mars_power_state::lid;
 
 const INHIBITORS_TOPIC: &str = "power.inhibitors";
+const POWER_MENU: &str = "session";
 
 impl Watcher {
     pub(super) async fn holding_command(&mut self, cmd: &Cmd) -> Result<Value, CmdError> {
@@ -46,11 +47,16 @@ impl Watcher {
             .unwrap_or_default();
         match words.as_slice() {
             ["idle-sleep"] => self.sleep_due(Due::Idle).await,
+            ["key"] => self.power_key().await,
             ["back"] => {
                 self.holds.sleep.idle_ended();
                 self.publish_inhibitors();
             }
-            _ => return Err(CmdError::bad_request("words: idle-sleep, or back".into())),
+            _ => {
+                return Err(CmdError::bad_request(
+                    "words: idle-sleep, key, or back".into(),
+                ));
+            }
         }
         Ok(json!({}))
     }
@@ -93,11 +99,30 @@ impl Watcher {
         self.follow(next);
     }
 
+    async fn power_key(&self) {
+        let sys = Arc::clone(&self.sys);
+        let own_battery = tokio::task::spawn_blocking(move || sys.batteries().is_some())
+            .await
+            .unwrap_or(true);
+        if own_battery {
+            self.sleep_now();
+        } else {
+            self.ctx.event(
+                "ui",
+                "ui.toggle",
+                json!({ "panel": POWER_MENU, "args": [] }),
+            );
+        }
+    }
+
     fn follow(&self, next: Next) {
         self.publish_inhibitors();
-        if next == Next::Wait {
-            return;
+        if next != Next::Wait {
+            self.sleep_now();
         }
+    }
+
+    fn sleep_now(&self) {
         if self.ctx.acting().is_err() {
             return log::info!("power: sleep is due; an observing core leaves it");
         }

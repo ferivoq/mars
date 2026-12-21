@@ -12,6 +12,9 @@
 - Sleep is due only when something asks: hypridle's sleep step (`mars-idle-sleep` sends
   `send power idle-sleep`; with no core it sleeps itself) or arrangement under a held lid.
   Nothing polls while nothing is due; the 30 s limit check runs only while sleep is due and held.
+- The power key (`mars-power-key` sends `send power key`) asks no hold, as before: on a machine
+  with a battery of its own (`Sys::batteries`, the rule the rest of power uses) it sleeps at
+  once; without one (a desktop, a VM) it toggles the `session` panel, the power menu.
 - What is due decides which holds count: an idle sleep waits on any hold, a shut lid only on
   holds with `lid`. A shut lid that comes while idle sleep is due makes it the stricter one.
   hypridle's `back` ends only an idle sleep; the lid opening (`arrangement.lid`, followed, and

@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use common::power::copy_recorded_laptop;
 use common::{Core, eventually, snap};
-use mars_core_proto::Role;
 use mars_core_proto::client::Client;
+use mars_core_proto::{FromCore, Role};
 use serde_json::{Value, json};
 
 const WITHIN: Duration = Duration::from_secs(5);
@@ -152,6 +152,16 @@ fn a_low_battery_sleeps_even_while_held() {
         .replace("CHARGE_NOW=2607000", "CHARGE_NOW=165000")
         .replace("CAPACITY=79", "CAPACITY=5");
     std::fs::write(&uevent, nearly_empty).unwrap();
+    let core = core_on(&root, &state);
+    let mut holder = core.client(Role::Ctl);
+    hold(&mut holder, json!({"what": ["sleep"], "why": "at work"}));
+    front_door(&core, &["send", "power", "idle-sleep"]);
+    eventually(WITHIN, || core.log().contains(LEFT_TO_A_LIVE_CORE));
+    drop(core);
+    common::remove_dir_if_present(&scratch);
+}
+
+fn core_on(root: &std::path::Path, state: &std::path::Path) -> Core {
     let core = Core::start_with(
         &["--modules", "power", "--observe"],
         &[
@@ -160,10 +170,32 @@ fn a_low_battery_sleeps_even_while_held() {
         ],
     );
     eventually(WITHIN, || snap(&core.socket(), TOPIC)["held"].is_array());
-    let mut holder = core.client(Role::Ctl);
-    hold(&mut holder, json!({"what": ["sleep"], "why": "at work"}));
-    front_door(&core, &["send", "power", "idle-sleep"]);
-    eventually(WITHIN, || core.log().contains(LEFT_TO_A_LIVE_CORE));
-    drop(core);
+    core
+}
+
+#[test]
+fn the_power_key_sleeps_with_a_battery_and_opens_the_power_menu_without() {
+    let scratch = std::env::temp_dir().join(format!("mars-core-key-{}", std::process::id()));
+    common::remove_dir_if_present(&scratch);
+    let (root, state) = (scratch.join("root"), scratch.join("state"));
+    copy_recorded_laptop(&root, &state);
+
+    let laptop = core_on(&root, &state);
+    front_door(&laptop, &["send", "power", "key"]);
+    eventually(WITHIN, || laptop.log().contains(LEFT_TO_A_LIVE_CORE));
+    drop(laptop);
+
+    std::fs::remove_dir_all(root.join("sys/class/power_supply/BAT1")).unwrap();
+    let desktop = core_on(&root, &state);
+    let mut ui = desktop.client(Role::Ui);
+    ui.sub(&["ui"]).unwrap().unwrap();
+    front_door(&desktop, &["send", "power", "key"]);
+    ui.wait_for(WITHIN, |m| {
+        matches!(m, FromCore::Ev { ev, data, .. }
+            if ev == "ui.toggle" && data["panel"] == "session")
+    })
+    .unwrap();
+    assert!(!desktop.log().contains(LEFT_TO_A_LIVE_CORE));
+    drop(desktop);
     common::remove_dir_if_present(&scratch);
 }

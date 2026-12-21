@@ -20,7 +20,8 @@ and sleeps, and what a shut lid does with no other screen.
   the times as elsewhere. `systemd-detect-virt --vm` (the hypervisor's CPUID mark and the
   firmware's vendor, what systemd's own `ConditionVirtualization=` reads) is asked once, at
   core's start and by `--print-idle-steps`; a machine where it can't run counts as physical.
-  The lid, the power key and Sleep in the session panel sleep in a virtual machine too.
+  The lid and Sleep in the session panel sleep in a virtual machine too; the power key opens
+  the power menu on a machine with no battery of its own (`mars-power-key`), a VM included.
 - The file is per machine like monitors.lua: gitignored in the repo, linked into ~/.config/hypr by
   stow, written through the link (`util::atomic_file::written_if_changed`, which says whether it
   wrote: only a write restarts hypridle).
