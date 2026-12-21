@@ -277,7 +277,7 @@ pub(super) fn at_account() -> Rig {
 
 pub(super) fn at_passphrase() -> Rig {
     let mut rig = at_account();
-    rig.type_text("Alice Martin");
+    rig.type_text("Alice Example");
     rig.suggest("alice", "alice-mars");
     rig.press(&Key::Tab);
     rig.press(&Key::Tab);

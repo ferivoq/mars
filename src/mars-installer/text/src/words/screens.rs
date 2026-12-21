@@ -241,9 +241,9 @@ pub(crate) mod account {
     pub(crate) const TITLE: &str = "Who will use this computer?";
     pub(crate) const LINE: &str = "Your name and password sign you in and unlock the screen.";
     pub(crate) const FULL_NAME: &str = "Your name";
-    pub(crate) const FULL_NAME_HINT: &str = "Alice Martin";
+    pub(crate) const FULL_NAME_HINT: &str = "Marsian";
     pub(crate) const USER_NAME: &str = "Account name";
-    pub(crate) const USER_NAME_HINT: &str = "alice";
+    pub(crate) const USER_NAME_HINT: &str = "marsian";
     pub(crate) const PASSWORD: &str = "Password";
     pub(crate) const REPEAT: &str = "Repeat it";
     pub(crate) const MISMATCH: &str = "The passwords don't match.";
