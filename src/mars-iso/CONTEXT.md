@@ -66,7 +66,11 @@ build.txt leads from one to the other. Tests of these checks: `tests/iso/run`.
 
 The commit also fixes what the build would otherwise take from the clock or make up (`lib.sh`):
 `SOURCE_DATE_EPOCH` is its time (mkarchiso's dates, label and ISO UUID, xorriso, mksquashfs, the
-image's file times). The image's Btrfs UUID, its dm-verity salt and UUID, and the ISO's name
+image's file times). One file is dated later on purpose: `/usr/lib/clock-epoch`, systemd's floor for
+a clock that starts too early, takes the newest time a key in the image's keyrings or a signature
+in the store was made, never before the commit (the build stops if that is after its own clock).
+mkarchiso makes that file only in an airootfs, which this build doesn't hand it. The image's
+Btrfs UUID, its dm-verity salt and UUID, and the ISO's name
 (`mars-RELEASE-HASH-x86_64.iso`) come from the build's hash: the commit and `pacman -Q` of the root
 (`build_hash`), so a build of the same commit with other package versions ([mars] moved, or
 mars-snapshot moved to another Arch Archive day) gets other ids and never writes over an
