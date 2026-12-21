@@ -30,6 +30,7 @@ mod places;
 mod reads;
 mod replies;
 mod replies_rows;
+mod ringing;
 mod saved;
 mod saving;
 mod services;
@@ -251,6 +252,7 @@ struct Reader {
     watching: watching::Watching,
     own: me::OwnStatus,
     pauses: pauses::Pauses,
+    ringer: ringing::Ringer,
     writer: saved::Writer,
 }
 
@@ -290,6 +292,7 @@ impl Reader {
             watching: watching::Watching::default(),
             own: me::OwnStatus::default(),
             pauses,
+            ringer: ringing::Ringer::default(),
             writer,
         }
     }
@@ -342,6 +345,7 @@ impl Reader {
         due.extend(self.watching.next_due());
         due.extend(self.own.next_due());
         due.extend(self.pauses.next_due());
+        due.extend(self.ringer.next_due());
         due.into_iter().min()
     }
 
@@ -355,6 +359,7 @@ impl Reader {
         self.expire_due(now);
         self.me_tick(now);
         self.renew_pauses_due(now);
+        self.ring_due(now);
         let due: Vec<String> = self
             .views
             .iter()

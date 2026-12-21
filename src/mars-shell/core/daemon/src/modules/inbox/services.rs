@@ -6,7 +6,7 @@ use super::chat_lists::Spec;
 use super::chats::{self, ChatKey, Item};
 use super::conversations::{Phase, waiting_model};
 use super::view::{self, Service};
-use super::{Reader, RecentChats, Tag, look, now_s, order, status};
+use super::{Reader, RecentChats, Tag, look, now_s, order, ringing, status};
 
 const RECENT: u32 = 40;
 const RECENT_SETTLE: Duration = Duration::from_secs(3);
@@ -57,7 +57,9 @@ impl Reader {
         self.ctx
             .list("inbox.services", list.iter().map(|s| s.row()).collect());
         self.ctx.state("inbox.bar", view::bar(&list));
-        self.ctx.state("inbox.call", view::call(&self.call_sources()));
+        let call = view::call(&self.call_sources());
+        let ringing = ringing::ringing_of(&call);
+        self.ctx.state("inbox.call", call);
         let views: Vec<Value> = chats::views(&list, "", &self.hidden_in_all)
             .into_iter()
             .map(|line| {
@@ -74,6 +76,7 @@ impl Reader {
             json!({"empty": chats::why_empty(&list), "views": views,
                    "status_services": self.status_services()}),
         );
+        self.ring_for(ringing);
     }
 
     pub(super) fn service_changed(&mut self, name: &str, presence: Presence) {
