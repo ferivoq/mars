@@ -741,6 +741,16 @@ once() {
   shift
   if "$@"; then install -Dm644 /dev/null "$marker"; else pkg_failed=1; fi
 }
+# put SRC [FLAG]: SRC at its place under /, and FLAG set to 1 when it's there; a failure is noted
+# like a package's
+put() {
+  if install -Dm644 "$1" "/${1#root/}"; then
+    [ -z "${2:-}" ] || printf -v "$2" 1
+  else
+    echo "couldn't install /${1#root/}" >&2
+    pkg_failed=1
+  fi
+}
 # sbctl's home, before any pacman run below: mars-undo's snapshot of this run's own update then
 # holds /etc/sbctl/sbctl.conf, and the Secure Boot helper enrols only while every kept undo
 # point does
@@ -836,7 +846,7 @@ fi
 
 # The system's name: /etc/os-release overrides the filesystem package's /usr/lib/os-release,
 # and replaces the symlink systemd-tmpfiles makes to it only when nothing is there
-changed root/etc/os-release && install -Dm644 root/etc/os-release /etc/os-release
+changed root/etc/os-release && put root/etc/os-release
 cmp -s $os_logo $os_logo_dest || install -Dm644 $os_logo $os_logo_dest
 [[ $(cat $fetch_logo_dest 2>/dev/null) == "$fetch_logo_text" ]] ||
   printf '%s\n' "$fetch_logo_text" | install -Dm644 /dev/stdin $fetch_logo_dest
@@ -892,7 +902,7 @@ mimeapps_old_ours && rm -f $mimeapps_old
 
 # System users (root/etc/sysusers.d: mars-camera), before the udev rules that name their groups
 for src in root/etc/sysusers.d/*.conf; do
-  changed "$src" && install -Dm644 "$src" "/${src#root/}"
+  changed "$src" && put "$src"
 done
 camera_user || systemd-sysusers /etc/sysusers.d/mars-camera.conf || pkg_failed=1
 
@@ -904,7 +914,7 @@ camera_user || systemd-sysusers /etc/sysusers.d/mars-camera.conf || pkg_failed=1
 # them through mars-energy.socket.
 rules=0
 for src in root/etc/udev/rules.d/*.rules; do
-  changed "$src" && install -Dm644 "$src" "/${src#root/}" && rules=1
+  changed "$src" && put "$src" rules
 done
 if [ $rules = 1 ] && own_kernel; then
   udevadm control --reload
@@ -936,7 +946,7 @@ for f in "${old_camera_files[@]}"; do
   [ -e "$f" ] && rm "$f" && modules=1
 done
 for src in root/etc/modprobe.d/*.conf root/etc/modules-load.d/*.conf; do
-  changed "$src" && install -Dm644 "$src" "/${src#root/}" && modules=1
+  changed "$src" && put "$src" modules
 done
 if own_kernel; then
   if [ $loopback_options = 1 ] && [ -d /sys/module/v4l2loopback ]; then
@@ -971,7 +981,7 @@ fi
 # hwdb (root/etc/udev/hwdb.d); a hardware fix's own come with it (src/mars-hw)
 hwdb=0
 for src in root/etc/udev/hwdb.d/*.hwdb; do
-  changed "$src" && install -Dm644 "$src" "/${src#root/}" && hwdb=1
+  changed "$src" && put "$src" hwdb
 done
 if [ $hwdb = 1 ]; then
   systemd-hwdb update
@@ -1000,9 +1010,16 @@ for src in root/etc/sudoers.d/*; do
   fi
   backup=$(mktemp)
   had=0
-  [ -e "$dst" ] && cp -p "$dst" "$backup" && had=1
-  install -Dm440 "$src" "$dst"
-  if visudo -cq; then
+  if [ -e "$dst" ]; then
+    if ! cp -p "$dst" "$backup"; then
+      echo "skipping $dst: the one there couldn't be copied aside" >&2
+      rm -f "$backup"
+      pkg_failed=1
+      continue
+    fi
+    had=1
+  fi
+  if install -Dm440 "$src" "$dst" && visudo -cq; then
     install -Dm644 "$src" "$(record "$src")"
   else
     echo "rolling back $dst: sudo's config doesn't parse with it" >&2
@@ -1016,15 +1033,15 @@ done
 # leaving wg-quick's routing rules alone, resolved's stub for VPN DNS, and the list of
 # profiles in /etc/wireguard (vpn-helper keeps it current)
 for src in root/etc/polkit-1/rules.d/*.rules; do
-  changed "$src" && install -Dm644 "$src" "/${src#root/}"
-  changed_hidden "$src" && install -Dm644 "$src" "$(record "$src")"
+  changed "$src" && put "$src"
+  ! changed "$src" && changed_hidden "$src" && install -Dm644 "$src" "$(record "$src")"
 done
 rm -f "/${old_wifi_rule#root/}" "$(record $old_wifi_rule)"
 rm -f $old_store_policy
 # polkit actions (the Store's password prompts): polkit reads them only from /usr/share, and
 # picks up a changed one by itself
 for src in root/usr/share/polkit-1/actions/*.policy; do
-  changed "$src" && install -Dm644 "$src" "/${src#root/}"
+  changed "$src" && put "$src"
 done
 units=0
 changed_sockets=" "
@@ -1036,11 +1053,16 @@ for socket in mars-energy.socket mars-power.socket mars-locale.socket mars-firew
 done
 camera_restart=0
 changed root/etc/systemd/system/mars-camera.service && camera_restart=1
+# bluetoothd reads its command line (which plugins it loads) only when it starts, so a changed
+# one takes a restart: Bluetooth devices drop for a moment and come back by themselves
+bluetooth_restart=0
+changed root/etc/systemd/system/bluetooth.service.d/mars-nearby.conf && bluetooth_restart=1
 for src in root/etc/systemd/system/* root/etc/systemd/system/*.d/*.conf; do
   [ -d "$src" ] && continue
-  changed "$src" && install -Dm644 "$src" "/${src#root/}" && units=1
+  changed "$src" && put "$src" units
 done
 [ $units = 1 ] && systemctl daemon-reload
+[ $bluetooth_restart = 1 ] && { systemctl try-restart bluetooth.service || pkg_failed=1; }
 # The camera service: its programs and Intel's stack copied in (see camera_lib above), then
 # started again on what changed, which turns a camera in use off for a moment
 for p in $(camera_programs_pending); do
@@ -1069,7 +1091,7 @@ session_at_boot && once $session_kept systemctl enable -q "mars-session@$owner.s
 # stalled on memory; the limits are in root/etc/systemd/oomd.conf.d, read when it starts
 oomd_conf=0
 for src in root/etc/systemd/oomd.conf.d/*.conf; do
-  changed "$src" && install -Dm644 "$src" "/${src#root/}" && oomd_conf=1
+  changed "$src" && put "$src" oomd_conf
 done
 systemctl is-enabled -q systemd-oomd.service || systemctl enable -q systemd-oomd.service
 if own_kernel && { [ $oomd_conf = 1 ] || ! systemctl is-active -q systemd-oomd.service; }; then
@@ -1109,7 +1131,7 @@ changed root/etc/tmpfiles.d/mars-store.conf && store_dirs=1
 hotspot_dirs=0
 changed root/etc/tmpfiles.d/mars-hotspot.conf && hotspot_dirs=1
 for src in root/etc/tmpfiles.d/*.conf; do
-  changed "$src" && install -Dm644 "$src" "/${src#root/}"
+  changed "$src" && put "$src"
 done
 for unit in "${tmp_units[@]}"; do
   systemctl is-enabled -q $unit || systemctl enable -q $unit || pkg_failed=1
@@ -1149,7 +1171,7 @@ fi
 # networkd only reads networkd.conf at start; the restart re-asks DHCP (a second's blip)
 networkd=0
 for src in root/etc/systemd/networkd.conf.d/*.conf; do
-  changed "$src" && install -Dm644 "$src" "/${src#root/}" && networkd=1
+  changed "$src" && put "$src" networkd
 done
 [ $networkd = 1 ] && systemctl try-restart systemd-networkd
 # The .network files and their Wi-Fi privacy drop-ins first, with each saved network's own
@@ -1158,7 +1180,7 @@ done
 # few seconds and comes back on the same network with the same address.
 network_reload=0
 for src in $(network_files); do
-  changed "$src" && install -Dm644 "$src" "/${src#root/}" && network_reload=1
+  changed "$src" && put "$src" network_reload
 done
 # then the mark the helper reads, then the saved networks' files (it prints each one changed)
 if networkd_is_ours; then
@@ -1176,17 +1198,17 @@ rendered=$(/usr/lib/mars/root/wifi-network apply) || pkg_failed=1
 if [ -e $address_kept ]; then
   iwd=0
   for src in root/etc/iwd/*.conf; do
-    changed "$src" && install -Dm644 "$src" "/${src#root/}" && iwd=1
+    changed "$src" && put "$src" iwd
   done
   [ $iwd = 1 ] && systemctl try-restart iwd
 fi
 # PAM services (login, the lock screen, passwd): read at each use, nothing to reload
 for src in root/etc/pam.d/*; do
-  changed "$src" && install -Dm644 "$src" "/${src#root/}"
+  changed "$src" && put "$src"
 done
 # hibernation: sleep.conf.d is read at each sleep, nothing to reload
 for src in root/etc/systemd/sleep.conf.d/*.conf; do
-  changed "$src" && install -Dm644 "$src" "/${src#root/}"
+  changed "$src" && put "$src"
 done
 # The hardware fixes whose match fits this machine (src/mars-hw), as their packages lay them out;
 # it says when the boot image or the menu needs making again for a fix's module option or kernel
@@ -1199,7 +1221,7 @@ initcpio=0
 [[ $hw_needs == *initcpio* ]] && initcpio=1
 for src in root/etc/mkinitcpio.conf.d/*.conf; do
   not_here "$src" && continue
-  changed "$src" && install -Dm644 "$src" "/${src#root/}" && initcpio=1
+  changed "$src" && put "$src" initcpio
 done
 plymouth_ours && plymouth_unset && { install -Dm644 $plymouth_conf "/${plymouth_conf#root/}" && initcpio=1 || pkg_failed=1; }
 no_time_zone && { ln -s /usr/share/zoneinfo/UTC /etc/localtime || pkg_failed=1; }
@@ -1217,7 +1239,7 @@ if grub_here; then
   grub=$initcpio
   [[ $hw_needs == *grub* ]] && grub=1
   for src in root/etc/default/grub.d/*.cfg; do
-    changed "$src" && install -Dm644 "$src" "/${src#root/}" && grub=1
+    changed "$src" && put "$src" grub
   done
   [ $grub = 1 ] && { grub-mkconfig -o /boot/grub/grub.cfg || pkg_failed=1; }
 fi
@@ -1249,13 +1271,15 @@ fi
 # zswap in front of the swap file. Both apply live; dropping zram waits for a boot
 # (turning it off now would decompress everything in it back into RAM at once).
 for src in root/etc/sysctl.d/*.conf; do
-  changed "$src" && install -Dm644 "$src" "/${src#root/}" && own_kernel && sysctl -q -p "/${src#root/}"
+  placed=0
+  changed "$src" && put "$src" placed
+  [ $placed = 1 ] && own_kernel && sysctl -q -p "/${src#root/}"
 done
 systemctl is-enabled -q mars-memory.service || systemctl enable mars-memory.service
 own_kernel && { systemctl restart mars-memory.service || pkg_failed=1; }
 # zram off only where the swap file is there to take over (without it zram is all the swap)
 src=root/etc/systemd/zram-generator.conf
-[ -e $swapfile ] && changed $src && install -Dm644 $src "/${src#root/}"
+[ -e $swapfile ] && changed $src && put $src
 stub_resolv || ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
 /usr/lib/mars/root/firewall apply || pkg_failed=1
 /usr/lib/mars/root/fingerprint apply || pkg_failed=1
