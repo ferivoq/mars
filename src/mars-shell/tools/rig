@@ -79,11 +79,15 @@ def up(args):
     (rig / "screens.json").write_text(json.dumps(screens))
     env = {key: value for key, value in os.environ.items() if key not in LEFT_OUT}
     env["MARS_RIG_USER_RUNTIME_DIR"] = os.environ["XDG_RUNTIME_DIR"]
-    env["XDG_RUNTIME_DIR"] = str(rig)
     env["MARS_RIG_UI"] = str(ui_binary())
     env["MARS_RIG_CORE"] = core_binary()
     session = subprocess.Popen(
-        ["dbus-run-session", "--", sys.executable, "-I", str(Path(__file__).resolve()), "session"],
+        [
+            "systemd-run", "--user", "--scope", "--collect", "--quiet", f"--unit={scope_name()}",
+            f"--property=TimeoutStopSec={STOP_SECONDS}", "--",
+            "env", f"XDG_RUNTIME_DIR={rig}",
+            "dbus-run-session", "--", sys.executable, "-I", str(Path(__file__).resolve()), "session",
+        ],
         env=env,
         start_new_session=True,
         stdin=subprocess.DEVNULL,
@@ -150,17 +154,21 @@ def session():
             child.kill()
 
 
+def scope_name():
+    return f"mars-rig-{slot_setting('SLOT')}.scope"
+
+
 def down():
     rig = rig_dir()
     pid = session_pid(rig)
-    if pid is None:
-        return
-    os.killpg(pid, signal.SIGTERM)
-    deadline = time.monotonic() + 2 * STOP_SECONDS
-    while session_pid(rig) is not None and time.monotonic() < deadline:
-        time.sleep(0.1)
-    if session_pid(rig) is not None:
-        os.killpg(pid, signal.SIGKILL)
+    if pid is not None:
+        os.killpg(pid, signal.SIGTERM)
+        deadline = time.monotonic() + 2 * STOP_SECONDS
+        while session_pid(rig) is not None and time.monotonic() < deadline:
+            time.sleep(0.1)
+        if session_pid(rig) is not None:
+            os.killpg(pid, signal.SIGKILL)
+    subprocess.run(["systemctl", "--user", "stop", scope_name()], stderr=subprocess.DEVNULL)
     (rig / "session.pid").unlink(missing_ok=True)
 
 
