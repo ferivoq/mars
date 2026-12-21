@@ -23,7 +23,7 @@ unpack and password prompts; `serving/picking.rs` a pick's start, answer and can
   topic is dropped and never publishes after that. A rename preview (`serving/renamings.rs`)
   holds its work and detail cache only while one of its two topics is followed. A
   `renaming_set` may come before its follow (the dialog sends as it opens), so an id set and not
-  followed is kept a minute, then dropped at the next `renaming_set`.
+  followed is kept a minute, then dropped at the next `renaming_set` or rename follow.
 - `ui.shown` is followed only while a pick waits; with no ui for 10 s (1 s in a test profile)
   the pick answers `unavailable`.
 
