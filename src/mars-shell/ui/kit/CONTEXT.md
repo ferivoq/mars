@@ -39,6 +39,17 @@ QML module of its own, compiled into `mars-ui` as a static plugin (`Q_IMPORT_QML
   calls while dragging). `RowNote` is the wrapped line for a row's `below`: a row's `sub` is
   one line and is cut beside a trailing control. `Header` is the line over a group. `Glyph`
   draws a `Kit.tokens.glyph*` name beside words.
+- A device's Controls page (`ui/qml/bluetooth/CONTEXT.md`) builds from the `Accessory*` parts
+  (`ui/qml/design/parts/accessory/CONTEXT.md`): `AccessoryState` (`device`, `extension`, the
+  page's own `Extension {}`, `topicName`, `objectPrefix`, and `noun` only for a word of the
+  brand's own; `control(key)`, `chosenName(choice)`, `change(control, value, done)`, `ring(on)`,
+  `retry()`, `trouble(control)`, `reports(rows)`), `AccessoryHeader` and `AccessoryAbout`
+  (`accessory`), `AccessorySection` (`heading`), `AccessorySwitches` (`accessory`, `rows`),
+  `AccessoryLevel` (`accessory`, `control`, `level`, `title`, `ends`, `middle`, `reading`),
+  `AccessoryChoices` (`accessory`, `control`, `choice`), `AccessoryDiscs` (the same and `glyphs`,
+  `otherwise`; `shown`), `AccessoryCycle` (`accessory`, `control`, `modes`, `picked`, `atLeast`)
+  and `AccessoryBattery` (`levels`, `charging`, `objectPrefix`), which the header draws. The page
+  passes every word of its own.
 - `ProgressButton` is a button for a job with progress (`label`, `busy`, `progress` 0 to 1 or -1,
   `cancellable`, `clicked`, `cancelled`). It keeps the room of its widest state with the pill at
   the trailing end, so it belongs at the end of a row.

@@ -26,6 +26,8 @@ never changes how it is used. New parts go in the folder whose first line fits t
 - `pictures/`: avatars, rounded and recoloured pictures, wallpapers, QR codes.
 - `calls/`: no pixels; what a control or page asked core, what is out and what came back
   (`HeldPick`, `NewestCall`, `InFlight`, `CoreReplies`): `calls/CONTEXT.md`.
+- `parts/accessory/`: the Controls page's brand-free parts, which every Bluetooth accessory extension builds
+  from (`parts/accessory/CONTEXT.md`).
 - `parts/<surface>/`: the parts only one big surface draws (media, chat, call, voice, lock,
   lens, overview, devices, settings, demo, store, welcome); PARTS.md has their notes, `parts/fingerprint/`
   (Settings, lock, administrator prompt) its own CONTEXT.md. `parts/dictation/` is shared by

@@ -23,6 +23,8 @@ What the extension's file is promised:
 - The page's width. Its height is its own `implicitHeight`; past the panel's list height the
   panel scrolls it, so the file brings no scroller of its own. The title (the device's name) and
   the way back are the panel's.
+- Rows built from the `Accessory*` parts of the Kit (`qml/design/parts/accessory/CONTEXT.md`): the
+  device's entry and calls, switches, levels, lists and the battery line; the page keeps its layout and words.
 - Its own `Pages`, folded into the panel's nav bar (the Controls page has `holdsNested`:
   `qml/design/CONTEXT.md`, "Card frame, headers, empty and error states"). A subpage's title
   and Back show there, Back to the file's first page reads "Controls" (the page's `backName`:
