@@ -100,8 +100,10 @@
 - BarCard is a card that comes down under a bar item without taking the keyboard (an
   extension's notice). Its window spans the output's top, so only the card takes clicks
   (`setInputItems`); the rest of the strip passes them through to what is under it. It aims at
-  the item's icon (`iconSpan`); before the bar has drawn that icon it sits at the bar's end the
-  item belongs to.
+  the item's icon (an extension's `iconSpan`, or the bar item named by `item`: the Bluetooth
+  nearby card); before the bar has drawn that icon it sits at the bar's end the
+  item belongs to. While it is down a named card is in `ui.shown` under its `name`, like every
+  other surface (an extension's card has no name and stays out): the core answers a pairing question only while a surface that can show it is up.
 
 ## Cards fit their content
 

@@ -181,7 +181,10 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   own telling of it away. Then the job is dismissed, `store.job` staying followed until the
   dismiss answers. A plan carries no caller tag: the title is already required and shown, and
   a tag would run through the planner, the job and their tests for the same answer. Settings >
-  Drivers and the Dictation window's GPU support use it.
+  Drivers and the Dictation window's GPU support use it. A caller with no title to be found by
+  (the Bluetooth panel's Get, which asks by `pkg:` id) sets `ownsEveryJob: false` instead: its
+  job is only the one its own `store.run` started, told and dismissed the same way, so a page
+  made mid-job doesn't find it again.
 - In the Welcome the sheets are `WindowDialog`s too: they land in the Welcome's own full-screen
   layer, over its card.
 - `store.dismiss`: a done job with nothing to read (no restart, hook errors or new settings
