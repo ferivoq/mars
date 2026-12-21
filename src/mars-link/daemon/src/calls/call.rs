@@ -5,10 +5,14 @@ use serde_json::Value;
 use zbus::zvariant::OwnedValue;
 use zbus::zvariant::Value as Variant;
 
+use super::errand::Errand;
+
 const LONGEST_KEY: usize = 512;
 const LONGEST_NAME: usize = 300;
 const LONGEST_NUMBER: usize = 64;
+const LONGEST_STATUS: usize = 80;
 const UNKNOWN_CALLER: &str = "Unknown";
+pub(super) const ANSWER: &str = "answer";
 const DECLINE: &str = "decline";
 const HANG_UP: &str = "hang_up";
 
@@ -39,7 +43,14 @@ impl Phase {
 pub(super) struct Own {
     pub(super) answer: bool,
     pub(super) here: Option<Mic>,
-    pub(super) taking: bool,
+    pub(super) errand: Option<Errand>,
+    pub(super) ends: bool,
+}
+
+impl Own {
+    pub(super) fn answering(self) -> bool {
+        self.errand == Some(Errand::Answer)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,11 +76,13 @@ struct Told {
     #[serde(default)]
     video: bool,
     #[serde(default)]
-    cellular: bool,
+    hands_free: bool,
     #[serde(default)]
     since: Option<u64>,
     #[serde(default)]
     can: Vec<String>,
+    #[serde(default)]
+    status: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -79,10 +92,11 @@ pub(super) struct DeviceCall {
     pub(super) name: String,
     pub(super) number: String,
     pub(super) video: bool,
-    pub(super) cellular: bool,
+    pub(super) hands_free: bool,
     pub(super) since_s: i64,
     since_told: bool,
     can: Vec<String>,
+    status: String,
     pub(super) note: Option<&'static str>,
 }
 
@@ -112,10 +126,11 @@ impl DeviceCall {
             name,
             number,
             video: told.video,
-            cellular: told.cellular,
+            hands_free: told.hands_free,
             since_s,
             since_told: told.since.is_some(),
             can: told.can,
+            status: clipped(&told.status, LONGEST_STATUS),
             note: None,
         })
     }
@@ -141,13 +156,24 @@ impl DeviceCall {
             phase: Phase::Active,
             since_s: now_s,
             since_told: false,
+            status: String::new(),
             note: None,
             ..self.clone()
         }
     }
 
+    pub(super) fn take_caller(&mut self, told: &Self) {
+        self.name.clone_from(&told.name);
+        self.number.clone_from(&told.number);
+        self.video = told.video;
+    }
+
     pub(super) fn answer_shows(&self, hands_free_ready: bool) -> bool {
-        self.phase == Phase::Ringing && self.cellular && hands_free_ready
+        self.phase == Phase::Ringing && self.hands_free && hands_free_ready
+    }
+
+    pub(super) fn ends_hands_free(&self, hands_free_ready: bool) -> bool {
+        self.hands_free && hands_free_ready
     }
 
     pub(super) fn hang_up_press(&self) -> &'static str {
@@ -170,16 +196,20 @@ impl DeviceCall {
             ("answer", own.answer.into()),
             ("here", own.here.is_some().into()),
             ("muted", (own.here == Some(Mic::Muted)).into()),
-            ("taking", own.taking.into()),
+            ("taking", own.answering().into()),
+            ("ending", (own.errand == Some(Errand::End)).into()),
             (
                 "decline",
-                (ringing && (self.can(DECLINE) || self.can(HANG_UP))).into(),
+                (ringing && (own.ends || self.can(DECLINE) || self.can(HANG_UP))).into(),
             ),
             (
                 "hang_up",
-                (!ringing && (own.here.is_some() || self.can(HANG_UP))).into(),
+                (!ringing && (own.here.is_some() || own.ends || self.can(HANG_UP))).into(),
             ),
         ];
+        if !ringing && own.here.is_none() && !self.status.is_empty() {
+            fields.push(("status", self.status.clone().into()));
+        }
         if let Some(note) = self.note {
             fields.push(("note", note.into()));
         }
@@ -212,7 +242,7 @@ mod tests {
             "name": "Alice",
             "number": "+15550100",
             "video": false,
-            "cellular": true,
+            "hands_free": true,
             "can": ["answer", "decline"],
         })
     }
@@ -276,6 +306,27 @@ mod tests {
     }
 
     #[test]
+    fn the_phones_own_words_for_an_active_call_show_until_it_is_here() {
+        let body = json!({"key": "k", "state": "active", "status": "Direct voicemail\n"});
+        let call = DeviceCall::read(&body, 0).unwrap();
+        let dict = call.dict(Own::default());
+        assert_eq!(
+            String::try_from(dict["status"].try_clone().unwrap()).unwrap(),
+            "Direct voicemail"
+        );
+        let here = Own {
+            here: Some(Mic::Live),
+            ..Own::default()
+        };
+        assert!(!call.dict(here).contains_key("status"));
+        assert!(!call.answered(5).dict(Own::default()).contains_key("status"));
+        let mut ringing = told();
+        ringing["status"] = json!("Incoming call");
+        let dict = DeviceCall::read(&ringing, 0).unwrap().dict(Own::default());
+        assert!(!dict.contains_key("status"));
+    }
+
+    #[test]
     fn the_dict_carries_what_the_card_reads() {
         let own = Own {
             answer: true,
@@ -313,18 +364,26 @@ mod tests {
     }
 
     #[test]
+    fn a_call_here_takes_the_caller_the_phone_names_later() {
+        let unnamed = json!({"key": "k", "state": "ringing", "name": "Call"});
+        let mut here = DeviceCall::read(&unnamed, 5).unwrap().answered(90);
+        here.take_caller(&DeviceCall::read(&told(), 6).unwrap());
+        assert_eq!(here.name, "Alice");
+        assert_eq!(here.number, "+15550100");
+        assert_eq!(here.phase, Phase::Active);
+        assert_eq!(here.since_s, 90);
+    }
+
+    #[test]
     fn answer_shows_only_for_a_ringing_call_whose_phone_can_take_hands_free() {
         let ringing = DeviceCall::read(&told(), 0).unwrap();
         assert!(ringing.answer_shows(true));
         assert!(!ringing.answer_shows(false));
         let active = json!({"key": "k", "state": "active", "can": ["hang_up"]});
         assert!(!DeviceCall::read(&active, 0).unwrap().answer_shows(true));
-        let mut app = told();
-        app["cellular"] = json!(false);
-        assert!(!DeviceCall::read(&app, 0).unwrap().answer_shows(true));
-        let mut old = told();
-        old.as_object_mut().unwrap().remove("cellular");
-        assert!(!DeviceCall::read(&old, 0).unwrap().answer_shows(true));
+        let mut aside = told();
+        aside.as_object_mut().unwrap().remove("hands_free");
+        assert!(!DeviceCall::read(&aside, 0).unwrap().answer_shows(true));
     }
 
     #[test]
@@ -335,9 +394,8 @@ mod tests {
         assert!(!bool::try_from(there["hang_up"].try_clone().unwrap()).unwrap());
         assert!(!bool::try_from(there["here"].try_clone().unwrap()).unwrap());
         let own = Own {
-            answer: false,
             here: Some(Mic::Muted),
-            taking: false,
+            ..Own::default()
         };
         let here = call.dict(own);
         assert!(bool::try_from(here["hang_up"].try_clone().unwrap()).unwrap());

@@ -34,6 +34,9 @@ pub(crate) const CALL_PROFILES: &[&str] = &[
     "0000111f-0000-1000-8000-00805f9b34fb",
 ];
 pub(crate) const HANDS_FREE_AG: &str = "0000111f-0000-1000-8000-00805f9b34fb";
+const CLASSIC_BEARER: &str = "org.bluez.Bearer.BREDR1";
+const NETWORK: &str = "org.bluez.Network1";
+const NOT_CONNECTED: &str = "org.bluez.Error.NotConnected";
 pub(crate) const APP_PATH: &str = "/org/mars/Link/hid";
 pub(crate) const ADVERT_PATH: &str = "/org/mars/Link/hid_advert";
 pub(crate) const AGENT_PATH: &str = "/org/mars/Link/bluetooth_agent";
@@ -56,6 +59,66 @@ pub(crate) enum BluezError {
 
 pub(crate) type Properties = HashMap<String, OwnedValue>;
 pub(crate) type Objects = HashMap<OwnedObjectPath, HashMap<String, Properties>>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ClassicDrop {
+    Dropped,
+    ProfilesOnly,
+}
+
+pub(crate) async fn drop_classic(system: &Connection, device: &str) -> zbus::Result<ClassicDrop> {
+    if connected_on(system, device, NETWORK).await.unwrap_or(false) {
+        return Ok(ClassicDrop::ProfilesOnly);
+    }
+    let dropped = system
+        .call_method(Some(BLUEZ), device, Some(CLASSIC_BEARER), "Disconnect", &())
+        .await;
+    match dropped {
+        Ok(_) => Ok(ClassicDrop::Dropped),
+        Err(zbus::Error::MethodError(name, _, _)) if name.as_str() == NOT_CONNECTED => {
+            Ok(ClassicDrop::Dropped)
+        }
+        Err(error) if has_no_bearers(&error) => Ok(ClassicDrop::ProfilesOnly),
+        Err(error) => Err(error),
+    }
+}
+
+pub(crate) async fn classic_up(system: &Connection, device: &str) -> zbus::Result<bool> {
+    connected_on(system, device, CLASSIC_BEARER).await
+}
+
+async fn connected_on(system: &Connection, device: &str, interface: &str) -> zbus::Result<bool> {
+    let reply = system
+        .call_method(
+            Some(BLUEZ),
+            device,
+            Some("org.freedesktop.DBus.Properties"),
+            "Get",
+            &(interface, "Connected"),
+        )
+        .await?;
+    let value: OwnedValue = reply.body().deserialize()?;
+    bool::try_from(value).map_err(zbus::Error::from)
+}
+
+pub(crate) async fn disconnect_every_bearer(system: &Connection, device: &str) -> zbus::Result<()> {
+    system
+        .call_method(Some(BLUEZ), device, Some(DEVICE), "Disconnect", &())
+        .await
+        .map(|_| ())
+}
+
+fn has_no_bearers(error: &zbus::Error) -> bool {
+    matches!(
+        error,
+        zbus::Error::MethodError(name, _, _)
+            if matches!(
+                name.as_str(),
+                "org.freedesktop.DBus.Error.UnknownMethod"
+                    | "org.freedesktop.DBus.Error.UnknownInterface"
+            )
+    )
+}
 
 pub(crate) async fn objects(system: &Connection) -> zbus::Result<Objects> {
     managed(system, BLUEZ, "/").await

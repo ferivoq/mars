@@ -275,7 +275,9 @@ change) it tells the route which devices are linked (for its advertising) and of
 reachable device's port to pointer sharing (`Universal::offer_port`: taken only when no port
 is there, so the cable wins while plugged in; `withdraw_port` removes only its own), and emits
 `PointersChanged` when the route's `Standings` change (`Bluetooth::standings`: any device's facts, which
-reachability is part of, the keyboard's registration with BlueZ, the adapter's alias). Its
+reachability is part of, the keyboard's registration with BlueZ, the adapter's alias). A device
+whose Bluetooth link just came up (`Standings::connected`) is told to the core as `nearby`,
+which looks for it on the network at once (core CONTEXT.md). Its
 packets go out over the link; `mars.bluetooth`
 on `mars.capabilities`, `mars.bluetooth.state` / `.pair` in through `features.rs`, `Forget`
 also forgets the device's Bluetooth bond.

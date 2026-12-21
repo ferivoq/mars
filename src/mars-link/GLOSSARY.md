@@ -65,8 +65,9 @@ _Avoid_: unpair, delete, unlink (unlinking is only a link ending)
 
 **Reach**:
 Everything that lets a paired device and the laptop find each other when they are not on one
-shared network: the direct group, the marker, the cable. The daemon runs it only while a pairing
-is open or a paired device has no network link (and the marker for 2 minutes when a device asks).
+shared network: the direct group, the marker, the cable, nearby. The daemon runs it only while
+a pairing is open or a paired device has no network link (and the marker for 2 minutes when a
+device asks).
 _Avoid_: discovery (the beacon part only), connectivity
 
 **Out of reach / reachable**:
@@ -86,6 +87,12 @@ access-point slot), group alone outside the link
 The Bluetooth LE advertisement the laptop sends, carrying only its presence id, that tells a
 paired device to join the direct group (or open the Bluetooth channel).
 _Avoid_: beacon (UDP, on a network), presence (the id inside it)
+
+**Nearby**:
+A paired device and the laptop holding a Bluetooth connection to each other (any kind: sound,
+the keyboard and mouse, a bond reconnecting), linked or not. Each side takes it as a sign the
+other is in the room and tries to link at once, without waiting for a beacon or the marker.
+_Avoid_: in reach, reachable (whether the laptop can talk to the device now), present
 
 **Presence id**:
 A 16-byte id derived from the laptop's key, shown as a UUID, that only paired devices can
@@ -169,6 +176,12 @@ A device's notifications shown by the laptop's own notification server, grouped 
 device to laptop only. They are mars-shell's Notifications once shown (see **Notification** in
 [mars-shell](../mars-shell/GLOSSARY.md)).
 _Avoid_: mirroring, forwarding
+
+**Hands-free call**:
+A call on a device that its Bluetooth hands-free side reports, so the laptop can answer, decline
+and end it: a cellular call, or a call of an app that places its calls through the phone's call
+system. A call an app rings by itself is only shown.
+_Avoid_: cellular call (leaves out the apps), Bluetooth call
 
 **Open notifications here**:
 The device's per-laptop switch (in its app's Settings) that lets a click on one of its

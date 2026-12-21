@@ -51,14 +51,18 @@ pub(super) enum Event {
         id: u64,
         result: Result<Taken, Failure>,
     },
-    TakeLost(u64),
+    EndDone {
+        id: u64,
+        result: Result<(), Failure>,
+    },
+    ErrandLost(u64),
     Muted {
         generation: u64,
         on: bool,
         result: Result<(), String>,
     },
     HereEnded(u64, End),
-    TakeChecked {
+    ErrandChecked {
         id: u64,
         over: bool,
     },

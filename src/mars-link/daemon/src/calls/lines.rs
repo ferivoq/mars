@@ -14,6 +14,10 @@ pub(super) const CALL: &str = "org.pipewire.Telephony.Call1";
 const LIST_LIMIT: Duration = Duration::from_secs(3);
 const INCOMING: &str = "incoming";
 const WAITING: &str = "waiting";
+const ACTIVE: &str = "active";
+const HELD: &str = "held";
+const DIALING: &str = "dialing";
+const ALERTING: &str = "alerting";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Part {
@@ -104,211 +108,132 @@ fn text(properties: &HashMap<String, OwnedValue>, name: &str) -> Option<String> 
 }
 
 pub(super) fn has_gateway(parts: &[Part], address: &str) -> bool {
-    parts.iter().any(|part| {
-        part.address
-            .as_deref()
-            .is_some_and(|its| its.eq_ignore_ascii_case(address))
-    })
+    gateway_of(parts, address).is_some()
 }
 
-pub(super) fn any_call(parts: &[Part], address: &str) -> bool {
+struct Listed<'a> {
+    gateway: &'a str,
+    path: &'a str,
+    line: &'a Line,
+}
+
+impl Listed<'_> {
+    fn found(&self) -> Found {
+        Found {
+            gateway: self.gateway.to_owned(),
+            call: self.path.to_owned(),
+            waiting: self.line.state == WAITING,
+        }
+    }
+
+    fn rings(&self) -> bool {
+        self.line.state == INCOMING || self.line.state == WAITING
+    }
+
+    fn answered(&self) -> bool {
+        self.line.state == ACTIVE || self.line.state == HELD
+    }
+
+    fn live(&self) -> bool {
+        self.answered() || self.line.state == DIALING || self.line.state == ALERTING
+    }
+}
+
+fn calls_of<'a>(parts: &'a [Part], address: &'a str) -> impl Iterator<Item = Listed<'a>> {
     parts
         .iter()
-        .filter(|gateway| {
+        .filter(move |gateway| {
             gateway
                 .address
                 .as_deref()
                 .is_some_and(|its| its.eq_ignore_ascii_case(address))
         })
-        .any(|gateway| {
-            parts.iter().any(|part| {
-                part.call.is_some()
-                    && part
-                        .path
-                        .strip_prefix(gateway.path.as_str())
-                        .is_some_and(|rest| rest.starts_with('/'))
-            })
-        })
-}
-
-pub(super) fn matching(parts: &[Part], address: &str, number: &str) -> Option<Found> {
-    let mut ringing: Vec<(Found, &Line)> = parts
-        .iter()
-        .filter(|gateway| {
-            gateway
-                .address
-                .as_deref()
-                .is_some_and(|its| its.eq_ignore_ascii_case(address))
-        })
-        .flat_map(|gateway| {
+        .flat_map(move |gateway| {
             parts.iter().filter_map(move |part| {
-                let line = part
-                    .call
-                    .as_ref()
-                    .filter(|line| line.state == INCOMING || line.state == WAITING)?;
+                let line = part.call.as_ref()?;
                 part.path
                     .strip_prefix(gateway.path.as_str())
                     .is_some_and(|rest| rest.starts_with('/'))
-                    .then(|| {
-                        let found = Found {
-                            gateway: gateway.path.clone(),
-                            call: part.path.clone(),
-                            waiting: line.state == WAITING,
-                        };
-                        (found, line)
+                    .then_some(Listed {
+                        gateway: &gateway.path,
+                        path: &part.path,
+                        line,
                     })
             })
         })
-        .collect();
-    ringing.sort_by(|left, right| left.0.call.cmp(&right.0.call));
-    if number.trim().is_empty() {
-        return match ringing.len() {
-            1 => ringing.pop().map(|(found, _)| found),
-            _ => None,
+}
+
+pub(super) fn any_call(parts: &[Part], address: &str) -> bool {
+    calls_of(parts, address).next().is_some()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Wanted<'a> {
+    pub(super) ringing: bool,
+    pub(super) number: &'a str,
+    pub(super) alone: bool,
+}
+
+impl Wanted<'_> {
+    pub(super) fn find(self, parts: &[Part], address: &str) -> Option<Found> {
+        let calls: Vec<Listed> = calls_of(parts, address)
+            .filter(|call| {
+                if self.ringing {
+                    call.rings()
+                } else {
+                    call.live()
+                }
+            })
+            .collect();
+        let the_active = || {
+            let fits = |call: &Listed| self.unnamed(call) && call.line.state == ACTIVE;
+            one(&calls, fits).filter(|_| self.alone && !self.ringing)
         };
+        self.among(&calls).or_else(the_active).map(Listed::found)
     }
-    ringing
-        .into_iter()
-        .find(|(_, line)| same_number(&line.number, number))
-        .map(|(found, _)| found)
+
+    pub(super) fn answered_since(self, parts: &[Part], address: &str) -> Option<Found> {
+        if !self.ringing {
+            return None;
+        }
+        let answered: Vec<Listed> = calls_of(parts, address).filter(Listed::answered).collect();
+        self.among(&answered).map(Listed::found)
+    }
+
+    fn among<'a, 'p>(self, calls: &'a [Listed<'p>]) -> Option<&'a Listed<'p>> {
+        one(calls, |call| same_number(&call.line.number, self.number))
+            .or_else(|| one(calls, |call| self.unnamed(call)).filter(|_| self.alone))
+    }
+
+    fn unnamed(self, call: &Listed) -> bool {
+        digits(&call.line.number).is_empty() || digits(self.number).is_empty()
+    }
+}
+
+fn one<'a, 'p>(calls: &'a [Listed<'p>], fits: impl Fn(&Listed) -> bool) -> Option<&'a Listed<'p>> {
+    let mut fitting = calls.iter().filter(|call| fits(call));
+    fitting.next().filter(|_| fitting.next().is_none())
+}
+
+pub(super) fn gateway_of(parts: &[Part], address: &str) -> Option<String> {
+    parts
+        .iter()
+        .find(|part| {
+            part.address
+                .as_deref()
+                .is_some_and(|its| its.eq_ignore_ascii_case(address))
+        })
+        .map(|part| part.path.clone())
+}
+
+fn digits(text: &str) -> String {
+    text.chars().filter(char::is_ascii_digit).collect()
 }
 
 fn same_number(left: &str, right: &str) -> bool {
-    let digits = |text: &str| {
-        text.chars()
-            .filter(char::is_ascii_digit)
-            .collect::<String>()
-    };
     let (left, right) = (digits(left), digits(right));
     !left.is_empty() && !right.is_empty() && (left.ends_with(&right) || right.ends_with(&left))
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const ADDRESS: &str = "40:DE:00:00:00:01";
-
-    fn gateway(path: &str, address: &str) -> Part {
-        Part {
-            path: path.to_owned(),
-            address: Some(address.to_owned()),
-            call: None,
-        }
-    }
-
-    fn call(path: &str, state: &str, number: &str) -> Part {
-        Part {
-            path: path.to_owned(),
-            address: None,
-            call: Some(Line {
-                state: state.to_owned(),
-                number: number.to_owned(),
-            }),
-        }
-    }
-
-    fn rig() -> Vec<Part> {
-        vec![
-            gateway("/t/ag1", "40:de:00:00:00:02"),
-            call("/t/ag1/call1", "incoming", "+15550100"),
-            gateway("/t/ag2", ADDRESS),
-            call("/t/ag2/call1", "incoming", "+15550101"),
-        ]
-    }
-
-    #[test]
-    fn a_call_is_matched_through_its_phones_gateway_by_address() {
-        let found = matching(&rig(), ADDRESS, "+15550101").expect("a call");
-        assert_eq!(found.gateway, "/t/ag2");
-        assert_eq!(found.call, "/t/ag2/call1");
-        assert!(matching(&rig(), ADDRESS, "").is_some());
-    }
-
-    #[test]
-    fn a_gateway_for_an_address_is_found_with_or_without_a_call() {
-        assert!(has_gateway(&rig(), ADDRESS));
-        assert!(has_gateway(
-            &[gateway("/t/ag2", ADDRESS)],
-            "40:de:00:00:00:01"
-        ));
-        assert!(!has_gateway(&rig(), "40:DE:00:00:00:09"));
-        assert!(!has_gateway(&[], ADDRESS));
-    }
-
-    #[test]
-    fn a_waiting_call_matches_and_is_marked_waiting() {
-        let parts = vec![
-            gateway("/t/ag1", ADDRESS),
-            call("/t/ag1/call1", "waiting", "+1 555 0100"),
-        ];
-        let found = matching(&parts, ADDRESS, "5550100").expect("a call");
-        assert!(found.waiting);
-        assert!(
-            !matching(&rig(), ADDRESS, "+15550101")
-                .expect("a call")
-                .waiting
-        );
-    }
-
-    #[test]
-    fn a_phone_has_a_call_while_any_call_hangs_under_its_gateway() {
-        let parts = vec![
-            gateway("/t/ag1", ADDRESS),
-            call("/t/ag1/call1", "active", ""),
-        ];
-        assert!(any_call(&parts, ADDRESS));
-        assert!(!any_call(&parts[..1], ADDRESS));
-        assert!(!any_call(&parts, "40:DE:00:00:00:09"));
-    }
-
-    #[test]
-    fn only_a_ringing_call_matches() {
-        let parts = vec![
-            gateway("/t/ag2", ADDRESS),
-            call("/t/ag2/call1", "active", ""),
-            call("/t/ag2/call2", "held", ""),
-        ];
-        assert_eq!(matching(&parts, ADDRESS, ""), None);
-        assert_eq!(matching(&rig(), "40:DE:00:00:00:09", ""), None);
-        assert_eq!(matching(&[gateway("/t/ag2", ADDRESS)], ADDRESS, ""), None);
-    }
-
-    #[test]
-    fn a_gateway_is_not_a_prefix_of_another_gateways_calls() {
-        let parts = vec![
-            gateway("/t/ag1", ADDRESS),
-            call("/t/ag10/call1", "incoming", ""),
-        ];
-        assert_eq!(matching(&parts, ADDRESS, ""), None);
-    }
-
-    #[test]
-    fn a_call_with_a_number_matches_only_that_number() {
-        let parts = vec![
-            gateway("/t/ag1", ADDRESS),
-            call("/t/ag1/call1", "incoming", "+1 555 0100"),
-            call("/t/ag1/call2", "incoming", "+1 555 0199"),
-        ];
-        assert_eq!(
-            matching(&parts, ADDRESS, "5550199").expect("a call").call,
-            "/t/ag1/call2"
-        );
-        assert_eq!(matching(&parts, ADDRESS, "5550123"), None);
-        assert_eq!(matching(&rig(), ADDRESS, "5550100"), None);
-    }
-
-    #[test]
-    fn a_call_without_a_number_matches_only_when_it_is_the_one_ringing() {
-        let parts = vec![
-            gateway("/t/ag1", ADDRESS),
-            call("/t/ag1/call1", "incoming", "+1 555 0100"),
-            call("/t/ag1/call2", "incoming", "+1 555 0199"),
-        ];
-        assert_eq!(matching(&parts, ADDRESS, ""), None);
-        assert_eq!(
-            matching(&parts[..2], ADDRESS, "").expect("a call").call,
-            "/t/ag1/call1"
-        );
-    }
-}
+mod tests;

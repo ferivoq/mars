@@ -5,19 +5,26 @@ use zbus::Connection;
 
 use crate::Bluetooth;
 use crate::bluez::BLUEZ;
+use crate::bluez::ClassicDrop;
 use crate::bluez::DEVICE;
 use crate::bluez::HANDS_FREE_AG;
+use crate::bluez::classic_up;
+use crate::bluez::disconnect_every_bearer;
+use crate::bluez::drop_classic;
 use crate::shared::DeviceSeen;
 
 const NO_BLUEZ: &str = "Bluetooth isn't running";
 const IN_PROGRESS: &str = "org.bluez.Error.InProgress";
 const ALREADY_CONNECTED: &str = "org.bluez.Error.AlreadyConnected";
+const FAILED: &str = "org.bluez.Error.Failed";
+const PAGE_TIMEOUT: &str = "br-connection-page-timeout";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Linked {
     Made,
-    Pending,
+    Busy,
     Already,
+    Unanswered,
 }
 
 pub(crate) fn can_take(seen: &DeviceSeen, powered: bool) -> bool {
@@ -30,10 +37,13 @@ pub(crate) fn can_take(seen: &DeviceSeen, powered: bool) -> bool {
             .any(|uuid| uuid.eq_ignore_ascii_case(HANDS_FREE_AG))
 }
 
-fn linked_by(name: &str) -> Option<Linked> {
+fn linked_by(name: &str, detail: Option<&str>) -> Option<Linked> {
     match name {
-        IN_PROGRESS => Some(Linked::Pending),
+        IN_PROGRESS => Some(Linked::Busy),
         ALREADY_CONNECTED => Some(Linked::Already),
+        FAILED if detail.is_some_and(|detail| detail.contains(PAGE_TIMEOUT)) => {
+            Some(Linked::Unanswered)
+        }
         _ => None,
     }
 }
@@ -61,12 +71,22 @@ impl Bluetooth {
     pub fn call_here(&self, device: &str, on: bool) {
         let mut hub = self.shared.hub();
         let changed = if on {
-            hub.calling.insert(device.to_owned())
+            let claims = hub.calling.entry(device.to_owned()).or_default();
+            *claims += 1;
+            *claims == 1
         } else {
+            let left = hub
+                .calling
+                .get(device)
+                .map_or(0, |claims| claims.saturating_sub(1));
+            if left > 0 {
+                hub.calling.insert(device.to_owned(), left);
+                return;
+            }
             if let Some(address) = hub.routes.address_of(device) {
                 hub.hands_free_hushed.remove(&address.to_ascii_uppercase());
             }
-            hub.calling.remove(device)
+            hub.calling.remove(device).is_some()
         };
         if changed {
             log::info!(
@@ -80,25 +100,44 @@ impl Bluetooth {
     }
 
     pub async fn connect_hands_free(&self, address: &str) -> zbus::Result<Linked> {
-        match self.profile_call(address, "ConnectProfile").await {
+        let (system, path) = self.device_at(address)?;
+        match call(system, &path, "ConnectProfile").await {
             Ok(()) => Ok(Linked::Made),
-            Err(zbus::Error::MethodError(name, description, message)) => {
-                linked_by(name.as_str()).ok_or(zbus::Error::MethodError(name, description, message))
+            Err(zbus::Error::MethodError(name, detail, message)) => {
+                linked_by(name.as_str(), detail.as_deref())
+                    .ok_or(zbus::Error::MethodError(name, detail, message))
             }
             Err(error) => Err(error),
         }
     }
 
-    pub async fn disconnect_hands_free(&self, address: &str) -> zbus::Result<()> {
-        self.profile_call(address, "DisconnectProfile").await
+    pub async fn classic_link_up(&self, address: &str) -> zbus::Result<bool> {
+        let (system, path) = self.device_at(address)?;
+        classic_up(system, &path).await
     }
 
-    async fn profile_call(&self, address: &str, method: &str) -> zbus::Result<()> {
+    pub async fn disconnect_every_bearer(&self, address: &str) -> zbus::Result<()> {
+        let (system, path) = self.device_at(address)?;
+        disconnect_every_bearer(system, &path).await
+    }
+
+    pub async fn disconnect_hands_free(&self, address: &str, made: bool) -> zbus::Result<()> {
+        let (system, path) = self.device_at(address)?;
+        let allowed = self.shared.hub().sound_allowed(&path);
+        let profile_only =
+            allowed || drop_classic(system, &path).await? == ClassicDrop::ProfilesOnly;
+        if profile_only && made {
+            return call(system, &path, "DisconnectProfile").await;
+        }
+        Ok(())
+    }
+
+    fn device_at(&self, address: &str) -> zbus::Result<(&Connection, String)> {
         let path = self.shared.hub().path_of_address(address);
-        let (Some(system), Some(path)) = (&self.system, path) else {
-            return Err(zbus::Error::Failure(NO_BLUEZ.to_owned()));
-        };
-        call(system, &path, method).await
+        match (&self.system, path) {
+            (Some(system), Some(path)) => Ok((system, path)),
+            _ => Err(zbus::Error::Failure(NO_BLUEZ.to_owned())),
+        }
     }
 }
 
@@ -149,14 +188,23 @@ mod tests {
     }
 
     #[test]
-    fn a_connect_already_under_way_or_made_is_not_ours() {
-        assert_eq!(linked_by(IN_PROGRESS), Some(Linked::Pending));
-        assert_eq!(linked_by(ALREADY_CONNECTED), Some(Linked::Already));
-        assert_eq!(linked_by("org.bluez.Error.Failed"), None);
+    fn a_device_busy_with_another_connect_or_linked_already_is_no_failure() {
+        assert_eq!(linked_by(IN_PROGRESS, None), Some(Linked::Busy));
+        assert_eq!(linked_by(ALREADY_CONNECTED, None), Some(Linked::Already));
+        assert_eq!(linked_by(FAILED, None), None);
+        assert_eq!(linked_by(FAILED, Some("br-connection-refused")), None);
     }
 
     #[test]
-    fn taking_the_marks_off_lets_the_gate_look_at_the_gateway_again() {
+    fn a_phone_that_does_not_answer_the_page_is_told_apart_from_other_failures() {
+        assert_eq!(
+            linked_by(FAILED, Some("br-connection-page-timeout")),
+            Some(Linked::Unanswered)
+        );
+    }
+
+    #[test]
+    fn the_last_claim_let_go_lets_the_gate_look_at_the_gateway_again() {
         let dir = crate::shared::test_folder("calling");
         let (shared, _channels) = crate::shared::Shared::new(dir.join("bluetooth.json"));
         let bluetooth = Bluetooth {
@@ -169,7 +217,14 @@ mod tests {
             hub.hands_free_hushed.insert("40:DE:00:00:00:01".to_owned());
         }
         bluetooth.call_here("phone", true);
+        bluetooth.call_here("phone", true);
         assert!(bluetooth.shared.hub().calling_address("40:DE:00:00:00:01"));
+        bluetooth.call_here("phone", false);
+        let hub = bluetooth.shared.hub();
+        assert!(hub.calling_address("40:DE:00:00:00:01"));
+        assert!(!hub.hands_free_hushed.is_empty());
+        drop(hub);
+        bluetooth.call_here("phone", false);
         bluetooth.call_here("phone", false);
         let hub = bluetooth.shared.hub();
         assert!(!hub.calling_address("40:DE:00:00:00:01"));

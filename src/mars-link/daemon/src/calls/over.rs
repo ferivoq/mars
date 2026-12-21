@@ -28,6 +28,7 @@ const NEVER: Duration = Duration::from_hours(1);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum End {
     Over,
+    Lost,
     SoundMoved,
 }
 
@@ -73,14 +74,17 @@ async fn until_over(bus: &Connection, found: &Found) -> zbus::Result<End> {
     loop {
         let due = quiet.map_or_else(|| Instant::now() + NEVER, |at| at + SOUND_GRACE);
         tokio::select! {
-            Some(_) = signals.owners.next() => return Ok(End::Over),
+            Some(_) = signals.owners.next() => return Ok(End::Lost),
             Some(Ok(message)) = signals.removed.next() => {
                 let gone = message
                     .body()
                     .deserialize::<(OwnedObjectPath, Vec<String>)>()
-                    .is_ok_and(|(path, _)| path.as_str() == found.call || path.as_str() == found.gateway);
-                if gone {
-                    return Ok(End::Over);
+                    .ok()
+                    .map(|(path, _)| path);
+                match gone.as_ref().map(|path| path.as_str()) {
+                    Some(path) if path == found.call => return Ok(End::Over),
+                    Some(path) if path == found.gateway => return Ok(End::Lost),
+                    _ => {}
                 }
             }
             Some(Ok(message)) = signals.changes.next() => {

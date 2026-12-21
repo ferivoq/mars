@@ -44,7 +44,7 @@ impl Phone {
 impl Phone {
     async fn answer(&self) -> fdo::Result<()> {
         let own = lock(&self.view).own;
-        if own.taking {
+        if own.answering() {
             return Err(fdo::Error::Failed(words::TAKING.to_owned()));
         }
         if !own.answer {
@@ -59,7 +59,7 @@ impl Phone {
     }
 
     fn hang_up(&self) -> fdo::Result<()> {
-        if lock(&self.view).own.taking {
+        if lock(&self.view).own.answering() {
             return Err(fdo::Error::Failed(words::TAKING.to_owned()));
         }
         self.queue(Wish::HangUp)
