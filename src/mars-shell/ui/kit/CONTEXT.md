@@ -13,6 +13,38 @@ QML module of its own, compiled into `mars-ui` as a static plugin (`Q_IMPORT_QML
   `quietAlpha`), the motion times (`stateMs`) and the `glyph*` names. A token named for one
   panel or part is that part's, not the Kit's; an extension keeps its own numbers in a file of
   its own (claude's `Look.qml`).
+- Picking one of several has four parts here, as in Settings. In a row: `SettingsRow` with
+  `pickOptions` (`[[name, key], ...]`), `pickChosen` and `pickMade(key)`, which opens the page's
+  one `Menu` (`pickMenu`). A few short choices on show: `PillRow` (`choices` of `{key, name}`,
+  `chosen`, and `act: (key, done) => ...` for a pick that sends a call), or `Segmented` for a
+  mode (`choices`, `chosen`, `picked(key)`). A mode whose choices each have a glyph:
+  `RoundChoices` (`choices` of `{key, name, glyph}` with string keys, `chosen`, `picked(key)`,
+  `act` as PillRow's), a row of discs sharing its width, each name under its disc. A list to
+  look through on a subpage: `SettingsRow`s with `choice` and `check`. `ChoiceList` and
+  `ListOrSegmented` stay out: they are the list beside Settings' preview, not a row's picker.
+- `HeldPick` shows what was picked until the extension's topic has it, and lets go when the call
+  fails (`ui/qml/design/calls/CONTEXT.md`). `Switch`, `PillRow` and `SliderRow` hold through one
+  of their own when given `act` (`SliderRow` also `settle`); a pick row, a `Segmented` and a
+  `RoundChoices` are given one (`pickChosen: pick.shown`,
+  `onPickMade: key => pick.choose(key, (asked, done) => ...)`). That held choice is the page's
+  sign that a call is out; no spinner is added for it.
+- `Pages` and `Page` are a part's own subpages, the same two a panel and a Settings page slide
+  on: the part's content is the `Page` named `main`, a row with `chevron` calls
+  `pages.enter(name)`, and a `Page` with a `title` gets the nav bar, whose Back says the
+  `Pages`' `mainName`. A part inside a panel's page that `holdsNested` (a device page) draws no
+  bar: the host's shows the subpage's title and a Back naming the host, and Escape, the panel's
+  own step back, returns to the part's main page before it leaves.
+- `SliderRow` is a row with a level under its title (`position`, `from`, `to`, `step`, `marks`
+  for the words at its ends, `settle: (value, done) => ...` for one call on let-go, `act` for
+  calls while dragging). `RowNote` is the wrapped line for a row's `below`: a row's `sub` is
+  one line and is cut beside a trailing control. `Header` is the line over a group. `Glyph`
+  draws a `Kit.tokens.glyph*` name beside words.
+- `ProgressButton` is a button for a job with progress (`label`, `busy`, `progress` 0 to 1 or -1,
+  `cancellable`, `clicked`, `cancelled`). It keeps the room of its widest state with the pill at
+  the trailing end, so it belongs at the end of a row.
+- `DevicePicture` is a Bluetooth product's picture at the size the Bluetooth panel shows it;
+  `picture` is the `product.picture` path of the device row a device page is handed. It loads
+  the path it is given, as `Image` does, so it opens nothing QtQuick didn't.
 - A bar item may set `roomBefore` (on `Reveal`) for room before it, which the bar drops when it
   is first in its group, and gets `slideRight` when it has the property (true unless it is at
   its place's end). `BarCard` is the card that comes down under the item: it places itself under

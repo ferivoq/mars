@@ -207,6 +207,12 @@ the keys, under the row's middle.
   `unchosenShowsNone`: then a null `chosen` lights none (a preset or warmth the values match no
   longer). Disabled (its own `enabled` or a row's) it fades as one picture, as
   Slider and Switch do.
+- Segmented takes `act` the same way (a HeldPick on `chosen`; without `act` it follows `chosen`
+  alone). A `chosen` not among `choices` shows no thumb. Disabled, it fades to `disabledAlpha`.
+- RoundChoices is a mode picked from discs with a glyph each (`RoundChoice`: accent with bg ink
+  when chosen, else a quiet fill), `act` and `chosen` as Segmented's. The discs share the row's
+  width and a name wraps to two lines under its disc. Keys are strings: the discs follow them
+  through a `KeyOrder`, so a new `choices` array remakes none. No glyph draws a bare disc.
 - SettingsPage: the skeleton of a Settings page. SettingsApp sets its `title` and `glyph` from the section list and the page draws the one `PageTitle` above `head` (`titled: false` for Theme, whose preview carries it). It owns `contentWidth`/`inset`, `error` with the
   one red banner (under `head`, above the list), `run(verb, args, then)`, `runFor(thing, verb,
   args, then)` for rows that share a verb, and `launch(...)` (the same through `Launch.call`):
