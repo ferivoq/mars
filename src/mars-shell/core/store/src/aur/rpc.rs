@@ -39,6 +39,8 @@ pub(crate) enum RpcError {
     Unreadable(#[from] serde_json::Error),
     #[error("the AUR refused the question: {0}")]
     Refused(String),
+    #[error("the AUR sent an incomplete answer")]
+    Incomplete,
 }
 
 impl From<HttpErr> for RpcError {
@@ -100,10 +102,11 @@ fn results(answer: &Value) -> Result<&[Value], RpcError> {
         let said = answer.get("error").and_then(Value::as_str);
         return Err(RpcError::Refused(said.unwrap_or_default().to_string()));
     }
-    Ok(answer
+    answer
         .get("results")
         .and_then(Value::as_array)
-        .map_or(&[][..], Vec::as_slice))
+        .map(Vec::as_slice)
+        .ok_or(RpcError::Incomplete)
 }
 
 fn record(result: &Value) -> Option<AurRecord> {
@@ -185,6 +188,8 @@ mod tests {
         assert_eq!(records[1].build_tools, ["cargo", "cmake>=3"]);
         let refused = json!({"type": "error", "error": "Too many package results."});
         assert!(matches!(results(&refused), Err(RpcError::Refused(_))));
+        assert!(matches!(results(&json!({})), Err(RpcError::Incomplete)));
+        assert!(results(&json!({"results": []})).unwrap().is_empty());
     }
 
     #[test]

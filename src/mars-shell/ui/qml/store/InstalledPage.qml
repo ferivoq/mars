@@ -8,6 +8,8 @@ FocusScope {
     signal picked(Item source, list<Item> parts, real corner, string id)
     signal installAsked(string id)
     signal updateAllAsked()
+    required property bool vaur
+    signal aurUpdateAsked(string name, string version)
     signal removeAsked(string id)
     signal installAnywayAsked(string id)
     signal firmwareResultShown(real at)
@@ -45,7 +47,7 @@ FocusScope {
             return installed.summary ?? ""
         if ((installed.count ?? 0) === 0)
             return ""
-        return firmwareUnchecked ? "Firmware updates haven't been checked yet. Everything else is up to date." : "Everything is up to date"
+        return firmwareUnchecked ? "Repository packages are up to date. Firmware hasn't been checked yet." : "Repository packages are up to date"
     }
     function headingAt(index: int): string {
         return updatesShown && index === 0 ? "Updates" : ""
@@ -148,7 +150,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: installedPage.updatesCount > 0 && !installedPage.updatingAll
                     kind: "primary"
-                    text: "Update all"
+                    text: installedPage.installed.has_aur ? "Update system" : "Update all"
                     onClicked: installedPage.updateAllAsked()
                 }
             }
@@ -168,6 +170,13 @@ FocusScope {
                 role: "danger"
                 wrapMode: Text.Wrap
                 text: installedPage.job.error?.msg ?? ""
+            }
+            AurUpdates {
+                width: parent.width
+                visible: installedPage.installed.has_aur === true || working || failed
+                vaur: installedPage.vaur
+                job: installedPage.job
+                onReviewAsked: (name, version) => installedPage.aurUpdateAsked(name, version)
             }
             FirmwareNews {
                 width: parent.width

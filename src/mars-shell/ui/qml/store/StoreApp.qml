@@ -188,6 +188,8 @@ AppWindow {
     Component {
         id: installedPage
         InstalledPage {
+            vaur: app.vaur
+            onAurUpdateAsked: (name, version) => planFlow.askAurUpdate(name, version)
             onAimed: (source, parts, corner, id) => app.aim(source, parts, corner, id)
             onPicked: (source, parts, corner, id) => app.pick(source, parts, corner, id)
             onUpdateAllAsked: app.planAsked("update_all", "")
@@ -263,18 +265,25 @@ AppWindow {
             x: side.width
             width: parent.width - x
             height: parent.height
-            QuietLine {
-                id: offline
-                x: Tokens.storePageX
-                above: Tokens.storePageTop
-                width: parent.width - 2 * Tokens.storePageX
-                shown: storeTopic.ready && storeTopic.data.online === false
-                glyph: Tokens.glyphOffline
-                text: "Offline · showing what was saved earlier"
+            Grow {
+                id: catalogSpace
+                width: parent.width
+                open: catalogStatus.visible
+                Item {
+                    width: catalogSpace.width
+                    height: Tokens.storePageTop + catalogStatus.implicitHeight
+                    CatalogStatus {
+                        id: catalogStatus
+                        y: Tokens.storePageTop
+                        width: parent.width
+                        inset: Tokens.storePageX
+                        store: storeTopic
+                    }
+                }
             }
             Loader {
                 id: pages
-                y: offline.height
+                y: catalogSpace.height
                 width: parent.width
                 height: parent.height - y
                 focus: true

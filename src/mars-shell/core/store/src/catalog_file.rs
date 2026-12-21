@@ -43,6 +43,14 @@ impl RefreshError {
     pub(crate) fn is_offline(&self) -> bool {
         matches!(self, RefreshError::Download(DownloadError::Offline))
     }
+
+    #[must_use]
+    pub(crate) fn may_retry(&self) -> bool {
+        matches!(
+            self,
+            Self::Download(DownloadError::Offline | DownloadError::Failed)
+        )
+    }
 }
 
 pub(crate) struct CatalogFile {
@@ -81,7 +89,7 @@ impl CatalogFile {
             .is_ok_and(|age| age > STALE_AFTER)
     }
 
-    pub(crate) fn refreshed(&self) -> Result<(), RefreshError> {
+    pub(crate) fn refreshed(&self) -> Result<Catalog, RefreshError> {
         fs::create_dir_all(&self.folder).map_err(failed("making a folder for"))?;
         let packed = self.folder.join(format!("{CATALOG_NAME}.gz.part"));
         let unpacked = self.folder.join(format!("{CATALOG_NAME}.part"));
@@ -92,9 +100,11 @@ impl CatalogFile {
         runtime.block_on(download::downloaded(CATALOG_URL, &packed, MAX_PACKED_BYTES))?;
         let unpacking = unpack(&packed, &unpacked);
         fs::remove_file(&packed).ok();
-        let installed = unpacking
-            .and_then(|()| checked(&unpacked))
-            .and_then(|()| fs::rename(&unpacked, self.path()).map_err(failed("moving in")));
+        let installed = unpacking.and_then(|()| {
+            let catalog = checked(&unpacked)?;
+            fs::rename(&unpacked, self.path()).map_err(failed("moving in"))?;
+            Ok(catalog)
+        });
         if installed.is_err() {
             fs::remove_file(&unpacked).ok();
         }
@@ -123,10 +133,9 @@ fn unpack(packed: &Path, into: &Path) -> Result<(), RefreshError> {
     output.sync_all().map_err(failed("writing"))
 }
 
-fn checked(unpacked: &Path) -> Result<(), RefreshError> {
+fn checked(unpacked: &Path) -> Result<Catalog, RefreshError> {
     let bytes = fs::read(unpacked).map_err(failed("reading"))?;
     verify(&bytes)?;
     drop(bytes);
-    Catalog::open(unpacked)?;
-    Ok(())
+    Ok(Catalog::open(unpacked)?)
 }

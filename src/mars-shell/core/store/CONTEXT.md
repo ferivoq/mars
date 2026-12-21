@@ -90,9 +90,17 @@ core.
   Flathub id, or the AUR repo's own file), and many `-bin` packages take theirs from the vendor's
   archive instead. A package that installed none (a command-line tool) has no Open button. The
   list is read on first ask and kept until the live data is read again.
-- The catalog is refreshed (downloaded when stale) only after core's `catalog` call, which core
-  sends while the Store window runs. A backend core keeps for Settings > Drivers alone (no
-  window) plans and runs jobs from live data and never downloads the catalog.
+- The Store window, Welcome and Open With can request a catalog when missing or stale.
+  Settings > Drivers can keep the backend running without any of them, so the backend never
+  wakes itself up to fetch a catalog. On a network failure it offers two retry delays (3 s,
+  then 15 s) for a connection still coming up at login. A visible Store or Welcome sends the
+  offered `retry_ms` back after that delay. Each delay is different so that concurrent windows
+  can share the same attempts, even if the second request arrives after the first one failed.
+  A manual retry starts a new pair. Bad data and local file errors wait for a manual retry.
+- The last good catalog stays mapped until the replacement checks out and takes its place on
+  disk. `catalog.ready` and `catalog.failed` can therefore both be true. App pages can already
+  be open when the first catalog arrives (the Welcome), so their live lookups need the same
+  start as pages opened later.
 
 ## Extensions
 
@@ -137,7 +145,7 @@ core.
   app is a row after the app updates carrying `held {undone, offered, installed}`, a held system
   package a line after the system updates (`held: true`), `held {apps, system}` counts both, and
   the summary names them after the updates ("· Firefox 146.0 is skipped", or "Firefox 146.0 is
-  skipped. Everything else is up to date." with none). Every version about a hold is shown
+  skipped. Other repository packages are up to date." with none). Every version about a hold is shown
   without epoch or pkgrel (`pacman::shown_version`), as people read it. Only packages a repo still offers are shown: the summary must agree
   with what Update all leaves out. The rule is the same `vercmp` one mars-undo applies, so
   the Store agrees with what pacman skips (IgnorePkg in `/etc/pacman.d/mars-undo-held.conf`)

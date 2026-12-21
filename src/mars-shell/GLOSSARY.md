@@ -317,9 +317,9 @@ AUR.
 _Avoid_: installer, app center, software center, package manager
 
 **VAUR filter**:
-An optional check for the current Store window. It limits AUR search results to versions
-listed as reviewed by VAUR. An install also has to match VAUR's copy of every AUR build
-file, including dependencies.
+An optional check for the current Store window. It limits AUR search results and update
+offers to versions listed as reviewed by VAUR. An install or AUR update also has to match
+VAUR's copy of every AUR build file, including dependencies.
 _Avoid_: trusted packages, safe packages
 
 **App**:
@@ -366,9 +366,15 @@ or both. It has no release notes.
 _Avoid_: custom app, manual entry
 
 **Update all**:
-The Store's only way to update packages: every repo package together (`pacman -Syu`), then AUR
-packages. Arch can't update one app safely on its own. Firmware updates are never part of it.
+The Store updates repo apps and system packages together (`pacman -Syu`). The button says
+"Update system" when Installed also offers Check AUR. AUR and firmware updates each
+have their own actions.
 _Avoid_: upgrade, per-app update
+
+**AUR update**:
+A newer version of a community package installed on purpose. On Installed, Check AUR looks
+for these by name. Review update shows the build scripts the user can inspect before
+confirming one update and the dependencies it needs.
 
 **Firmware update**:
 A newer version of a device's own firmware (system firmware, embedded controller, SSD, dock,
@@ -394,7 +400,7 @@ download size, free space, whether a restart is needed.
 _Avoid_: preview, summary, dry run
 
 **Installed**:
-The Store page listing installed apps, with Update all.
+The Store page listing installed apps, with Update all, AUR updates and firmware updates.
 _Avoid_: Library, My apps, Updates
 
 **Today**:

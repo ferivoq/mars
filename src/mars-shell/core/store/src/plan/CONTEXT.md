@@ -1,7 +1,7 @@
 # plan
 
-`store.plan` and `store.news_read`: what an install, remove, Update all or repair would do,
-worked out before the password prompt (STORE-BUILD.plan.md contract §4).
+`store.plan` and `store.news_read` work out what an install, AUR update, remove, Update all
+or repair would do before the password prompt.
 
 - Pacman does the planning, as the user, with `-p --print-format '%n %v %r %s'`
   (`-Sp --needed`, `-Sup --needed`, `-Rsp`) and `--noconfirm` so a provider or replace
@@ -20,7 +20,7 @@ worked out before the password prompt (STORE-BUILD.plan.md contract §4).
   keeps `mars-store check` and an open Store from downloading into it at once. A remove reads only
   `local`, so it never downloads. The local link follows the same `MARS_STORE_PACMAN_DB`
   override as the live package list so an isolated Store never plans against the host.
-- For an install with the VAUR filter on, all AUR builds (including dependencies) need a
+- For an install or AUR update with the VAUR filter on, all AUR builds (including dependencies) need a
   fresh version and tree match before the Store can issue a plan id. The helper still gets
   the original pinned AUR commits. See ../aur/CONTEXT.md.
 - Behind: an install whose `-Sp` list holds a package that is already installed is a partial
@@ -71,6 +71,16 @@ worked out before the password prompt (STORE-BUILD.plan.md contract §4).
   another AUR package, resolved the same way (deps first in `aur`, at most 12). Repo rows are
   printed twice (runtime deps alone, then with build tools): a row only the second run has is
   `build_tool`, so tools pulled in by tools count too. AUR rows carry `source: aur`, no sizes.
+- Update all covers only repo packages (ADR 0003). A separate `update_aur` ask names the
+  exact `pkg:NAME` and `to` from Check AUR. It skips variant selection and plans an
+  `install` with `aur_update: true`. Only explicit installs qualify as targets because
+  `install-built` marks a `--target` explicit, which would promote a dependency.
+- Recheck that the package is still foreign, explicit, outside pacman's ignores and older
+  than the offer. The live AUR version and the pinned `.SRCINFO` version must both match
+  the offer. A changed offer or a held build anywhere in the plan makes it `stale`.
+  The sheet offers every build in `aur` for review, even those absent from `first_aur`.
+  If a repo dependency or build tool would upgrade an installed package, the same
+  `system_first` rule applies before dependencies are installed or builds start.
 - An app may come with packages (`[[with]]` in any of `mars/.local/share/mars/store/curated/*.toml`,
   read at each plan): an install of a repo app also installs its repo companions as targets,
   and when it has an AUR companion that isn't installed yet (Steam's GE-Proton) it plans as that

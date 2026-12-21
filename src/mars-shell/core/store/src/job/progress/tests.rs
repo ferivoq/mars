@@ -58,6 +58,32 @@ fn helper_lines_parse_into_what_they_say() {
 }
 
 #[test]
+fn an_aur_update_stays_identifiable_through_a_failed_build() {
+    let plan = json!({
+        "kind": "install",
+        "title": "demo-bin",
+        "apps": ["pkg:demo-bin"],
+        "aur_update": true,
+    });
+    let mut progress = Progress::for_plan("job-1".to_string(), &plan);
+    progress.heard(HelperLine::Stage(Stage::Build));
+    let building = progress.to_json();
+    assert_eq!(building["aur_update"], true);
+    assert_eq!(building["cancellable"], true);
+    progress.heard(HelperLine::Failed(Failure::ours(
+        "build_failed",
+        "The build failed.",
+        true,
+    )));
+    let failed = progress.to_json();
+    assert_eq!(failed["aur_update"], true);
+    assert_eq!(failed["stage"], "failed");
+    assert_eq!(failed["error"]["code"], "build_failed");
+    assert_eq!(failed["cancellable"], false);
+    assert_eq!(progress_after(&[]).to_json()["aur_update"], false);
+}
+
+#[test]
 fn a_download_reports_its_share_of_the_planned_bytes() {
     let shown = progress_after(&LIBREOFFICE_INSTALL[..3]).to_json();
     assert_eq!(shown["stage"], "download");

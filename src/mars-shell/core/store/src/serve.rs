@@ -10,6 +10,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::mpsc::RecvTimeoutError;
 use std::sync::mpsc::Sender;
 use std::thread;
+use std::time::Duration;
 
 use mars_core_proto::child::Down;
 use mars_core_proto::child::Up;
@@ -22,6 +23,7 @@ use serde_json::json;
 
 use crate::aur::AurLookups;
 use crate::aur::Landed;
+use crate::aur::updates;
 use crate::aur::vaur::Filter;
 use crate::cached_icons::CachedIcons;
 use crate::catalog_file::CatalogFile;
@@ -74,16 +76,18 @@ const INSTALLED_FIRMWARE: &str = "store.installed.firmware";
 const CATEGORY_FAMILY: &str = "store.category";
 const APP_FAMILY: &str = "store.app";
 const JOB: &str = "store.job";
+const CATALOG_RETRIES: &[Duration] = &[Duration::from_secs(3), Duration::from_secs(15)];
 
 enum Event {
     Line(Vec<u8>),
     InputEnded,
-    Refreshed(Result<(), RefreshError>),
+    Refreshed(Result<Arc<Catalog>, RefreshError>),
     Found(Found),
     Fetched(Fetched),
     LiveRead(Result<Live, PackageDbsError>),
     Planned(Planned),
     Aur(Landed),
+    Updates(Result<Value, updates::CheckError>),
     Job(Report),
     Firmware { watch: u64, news: FirmwareNews },
 }
@@ -94,10 +98,33 @@ enum Push {
     List(Vec<Value>),
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy)]
 enum Refresh {
     Idle,
-    Downloading,
+    Downloading(&'static [Duration]),
+    Failed(&'static [Duration]),
+}
+
+impl Refresh {
+    fn requested(self, args: &Value) -> Option<Refresh> {
+        match (self, args.get("retry_ms")) {
+            (Self::Downloading(_), _) => None,
+            (_, None) => Some(Self::Downloading(CATALOG_RETRIES)),
+            (Self::Failed([next, later @ ..]), Some(delay))
+                if Duration::from_millis(delay.as_u64()?) == *next =>
+            {
+                Some(Self::Downloading(later))
+            }
+            _ => None,
+        }
+    }
+
+    fn retry_ms(self) -> u128 {
+        match self {
+            Self::Failed([next, ..]) => next.as_millis(),
+            _ => 0,
+        }
+    }
 }
 
 struct Server {
@@ -121,6 +148,7 @@ struct Server {
     plans: KeptPlans,
     aur: Option<AurLookups>,
     waiting_plans: Vec<(u64, Value)>,
+    updates_call: Option<u64>,
     job: Option<RunningJob>,
     jobs_made: u64,
     runner_running: bool,
@@ -160,6 +188,17 @@ pub(crate) fn run() -> io::Result<()> {
             Event::LiveRead(read) => server.live_read(read)?,
             Event::Planned(planned) => server.planned(planned)?,
             Event::Aur(landed) => server.aur_landed(landed)?,
+            Event::Updates(reply) => {
+                let id = server.updates_call.take().expect("one active AUR check");
+                server.send(&match reply {
+                    Ok(body) => Up::Done { id, body },
+                    Err(error) => Up::Failed {
+                        id,
+                        code: "unavailable".into(),
+                        msg: error.to_string(),
+                    },
+                })?;
+            }
             Event::Job(report) => server.job_reported(report)?,
             Event::Firmware { watch, news } => server.firmware_news(watch, news)?,
             Event::InputEnded => server.core_gone(),
@@ -233,6 +272,7 @@ impl Server {
             plans: KeptPlans::default(),
             aur: None,
             waiting_plans: Vec::new(),
+            updates_call: None,
             job: None,
             jobs_made: 0,
             runner_running: false,
@@ -244,9 +284,11 @@ impl Server {
         }
     }
 
-    fn refresh_if_stale(&mut self) -> io::Result<()> {
-        if self.refresh == Refresh::Downloading || (self.catalog.is_some() && !self.file.is_stale())
-        {
+    fn refresh_if_stale(&mut self, args: &Value) -> io::Result<()> {
+        let Some(refresh) = self.refresh.requested(args) else {
+            return Ok(());
+        };
+        if self.catalog.is_some() && !self.file.is_stale() {
             return Ok(());
         }
         let file = Arc::clone(&self.file);
@@ -254,31 +296,65 @@ impl Server {
         thread::Builder::new()
             .name("catalog".to_string())
             .spawn(move || {
-                events.send(Event::Refreshed(file.refreshed())).ok();
+                let result = file.refreshed().map(Arc::new);
+                events.send(Event::Refreshed(result)).ok();
             })?;
-        self.refresh = Refresh::Downloading;
+        self.refresh = refresh;
         self.publish_state()
     }
 
-    fn refreshed(&mut self, outcome: Result<(), RefreshError>) -> io::Result<()> {
-        self.refresh = Refresh::Idle;
+    fn refreshed(&mut self, outcome: Result<Arc<Catalog>, RefreshError>) -> io::Result<()> {
         match outcome {
-            Ok(()) => match self.file.opened() {
-                Ok(catalog) => {
-                    self.catalog = Some(Arc::new(catalog));
-                    self.online = true;
-                    self.last_found = None;
-                    self.publish_all()?;
-                    return self.search_latest();
+            Ok(catalog) => {
+                self.refresh = Refresh::Idle;
+                self.catalog = Some(catalog);
+                self.online = true;
+                self.last_found = None;
+                for name in self.open_app_topics() {
+                    if let Some(id) = self.families[&name].first().cloned() {
+                        self.want_aur(&id);
+                    }
                 }
-                Err(error) => log::warn!("opening the new catalog: {error}"),
-            },
+                self.publish_all()?;
+                self.search_latest()
+            }
             Err(error) => {
-                log::info!("keeping the old catalog: {error}");
+                log::info!("refreshing the catalog: {error}");
+                let Refresh::Downloading(retries) = self.refresh else {
+                    unreachable!("only a running catalog download sends its result");
+                };
+                self.refresh = Refresh::Failed(if error.may_retry() { retries } else { &[] });
+                let was_online = self.online;
                 self.online = !error.is_offline();
+                self.publish_state()?;
+                if self.online != was_online {
+                    self.publish_open_apps()?;
+                }
+                Ok(())
             }
         }
-        self.publish_state()
+    }
+
+    fn open_app_topics(&self) -> Vec<String> {
+        self.families
+            .keys()
+            .filter(|name| topic::split(name).is_some_and(|(family, _)| family == APP_FAMILY))
+            .cloned()
+            .collect()
+    }
+
+    fn publish_open_apps(&mut self) -> io::Result<()> {
+        for name in self.open_app_topics() {
+            self.publish_topic(&name)?;
+        }
+        Ok(())
+    }
+
+    fn acknowledge(&mut self, id: u64) -> io::Result<()> {
+        self.send(&Up::Done {
+            id,
+            body: json!({}),
+        })
     }
 
     fn answer(&mut self, bytes: &[u8]) -> io::Result<()> {
@@ -292,10 +368,7 @@ impl Server {
             }
             "open" => {
                 let opened = self.opened_family(&args);
-                self.send(&Up::Done {
-                    id,
-                    body: json!({}),
-                })?;
+                self.acknowledge(id)?;
                 opened
             }
             "close" => {
@@ -303,35 +376,24 @@ impl Server {
                     self.families.remove(name);
                     self.cancel_shots_of(name)?;
                 }
-                self.send(&Up::Done {
-                    id,
-                    body: json!({}),
-                })
+                self.acknowledge(id)
             }
             "catalog" => {
-                self.refresh_if_stale()?;
-                self.send(&Up::Done {
-                    id,
-                    body: json!({}),
-                })
+                self.refresh_if_stale(&args)?;
+                self.acknowledge(id)
             }
             "watch_firmware" => {
                 self.watch_firmware()?;
-                self.send(&Up::Done {
-                    id,
-                    body: json!({}),
-                })
+                self.acknowledge(id)
             }
             "query" => {
                 self.query(&args)?;
-                self.send(&Up::Done {
-                    id,
-                    body: json!({}),
-                })
+                self.acknowledge(id)
             }
             "shot" => self.shot(id, &args),
             "plan" => self.plan(id, &args),
             "script" => self.script(id, &args),
+            "aur_updates" => self.aur_updates(id, Filter::asked(&args)),
             "news_read" => self.news_read(id, &args),
             "run" => self.run_plan(id, &args),
             "cancel" => self.cancel_job(id, &args),
@@ -415,6 +477,32 @@ impl Server {
         }
     }
 
+    fn aur_updates(&mut self, id: u64, filter: Filter) -> io::Result<()> {
+        let (Some(live), Some(catalog)) = (self.live.clone(), self.catalog.clone()) else {
+            return self.send(&Up::Failed {
+                id,
+                code: "unavailable".into(),
+                msg: "Wait for the catalog and installed packages to load.".into(),
+            });
+        };
+        if self.updates_call.is_some() {
+            return self.send(&Up::Failed {
+                id,
+                code: "busy".into(),
+                msg: "The Store is already checking AUR updates.".into(),
+            });
+        }
+        let events = self.events.clone();
+        thread::Builder::new()
+            .name("aur-updates".into())
+            .spawn(move || {
+                let reply = updates::check(&catalog, &live.packages, filter);
+                events.send(Event::Updates(reply)).ok();
+            })?;
+        self.updates_call = Some(id);
+        Ok(())
+    }
+
     fn script(&mut self, id: u64, args: &Value) -> io::Result<()> {
         let Some(package) = args.get("package").and_then(Value::as_str) else {
             return self.send(&Up::Failed {
@@ -460,17 +548,7 @@ impl Server {
         match landed {
             Landed::Lookup { package, found } => {
                 self.aur_lookups().landed(package, found);
-                let open_pages: Vec<String> = self
-                    .families
-                    .keys()
-                    .filter(|name| {
-                        topic::split(name).is_some_and(|(family, _)| family == APP_FAMILY)
-                    })
-                    .cloned()
-                    .collect();
-                for name in open_pages {
-                    self.publish_topic(&name)?;
-                }
+                self.publish_open_apps()?;
                 if self.last_found.is_some() {
                     self.publish_topic(RESULTS)?;
                 }
@@ -1032,17 +1110,13 @@ impl Server {
     }
 
     fn publish_state(&mut self) -> io::Result<()> {
-        let refreshing = self.refresh == Refresh::Downloading;
-        let catalog = self.catalog.as_ref().map_or_else(
-            || json!({"ready": false, "built": null, "refreshing": refreshing}),
-            |catalog| {
-                json!({
-                    "ready": true,
-                    "built": pages::unix_seconds(catalog.built()),
-                    "refreshing": refreshing,
-                })
-            },
-        );
+        let catalog = json!({
+            "ready": self.catalog.is_some(),
+            "built": self.catalog.as_ref().map(|catalog| pages::unix_seconds(catalog.built())),
+            "refreshing": matches!(self.refresh, Refresh::Downloading(_)),
+            "failed": matches!(self.refresh, Refresh::Failed(_)),
+            "retry_ms": self.refresh.retry_ms(),
+        });
         let state = json!({
             "backend": "ready",
             "online": self.online,

@@ -2895,10 +2895,13 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   answer, its `failed` is an error with the same `code` (one of the codes below, else `failed`)
   and `msg`. `store.run` and `store.cancel` are acting: `denied` in observe mode before
   anything goes down; the rest are reads or touch only the Store's own cache and state. No
-  backend (no window and `store.job` not followed, or it died) → `unavailable`. The catalog is
-  refreshed only while the window runs, and on `store.catalog` (the welcome's apps page asks
-  once while no catalog is ready, the open-with prompt each time it shows; a second call during
-  a download starts nothing).
+  backend (no window and `store.job` not followed, or it died) → `unavailable`.
+- `store.catalog {retry_ms?: n}` → `{}`. Starts a download if the catalog is missing or
+  over a day old. Core asks for the Store window, Welcome's Apps asks when the catalog is
+  missing and Open With asks each time it shows. A second call during a download does
+  nothing. After a network failure the visible Store or Welcome page can send the advertised
+  `retry_ms` after that delay (3000, then 15000). The backend ignores stale delays.
+  Try again sends `{}` to start a fresh series.
 - Row `{id (app id or "pkg:NAME"), name, summary, icon: url|"", glyph, package, source:
   repo|aur, extension, desktop: s|null, state: available|installed|update|working|unavailable,
   version?, to?}`; `working` rows join `store.job`. Open is `spawn.app` with `desktop`. `icon`
@@ -2921,8 +2924,11 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   file, or one that doesn't read, is `count` 0. Settings > Drivers shows it as "Firmware updates
   are ready in the Store" ("A firmware update is ready in the Store" for one).
 - State `store {backend: starting|ready|failed, online, catalog: {ready, built,
-  refreshing}, other_pm, half_done, news_blocking}`. `refreshing` while a newer catalog
-  downloads: an app `gone` from the old one may be in it. Core sets `{backend: starting}` when it starts the backend and
+  refreshing, failed, retry_ms}, other_pm, half_done, news_blocking}`. `ready` means a
+  catalog is usable (`built` in Unix seconds, else null). It stays usable during a download
+  (`refreshing`) and after a failed attempt (`failed`). Only `online: false` means offline.
+  A rejected catalog can leave `online` true. A zero `retry_ms` means no timed retry.
+  Core sets `{backend: starting}` when it starts the backend and
   `{backend: failed}` (nothing else) when it can't start or stops while the window runs; the
   backend's own value carries `ready`. `other_pm`: pacman's db.lck held by someone else.
 - State `store.categories {items: [{id, name, glyph, chips: [{id, name}]}]}`.
@@ -2940,6 +2946,15 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   An empty text cancels a search. With `vaur: true`, results echo that flag and keep repo
   rows while `vaur_pending: true` or `vaur_error: s`. Only AUR rows whose name, base and
   version match a VAUR review appear, marked `vaur_match: true`.
+- `store.aur_updates {vaur?: bool}` → `{checked: n, updates: [{package, from, to,
+  vaur_match: bool}], hidden: n, missing: n}`. Only Check AUR sends the names of installed
+  candidates to the AUR, at most 100 per request. Candidates are explicitly installed
+  foreign packages in the catalog's AUR index, excluding pacman's ignored packages and
+  groups. `checked` counts those names, `missing` those absent from the reply. Only newer,
+  unheld versions qualify. With `vaur: true`, only their names go to VAUR and `hidden`
+  counts those without a version match. Installed versions stay local. A concurrent check
+  gets `busy`. Missing catalog or package data, failed lookups or a timeout give
+  `unavailable` without partial results.
 - State family `store.app/*` (arg app id or `pkg:NAME`): `{ready, id, name, summary, icon,
   brand, kind: rich|bare, package, source, extension, button: {label, subtitle, disabled: s|null},
   installed: {version, size}|null, removable, part_of_mars, description: [s], shots: [{url, w,
@@ -2950,11 +2965,17 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 - `store.shot {url}` → `{path}` (a local file; fetched behind every waiting icon, so ask once
   the page rests; `canceled` when its `store.app/*` page closes first, `unavailable` offline);
   `store.script {package}` → `{commit, files: [{name, text}]}`;
-  `store.news_read {id}` → `{}`; `store.plan {kind: install|install_anyway|remove|update_all|repair,
-  id?, vaur?: bool}` → `{plan}` (may take seconds). For installs with `vaur: true`, each
+  `store.news_read {id}` → `{}`; `store.plan {kind: install|install_anyway|update_aur|remove|update_all|repair,
+  id?, to?, vaur?: bool}` → `{plan}` (may take seconds). For installs and AUR updates with `vaur: true`, each
   `aur` and `first_aur` entry carries `vaur_match: true` and the AUR `commit` whose build
   files matched VAUR. A missing review or different tree fails with `vaur_mismatch`.
   An unavailable check fails with `unavailable`. Neither failure returns a plan.
+  `update_aur` requires `id: "pkg:NAME"` for a catalog AUR package and its offered version
+  `to` (else `bad_request`). A changed offer, ineligible package, pinned version different
+  from `to` or held AUR build fails with `stale`. The plan and job have `kind: install` and
+  `aur_update: true`. Review every pinned `commit` in `aur` before confirming, including
+  dependencies and previously installed builds outside `first_aur`. `update_all` handles
+  only repo packages.
   `install_anyway` ("Install Anyway" on a skipped app) is a
   `system_first` install whose plan says `ends_holds: true` (every other plan `false`) and
   `held: {version, also: [{name, version}]}` (else null): `version` the one it installs, `also`
@@ -2968,12 +2989,14 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   from the packages asked for and their new dependencies, else `[]`); its job may remove exactly
   those that root also finds in conflict, and fails on any other conflict. A plan that would
   replace beside AUR builds or ended holds fails `cant_replace`.
-- State `store.installed {count, updates: {count, apps, system, bytes, restart}, held: {apps,
-  system}, summary}` (`updates`, the badge and Update all count only real updates; `held` counts
+- State `store.installed {count, has_aur, updates: {count, apps, system, bytes, restart}, held: {apps,
+  system}, summary}`. `has_aur` means a listed AUR package qualifies for Check AUR.
+  `updates` and Update all count waiting repo packages. The sidebar adds firmware.
+  AUR results stay separate. `held` counts
   the packages an undone update brought that a repo offers only at or below the undone version
   and the ones pacman's settings ignore that a repo has newer,
   shown as skipped; `summary` covers both: "1 update · 84 MB · no restart needed · Firefox
-  146.0 is skipped", "1 system package is skipped. Everything else is up to date."); list
+  146.0 is skipped", "1 system package is skipped. Other repository packages are up to date." List
   `store.installed.rows` (the `updates.apps` waiting app updates first with `to`, then the
   `held.apps` held apps with `held: {undone: s|null, offered, installed}` (`undone` null: pacman's
   settings ignore it, so there is no Install Anyway), then all apps by name with
@@ -3049,7 +3072,7 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   kind; a firmware job's `done` adds `outcome.restart_when: "to_finish"|"shutdown"` when the
   device finishes while the computer starts (`restart` then `true`; absent otherwise and for
   package jobs). The firmware rows are read again after the job.
-  State `store.job` (`{}` when none): `{id, kind, title, apps, stage:
+  State `store.job` (`{}` when none): `{id, kind, aur_update, title, apps, stage:
   waiting_lock|waiting_other|auth|plan|download|build|install|remove|done|failed|canceled|elsewhere,
   step: {n, of, package}|null, fraction|null, bytes_done, bytes_total, cancellable, outcome,
   error: {code, msg, lines}|null, started, ended|null}`. Codes: `auth_refused`, `download_failed`,

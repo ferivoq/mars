@@ -58,6 +58,8 @@ WindowDialog {
     }
     function heading(): string {
         const name = plan?.title ?? ""
+        if (plan?.aurUpdate || kind === "update_aur")
+            return `Update ${name}`.trim()
         switch (kind) {
         case "update_all": return "Update all"
         case "repair": return "Finish the last update"

@@ -181,3 +181,80 @@ fn one_unreviewed_aur_dependency_blocks_the_whole_plan() {
     );
     assert!(answer.get("done").is_none());
 }
+
+fn installed(root: &Path, package: &str, version: &str, reason: u8) {
+    let dir = root
+        .join("pacman/local")
+        .join(format!("{package}-{version}"));
+    fs::create_dir_all(&dir).unwrap();
+    let desc = format!("%NAME%\n{package}\n\n%VERSION%\n{version}\n\n%REASON%\n{reason}\n\n");
+    fs::write(dir.join("desc"), desc).unwrap();
+    fs::write(dir.join("files"), "").unwrap();
+}
+
+fn update_args() -> Value {
+    json!({"kind": "update_aur", "id": format!("pkg:{PACKAGE}"), "to": "1.0-1", "vaur": true})
+}
+
+#[test]
+fn update_check_looks_up_only_installed_community_targets_and_checks_the_reviewed_version() {
+    let fixture = fixture("community", TREE);
+    for (name, version, reason) in [
+        (PACKAGE, "0.9-2", 0),
+        ("firefox-beta-bin", "1.0-1", 0),
+        ("firefox-stale", "0.1-1", 0),
+        ("firefox-base", "1:0.1-1", 0),
+        ("firefox-split", "0.1-1", 1),
+        ("private-local", "1-1", 0),
+    ] {
+        installed(&fixture.root, name, version, reason);
+    }
+    let answer = reply(&fixture, "aur_updates", &json!({"vaur": true}));
+    let done = &answer["done"];
+    assert_eq!(done["checked"], 4, "{answer}");
+    assert_eq!(done["hidden"], 1);
+    assert_eq!(
+        done["updates"],
+        json!([{"package": PACKAGE, "from": "0.9-2", "to": "1.0-1", "vaur_match": true}])
+    );
+    let calls = fs::read_to_string(fixture.root.join("requests")).unwrap();
+    assert!(!calls.contains("private-local") && !calls.contains("firefox-split"));
+    let answer = reply(&fixture, "plan", &update_args());
+    let plan = &answer["done"]["plan"];
+    assert_eq!(plan["aur_update"], true, "{answer}");
+    assert_eq!(plan["kind"], "install");
+    assert_eq!(plan["aur"][0]["commit"], PINNED);
+    assert_eq!(plan["aur"][0]["vaur_match"], true);
+    assert_eq!(plan["packages"][0]["from"], "0.9-2");
+    assert_eq!(plan["packages"][0]["reason"], "target");
+}
+
+#[test]
+fn stale_and_held_versions_do_not_become_installs() {
+    let fixture = fixture("stale-update", TREE);
+    let args = update_args();
+    assert_eq!(reply(&fixture, "plan", &args)["failed"]["code"], "stale");
+    installed(&fixture.root, PACKAGE, "0.9-1", 0);
+    let mut stale = args.clone();
+    stale["to"] = json!("1.2-1");
+    assert_eq!(reply(&fixture, "plan", &stale)["failed"]["code"], "stale");
+    fs::write(fixture.root.join("held"), format!("{PACKAGE}\t1.0-1\n")).unwrap();
+    assert_eq!(reply(&fixture, "plan", &args)["failed"]["code"], "stale");
+    assert_eq!(
+        reply(&fixture, "aur_updates", &json!({}))["done"]["updates"],
+        json!([])
+    );
+}
+
+#[test]
+fn filtered_updates_require_the_exact_tree_even_for_previous_installs() {
+    let fixture = fixture("changed-update", DIFFERENT);
+    installed(&fixture.root, PACKAGE, "0.1-1", 0);
+    let ordinary = reply(&fixture, "aur_updates", &json!({}));
+    assert_eq!(ordinary["done"]["updates"][0]["vaur_match"], false);
+    let calls = fs::read_to_string(fixture.root.join("requests")).unwrap();
+    assert!(!calls.contains("vaur.butterfly.so"));
+    let result = reply(&fixture, "plan", &update_args());
+    assert_eq!(result["failed"]["code"], "vaur_mismatch");
+    assert!(result.get("done").is_none());
+}

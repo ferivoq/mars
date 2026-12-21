@@ -1,5 +1,7 @@
 #![expect(clippy::unwrap_used, reason = "a test stops at the first failed step")]
 
+#[path = "serve/catalog.rs"]
+mod catalog;
 #[path = "serve/vaur.rs"]
 mod vaur;
 

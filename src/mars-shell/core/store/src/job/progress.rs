@@ -68,7 +68,7 @@ pub(crate) enum HelperLine {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Changes {
-    Packages,
+    Packages { aur_update: bool },
     Firmware,
 }
 
@@ -235,7 +235,10 @@ impl Progress {
                 .and_then(Value::as_u64)
                 .unwrap_or_default(),
         };
-        Progress::from_heading(id, heading, Changes::Packages, Stage::Auth)
+        let changes = Changes::Packages {
+            aur_update: is_true(plan.get("aur_update")),
+        };
+        Progress::from_heading(id, heading, changes, Stage::Auth)
     }
 
     fn from_heading(id: String, heading: Heading, changes: Changes, stage: Stage) -> Progress {
@@ -346,7 +349,7 @@ impl Progress {
 
     pub(crate) fn ended_unexpectedly(&mut self) {
         match self.changes {
-            Changes::Packages => self.helper_exited(None),
+            Changes::Packages { .. } => self.helper_exited(None),
             Changes::Firmware => self.firmware_ended_unexpectedly(),
         }
     }
@@ -361,6 +364,7 @@ impl Progress {
         json!({
             "id": self.id,
             "kind": self.kind,
+            "aur_update": matches!(self.changes, Changes::Packages { aur_update: true }),
             "title": self.title,
             "apps": self.apps,
             "stage": self.stage.name(),

@@ -36,6 +36,7 @@ pub(crate) struct LocalPackage<'db> {
     pub(crate) version: &'db str,
     pub(crate) installed_size: u64,
     pub(crate) reason: InstallReason,
+    pub(crate) groups: &'db str,
     pub(crate) provides: &'db str,
     pub(crate) conflicts: &'db str,
 }
@@ -45,6 +46,7 @@ struct LocalRecord {
     version: Span,
     installed_size: u64,
     reason: InstallReason,
+    groups: Span,
     provides: Span,
     conflicts: Span,
     launchers: OnceLock<Vec<String>>,
@@ -173,6 +175,7 @@ impl LocalDb {
             version: self.text.text(record.version),
             installed_size: record.installed_size,
             reason: record.reason,
+            groups: self.text.text(record.groups),
             provides: self.text.text(record.provides),
             conflicts: self.text.text(record.conflicts),
         }
@@ -184,6 +187,7 @@ fn local_record(desc: &str, text: &mut TextPool) -> Result<LocalRecord, DamagedD
     let mut version = None;
     let mut installed_size = 0;
     let mut reason = InstallReason::Explicit;
+    let mut groups = Span::default();
     let mut provides = Span::default();
     let mut conflicts = Span::default();
     for section in desc::sections(desc) {
@@ -191,6 +195,7 @@ fn local_record(desc: &str, text: &mut TextPool) -> Result<LocalRecord, DamagedD
             "NAME" => name = Some(text.keep(section.value)),
             "VERSION" => version = Some(text.keep(section.value)),
             "SIZE" => installed_size = section.number()?,
+            "GROUPS" => groups = text.keep(section.value),
             "REASON" if section.number()? == DEPENDENCY_REASON => {
                 reason = InstallReason::Dependency;
             }
@@ -204,6 +209,7 @@ fn local_record(desc: &str, text: &mut TextPool) -> Result<LocalRecord, DamagedD
         version: version.ok_or_else(|| desc::missing("VERSION"))?,
         installed_size,
         reason,
+        groups,
         provides,
         conflicts,
         launchers: OnceLock::new(),

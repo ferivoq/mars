@@ -13,8 +13,12 @@ pub(super) const SYSTEM_ROOT: &str = "/";
 
 #[derive(Debug, Error)]
 pub(crate) enum AskError {
-    #[error("a plan is for install, install_anyway, remove, packages, update_all or repair")]
+    #[error(
+        "a plan is for install, install_anyway, update_aur, remove, packages, update_all or repair"
+    )]
     UnknownKind,
+    #[error("An AUR update needs an AUR package and its new version.")]
+    NoUpdate,
     #[error("installing or removing needs an app id")]
     NoTarget,
     #[error("a packages plan needs a title and package names to install or to remove")]
@@ -27,6 +31,8 @@ pub(crate) enum AskError {
 
 #[derive(Debug, Error)]
 pub(crate) enum PlanError {
+    #[error("The available update for {0} has changed. Check for AUR updates again.")]
+    Changed(String),
     #[error(transparent)]
     Sync(#[from] SyncError),
     #[error(transparent)]
@@ -55,7 +61,10 @@ impl AskError {
     #[must_use]
     pub(crate) fn code(&self) -> &'static str {
         match self {
-            AskError::UnknownKind | AskError::NoTarget | AskError::NoPackages => "bad_request",
+            AskError::UnknownKind
+            | AskError::NoUpdate
+            | AskError::NoTarget
+            | AskError::NoPackages => "bad_request",
             AskError::UnknownApp(_) => "not_found",
             AskError::Catalog(_) => "failed",
         }
@@ -66,6 +75,7 @@ impl PlanError {
     #[must_use]
     pub(crate) fn code(&self) -> &'static str {
         match self {
+            PlanError::Changed(_) => "stale",
             PlanError::Vaur(VerificationError::Unavailable)
             | PlanError::Sync(SyncError::Offline)
             | PlanError::Aur(AurPlanError::Rpc(RpcError::Offline(_))) => "unavailable",

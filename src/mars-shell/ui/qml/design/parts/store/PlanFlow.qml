@@ -47,6 +47,10 @@ Item {
             args.vaur = true
         askWith("store.plan", args, kind, "")
     }
+    function askAurUpdate(name: string, version: string): void {
+        StorePlanning.id = "pkg:" + name
+        askWith("store.plan", { kind: "update_aur", id: StorePlanning.id, to: version, vaur: vaur }, "update_aur", "")
+    }
     function askWith(verb: string, args: var, kind: string, note: string): void {
         if (jobEnded)
             handledJob = job.id
@@ -64,6 +68,11 @@ Item {
                 return
             }
             const nextPlan = flow.planFrom(reply.plan)
+            if (kind === "update_aur" && (!nextPlan.aurUpdate || !nextPlan.firstAur.length)) {
+                StorePlanning.id = ""
+                planSheet.fail(kind, "Couldn't load the build files for review. Check for AUR updates again.")
+                return
+            }
             if (args.vaur === true && reply.plan.aur?.length > 0 && !nextPlan.vaurMatched) {
                 StorePlanning.id = ""
                 planSheet.fail(kind, "The Store did not confirm the VAUR check. Restart the Store and try again.")
@@ -82,7 +91,8 @@ Item {
             installedDelta: given.installed_delta ?? 0, free: given.free ?? 0,
             enoughSpace: given.enough_space !== false, restart: given.restart === true,
             systemFirst: first === null ? null : { count: first.count, download: first.download, restart: first.restart === true },
-            firstAur: given.first_aur ?? [], news: given.news ?? [], newsChecked: given.news_checked !== false,
+            aurUpdate: given.aur_update === true,
+            firstAur: given.aur_update === true ? aur : given.first_aur ?? [], news: given.news ?? [], newsChecked: given.news_checked !== false,
             vaurMatched: aur.length > 0 && aur.every(piece => piece.vaur_match === true),
             endsHolds: given.ends_holds === true, held: given.held ?? null, replaces: given.replaces ?? [],
             services: { start: given.services?.start ?? [], join: given.services?.join ?? [] }

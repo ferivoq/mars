@@ -12,6 +12,8 @@ WindowDialog {
     property list<var> scriptFiles
     property bool scriptLoading: false
     property string scriptProblem
+    property int scriptRequest: 0
+    property bool changed: false
     signal continued()
 
     readonly property list<var> packages: plan?.firstAur ?? []
@@ -20,6 +22,10 @@ WindowDialog {
         plan = given
         running = false
         problem = ""
+        scriptRequest++
+        scriptLoading = false
+        scriptProblem = ""
+        changed = false
         scriptFor = ""
         scriptFiles = []
         if (isOpen)
@@ -28,8 +34,10 @@ WindowDialog {
             open()
     }
     function toggleScript(name: string): void {
+        const request = ++scriptRequest
         if (scriptFor === name) {
             scriptFor = ""
+            scriptLoading = false
             return
         }
         scriptFor = name
@@ -37,7 +45,10 @@ WindowDialog {
         scriptFiles = []
         scriptProblem = ""
         scriptLoading = true
-        Core.call("store.script", { package: name }, (ok, reply) => sheet.takeScript(name, ok, reply))
+        Core.call("store.script", { package: name }, (ok, reply) => {
+            if (sheet.scriptRequest === request)
+                sheet.takeScript(name, ok, reply)
+        })
     }
     function takeScript(name: string, ok: bool, reply: var): void {
         if (scriptFor !== name)
@@ -49,7 +60,8 @@ WindowDialog {
         }
         const pinned = packages.find(piece => piece.package === name)?.commit
         if (pinned && pinned !== reply.commit) {
-            scriptProblem = "The AUR version changed. Cancel and start again to review the new build files."
+            changed = true
+            problem = "The AUR version changed. Cancel and start again to review the new build files."
             return
         }
         scriptCommit = reply.commit ?? ""
@@ -62,9 +74,19 @@ WindowDialog {
         return `${named}${by} Runs a build script on this computer.${match}`
     }
 
-    title: `Install ${plan?.title ?? ""}`.trim()
+    title: `${plan?.aurUpdate ? "Update" : "Install"} ${plan?.title ?? ""}`.trim()
     cardWidth: scriptFor !== "" ? Tokens.storeScriptWidth : Tokens.windowDialogWidth
     firstFocus: installButton
+
+    Repeater {
+        model: sheet.plan?.aurUpdate ? sheet.plan.packages.filter(piece => piece.source === "aur" && piece.reason === "target") : []
+        Txt {
+            required property var modelData
+            width: sheet.cardWidth
+            wrapMode: Text.Wrap
+            text: `${modelData.from} → ${modelData.to}`
+        }
+    }
 
     Repeater {
         model: sheet.packages
@@ -120,9 +142,9 @@ WindowDialog {
         },
         Button {
             id: installButton
-            enabled: !sheet.running
+            enabled: !sheet.running && !sheet.changed && !sheet.scriptLoading && (sheet.scriptFor === "" || sheet.scriptProblem === "")
             kind: "primary"
-            text: "Install"
+            text: sheet.plan?.aurUpdate ? "Update" : "Install"
             onClicked: sheet.continued()
         }
     ]

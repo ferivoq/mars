@@ -25,6 +25,23 @@
   `aur-installed` (one name per line, also the jobs slice's) keeps a package out of `first_aur`
   after its first install.
 
+## AUR update checks
+
+- Only `store.aur_updates` starts a check. Opening Installed and the scheduled
+  `mars-store check` never send the list. Use valid package names present in the
+  catalog's AUR index, explicitly installed, absent from the repo lists and outside
+  pacman's ignored packages and groups. This checks names, so a locally built package
+  sharing an AUR name also qualifies.
+- Send those names to the AUR v5 info endpoint in batches of at most 100. Compare the
+  returned versions locally with pacman's `vercmp`. Only strictly newer versions that
+  mars-undo allows can be offered. With the VAUR filter on, send just those names to
+  VAUR for the same version check as search. Neither service needs the installed versions.
+- One check can run at a time. Stop starting batches after a minute. Each info request
+  has a 10 s timeout and a 4 MiB limit. Count names absent from the AUR reply as
+  `missing`, newer versions without a matching review as `hidden`. A request failure
+  fails the check as a whole. A result can only lead to a separate `update_aur` plan
+  (../plan/CONTEXT.md).
+
 ## VAUR filter
 
 - The local catalog ranks a bounded set of candidates. A filtered search sends **package
@@ -32,7 +49,7 @@
   A new query cancels the lookup. An AUR result needs the same name, package base and
   version in both replies and a nonempty reviewer in VAUR's `ReviewedBy`. This is a version
   match only. Repo results don't depend on either service.
-- Install planning checks the versions again, this time against the actual AUR builds,
+- Planning an install or AUR update checks the versions again against the actual AUR builds,
   including dependencies and split packages. VAUR can give the same files a different
   commit id when it republishes them. Compare the **root Git tree** of the pinned AUR
   commit with the root tree advertised by VAUR for each package base. This covers patches,

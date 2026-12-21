@@ -111,6 +111,24 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   button is Settings (`settings.open {page: "extensions"}`), not Open: an extension has no
   `.desktop` file. Nothing else about an extension differs in the Store.
 
+## AUR updates
+
+- Installed shows Check AUR when `store.installed.has_aur` is true. The repo button
+  then says "Update system". The sidebar count and the repo action leave AUR
+  updates out. Only Check AUR asks `store.aur_updates` to send eligible package names
+  to the AUR. With the window's VAUR filter on, names with newer offers also go to VAUR.
+- `AurUpdates` shows five offers at a time with Show more. Changing the filter or
+  starting a job clears the offers and discards late answers. Leaving Installed
+  drops the list. A check never starts a build.
+- Review update calls `PlanFlow.askAurUpdate` with that exact package and version.
+  The plan must carry `aur_update: true` and at least one pinned build. `AurSheet`
+  offers View script for **every** build in `aur`, including dependencies and previously
+  installed packages. The user must confirm Update before the job can start.
+- An update still runs as an install. Its `store.job.aur_update` flag keeps the stage,
+  progress and Cancel on the Check AUR row even when the app is listed under a different
+  catalog id. Cancel is available only while `cancellable` is true. A failure stays
+  there until the next check or plan.
+
 ## Firmware updates
 
 - Rows are `store.installed.firmware`, one `FirmwareRow` per device, in `FirmwareUpdates` after
@@ -148,8 +166,8 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   Try again when the row for its `device` can still be installed; any run asked for that device
   (Try again, Update, Install Anyway) hides it.
 - The summary under the title: core's whenever packages or firmware wait or something is
-  skipped (core counts waiting firmware into its updates, size and restart); else "Everything is
-  up to date", unless fwupd never downloaded its list (`checked` null), when it says firmware
+  skipped (core counts waiting firmware into its updates, size and restart); else "Repository
+  packages are up to date", unless fwupd never downloaded its list (`checked` null), when it says firmware
   updates haven't been checked yet. The sidebar's Installed count adds `firmware.count` too.
 
 ## Plans and jobs
@@ -167,7 +185,8 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   sheet stays open, spinning, until `store.run` answers, so a refusal (`busy`, ...) lands in it.
 - Each ask bumps a counter; a reply to an older ask, or one after the sheet was dismissed, is
   dropped.
-- The Store passes the VAUR choice on install asks from every page, including Install Anyway.
+- The Store passes the VAUR choice on install asks from every page, including Install Anyway
+  and AUR updates.
   Update all and other callers keep their usual behavior. Only a plan can claim a build file
   match. The script sheet refuses to show a different commit if the AUR clone changed.
 - Settings > Drivers uses the same flow through `askWith` (another verb that answers a plan,
@@ -213,5 +232,9 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
 
 - `store.categories` items carry `glyph` as the glyph's own character (as `power` and `vpn`
   send them), shown as is.
-- `store.online` false (not missing) shows the offline line, so a backend still starting never
-  flashes it.
+- The Store and Welcome share `CatalogStatus`. A failed refresh can still leave a usable
+  catalog (`catalog.ready`). Only `online: false` means offline. A rejected download can fail
+  while online. The backend offers two delays after network failures (3 s, then 15 s).
+  Only a visible page runs the one-shot timer. It echoes `retry_ms` in `store.catalog`
+  so overlapping timers can't advance the sequence twice. Try again sends `{}` even
+  after the timed attempts are used up.

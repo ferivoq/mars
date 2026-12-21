@@ -133,6 +133,8 @@ impl Planning {
         }
         let dbs = PackageDbs::read(self.sync.db_path())?;
         let changes = self.repo_changes(change, &dbs)?;
+        let updating_aur =
+            matches!(change, Change::Install(target) if target.update_version.is_some());
         filter.check(&changes.aur)?;
         let mut rows: Vec<PackageRow> = changes
             .printed
@@ -162,6 +164,7 @@ impl Planning {
         Ok(json!({
             "id": format!("plan-{}", self.made),
             "kind": change.kind_name(),
+            "aur_update": updating_aur,
             "ends_holds": change.ends_holds(),
             "held": changes.holds_ended(change),
             "title": change.title(),
@@ -186,6 +189,9 @@ impl Planning {
     fn repo_changes(&self, change: &Change, dbs: &PackageDbs) -> Result<RepoChanges, PlanError> {
         let db_path = self.sync.db_path();
         if let Change::Install(target) = change {
+            if let Some(to) = &target.update_version {
+                return self.aur_update(&target.package, to, dbs);
+            }
             if target.source == Source::Aur {
                 return self.aur_changes(&target.package, target.aur.as_ref(), &[], dbs);
             }
@@ -252,6 +258,30 @@ impl Planning {
             named_past_holds: named,
             ..RepoChanges::default()
         })
+    }
+
+    fn aur_update(&self, name: &str, to: &str, dbs: &PackageDbs) -> Result<RepoChanges, PlanError> {
+        let stale = || PlanError::Changed(name.to_string());
+        if !aur::updates::newer(dbs, name, to) {
+            return Err(stale());
+        }
+        let record = aur::info(&[name])
+            .map_err(AurPlanError::from)?
+            .into_iter()
+            .find(|record| record.version == to)
+            .ok_or_else(stale)?;
+        let changes = self.aur_changes(name, Some(&record), &[], dbs)?;
+        let builds = &changes.aur.builds;
+        if !builds
+            .iter()
+            .any(|build| build.package == name && build.version == to)
+            || builds
+                .iter()
+                .any(|build| dbs.holds_back(&build.package, &build.version))
+        {
+            return Err(stale());
+        }
+        Ok(changes)
     }
 
     fn companion_changes(

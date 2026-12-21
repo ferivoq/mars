@@ -94,6 +94,7 @@ Nudge {
         y: appRow.trailTop + Math.round((appRow.trailHeight - height) / 2)
         visible: !appRow.loaded
         spinning: !appRow.loaded && waitingTopic.data.online !== false
+                  && waitingTopic.data.backend !== "failed" && waitingTopic.data.catalog?.failed !== true
     }
     Topic { id: waitingTopic; name: appRow.loaded ? "" : "store" }
     StatusPill {

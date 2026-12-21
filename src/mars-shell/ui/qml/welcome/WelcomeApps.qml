@@ -7,11 +7,10 @@ Item {
     required property Welcome welcome
     required property bool here
     property var found: ({})
-    readonly property bool backendReady: storeTopic.data.backend === "ready"
-    readonly property bool catalogReady: storeTopic.data.catalog?.ready === true
-    readonly property bool offline: storeTopic.data.online === false
-    readonly property bool catalogWanted: here && backendReady && !catalogReady && !offline
-    property bool catalogAsked: false
+    readonly property bool catalogWanted: here && storeTopic.data.backend === "ready"
+                                          && storeTopic.data.catalog?.ready === false
+                                          && storeTopic.data.catalog?.refreshing !== true
+                                          && storeTopic.data.catalog?.failed !== true
     readonly property var groups: [
         { title: "Need an office suite?", sub: "Documents and spreadsheets.",
           apps: [{ id: "org.libreoffice.LibreOffice", name: "LibreOffice" }, { id: "org.onlyoffice.desktopeditors", name: "ONLYOFFICE Desktop Editors" }] },
@@ -39,14 +38,8 @@ Item {
         return group.apps.map(app => found[app.id] ?? app).filter(row => row.gone !== true)
     }
 
-    function fetchCatalog(): void {
-        if (!catalogWanted || catalogAsked)
-            return
-        catalogAsked = true
+    onCatalogWantedChanged: if (catalogWanted)
         Core.call("store.catalog", {}, Core.logged("welcome: fetch the Store's catalog"))
-    }
-
-    onCatalogWantedChanged: fetchCatalog()
 
     Topic { id: storeTopic; name: appsPage.here ? "store" : "" }
     Instantiator {
@@ -81,7 +74,7 @@ Item {
                 width: Tokens.welcomeLineWidth
                 role: "body"
                 wrapMode: Text.Wrap
-                text: "One click each, and they update with everything else. The rest is in the Store."
+                text: "Most apps update with Mars. Check AUR apps separately in the Store."
             }
         }
 
@@ -106,12 +99,9 @@ Item {
             }
         }
 
-        Txt {
-            visible: appsPage.offline && !appsPage.catalogReady
+        CatalogStatus {
             width: parent.width
-            role: "sub"
-            wrapMode: Text.Wrap
-            text: "Connect to the internet to see these apps."
+            store: storeTopic
         }
     }
 }

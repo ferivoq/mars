@@ -120,6 +120,14 @@ impl PackageDbs {
         self.installed(name).is_some() && self.available(name).is_none()
     }
 
+    pub(crate) fn aur_target(&self, name: &str) -> Option<LocalPackage<'_>> {
+        self.installed(name).filter(|installed| {
+            installed.reason == super::InstallReason::Explicit
+                && self.available(name).is_none()
+                && !self.ignored.covers(name, installed.groups.lines())
+        })
+    }
+
     #[must_use]
     pub(crate) fn state(&self, name: &str) -> PackageState<'_> {
         let Some(installed) = self.installed(name) else {

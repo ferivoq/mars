@@ -38,8 +38,9 @@ const RUN: &str = "run";
 const CANCEL: &str = "cancel";
 const PLAN_TIMEOUT: Duration = Duration::from_mins(3);
 const ACTING_VERBS: [&str; 2] = [RUN, CANCEL];
-const CLIENT_OPS: [&str; 9] = [
+const CLIENT_OPS: [&str; 10] = [
     "catalog",
+    "aur_updates",
     "query",
     "shot",
     "plan",
@@ -83,7 +84,7 @@ impl Module for Store {
 
     fn timeout(&self, verb: &str) -> Option<Duration> {
         Some(match verb {
-            "store.plan" => PLAN_TIMEOUT,
+            "store.plan" | "store.aur_updates" => PLAN_TIMEOUT,
             _ => DEFAULT_COMMAND_TIMEOUT,
         })
     }

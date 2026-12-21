@@ -21,7 +21,7 @@ const MB_PER_TENTH_GB: u64 = 100;
 const TENTHS_PER_GB: u64 = 10;
 const MB_PER_GB: u64 = MB_PER_TENTH_GB * TENTHS_PER_GB;
 const UP_TO_DATE: &str = "Up to date";
-const ALL_ELSE_UP_TO_DATE: &str = "Everything else is up to date";
+const ALL_ELSE_UP_TO_DATE: &str = "Other repository packages are up to date";
 
 pub(crate) struct InstalledPage {
     pub(crate) state: Value,
@@ -75,6 +75,7 @@ impl Pages<'_> {
             system: held_system.len(),
         };
         let state = json!({
+            "has_aur": self.has_aur_targets(&listed),
             "count": listed.len(),
             "updates": {
                 "count": waiting.count,
@@ -100,6 +101,15 @@ impl Pages<'_> {
             state,
             rows,
             system,
+        })
+    }
+
+    fn has_aur_targets(&self, listed: &[Value]) -> bool {
+        listed.iter().any(|row| {
+            row["source"] == "aur"
+                && row["package"]
+                    .as_str()
+                    .is_some_and(|name| self.live.packages.aur_target(name).is_some())
         })
     }
 
@@ -358,11 +368,11 @@ mod tests {
         );
         assert_eq!(
             summary(&waiting(0), &firefox),
-            "Firefox 146.0-1 is skipped. Everything else is up to date."
+            "Firefox 146.0-1 is skipped. Other repository packages are up to date."
         );
         assert_eq!(
             summary(&waiting(0), &skipped(&["Firefox 146.0", "GIMP 3.1"], 0)),
-            "Firefox 146.0 and GIMP 3.1 are skipped. Everything else is up to date."
+            "Firefox 146.0 and GIMP 3.1 are skipped. Other repository packages are up to date."
         );
         assert_eq!(summary(&waiting(0), &skipped(&[], 0)), "Up to date");
     }

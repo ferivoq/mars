@@ -53,7 +53,7 @@ Item {
                                                   + "A match doesn't guarantee safety. Read the build scripts before installing."
                 title: "VAUR filter"
                 titleLines: 2
-                sub: "AUR search and installs"
+                sub: "AUR search and builds"
                 size: "tall"
                 tip: StorePlanning.id !== "" ? "Wait for the current install plan to finish." : ""
                 titleTrail: Component {
