@@ -374,6 +374,18 @@ the keys, under the row's middle.
   query) and then returns `pages.stepBack()`. State a page shows is cleared on `pageLeft(name)`, once
   that page is off screen, not when the move starts. A `Page.trail` is the one control at the nav
   bar's right end; the title stays centred and gives way to the wider of Back and the trail.
+- A titled `Page` with `holdsNested` (Bluetooth's Controls, for an extension's device page) folds
+  the one `Pages` inside it into its own nav bar, which sits above the scroll: the inner `Pages`
+  draws no bar, the host's bar shows the inner page's title, trail and Back, crossfading with the
+  slide, and the host's `stepBack()` steps the inner `Pages` first. It is opt-in because a `Pages`
+  can sit under a titled `Page` that isn't its frame (the Wi-Fi card in Settings' Wallpaper effects
+  preview), and one host folds one `Pages`: two would each claim its bar. The inner main is shown
+  as the host, so a subpage's Back to it says the host's `backName`, never the inner `mainName`.
+  The inner pages share the one `ScrollBox` between them and the host: going deeper notes the
+  offset on the page left (`keptScroll`) and starts at the top, Back restores it
+  (`ScrollBox.toOffset`, which lays out first, as the content has just changed height), and the
+  leaving page is drawn lifted by the difference so it stays put while it fades. The inner `Pages`
+  is at main again once its host has left the screen (`pageLeft`) or is started at.
 - A Settings page's subpages (`SettingsPage.subpages`, each a `SettingsSubpage`) are the same
   `Pages`: the page's own content is its main `Page`, so a subpage slides as a panel's does, with
   the nav bar at the title's height and the content's inset. `reveal(title)` first shows the page
