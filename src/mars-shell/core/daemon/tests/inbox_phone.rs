@@ -2,6 +2,10 @@
     clippy::unwrap_used,
     reason = "a test stops at the first value it didn't expect, at the line that met it"
 )]
+#![expect(
+    clippy::used_underscore_binding,
+    reason = "zbus forwards the chat arguments that the phone fixture ignores"
+)]
 
 pub mod common;
 
@@ -45,6 +49,10 @@ impl Phone {
 }
 
 #[zbus::interface(name = "org.mars.Inbox1")]
+#[expect(
+    clippy::unused_self,
+    reason = "zbus requires a receiver even for the phone's fixed properties"
+)]
 impl Phone {
     fn answer(&self) {
         self.log("Answer");
@@ -134,9 +142,7 @@ fn a_service_without_chats_only_brings_its_call() {
 
     let mut ui = core.client(Role::Ui);
     for verb in ["inbox.call_answer", "inbox.call_hang_up"] {
-        ui.call(verb, json!({"service": "Phone"}))
-            .unwrap()
-            .unwrap();
+        ui.call(verb, json!({"service": "Phone"})).unwrap().unwrap();
     }
     eventually(LONG_WAIT, || log.lock().unwrap().len() >= 2);
     assert_eq!(*log.lock().unwrap(), ["Answer", "HangUp"]);

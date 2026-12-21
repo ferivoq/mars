@@ -38,8 +38,7 @@ pub fn kernel_support() -> KernelSupport {
 pub fn of_connected(socket: BorrowedFd<'_>) -> io::Result<OwnedFd> {
     let mut pidfd: c_int = -1;
     let mut length = u32::try_from(size_of::<c_int>()).expect("an int's size fits a socklen_t");
-    // SAFETY: value and length point at locals that outlive the call, and length holds the size
-    // of the int behind value, the most SO_PEERPIDFD writes.
+    // SAFETY: Both locals outlive the call and length bounds the write to one int.
     let answer = unsafe {
         getsockopt(
             socket.as_raw_fd(),
