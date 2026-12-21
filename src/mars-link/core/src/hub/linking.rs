@@ -209,8 +209,10 @@ impl Hub {
                 "{} opened a Bluetooth link: its network link was gone",
                 link.peer
             );
-            self.announcing.restart();
             replaced = true;
+        }
+        if via == Via::Bluetooth && !self.has_network_link(link.peer) {
+            self.announcing.restart();
         }
         if via != Via::Bluetooth && self.links.remove(&(link.peer, Via::Bluetooth)).is_some() {
             log::info!(

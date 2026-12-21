@@ -175,6 +175,19 @@ async fn looking_now_announces_without_waiting_out_the_backoff() {
 }
 
 #[tokio::test]
+async fn a_nearby_device_is_announced_to_without_waiting_out_the_backoff() {
+    let (main_state, guest_state) = one_way_pair("nearby");
+    let main = start_main(main_state);
+    time::sleep(Duration::from_secs(7)).await;
+    let guest = start_guest(guest_state);
+    main.handle.nearby(guest.handle.public_key()).await.unwrap();
+
+    time::timeout(Duration::from_secs(4), both_linked(&main, &guest))
+        .await
+        .expect("main announced at once instead of at its next round, 14 s after it started");
+}
+
+#[tokio::test]
 async fn a_device_holding_the_code_is_reached_and_dialed_across_a_one_way_router() {
     let main_state = fresh_state("pairing-main");
     remember_the_guest_subnet(&Store::open(main_state.clone()).unwrap());

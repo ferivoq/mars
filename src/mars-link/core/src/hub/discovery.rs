@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::collections::HashSet;
 use std::net::IpAddr;
 use std::net::SocketAddr;
@@ -26,6 +27,7 @@ const LONGEST_INTERVAL: Duration = Duration::from_mins(5);
 const LONGEST_WHILE_PAIRING: Duration = Duration::from_secs(8);
 const DAY: Duration = Duration::from_hours(24);
 const AFTER_MIDNIGHT: Duration = Duration::from_secs(1);
+const NEARBY_LOOK_GAP: Duration = Duration::from_mins(2);
 
 pub(super) struct Announcing {
     next: Option<Instant>,
@@ -51,6 +53,10 @@ impl Announcing {
         self.next = Some(Instant::now());
     }
 
+    fn once_now(&mut self) {
+        self.next = Some(Instant::now());
+    }
+
     fn after_round(&mut self, anyone_missing: bool, pairing: bool) {
         if !anyone_missing {
             self.next = None;
@@ -66,7 +72,41 @@ impl Announcing {
     }
 }
 
+#[derive(Default)]
+pub(super) struct NearbyLooks {
+    last: HashMap<PublicKey, Instant>,
+}
+
+impl NearbyLooks {
+    fn due(&mut self, peer: PublicKey, now: Instant) -> bool {
+        let waiting = self
+            .last
+            .get(&peer)
+            .is_some_and(|&last| now.duration_since(last) < NEARBY_LOOK_GAP);
+        if !waiting {
+            self.last.insert(peer, now);
+        }
+        !waiting
+    }
+
+    pub(super) fn forget(&mut self, peer: PublicKey) {
+        self.last.remove(&peer);
+    }
+}
+
 impl Hub {
+    pub(super) fn on_nearby(&mut self, peer: PublicKey) {
+        if self.pair(peer).is_none() || self.has_network_link(peer) {
+            return;
+        }
+        if !self.nearby.due(peer, Instant::now()) {
+            return;
+        }
+        log::info!("{peer} is nearby without a network link: announcing now");
+        self.refresh_networks();
+        self.announcing.once_now();
+    }
+
     pub(super) fn refresh_networks(&mut self) {
         #[cfg(not(test))]
         let networks = local_networks();
@@ -280,6 +320,30 @@ mod tests {
     use super::*;
 
     const LISTENER: Heard = Heard::OnListener(41_000);
+
+    #[test]
+    fn a_round_asked_for_now_keeps_the_pace_it_had() {
+        let mut announcing = Announcing::default();
+        announcing.after_round(true, false);
+        announcing.after_round(true, false);
+        let pace = announcing.interval;
+        assert_eq!(pace, FIRST_INTERVAL * 4);
+        announcing.once_now();
+        assert!(announcing.next_at().unwrap() <= Instant::now());
+        assert_eq!(announcing.interval, pace);
+    }
+
+    #[test]
+    fn a_device_in_reach_is_looked_for_once_per_gap() {
+        let peer = mars_link_proto::Identity::generate().public();
+        let other = mars_link_proto::Identity::generate().public();
+        let mut looks = NearbyLooks::default();
+        let start = Instant::now();
+        assert!(looks.due(peer, start));
+        assert!(!looks.due(peer, start + NEARBY_LOOK_GAP / 2));
+        assert!(looks.due(other, start + NEARBY_LOOK_GAP / 2));
+        assert!(looks.due(peer, start + NEARBY_LOOK_GAP));
+    }
 
     fn sight(heard: Heard, kind: BeaconKind, elsewhere: bool, smaller_key: bool) -> Reaction {
         Sight {

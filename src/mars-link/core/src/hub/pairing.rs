@@ -226,6 +226,7 @@ impl Hub {
             return false;
         }
         self.unlink(key);
+        self.nearby.forget(key);
         self.save_pairs();
         self.refresh_beacon_ports();
         self.notify(Notice::DevicesChanged);

@@ -27,6 +27,7 @@ pub(crate) enum HubEvent {
         place: Option<String>,
     },
     LookNow,
+    Nearby(PublicKey),
     Datagram {
         bytes: Vec<u8>,
         from: SocketAddr,

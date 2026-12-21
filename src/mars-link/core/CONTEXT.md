@@ -94,6 +94,13 @@ hear back through `Notice`s.
   so pulling the cable loses nothing). A lost link restarts it too.
 - `look_now` (a person pressed "look again" on either end) reads the networks again and restarts
   announcing at once, whatever changed: the next round goes out now, then 2 s doubling as above.
+- `nearby(peer)` (the caller saw a Bluetooth connection to that paired device: the daemon when
+  one comes up, the app each time `Nearby` tries): with no network link to it, one round goes
+  out now and the pace stays as it was, at most once per 2 minutes per device (`NearbyLooks`),
+  since a sleeping device's Bluetooth link can come and go every few seconds. A phone on Wi-Fi
+  was seen to answer a round only while awake (six rounds 5 minutes apart unanswered, the next
+  answered in a second once it was in hand; why is not known), so a round every 5 minutes
+  rarely lands; a Bluetooth connection coming up is when it is likely awake.
 - A dead network link is noticed three ways. The stream ends or fails (the other side closed it,
   or its interface went away). A local network disappearing ends every network link to a peer
   inside it at once: the laptop's direct group restarting takes `ap0`'s address away, and
@@ -197,8 +204,9 @@ it. No greetings: nothing reopens a Bluetooth channel under a waiting read.
 - `open_bluetooth` refuses with `LinkFailed::AlreadyLinked` while the device has a Cable or
   Network link, checked when it starts and again once the handshake is done, so the device opens
   one only with no other link. A Bluetooth link the laptop answers while it still holds a Network
-  link (dead, not yet noticed by keepalive) ends that Network link there and restarts
-  announcing. A new Cable or Network link ends the Bluetooth one.
+  link (dead, not yet noticed by keepalive) ends that Network link there. Every new Bluetooth
+  link to a peer without a Network link restarts announcing on both sides: the other end is
+  awake and here. A new Cable or Network link ends the Bluetooth one.
 - The link carries the device's networks as any link does: the laptop keeps the subnet and
   looks at once (a newly learned subnet restarts announcing), dials the device across a
   one-way router, and the Bluetooth link gives way.

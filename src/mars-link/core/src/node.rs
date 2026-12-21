@@ -291,6 +291,13 @@ impl NodeHandle {
             .map_err(|_| Stopped)
     }
 
+    pub async fn nearby(&self, peer: PublicKey) -> Result<(), Stopped> {
+        self.events
+            .send(HubEvent::Nearby(peer))
+            .await
+            .map_err(|_| Stopped)
+    }
+
     async fn ask<T>(
         &self,
         command: impl FnOnce(oneshot::Sender<T>) -> Command,
