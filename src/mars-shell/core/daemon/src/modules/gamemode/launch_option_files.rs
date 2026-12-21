@@ -6,19 +6,23 @@ use std::path::PathBuf;
 use super::launch_options;
 use super::launch_options::Wrapper;
 use super::local_config::LocalConfig;
+use super::steam_play::SavedChoices;
 use super::steam_play::SteamPlay;
 use crate::mailbox::CmdError;
+use crate::util::atomic_file;
+use crate::util::atomic_file::Link;
 use crate::util::steam::installed;
 
 const BACKUP_EXTENSION: &str = "vdf.mars-backup";
-const WRITING_EXTENSION: &str = "vdf.mars-writing";
 const STEAM_PLAY_FILE: &str = "config/config.vdf";
+const SAVED_PROTON: &str = "config/config.vdf.mars-proton.json";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Counted {
     pub games: usize,
     pub with_mars_game: usize,
     pub ge_by_default: Option<bool>,
+    pub can_restore_proton: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,6 +93,7 @@ pub(super) fn counted(root: &Path, ge_proton: Option<&str>) -> Option<Counted> {
         games: games.len(),
         with_mars_game,
         ge_by_default,
+        can_restore_proton: root.join(SAVED_PROTON).is_file(),
     })
 }
 
@@ -106,20 +111,91 @@ pub(super) fn rewrite(
             changes.push((file, text));
         }
     }
-    if let (Some(tool), Some(config)) = (ge_proton, steam_play(root)) {
-        let config = config?;
-        let text = config.with_default(tool, wrapper == Wrapper::Added);
-        if text != config.text() {
-            changes.push((root.join(STEAM_PLAY_FILE), text));
-        }
-    }
+    let proton = proton_change(root, wrapper, ge_proton)?;
     for (file, text) in &changes {
         replace(file, text)?;
     }
+    let changed = match proton {
+        Some(change) => usize::from(change.apply(root)?),
+        None => 0,
+    };
     Ok(Rewritten {
         games: games.len(),
-        changed: changes.len(),
+        changed: changes.len() + changed,
     })
+}
+
+struct ProtonChange {
+    config: Option<String>,
+    remember: Option<SavedChoices>,
+}
+
+fn saved_choices(file: &Path) -> Result<Option<SavedChoices>, CmdError> {
+    let bytes = match fs::read(file) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(failed("reading", file, &error)),
+    };
+    let saved: SavedChoices =
+        serde_json::from_slice(&bytes).map_err(|error| failed("reading", file, &error.into()))?;
+    if !saved.valid() {
+        return Err(CmdError::new(
+            "failed",
+            format!("Invalid Proton choices in {}", file.display()),
+        ));
+    }
+    Ok(Some(saved))
+}
+
+fn proton_change(
+    root: &Path,
+    wrapper: Wrapper,
+    ge_proton: Option<&str>,
+) -> Result<Option<ProtonChange>, CmdError> {
+    let file = root.join(SAVED_PROTON);
+    match wrapper {
+        Wrapper::Added => {
+            let (Some(tool), Some(config)) = (ge_proton, steam_play(root)) else {
+                return Ok(None);
+            };
+            let config = config?;
+            let mut saved = saved_choices(&file)?.unwrap_or_default();
+            let text = config.using(tool, &mut saved);
+            Ok((text != config.text()).then_some(ProtonChange {
+                config: Some(text),
+                remember: Some(saved),
+            }))
+        }
+        Wrapper::Removed => {
+            let Some(saved) = saved_choices(&file)? else {
+                return Ok(None);
+            };
+            let config = read(&root.join(STEAM_PLAY_FILE), SteamPlay::parse)?;
+            let text = config.restored(&saved);
+            Ok(Some(ProtonChange {
+                config: (text != config.text()).then_some(text),
+                remember: None,
+            }))
+        }
+    }
+}
+
+impl ProtonChange {
+    fn apply(&self, root: &Path) -> Result<bool, CmdError> {
+        let file = root.join(SAVED_PROTON);
+        if let Some(saved) = &self.remember {
+            let bytes = serde_json::to_vec(saved).expect("only strings and flags are saved");
+            atomic_file::write_atomically(&file, &bytes, Link::Replace)
+                .map_err(|error| failed("saving", &file, &error))?;
+        }
+        if let Some(text) = &self.config {
+            replace(&root.join(STEAM_PLAY_FILE), text)?;
+        }
+        if self.remember.is_none() {
+            fs::remove_file(&file).map_err(|error| failed("removing", &file, &error))?;
+        }
+        Ok(self.config.is_some())
+    }
 }
 
 fn replace(file: &Path, text: &str) -> Result<(), CmdError> {
@@ -127,12 +203,6 @@ fn replace(file: &Path, text: &str) -> Result<(), CmdError> {
     if !backup.exists() {
         fs::copy(file, &backup).map_err(|error| failed("backing up", file, &error))?;
     }
-    let writing = file.with_extension(WRITING_EXTENSION);
-    let permissions = fs::metadata(file)
-        .map_err(|error| failed("reading", file, &error))?
-        .permissions();
-    fs::write(&writing, text).map_err(|error| failed("writing", &writing, &error))?;
-    fs::set_permissions(&writing, permissions)
-        .map_err(|error| failed("writing", &writing, &error))?;
-    fs::rename(&writing, file).map_err(|error| failed("writing", file, &error))
+    atomic_file::write_atomically(file, text.as_bytes(), Link::Replace)
+        .map_err(|error| failed("writing", file, &error))
 }

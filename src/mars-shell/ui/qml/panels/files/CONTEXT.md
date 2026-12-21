@@ -43,6 +43,10 @@ Contract: `core/INTERFACE.md` section 3.1l `files`. The picker window itself is 
   find", not "There's no": an unreadable folder or two names differing only by case also end here).
   A server address (`sftp://…`, answered with `address`) shows one "Connect to" row and Enter
   hands it to `connects`, which only the explorer sets; the picker shows no such row.
+  `showChosen` must clear both the query and the pending field edit even when the folder is
+  already open. An `explorer.show` can reuse a searching window without calling `goTo`, and
+  `goTo` itself keeps the search on a plain visit to the current folder. A targeted selection
+  needs the folder's rows and keys in both cases.
   `goToFile` reveals once the row lists and `fileCount` has caught up (`onFileCountChanged`): the
   chosen row arrives one binding before the count, and a reveal tried then is refused.
   The empty-space tap keeps the default `DragThreshold` policy: a press that moves still moves
@@ -260,7 +264,9 @@ Contract: `core/INTERFACE.md` section 3.1l `files`. The picker window itself is 
   `fileVerbs` it is the picker's menu (Open/Choose, Preview, Rename, Pin, New folder, Trash,
   Delete Forever…). The explorer sets `fileVerbs` to its `ExplorerMenu` (the verbs: open, cut,
   paste, trash with undo, Open with, Properties…) and the same function adds its entries, by
-  view (Trash, other views, archive, folder). A folder's menu offers New file beside New folder
+  view (Trash, other views, archive, folder). For a single search result or Recents row,
+  Show in Folder uses the same `goToFile` as Go to Path. Only the explorer offers it, outside
+  archives and special views such as the Trash. A folder's menu offers New file beside New folder
   (explorer only): a plain "New text file" while `files.templates/all` is empty, else a "New file"
   list of "Text file" and the templates. Every label and hint comes from one builder and
   the `keys` table; `Menu.keyed` makes a hinted choice. `hiddenEntry` and `keyed` also serve the

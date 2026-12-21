@@ -142,6 +142,8 @@ FocusScope {
         showChosen([path])
     }
     function showChosen(paths: list<string>): void {
+        clearSearch()
+        focusList()
         revealing = paths[0]
         chosen = paths
         revealListed()

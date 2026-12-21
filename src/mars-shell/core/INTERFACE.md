@@ -663,7 +663,7 @@ Glyphs are sent as Nerd Font code points.
 - `upscale`, `render_scale` and `overlay` are read by the `mars-game` script, which a game's
   Steam launch options run (`mars-game %command%`); core only keeps them.
 - **As built (launch options):** the state also has `steam`: `null` when there is no
-  `$XDG_DATA_HOME/Steam`, else `{games: n, with_mars_game: n, ge_by_default: b?, busy: b}`. `games`: installed apps
+  `$XDG_DATA_HOME/Steam`, else `{games: n, with_mars_game: n, ge_by_default: b?, can_restore_proton?: b, busy: b}`. `games`: installed apps
   the launcher counts as games (not Proton, the runtimes, the redistributables); `with_mars_game`:
   those whose `LaunchOptions` have the word `mars-game` in every account's localconfig.vdf (no
   entry, or no file at all, counts as without); `ge_by_default`: GE-Proton is Steam's default
@@ -680,8 +680,9 @@ Glyphs are sent as Nerd Font code points.
   `mars-game %command%`; other options follow it (`mars-game %command% OLD`); a game with no
   block gets one. Off: `mars-game %command%` becomes `%command%`, and options that are then
   only `%command%` become empty. With GE-Proton installed, on also makes it Steam's default
-  Proton and moves games set to a hand-installed `GE-Proton*` onto it; off removes that default
-  (gamemode/CONTEXT.md). Each file is backed up once beside it (`*.vdf.mars-backup`)
+  Proton and moves games set to a hand-installed `GE-Proton*` onto it. While Mars has a record
+  of these changes, `can_restore_proton` is true. Off restores only choices that still match
+  that record. With no record, earlier Proton choices stay. Each file is backed up once beside it (`*.vdf.mars-backup`)
   and replaced atomically. gamemode/CONTEXT.md has the why.
 
 ### 3.1f `fonts`
@@ -4319,7 +4320,8 @@ after `history.undo_to` or `history.cancel` finishes; nothing polls (modules/his
 - The `undone` notification (no topic) also tells of undos from this list: "3 updates were
   undone" / "The update was undone" / "The update was redone" (a redo names no held packages),
   or "Nothing was undone" when the computer started without undoing; a click opens Settings >
-  About at "Update History" (`undone.history_answered`).
+  About at "Update History" (`undone.history_answered`). Core marks the event delivered
+  only after `notify.post` succeeds and retries failed delivery while Notify is available.
 
 ### 3.25i `ext` (the installed extensions)
 Each installed extension's own topics and verbs, passed between clients and the extension's

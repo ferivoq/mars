@@ -76,12 +76,16 @@ impl SteamGames {
     #[must_use]
     pub(super) fn state(&self) -> Value {
         self.counted.map_or(Value::Null, |counted| {
-            json!({
+            let mut state = json!({
                 "games": counted.games,
                 "with_mars_game": counted.with_mars_game,
                 "ge_by_default": counted.ge_by_default,
                 "busy": !self.rewriting.is_empty(),
-            })
+            });
+            if counted.can_restore_proton {
+                state["can_restore_proton"] = json!(true);
+            }
+            state
         })
     }
 

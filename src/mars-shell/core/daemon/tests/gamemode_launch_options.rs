@@ -24,6 +24,21 @@ const SOON: Duration = Duration::from_secs(3);
 const STEAM_PID: &str = "900";
 const GAME_PID: &str = "1000";
 const ACCOUNTS: [&str; 2] = ["11", "22"];
+const PROTON_TOOLS: &str =
+    "sys/usr/share/steam/compatibilitytools.d/proton-ge-custom/compatibilitytool.vdf";
+const STEAM_PLAY: &str = r#""InstallConfigStore"
+{
+    "Software" { "Valve" { "Steam" {
+        "CompatToolMapping"
+        {
+            "0" { "name" "proton_experimental" "priority" "75" }
+            "70" { "name" "GE-Proton10-29" "priority" "250" }
+            "80" { "name" "proton_hotfix" }
+        }
+        "OtherSetting" "untouched"
+    } } }
+}
+"#;
 const CONFIG: &str = "\"UserLocalConfigStore\"\n{\n\t\"Software\"\n\t{\n\t\t\"Valve\"\n\t\t{\n\t\t\t\"Steam\"\n\t\t\t{\n\t\t\t\t\"apps\"\n\t\t\t\t{\n\t\t\t\t\t\"70\"\n\t\t\t\t\t{\n\t\t\t\t\t\t\"LastPlayed\"\t\t\"1528825254\"\n\t\t\t\t\t\t\"LaunchOptions\"\t\t\"-novid\"\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n";
 
 struct Gamer {
@@ -90,6 +105,20 @@ impl Gamer {
     fn config_file(&self, account: &str) -> PathBuf {
         self.steam
             .join(format!("userdata/{account}/config/localconfig.vdf"))
+    }
+
+    fn install_proton(&self) -> PathBuf {
+        let tool = self.desk.root.join(PROTON_TOOLS);
+        fs::create_dir_all(tool.parent().unwrap()).unwrap();
+        fs::write(
+            tool,
+            r#""compatibilitytools" { "compat_tools" { "Proton-GE" { } } }"#,
+        )
+        .unwrap();
+        let config = self.steam.join("config/config.vdf");
+        fs::create_dir_all(config.parent().unwrap()).unwrap();
+        fs::write(&config, STEAM_PLAY).unwrap();
+        config
     }
 
     fn configs(&self) -> Vec<String> {
@@ -178,6 +207,49 @@ fn every_game_gets_mars_game_and_loses_it_again_while_steam_is_closed() {
     }
     assert_eq!(fs::read_to_string(&backup).unwrap(), CONFIG);
     assert_eq!(calls(&gamer.bin), Vec::<String>::new());
+}
+
+#[test]
+fn each_cycle_restores_its_own_proton_choices_and_keeps_later_edits_and_the_first_backup() {
+    let gamer = Gamer::new("proton");
+    gamer.install_steam();
+    let file = gamer.install_proton();
+    let backup = file.with_extension("vdf.mars-backup");
+    let core = gamer.core();
+    eventually(SOON, || steam_state(&core)["ge_by_default"] == false);
+    assert_eq!(launch_options(&core, true).unwrap()["changed"], 3);
+    assert_eq!(steam_state(&core)["can_restore_proton"], true);
+    let on = STEAM_PLAY
+        .replace("proton_experimental", "Proton-GE")
+        .replace("GE-Proton10-29", "Proton-GE");
+    assert_eq!(fs::read_to_string(&file).unwrap(), on);
+    assert_eq!(launch_options(&core, true).unwrap()["changed"], 0);
+    fs::write(&file, on.replacen("Proton-GE", "proton_10", 1)).unwrap();
+    assert_eq!(launch_options(&core, false).unwrap()["changed"], 3);
+    let changed = STEAM_PLAY.replace("proton_experimental", "proton_10");
+    assert_eq!(fs::read_to_string(&file).unwrap(), changed);
+    assert!(steam_state(&core).get("can_restore_proton").is_none());
+    launch_options(&core, true).unwrap();
+    fs::remove_file(gamer.desk.root.join(PROTON_TOOLS)).unwrap();
+    launch_options(&core, false).unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), changed);
+    assert_eq!(fs::read_to_string(&backup).unwrap(), STEAM_PLAY);
+}
+
+#[test]
+fn a_damaged_proton_record_stops_removal_before_changing_any_file() {
+    let gamer = Gamer::new("proton-record");
+    gamer.install_steam();
+    let file = gamer.install_proton();
+    let core = gamer.core();
+    eventually(SOON, || steam_state(&core)["ge_by_default"] == false);
+    launch_options(&core, true).unwrap();
+    let accounts = gamer.configs();
+    let config = fs::read_to_string(&file).unwrap();
+    fs::write(file.with_extension("vdf.mars-proton.json"), "{").unwrap();
+    assert_eq!(launch_options(&core, false), Err("failed".into()));
+    assert_eq!(gamer.configs(), accounts);
+    assert_eq!(fs::read_to_string(&file).unwrap(), config);
 }
 
 #[test]

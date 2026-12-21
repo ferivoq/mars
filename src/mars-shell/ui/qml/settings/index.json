@@ -143,6 +143,7 @@
   {"page": "game", "title": "Picture", "words": ["game picture", "upscaling"]},
   {"page": "game", "title": "Render scale", "words": ["resolution scale", "fsr", "upscale"]},
   {"page": "game", "title": "Use for every game", "words": ["default for games"]},
+  {"page": "game", "title": "Stop using mars-game…", "words": ["restore proton", "steam launch options"]},
   {"page": "game", "title": "Hold notifications", "words": ["do not disturb while gaming", "game notifications"]},
   {"page": "game", "title": "GE-Proton", "words": ["proton", "windows games", "proton ge", "compatibility"]},
   {"page": "game", "title": "Mute key and click sounds", "words": ["typing sounds in games"]},

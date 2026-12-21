@@ -12,6 +12,7 @@ mars-core-theme-settings.workspace = true
 log.workspace = true
 mars-core-proto.workspace = true
 rustix.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 

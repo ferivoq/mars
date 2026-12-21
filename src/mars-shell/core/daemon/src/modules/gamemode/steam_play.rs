@@ -1,10 +1,15 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::ops::Range;
 use std::path::Path;
 
+use serde::Deserialize;
+use serde::Serialize;
+
 use super::key_values;
 use super::key_values::Block;
 use super::key_values::Edit;
+use super::key_values::Pair;
 use super::key_values::Value;
 use super::key_values::tabs;
 
@@ -34,10 +39,74 @@ pub(super) struct SteamPlay {
     steam: Option<Block>,
 }
 
-struct Choice {
+#[derive(Default, Deserialize, Serialize)]
+pub(super) struct SavedChoices {
+    created_mapping: bool,
+    games: BTreeMap<String, SavedTool>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct SavedTool {
+    before: Option<String>,
+    applied: String,
+}
+
+impl SavedChoices {
+    fn remember(&mut self, id: &str, before: Option<&str>, tool: &str) {
+        if let Some(saved) = self.games.get_mut(id)
+            && before == Some(saved.applied.as_str())
+        {
+            tool.clone_into(&mut saved.applied);
+            return;
+        }
+        self.games.insert(
+            id.to_owned(),
+            SavedTool {
+                before: before.map(str::to_owned),
+                applied: tool.to_owned(),
+            },
+        );
+    }
+
+    pub(super) fn valid(&self) -> bool {
+        self.games.values().all(|saved| {
+            let Some(name) = &saved.before else {
+                return true;
+            };
+            let mut chars = name.chars();
+            while let Some(c) = chars.next() {
+                if c == '"' || (c == '\\' && chars.next().is_none()) {
+                    return false;
+                }
+            }
+            true
+        })
+    }
+}
+
+struct Choice<'a> {
+    id: &'a str,
+    game: &'a Block,
     whole: Range<usize>,
     tool: Range<usize>,
-    every_other_game: bool,
+}
+
+fn whole_block(text: &str, pair: &Pair, block: &Block) -> Range<usize> {
+    let start = key_values::line_start(text, pair.key.start - 1);
+    let after = block.close + 1;
+    start..after + usize::from(text[after..].starts_with('\n'))
+}
+
+fn original_default(block: &Block, text: &str) -> bool {
+    block.pairs.len() == 3
+        && block
+            .texts_named(text, "config")
+            .next()
+            .is_some_and(|range| range.is_empty())
+        && block
+            .texts_named(text, "priority")
+            .next()
+            .is_some_and(|range| &text[range] == DEFAULT_PRIORITY)
 }
 
 fn tool_block(depth: usize, key: &str, tool: &str) -> String {
@@ -67,7 +136,7 @@ impl SteamPlay {
             .next()
     }
 
-    fn choices(&self) -> Vec<Choice> {
+    fn choices(&self) -> Vec<Choice<'_>> {
         let Some(mapping) = self.mapping() else {
             return Vec::new();
         };
@@ -79,16 +148,11 @@ impl SteamPlay {
                     return None;
                 };
                 let tool = game.texts_named(&self.text, TOOL_NAME).next()?;
-                let after_close = game.close + 1;
-                let end = if self.text[after_close..].starts_with('\n') {
-                    after_close + 1
-                } else {
-                    after_close
-                };
                 Some(Choice {
-                    whole: key_values::line_start(&self.text, pair.key.start)..end,
+                    id: &self.text[pair.key.clone()],
+                    game,
+                    whole: whole_block(&self.text, pair, game),
                     tool,
-                    every_other_game: pair.is_named(&self.text, EVERY_OTHER_GAME),
                 })
             })
             .collect()
@@ -98,25 +162,18 @@ impl SteamPlay {
     pub(super) fn default_tool(&self) -> Option<&str> {
         self.choices()
             .into_iter()
-            .find(|choice| choice.every_other_game)
+            .find(|choice| choice.id == EVERY_OTHER_GAME)
             .map(|choice| &self.text[choice.tool])
     }
 
     #[must_use]
-    pub(super) fn with_default(&self, tool: &str, on: bool) -> String {
-        let edits = if on {
-            self.made_default(tool)
-        } else {
-            self.unmade_default(tool)
-        };
-        key_values::edited(&self.text, edits)
-    }
-
-    fn made_default(&self, tool: &str) -> Vec<Edit> {
+    pub(super) fn using(&self, tool: &str, saved: &mut SavedChoices) -> String {
         let Some(steam) = &self.steam else {
-            return Vec::new();
+            return self.text.clone();
         };
         let Some(mapping) = self.mapping() else {
+            saved.created_mapping = true;
+            saved.remember(EVERY_OTHER_GAME, None, tool);
             let at = steam.line_start_of_close(&self.text);
             let depth = steam.depth;
             let with = format!(
@@ -124,42 +181,78 @@ impl SteamPlay {
                 outer = tabs(depth),
                 entry = tool_block(depth + 1, EVERY_OTHER_GAME, tool),
             );
-            return vec![Edit {
-                replaced: at..at,
-                with,
-            }];
+            return key_values::edited(
+                &self.text,
+                vec![Edit {
+                    replaced: at..at,
+                    with,
+                }],
+            );
         };
         let choices = self.choices();
-        let mut edits: Vec<Edit> = choices
-            .iter()
-            .filter(|choice| {
-                let chosen = &self.text[choice.tool.clone()];
-                chosen != tool && (choice.every_other_game || chosen.starts_with(HAND_INSTALLED_GE))
-            })
-            .map(|choice| Edit {
-                replaced: choice.tool.clone(),
-                with: tool.to_string(),
-            })
-            .collect();
-        if !choices.iter().any(|choice| choice.every_other_game) {
+        let mut edits = Vec::new();
+        for choice in &choices {
+            let chosen = &self.text[choice.tool.clone()];
+            if chosen != tool
+                && (choice.id == EVERY_OTHER_GAME || chosen.starts_with(HAND_INSTALLED_GE))
+            {
+                saved.remember(choice.id, Some(chosen), tool);
+                edits.push(Edit {
+                    replaced: choice.tool.clone(),
+                    with: tool.to_owned(),
+                });
+            }
+        }
+        if !choices.iter().any(|choice| choice.id == EVERY_OTHER_GAME) {
+            saved.remember(EVERY_OTHER_GAME, None, tool);
             let at = mapping.line_start_of_close(&self.text);
             edits.push(Edit {
                 replaced: at..at,
                 with: tool_block(mapping.depth, EVERY_OTHER_GAME, tool),
             });
         }
-        edits
+        key_values::edited(&self.text, edits)
     }
 
-    fn unmade_default(&self, tool: &str) -> Vec<Edit> {
-        self.choices()
-            .into_iter()
-            .filter(|choice| choice.every_other_game && self.text[choice.tool.clone()] == *tool)
-            .map(|choice| Edit {
-                replaced: choice.whole,
-                with: String::new(),
-            })
-            .collect()
+    #[must_use]
+    pub(super) fn restored(&self, saved: &SavedChoices) -> String {
+        let mut edits = Vec::new();
+        for choice in self.choices() {
+            let Some(previous) = saved.games.get(choice.id) else {
+                continue;
+            };
+            if self.text[choice.tool.clone()] != previous.applied {
+                continue;
+            }
+            if let Some(name) = &previous.before {
+                edits.push(Edit {
+                    replaced: choice.tool,
+                    with: name.clone(),
+                });
+            } else if choice.id == EVERY_OTHER_GAME && original_default(choice.game, &self.text) {
+                let replaced = if saved.created_mapping {
+                    self.only_mapping().unwrap_or(choice.whole)
+                } else {
+                    choice.whole
+                };
+                edits.push(Edit {
+                    replaced,
+                    with: String::new(),
+                });
+            }
+        }
+        key_values::edited(&self.text, edits)
+    }
+
+    fn only_mapping(&self) -> Option<Range<usize>> {
+        let mapping = self.mapping()?;
+        if mapping.pairs.len() != 1 {
+            return None;
+        }
+        let pair = self.steam.as_ref()?.pairs.iter().find(|pair| {
+            pair.is_named(&self.text, MAPPING) && matches!(pair.value, Value::Block(_))
+        })?;
+        Some(whole_block(&self.text, pair, mapping))
     }
 }
 
@@ -176,7 +269,8 @@ mod tests {
 
     #[test]
     fn making_it_the_default_adds_the_every_other_game_entry_and_moves_hand_installed_ge() {
-        let on = config(CONFIG).with_default(GE, true);
+        let mut saved = SavedChoices::default();
+        let on = config(CONFIG).using(GE, &mut saved);
         let expected = CONFIG
             .replace("\"GE-Proton10-29\"", "\"Proton-GE\"")
             .replace(
@@ -185,34 +279,52 @@ mod tests {
             );
         assert_eq!(on, expected);
         assert_eq!(config(&on).default_tool(), Some(GE));
-        assert_eq!(config(&on).with_default(GE, true), on);
+        assert_eq!(config(&on).using(GE, &mut saved), on);
+        assert_eq!(config(&on).restored(&saved), CONFIG);
     }
 
     #[test]
     fn an_other_default_is_replaced_and_other_games_choices_are_kept() {
-        let with_default = config(CONFIG).with_default("proton_experimental", true);
-        let on = config(&with_default).with_default(GE, true);
+        let with_default = CONFIG.replace("\"728880\"", "\"0\"");
+        let mut saved = SavedChoices::default();
+        let on = config(&with_default).using(GE, &mut saved);
         assert_eq!(config(&on).default_tool(), Some(GE));
-        assert!(on.contains("\"proton_hotfix\""));
+        assert_eq!(config(&on).restored(&saved), with_default);
+        let changed = on.replacen(GE, "proton_experimental", 1);
+        assert_eq!(
+            config(&changed).restored(&saved),
+            with_default.replace("proton_hotfix", "proton_experimental")
+        );
     }
 
     #[test]
-    fn taking_it_away_removes_only_its_own_default() {
-        let on = config(CONFIG).with_default(GE, true);
-        let off = config(&on).with_default(GE, false);
-        assert_eq!(off, CONFIG.replace("\"GE-Proton10-29\"", "\"Proton-GE\""));
-        assert_eq!(config(&off).default_tool(), None);
+    fn turning_off_keeps_a_later_per_game_pick_and_a_customized_default() {
+        let mut saved = SavedChoices::default();
+        let on = config(CONFIG).using(GE, &mut saved);
+        let changed = on
+            .replacen(GE, "proton_experimental", 1)
+            .replace("\"75\"", "\"250\"");
+        assert_eq!(config(&changed).restored(&saved), changed);
+    }
 
-        let other = config(CONFIG).with_default("proton_experimental", true);
-        assert_eq!(config(&other).with_default(GE, false), other);
+    #[test]
+    fn a_default_chosen_before_mars_is_not_owned_by_mars() {
+        let with_default = CONFIG
+            .replace("\"728880\"", "\"0\"")
+            .replace("proton_hotfix", GE);
+        let mut saved = SavedChoices::default();
+        let on = config(&with_default).using(GE, &mut saved);
+        assert_eq!(config(&on).restored(&saved), with_default);
     }
 
     #[test]
     fn a_steam_block_without_a_mapping_gets_one() {
         let text = "\"InstallConfigStore\"\n{\n\t\"Software\"\n\t{\n\t\t\"Valve\"\n\t\t{\n\t\t\t\"Steam\"\n\t\t\t{\n\t\t\t}\n\t\t}\n\t}\n}\n";
-        let on = config(text).with_default(GE, true);
+        let mut saved = SavedChoices::default();
+        let on = config(text).using(GE, &mut saved);
         assert_eq!(config(&on).default_tool(), Some(GE));
         assert!(on.contains("\n\t\t\t\t\"CompatToolMapping\"\n\t\t\t\t{\n\t\t\t\t\t\"0\"\n"));
+        assert_eq!(config(&on).restored(&saved), text);
     }
 
     #[test]

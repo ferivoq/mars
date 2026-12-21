@@ -61,6 +61,8 @@ Item {
             out.push([keyed("Open in New Window", "newWindow"), () => verbs.openInNewWindows(files)])
         if (files.length === 1 && file.kind !== "folder")
             out.push(openWithEntry(file))
+        if (files.length === 1 && !packed && (browser.searching || browser.folder === "") && Shell.pathWithin(file.path, "/"))
+            out.push(["Show in Folder", () => browser.goToFile(Shell.parentPath(file.path), file.path)])
         return out
     }
     function choosing(file: var): list<var> {

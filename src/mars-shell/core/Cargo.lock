@@ -1709,6 +1709,7 @@ dependencies = [
  "mars-core-proto",
  "mars-core-theme-settings",
  "rustix",
+ "serde",
  "serde_json",
  "tokio",
 ]

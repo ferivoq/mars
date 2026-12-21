@@ -327,6 +327,10 @@ Its notes are in `system/activity/CONTEXT.md`.
   `ConfirmDialog` (`Switch.asks`, `askWithAnswer`) and springs back on Cancel, Escape or a press
   outside; after that the flip holds until the topic has it. The page calls `gamemode.recount` on open, as
   games installed since then have no launch options yet.
+- A new default picked in Steam leaves the switch on while all games still use mars-game
+  and `steam.can_restore_proton` is set. With only some games set up, a separate Stop row
+  keeps removal available alongside the switch that can add the others. The row also lets
+  a player restore Proton choices after uninstalling the last game.
 - Its sidebar name is "Play", under the "System" heading after Activity.
 
 ## About

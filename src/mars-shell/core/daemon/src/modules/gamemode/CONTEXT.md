@@ -122,8 +122,16 @@ game (util/steam's launched apps), or takes it out.
   default for every game without its own choice (priority 75, what Steam writes for it); the
   others are games the player set in Properties (priority 250), and stay as they are, except
   those set to a hand-installed `GE-Proton*`, which move to the package. Native Linux games
-  never read the default, so they keep their Linux build. Off removes key `"0"` when it names
-  GE-Proton; a default chosen before is not brought back (the backup has it). Steam writes
-  this file on exit too, which is why it changes under the same closed Steam.
+  never read the default, so they keep their Linux build. Steam writes this file on exit too,
+  which is why it changes under the same closed Steam.
+- Before writing a changed mapping, Mars saves only those app IDs, their previous tool
+  names and the names it applied in `config/config.vdf.mars-proton.json`. An absent default
+  is distinct from an existing one. Off restores names still set to what Mars applied,
+  even after GE-Proton was uninstalled. It leaves later picks and deleted entries alone.
+  A default Mars added is removed only if its other fields still match, along with a
+  mapping block Mars added if nothing else is in it. Off then discards the record.
+  `steam.can_restore_proton` is true while this record exists. Without one, including
+  changes from earlier Mars versions, Off leaves Proton alone. The first-change
+  `.mars-backup` stays untouched across cycles and cannot establish who picked a tool.
 - The job runs beside the module's loop (focus changes and other commands go on), one at a time;
   `steam.busy` is up meanwhile, and the reply comes after the recount is published.

@@ -10,7 +10,8 @@ SettingsPage {
     readonly property bool upscaleOn: !!choices.upscale
     readonly property var steam: gameTopic.data.steam ?? null
     readonly property bool everyGameWrapped: !!steam && steam.games > 0 && steam.with_mars_game === steam.games
-    readonly property bool everyGameUsesIt: everyGameWrapped && steam.ge_by_default !== false
+    readonly property bool canRestoreProton: !!steam?.can_restore_proton
+    readonly property bool everyGameUsesIt: everyGameWrapped && (canRestoreProton || steam.ge_by_default !== false)
     readonly property var fsrRatios: ({ "0.5": 2, "0.67": 1.5, "0.77": 1.3 })
     readonly property bool seen: OnScreen.shown
     readonly property string geProtonId: "pkg:proton-ge-custom-bin"
@@ -40,10 +41,13 @@ SettingsPage {
         run("gamemode.launch_options", { on: on }, settled)
     }
     function everyGameWords(on: bool): string {
-        const proton = page.upscalerInstalled
-        return (on ? "Every installed game gets mars-game %command% in its launch options, so Upscale and the overlay reach it" + (proton ? ", and Windows games run on GE-Proton unless a game's Properties pick another Proton" : "") + ". Options a game already has are kept."
-                   : "mars-game %command% comes out of every game's launch options" + (proton ? ", and Steam's own Proton is the default again" : "") + ". The rest of each game's options are kept.")
-               + " Steam closes while this happens and opens again afterwards."
+        let words = on ? "Mars adds mars-game %command% to each installed game's launch options for Upscale and the overlay."
+                       : "Mars removes mars-game from installed games and keeps the rest of their launch options."
+        if (on && upscalerInstalled)
+            words += " GE-Proton becomes the default for Windows games. Games set to a manually installed GE-Proton switch to the packaged version."
+        if (!on && canRestoreProton)
+            words += " Mars restores the Proton choices it changed and keeps any choices you made later."
+        return words + " If Steam is running, it closes and reopens."
     }
     function getGeProton(): void {
         gettingGeProton = true
@@ -95,6 +99,8 @@ SettingsPage {
     function steamCount(): string {
         if (!steam || steam.games === 0)
             return "No games installed"
+        if (everyGameWrapped && canRestoreProton && steam.ge_by_default === false)
+            return "All games use mars-game with your Steam default"
         if (everyGameWrapped && steam.ge_by_default === false)
             return "GE-Proton isn't Steam's default yet"
         if (everyGameWrapped)
@@ -178,6 +184,16 @@ SettingsPage {
                     act: (on, done) => page.setEveryGame(on, done)
                 }
             }
+        }
+        SettingsRow {
+            nested: true
+            visible: !page.everyGameUsesIt && (page.canRestoreProton || (page.steam?.with_mars_game ?? 0) > 0)
+            enabled: !page.steam?.busy
+            title: "Stop using mars-game…"
+            titleColor: Theme.accent
+            clickable: true
+            onClicked: confirmDialog.ask("Stop using mars-game?", page.everyGameWords(false), "Close Steam and continue",
+                                         () => page.setEveryGame(false, null))
         }
         ChoiceSwitch {
             key: "upscale"
