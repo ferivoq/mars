@@ -6,7 +6,7 @@ SlideRow {
     required property CallCard card
     readonly property var call: card.call
     readonly property bool phone: !!call.phone
-    readonly property bool taking: phone && !!call.taking
+    readonly property bool busy: phone && (!!call.taking || !!call.ending)
     readonly property bool full: card.active && !card.collapsed && !phone
     readonly property real fullHeight: Tokens.roundControl + Tokens.roundControlCaptionGap + mic.captionHeight
     signal trayAsked(string which)
@@ -82,7 +82,7 @@ SlideRow {
     CallControl {
         objectName: "inbox.call.decline"
         present: actions.card.ringing && (!actions.phone || !!actions.call.decline)
-        usable: !actions.card.holding && !actions.taking
+        usable: !actions.card.holding && !actions.busy
         kind: "stop"
         glyph: Tokens.glyphHangUp
         caption: "Decline"
@@ -90,8 +90,8 @@ SlideRow {
     }
     CallControl {
         objectName: "inbox.call.answer"
-        present: actions.card.ringing && (!actions.phone || !!actions.call.answer || actions.taking)
-        usable: !actions.card.holding && !actions.taking
+        present: actions.card.ringing && (!actions.phone || !!actions.call.answer || !!actions.call.taking)
+        usable: !actions.card.holding && !actions.busy
         kind: "go"
         glyph: actions.call.video ? Tokens.glyphVideoCall : Tokens.glyphVoiceCall
         caption: "Answer"
@@ -101,7 +101,7 @@ SlideRow {
     CallControl {
         objectName: "inbox.call.hang_up"
         present: !actions.card.ringing && (!actions.phone || !!actions.call.hang_up)
-        usable: !actions.card.holding
+        usable: !actions.card.holding && !actions.busy
         kind: "stop"
         glyph: Tokens.glyphHangUp
         caption: actions.card.active ? "End" : "Cancel"

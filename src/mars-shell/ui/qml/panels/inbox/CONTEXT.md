@@ -66,10 +66,12 @@ sign-in asks and the accounts page, `call/` the call card, `status/` stories.
   card shows only what the call dict says works (`answer`, `decline`, `hang_up`). Ringing, its
   line is "Incoming call · NUMBER · on DEVICE"; with `answer` false there is no Answer and the line
   is "Incoming call · NUMBER · Answer on your phone" (no device). With `taking` the line says
-  "Answering…" in place of the hint, and Answer and Decline are unusable. With `answer` its Answer
+  "Answering…" in place of the hint, and Answer and Decline are unusable; with `ending` (Decline or
+  Hang up pressed, the laptop is ending the call over Bluetooth) the same, saying "Declining…", or
+  "Hanging up…" at the start of an active call's line. With `answer` its Answer
   says "Answer on this laptop". Active
   and `here`: Mic and Hang up, line "Call · NUMBER · on this laptop · 0:12"; not `here`: Hang up
-  only, "on DEVICE". The dict's `note` ends the line. `line` is the number, `service_name` the device. With no Inbox
+  only, "on DEVICE". An active call that isn't here starts with the dict's `status` when it has one (the phone's own words, such as "Direct voicemail") in place of "Call". The dict's `note` ends the line. `line` is the number, `service_name` the device. With no Inbox
   account the bar has no inbox icon and `Shell.iconSpan` answers `{end: true}` alone, so the card
   hangs in the top corner on the bar's end side (`CallCard.hang`'s fallback), not under an icon.
 

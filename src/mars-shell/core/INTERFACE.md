@@ -585,7 +585,8 @@ Glyphs are sent as Nerd Font code points.
   answer once the files are in place), `sounds.volume {group: "notifications"|"system", level: 0..1}`
   (acting; latest wins per group),
   `sounds.preview {event, id: s|"none"|null}` (plays; null is the effective choice),
-  `sounds.play {event}` or `{file: path}` (other modules' `hub.tell`; no answer needed).
+  `sounds.play {event}` or `{file: path}` (other modules' `hub.tell`; no answer needed),
+  `sounds.ring {event}` (that sound over and over, one copy at a time, until `sounds.ring {}`).
 - Tells `clicks.set {key: Cuts|null, click: Cuts|null, volume}`, Cuts = `{press: [path], release:
   [path], space|enter|backspace|right: path}` (clicks/CONTEXT.md). Applied files in
   `~/.local/share/sounds/mars/` (a freedesktop sound theme for GTK). sounds/CONTEXT.md has the rest.
@@ -3730,7 +3731,9 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   its `Account` (the device) and the Call dict's `phone: true`, `line` (the number, may be empty),
   `answer` (Answer here takes the call on the laptop over hands-free), `decline`, `hang_up`
   (booleans: which presses work), `here` (the call's sound is on the laptop), `muted` (the laptop's
-  mic is off) and `note` (a short failure line) passed on. `inbox.call_answer`, `inbox.call_hang_up`
+  mic is off), `taking` and `ending` (Answer, or Decline or Hang up, was pressed and is under way
+  over Bluetooth), `status` (the phone's own words for an active call that isn't here, such as
+  "Direct voicemail"; absent without) and `note` (a short failure line) passed on. `inbox.call_answer`, `inbox.call_hang_up`
   and `inbox.call_mute` reach it as `Answer`, `HangUp` and `Mute`, through the same gate as any call verb.
   A daemon that doesn't have `Chats` has chats.
 - **Read side:** the ui reaches the daemons only through core. Every

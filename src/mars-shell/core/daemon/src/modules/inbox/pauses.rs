@@ -114,6 +114,7 @@ impl Reader {
             return;
         }
         self.pauses.dnd = on;
+        self.ring_settled();
         if on {
             self.pauses.ours.retain(|_, ours| !ours.given_up);
             if from != DND_AS_SAVED {

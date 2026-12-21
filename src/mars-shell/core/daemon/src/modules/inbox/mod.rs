@@ -345,7 +345,6 @@ impl Reader {
         due.extend(self.watching.next_due());
         due.extend(self.own.next_due());
         due.extend(self.pauses.next_due());
-        due.extend(self.ringer.next_due());
         due.into_iter().min()
     }
 
@@ -359,7 +358,6 @@ impl Reader {
         self.expire_due(now);
         self.me_tick(now);
         self.renew_pauses_due(now);
-        self.ring_due(now);
         let due: Vec<String> = self
             .views
             .iter()

@@ -1,71 +1,59 @@
-use std::time::{Duration, Instant};
-
 use serde_json::{Value, json};
 
 use super::Reader;
 
 const RING_SOUND: &str = "phone-incoming-call";
-const RING_EVERY: Duration = Duration::from_secs(4);
 
 #[derive(Default)]
 pub(super) struct Ringer {
     call: Option<String>,
-    next: Option<Instant>,
+    rings: bool,
 }
 
 impl Ringer {
-    pub(super) fn next_due(&self) -> Option<Instant> {
-        self.next
+    fn follow(&mut self, call: Option<String>) {
+        self.call = call;
     }
 
-    fn follow(&mut self, ringing: Option<String>, now: Instant) -> bool {
-        if ringing == self.call {
-            return false;
-        }
-        self.next = ringing.as_ref().map(|_| now + RING_EVERY);
-        let starts = ringing.is_some();
-        self.call = ringing;
-        starts
+    fn due(&self, quiet: bool) -> Option<bool> {
+        let rings = self.call.is_some() && !quiet;
+        (rings != self.rings).then_some(rings)
     }
 
-    fn due(&mut self, now: Instant) -> bool {
-        match self.next {
-            Some(at) if at <= now => {
-                self.next = Some(now + RING_EVERY);
-                true
-            }
-            _ => false,
-        }
+    fn told(&mut self, rings: bool) {
+        self.rings = rings;
     }
 }
 
 pub(super) fn ringing_of(call: &Value) -> Option<String> {
     let text = |key| call.get(key).and_then(Value::as_str).unwrap_or_default();
-    (text("state") == "ringing").then(|| format!("{}|{}", text("service"), text("id")))
+    let pressed_here = |key| call.get(key).and_then(Value::as_bool) == Some(true);
+    (text("state") == "ringing" && !pressed_here("taking") && !pressed_here("ending"))
+        .then(|| format!("{}|{}", text("service"), text("id")))
 }
 
 impl Reader {
     pub(super) fn ring_for(&mut self, ringing: Option<String>) {
-        if self.ringer.follow(ringing, Instant::now()) {
-            self.ring();
-        }
+        self.ringer.follow(ringing);
+        self.ring_settled();
     }
 
-    pub(super) fn ring_due(&mut self, now: Instant) {
-        if self.ringer.due(now) {
-            self.ring();
-        }
-    }
-
-    fn ring(&self) {
-        if self.pauses.dnd {
+    pub(super) fn ring_settled(&mut self) {
+        let Some(rings) = self.ringer.due(self.pauses.dnd) else {
             return;
-        }
-        if !self
+        };
+        let event = if rings {
+            json!(RING_SOUND)
+        } else {
+            Value::Null
+        };
+        if self
             .ctx
             .hub
-            .tell("sounds", "sounds.play", json!({"event": RING_SOUND}))
+            .tell("sounds", "sounds.ring", json!({"event": event}))
         {
+            self.ringer.told(rings);
+        } else {
             log::debug!("inbox: no sounds module to ring with");
         }
     }
@@ -75,30 +63,75 @@ impl Reader {
 mod tests {
     use super::*;
 
-    fn ringing(id: &str) -> Value {
-        json!({"on": true, "service": "Phone", "id": id, "state": "ringing"})
+    fn settle(ringer: &mut Ringer, quiet: bool) -> Option<bool> {
+        let due = ringer.due(quiet);
+        if let Some(rings) = due {
+            ringer.told(rings);
+        }
+        due
+    }
+
+    fn call(id: &str, state: &str) -> Value {
+        json!({"on": true, "service": "Phone", "id": id, "state": state})
     }
 
     #[test]
-    fn a_call_rings_once_as_it_comes_and_again_while_it_rings() {
+    fn a_call_starts_the_ring_once_and_its_end_stops_it() {
         let mut ringer = Ringer::default();
-        let now = Instant::now();
-        assert!(ringer.follow(ringing_of(&ringing("a")), now));
-        assert!(!ringer.follow(ringing_of(&ringing("a")), now));
-        assert!(!ringer.due(now + RING_EVERY / 2));
-        assert!(ringer.due(now + RING_EVERY));
-        assert!(!ringer.due(now + RING_EVERY));
+        ringer.follow(ringing_of(&call("a", "ringing")));
+        assert_eq!(settle(&mut ringer, false), Some(true));
+        ringer.follow(ringing_of(&call("a", "ringing")));
+        assert_eq!(settle(&mut ringer, false), None);
+        ringer.follow(ringing_of(&call("a", "active")));
+        assert_eq!(settle(&mut ringer, false), Some(false));
+        ringer.follow(ringing_of(&json!({"on": false})));
+        assert_eq!(settle(&mut ringer, false), None);
     }
 
     #[test]
-    fn answering_or_ending_stops_the_ring_and_a_new_call_rings_afresh() {
+    fn a_ring_nobody_took_is_due_again() {
         let mut ringer = Ringer::default();
-        let now = Instant::now();
-        ringer.follow(ringing_of(&ringing("a")), now);
-        let active = json!({"on": true, "service": "Phone", "id": "a", "state": "active"});
-        assert!(!ringer.follow(ringing_of(&active), now));
-        assert_eq!(ringer.next_due(), None);
-        assert!(!ringer.follow(ringing_of(&json!({"on": false})), now));
-        assert!(ringer.follow(ringing_of(&ringing("b")), now));
+        ringer.follow(ringing_of(&call("a", "ringing")));
+        assert_eq!(ringer.due(false), Some(true));
+        assert_eq!(ringer.due(false), Some(true));
+        ringer.told(true);
+        assert_eq!(ringer.due(false), None);
+    }
+
+    #[test]
+    fn another_call_ringing_meanwhile_keeps_the_one_ring() {
+        let mut ringer = Ringer::default();
+        ringer.follow(ringing_of(&call("a", "ringing")));
+        assert_eq!(settle(&mut ringer, false), Some(true));
+        ringer.follow(ringing_of(&call("b", "ringing")));
+        assert_eq!(settle(&mut ringer, false), None);
+    }
+
+    #[test]
+    fn a_call_being_answered_here_no_longer_rings() {
+        let mut taking = call("a", "ringing");
+        taking["taking"] = json!(true);
+        assert_eq!(ringing_of(&taking), None);
+        let mut ringer = Ringer::default();
+        ringer.follow(ringing_of(&call("a", "ringing")));
+        assert_eq!(settle(&mut ringer, false), Some(true));
+        ringer.follow(ringing_of(&taking));
+        assert_eq!(settle(&mut ringer, false), Some(false));
+    }
+
+    #[test]
+    fn a_call_being_declined_here_no_longer_rings() {
+        let mut ending = call("a", "ringing");
+        ending["ending"] = json!(true);
+        assert_eq!(ringing_of(&ending), None);
+    }
+
+    #[test]
+    fn do_not_disturb_silences_a_ring_and_its_end_brings_it_back() {
+        let mut ringer = Ringer::default();
+        ringer.follow(ringing_of(&call("a", "ringing")));
+        assert_eq!(settle(&mut ringer, true), None);
+        assert_eq!(settle(&mut ringer, false), Some(true));
+        assert_eq!(settle(&mut ringer, true), Some(false));
     }
 }

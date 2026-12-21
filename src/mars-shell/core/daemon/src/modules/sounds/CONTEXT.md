@@ -123,6 +123,14 @@ of the Sound panel's Apps: they belong to the two volumes. Children are reaped b
 module's tasks; at most four play at once. The same event within 150 ms is dropped (a held
 volume key). A new preview stops the one playing.
 
+A ring (`sounds.ring {event}`, the Inbox's incoming call) is one copy of the event's sound played
+over and over until `sounds.ring {}` stops it, which kills the copy playing. The next copy starts
+when the last one ended, and no sooner than 4 s after it started: a theme's ring may be a short
+chirp or a whole cadence with its own silence at the end (Mars · Belén's is 8 s), and a caller
+that replays it on a timer of its own overlaps the long ones. Asking again for the event that
+rings changes nothing. A ring nobody stops ends after 2 minutes, longer than any network lets a
+call ring, so a caller that dies never leaves the laptop ringing.
+
 A preview of Keys or Clicks from a pack with variants plays a burst instead of one cut: eight keys
 typed (`lets go`, the space and the final Enter on their own cuts) or four clicks (one of them
 right), each released, 110-170 ms apart for keys and 220-320 ms for clicks. The clicks module
