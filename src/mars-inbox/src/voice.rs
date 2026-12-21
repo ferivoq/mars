@@ -91,7 +91,8 @@ pub(crate) fn waveform(file: &Path, count: usize) -> Option<Vec<u8>> {
     decode
         .args(["-loglevel", "error", "-i"])
         .arg(file)
-        .args(["-f", "s16le", "-ac", "1", "-ar", "8000", "-"]);
+        .args(["-f", "s16le", "-ac", "1", "-ar", "8000"]);
+    media_tool::output(&mut decode, "-");
     let heard = media_tool::run(decode, None, media_tool::CONVERT_FOR)?;
     let samples: Vec<i16> = heard
         .stdout

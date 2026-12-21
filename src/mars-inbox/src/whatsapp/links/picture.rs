@@ -1,12 +1,13 @@
-use crate::media_tool::{self, PROBE_FOR, ffmpeg};
+use crate::media_tool::{self, THUMBNAIL_FOR, ffmpeg};
 
 pub(super) fn jpeg(bytes: &[u8], across: u32) -> Option<Vec<u8>> {
     let mut convert = ffmpeg();
     convert
         .args(["-v", "error", "-i", "pipe:0", "-frames:v", "1", "-vf"])
         .arg(format!("scale='min({across},iw)':-2"))
-        .args(["-f", "image2", "-c:v", "mjpeg", "-q:v", "5", "pipe:1"]);
-    let out = media_tool::run(convert, Some(bytes.to_vec()), PROBE_FOR)?;
+        .args(["-f", "image2", "-c:v", "mjpeg", "-q:v", "5"]);
+    media_tool::output(&mut convert, "pipe:1");
+    let out = media_tool::run(convert, Some(bytes.to_vec()), THUMBNAIL_FOR)?;
     out.stdout.starts_with(b"\xFF\xD8").then_some(out.stdout)
 }
 pub(super) fn jpeg_size(jpeg: &[u8]) -> Option<(u32, u32)> {
