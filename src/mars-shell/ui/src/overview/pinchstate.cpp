@@ -21,7 +21,10 @@ bool fingersDown(pinch::ePhase phase)
 
 }
 
-PinchState::~PinchState() { unmap(); }
+PinchState::~PinchState()
+{
+    unmap();
+}
 
 void PinchState::unmap()
 {
@@ -82,7 +85,7 @@ QPointF PinchState::offset(QRectF slot, QSizeF screen, double z, double grip) co
 {
     const mars_hypr::SRect slotRect{slot.x(), slot.y(), slot.width(), slot.height()};
     const mars_hypr::SVec held =
-        pinch::holdOffset(z, pinch::fadeAt(m_data, z), m_data.from, m_data.at,
-                          slotRect, screen.width(), screen.height(), grip);
+        pinch::holdOffset(z, pinch::fadeAt(m_data, z), m_data.from, m_data.at, slotRect,
+                          screen.width(), screen.height(), grip);
     return {held.x, held.y};
 }

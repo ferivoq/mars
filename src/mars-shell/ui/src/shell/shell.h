@@ -30,7 +30,8 @@ class Shell : public QObject
     Q_PROPERTY(QString barOf READ barOf CONSTANT)
     Q_PROPERTY(QStringList outputs READ outputs NOTIFY outputsChanged)
     Q_PROPERTY(QStringList bareOutputs READ bareOutputs NOTIFY outputsChanged)
-    Q_PROPERTY(QString focusedOutput READ focusedOutput WRITE setFocusedOutput NOTIFY focusedOutputChanged)
+    Q_PROPERTY(
+        QString focusedOutput READ focusedOutput WRITE setFocusedOutput NOTIFY focusedOutputChanged)
     Q_PROPERTY(QStringList shown READ shownList NOTIFY shownChanged)
     Q_PROPERTY(bool gallery READ gallery CONSTANT)
     Q_PROPERTY(bool trace READ trace CONSTANT)
@@ -131,8 +132,7 @@ private:
     QString m_focusedOutput;
     QSet<QString> m_shown;
     QSet<LayerSurface *> m_surfaces;
-    struct Icon
-    {
+    struct Icon {
         QPointer<QQuickItem> item;
         bool atEnd = true;
     };

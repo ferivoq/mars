@@ -18,8 +18,7 @@ enum class KeyCommand {
     MemorySubtract
 };
 
-struct Key
-{
+struct Key {
     Q_GADGET
     QML_VALUE_TYPE(key)
     Q_PROPERTY(QString name MEMBER name)

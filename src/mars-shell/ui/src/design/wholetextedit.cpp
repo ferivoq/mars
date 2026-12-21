@@ -1,7 +1,6 @@
 #include "wholetextedit.h"
 
-WholeTextEdit::WholeTextEdit(QQuickItem *parent)
-    : QQuickTextEdit(parent)
+WholeTextEdit::WholeTextEdit(QQuickItem *parent) : QQuickTextEdit(parent)
 {
     connect(this, &QQuickTextEdit::textChanged, this, &QQuickItem::polish);
     connect(this, &QQuickTextEdit::textFormatChanged, this, &QQuickItem::polish);

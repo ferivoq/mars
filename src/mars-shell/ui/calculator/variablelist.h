@@ -5,8 +5,7 @@
 #include <QStringList>
 #include <QtQml/qqmlregistration.h>
 
-struct StoredVariable
-{
+struct StoredVariable {
     QString name;
     QString value;
     int rows = 0;

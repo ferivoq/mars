@@ -86,8 +86,8 @@ private:
         if (m_inhibitor || !manager->isActive() || !app || !app->seat() || !wayland
             || !wayland->surface())
             return;
-        m_inhibitor = manager->inhibit_shortcuts(static_cast<wl_surface *>(wayland->surface()),
-                                                 app->seat());
+        m_inhibitor =
+            manager->inhibit_shortcuts(static_cast<wl_surface *>(wayland->surface()), app->seat());
     }
 
     void drop()

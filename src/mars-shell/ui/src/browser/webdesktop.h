@@ -72,8 +72,7 @@ private:
     void stopSliding();
     void focusMoved();
 
-    struct Tile
-    {
+    struct Tile {
         QPointer<QQuickItem> frame;
         Tile *a = nullptr;
         Tile *b = nullptr;
@@ -108,8 +107,7 @@ private:
     QQuickItem *m_layers[LayerCount];
     QQuickItem *m_spaces[kSpaces + 1] = {};
     int m_space = 1;
-    struct Zone
-    {
+    struct Zone {
         int anchors;
         int zone;
     };

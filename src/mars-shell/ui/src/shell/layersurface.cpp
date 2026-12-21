@@ -8,13 +8,12 @@
 
 #include "backgroundeffect.h"
 #include "framepacer.h"
-#include "sparebuffers.h"
 #include "frametiming.h"
 #include "shell.h"
+#include "sparebuffers.h"
 #include "spring.h"
 
-LayerSurface::LayerSurface(QObject *parent)
-    : SurfaceItems(parent)
+LayerSurface::LayerSurface(QObject *parent) : SurfaceItems(parent)
 {
     Shell::instance()->addSurface(this);
 }
@@ -41,10 +40,22 @@ template <typename T> void LayerSurface::setConfig(T &member, const T &value)
     Q_EMIT configChanged();
 }
 
-void LayerSurface::setName(const QString &n) { setConfig(m_name, n); }
-void LayerSurface::setLayer(Layer l) { setConfig(m_layer, l); }
-void LayerSurface::setAnchors(int a) { setConfig(m_anchors, a); }
-void LayerSurface::setExclusiveZone(int z) { setConfig(m_zone, z); }
+void LayerSurface::setName(const QString &n)
+{
+    setConfig(m_name, n);
+}
+void LayerSurface::setLayer(Layer l)
+{
+    setConfig(m_layer, l);
+}
+void LayerSurface::setAnchors(int a)
+{
+    setConfig(m_anchors, a);
+}
+void LayerSurface::setExclusiveZone(int z)
+{
+    setConfig(m_zone, z);
+}
 void LayerSurface::setKeyboard(Keyboard k)
 {
     if (k == KeyboardNone)
@@ -423,8 +434,7 @@ void LayerSurface::configure()
     m_layerWin->setMargins(m_margins);
     m_layerWin->setExclusiveZone(m_zone);
     const Keyboard asked = m_takingKeyboard ? KeyboardExclusive : m_keyboard;
-    const Keyboard keyboard =
-        Shell::instance()->dev() || m_keyboardReleased ? KeyboardNone : asked;
+    const Keyboard keyboard = Shell::instance()->dev() || m_keyboardReleased ? KeyboardNone : asked;
     m_layerWin->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivity(keyboard));
     m_layerWin->setActivateOnShow(false);
     m_layerWin->setCloseOnDismissed(false);

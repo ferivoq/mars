@@ -181,8 +181,7 @@ void Shell::dispatch(const QString &verb, const QString &panel, const QStringLis
     Q_EMIT requested(verb, panel, args);
 }
 
-void Shell::registerIcon(const QString &output, const QString &panel, QQuickItem *item,
-                         bool atEnd)
+void Shell::registerIcon(const QString &output, const QString &panel, QQuickItem *item, bool atEnd)
 {
     m_iconsByOutput[output][panel] = {item, atEnd};
 }
@@ -287,7 +286,6 @@ void Shell::forwardKey(QQuickItem *target, QObject *event)
         return;
     QKeyEvent press(QEvent::KeyPress, event->property("key").toInt(),
                     Qt::KeyboardModifiers(event->property("modifiers").toInt()),
-                    event->property("text").toString(),
-                    event->property("isAutoRepeat").toBool());
+                    event->property("text").toString(), event->property("isAutoRepeat").toBool());
     QCoreApplication::sendEvent(target, &press);
 }

@@ -468,11 +468,7 @@ fn reached(answer: Result<bool, CallError>, name: &str) -> Result<Value, CmdErro
     }
 }
 
-async fn deliver(
-    service: &Service,
-    device: &Device,
-    delivery: Delivery,
-) -> Result<(), CmdError> {
+async fn deliver(service: &Service, device: &Device, delivery: Delivery) -> Result<(), CmdError> {
     let key = device.key.as_str();
     match delivery {
         Delivery::Files(paths) => send_files(service, key, &paths).await,
@@ -487,11 +483,7 @@ async fn deliver(
     }
 }
 
-async fn send_files(
-    service: &Service,
-    key: &str,
-    paths: &[String],
-) -> Result<(), CmdError> {
+async fn send_files(service: &Service, key: &str, paths: &[String]) -> Result<(), CmdError> {
     service
         .send_files(key, paths)
         .await

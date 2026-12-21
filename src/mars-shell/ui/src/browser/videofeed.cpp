@@ -85,4 +85,7 @@ void VideoFeed::playOrStop() {}
 void VideoFeed::followWindow(QQuickWindow *) {}
 void VideoFeed::frameArrived(QSize) {}
 void VideoFeed::setShowing(bool) {}
-VideoStream::Direction VideoFeed::direction() const { return VideoStream::Direction::Upright; }
+VideoStream::Direction VideoFeed::direction() const
+{
+    return VideoStream::Direction::Upright;
+}

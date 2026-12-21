@@ -29,8 +29,8 @@ void ArrangementCheck::followsTheWindowSize_data()
     QTest::newRow("exactly 600 wide and short") << QSizeF(600, 300) << Keypad::SideBySide;
     QTest::newRow("600 square") << QSizeF(600, 600) << Keypad::Stacked;
     QTest::newRow("landscape") << QSizeF(800, 500) << Keypad::SideBySide;
-    QTest::newRow("wide enough for the board but too short") << QSizeF(1000, 539)
-                                                             << Keypad::SideBySide;
+    QTest::newRow("wide enough for the board but too short")
+        << QSizeF(1000, 539) << Keypad::SideBySide;
     QTest::newRow("tall and one short of board width") << QSizeF(879, 900) << Keypad::Stacked;
     QTest::newRow("board width and tall") << QSizeF(880, 1000) << Keypad::FullBoard;
     QTest::newRow("portrait") << QSizeF(540, 880) << Keypad::Stacked;

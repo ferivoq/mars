@@ -99,8 +99,7 @@ QSGNode *InkStroke::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
     auto *node = static_cast<QSGGeometryNode *>(old);
     if (!node) {
         node = new QSGGeometryNode;
-        node->setGeometry(
-            new QSGGeometry(QSGGeometry::defaultAttributes_ColoredPoint2D(), 0));
+        node->setGeometry(new QSGGeometry(QSGGeometry::defaultAttributes_ColoredPoint2D(), 0));
         node->setFlag(QSGNode::OwnsGeometry);
         node->setMaterial(new QSGVertexColorMaterial);
         node->setFlag(QSGNode::OwnsMaterial);

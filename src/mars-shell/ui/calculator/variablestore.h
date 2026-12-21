@@ -11,8 +11,7 @@
 class Calculator;
 class MathStructure;
 
-struct VariablesSnapshot
-{
+struct VariablesSnapshot {
     QList<StoredVariable> variables;
     QStringList freeLetters;
     QString memory;

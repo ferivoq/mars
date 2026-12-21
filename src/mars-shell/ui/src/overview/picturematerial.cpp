@@ -81,7 +81,10 @@ int PictureShape::tapsFor(double texelsPerPixel)
     return std::clamp(int(std::ceil(texelsPerPixel)), 2, kMostTaps);
 }
 
-PictureMaterial::PictureMaterial() { setFlag(Blending); }
+PictureMaterial::PictureMaterial()
+{
+    setFlag(Blending);
+}
 
 QSGMaterialType *PictureMaterial::type() const
 {

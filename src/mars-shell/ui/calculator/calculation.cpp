@@ -11,8 +11,7 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-struct Reshaping
-{
+struct Reshaping {
     bool factors = false;
     bool partialFractions = false;
 };
@@ -99,10 +98,10 @@ Calculation calculation(Calculator &calculator, const Request &request)
     const Echo echo = echoOf(parsed, target);
     Reshaping reshaping;
     const std::string unitTarget =
-        target.empty() ? target
-                       : calculator.parseToExpression(target, evaluation, printing, nullptr,
-                                                      nullptr, nullptr, &reshaping.factors,
-                                                      &reshaping.partialFractions);
+        target.empty()
+            ? target
+            : calculator.parseToExpression(target, evaluation, printing, nullptr, nullptr, nullptr,
+                                           &reshaping.factors, &reshaping.partialFractions);
     MathStructure value = calculator.calculate(parsed, evaluation, unitTarget);
     if (const auto problem = firstMessage(calculator, MESSAGE_ERROR))
         return failed(*problem);

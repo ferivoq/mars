@@ -21,8 +21,7 @@ Q_SIGNALS:
     void finished(bool saved);
 
 private:
-    struct Attempt
-    {
+    struct Attempt {
         qsizetype file = 0;
         qsizetype site = 0;
     };

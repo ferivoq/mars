@@ -12,7 +12,10 @@
 
 namespace {
 
-CaptureSession *sessionOf(void *data) { return static_cast<CaptureSession *>(data); }
+CaptureSession *sessionOf(void *data)
+{
+    return static_cast<CaptureSession *>(data);
+}
 
 void onBufferSize(void *data, ext_image_copy_capture_session_v1 *, uint32_t width, uint32_t height)
 {
@@ -34,9 +37,15 @@ void onDmabufFormat(void *data, ext_image_copy_capture_session_v1 *, uint32_t fo
                                   modifiers->size / sizeof(uint64_t));
 }
 
-void onDone(void *data, ext_image_copy_capture_session_v1 *) { sessionOf(data)->constraintsDone(); }
+void onDone(void *data, ext_image_copy_capture_session_v1 *)
+{
+    sessionOf(data)->constraintsDone();
+}
 
-void onStopped(void *data, ext_image_copy_capture_session_v1 *) { sessionOf(data)->stopped(); }
+void onStopped(void *data, ext_image_copy_capture_session_v1 *)
+{
+    sessionOf(data)->stopped();
+}
 
 const ext_image_copy_capture_session_v1_listener kSessionListener = {
     .buffer_size = onBufferSize,
@@ -50,7 +59,10 @@ const ext_image_copy_capture_session_v1_listener kSessionListener = {
 void onTransform(void *, ext_image_copy_capture_frame_v1 *, uint32_t) {}
 void onDamage(void *, ext_image_copy_capture_frame_v1 *, int32_t, int32_t, int32_t, int32_t) {}
 void onPresentationTime(void *, ext_image_copy_capture_frame_v1 *, uint32_t, uint32_t, uint32_t) {}
-void onReady(void *data, ext_image_copy_capture_frame_v1 *) { sessionOf(data)->frameReady(); }
+void onReady(void *data, ext_image_copy_capture_frame_v1 *)
+{
+    sessionOf(data)->frameReady();
+}
 
 void onFailed(void *data, ext_image_copy_capture_frame_v1 *, uint32_t reason)
 {
@@ -72,7 +84,7 @@ const ext_image_copy_capture_frame_v1_listener kFrameListener = {
 bool betterFormat(quint32 offered, quint32 chosen)
 {
     return offered == DRM_FORMAT_ARGB8888
-        || (offered == DRM_FORMAT_XRGB8888 && chosen != DRM_FORMAT_ARGB8888);
+           || (offered == DRM_FORMAT_XRGB8888 && chosen != DRM_FORMAT_ARGB8888);
 }
 
 }
@@ -80,7 +92,10 @@ bool betterFormat(quint32 offered, quint32 chosen)
 CaptureSession::CaptureSession(CaptureClient &client, const QString &key,
                                ext_image_capture_source_v1 *source,
                                std::optional<std::chrono::milliseconds> interval)
-    : m_client(client), m_key(key), m_source(source), m_interval(interval)
+    : m_client(client)
+    , m_key(key)
+    , m_source(source)
+    , m_interval(interval)
 {
     m_session = ext_image_copy_capture_manager_v1_create_session(client.captures(), source, 0);
     ext_image_copy_capture_session_v1_add_listener(m_session, &kSessionListener, this);
@@ -142,7 +157,10 @@ void CaptureSession::release(quint32 id)
         }
 }
 
-void CaptureSession::dmabufDevice(dev_t device) { m_client.openRenderNode(device); }
+void CaptureSession::dmabufDevice(dev_t device)
+{
+    m_client.openRenderNode(device);
+}
 
 void CaptureSession::startNewConstraints()
 {
@@ -254,11 +272,11 @@ bool CaptureSession::allocate(Buffer &buffer)
     for (const uint64_t modifier : m_modifiers)
         linearOffered |= modifier == linear;
     gbm_bo *bo = linearOffered
-        ? gbm_bo_create_with_modifiers2(m_client.gbm(), m_width, m_height, m_fourcc, &linear, 1,
-                                        GBM_BO_USE_RENDERING)
-        : gbm_bo_create_with_modifiers2(m_client.gbm(), m_width, m_height, m_fourcc,
-                                        m_modifiers.data(), unsigned(m_modifiers.size()),
-                                        GBM_BO_USE_RENDERING);
+                     ? gbm_bo_create_with_modifiers2(m_client.gbm(), m_width, m_height, m_fourcc,
+                                                     &linear, 1, GBM_BO_USE_RENDERING)
+                     : gbm_bo_create_with_modifiers2(
+                           m_client.gbm(), m_width, m_height, m_fourcc, m_modifiers.data(),
+                           unsigned(m_modifiers.size()), GBM_BO_USE_RENDERING);
     if (!bo)
         return false;
     auto planes = std::make_shared<DmabufPlanes>();
@@ -286,8 +304,8 @@ bool CaptureSession::allocate(Buffer &buffer)
                                        uint32_t(planes->modifier >> 32),
                                        uint32_t(planes->modifier & 0xffffffff));
     }
-    buffer.wl = zwp_linux_buffer_params_v1_create_immed(params, int(m_width), int(m_height),
-                                                         m_fourcc, 0);
+    buffer.wl =
+        zwp_linux_buffer_params_v1_create_immed(params, int(m_width), int(m_height), m_fourcc, 0);
     zwp_linux_buffer_params_v1_destroy(params);
     buffer.bo = bo;
     buffer.id = m_client.nextBufferId();

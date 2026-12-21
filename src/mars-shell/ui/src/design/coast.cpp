@@ -113,8 +113,8 @@ double Coast::strokeSpeed() const
 double Coast::boosted(double speed) const
 {
     const double caught = m_caughtSpeed;
-    if (caught == 0 || (speed >= 0) != (caught >= 0) ||
-        std::abs(speed) < std::abs(caught) * kBoostFloor)
+    if (caught == 0 || (speed >= 0) != (caught >= 0)
+        || std::abs(speed) < std::abs(caught) * kBoostFloor)
         return speed;
     const double share = (speed - caught * kBoostFloor) / (caught * (kBoostCeiling - kBoostFloor));
     return speed + caught * std::min(share, kBoostMost);

@@ -28,7 +28,10 @@ QPointF unit(QPointF v)
     return length < kAtLeast ? QPointF(0, 0) : v / length;
 }
 
-QPointF normalOf(QPointF direction) { return QPointF(-direction.y(), direction.x()); }
+QPointF normalOf(QPointF direction)
+{
+    return QPointF(-direction.y(), direction.x());
+}
 
 QPointF directionAt(const std::vector<StripPoint> &points, size_t i)
 {
@@ -39,7 +42,8 @@ QPointF directionAt(const std::vector<StripPoint> &points, size_t i)
 
 QPointF joinNormal(const std::vector<StripPoint> &points, size_t i)
 {
-    const QPointF incoming = i == 0 ? directionAt(points, 0) : unit(points[i].at - points[i - 1].at);
+    const QPointF incoming =
+        i == 0 ? directionAt(points, 0) : unit(points[i].at - points[i - 1].at);
     const QPointF outgoing =
         i + 1 == points.size() ? incoming : unit(points[i + 1].at - points[i].at);
     const QPointF average = unit(incoming + outgoing);
@@ -48,7 +52,10 @@ QPointF joinNormal(const std::vector<StripPoint> &points, size_t i)
     return cosine < kSharpestJoin ? normalOf(incoming) : normal / cosine;
 }
 
-double offsetOf(const Lane &lane, double halfWidth) { return lane.across * halfWidth + lane.beyond; }
+double offsetOf(const Lane &lane, double halfWidth)
+{
+    return lane.across * halfWidth + lane.beyond;
+}
 
 }
 

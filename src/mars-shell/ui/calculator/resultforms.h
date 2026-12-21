@@ -8,15 +8,13 @@
 class MathStructure;
 struct PrintOptions;
 
-struct ResultForms
-{
+struct ResultForms {
     QString result;
     QString exact;
     bool approximate = false;
 };
 
-struct Grid
-{
+struct Grid {
     int rows = 0;
     int columns = 0;
     QStringList cells;

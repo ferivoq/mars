@@ -24,8 +24,7 @@ MathStructure identity(size_t size)
 class TraceFunction : public MathFunction
 {
 public:
-    TraceFunction()
-        : MathFunction("trace", 1, 1, kCategory, "Trace")
+    TraceFunction() : MathFunction("trace", 1, 1, kCategory, "Trace")
     {
         setArgumentDefinition(1, squareMatrix());
     }
@@ -46,8 +45,7 @@ public:
 class MinorsFunction : public MathFunction
 {
 public:
-    MinorsFunction()
-        : MathFunction("minors", 1, 1, kCategory, "Minors")
+    MinorsFunction() : MathFunction("minors", 1, 1, kCategory, "Minors")
     {
         setArgumentDefinition(1, squareMatrix());
     }
@@ -75,8 +73,7 @@ public:
 class LuFunction : public MathFunction
 {
 public:
-    LuFunction()
-        : MathFunction("lu", 1, 1, kCategory, "LU Decomposition")
+    LuFunction() : MathFunction("lu", 1, 1, kCategory, "LU Decomposition")
     {
         setArgumentDefinition(1, squareMatrix());
     }
@@ -104,8 +101,7 @@ public:
     }
 
 private:
-    struct Factors
-    {
+    struct Factors {
         MathStructure lower;
         MathStructure upper;
         MathStructure permutation;
@@ -154,8 +150,7 @@ private:
 class EigenvaluesFunction : public MathFunction
 {
 public:
-    EigenvaluesFunction()
-        : MathFunction("eigenvalues", 1, 1, kCategory, "Eigenvalues")
+    EigenvaluesFunction() : MathFunction("eigenvalues", 1, 1, kCategory, "Eigenvalues")
     {
         setArgumentDefinition(1, squareMatrix());
     }

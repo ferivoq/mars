@@ -30,9 +30,7 @@ CoreClient *CoreClient::instance()
     return client;
 }
 
-CoreClient::CoreClient(QObject *parent)
-    : QObject(parent)
-    , m_retryAfter(kFirstRetry)
+CoreClient::CoreClient(QObject *parent) : QObject(parent), m_retryAfter(kFirstRetry)
 {
     m_retry.setSingleShot(true);
     connect(&m_retry, &QTimer::timeout, this, &CoreClient::connectNow);
@@ -217,7 +215,7 @@ void CoreClient::deliverReply(const QString &type, const QVariantMap &message)
                             {u"detail"_s, message.value(u"detail"_s)}};
     if (id.isEmpty() || !m_pending.contains(id))
         coreLog(u"err %1: %2"_s.arg(message.value(u"code"_s).toString(),
-                                message.value(u"msg"_s).toString()));
+                                    message.value(u"msg"_s).toString()));
     if (!id.isEmpty())
         reply(id, false, error);
 }
@@ -266,7 +264,7 @@ void CoreClient::reply(const QString &id, bool ok, const QVariant &data)
     if (!ok) {
         const QVariantMap error = data.toMap();
         coreLog(u"%1: %2 (%3)"_s.arg(verb, error.value(u"code"_s).toString(),
-                                 error.value(u"msg"_s).toString()));
+                                     error.value(u"msg"_s).toString()));
     }
     if (callback)
         callback(ok, data);

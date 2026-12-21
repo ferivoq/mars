@@ -5,3 +5,10 @@ AccessModifierOffset: -4
 AllowShortFunctionsOnASingleLine: Inline
 BreakConstructorInitializers: BeforeComma
 PointerAlignment: Right
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterClass: true
+  AfterFunction: true
+BreakBeforeBinaryOperators: NonAssignment
+FixNamespaceComments: false
+PackConstructorInitializers: CurrentLine

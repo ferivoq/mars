@@ -6,14 +6,12 @@
 
 struct Request;
 
-struct Failure
-{
+struct Failure {
     QString error;
     int position = -1;
 };
 
-struct Calculation
-{
+struct Calculation {
     MathStructure value;
     PrintOptions printing;
     QString tex;

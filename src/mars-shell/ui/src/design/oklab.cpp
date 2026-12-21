@@ -77,7 +77,7 @@ double luminance(QRgb pixel)
         return made;
     }();
     return 0.2126 * kLinear[qRed(pixel)] + 0.7152 * kLinear[qGreen(pixel)]
-        + 0.0722 * kLinear[qBlue(pixel)];
+           + 0.0722 * kLinear[qBlue(pixel)];
 }
 
 }

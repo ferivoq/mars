@@ -20,8 +20,7 @@ constexpr QChar kExponentMark = u'e';
 
 enum class Binding { Sum, Negated, Product, Stacked, Prefix, Power, Atom };
 
-struct Term
-{
+struct Term {
     QString tex;
     Binding binding = Binding::Atom;
 };
@@ -29,10 +28,9 @@ struct Term
 const QSet<QString> &operatorNames()
 {
     static const QSet<QString> names{
-        u"arccos"_s, u"arcsin"_s, u"arctan"_s, u"arg"_s, u"cos"_s,  u"cosh"_s, u"cot"_s,
-        u"coth"_s,   u"det"_s,    u"dim"_s,    u"exp"_s, u"gcd"_s,  u"ln"_s,   u"max"_s,
-        u"min"_s,    u"mod"_s,    u"sec"_s,    u"sgn"_s, u"sin"_s,  u"sinh"_s, u"tan"_s,
-        u"tanh"_s};
+        u"arccos"_s, u"arcsin"_s, u"arctan"_s, u"arg"_s,  u"cos"_s, u"cosh"_s, u"cot"_s, u"coth"_s,
+        u"det"_s,    u"dim"_s,    u"exp"_s,    u"gcd"_s,  u"ln"_s,  u"max"_s,  u"min"_s, u"mod"_s,
+        u"sec"_s,    u"sgn"_s,    u"sin"_s,    u"sinh"_s, u"tan"_s, u"tanh"_s};
     return names;
 }
 
@@ -173,8 +171,8 @@ QString separatorBetween(const MathStructure &previous, const MathStructure &nex
 
 bool needsBracketsAsFactor(const Term &factor, bool last)
 {
-    return factor.binding == Binding::Sum || factor.binding == Binding::Negated ||
-           (factor.binding == Binding::Prefix && !last);
+    return factor.binding == Binding::Sum || factor.binding == Binding::Negated
+           || (factor.binding == Binding::Prefix && !last);
 }
 
 std::optional<MathStructure> magnitudeOf(const MathStructure &node)
@@ -249,8 +247,8 @@ size_t shownArgumentCount(const MathStructure &call)
 bool isListArgument(const MathStructure &call, size_t index)
 {
     const Argument *definition = call.function()->getArgumentDefinition(index + 1);
-    return definition && definition->type() == ARGUMENT_TYPE_VECTOR && call[index].isVector() &&
-           !call[index].isMatrix();
+    return definition && definition->type() == ARGUMENT_TYPE_VECTOR && call[index].isVector()
+           && !call[index].isMatrix();
 }
 
 QString comparisonSign(ComparisonType type)
@@ -328,8 +326,9 @@ Term TexWriter::termOf(const MathStructure &node)
     case STRUCT_SYMBOLIC:
         return symbolOf(node);
     case STRUCT_UNIT: {
-        const QString prefix =
-            node.prefix() ? fromStd(node.prefix()->preferredDisplayName(true, true).name) : QString();
+        const QString prefix = node.prefix()
+                                   ? fromStd(node.prefix()->preferredDisplayName(true, true).name)
+                                   : QString();
         const QString unit =
             fromStd(node.unit()->preferredDisplayName(true, true, node.isPlural()).name);
         return {upright(prefix + unit)};
@@ -525,9 +524,10 @@ Term TexWriter::derivativeOf(const MathStructure &call)
 {
     m_laidOut = true;
     const QString variable = termOf(variableArgument(call, 1)).tex;
-    const QString order = isDefaultArgument(call, 2) ? QString() : u'^' + braced(termOf(call[2]).tex);
-    QString tex = u"\\frac{\\mathrm{d}"_s + order + u"}{\\mathrm{d}"_s + variable + order + u'}' +
-                  operandTex(call[0]);
+    const QString order =
+        isDefaultArgument(call, 2) ? QString() : u'^' + braced(termOf(call[2]).tex);
+    QString tex = u"\\frac{\\mathrm{d}"_s + order + u"}{\\mathrm{d}"_s + variable + order + u'}'
+                  + operandTex(call[0]);
     if (isDefaultArgument(call, 3))
         return {tex, Binding::Prefix};
     const QString point = braced(variable + u'=' + termOf(call[3]).tex);
@@ -577,8 +577,8 @@ QString TexWriter::rowTex(const MathStructure &row)
 
 Term TexWriter::comparisonOf(const MathStructure &comparison)
 {
-    return {termOf(comparison[0]).tex + comparisonSign(comparison.comparisonType()) +
-                termOf(comparison[1]).tex,
+    return {termOf(comparison[0]).tex + comparisonSign(comparison.comparisonType())
+                + termOf(comparison[1]).tex,
             Binding::Sum};
 }
 

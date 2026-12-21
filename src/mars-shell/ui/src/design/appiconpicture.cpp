@@ -32,8 +32,8 @@ QImage drawnOn(const QColor &ground, const QImage &icon, const Verdict &verdict,
         size = verdict.drawn.size().scaled(longest, longest, Qt::KeepAspectRatio);
         size = size.expandedTo(QSize(1, 1));
     }
-    const QImage art = icon.copy(verdict.drawn)
-                           .scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    const QImage art =
+        icon.copy(verdict.drawn).scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     QPainter painter(&canvas);
     painter.drawImage((side - size.width()) / 2, (side - size.height()) / 2, art);
     return canvas;

@@ -25,8 +25,7 @@ Q_SIGNALS:
     void wordsChanged();
 
 private:
-    struct IndexedName
-    {
+    struct IndexedName {
         QString folded;
         qsizetype word = 0;
         qsizetype name = 0;

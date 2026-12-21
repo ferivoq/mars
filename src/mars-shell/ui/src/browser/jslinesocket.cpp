@@ -51,9 +51,7 @@ EMSCRIPTEN_BINDINGS(mars_link)
     emscripten::function("marsLinkClosed", &linkClosed);
 }
 
-JsLineSocket::JsLineSocket(QObject *parent)
-    : QIODevice(parent)
-    , m_id(g_nextId++)
+JsLineSocket::JsLineSocket(QObject *parent) : QIODevice(parent), m_id(g_nextId++)
 {
     links().insert(m_id, this);
 }

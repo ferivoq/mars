@@ -7,7 +7,10 @@ namespace {
 
 constexpr double kMillisecondsPerSecond = 1000.0;
 
-double easeOutQuart(double t) { return 1 - std::pow(1 - t, 4); }
+double easeOutQuart(double t)
+{
+    return 1 - std::pow(1 - t, 4);
+}
 
 double easeInOutCubic(double t)
 {

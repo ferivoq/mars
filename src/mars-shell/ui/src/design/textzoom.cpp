@@ -32,7 +32,8 @@ void TextZoomAttached::follow(QQuickWindow *window)
     disconnect(m_followed);
     m_zoom = window ? WindowTextZoom::of(window) : nullptr;
     if (m_zoom)
-        m_followed = connect(m_zoom, &WindowTextZoom::factorChanged, this, &TextZoomAttached::factorChanged);
+        m_followed =
+            connect(m_zoom, &WindowTextZoom::factorChanged, this, &TextZoomAttached::factorChanged);
     if (!qFuzzyCompare(before, factor()))
         Q_EMIT factorChanged();
 }

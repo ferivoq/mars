@@ -97,10 +97,12 @@ async fn landed(
     extension: &'static str,
 ) -> Result<PathBuf, CmdError> {
     let (part, folder_owned, stem) = (part.to_path_buf(), folder.to_path_buf(), stem.to_string());
-    tokio::task::spawn_blocking(move || landed_under_free_name(&part, &folder_owned, &stem, extension))
-        .await
-        .map_err(|error| CmdError::new("failed", error.to_string()))?
-        .map_err(|error| failed(folder, &error))
+    tokio::task::spawn_blocking(move || {
+        landed_under_free_name(&part, &folder_owned, &stem, extension)
+    })
+    .await
+    .map_err(|error| CmdError::new("failed", error.to_string()))?
+    .map_err(|error| failed(folder, &error))
 }
 
 enum Landing {
@@ -152,7 +154,11 @@ fn moved_without_replacing(part: &Path, into: &Path) -> io::Result<Landing> {
 }
 
 fn moved_into_reserved(part: &Path, into: &Path) -> io::Result<Landing> {
-    match std::fs::OpenOptions::new().write(true).create_new(true).open(into) {
+    match std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(into)
+    {
         Ok(_) => {}
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => return Ok(Landing::Taken),
         Err(error) => return Err(error),
@@ -176,7 +182,9 @@ async fn kept_original(url: &str) -> Option<PathBuf> {
 fn stem_of_url(url: &str) -> String {
     let path = url.split(['?', '#']).next().unwrap_or(url);
     let file = file_uri::percent_decode_lossy(path.rsplit('/').next().unwrap_or(path));
-    let stem = file.rsplit_once('.').map_or(file.as_str(), |(stem, _)| stem);
+    let stem = file
+        .rsplit_once('.')
+        .map_or(file.as_str(), |(stem, _)| stem);
     let stem = stem.replace(['/', '\0'], " ");
     let stem = stem.trim_start_matches('.').trim();
     if stem.is_empty() {

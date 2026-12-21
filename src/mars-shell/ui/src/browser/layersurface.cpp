@@ -13,18 +13,21 @@ namespace {
 WebDesktop::Layer deskLayer(LayerSurface::Layer layer)
 {
     switch (layer) {
-    case LayerSurface::Background: return WebDesktop::Background;
-    case LayerSurface::Bottom: return WebDesktop::Bottom;
-    case LayerSurface::Top: return WebDesktop::Top;
-    case LayerSurface::Overlay: return WebDesktop::Overlay;
+    case LayerSurface::Background:
+        return WebDesktop::Background;
+    case LayerSurface::Bottom:
+        return WebDesktop::Bottom;
+    case LayerSurface::Top:
+        return WebDesktop::Top;
+    case LayerSurface::Overlay:
+        return WebDesktop::Overlay;
     }
     return WebDesktop::Overlay;
 }
 
 }
 
-LayerSurface::LayerSurface(QObject *parent)
-    : SurfaceItems(parent)
+LayerSurface::LayerSurface(QObject *parent) : SurfaceItems(parent)
 {
     Shell::instance()->addSurface(this);
     contentItem()->setFlag(QQuickItem::ItemIsFocusScope);
@@ -56,10 +59,22 @@ template <typename T> void LayerSurface::setConfig(T &member, const T &value)
     Q_EMIT configChanged();
 }
 
-void LayerSurface::setName(const QString &n) { setConfig(m_name, n); }
-void LayerSurface::setLayer(Layer l) { setConfig(m_layer, l); }
-void LayerSurface::setAnchors(int a) { setConfig(m_anchors, a); }
-void LayerSurface::setExclusiveZone(int z) { setConfig(m_zone, z); }
+void LayerSurface::setName(const QString &n)
+{
+    setConfig(m_name, n);
+}
+void LayerSurface::setLayer(Layer l)
+{
+    setConfig(m_layer, l);
+}
+void LayerSurface::setAnchors(int a)
+{
+    setConfig(m_anchors, a);
+}
+void LayerSurface::setExclusiveZone(int z)
+{
+    setConfig(m_zone, z);
+}
 void LayerSurface::setKeyboard(Keyboard k)
 {
     if (k == KeyboardNone)
@@ -219,8 +234,8 @@ void LayerSurface::setInputTransparent(bool t)
 int LayerSurface::width() const
 {
     if ((m_anchors & AnchorLeft) && (m_anchors & AnchorRight)) {
-        const QRect area = m_zone == 0 ? WebDesktop::instance()->usable()
-                                       : QRect(QPoint(), screenSize());
+        const QRect area =
+            m_zone == 0 ? WebDesktop::instance()->usable() : QRect(QPoint(), screenSize());
         return area.width() - m_margins.left() - m_margins.right();
     }
     return m_size.width();
@@ -229,8 +244,8 @@ int LayerSurface::width() const
 int LayerSurface::height() const
 {
     if ((m_anchors & AnchorTop) && (m_anchors & AnchorBottom)) {
-        const QRect area = m_zone == 0 ? WebDesktop::instance()->usable()
-                                       : QRect(QPoint(), screenSize());
+        const QRect area =
+            m_zone == 0 ? WebDesktop::instance()->usable() : QRect(QPoint(), screenSize());
         return area.height() - m_margins.top() - m_margins.bottom();
     }
     return m_size.height();
@@ -289,14 +304,12 @@ void LayerSurface::createWindow()
     contentItem()->setVisible(true);
     configure();
     m_swapped = false;
-    connect(
-        m_window, &QQuickWindow::frameSwapped, this,
-        [this] {
-            if (m_swapped || !m_window)
-                return;
-            m_swapped = true;
-            QMetaObject::invokeMethod(this, &LayerSurface::firstFrame, Qt::QueuedConnection);
-        });
+    connect(m_window, &QQuickWindow::frameSwapped, this, [this] {
+        if (m_swapped || !m_window)
+            return;
+        m_swapped = true;
+        QMetaObject::invokeMethod(this, &LayerSurface::firstFrame, Qt::QueuedConnection);
+    });
     m_window->update();
     if (m_keyboard == KeyboardExclusive)
         contentItem()->forceActiveFocus();

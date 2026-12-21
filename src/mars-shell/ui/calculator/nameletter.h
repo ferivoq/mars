@@ -4,8 +4,7 @@
 #include <QString>
 #include <QtQml/qqmlregistration.h>
 
-struct NameLetter
-{
+struct NameLetter {
     Q_GADGET
     QML_VALUE_TYPE(nameLetter)
     Q_PROPERTY(QString letter MEMBER letter)

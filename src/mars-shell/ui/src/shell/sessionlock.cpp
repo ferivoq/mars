@@ -77,9 +77,8 @@ private:
 
 }
 
-class SessionLockShell
-    : public QtWaylandClient::QWaylandShellIntegrationTemplate<SessionLockShell>,
-      public QtWayland::ext_session_lock_manager_v1
+class SessionLockShell : public QtWaylandClient::QWaylandShellIntegrationTemplate<SessionLockShell>,
+                         public QtWayland::ext_session_lock_manager_v1
 {
 public:
     SessionLockShell() : QWaylandShellIntegrationTemplate(1) { initialize(nullptr); }

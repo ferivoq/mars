@@ -53,10 +53,9 @@ void VariableNamingCheck::matrixNameIsTheFirstFreeCapital()
 
 void VariableNamingCheck::ownLettersShowAsTakenAmongTheFreeOnes()
 {
-    const QList<NameLetter> letters = lettersToStoreIn(
-        {u"E"_s, u"Q"_s, u"x"_s}, {u"rate"_s, u"y"_s, u"A"_s, u"M"_s});
-    QCOMPARE(drawn(letters),
-             (QStringList{u"A*"_s, u"E"_s, u"M*"_s, u"Q"_s, u"x"_s, u"y*"_s}));
+    const QList<NameLetter> letters =
+        lettersToStoreIn({u"E"_s, u"Q"_s, u"x"_s}, {u"rate"_s, u"y"_s, u"A"_s, u"M"_s});
+    QCOMPARE(drawn(letters), (QStringList{u"A*"_s, u"E"_s, u"M*"_s, u"Q"_s, u"x"_s, u"y*"_s}));
 }
 
 void VariableNamingCheck::longerNamesAreNotLetters()

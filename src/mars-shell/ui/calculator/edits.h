@@ -9,8 +9,7 @@ inline constexpr QChar kBlank = QChar(0x25A2);
 inline constexpr QChar kMinus = QChar(0x2212);
 inline const QString kAnswerName = QStringLiteral("Ans");
 
-struct TextField
-{
+struct TextField {
     QString text;
     int selectionStart = 0;
     int selectionEnd = 0;

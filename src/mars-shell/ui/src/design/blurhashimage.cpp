@@ -132,8 +132,7 @@ std::span<const double> cosinesAt(const std::vector<double> &table, int pixel, i
                                                   std::size_t(components));
 }
 
-QRgb pixelColour(const BlurHash &hash, std::span<const double> across,
-                 std::span<const double> down)
+QRgb pixelColour(const BlurHash &hash, std::span<const double> across, std::span<const double> down)
 {
     LinearColour sum;
     for (int row = 0; row < hash.rows; ++row) {

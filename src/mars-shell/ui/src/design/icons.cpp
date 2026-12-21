@@ -167,7 +167,8 @@ bool IconTheme::own(const QString &file, int)
     if (known != m_own.constEnd())
         return *known;
     QFile svg(file);
-    return *m_own.insert(file, svg.open(QIODevice::ReadOnly) && appicon::hasBothInks(svg.readAll()));
+    return *m_own.insert(file,
+                         svg.open(QIODevice::ReadOnly) && appicon::hasBothInks(svg.readAll()));
 }
 
 QUrl IconTheme::picture(const QString &look, const QString &file, int pixels, bool small, int) const

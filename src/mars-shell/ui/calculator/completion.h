@@ -14,8 +14,8 @@ class Completion : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(Vocabulary *vocabulary READ vocabulary WRITE setVocabulary NOTIFY vocabularyChanged
-                   FINAL)
+    Q_PROPERTY(
+        Vocabulary *vocabulary READ vocabulary WRITE setVocabulary NOTIFY vocabularyChanged FINAL)
     Q_PROPERTY(QString text READ text WRITE setText NOTIFY textChanged FINAL)
     Q_PROPERTY(int caret READ caret WRITE setCaret NOTIFY caretChanged FINAL)
     Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged FINAL)
@@ -51,8 +51,7 @@ Q_SIGNALS:
     void changeAsked(const TextChange &change);
 
 private:
-    struct TypedWord
-    {
+    struct TypedWord {
         int start = 0;
         QString word;
     };

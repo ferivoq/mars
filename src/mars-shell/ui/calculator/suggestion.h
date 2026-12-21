@@ -4,8 +4,7 @@
 #include <QString>
 #include <QtQml/qqmlregistration.h>
 
-struct Suggestion
-{
+struct Suggestion {
     Q_GADGET
     QML_VALUE_TYPE(suggestion)
     Q_PROPERTY(QString name MEMBER name FINAL)

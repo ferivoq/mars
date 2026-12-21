@@ -4,10 +4,10 @@
 #include <QSet>
 #include <QStringList>
 #include <atomic>
-#include <condition_variable>
 #include <cerrno>
-#include <csignal>
 #include <chrono>
+#include <condition_variable>
+#include <csignal>
 #include <cstring>
 #include <mutex>
 #include <optional>
@@ -68,7 +68,8 @@ private:
         if (std::strcmp(interface, ext_data_control_manager_v1_interface.name) == 0)
             m_manager = std::make_unique<DataControlManager>(registry, name);
         else if (std::strcmp(interface, wl_seat_interface.name) == 0 && !m_seat)
-            m_seat = static_cast<wl_seat *>(wl_registry_bind(registry, name, &wl_seat_interface, 1));
+            m_seat =
+                static_cast<wl_seat *>(wl_registry_bind(registry, name, &wl_seat_interface, 1));
     }
 
     static const wl_registry_listener kListener;
@@ -103,7 +104,8 @@ class KeptDevice : public QtWayland::ext_data_control_device_v1
 {
 public:
     KeptDevice(struct ::ext_data_control_device_v1 *device, std::function<void()> onFinished)
-        : QtWayland::ext_data_control_device_v1(device), m_onFinished(std::move(onFinished))
+        : QtWayland::ext_data_control_device_v1(device)
+        , m_onFinished(std::move(onFinished))
     {
     }
     ~KeptDevice() override { destroy(); }
@@ -230,7 +232,8 @@ class CopyLink
 {
 public:
     explicit CopyLink(std::function<void()> onEnded)
-        : m_stop(::eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK)), m_onEnded(std::move(onEnded))
+        : m_stop(::eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK))
+        , m_onEnded(std::move(onEnded))
     {
     }
     ~CopyLink() { ::close(m_stop); }
@@ -320,8 +323,8 @@ std::optional<QStringList> offeredTypes(const KeptFiles &files, const CopyLink &
     const QtWork work(link.stopAsked());
     if (!work.allowed())
         return std::nullopt;
-    return fileoffer::imageTypes(files.imagePath) + files.types.keys() +
-           QStringList{markTypeOf(files)};
+    return fileoffer::imageTypes(files.imagePath) + files.types.keys()
+           + QStringList{markTypeOf(files)};
 }
 
 bool takesOver(const QSet<QString> &current, const QString &markType)
@@ -329,8 +332,7 @@ bool takesOver(const QSet<QString> &current, const QString &markType)
     return current.isEmpty() || current.contains(markType);
 }
 
-void writeOnItsOwn(int fd, std::shared_ptr<CopyLink> link,
-                   std::function<void(PipeWriter &)> write)
+void writeOnItsOwn(int fd, std::shared_ptr<CopyLink> link, std::function<void(PipeWriter &)> write)
 {
     if (!link->admitPaste()) {
         ::close(fd);
@@ -351,7 +353,8 @@ class CopyServer
 {
 public:
     CopyServer(KeptFiles files, std::shared_ptr<CopyLink> link)
-        : m_files(std::move(files)), m_link(std::move(link))
+        : m_files(std::move(files))
+        , m_link(std::move(link))
     {
     }
 
@@ -398,8 +401,7 @@ private:
 
     void dispatchUntilEnded()
     {
-        pollfd waited[]{{wl_display_get_fd(display()), POLLIN, 0},
-                        {m_link->stopFd(), POLLIN, 0}};
+        pollfd waited[]{{wl_display_get_fd(display()), POLLIN, 0}, {m_link->stopFd(), POLLIN, 0}};
         while (!m_ended) {
             while (wl_display_prepare_read(display()) != 0)
                 if (wl_display_dispatch_pending(display()) < 0)

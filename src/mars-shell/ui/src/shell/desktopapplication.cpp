@@ -49,7 +49,8 @@ class ApplicationAdaptor : public QDBusAbstractAdaptor
     Q_CLASSINFO("D-Bus Interface", "org.freedesktop.Application")
 public:
     explicit ApplicationAdaptor(DesktopApplication *application)
-        : QDBusAbstractAdaptor(application), m_application(application)
+        : QDBusAbstractAdaptor(application)
+        , m_application(application)
     {
     }
 

@@ -11,8 +11,8 @@ constexpr uint kFlipY = 8;
 
 TipWindow::TipWindow(QWindow *parent) : QQuickWindow(parent)
 {
-    setFlags(Qt::ToolTip | Qt::FramelessWindowHint | Qt::WindowTransparentForInput |
-             Qt::WindowDoesNotAcceptFocus);
+    setFlags(Qt::ToolTip | Qt::FramelessWindowHint | Qt::WindowTransparentForInput
+             | Qt::WindowDoesNotAcceptFocus);
     setColor(Qt::transparent);
     setPersistentGraphics(false);
     setPersistentSceneGraph(false);

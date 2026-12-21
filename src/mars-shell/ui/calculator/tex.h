@@ -8,8 +8,7 @@ class MathStructure;
 
 inline constexpr QChar kBlank = u'\u25A2';
 
-struct Echo
-{
+struct Echo {
     QString tex;
     bool worthShowing = false;
 };

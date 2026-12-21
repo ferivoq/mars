@@ -7,8 +7,7 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-struct Match
-{
+struct Match {
     qsizetype word = 0;
     qsizetype name = 0;
     bool exact = false;

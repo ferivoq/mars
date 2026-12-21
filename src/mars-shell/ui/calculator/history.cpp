@@ -13,12 +13,11 @@ namespace {
 
 QString defaultFile()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) +
-           u"/mars/calculator/history.jsonl"_s;
+    return QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation)
+           + u"/mars/calculator/history.jsonl"_s;
 }
 
-struct ReadHistory
-{
+struct ReadHistory {
     QList<HistoryLine> newestFirst;
     qsizetype linesOnDisk = 0;
 };
@@ -57,10 +56,7 @@ bool rewrite(const QString &file, const QByteArray &lines)
 
 }
 
-History::History(QObject *parent)
-    : History(defaultFile(), parent)
-{
-}
+History::History(QObject *parent) : History(defaultFile(), parent) {}
 
 History::History(const QString &file, QObject *parent)
     : QAbstractListModel(parent)

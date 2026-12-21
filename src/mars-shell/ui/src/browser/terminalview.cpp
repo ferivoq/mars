@@ -99,8 +99,7 @@ const char *keyName(int key)
 
 }
 
-TerminalView::TerminalView(QQuickItem *parent)
-    : QQuickPaintedItem(parent)
+TerminalView::TerminalView(QQuickItem *parent) : QQuickPaintedItem(parent)
 {
     setFlag(ItemAcceptsInputMethod, false);
     setFlag(ItemIsFocusScope, false);
@@ -354,8 +353,8 @@ void TerminalView::closeWindow()
 void TerminalView::keyPressEvent(QKeyEvent *event)
 {
     const Qt::KeyboardModifiers mods = event->modifiers();
-    const int bits = (mods & Qt::ShiftModifier ? 1 : 0) | (mods & Qt::AltModifier ? 2 : 0) |
-                     (mods & Qt::ControlModifier ? 4 : 0);
+    const int bits = (mods & Qt::ShiftModifier ? 1 : 0) | (mods & Qt::AltModifier ? 2 : 0)
+                     | (mods & Qt::ControlModifier ? 4 : 0);
     const int key = event->key();
     if ((mods & Qt::ControlModifier) && key == Qt::Key_V) {
         EM_ASM({ globalThis.marsTerm &&globalThis.marsTerm.paste($0); }, m_id);

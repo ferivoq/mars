@@ -1,6 +1,8 @@
 #include "keptclipboard.h"
 
-class CopyLink {};
+class CopyLink
+{
+};
 
 KeptClipboard::KeptClipboard(KeptFiles, std::function<void()> onEnded)
 {

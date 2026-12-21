@@ -83,8 +83,8 @@ InstallerWifi *InstallerWifi::create(QQmlEngine *, QJSEngine *)
 InstallerWifi::InstallerWifi(QObject *parent)
     : QObject(parent)
     , m_iwdWatcher(kIwd, QDBusConnection::systemBus(),
-                   QDBusServiceWatcher::WatchForRegistration |
-                       QDBusServiceWatcher::WatchForUnregistration)
+                   QDBusServiceWatcher::WatchForRegistration
+                       | QDBusServiceWatcher::WatchForUnregistration)
 {
     qDBusRegisterMetaType<Interfaces>();
     qDBusRegisterMetaType<ManagedObjects>();
@@ -395,8 +395,8 @@ void InstallerWifi::join(const QString &ssid, const QString &password)
         return setJoin({}, u"not_found"_s);
     m_agent.offer(network, password);
     setJoin(ssid, {});
-    m_joinCall = callIwd(iwdCall(network, kNetwork, u"Connect"_s), kJoinLimit,
-                         &InstallerWifi::onJoined);
+    m_joinCall =
+        callIwd(iwdCall(network, kNetwork, u"Connect"_s), kJoinLimit, &InstallerWifi::onJoined);
 }
 
 void InstallerWifi::cancelJoin()

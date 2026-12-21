@@ -33,10 +33,7 @@ QQmlEngine *g_engine = nullptr;
 class FileOverHttp : public QQmlAbstractUrlInterceptor
 {
 public:
-    explicit FileOverHttp(QString origin)
-        : m_origin(std::move(origin))
-    {
-    }
+    explicit FileOverHttp(QString origin) : m_origin(std::move(origin)) {}
 
     QUrl intercept(const QUrl &url, DataType type) override
     {

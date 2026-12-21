@@ -48,8 +48,8 @@ ext_background_effect_surface_v1 *effectFor(QWindow *window)
     auto *wayland = window->nativeInterface<QWaylandWindowIf>();
     if (!wayland || !wayland->surface())
         return nullptr;
-    return static_cast<ext_background_effect_surface_v1 *>(BlurManager::get()->get_background_effect(
-        static_cast<wl_surface *>(wayland->surface())));
+    return static_cast<ext_background_effect_surface_v1 *>(
+        BlurManager::get()->get_background_effect(static_cast<wl_surface *>(wayland->surface())));
 }
 
 }

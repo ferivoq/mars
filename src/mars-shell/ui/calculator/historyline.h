@@ -7,8 +7,7 @@
 #include <QString>
 #include <optional>
 
-struct HistoryLine
-{
+struct HistoryLine {
     QDateTime time;
     QString expression;
     QString result;

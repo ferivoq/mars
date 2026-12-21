@@ -58,8 +58,7 @@ protected:
     void focusOutEvent(QFocusEvent *event) override;
 
 private:
-    struct Run
-    {
+    struct Run {
         QString text;
         int fg;
         int bg;

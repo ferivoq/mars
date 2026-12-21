@@ -56,8 +56,8 @@ class BarLayout : public QQuickItem, private QQuickItemChangeListener
     Q_PROPERTY(QStringList ends READ ends NOTIFY endsChanged FINAL)
     Q_PROPERTY(qreal spacing READ spacing WRITE setSpacing NOTIFY spacingChanged FINAL)
     Q_PROPERTY(qreal side READ side WRITE setSide NOTIFY sideChanged FINAL)
-    Q_PROPERTY(qreal islandHeight READ islandHeight WRITE setIslandHeight NOTIFY islandHeightChanged
-                   FINAL)
+    Q_PROPERTY(
+        qreal islandHeight READ islandHeight WRITE setIslandHeight NOTIFY islandHeightChanged FINAL)
     Q_PROPERTY(qreal fillHeight READ fillHeight WRITE setFillHeight NOTIFY fillHeightChanged FINAL)
     Q_PROPERTY(QPointF feel READ feel WRITE setFeel NOTIFY feelChanged FINAL)
     Q_PROPERTY(QPointF landFeel READ landFeel WRITE setLandFeel NOTIFY landFeelChanged FINAL)
@@ -118,8 +118,7 @@ private:
     using Group = QStringList;
     using Groups = std::array<QList<Group>, PlaceCount>;
 
-    struct Piece
-    {
+    struct Piece {
         QString key;
         QQuickItem *item = nullptr;
         BarLayoutAttached *stated = nullptr;
@@ -134,8 +133,7 @@ private:
         bool placedBefore = false;
     };
 
-    struct Span
-    {
+    struct Span {
         Place place = Left;
         std::size_t first = 0;
         std::size_t end = 0;

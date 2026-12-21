@@ -96,8 +96,8 @@ QByteArray gpuFrameCaps()
     gst_object_unref(factory);
     if (formats.isEmpty())
         return {};
-    return "video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=(string){" +
-           formats.join(QStringLiteral(", ")).toLatin1() + "}";
+    return "video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=(string){"
+           + formats.join(QStringLiteral(", ")).toLatin1() + "}";
 }
 
 const QByteArray &gpuCaps()
@@ -121,7 +121,10 @@ VideoStream::VideoStream(QObject *parent) : QObject(parent)
     connect(&m_want, &CameraWant::withdrawn, this, &VideoStream::previewWithdrawn);
 }
 
-VideoStream::~VideoStream() { stop(); }
+VideoStream::~VideoStream()
+{
+    stop();
+}
 
 void VideoStream::play(const QString &source)
 {
@@ -197,14 +200,14 @@ GstSample *VideoStream::takeNewest()
 
 QByteArray VideoStream::pipelineFrom(const QByteArray &source, bool paced) const
 {
-    const QByteArray sink = QByteArray(" ! appsink name=sink max-buffers=1 drop=true sync=") +
-                            (paced ? "true" : "false") + " enable-last-sample=false";
+    const QByteArray sink = QByteArray(" ! appsink name=sink max-buffers=1 drop=true sync=")
+                            + (paced ? "true" : "false") + " enable-last-sample=false";
     const QByteArray direction = directionName(m_direction);
     if (!gpuCaps().isEmpty())
-        return source + "vapostproc name=turn video-direction=" + direction + " ! " + gpuCaps() +
-               sink;
-    return source + "videoconvert ! videoflip name=turn video-direction=" + direction +
-           " ! videoconvert ! video/x-raw,format=RGBx" + sink;
+        return source + "vapostproc name=turn video-direction=" + direction + " ! " + gpuCaps()
+               + sink;
+    return source + "videoconvert ! videoflip name=turn video-direction=" + direction
+           + " ! videoconvert ! video/x-raw,format=RGBx" + sink;
 }
 
 bool VideoStream::openPipe()
@@ -229,8 +232,8 @@ bool VideoStream::previewThere()
 QByteArray VideoStream::sourceElements(bool file) const
 {
     if (m_camera)
-        return QByteArray("shmsrc name=shm is-live=true do-timestamp=true ! ") +
-               kCameraPreviewCaps + " ! ";
+        return QByteArray("shmsrc name=shm is-live=true do-timestamp=true ! ") + kCameraPreviewCaps
+               + " ! ";
     if (file)
         return "filesrc name=file ! decodebin ! ";
     const QByteArray pipeDecoder = gpuCaps().isEmpty() ? "decodebin ! " : "vah264dec ! ";
@@ -367,8 +370,7 @@ GstBusSyncReply VideoStream::busMessage(GstBus *, GstMessage *message, gpointer 
     if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_EOS) {
         const quint64 generation = stream->m_generation;
         QMetaObject::invokeMethod(
-            stream, [stream, generation] { stream->playAgain(generation); },
-            Qt::QueuedConnection);
+            stream, [stream, generation] { stream->playAgain(generation); }, Qt::QueuedConnection);
         return GST_BUS_DROP;
     }
     if (GST_MESSAGE_TYPE(message) != GST_MESSAGE_ERROR)

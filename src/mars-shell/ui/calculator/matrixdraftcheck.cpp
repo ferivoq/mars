@@ -288,12 +288,12 @@ void MatrixDraftCheck::expression_data()
         << u"[[(1), (0), (0)], [(2), (3), (4)]]"_s;
     QTest::newRow("an empty middle row is zeros")
         << 3 << 1 << QStringList{u"1"_s, {}, u"3"_s} << u"[[(1)], [(0)], [(3)]]"_s;
-    QTest::newRow("one row stays a matrix row") << 1 << 2 << QStringList{u"1"_s, u"2"_s}
-                                                << u"[[(1), (2)]]"_s;
+    QTest::newRow("one row stays a matrix row")
+        << 1 << 2 << QStringList{u"1"_s, u"2"_s} << u"[[(1), (2)]]"_s;
     QTest::newRow("cells are expressions kept whole")
         << 1 << 2 << QStringList{u"1/2"_s, u" 2+3 "_s} << u"[[(1/2), (2+3)]]"_s;
-    QTest::newRow("all empty is nothing") << 2 << 2 << QStringList{{}, u"  "_s, {}, {}}
-                                          << QString();
+    QTest::newRow("all empty is nothing")
+        << 2 << 2 << QStringList{{}, u"  "_s, {}, {}} << QString();
 }
 
 void MatrixDraftCheck::expression()

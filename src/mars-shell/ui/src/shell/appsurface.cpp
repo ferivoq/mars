@@ -11,9 +11,7 @@
 #include "shell.h"
 #include "spring.h"
 
-AppSurface::AppSurface(QObject *parent) : SurfaceItems(parent)
-{
-}
+AppSurface::AppSurface(QObject *parent) : SurfaceItems(parent) {}
 
 AppSurface::~AppSurface()
 {
@@ -128,10 +126,13 @@ void AppSurface::setShown(bool s)
         sync();
         return;
     }
-    QMetaObject::invokeMethod(this, [this] {
-        if (!m_shown)
-            destroyWindow();
-    }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+            if (!m_shown)
+                destroyWindow();
+        },
+        Qt::QueuedConnection);
 }
 
 void AppSurface::raise(const QString &activationToken)
@@ -149,8 +150,8 @@ void AppSurface::fitToFocusedOutput(QSize wanted, QSize least, double mostShare,
     if (!screen)
         screen = QGuiApplication::primaryScreen();
     const QSize output = screen ? screen->geometry().size() : least;
-    const QSize most = QSize(int(output.width() * mostShare), int(output.height() * mostShare))
-                           .expandedTo(least);
+    const QSize most =
+        QSize(int(output.width() * mostShare), int(output.height() * mostShare)).expandedTo(least);
     const QSize fitted = wanted.expandedTo(least).boundedTo(most);
     setLimit(m_minimum.rwidth(), least.width() + room.width());
     setLimit(m_minimum.rheight(), least.height() + room.height());
@@ -225,10 +226,13 @@ bool AppSurface::eventFilter(QObject *o, QEvent *e)
 {
     if (o == m_window && e->type() == QEvent::Close && e->spontaneous()) {
         e->ignore();
-        QMetaObject::invokeMethod(this, [this] {
-            setShown(false);
-            Q_EMIT closed();
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            this,
+            [this] {
+                setShown(false);
+                Q_EMIT closed();
+            },
+            Qt::QueuedConnection);
         return true;
     }
     return QObject::eventFilter(o, e);
