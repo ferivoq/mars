@@ -1,10 +1,20 @@
 use std::fs;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::SystemTime;
 
 use super::MimeDb;
 use crate::util::desktop;
 
 const NO_GLOBS: &str = "__NOGLOBS__";
+const FOLDER_NAME: &str = "mime";
+
+struct InstalledRead {
+    folders_changed_at: Vec<(PathBuf, Option<SystemTime>)>,
+    db: Arc<MimeDb>,
+}
+
+static INSTALLED: Mutex<Option<InstalledRead>> = Mutex::new(None);
 
 #[derive(Clone, Copy)]
 pub(super) struct Weight {
@@ -35,10 +45,35 @@ impl MimeDb {
     pub fn load() -> MimeDb {
         let folders: Vec<PathBuf> = desktop::data_dirs()
             .into_iter()
-            .map(|dir| dir.join("mime"))
+            .map(|dir| dir.join(FOLDER_NAME))
             .filter(|dir| dir.is_dir())
             .collect();
         MimeDb::from_folders(folders)
+    }
+
+    #[must_use]
+    pub fn installed() -> Arc<MimeDb> {
+        let folders_changed_at: Vec<_> = desktop::data_dirs()
+            .into_iter()
+            .map(|dir| {
+                let folder = dir.join(FOLDER_NAME);
+                let changed_at = fs::metadata(&folder).and_then(|metadata| metadata.modified()).ok();
+                (folder, changed_at)
+            })
+            .collect();
+        let mut last_read = INSTALLED.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(read) = last_read
+            .as_ref()
+            .filter(|read| read.folders_changed_at == folders_changed_at)
+        {
+            return Arc::clone(&read.db);
+        }
+        let db = Arc::new(MimeDb::load());
+        *last_read = Some(InstalledRead {
+            folders_changed_at,
+            db: Arc::clone(&db),
+        });
+        db
     }
 
     #[must_use]

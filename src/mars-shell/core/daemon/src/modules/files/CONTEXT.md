@@ -227,6 +227,10 @@ listing the devices still use blocking jobs under their limits.
 - Lookup reads `mime/globs2`, `aliases` and `subclasses` from the user's data dir first, then
   each `XDG_DATA_DIRS` entry. The user's own types win: the user's `*.ts` is `video/mpeg`,
   which differs from what gio answers.
+- `MimeDb::installed()` is the read that per-request users share (handlers, explorer streams,
+  fileops, archive paths): it reads again only when a data dir's `mime` folder changes mtime,
+  as update-mime-database's renames make it do. The serving tables and trash keep the read
+  they made at start.
 - gio (what Nautilus and the old pickers use) sniffs file contents when globs tie or none
   match. Core doesn't sniff for listings; the golden table (`daemon/tests/fixtures/files/
   gio_content_types.tsv`) records gio's answers and the test lists the names where gio's

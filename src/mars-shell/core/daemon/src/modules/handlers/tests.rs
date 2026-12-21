@@ -67,7 +67,7 @@ impl World {
             &desktop::path_dirs(),
         );
         let types = MimeDb::from_folders(vec![PathBuf::from("/usr/share/mime")]);
-        Read::now(self.search.clone(), Arc::new(apps), types).unwrap()
+        Read::now(self.search.clone(), Arc::new(apps), Arc::new(types)).unwrap()
     }
 
     fn file(&self, name: &str) -> String {
@@ -412,7 +412,7 @@ fn gio_fixture_read() -> Read {
     };
     let apps = AppIndex::read(&search.data_dirs, &["C".to_string()], &desktop::path_dirs());
     let types = MimeDb::from_folders(vec![fixture.join("data/mime")]);
-    Read::now(search, Arc::new(apps), types).unwrap()
+    Read::now(search, Arc::new(apps), Arc::new(types)).unwrap()
 }
 
 #[test]

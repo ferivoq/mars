@@ -311,7 +311,7 @@ impl Work {
         self.send(Note::Asking {
             clashes: shown.len(),
             msg: clash_list::ask_message(shown),
-            rows: clash_list::rows(shown, &MimeDb::load()),
+            rows: clash_list::rows(shown, &MimeDb::installed()),
         });
         let answer = self.answers.recv().map_err(|_| Halt::Canceled)?;
         self.checkpoint()?;
