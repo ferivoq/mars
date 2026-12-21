@@ -86,6 +86,10 @@ for one device, or a root helper that hands over only the events needed):
 - Anything root executes or sources is root-owned and not user-writable, parent folders
   included. Never point a system unit, hook or timer at code in `~/` or `/tmp`. Root reads a
   user's file only as plain data, opened with their uid and `O_NOFOLLOW` (see above).
+- A helper that writes into another package's folder (vscode-patch, browser-hook) checks it with
+  `mars_files.trusted` first, reads with `mars_files.read` and writes with `written`: people give
+  such folders to their user, and links wait there. Not root's alone: change nothing, never take it
+  back, say so on stderr; its `check` lists nothing, since `setup.sh` asks for a password for that.
 - No fixed names in `/tmp` or `/run/user`; use `mktemp`, `RuntimeDirectory=` or `PrivateTmp=`.
 - udev grants with `TAG+="uaccess"` or one group on one attribute (70-mars-power.rules),
   never `MODE="0666"`.
