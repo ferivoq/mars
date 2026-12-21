@@ -308,12 +308,17 @@ well) and follows the same "Notifications on the laptop" switch; no per-app swit
 - `mars.call {key, state, name, number?, video, since?, can}`: `name` is the title, else the
   `android.callPerson` name, else "Call"; `number` the person's `tel:` uri; `can` the `decline` /
   `hang_up` whose `android.declineIntent` / `hangUpIntent` really exist (no synthetic decline);
-  never `answer`: the laptop answers over Bluetooth hands-free, and a `mars.call.press` of
-  `answer` is refused with `done: false, needs: "unsupported"`. `since` is the moment the app saw the call turn active, kept for
+  never `answer` (the laptop answers over Bluetooth hands-free, pressing `answer` on the phone
+  beside it). `since` is the moment the app saw the call turn active, kept for
   that key (the notification's `when` is not trusted). A secret notification (`VISIBILITY_SECRET`,
   notification or channel) sends name "Call" and no number. An unchanged repost sends nothing; a
   live removal sends `mars.call.ended {key}`.
-- `cellular: true` is sent only when the notification's package is `TelecomManager.getDefaultDialerPackage()` (read once, again when the listener reconnects): hands-free carries only those calls, so the laptop offers Answer only for them.
+- `hands_free: true` is sent when the notification's package is one whose calls the phone's
+  call system knows (`PhoneCallApps`): the default dialer, a system call screen, or an app that
+  holds `MANAGE_OWN_CALLS` (WhatsApp and the like place their calls through Telecom, which hands
+  them to the Bluetooth call service like a cellular one; seen in `dumpsys telecom` on a Galaxy
+  S26, 2026-12-21). Hands-free carries only those calls, so the laptop offers Answer only for
+  them. The set is read at the first call after none was live, so an app installed since counts.
 - Snapshots: a link opening, a link replaced and a send the link refused (5 s later) send
   `mars.call` for each current call, then `mars.call.active {keys}` (every live call key, possibly
   empty). The listener unbound, access taken away or the switch turned off sends
@@ -323,14 +328,33 @@ well) and follows the same "Notifications on the laptop" switch; no per-app swit
 - The state is not only the notification's `callType`: Samsung's one in-call notification says
   `callType` 2 also while a call-waiting call rings, with only a "Hang up" intent. `callType` 1
   and 3 ring; for 2 (and with no `callType`) the `AudioManager` mode decides (`CallRules.state`):
-  ringtone is `ringing`, in-call or in-communication `active`. Call waiting keeps the mode at
+  ringtone is `ringing`, in-call or in-communication `active`, and normal `ringing` only while the
+  notification has no start time (`when` 0: Samsung's ringing call; a ring silenced by Do Not
+  Disturb or the ringer switch never sets the ringtone mode, 2026-12-22), else `active`. Call waiting keeps the mode at
   in-call while the second call rings, which is why an explicit 1 or 3 wins. The mode needs no
   permission. From Android 12 a mode listener is registered before the first read and stays while
   a call is sent; a changed state sends the call again. On Android 11 the mode is read when the
   notification updates.
-- `mars.call.press {key, what}`: the live notification's intent for `what` is sent through
+- `mars.call.press {key, what}` on a call of the phone's own dialer (`PhoneCallApps.dialers`:
+  the default dialer and the system call screens) answers it (`answer`: `CallAccess.answer`,
+  `TelecomManager.acceptRingingCall`) or ends it (`CallAccess.endCall`, `TelecomManager.endCall`)
+  through Telecom, both needing only `ANSWER_PHONE_CALLS`. An answer also reaches a ring Do Not
+  Disturb silenced, which Android hides from hands-free. Never
+  through the notification: Samsung's in-call notification carries a `hangUpIntent` that is its
+  content intent (it opens the in-call screen and ends nothing; `dumpsys notification` on a
+  Galaxy S26, 2026-12-22). `endCall` ends Telecom's foreground call or rejects the one ringing,
+  so an `answer` or `decline` while the audio mode says a call is under way (call waiting) is
+  refused with `needs: "unsupported"` rather than holding or ending the call in progress. Without the grant the answer
+  is `done: false, needs: "phone_calls"`, and the phone shows an Allow notification that opens
+  `AllowCallsActivity` (the system prompt, or the app's settings once it was refused for good);
+  pairing asks for it after the microphone. Telecom ignores this for calls other apps manage
+  themselves, which is why those keep their buttons; an `answer` on one of those is refused with
+  `needs: "unsupported"`, hands-free alone answering those.
+- On any other app's call the live notification's intent for `what` is sent through
   `LaptopNotifications.fire`, which allows a background start from Android 14. `decline` falls
-  back to the hang-up intent and `hang_up` to the decline intent, whichever exists. These are
+  back to the hang-up intent and `hang_up` to the decline intent, whichever exists. An intent
+  equal to the notification's content intent only opens the app, so it is answered
+  `done: false, needs: "unsupported"`. These are
   activities and need what notes' screens need (`LaptopNotifications.opensHere`: the laptop's
   marker, the per-laptop **Open notifications here** switch, the companion association,
   Android 14). Missing, the answer is `mars.call.pressed {key, what, done: false, needs}` with
@@ -382,6 +406,23 @@ sheet text first checks the laptop speaks `mars.clipboard` ("can't take copies y
   when there is no link (`BluetoothChannel.link`). A failure comes back on the same intent as `EXTRA_ERROR_CODE`: the scan is started again
   30 s later, doubling to 10 min until the next sighting. It is also started again after a failed
   join, when Bluetooth comes back on, and on screen-on when it is older than 5 min.
+- `Nearby` doesn't wait for a sighting: while the phone holds a Bluetooth connection to a laptop
+  its scan may never see that laptop's marker (seen for two hours on Android 17 with a classic
+  connection up, and with the pointer's LE link up). The laptop's Bluetooth address (from
+  `mars.bluetooth`'s greeting, kept in preferences so a restarted app has it) is enough to open
+  the channel: `BluetoothChannel.link` straight to that address for a laptop with no link, and
+  `Core.nearby`, the core's one round now (the same call the laptop makes; how often a round
+  goes out is the core's rule, one per 2 minutes, and `NearbyPace` paces only the channel).
+  When (`NearbyPace`, pure, `NearbyPaceTest`): a Bluetooth connection to that address coming up (ACL connected,
+  either transport); a link just lost (2, 8 and 20 s later under a 30 s wake lock, since a
+  restarted laptop is back within seconds and a sleeping phone's timers don't run); the app
+  starting (once); and the screen coming on, by the sign there is of the laptop: a Bluetooth
+  connection to that address up, once a minute; else the phone on the Wi-Fi it was on when that
+  laptop was last linked (`NetworkPlace.wifi`, kept per laptop), every 5 minutes; else nothing, so
+  a phone away from the laptop does no work. The second sign is there because connections are
+  known only from ACL broadcasts and the GATT list: Android has no call that says a classic
+  connection is up, so an app restarted while one is up (every app update) doesn't know of it.
+  A laptop whose address was never told is left to `Presence`.
 - `ScanGate` (`ScanBudget`, pure, `ScanBudgetTest`): Android refuses a 5th scan start inside 30 s
   per app (SCAN_FAILED_SCANNING_TOO_FREQUENTLY), and an app that never looks at the error keeps a
   dead scan forever. Every scan start goes through the gate: at most 4 per 30 s, and
@@ -420,8 +461,8 @@ L2CAP PSM; the laptop advertises the presence id, connectable, and listens on th
   Bluetooth off: skipped.
 - `BluetoothChannel.link` opens a fresh channel to a device (scanning first if none is given)
   and calls `openBluetooth {fd, laptop}`, in the background, one at a time per laptop; failures
-  only go to `LinkLog` ("bluetooth") and the next sighting tries again. A `join` answer with an
-  empty `address` paired over Bluetooth and links at once to the device found; after that the
+  only go to `LinkLog` ("bluetooth") and the next sighting or `Nearby` tries again. A `join`
+  answer with an empty `address` paired over Bluetooth and links at once to the device found; after that the
   sightings above open it (after a restart, or when Wi-Fi drops).
 - The core can't use a `BluetoothSocket`, so the app bridges it: `createSocketPair()`, one end
   detached and handed over, two pump threads (16 KiB, flush per write) copy between the socket
