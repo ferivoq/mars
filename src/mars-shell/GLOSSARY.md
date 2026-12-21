@@ -215,6 +215,16 @@ The one colour the user may pick to replace a scheme's own accent, everywhere. T
 may follow it.
 _Avoid_: highlight colour, primary, tint
 
+**Appearance profile**:
+A named look saved in Settings > Theme > Profiles. Trying one previews its scheme, accent,
+picture, darkening, blur, pointer, fonts and text size together. Save keeps the look and Cancel
+brings back the previous one. An exported profile carries the picture and references the fonts
+and pointer theme by name.
+
+**Automatic switching**:
+The schedule for changing colour schemes at sunrise and sunset or at two chosen local times.
+The day and night schemes can be chosen independently. The schedule waits during a trial.
+
 **mars-theme**:
 The script that writes the scheme, accent, fonts, corners and prompt into every app's own files
 and brings running apps onto them without a restart.

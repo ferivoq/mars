@@ -26,7 +26,7 @@ The text and coding font for every app. Core installs the files and writes `[fon
 }
 ```
 
-`size.factor` is the saved Text size; `size.shown` is what the shell draws now: the preview
+`size.factor` is the Text size in effect, including a profile being tried. `size.shown` is the preview
 while a Settings slider is dragged, else `factor`. The shell scales its text by `shown`
 everywhere except the bar: its height (the exclusive zone) and everything in it follow `factor`
 only, so a drag never re-tiles windows nor overflows the bar. `steps` is the whole list, in order; the page draws it.
@@ -73,27 +73,44 @@ fontconfig file puts after the code family; Ghostty has the symbols built in. Th
 ## Yours: the font files you added
 
 A file added under a kind is kept in `~/.local/share/mars/fonts/<kind>/SHA1.EXT`, as wallpapers
-keep theirs in `yours/`: the install folder holds only the font in use and is emptied at every
-change, so without the kept copy, going back to a file meant finding it again. The kept folder is
-outside `~/.local/share/fonts`, so fontconfig never lists a font that isn't in use. The folder is
+keep theirs in `yours/`. An install can replace the files in the install folder, so without the
+kept copy, going back to a file meant finding it again. The kept folder is outside
+`~/.local/share/fonts`, so fontconfig never lists the kept copy. The folder is
 the list (no settings.toml entry): newest first by mtime, and adding a kept file again only
 touches it. The family comes from `fc-scan` when the list is read (at start and after an add).
 A setting from before the folder (id `"file"`) is adopted at the first acting start: the
 installed file is kept and the id rewritten to `file:SHA1`.
 
+## Appearance profiles
+
+Text, code and size share a trial file with the rest of the profile. The defaults are packaged.
+For other catalog choices, every face must already be installed for
+that kind and `fc-scan` must find the catalog family. A personal choice needs the installed file
+with that content hash and takes its family from `fc-scan`. Profiles supply no paths and their
+family labels never enter settings. If a font is missing, choose it in Settings > Fonts first.
+
+The `fonts` topic follows `trial-settings.toml`, including a return to the saved settings on
+Cancel. Save or cancel a trial that changes fonts before installing or removing a font or
+saving a new size. Trying a profile changes only settings, so Cancel needs no reinstalls.
+
+Saved profiles keep their fonts installed across later changes, so switching back works offline.
+After a profile is deleted the next install for that kind clears any files it alone needed.
+Removing a personal font explicitly also removes its installed copies, even if an inactive
+profile references them. That profile needs the file added again before it can be tried.
+
 ## Previews live in the Settings process
 
 The page loads each row's `preview` URL with a QML `FontLoader`: Qt fetches it with no disk
 cache and adds it from memory, so it is gone when the Settings window closes. A core-side fetch
-would have to write a file somewhere, and nothing but the fonts in use is kept on disk.
+would have to write the preview to a file.
 
 ## Files
 
 - `~/.local/share/fonts/mars/text/` and `.../code/`: real folders (nothing in the repo provides
-  `.local/share/fonts`, so stow never folds it). Each holds only the files of the applied font
-  of its kind, under their names in the repo (or a kept file's `SHA1.EXT`); every other file
-  there is deleted after each change. The upright face is the catalog font's first file, or for
-  a picked id (`file`, `file:SHA1`) the one file in the folder.
+  `.local/share/fonts`, so stow never folds it). Each holds the last font installed for its kind
+  and those in saved profiles. The upright face is the catalog font's first file or the personal
+  font's `SHA1.EXT`. Older installs used the original name. A single such file can be matched by
+  content hash when its name differs.
 - Downloads land in `.NAME.incoming` files, so half a font never sits under its final name. A
   failed download is deleted; one cut short by a crash is swept by the next change. fontconfig
   (2.18) does scan names starting with a dot: the `fc-scan` check loads the font list, finds the

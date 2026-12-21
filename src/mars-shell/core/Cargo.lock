@@ -2287,7 +2287,9 @@ name = "mars-core-theme"
 version = "0.1.0"
 dependencies = [
  "log",
+ "mars-core-fonts",
  "mars-core-kit",
+ "mars-core-pointer",
  "mars-core-proto",
  "mars-core-settings",
  "mars-core-theme-settings",
@@ -2312,6 +2314,7 @@ dependencies = [
  "mars-wallpaper-collections",
  "regex",
  "rustix",
+ "serde",
  "serde_json",
  "thiserror",
  "toml_edit",

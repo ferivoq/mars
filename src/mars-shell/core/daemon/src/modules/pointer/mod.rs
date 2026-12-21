@@ -12,6 +12,7 @@ mod local;
 mod look;
 mod pictures;
 mod places;
+mod profile;
 mod redrawing;
 mod replacing;
 mod runner;
@@ -28,6 +29,7 @@ use serde_json::Value;
 
 use crate::module::{BoxFuture, Ctx, DEFAULT_COMMAND_TIMEOUT, Module};
 pub use importing::{STAGE_POINTER, stage_pointer};
+pub use profile::{profile_choice, profile_entries};
 use runner::{Runner, TOPIC};
 
 const TRY_TIMEOUT: Duration = Duration::from_mins(5);

@@ -512,6 +512,19 @@ Glyphs are sent as Nerd Font code points.
   `theme.set {scheme?, accent?}` (acting; writes settings.toml and publishes the new colours
   at once; mars-theme runs behind it, coalesced), `theme.try`, `settings.save`, `settings.revert` (a tried choice lives in `<core dir>/trial-settings.toml` until `settings.save`). Schemes carry `tags`, `syntax`, `ansi`.
 
+- State `theme.schedule {mode, day, night, from, to, phase, next, error}`. Mode is `off`,
+  `sunset` or `custom`. Day and night are scheme IDs, from and to are local HH:MM times.
+  Phase is day, night or null. Next is an epoch second or null. Error is a message or null.
+  Command `theme.schedule` takes any nonempty subset of the first five fields and starts
+  or changes the trial. A manual selection lasts until the next boundary.
+- `theme.profiles {}` returns `{profiles: [{name, scheme, accent, wallpaper: bool}]}`.
+  The acting commands `theme.profile_save {name}`, `theme.profile_try {name}` and
+  `theme.profile_delete {name}` return `{}`. Save captures the current saved look. Try starts
+  a new trial shared by the theme, wallpaper, pointer and fonts. Neither replaces a trial.
+  `theme.profile_export {name}` returns `{path}` in Downloads. `theme.profile_import {}`
+  opens the file picker with no timeout and returns `{name}` or `{}` on cancel. Both are acting.
+  A name must be unique. Imports leave the active look unchanged.
+
 ### 3.1a2 `depth`
 - State `depth {model}`: `off` (Depth effects switched off), `downloading`, `offline` (curl
   couldn't reach the host: Activity's row `detail` says "Connection needed"), `failed` (any other failure), `ready`, or
@@ -548,7 +561,8 @@ Glyphs are sent as Nerd Font code points.
   {url|path, strength?}` (core decides the recolour, as `recolours` says; without `strength` the picture is placed at `default_strength`)
   or `{shipped: true}` (alone: back to no picture picked, the scheme in effect's own; `not_found` when it ships none), `wallpaper.follow {on}`, `wallpaper.choose {}` → `{path}` (portal),
   `wallpaper.thumb {url}|{scheme}` → `{path}` (a small JPEG, kept in core's cache; `scheme` names that scheme's shipped picture, shrunk from disk), `wallpaper.strength {value}`, `wallpaper.favourite {scheme, url, on}` (references only), `wallpaper.save {url}` → `{path}` (a copy in Downloads/wallpapers),
-  `wallpaper.effects {darken?, blur?}` (each a strength from 0, off, to 100; always saved, even during a trial: effects are not part of a theme; the UI draws both), `wallpaper.yours_remove {path}`
+  `wallpaper.effects {darken?, blur?}` (0 to 100, zero off). Direct changes save immediately.
+  An appearance profile previews both values until Save or Cancel. `wallpaper.yours_remove {path}`
   (`yours` is `[{path, name, strength}]`, newest first, `strength` the picture's own, `default_strength` until one
   is sent with it; a kept picture shown has `origin` `file:` + its `path`).
   Recolouring runs in the child `mars-recolour`. Exact shapes: modules/theme/CONTEXT.md, "Wire shapes".

@@ -52,6 +52,8 @@ SettingsPage {
     InFlight { id: tryingPicture }
     Topic { id: wallpaperTopic; name: "wallpaper" }
     Topic { id: depthTopic; name: "depth" }
+    preparingTrial: profiles.preparingTrial
+    aside: Menu { id: appearanceMenu }
 
     head: PreviewSection {
         id: preview
@@ -89,6 +91,23 @@ SettingsPage {
         pick: accentPick
         onPicked: role => page.tryAccent(role)
     }
+    Gap { wide: false }
+    SchemeSchedule {
+        menu: appearanceMenu
+        schemes: page.schemes
+        trying: page.trying
+        runFor: page.runFor
+    }
+    Gap { wide: false }
+    SettingsGroup {
+        SettingsRow {
+            title: "Profiles"
+            sub: "Save, try and share your favourite looks"
+            chevron: true
+            clickable: true
+            onClicked: page.enter("profiles")
+        }
+    }
 
     Header { text: "Wallpaper"; above: Tokens.groupGap }
     SettingsGroup {
@@ -114,14 +133,23 @@ SettingsPage {
         onChosen: picture => page.tryPicture(picture)
     }
 
-    subpages: WallpaperEffectsPage {
-        wallpaper: page.wallpaper
-        depthModel: page.depthModel
-        parallaxOn: page.parallaxOn
-        scheme: page.scheme
-        colours: page.colours
-        recolour: page.shownRecoloured
-        strength: page.strength
-        runFor: page.runFor
-    }
+    subpages: [
+        WallpaperEffectsPage {
+            wallpaper: page.wallpaper
+            depthModel: page.depthModel
+            parallaxOn: page.parallaxOn
+            scheme: page.scheme
+            colours: page.colours
+            recolour: page.shownRecoloured
+            strength: page.strength
+            runFor: page.runFor
+        },
+        ThemeProfilesPage {
+            id: profiles
+            trying: page.trying
+            schemes: page.schemes
+            menu: appearanceMenu
+            runFor: page.runFor
+        }
+    ]
 }

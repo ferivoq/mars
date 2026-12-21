@@ -44,6 +44,9 @@ impl Setting<'_> {
         }
         let files = self.files.clone();
         blocking(move || files.trial_ended()).await?;
+        if self.rescheduled().await {
+            self.applier.request(None);
+        }
         self.shown_now().await;
         self.ctx
             .hub
@@ -62,6 +65,7 @@ impl Setting<'_> {
         let Some(tried) = blocking(move || files.trial_ended()).await? else {
             return Ok(());
         };
+        self.rescheduled().await;
         self.shown_now().await;
         let (reply, applied) = Reply::local();
         self.applier.request(Some(reply));

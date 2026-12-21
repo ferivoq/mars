@@ -1,3 +1,4 @@
+use std::fmt::Display;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
@@ -14,7 +15,19 @@ use crate::module::Ctx;
 use crate::modules::wallpaper::following;
 use crate::util::now_ms;
 
-const THEME_TABLE: &str = "theme";
+pub(super) const THEME_TABLE: &str = "theme";
+
+pub(super) fn failed(error: impl Display) -> CmdError {
+    CmdError::new("failed", error.to_string())
+}
+
+pub(super) async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, CmdError> + Send + 'static,
+) -> Result<T, CmdError> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|error| CmdError::new("internal", error.to_string()))?
+}
 
 fn choice_of(args: &Value) -> Result<ThemeChoice, CmdError> {
     let choice = ThemeChoice {
@@ -27,7 +40,7 @@ fn choice_of(args: &Value) -> Result<ThemeChoice, CmdError> {
     Ok(choice)
 }
 
-fn entries_for(
+pub(super) fn entries_for(
     source: &Path,
     file: &Path,
     choice: &ThemeChoice,

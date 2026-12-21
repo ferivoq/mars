@@ -3,6 +3,7 @@ use std::io;
 use std::ops::RangeInclusive;
 use std::path::PathBuf;
 
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use toml_edit::TomlError;
 
@@ -193,7 +194,8 @@ impl Default for GameModeSetting {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct FontChoice {
     pub id: String,
     pub family: String,

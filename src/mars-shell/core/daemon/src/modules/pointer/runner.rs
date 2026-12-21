@@ -30,7 +30,7 @@ use crate::util::inotify::{Event, Inotify, dir_changes};
 use crate::util::xdg;
 
 pub(super) const TOPIC: &str = "pointer";
-const CATALOG_FOLDER: &str = "pointers";
+pub(super) const CATALOG_FOLDER: &str = "pointers";
 const CATALOG_SETTLE: Duration = Duration::from_millis(40);
 const LOGIN_POINTER: &str = "XCURSOR_THEME";
 

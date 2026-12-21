@@ -5,11 +5,11 @@ use std::path::{Path, PathBuf};
 
 use tokio::task::JoinSet;
 
-use super::catalog::RemoteFile;
+use super::catalog::{Catalog, PICKED_FILE_ID, RemoteFile};
 use super::font_kind::FontKind;
 use super::install_error::InstallError;
 use super::yours;
-use crate::modules::theme::settings_file::{Entry, FONT_FAMILY, FONT_ID, FontChoice};
+use crate::modules::theme::settings_file::{self, Entry, FONT_FAMILY, FONT_ID, FontChoice};
 use crate::modules::theme::trial::{Mode, SettingsFiles};
 use crate::util::fontconfig;
 use crate::util::xdg;
@@ -30,6 +30,9 @@ pub(super) fn kind_folder(fonts_folder: &Path, kind: FontKind) -> PathBuf {
 
 pub(super) enum Wanted {
     Default,
+    Forget {
+        id: String,
+    },
     Listed {
         choice: FontChoice,
         files: Vec<RemoteFile>,
@@ -43,6 +46,7 @@ pub(super) enum Wanted {
 pub(super) struct Job {
     pub folder: PathBuf,
     pub kind: FontKind,
+    pub catalog: Catalog,
     pub settings: SettingsFiles,
     pub wanted: Wanted,
 }
@@ -71,8 +75,13 @@ pub(super) async fn installed(job: Job) -> Result<Installed, InstallError> {
     tokio::fs::create_dir_all(&job.folder)
         .await
         .map_err(InstallError::io(&job.folder))?;
+    let mut forgotten = None;
     let (choice, staged) = match job.wanted {
         Wanted::Default => (None, Vec::new()),
+        Wanted::Forget { id } => {
+            forgotten = Some(id);
+            (None, Vec::new())
+        }
         Wanted::Listed { choice, files } => {
             let staged: Vec<Staged> = files
                 .iter()
@@ -95,7 +104,15 @@ pub(super) async fn installed(job: Job) -> Result<Installed, InstallError> {
         return Err(error);
     }
     let folder = job.folder;
-    let upright = tokio::task::spawn_blocking(move || placed(&folder, &staged)).await??;
+    if let Some(id) = forgotten {
+        yours::removed_copies(&folder, &id).await?;
+    }
+    let upright = tokio::task::spawn_blocking(move || {
+        let mut kept = profile_files(job.kind, &job.catalog);
+        kept.extend(staged.iter().map(|file| file.name.clone()));
+        placed(&folder, &staged, &kept)
+    })
+    .await??;
     Ok(Installed { choice, upright })
 }
 
@@ -181,12 +198,27 @@ async fn removed_all(staged: &[Staged]) {
     }
 }
 
-fn placed(folder: &Path, staged: &[Staged]) -> Result<Option<PathBuf>, InstallError> {
+fn profile_files(kind: FontKind, catalog: &Catalog) -> BTreeSet<String> {
+    let mut kept = BTreeSet::new();
+    for id in settings_file::saved_font_ids(kind.as_str()) {
+        if let Some(font) = catalog.font(kind, &id) {
+            kept.extend(font.file_names().map(str::to_owned));
+        } else {
+            kept.extend(yours::file_names(&id));
+        }
+    }
+    kept
+}
+
+fn placed(
+    folder: &Path,
+    staged: &[Staged],
+    kept: &BTreeSet<String>,
+) -> Result<Option<PathBuf>, InstallError> {
     for file in staged {
         let into = folder.join(&file.name);
         fs::rename(&file.incoming, &into).map_err(InstallError::io(&into))?;
     }
-    let kept: BTreeSet<&str> = staged.iter().map(|file| file.name.as_str()).collect();
     let entries = fs::read_dir(folder).map_err(InstallError::io(folder))?;
     for entry in entries.filter_map(Result::ok) {
         let name = entry.file_name();
@@ -208,16 +240,30 @@ pub(super) fn placed_upright(
     catalog_upright: Option<&str>,
 ) -> Option<PathBuf> {
     if yours::is_picked_id(&choice.id) {
-        let entries = fs::read_dir(folder).ok()?;
-        return entries
-            .filter_map(Result::ok)
-            .map(|entry| entry.path())
-            .find(|path| {
-                path.file_name()
-                    .and_then(|name| name.to_str())
-                    .is_some_and(|name| !name.starts_with('.'))
+        if let Some(digest) = yours::digest(&choice.id) {
+            return yours::installed_file(folder, &choice.id).or_else(|| {
+                let old = one_pick(folder)?;
+                (yours::content_sha1(&old).ok()? == digest).then_some(old)
             });
+        }
+        let old = one_pick(folder)?;
+        return (choice.id == PICKED_FILE_ID || yours::id_of(&old) == choice.id).then_some(old);
     }
     let upright = folder.join(catalog_upright?);
     upright.exists().then_some(upright)
+}
+
+fn one_pick(folder: &Path) -> Option<PathBuf> {
+    let mut entries = fs::read_dir(folder)
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| !name.starts_with('.'))
+                && path.symlink_metadata().is_ok_and(|info| info.is_file())
+        });
+    let first = entries.next()?;
+    entries.next().is_none().then_some(first)
 }
