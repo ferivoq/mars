@@ -124,6 +124,7 @@ FocusScope {
     property string chosenView: ""
     property string query: ""
     property alias cursor: choice.cursor
+    readonly property bool roaming: choice.roaming
     property list<string> quickLookSet: []
     property bool tapping: false
     property string renaming: ""
@@ -287,6 +288,12 @@ FocusScope {
         if (next >= 0)
             content.reveal(next)
     }
+    function roam(by: int): void {
+        const next = choice.roam(by)
+        if (next >= 0)
+            content.reveal(next)
+    }
+    function toggleCursor(): void { choice.toggleCursor() }
     function showMenu(index: int, file: var, at: Item, x: real, y: real): void {
         if (file && !isChosen(file.path))
             choose(index, Qt.NoModifier)

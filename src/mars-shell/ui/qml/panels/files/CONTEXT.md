@@ -98,6 +98,10 @@ Contract: `core/INTERFACE.md` section 3.1l `files`. The picker window itself is 
   too, so rows arriving above or a new order don't move them. All are held by `RowChoice` (C++,
   `tests/rowchoicecheck.cpp`); a choice from anywhere (a column, a reply) starts a range.
   Shift keeps the rows picked before that start, and a shrinking range lets go of its own only.
+  Ctrl+arrows move the cursor alone (`roam`) and Ctrl+Space toggles the row under it, as Ctrl+click
+  does; `roaming` rings that row until the next plain choice, since the cursor may then be on a
+  row that isn't chosen, or on one of many that are. Alt+Up goes to the parent folder, and only
+  Enter opens: Ctrl+Down once did, and launched apps by accident.
   Escape in the list clears the choice where `escapeClearsChoice` (the explorer), before a search.
   A tap gives the keyboard to the list, not the row, and so does a view switch.
   A row chosen from outside the shown folder (Just now) is kept by `chooseRow`, so the

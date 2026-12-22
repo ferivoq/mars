@@ -25,6 +25,7 @@ class RowChoice : public QObject
     Q_PROPERTY(QStringList chosen READ chosen WRITE setChosen NOTIFY chosenChanged)
     Q_PROPERTY(QVariantList chosenRows READ chosenRows NOTIFY chosenRowsChanged)
     Q_PROPERTY(int cursor READ cursor WRITE setCursor NOTIFY cursorChanged)
+    Q_PROPERTY(bool roaming READ roaming NOTIFY roamingChanged)
 public:
     explicit RowChoice(QObject *parent = nullptr);
 
@@ -45,12 +46,15 @@ public:
     QVariantList chosenRows() const { return m_chosenRows; }
     int cursor() const { return m_cursor; }
     void setCursor(int cursor);
+    bool roaming() const { return m_roaming; }
 
     Q_INVOKABLE QString idOf(const QString &path) const;
     Q_INVOKABLE bool has(const QString &path) const { return m_chosenSet.contains(path); }
     Q_INVOKABLE void choose(int index, int modifiers);
     Q_INVOKABLE void toggle(int index);
     Q_INVOKABLE int step(int by, int modifiers);
+    Q_INVOKABLE int roam(int by);
+    Q_INVOKABLE void toggleCursor();
     Q_INVOKABLE int typeAhead(const QString &letter);
     Q_INVOKABLE void chooseAll();
     Q_INVOKABLE void chooseRow(const QVariantMap &row);
@@ -66,6 +70,7 @@ Q_SIGNALS:
     void chosenChanged();
     void chosenRowsChanged();
     void cursorChanged();
+    void roamingChanged();
 
 private:
     QVariantMap rowAt(int index) const;
@@ -75,6 +80,9 @@ private:
     QStringList chosenBesides(const QString &path) const;
     QStringList withPicked(const QStringList &paths) const;
     int indexOf(const QString &path) const;
+    int stepped(int by) const;
+    void pick(int index, int modifiers);
+    void setRoaming(bool roaming);
     void changeChosen(const QStringList &chosen);
     void moveCursor(const QString &path, int index);
     void followCursor();
@@ -91,6 +99,7 @@ private:
     QHash<QString, QVariantMap> m_outside;
     QVariantList m_chosenRows;
     int m_cursor = -1;
+    bool m_roaming = false;
     QString m_cursorPath;
     QString m_anchorPath;
     QStringList m_pickedBefore;

@@ -80,6 +80,7 @@ void RowChoice::setTypeAheadMs(int ms)
 
 void RowChoice::setChosen(const QStringList &chosen)
 {
+    setRoaming(false);
     changeChosen(chosen);
     m_anchorPath = chosen.isEmpty() ? QString() : chosen.constLast();
     m_pickedBefore = chosenBesides(m_anchorPath);
@@ -115,6 +116,14 @@ void RowChoice::moveCursor(const QString &path, int index)
     Q_EMIT cursorChanged();
 }
 
+void RowChoice::setRoaming(bool roaming)
+{
+    if (roaming == m_roaming)
+        return;
+    m_roaming = roaming;
+    Q_EMIT roamingChanged();
+}
+
 void RowChoice::followCursor()
 {
     if (m_cursorPath.isEmpty())
@@ -145,6 +154,12 @@ QString RowChoice::pathAt(int index) const
 }
 
 void RowChoice::choose(int index, int modifiers)
+{
+    setRoaming(false);
+    pick(index, modifiers);
+}
+
+void RowChoice::pick(int index, int modifiers)
 {
     const QString path = pathAt(index);
     if (path.isEmpty())
@@ -194,12 +209,28 @@ void RowChoice::toggle(int index)
     choose(index, m_multiple ? Qt::ControlModifier : Qt::NoModifier);
 }
 
+void RowChoice::toggleCursor()
+{
+    pick(m_cursor, Qt::ControlModifier);
+}
+
+int RowChoice::stepped(int by) const
+{
+    return m_count == 0 ? -1 : std::clamp(m_cursor + by, 0, m_count - 1);
+}
+
 int RowChoice::step(int by, int modifiers)
 {
-    if (m_count == 0)
-        return -1;
-    const int next = std::clamp(m_cursor + by, 0, m_count - 1);
+    const int next = stepped(by);
     choose(next, modifiers & Qt::ShiftModifier);
+    return next;
+}
+
+int RowChoice::roam(int by)
+{
+    const int next = stepped(by);
+    setCursor(next);
+    setRoaming(next >= 0);
     return next;
 }
 

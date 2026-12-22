@@ -53,6 +53,7 @@ Item {
         hovered: hover.hovered
         taking: carry.hot
         cursor: !fileItem.ancestor && fileItem.browser.cursor === fileItem.index
+        ringed: cursor && fileItem.browser.roaming
     }
 
     Loader {

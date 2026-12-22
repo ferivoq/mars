@@ -73,6 +73,28 @@ int main()
     choice.choose(2, Qt::ShiftModifier);
     expect("a plain click forgets the rows picked before", choice, {"a", "b"}, 2);
 
+    choice.choose(1, Qt::NoModifier);
+    choice.roam(2);
+    expect("Ctrl and an arrow move the cursor and choose nothing", choice, {"a"}, 3);
+    choice.toggleCursor();
+    expect("Ctrl+Space adds the row under the cursor", choice, {"a", "c"}, 3);
+    choice.roam(1);
+    choice.step(1, Qt::ShiftModifier);
+    expect("Shift then reaches from the last row picked", choice, {"a", "c", "d", "e"}, 5);
+    choice.choose(3, Qt::NoModifier);
+    choice.toggleCursor();
+    expect("Ctrl+Space lets go of a chosen row", choice, {}, 3);
+    choice.roam(1);
+    if (!choice.roaming()) {
+        ++wrong;
+        std::printf("DIFF a cursor moved on its own is not marked\n");
+    }
+    choice.step(1, Qt::NoModifier);
+    if (choice.roaming()) {
+        ++wrong;
+        std::printf("DIFF the mark outlives the next plain choice\n");
+    }
+
     choice.choose(2, Qt::NoModifier);
     choice.setHolding(true);
     list({});

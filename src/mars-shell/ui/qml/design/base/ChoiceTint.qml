@@ -8,10 +8,13 @@ Tint {
     property bool chosen: false
     property bool hovered: false
     property bool cursor: false
+    property bool ringed: false
 
     Concentric.minimum: Tokens.control
     radius: Concentric.largest
     level: hovered ? Tokens.hover : 0
+    border.width: ringed ? Tokens.focusRingWidth : 0
+    border.color: Theme.alpha(Theme.fg, Tokens.focusRingAlpha)
     firm: chosen ? Tokens.selected : cursor ? Tokens.hover : 0
 
     Loader {
