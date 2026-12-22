@@ -60,6 +60,12 @@ void addTexture(Render::CRenderContext& ctx, const SP<Render::ITexture>& tex, co
     Render::IHyprRenderer::addPassElement(ctx, makeUnique<CTexPassElement>(std::move(data)));
 }
 
+void readChangedFonts() {
+    if (FcConfigUptoDate(nullptr) || !FcInitReinitialize())
+        return;
+    pango_fc_font_map_config_changed(PANGO_FC_FONT_MAP(pango_cairo_font_map_get_default()));
+}
+
 void ensureTextures(SCard& c, double scale) {
     if (c.textScale != scale) {
         c.letterTex.reset();
@@ -67,11 +73,15 @@ void ensureTextures(SCard& c, double scale) {
         c.textScale = scale;
     }
     const auto FONT = cfg.font->value();
-    if (!c.iconPixels && !c.letter.empty() && !c.letterTex)
+    const bool LETTER_DUE  = !c.iconPixels && !c.letter.empty() && !c.letterTex;
+    const bool CAPTION_DUE = !c.caption.empty() && !c.captionTex;
+    if (LETTER_DUE || CAPTION_DUE)
+        readChangedFonts();
+    if (LETTER_DUE)
         c.letterTex = g_pHyprRenderer->renderText(c.letter, colorOf(cfg.fg, 1), sc<int>(std::round(LETTER_PX * scale)), false, FONT, 0, 500);
     if (c.iconPixels && !c.iconTex)
         c.iconTex = g_pHyprRenderer->createTexture(c.iconPixels->cairo());
-    if (!c.caption.empty() && !c.captionTex)
+    if (CAPTION_DUE)
         c.captionTex = g_pHyprRenderer->renderText(c.caption, colorOf(cfg.fg, 1), sc<int>(std::round(CAPTION_PX * scale)), false, FONT,
                                                    sc<int>(std::max(1.0, (c.box.w - 48) * scale)));
 }

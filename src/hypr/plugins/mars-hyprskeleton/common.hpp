@@ -52,6 +52,9 @@
 #include <hyprland/src/desktop/history/WindowHistoryTracker.hpp>
 #include <hyprland/src/plugins/PluginSystem.hpp>
 #include <hyprgraphics/image/Image.hpp>
+#include <fontconfig/fontconfig.h>
+#include <pango/pangocairo.h>
+#include <pango/pangofc-fontmap.h>
 #include <lua.hpp>
 
 #include <algorithm>

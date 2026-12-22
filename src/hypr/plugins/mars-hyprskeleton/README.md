@@ -49,6 +49,12 @@ the stack.
 Hyprland draws a workspace that a maximized window covers with a function of its own
 (`renderWorkspaceWindowsFullscreen`), so both render functions are hooked.
 
+## Text
+
+Hyprland reads the list of installed fonts once and keeps it. When a font file is replaced later (a
+new text font in Settings, a font update), text in it comes out as boxes. So before the plugin draws
+a letter or a caption it asks fontconfig whether the fonts changed, and has the list read again if so.
+
 ## Lua
 
 `hl.plugin.mars_hyprskeleton.reserve(token, workspace, icon_path, name, mars, class, scope, show_after_ms, from)`
