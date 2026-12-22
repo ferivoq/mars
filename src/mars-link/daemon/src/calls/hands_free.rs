@@ -28,7 +28,7 @@ const STUCK_AFTER: Duration = Duration::from_secs(6);
 const CLEAR_SETTLE: Duration = Duration::from_millis(1500);
 const PAGE_LIMIT: Duration = Duration::from_secs(5);
 pub(super) const DROP_LIMIT: Duration = Duration::from_secs(5);
-const LISTING_LIMIT: Duration = Duration::from_secs(3);
+pub(super) const LISTING_LIMIT: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Failure {
@@ -114,12 +114,12 @@ impl Link {
 
 pub(super) async fn take(
     bus: &Connection,
-    route: &BluetoothRoute,
-    address: &str,
+    phone: Phone<'_>,
     wanted: Wanted<'_>,
     link: &Link,
+    listing: Duration,
 ) -> Result<Taken, Failure> {
-    let found = attempt(bus, address, wanted, route, link)
+    let found = attempt(bus, phone, wanted, link, listing)
         .await
         .inspect_err(|failure| {
             log::warn!("a call could not be taken on the laptop: {failure:?}");
@@ -130,16 +130,29 @@ pub(super) async fn take(
     })
 }
 
-pub(super) async fn drop_link(route: &BluetoothRoute, device: &str, address: &str, hold: Hold) {
+pub(super) async fn drop_link(
+    route: &BluetoothRoute,
+    device: &str,
+    address: &str,
+    hold: Hold,
+) -> bool {
+    let mut let_go = true;
     if hold != Hold::Nothing {
         let dropped = route.disconnect_hands_free(address, hold == Hold::Made);
         match time::timeout(DROP_LIMIT, dropped).await {
             Ok(Ok(())) => {}
-            Ok(Err(error)) => log::warn!("dropping the hands-free link failed: {error}"),
-            Err(_) => log::warn!("dropping the hands-free link took too long"),
+            Ok(Err(error)) => {
+                log::warn!("dropping the hands-free link failed: {error}");
+                let_go = false;
+            }
+            Err(_) => {
+                log::warn!("dropping the hands-free link took too long");
+                let_go = false;
+            }
         }
     }
     route.call_here(device, false);
+    let_go
 }
 
 trait Dials {
@@ -148,9 +161,10 @@ trait Dials {
     async fn clear(&self);
 }
 
-struct Phone<'a> {
-    route: &'a BluetoothRoute,
-    address: &'a str,
+#[derive(Clone, Copy)]
+pub(super) struct Phone<'a> {
+    pub(super) route: &'a BluetoothRoute,
+    pub(super) address: &'a str,
 }
 
 impl Dials for Phone<'_> {
@@ -272,6 +286,12 @@ enum Shown {
     Gateway,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct Limits {
+    pub(super) deadline: Instant,
+    pub(super) listing: Duration,
+}
+
 pub(super) enum Seen {
     AsWanted(Found),
     Answered(Found),
@@ -292,9 +312,9 @@ pub(super) async fn call_shows(
     listing: &mut Listing,
     address: &str,
     wanted: Wanted<'_>,
-    deadline: Instant,
+    limits: Limits,
 ) -> Result<Seen, Failure> {
-    let linked = shows(bus, listing, deadline, |parts| {
+    let linked = shows(bus, listing, limits.deadline, |parts| {
         shown(parts, address, wanted)
     });
     let call = |parts: &[Part]| {
@@ -303,7 +323,7 @@ pub(super) async fn call_shows(
     let seen = match linked.await {
         None => return Err(Failure::Unreachable),
         Some(Shown::Gateway) => {
-            let listed_by = deadline.min(Instant::now() + LISTING_LIMIT);
+            let listed_by = limits.deadline.min(Instant::now() + limits.listing);
             shows(bus, listing, listed_by, call).await
         }
         seen => seen,
@@ -323,23 +343,29 @@ pub(super) async fn watched(bus: &Connection) -> Result<Listing, Failure> {
 
 async fn attempt(
     bus: &Connection,
-    address: &str,
+    phone: Phone<'_>,
     wanted: Wanted<'_>,
-    route: &BluetoothRoute,
     link: &Link,
+    listing_limit: Duration,
 ) -> Result<Found, Failure> {
+    let Phone { route, address } = phone;
     let deadline = Instant::now() + REACH_LIMIT;
     let mut listing = watched(bus).await?;
     let parts = listed(bus).await.unwrap_or_default();
     if wanted.find(&parts, address).is_none() && !has_gateway(&parts, address) {
         connect(route, address, deadline, link).await?;
     }
-    let found = match call_shows(bus, &mut listing, address, wanted, deadline).await? {
-        Seen::AsWanted(found) => {
+    let limits = Limits {
+        deadline,
+        listing: listing_limit,
+    };
+    let seen = call_shows(bus, &mut listing, address, wanted, limits).await?;
+    let found = match seen {
+        Seen::AsWanted(found) if wanted.ringing => {
             answer(bus, &found).await?;
             found
         }
-        Seen::Answered(found) => {
+        Seen::AsWanted(found) | Seen::Answered(found) => {
             sound_here(bus, &found).await?;
             found
         }

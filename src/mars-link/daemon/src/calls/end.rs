@@ -10,6 +10,8 @@ use super::errand::Errand;
 use super::errand::Whom;
 use super::hands_free;
 use super::hands_free::Failure;
+use super::hands_free::LISTING_LIMIT;
+use super::hands_free::Limits;
 use super::hands_free::Link;
 use super::hands_free::Seen;
 use super::lines::Wanted;
@@ -70,8 +72,12 @@ async fn hung_up(
             log::warn!("{error}");
         }
     }
+    let limits = Limits {
+        deadline,
+        listing: LISTING_LIMIT,
+    };
     let Seen::AsWanted(found) =
-        hands_free::call_shows(bus, &mut listing, address, wanted, deadline).await?
+        hands_free::call_shows(bus, &mut listing, address, wanted, limits).await?
     else {
         return Err(Failure::Elsewhere);
     };

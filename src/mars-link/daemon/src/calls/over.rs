@@ -24,12 +24,44 @@ const SOUND_GRACE: Duration = Duration::from_secs(3);
 const BACKOFF_FIRST: Duration = Duration::from_secs(1);
 const BACKOFF_MOST: Duration = Duration::from_secs(30);
 const NEVER: Duration = Duration::from_hours(1);
+const DISCONNECTED: &str = "disconnected";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum End {
     Over,
     Lost,
     SoundMoved,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Step {
+    Alerting,
+    Active,
+}
+
+impl Step {
+    fn of(state: &str) -> Option<Self> {
+        match state {
+            "alerting" => Some(Self::Alerting),
+            "active" => Some(Self::Active),
+            _ => None,
+        }
+    }
+}
+
+struct Teller {
+    events: mpsc::UnboundedSender<Event>,
+    generation: u64,
+}
+
+impl Teller {
+    fn tell(&self, state: &str) {
+        if let Some(step) = Step::of(state) {
+            self.events
+                .send(Event::HereState(self.generation, step))
+                .ok();
+        }
+    }
 }
 
 pub(super) fn watch(
@@ -39,9 +71,13 @@ pub(super) fn watch(
     events: mpsc::UnboundedSender<Event>,
 ) -> JoinHandle<()> {
     tokio::spawn(async move {
+        let teller = Teller {
+            events: events.clone(),
+            generation,
+        };
         let mut wait = BACKOFF_FIRST;
         let end = loop {
-            match until_over(&bus, &found).await {
+            match until_over(&bus, &found, &teller).await {
                 Ok(end) => break end,
                 Err(error) => {
                     log::warn!("the hands-free call can't be watched, trying again: {error}");
@@ -61,11 +97,14 @@ struct Signals {
     states: MessageStream,
 }
 
-async fn until_over(bus: &Connection, found: &Found) -> zbus::Result<End> {
+async fn until_over(bus: &Connection, found: &Found, teller: &Teller) -> zbus::Result<End> {
     let mut signals = signals(bus, found).await?;
     let parts = listed(bus).await?;
-    if !parts.iter().any(|part| part.path == found.call) {
+    let Some(part) = parts.iter().find(|part| part.path == found.call) else {
         return Ok(End::Over);
+    };
+    if let Some(line) = &part.call {
+        teller.tell(&line.state);
     }
     let mut quiet = transport::state(bus, &found.gateway)
         .await
@@ -88,12 +127,15 @@ async fn until_over(bus: &Connection, found: &Found) -> zbus::Result<End> {
                 }
             }
             Some(Ok(message)) = signals.changes.next() => {
-                let over = message
+                let state = message
                     .body()
                     .deserialize::<(String, HashMap<String, OwnedValue>, Vec<String>)>()
-                    .is_ok_and(|(_, properties, _)| is_over(&properties));
-                if over {
-                    return Ok(End::Over);
+                    .ok()
+                    .and_then(|(_, properties, _)| state_of(&properties));
+                match state.as_deref() {
+                    Some(DISCONNECTED) => return Ok(End::Over),
+                    Some(state) => teller.tell(state),
+                    None => {}
                 }
             }
             Some(Ok(message)) = signals.states.next() => {
@@ -155,11 +197,10 @@ async fn signals(bus: &Connection, found: &Found) -> zbus::Result<Signals> {
     })
 }
 
-fn is_over(properties: &HashMap<String, OwnedValue>) -> bool {
+fn state_of(properties: &HashMap<String, OwnedValue>) -> Option<String> {
     properties
         .get("State")
         .and_then(|value| String::try_from(value.try_clone().ok()?).ok())
-        .is_some_and(|state| state == "disconnected")
 }
 
 #[cfg(test)]
@@ -176,9 +217,36 @@ mod tests {
     }
 
     #[test]
-    fn a_call_is_over_when_it_reads_disconnected() {
-        assert!(is_over(&state("disconnected")));
-        assert!(!is_over(&state("active")));
-        assert!(!is_over(&HashMap::new()));
+    fn a_line_reads_its_state() {
+        assert_eq!(
+            state_of(&state(DISCONNECTED)).as_deref(),
+            Some(DISCONNECTED)
+        );
+        assert_eq!(state_of(&HashMap::new()), None);
+    }
+
+    #[test]
+    fn only_alerting_and_active_are_told_as_steps() {
+        assert_eq!(Step::of("alerting"), Some(Step::Alerting));
+        assert_eq!(Step::of("active"), Some(Step::Active));
+        for other in ["dialing", "held", "incoming", DISCONNECTED] {
+            assert_eq!(Step::of(other), None, "{other}");
+        }
+    }
+
+    #[test]
+    fn a_step_is_told_for_the_call_here_it_belongs_to() {
+        let (events, mut told) = mpsc::unbounded_channel();
+        let teller = Teller {
+            events,
+            generation: 4,
+        };
+        teller.tell("dialing");
+        teller.tell("alerting");
+        assert!(matches!(
+            told.try_recv(),
+            Ok(Event::HereState(4, Step::Alerting))
+        ));
+        assert!(told.try_recv().is_err());
     }
 }

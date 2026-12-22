@@ -13,6 +13,7 @@ use zbus::zvariant::OwnedValue;
 use zbus::zvariant::Value;
 
 use super::lines::CALL;
+use super::lines::GATEWAY;
 use super::lines::TELEPHONY;
 use super::lines::TELEPHONY_PATH;
 use super::lines::TRANSPORT;
@@ -95,6 +96,17 @@ pub(super) async fn set_reject(bus: &Connection, gateway: &str, on: bool) -> Res
     )
     .await
     .map(|_| ())
+}
+
+pub(super) async fn send_tones(bus: &Connection, gateway: &str, tones: &str) -> Result<(), String> {
+    for tone in tones.chars().map(String::from) {
+        bounded(
+            "sending a tone",
+            bus.call_method(Some(TELEPHONY), gateway, Some(GATEWAY), "SendTones", &tone),
+        )
+        .await?;
+    }
+    Ok(())
 }
 
 pub(super) async fn states(bus: &Connection, gateway: &str) -> zbus::Result<MessageStream> {
@@ -245,6 +257,25 @@ pub(super) async fn sound_arrives(
         }
     }
     seen
+}
+
+pub(super) async fn sound_leaves(
+    bus: &Connection,
+    states: &mut MessageStream,
+    gateway: &str,
+    limit: Duration,
+) -> bool {
+    let out = |word: &str| Sound::of(word) == Sound::Out;
+    if state(bus, gateway).await.is_none_or(|word| out(&word)) {
+        return true;
+    }
+    let deadline = Instant::now() + limit;
+    while let Ok(Some(Ok(message))) = time::timeout_at(deadline, states.next()).await {
+        if state_in(&message).is_some_and(|word| out(&word)) {
+            return true;
+        }
+    }
+    false
 }
 
 #[cfg(test)]

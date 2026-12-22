@@ -26,6 +26,7 @@ fn ringing(number: &str, alone: bool) -> Wanted<'_> {
         ringing: true,
         number,
         alone,
+        before: &[],
     }
 }
 
@@ -34,6 +35,7 @@ fn live(number: &str, alone: bool) -> Wanted<'_> {
         ringing: false,
         number,
         alone,
+        before: &[],
     }
 }
 
@@ -102,7 +104,9 @@ fn a_ringing_call_was_answered_on_the_phone_when_it_is_listed_answered() {
         gateway("/t/ag1", ADDRESS),
         call("/t/ag1/call1", "active", "+15550101"),
     ];
-    let found = wanted.answered_since(&answered, ADDRESS).expect("the answered call");
+    let found = wanted
+        .answered_since(&answered, ADDRESS)
+        .expect("the answered call");
     assert_eq!(found.call, "/t/ag1/call1");
     assert!(wanted.answered_since(&rig(), ADDRESS).is_none());
     assert!(wanted.answered_since(&answered[..1], ADDRESS).is_none());
@@ -116,7 +120,11 @@ fn a_ringing_call_was_answered_on_the_phone_when_it_is_listed_answered() {
         call("/t/ag1/call1", "disconnected", "+15550101"),
     ];
     assert!(wanted.answered_since(&left_over, ADDRESS).is_none());
-    assert!(live("5550101", true).answered_since(&answered, ADDRESS).is_none());
+    assert!(
+        live("5550101", true)
+            .answered_since(&answered, ADDRESS)
+            .is_none()
+    );
 }
 
 #[test]
@@ -125,16 +133,40 @@ fn another_call_answered_on_the_phone_is_not_the_ringing_one_answered() {
         gateway("/t/ag1", ADDRESS),
         call("/t/ag1/call1", "active", "+15550199"),
     ];
-    assert!(ringing("5550101", false).answered_since(&another, ADDRESS).is_none());
-    assert!(ringing("5550101", true).answered_since(&another, ADDRESS).is_none());
-    assert!(ringing("", false).answered_since(&another, ADDRESS).is_none());
-    assert!(ringing("", true).answered_since(&another, ADDRESS).is_some());
+    assert!(
+        ringing("5550101", false)
+            .answered_since(&another, ADDRESS)
+            .is_none()
+    );
+    assert!(
+        ringing("5550101", true)
+            .answered_since(&another, ADDRESS)
+            .is_none()
+    );
+    assert!(
+        ringing("", false)
+            .answered_since(&another, ADDRESS)
+            .is_none()
+    );
+    assert!(
+        ringing("", true)
+            .answered_since(&another, ADDRESS)
+            .is_some()
+    );
     let unnamed = vec![
         gateway("/t/ag1", ADDRESS),
         call("/t/ag1/call1", "active", ""),
     ];
-    assert!(ringing("5550101", false).answered_since(&unnamed, ADDRESS).is_none());
-    assert!(ringing("5550101", true).answered_since(&unnamed, ADDRESS).is_some());
+    assert!(
+        ringing("5550101", false)
+            .answered_since(&unnamed, ADDRESS)
+            .is_none()
+    );
+    assert!(
+        ringing("5550101", true)
+            .answered_since(&unnamed, ADDRESS)
+            .is_some()
+    );
 }
 
 #[test]
@@ -266,4 +298,69 @@ fn a_call_without_a_number_matches_only_when_it_is_the_one_ringing() {
         matching(&parts[..2], ADDRESS, "").expect("a call").call,
         "/t/ag1/call1"
     );
+}
+
+#[test]
+fn a_placed_call_is_its_dialing_or_alerting_line_by_number() {
+    let placed = live("5550100", true);
+    for state in ["dialing", "alerting", "active"] {
+        let parts = vec![
+            gateway("/t/ag2", ADDRESS),
+            call("/t/ag2/call1", "held", "+15550199"),
+            call("/t/ag2/call2", state, "+15550100"),
+        ];
+        assert_eq!(
+            placed.find(&parts, ADDRESS).expect(state).call,
+            "/t/ag2/call2"
+        );
+        assert!(placed.answered_since(&parts, ADDRESS).is_none());
+    }
+    let unlisted = vec![
+        gateway("/t/ag2", ADDRESS),
+        call("/t/ag2/call1", "active", "+15550199"),
+    ];
+    assert!(placed.find(&unlisted, ADDRESS).is_none());
+    let ringing = vec![
+        gateway("/t/ag2", ADDRESS),
+        call("/t/ag2/call1", "incoming", "+15550100"),
+    ];
+    assert!(placed.find(&ringing, ADDRESS).is_none());
+}
+
+#[test]
+fn a_placed_call_with_pause_digits_is_its_line_by_the_dialed_part() {
+    let placed = live("5550100,,42#", false);
+    let parts = vec![
+        gateway("/t/ag2", ADDRESS),
+        call("/t/ag2/call1", "active", "+15550199"),
+        call("/t/ag2/call2", "dialing", "+15550100"),
+    ];
+    assert_eq!(
+        placed.find(&parts, ADDRESS).expect("the placed call").call,
+        "/t/ag2/call2"
+    );
+}
+
+#[test]
+fn a_line_answered_before_the_place_is_never_the_placed_call() {
+    let parts = vec![
+        gateway("/t/ag2", ADDRESS),
+        call("/t/ag2/call1", "active", ""),
+    ];
+    let before = answered_lines(&parts, ADDRESS);
+    assert_eq!(before, vec!["/t/ag2/call1".to_owned()]);
+    let placed = Wanted {
+        ringing: false,
+        number: "5550100",
+        alone: true,
+        before: &before,
+    };
+    assert!(placed.find(&parts, ADDRESS).is_none());
+    let mut later = parts.clone();
+    later.push(call("/t/ag2/call2", "active", ""));
+    assert_eq!(
+        placed.find(&later, ADDRESS).expect("the new line").call,
+        "/t/ag2/call2"
+    );
+    assert!(live("5550100", true).find(&parts, ADDRESS).is_some());
 }

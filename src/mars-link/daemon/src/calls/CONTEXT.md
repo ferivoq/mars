@@ -13,17 +13,20 @@ side reports it: a cellular call, and a call of an app that places its calls thr
 
 Files: `call.rs` (one device call, its dict, `Own`), `held.rs` (the held calls and the view),
 `events.rs` (what the actor is told), `actions.rs` (answer, hang up, mute, release, stop),
-`errand.rs` (the one task under way, an answer or an end: its start, its cancelling), `hands_free.rs` (taking
+`errand.rs` (the one task under way, an answer, an end, a place or a bring: its start, its cancelling),
+`place.rs` (placing a call: the SIMs, the placeholder, the ended card), `hands_free.rs` (taking
 the call: link, wait for the call), `answer.rs` (the answer and the wait for its sound), `end.rs`
-(ending a call on the phone over hands-free), `over.rs` (watching the call here), `transport.rs` and `lines.rs`
+(ending a call on the phone over hands-free), `moving.rs` (the in-call controls: tones, the sound
+to the phone or here), `over.rs` (watching the call here), `transport.rs` and `lines.rs`
 (PipeWire's Telephony: its calls, the call sound, bounded calls), `uplink.rs` (mute), `server.rs`
-(the bus object), `words.rs` (the sentences).
+(the bus object), `book_reads.rs` (the `Phone` property and the phone book reads as dicts),
+`words.rs` (the sentences).
 
 ## Packets
 
 Device → laptop:
 - `mars.call {key, state: "ringing"|"active", name, number?, video, since?, hands_free?, can: [..], status?}`:
-  posted or changed. `key` is the notification key (at most 512), `name` 300 characters, `number` 64
+  posted or changed. `key` is the notification key (at most 512), `name` 300 characters, `number` 80
   (control characters dropped); no name falls back to the number, then "Unknown". An unknown
   `state`, no key or a wrong type drops it. `since` is ms; without it the laptop's clock at the
   first packet of an active call counts. `can` lists the intents the notification carries
@@ -38,12 +41,19 @@ Device → laptop:
 - `mars.call.active {keys}`: the device's full set, sent after each snapshot; the device's calls
   whose key isn't listed are dropped.
 - `mars.call.pressed {key, what, done, needs?: "open_here"|"unsupported"|"phone_calls"}`: the answer to a press.
+- `mars.call` also carries `state: "calling"` (an outgoing dialer call not connected yet) and
+  `placed: "place:N"` (64 at most), the place request the notification belongs to.
+- `mars.call.placed {key, done, needs?: "phone_calls"|"choose_sim"|"unsupported"}`: the answer to a place.
+- `mars.call.sims {sims: [{id, label}], default?}`: the device's SIMs, sent when a link opens and
+  when they change. No `default`, or one not listed, means the phone asks each time; an empty
+  list means it can't place calls.
 
-Laptop → device: `mars.call.press {key, what: "answer"|"decline"|"hang_up"}` (a `can` of `answer` is ignored). `answer` goes with
+Laptop → device: `mars.call.press {key, what: "answer"|"decline"|"hang_up"}` (a `can` of `answer` is ignored; `hang_up` also takes a place key);
+`mars.call.place {key, number, sim}`. `answer` goes with
 every take that starts; its reply only matters when it `needs` `phone_calls` (a notice, no note:
 the take's own end sets the note), and it is never reported overdue.
 
-All five are in `mars.capabilities`.
+All of them are in `mars.capabilities`, as are the phone book's (`../phone_book`).
 
 ## Held calls
 
@@ -60,7 +70,9 @@ at `/org/mars/Inbox`, interface `org.mars.Inbox1`.
   whose call shows (empty without), `Call` an `a{sv}`. PropertiesChanged for `Call` and `Account`
   when the shown call changes.
 - `Call`: `{id: key, state, name, line: number, since: s, video, phone: true, answer, here, muted,
-  taking, ending, decline, hang_up, status?, note?}`; an empty dict without a call. `answer` is true when the call
+  taking, ending, decline, hang_up, status?, note?, picture?}`; an empty dict without a call. `picture`
+  is the path of the caller's contact picture (`PhoneBook::caller_picture`), left out until it is
+  on disk: publishing the call asks for it, and `Call` is told again as the book moves. `answer` is true when the call
   shown is ringing, is a hands-free call (`mars.call` carries `hands_free: true`, read in
   `call.rs`, default false: the app sets it for the phone's dialer and for an app that holds
   Android's `MANAGE_OWN_CALLS`, so a call of an app that rings on its own never offers Answer),
@@ -90,7 +102,9 @@ at `/org/mars/Inbox`, interface `org.mars.Inbox1`.
   "The take, step by step".
 - A `Call1` is matched to the call by the phone's Bluetooth address (the gateway's `Address`)
   and state `incoming` or `waiting`. If the card's call has a number, only an incoming call whose
-  `LineIdentification` ends like it matches; with no number, a call matches only when it is the
+  `LineIdentification` is the same number matches (`crate::phone_numbers::same_number`, the
+  daemon's one number rule, also the phone book's: digits of the part before the first `,` or
+  `;`; a leading trunk 0 of a number without `+` or `00` is dropped when seven digits stay; seven or more compare their last ten at most, shorter ones all); with no number, a call matches only when it is the
   one incoming call. Otherwise nothing is answered.
 - `HangUp()`: refused with "The call is being answered here" for the call an answer is under
   way for (the take is never cancelled by a hang up), and ignored while that call's end is;
@@ -249,7 +263,7 @@ Hang up of a hands-free call then ends over hands-free in its place (`Actor::end
 - `needs: "unsupported"` (Android below 14, or a laptop without the marker) -> notice "<device>
   can't be declined from this laptop", note "The phone can't decline from the laptop".
 - `needs: "phone_calls"` (the app may not end the phone's own calls yet; it asks on the phone)
-  -> notice "Allow Mars Link on <device> to end calls from this laptop", note "Allow Mars Link
+  -> notice "Allow Mars Link on <device> to make, answer and end calls from this laptop", note "Allow Mars Link
   to end calls on the phone, then try again".
 - `done: false` with no `needs` -> notice "<device> couldn't press that", note "The phone didn't
   take the press".
@@ -257,3 +271,127 @@ Hang up of a hands-free call then ends over hands-free in its place (`Actor::end
 - The link is gone at the press -> "<device> isn't connected" (no note: nothing is waiting).
 
 Contents are never logged.
+
+## Calls placed from the laptop
+
+`Dial(s number, s sim)` places a call on the phone book's device (`PhoneBook::shown`) when it
+has SIMs, else on the linked device that sent SIMs last. Spaces, dashes, dots, slashes and
+brackets are dropped; the rest must be `0-9 * # , ;` after an optional leading `+`, at most 80
+(`call::LONGEST_NUMBER`, also the clip of a card's number), with a digit before the first
+pause, or it fails with "That number can't be called". It fails with "A call is already under
+way" while a call is here, an errand is under way or a place is; with no SIMs it says what the
+latest phone's SIMS packet `needs` (`phone_calls`: "Allow Mars Link on DEVICE to make, answer and
+end calls from this laptop"; `calls_off`: "Turn on calls from this laptop in Mars Link on
+DEVICE"), else "No linked phone can place calls". A `sim` not among the phone's fails with "That SIM
+isn't on the phone". It returns once the place packet is sent and the take has started.
+
+SIMS (`sims.rs`): `{sims: [{id, label}], default?, needs?}`; ids at most 128, labels 80, a
+default not listed is dropped, `needs` kept only when known (`phone_calls`, `calls_off`).
+`Dialer::sims_by_device` and `Sims::needs` are what `book_reads.rs` reads for the `Phone`
+property.
+
+1. The key is `place:N`. A placeholder call (`calling`, named from the phone book by the end of
+   its number, else by the number, the SIM's label
+   when the phone has two or more, the SIM id for Call again) is held under the device: a
+   `mars.call.active` never drops it, so `check_errand` leaves the errand alone.
+2. `mars.call.place` goes out, always with the chosen SIM's id (the one asked for, else the
+   default, else the first: the SIM the card shows), and the take starts at the same moment:
+   errand `Place`, `Wanted {ringing: false, number, alone}` with `alone` true only when the
+   placeholder is the phone's one card, and a listing limit of 8 s (the line is listed only once
+   the phone has placed the call). Lines already `active` or `held` when the take starts
+   (`Wanted::before`) are never taken by the unknown-number fallbacks, so another call's sound is
+   never brought here; the number match uses the dialed part, so pause digits don't stop it. A live line found is not
+   answered: the take only waits for the sound (`sound_here`). Without a Bluetooth route the
+   call is placed and its sound stays on the phone.
+3. The place is tracked in `../presses.rs` as the press `place`. `.placed` with `done` false
+   ends it with "Choose a SIM on your phone", the phone_calls note (and its notice), "The phone
+   can't place calls from the laptop" or "The phone didn't place the call"; no answer in 15 s
+   with "Couldn't reach DEVICE".
+4. The `mars.call` whose `placed` names the place replaces the placeholder (the dialed name and
+   number stay while the phone tells none, `keep_dialed`: its first notice says only "Call"): the place, the call
+   here and the errand move to the notification's key, and its packets keep the SIM fields.
+5. The call here starts as the placeholder, still `calling`. `over.rs` tells the line's
+   `alerting` (`alerting: true`, "Ringing") and `active` (the call becomes active, `since` now).
+   The line is preferred to the app's guess; without a call here the app's state shows.
+   A take that fails leaves the call on the phone, noted "The call's sound stayed on the phone"
+   (or the Bluetooth note when the phone wasn't reached); a line that went away notes nothing.
+6. The place ends when its call is neither held nor here and no take is under way. If it never
+   became active (by the line or by the app) and was not hung up from here, an ended card says
+   "No answer". A placeholder that no phone card joined and that isn't here 45 s after the place
+   (`JOIN_LIMIT`, in the actor's `next_due`) ends as a failed place: the take is aborted and the
+   card says "Couldn't place the call". `.placed` with `needs: "calls_off"` ends it with "Calls
+   from the laptop are off on the phone" and the calls_off notice.
+
+An ended card (`state: "ended"`, `close`, `again` when it has a number, `note` the words) shows
+only while no other call does, 20 s at most (`ENDED_SHOWN`), until `Close()` or the next place.
+
+Hang up of the call being placed, until it is reached (`HangUp::Cancel` in `Standing`; once the
+line or the app says active it is hung up like any call, press then hands-free): the call here is hung up with
+`Call1.Hangup`; otherwise the take is aborted and its link let go, the app is pressed `hang_up`
+with the current key (the place key until the notification came), the placeholder is dropped or
+the notification's call is closing, and a line for that number that shows within 5 s is hung up
+(`alone: false`, so a line that may be another call is never touched). That late watch is the
+dialer's one `late` task: the next `Dial` aborts it before anything is sent, so it never hangs up
+a redial. `HangupAll` is never used.
+
+The dict adds `alerting` (while calling), `keypad` (the call is here), `sim` and `sim_id`, and
+`hang_up` is true while calling.
+
+## In-call controls
+
+They work on any phone call, received or placed, while its line is on hands-free.
+
+- `SendTones(s tones)`: `0-9 * # A-D`, one to 32, else `InvalidArgs`; only for the call here
+  ("This call is not on this laptop"). `AudioGateway1.SendTones` on the call's gateway, once
+  per tone (PipeWire puts its whole string in one `AT+VTS`, which takes a single key), each bounded
+  like every Telephony call; the tones are never logged.
+- `SoundToPhone()`: only for the call here, and not while an errand is under way. The call here
+  is let go at once (its watcher with it, so no "moved" notice). A hands-free link the laptop
+  made is dropped right away, which moves the sound. Otherwise `RejectSCO` is set true,
+  the reply waits until the transport leaves `active`/`pending` (3 s at most,
+  `transport::sound_leaves`; `RejectSCO` refuses only a new SCO link), and the link is dropped
+  the way `release` drops it (`drop_after`: the refusal runs first in the releasing chain). If
+  the sound didn't leave, that link is dropped too, and the reply fails only without Bluetooth to
+  drop it. A call the line said is connected stays active when the app still says `calling`
+  (`keeping_what_is_known`). The phone's card shows again from its packets, now with `bring_here`.
+- `SoundHere()`: errand `Bring` on the call shown, refused unless `bring_here`. No press is
+  sent: the take finds the live line (`Wanted {ringing: false}`) and waits for its sound
+  (`sound_here`), like a place. Success makes it the call here with its clock kept; a failure
+  notes it as a place does ("The call's sound stayed on the phone", or the Bluetooth note; a line
+  that went away notes nothing). Hang up while bringing presses the phone (`HangUp::Press`).
+
+Dict: `keypad` is true for the call here; `to_phone` for the call here while no errand is under
+way (`Own.idle`); `bring_here` for an active hands-free call of a hands-free ready phone with no
+call here and no errand under way (`Own.bring`, `DeviceCall::bring_shows`). `taking` covers
+`Bring` too (`Own::taking`; `answering` stays the Answer errand only, which Answer and Hang up
+refuse during).
+
+## The phone and its book on the bus
+
+The phone is the phone book's `shown()` device: the most recently linked device that has a book
+(linked ones first), so the book and history stay after the phone disconnects. SIMs only say
+whether and how a call can be placed: after every event the actor puts every device's SIMs in a
+`watch` (`pick_phone`, `Picked`, only when they moved), and the bus object takes the shown
+device's from it at read time.
+
+- `Phone` (property, `a{sv}`): `{device, name, linked, sims: [{id, label}], default_sim, missed,
+  needs, calls, people, pictures}`; empty while no device has a book. `default_sim` is the
+  default SIM's id, else the first's, "" when there is none; `sims` is empty and `default_sim` ""
+  while not linked. `needs` is the book's needs (`contacts`, `call_log`) plus the SIMS packet's
+  (`phone_calls`). `book_reads::follow` signals PropertiesChanged whenever the phone book's
+  `changes()` or the SIMs move.
+- `RecentCalls(u limit) -> aa{sv}`: `{id, number, kind, when: x (ms), seconds: t, name?, person?,
+  picture?, picture_path?, sim_id?, sim?}`. `sim_id` is the raw SIM id (for Call again); `sim` is
+  its label from the phone's SIMs, when the phone still has that SIM. Core shows the label only
+  with two or more. `picture` is the matched person's picture hash.
+- `PhoneBook() -> aa{sv}`: `{id, name, numbers: [{number, label}], starred, picture?,
+  picture_path?}`, by name. `picture` is the hash; `picture_path` the JPEG's absolute path, only
+  when it is on disk.
+- `ContactPicture(s id) -> s`: asks the phone for a picture not on disk yet (while linked) and
+  returns "", or the path when it is already there; the `pictures` stamp moves once it is
+  written, and a re-read of the rows then carries `picture_path`.
+- `NameFor(s number) -> s`: the contact's name for a number (`phone_numbers::same_number`), ""
+  when none. The daemon is the only place on the laptop that matches numbers to people.
+- `CallsSeen()`: the Calls view opened; `missed` counts from now.
+
+All of them answer empty (or do nothing) while there is no phone.

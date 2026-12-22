@@ -134,9 +134,9 @@ fn a_device_that_unlinks_or_is_forgotten_loses_its_call() {
 fn answer_shows_for_a_ringing_call_of_a_phone_that_is_ready() {
     let mut held = Held::default();
     held.heard("one", "Pixel", DeviceCall::read(&told(), 0).unwrap());
-    assert!(held.view(&mine(false), None).own.answer);
-    assert!(!plain(&held).own.answer);
-    assert!(!held.view(&mine(true), None).own.answer);
+    assert!(held.view(&mine(false), None).own.offers.answer);
+    assert!(!plain(&held).own.offers.answer);
+    assert!(!held.view(&mine(true), None).own.offers.answer);
     assert_eq!(
         held.view(&mine(true), None).own.errand,
         Some(Errand::Answer)
@@ -144,7 +144,7 @@ fn answer_shows_for_a_ringing_call_of_a_phone_that_is_ready() {
     held.heard("two", "Tab", DeviceCall::read(&told(), 0).unwrap());
     let shown = held.view(&mine(false), None);
     assert_eq!(shown.account, "Tab");
-    assert!(!shown.own.answer);
+    assert!(!shown.own.offers.answer);
 }
 
 #[test]
@@ -153,7 +153,7 @@ fn a_call_being_ended_from_here_says_so_and_offers_no_answer() {
     held.heard("one", "Pixel", DeviceCall::read(&told(), 0).unwrap());
     let view = held.view(&doing(Some(Errand::End), "one"), None);
     assert_eq!(view.own.errand, Some(Errand::End));
-    assert!(!view.own.answer);
+    assert!(!view.own.offers.answer);
     let dict = view.call.unwrap().dict(view.own);
     assert!(bool::try_from(dict["ending"].try_clone().unwrap()).unwrap());
 }
@@ -164,8 +164,13 @@ fn a_call_being_answered_here_offers_no_end_of_its_own() {
     let mut bare = told();
     bare["can"] = json!([]);
     held.heard("one", "Pixel", DeviceCall::read(&bare, 0).unwrap());
-    assert!(!held.view(&mine(true), None).own.ends);
-    assert!(held.view(&doing(Some(Errand::End), "one"), None).own.ends);
+    assert!(!held.view(&mine(true), None).own.offers.ends);
+    assert!(
+        held.view(&doing(Some(Errand::End), "one"), None)
+            .own
+            .offers
+            .ends
+    );
 }
 
 #[test]
@@ -178,9 +183,9 @@ fn a_call_the_laptop_hung_up_stays_ending_and_leaves_other_calls_as_they_were() 
     };
     let own = held.view(&closing("one"), None).own;
     assert_eq!(own.errand, Some(Errand::End));
-    assert!(!own.answer);
+    assert!(!own.offers.answer);
     let other = held.view(&closing("two"), None).own;
-    assert!(other.errand.is_none() && other.answer && other.ends);
+    assert!(other.errand.is_none() && other.offers.answer && other.offers.ends);
 }
 
 #[test]
@@ -189,7 +194,7 @@ fn another_call_shown_during_an_errand_is_neither_being_answered_nor_ended() {
     held.heard("one", "Pixel", DeviceCall::read(&told(), 0).unwrap());
     for errand in [Errand::Answer, Errand::End] {
         let own = held.view(&doing(Some(errand), "two"), None).own;
-        assert!(own.errand.is_none() && !own.answer && !own.ends);
+        assert!(own.errand.is_none() && !own.offers.answer && !own.offers.ends);
     }
 }
 
@@ -200,11 +205,11 @@ fn a_hands_free_call_of_a_ready_phone_can_be_ended_from_here_whatever_its_button
     bare["can"] = json!([]);
     held.heard("one", "Pixel", DeviceCall::read(&bare, 0).unwrap());
     let view = held.view(&mine(false), None);
-    assert!(view.own.ends);
+    assert!(view.own.offers.ends);
     let dict = view.call.unwrap().dict(view.own);
     assert!(bool::try_from(dict["decline"].try_clone().unwrap()).unwrap());
     let unready = plain(&held);
-    assert!(!unready.own.ends);
+    assert!(!unready.own.offers.ends);
     let dict = unready.call.unwrap().dict(unready.own);
     assert!(!bool::try_from(dict["decline"].try_clone().unwrap()).unwrap());
 }
@@ -223,19 +228,19 @@ fn a_second_ringing_call_cannot_be_answered_while_one_is_here_and_is_not_here_it
     let view = held.view(&mine(false), Some(&taken));
     assert_eq!(view.call.as_ref().unwrap().name, "Alice");
     assert!(view.own.here.is_none());
-    assert!(!view.own.answer);
+    assert!(!view.own.offers.answer);
 }
 
 #[test]
 fn a_ringing_call_cannot_be_answered_here_while_the_phone_has_an_active_call() {
     let mut held = Held::default();
     held.heard("one", "Pixel", DeviceCall::read(&told(), 0).unwrap());
-    assert!(held.view(&mine(false), None).own.answer);
+    assert!(held.view(&mine(false), None).own.offers.answer);
     let active = json!({"key": "a", "state": "active", "name": "A"});
     held.heard("one", "Pixel", DeviceCall::read(&active, 0).unwrap());
     let view = held.view(&mine(false), None);
     assert_eq!(view.call.as_ref().unwrap().name, "Alice");
-    assert!(!view.own.answer);
+    assert!(!view.own.offers.answer);
     assert!(held.has_call("one"));
     assert!(!held.has_call("two"));
 }
@@ -268,4 +273,97 @@ fn a_device_knows_which_keys_it_holds() {
     assert!(held.has_key("one", "0|com.example.incall|1"));
     assert!(!held.has_key("one", "other"));
     assert!(!held.has_key("two", "0|com.example.incall|1"));
+}
+
+#[test]
+fn a_placeholder_stays_through_a_full_set_and_bars_answering_another_call() {
+    let mut held = Held::default();
+    let placeholder = DeviceCall::placing("place:1".to_owned(), "", "5550100", 0);
+    held.heard("one", "Pixel", placeholder);
+    held.keep_only("one", &HashSet::new());
+    assert!(held.has_call("one"));
+    assert_eq!(plain(&held).call.unwrap().phase, Phase::Calling);
+    held.heard("one", "Pixel", DeviceCall::read(&told(), 0).unwrap());
+    let view = held.view(&mine(false), None);
+    assert_eq!(view.call.unwrap().name, "Alice");
+    assert!(!view.own.offers.answer);
+    held.ended("one", "place:1");
+    assert!(held.view(&mine(false), None).own.offers.answer);
+}
+
+fn active_hands_free() -> DeviceCall {
+    let active = json!({"key": KEY, "state": "active", "name": "Bob", "hands_free": true});
+    DeviceCall::read(&active, 0).unwrap()
+}
+
+#[test]
+fn an_active_hands_free_call_of_a_ready_phone_can_be_brought_here_when_nothing_else_goes_on() {
+    let mut held = Held::default();
+    held.heard("one", "Pixel", active_hands_free());
+    let view = held.view(&mine(false), None);
+    assert!(view.own.offers.bring);
+    let dict = view.call.unwrap().dict(view.own);
+    assert!(bool::try_from(dict["bring_here"].try_clone().unwrap()).unwrap());
+    assert!(!bool::try_from(dict["to_phone"].try_clone().unwrap()).unwrap());
+    assert!(!plain(&held).own.offers.bring);
+    for errand in [Errand::Answer, Errand::End, Errand::Bring] {
+        assert!(
+            !held
+                .view(&doing(Some(errand), "one"), None)
+                .own
+                .offers
+                .bring
+        );
+        assert!(
+            !held
+                .view(&doing(Some(errand), "two"), None)
+                .own
+                .offers
+                .bring
+        );
+    }
+    let elsewhere = here("one", "other");
+    assert!(!held.view(&mine(false), Some(&elsewhere)).own.offers.bring);
+}
+
+#[test]
+fn a_ringing_or_phone_only_call_cannot_be_brought_here() {
+    let mut held = Held::default();
+    held.heard("one", "Pixel", DeviceCall::read(&told(), 0).unwrap());
+    assert!(!held.view(&mine(false), None).own.offers.bring);
+    let mut held = Held::default();
+    let mut call = active_hands_free();
+    call.hands_free = false;
+    held.heard("one", "Pixel", call);
+    assert!(!held.view(&mine(false), None).own.offers.bring);
+}
+
+#[test]
+fn a_call_here_goes_to_the_phone_unless_an_errand_is_under_way() {
+    let mut held = Held::default();
+    held.heard("one", "Pixel", active_hands_free());
+    let taken = here("one", KEY);
+    let view = held.view(&mine(false), Some(&taken));
+    assert!(view.own.to_phone() && !view.own.offers.bring);
+    let dict = view.call.unwrap().dict(view.own);
+    assert!(bool::try_from(dict["to_phone"].try_clone().unwrap()).unwrap());
+    assert!(bool::try_from(dict["keypad"].try_clone().unwrap()).unwrap());
+    assert!(!bool::try_from(dict["bring_here"].try_clone().unwrap()).unwrap());
+    let busy = held.view(&doing(Some(Errand::End), "two"), Some(&taken));
+    assert!(!busy.own.to_phone());
+    assert!(held.view(&mine(false), Some(&taken)).own.to_phone());
+    let unlisted = Held::default().view(&mine(false), Some(&taken));
+    assert!(unlisted.own.to_phone());
+}
+
+#[test]
+fn a_call_being_brought_here_says_it_is_being_taken() {
+    let mut held = Held::default();
+    held.heard("one", "Pixel", active_hands_free());
+    let view = held.view(&doing(Some(Errand::Bring), "one"), None);
+    assert_eq!(view.own.errand, Some(Errand::Bring));
+    assert!(view.own.taking() && !view.own.answering());
+    let dict = view.call.unwrap().dict(view.own);
+    assert!(bool::try_from(dict["taking"].try_clone().unwrap()).unwrap());
+    assert!(!bool::try_from(dict["ending"].try_clone().unwrap()).unwrap());
 }

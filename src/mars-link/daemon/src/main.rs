@@ -29,6 +29,8 @@ mod open_url;
 mod packet;
 mod pairing_request;
 mod path_watch;
+mod phone_book;
+mod phone_numbers;
 mod pointers;
 mod presses;
 mod reach;
@@ -41,6 +43,7 @@ mod sound;
 mod state_files;
 mod station_watch;
 mod systemd;
+mod text;
 mod universal;
 
 use std::env;
@@ -59,6 +62,7 @@ use tokio::sync::mpsc;
 use crate::bus::BUS_NAME;
 use crate::bus::LinkService;
 use crate::bus::OBJECT_PATH;
+use crate::calls::CallParts;
 use crate::calls::Calls;
 use crate::cameras::Cameras;
 use crate::clipboard::Clipboard;
@@ -73,6 +77,7 @@ use crate::marker::Marker;
 use crate::media::Media;
 use crate::network_events::NetworkEvents;
 use crate::notifications::Notifications;
+use crate::phone_book::PhoneBook;
 use crate::pointers::Pointers;
 use crate::reach::Reach;
 use crate::setup::Setup;
@@ -206,12 +211,16 @@ async fn run(options: Options) -> anyhow::Result<()> {
     let media = Media::spawn(bus.clone(), handle.clone(), &devices);
     let notifications =
         Notifications::start(bus.clone(), handle.clone(), &devices, &state_dir, radios);
+    let phone_book = PhoneBook::start(handle.clone(), &devices, &state_dir);
     let calls = Calls::start(
-        bus.clone(),
-        handle.clone(),
+        CallParts {
+            bus: bus.clone(),
+            node: handle.clone(),
+            notifier: notifier.clone(),
+            bluetooth: bluetooth.clone(),
+            book: phone_book.clone(),
+        },
         &devices,
-        notifier.clone(),
-        bluetooth.clone(),
     );
     let calls_stopping = calls.clone();
     let (plugged, on_plugged) = mpsc::channel(PLUGGED_QUEUE);
@@ -229,6 +238,7 @@ async fn run(options: Options) -> anyhow::Result<()> {
         notifier,
         notifications,
         calls,
+        phone_book,
         reach: reach.clone(),
     });
     let _signalling = tokio::spawn(bus::signal_notices(

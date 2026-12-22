@@ -1,3 +1,5 @@
+use std::future::Future;
+
 use mars_link_proto::PublicKey;
 use serde_json::json;
 
@@ -16,6 +18,7 @@ use super::hands_free::Hold;
 use super::hands_free::Taken;
 use super::over;
 use super::over::End;
+use super::place::sound_note;
 use super::transport;
 use super::uplink;
 use super::words;
@@ -31,37 +34,49 @@ enum HangUp {
     Nothing,
     Press,
     PressThenHandsFree,
+    Cancel,
 }
 
 #[derive(Clone, Copy, Default)]
 struct Standing {
-    shown: bool,
-    here: bool,
+    shown: Option<Shown>,
     errand: Option<(Errand, bool)>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Shown {
+    here: bool,
     closing: bool,
+    placed: bool,
 }
 
 impl Standing {
     fn hang_up(self) -> HangUp {
-        let answering = matches!(self.errand, Some((Errand::Answer, _)));
-        if !self.shown {
-            return if answering {
+        let Some(shown) = self.shown else {
+            return if matches!(self.errand, Some((Errand::Answer, _))) {
                 HangUp::Taking
             } else {
                 HangUp::Here
             };
-        }
-        if self.here {
+        };
+        if shown.here {
             return HangUp::Here;
         }
         match self.errand {
-            Some((_, false)) => HangUp::Press,
             Some((Errand::Answer, true)) => HangUp::Taking,
             Some((Errand::End, true)) => HangUp::Nothing,
-            None if self.closing => HangUp::Nothing,
+            Some((Errand::Place, true)) if shown.placed => HangUp::Cancel,
+            Some((Errand::Bring | Errand::Place, true) | (_, false)) => HangUp::Press,
+            None if shown.closing => HangUp::Nothing,
+            None if shown.placed => HangUp::Cancel,
             None => HangUp::PressThenHandsFree,
         }
     }
+}
+
+pub(super) struct Leaving {
+    pub(super) hold: Hold,
+    pub(super) waits: Option<Reply>,
 }
 
 impl Actor {
@@ -70,6 +85,11 @@ impl Actor {
             Wish::Answer(reply) => self.answer(reply).await,
             Wish::HangUp => self.hang_up().await,
             Wish::Mute(on) => self.mute(on),
+            Wish::Dial { number, sim, reply } => self.dial(&number, &sim, reply).await,
+            Wish::Close => self.dialer.close(),
+            Wish::Tones { tones, reply } => self.send_tones(tones, reply),
+            Wish::ToPhone(reply) => self.sound_to_phone(reply),
+            Wish::Bring(reply) => self.bring(reply),
         }
     }
 
@@ -79,7 +99,8 @@ impl Actor {
             reply.send(Err(words::TAKING.to_owned())).ok();
             return;
         }
-        let Some((device, call, device_name)) = self.held.shown().filter(|_| own.answer) else {
+        let Some((device, call, device_name)) = self.held.shown().filter(|_| own.offers.answer)
+        else {
             reply.send(Err(ONLY_ON_PHONE.to_owned())).ok();
             return;
         };
@@ -114,11 +135,15 @@ impl Actor {
                     id,
                     self.events.clone(),
                 );
-                let call = self
+                let told = self
                     .held
                     .call(&underway.device, &underway.call.key)
-                    .unwrap_or(&underway.call)
-                    .answered(super::now_s());
+                    .unwrap_or(&underway.call);
+                let call = if matches!(underway.errand, Errand::Place | Errand::Bring) {
+                    told.clone()
+                } else {
+                    told.answered(super::now_s())
+                };
                 self.here = Some(Here {
                     device: underway.device,
                     device_name: underway.device_name,
@@ -134,9 +159,15 @@ impl Actor {
             }
             Err(failure) => {
                 self.let_go(&underway);
-                self.held
-                    .noted(&underway.device, &underway.call.key, failure.note());
-                self.notice(failure.note(), "").await;
+                let note = if matches!(underway.errand, Errand::Place | Errand::Bring) {
+                    sound_note(failure)
+                } else {
+                    Some(failure.note())
+                };
+                if let Some(note) = note {
+                    self.held.noted(&underway.device, &underway.call.key, note);
+                    self.notice(note, "").await;
+                }
             }
         }
     }
@@ -147,7 +178,10 @@ impl Actor {
         };
         let (device, key) = (here.device.clone(), here.key.clone());
         match end {
-            End::Over => self.closes(&device, &key),
+            End::Over => {
+                self.here_over(&device, &key);
+                self.closes(&device, &key);
+            }
             End::Lost => {}
             End::SoundMoved => {
                 self.held.noted(&device, &key, words::SOUND_MOVED_NOTE);
@@ -168,19 +202,21 @@ impl Actor {
                 .is_some_and(|(shown, call, _)| shown == device && call.key == key)
         };
         let standing = Standing {
-            shown: shown.is_some(),
-            here: self
-                .here
-                .as_ref()
-                .is_some_and(|here| at(&here.device, &here.key)),
+            shown: shown.as_ref().map(|(device, call, _)| Shown {
+                here: self
+                    .here
+                    .as_ref()
+                    .is_some_and(|here| at(&here.device, &here.key)),
+                closing: self
+                    .closing
+                    .as_ref()
+                    .is_some_and(|closing| at(&closing.device, &closing.key)),
+                placed: self.dialer.is_unreached(device, &call.key),
+            }),
             errand: self.underway.as_ref().map(|underway| {
                 let same = at(&underway.device, &underway.call.key);
                 (underway.errand, same)
             }),
-            closing: self
-                .closing
-                .as_ref()
-                .is_some_and(|closing| at(&closing.device, &closing.key)),
         };
         let way = standing.hang_up();
         let whom = shown.map(|(device, call, device_name)| Whom {
@@ -188,10 +224,14 @@ impl Actor {
             device_name,
             call,
         });
+        if let Some(whom) = &whom {
+            self.dialer.cancelling(&whom.device, &whom.call.key);
+        }
         match (way, whom) {
             (HangUp::Here, _) => self.hang_up_here_or_say_none().await,
             (HangUp::Taking, _) => self.notice(words::TAKING, "").await,
             (HangUp::Nothing, _) | (_, None) => {}
+            (HangUp::Cancel, Some(whom)) => self.cancel_place(&whom).await,
             (HangUp::Press | HangUp::PressThenHandsFree, Some(whom)) => {
                 self.press(&whom.device, &whom.call, &whom.device_name)
                     .await;
@@ -206,7 +246,10 @@ impl Actor {
     }
 
     pub(super) async fn press(&mut self, device: &str, call: &DeviceCall, name: &str) {
-        if self.send_press(device, &call.key, call.hang_up_press()).await {
+        if self
+            .send_press(device, &call.key, call.hang_up_press())
+            .await
+        {
             return;
         }
         if self.ends_over_bluetooth(device, call, name) {
@@ -216,7 +259,7 @@ impl Actor {
         self.notice(&title, "Use the phone for this call.").await;
     }
 
-    async fn send_press(&mut self, device: &str, key: &str, what: &str) -> bool {
+    pub(super) async fn send_press(&mut self, device: &str, key: &str, what: &str) -> bool {
         let Ok(peer) = device.parse::<PublicKey>() else {
             return false;
         };
@@ -291,16 +334,39 @@ impl Actor {
     }
 
     pub(super) fn drop_later(&mut self, device: &str, address: &str, hold: Hold) {
-        let Some(route) = self.bluetooth.clone() else {
-            return;
-        };
+        if self.bluetooth.is_some() {
+            self.drop_after(
+                device,
+                address,
+                async move { Leaving { hold, waits: None } },
+            );
+        }
+    }
+
+    pub(super) fn drop_after(
+        &mut self,
+        device: &str,
+        address: &str,
+        first: impl Future<Output = Leaving> + Send + 'static,
+    ) {
+        let route = self.bluetooth.clone();
         let previous = self.releasing.take();
         let (device, address) = (device.to_owned(), address.to_owned());
         self.releasing = Some(tokio::spawn(async move {
+            let Leaving { hold, waits } = first.await;
             if let Some(previous) = previous {
                 previous.await.ok();
             }
-            hands_free::drop_link(&route, &device, &address, hold).await;
+            let let_go = match route {
+                Some(route) => hands_free::drop_link(&route, &device, &address, hold).await,
+                None => false,
+            };
+            if let Some(waits) = waits {
+                let moved = let_go
+                    .then_some(())
+                    .ok_or_else(|| words::NOT_TO_PHONE.to_owned());
+                waits.send(moved).ok();
+            }
         }));
     }
 
@@ -333,8 +399,12 @@ mod tests {
     use super::*;
 
     fn shown() -> Standing {
+        at(Shown::default())
+    }
+
+    fn at(shown: Shown) -> Standing {
         Standing {
-            shown: true,
+            shown: Some(shown),
             ..Standing::default()
         }
     }
@@ -357,9 +427,11 @@ mod tests {
     #[test]
     fn the_call_here_is_hung_up_here_whatever_else_goes_on() {
         let here = Standing {
-            here: true,
             errand: Some((Errand::End, false)),
-            ..shown()
+            ..at(Shown {
+                here: true,
+                ..Shown::default()
+            })
         };
         assert_eq!(here.hang_up(), HangUp::Here);
     }
@@ -391,11 +463,69 @@ mod tests {
     }
 
     #[test]
-    fn a_call_the_laptop_just_hung_up_is_not_hung_up_again() {
-        let closing = Standing {
+    fn a_placed_call_is_cancelled_at_every_step_before_it_is_here() {
+        let placed = Shown {
+            placed: true,
+            ..Shown::default()
+        };
+        let taking = Standing {
+            errand: Some((Errand::Place, true)),
+            ..at(placed)
+        };
+        assert_eq!(taking.hang_up(), HangUp::Cancel);
+        assert_eq!(at(placed).hang_up(), HangUp::Cancel);
+        let here = at(Shown {
+            here: true,
+            ..placed
+        });
+        assert_eq!(here.hang_up(), HangUp::Here);
+        let closing = at(Shown {
             closing: true,
+            ..placed
+        });
+        assert_eq!(closing.hang_up(), HangUp::Nothing);
+        let another = Standing {
+            errand: Some((Errand::Place, false)),
             ..shown()
         };
+        assert_eq!(another.hang_up(), HangUp::Press);
+    }
+
+    #[test]
+    fn a_placed_call_once_reached_is_hung_up_like_any_other() {
+        assert_eq!(shown().hang_up(), HangUp::PressThenHandsFree);
+        let still_taking = Standing {
+            errand: Some((Errand::Place, true)),
+            ..shown()
+        };
+        assert_eq!(still_taking.hang_up(), HangUp::Press);
+    }
+
+    #[test]
+    fn a_call_being_brought_here_is_hung_up_on_the_phone() {
+        let bringing = Standing {
+            errand: Some((Errand::Bring, true)),
+            ..shown()
+        };
+        assert_eq!(bringing.hang_up(), HangUp::Press);
+        let another = Standing {
+            errand: Some((Errand::Bring, false)),
+            ..shown()
+        };
+        assert_eq!(another.hang_up(), HangUp::Press);
+        let unshown = Standing {
+            errand: Some((Errand::Bring, false)),
+            ..Standing::default()
+        };
+        assert_eq!(unshown.hang_up(), HangUp::Here);
+    }
+
+    #[test]
+    fn a_call_the_laptop_just_hung_up_is_not_hung_up_again() {
+        let closing = at(Shown {
+            closing: true,
+            ..Shown::default()
+        });
         assert_eq!(closing.hang_up(), HangUp::Nothing);
     }
 }

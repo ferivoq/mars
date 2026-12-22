@@ -6,10 +6,13 @@ use tokio::sync::oneshot;
 use super::hands_free::Failure;
 use super::hands_free::Taken;
 use super::over::End;
+use super::over::Step;
 use crate::packet::CALL;
 use crate::packet::CALL_ACTIVE;
 use crate::packet::CALL_ENDED;
+use crate::packet::CALL_PLACED;
 use crate::packet::CALL_PRESSED;
+use crate::packet::CALL_SIMS;
 
 pub(super) type Events = mpsc::UnboundedSender<Event>;
 
@@ -19,6 +22,18 @@ pub(super) enum Wish {
     Answer(Reply),
     HangUp,
     Mute(bool),
+    Dial {
+        number: String,
+        sim: String,
+        reply: Reply,
+    },
+    Close,
+    Tones {
+        tones: String,
+        reply: Reply,
+    },
+    ToPhone(Reply),
+    Bring(Reply),
 }
 
 pub(super) enum Told {
@@ -26,6 +41,8 @@ pub(super) enum Told {
     Ended,
     Active,
     Pressed,
+    Placed,
+    Sims,
 }
 
 impl Told {
@@ -35,6 +52,8 @@ impl Told {
             CALL_ENDED => Self::Ended,
             CALL_ACTIVE => Self::Active,
             CALL_PRESSED => Self::Pressed,
+            CALL_PLACED => Self::Placed,
+            CALL_SIMS => Self::Sims,
             _ => return None,
         })
     }
@@ -62,6 +81,7 @@ pub(super) enum Event {
         result: Result<(), String>,
     },
     HereEnded(u64, End),
+    HereState(u64, Step),
     ErrandChecked {
         id: u64,
         over: bool,

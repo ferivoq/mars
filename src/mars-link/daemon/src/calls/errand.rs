@@ -14,10 +14,14 @@ use super::end;
 use super::hands_free;
 use super::hands_free::DROP_LIMIT;
 use super::hands_free::Failure;
+use super::hands_free::LISTING_LIMIT;
 use super::hands_free::Link;
+use super::hands_free::Phone;
 use super::lines::Wanted;
+use super::lines::answered_lines;
 use super::lines::any_call;
 use super::lines::listed;
+use super::place::PLACE_LISTING_LIMIT;
 use crate::bluetooth::BluetoothRoute;
 
 const PREVIOUS_LIMIT: Duration = Duration::from_secs(2 * DROP_LIMIT.as_secs() + 1);
@@ -26,6 +30,17 @@ const PREVIOUS_LIMIT: Duration = Duration::from_secs(2 * DROP_LIMIT.as_secs() + 
 pub(super) enum Errand {
     Answer,
     End,
+    Place,
+    Bring,
+}
+
+impl Errand {
+    fn listing_limit(self) -> Duration {
+        match self {
+            Self::Place => PLACE_LISTING_LIMIT,
+            Self::Answer | Self::End | Self::Bring => LISTING_LIMIT,
+        }
+    }
 }
 
 pub(super) struct Underway {
@@ -73,6 +88,7 @@ impl Actor {
             alone: self.held.has_one_call(&whom.device),
             link: Arc::clone(&link),
             previous: self.releasing.take(),
+            listing: errand.listing_limit(),
             id,
         };
         self.underway = Some(Underway {
@@ -154,6 +170,7 @@ struct Task {
     alone: bool,
     link: Arc<Link>,
     previous: Option<JoinHandle<()>>,
+    listing: Duration,
     id: u64,
 }
 
@@ -178,19 +195,32 @@ impl Task {
             events: self.events.clone(),
             armed: true,
         };
+        let before = if self.errand == Errand::Place {
+            listed(&self.bus)
+                .await
+                .map(|parts| answered_lines(&parts, &self.address))
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         if let Some(previous) = self.previous {
             time::timeout(PREVIOUS_LIMIT, previous).await.ok();
         }
         let (bus, route, link, id) = (&self.bus, &self.route, &self.link, self.id);
+        let phone = Phone {
+            route,
+            address: &self.address,
+        };
         let wanted = Wanted {
             ringing: self.ringing,
             number: &self.number,
             alone: self.alone,
+            before: &before,
         };
         let done = match self.errand {
-            Errand::Answer => Event::Taken {
+            Errand::Answer | Errand::Place | Errand::Bring => Event::Taken {
                 id,
-                result: hands_free::take(bus, route, &self.address, wanted, link).await,
+                result: hands_free::take(bus, phone, wanted, link, self.listing).await,
             },
             Errand::End => Event::EndDone {
                 id,

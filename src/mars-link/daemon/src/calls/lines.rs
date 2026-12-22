@@ -6,6 +6,10 @@ use zbus::Connection;
 use zbus::fdo::ObjectManagerProxy;
 use zbus::zvariant::OwnedValue;
 
+use crate::phone_numbers::dialed_part;
+use crate::phone_numbers::digits;
+use crate::phone_numbers::same_number;
+
 pub(super) const TELEPHONY: &str = "org.pipewire.Telephony";
 pub(super) const TELEPHONY_PATH: &str = "/org/pipewire/Telephony";
 pub(super) const GATEWAY: &str = "org.pipewire.Telephony.AudioGateway1";
@@ -167,11 +171,19 @@ pub(super) fn any_call(parts: &[Part], address: &str) -> bool {
     calls_of(parts, address).next().is_some()
 }
 
+pub(super) fn answered_lines(parts: &[Part], address: &str) -> Vec<String> {
+    calls_of(parts, address)
+        .filter(Listed::answered)
+        .map(|call| call.path.to_owned())
+        .collect()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Wanted<'a> {
     pub(super) ringing: bool,
     pub(super) number: &'a str,
     pub(super) alone: bool,
+    pub(super) before: &'a [String],
 }
 
 impl Wanted<'_> {
@@ -186,7 +198,9 @@ impl Wanted<'_> {
             })
             .collect();
         let the_active = || {
-            let fits = |call: &Listed| self.unnamed(call) && call.line.state == ACTIVE;
+            let fits = |call: &Listed| {
+                self.unnamed(call) && call.line.state == ACTIVE && !self.was_there(call)
+            };
             one(&calls, fits).filter(|_| self.alone && !self.ringing)
         };
         self.among(&calls).or_else(the_active).map(Listed::found)
@@ -201,12 +215,18 @@ impl Wanted<'_> {
     }
 
     fn among<'a, 'p>(self, calls: &'a [Listed<'p>]) -> Option<&'a Listed<'p>> {
-        one(calls, |call| same_number(&call.line.number, self.number))
-            .or_else(|| one(calls, |call| self.unnamed(call)).filter(|_| self.alone))
+        one(calls, |call| same_number(&call.line.number, self.number)).or_else(|| {
+            one(calls, |call| self.unnamed(call) && !self.was_there(call)).filter(|_| self.alone)
+        })
     }
 
     fn unnamed(self, call: &Listed) -> bool {
-        digits(&call.line.number).is_empty() || digits(self.number).is_empty()
+        digits(dialed_part(&call.line.number)).is_empty()
+            || digits(dialed_part(self.number)).is_empty()
+    }
+
+    fn was_there(self, call: &Listed) -> bool {
+        self.before.iter().any(|path| path == call.path)
     }
 }
 
@@ -224,15 +244,6 @@ pub(super) fn gateway_of(parts: &[Part], address: &str) -> Option<String> {
                 .is_some_and(|its| its.eq_ignore_ascii_case(address))
         })
         .map(|part| part.path.clone())
-}
-
-fn digits(text: &str) -> String {
-    text.chars().filter(char::is_ascii_digit).collect()
-}
-
-fn same_number(left: &str, right: &str) -> bool {
-    let (left, right) = (digits(left), digits(right));
-    !left.is_empty() && !right.is_empty() && (left.ends_with(&right) || right.ends_with(&left))
 }
 
 #[cfg(test)]

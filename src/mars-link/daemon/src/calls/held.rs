@@ -5,6 +5,7 @@ use zbus::zvariant::OwnedValue;
 
 use super::call::DeviceCall;
 use super::call::Mic;
+use super::call::Offers;
 use super::call::Own;
 use super::call::Phase;
 use super::errand::Errand;
@@ -13,6 +14,7 @@ use super::hands_free::Here;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct View {
     pub(super) call: Option<DeviceCall>,
+    pub(super) device: String,
     pub(super) account: String,
     pub(super) own: Own,
 }
@@ -44,7 +46,7 @@ impl Held {
     pub(super) fn heard(&mut self, device: &str, device_name: &str, call: DeviceCall) {
         self.counter += 1;
         let at = (device.to_owned(), call.key.clone());
-        let call = call.keeping_clock_of(self.slots.get(&at).map(|slot| &slot.call));
+        let call = call.keeping_what_is_known(self.slots.get(&at).map(|slot| &slot.call));
         self.slots.insert(
             at,
             Slot {
@@ -60,14 +62,21 @@ impl Held {
     }
 
     pub(super) fn keep_only(&mut self, device: &str, keys: &HashSet<String>) {
-        self.slots
-            .retain(|(owner, key), _| owner != device || keys.contains(key));
+        self.slots.retain(|(owner, key), slot| {
+            owner != device || keys.contains(key) || slot.call.is_placeholder()
+        });
     }
 
-    pub(super) fn noted(&mut self, device: &str, key: &str, note: &'static str) {
-        if let Some(slot) = self.slots.get_mut(&(device.to_owned(), key.to_owned())) {
-            slot.call.note = Some(note);
+    pub(super) fn noted(&mut self, device: &str, key: &str, note: &str) {
+        if let Some(call) = self.call_mut(device, key) {
+            call.note = Some(note.to_owned());
         }
+    }
+
+    pub(super) fn call_mut(&mut self, device: &str, key: &str) -> Option<&mut DeviceCall> {
+        self.slots
+            .get_mut(&(device.to_owned(), key.to_owned()))
+            .map(|slot| &mut slot.call)
     }
 
     pub(super) fn drop_device(&mut self, device: &str) {
@@ -117,18 +126,20 @@ impl Held {
     }
 
     fn has_active(&self, device: &str) -> bool {
-        self.slots
-            .iter()
-            .any(|((owner, _), slot)| owner == device && slot.call.phase == Phase::Active)
+        self.slots.iter().any(|((owner, _), slot)| {
+            owner == device && matches!(slot.call.phase, Phase::Active | Phase::Calling)
+        })
     }
 
     pub(super) fn view(&self, mine: &Mine, here: Option<&Here>) -> View {
         let Some((device, call, device_name)) = self.shown() else {
             return here.map_or_else(View::default, |here| View {
                 call: Some(here.call.clone()),
+                device: here.device.clone(),
                 account: here.device_name.clone(),
                 own: Own {
                     here: Some(Mic::of(here.muted)),
+                    idle: mine.doing.is_none(),
                     ..Own::default()
                 },
             });
@@ -147,12 +158,17 @@ impl Held {
         let ready = (mine.ready)(device);
         View {
             call: Some(here_now.map_or_else(|| call.clone(), |here| here.call.clone())),
+            device: device.to_owned(),
             account: device_name.to_owned(),
             own: Own {
-                answer: call.answer_shows(idle && ready && !self.has_active(device)),
+                offers: Offers {
+                    answer: call.answer_shows(idle && ready && !self.has_active(device)),
+                    ends: ends_here && call.ends_hands_free(ready),
+                    bring: call.bring_shows(idle && ready),
+                },
                 here: here_now.map(|here| Mic::of(here.muted)),
                 errand,
-                ends: ends_here && call.ends_hands_free(ready),
+                idle: mine.doing.is_none(),
             },
         }
     }
