@@ -63,10 +63,11 @@ pub(super) fn tags(html: &str) -> Vec<Tag<'_>> {
             .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == ':'))
             .unwrap_or(0);
         if name_len == 0 || !bytes[name_start].is_ascii_alphabetic() {
-            at = rest.find('>').map_or(html.len(), |end| start + end + 1);
-            if !closing && !rest.starts_with("<!") && !rest.starts_with("<?") {
-                at = start + 1;
-            }
+            at = if closing || rest.starts_with("<!") || rest.starts_with("<?") {
+                rest.find('>').map_or(html.len(), |end| start + end + 1)
+            } else {
+                start + 1
+            };
             continue;
         }
         let name = html[name_start..name_start + name_len].to_ascii_lowercase();
@@ -80,10 +81,15 @@ pub(super) fn tags(html: &str) -> Vec<Tag<'_>> {
                 "style" | "script" | "title" | "textarea" | "xmp"
             )
         {
-            let lower = html[end..].to_ascii_lowercase();
-            at = lower
-                .find(&format!("</{name}"))
-                .map_or(html.len(), |close| end + close);
+            at = html[end..]
+                .match_indices("</")
+                .map(|(close, _)| end + close)
+                .find(|close| {
+                    bytes[close + 2..]
+                        .get(..name.len())
+                        .is_some_and(|found| found.eq_ignore_ascii_case(name.as_bytes()))
+                })
+                .unwrap_or(html.len());
         }
         found.push(Tag {
             start,

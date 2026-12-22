@@ -155,8 +155,14 @@ with an app password. A thread is a chat, a mail a message.
   spacer cells; inline spacing such as a span of spaces stays), and what the sender hid with
   `display:none`. Empty cells of a table that stays keep their columns.
 - `layout` walks the tree by recursion, which 4,000 nested elements (a 20 KB mail) overflow on a
-  worker's 2 MB stack. HTML nested past `DEEPEST` has no `html`, so its text is shown. Long
-  reply chains nest two or three elements per answer, hence not a smaller number.
+  worker's 2 MB stack, and the HTML parser searches its open elements for each new one, so time
+  grows with the square of the depth. `quote::split` therefore treats HTML nested past `DEEPEST`
+  as none: its text is shown. Real mail stays under 30, long reply chains nest two or three
+  elements per answer. `nesting` finds the depth with the cleaner's own parser and stops at the
+  limit; counting tags would call a mail deep that only leaves its `<p>` or `<li>` open. It also
+  stops when the parser makes more elements than the mail has bytes: open styles are repeated in
+  every paragraph. Nothing here may read on to the mail's end once per tag: the
+  quote finder looks at most `HEADER_WINDOW` past each.
 
 ## Sending and drafts (`send.rs`, `drafts.rs`)
 

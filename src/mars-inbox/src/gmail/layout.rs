@@ -7,7 +7,7 @@ enum Node {
     Text(String),
 }
 
-const DEEPEST: usize = 500;
+pub(super) const DEEPEST: usize = 500;
 const VOID: [&str; 2] = ["br", "hr"];
 const BLOCKS: [&str; 14] = [
     "div",
