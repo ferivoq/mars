@@ -217,6 +217,10 @@ PanelCard {
         asker = row
         askFocus.restart()
     }
+    function keepAskerInView(): void {
+        if (ask && asker)
+            mainPage.list.reveal(asker, false)
+    }
     Timer {
         id: askFocus
         interval: 0
@@ -226,9 +230,7 @@ PanelCard {
                 f.clear()
                 f.focusField()
             }
-            const row = wifi.asker
-            if (row)
-                mainPage.list.reveal(row, false)
+            wifi.keepAskerInView()
         }
     }
 

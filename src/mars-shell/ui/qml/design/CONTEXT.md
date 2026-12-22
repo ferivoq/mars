@@ -440,7 +440,8 @@ the keys, under the row's middle.
 - `SecondaryTap { onAsked: (x, y) => ... }` is the only way to give an item a right-click action (a menu, a secondary verb): right button on a mouse or touchpad, a long press on a touchscreen. A bare `TapHandler { acceptedButtons: Qt.RightButton }` is wrong: buttons don't filter touch, so it takes every finger tap. `holds: false` where the hold already means something else (Files ticking) or the row clicks through a `MouseArea`, which still clicks when a hold lets go.
 - A state topic's array arrives whole on every change, and a Repeater given a new array makes
   every delegate again (a panel full of them empties and refills for a frame, which the blur
-  behind it shows as a flicker). `KeyOrder.follow(keys)` keeps one row per key, moving,
+  behind it shows as a flicker, and a password being typed in a row is lost). A list topic's
+  `list`, or a `filter` of it, does the same. `KeyOrder.follow(keys)` keeps one row per key, moving,
   adding and removing only what changed; delegates look their data up by `key`.
   `ReflowColumn` is a Column whose rows glide to new places and fade in (`slideMs`). Its move
   also fades to 1: a move starting while a row still fades in cancels the fade, and the row
