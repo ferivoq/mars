@@ -4,8 +4,8 @@ use anyhow::Result;
 use log::info;
 
 use crate::gmail::imap::{self, Row, uid_set};
-use crate::gmail::mail::{self, Mail, SHAPE};
-use crate::gmail::{Gm, people};
+use crate::gmail::mail::{Mail, SHAPE};
+use crate::gmail::{Gm, people, reading};
 
 const READ_AS: &str = "shape";
 const REREAD_EVERY: usize = 50;
@@ -84,8 +84,8 @@ fn read_again(gm: &Gm, chat: &str, was: &Mail, row: &Row) -> Result<bool> {
         ..was.clone()
     };
     let mut changed = false;
-    let read =
-        mail::read(&row.data, row.gmail_id, mail.ts).filter(|_| row.data.len() < REREAD_BYTES);
+    let read = reading::read(&gm.store, row, mail.ts)?
+        .filter(|read| !read.headers_only && row.data.len() < REREAD_BYTES);
     if let Some(read) = read {
         (mail.text, mail.html, mail.quote, mail.quote_html) =
             (read.text, read.html, read.quote, read.quote_html);

@@ -1,9 +1,10 @@
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-use mail_parser::{Address, HeaderValue, MessageParser, MimeHeaders};
+use mail_parser::{Address, HeaderValue, Message, MessageParser, MimeHeaders};
 use serde::{Deserialize, Serialize};
 
+use super::parsed::Parsed;
 use super::{layout, quote};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -69,6 +70,8 @@ pub(super) struct Mail {
     pub shape: u32,
     pub shallow: bool,
     pub partial: bool,
+    #[serde(skip)]
+    pub headers_only: bool,
 }
 
 impl Mail {
@@ -127,8 +130,7 @@ fn texts(value: &HeaderValue) -> Vec<String> {
 }
 
 pub(super) fn read(raw: &[u8], gmail_id: u64, arrived: i64) -> Option<Mail> {
-    let message = MessageParser::default().parse(raw)?;
-    let id = id_of(message.message_id(), gmail_id);
+    let message = Parsed::of(raw)?;
     let html = message
         .html_part(0)
         .filter(|part| part.is_text_html())
@@ -141,12 +143,6 @@ pub(super) fn read(raw: &[u8], gmail_id: u64, arrived: i64) -> Option<Mail> {
         .map(|text| text.trim_end().to_string())
         .unwrap_or_default();
     let body = quote::split(html, &text, plain);
-    let mut references = texts(message.references());
-    for answered in texts(message.in_reply_to()) {
-        if !references.contains(&answered) {
-            references.push(answered);
-        }
-    }
     let attachments = message
         .attachments()
         .map(|part| {
@@ -164,6 +160,36 @@ pub(super) fn read(raw: &[u8], gmail_id: u64, arrived: i64) -> Option<Mail> {
         })
         .collect();
     Some(Mail {
+        text: body.text,
+        html: body.html,
+        quote: body.quote,
+        quote_html: body.quote_html,
+        attachments,
+        ..described(&message, gmail_id, arrived)
+    })
+}
+
+pub(super) const UNREADABLE: &str = "This mail can't be shown here. Open it in Gmail to read it.";
+
+pub(super) fn read_headers(raw: &[u8], gmail_id: u64, arrived: i64) -> Option<Mail> {
+    let message = MessageParser::default().parse_headers(raw)?;
+    Some(Mail {
+        text: UNREADABLE.to_string(),
+        headers_only: true,
+        ..described(&message, gmail_id, arrived)
+    })
+}
+
+fn described(message: &Message, gmail_id: u64, arrived: i64) -> Mail {
+    let mut references = texts(message.references());
+    for answered in texts(message.in_reply_to()) {
+        if !references.contains(&answered) {
+            references.push(answered);
+        }
+    }
+    Mail {
+        id: id_of(message.message_id(), gmail_id),
+        gmail_id,
         subject: message.subject().unwrap_or_default().trim().to_string(),
         from: people(message.from())
             .into_iter()
@@ -176,21 +202,14 @@ pub(super) fn read(raw: &[u8], gmail_id: u64, arrived: i64) -> Option<Mail> {
         ts: message
             .date()
             .map_or(arrived, mail_parser::DateTime::to_timestamp),
-        text: body.text,
-        html: body.html,
-        quote: body.quote,
-        quote_html: body.quote_html,
-        attachments,
         references,
-        id,
-        gmail_id,
         shape: SHAPE,
         ..Mail::default()
-    })
+    }
 }
 
 pub(super) fn attachment(raw: &[u8], index: u32) -> Option<Vec<u8>> {
-    let message = MessageParser::default().parse(raw)?;
+    let message = Parsed::of(raw)?;
     Some(
         message
             .attachments()
@@ -201,7 +220,7 @@ pub(super) fn attachment(raw: &[u8], index: u32) -> Option<Vec<u8>> {
 }
 
 pub(super) fn original(raw: &[u8]) -> Option<String> {
-    let message = MessageParser::default().parse(raw)?;
+    let message = Parsed::of(raw)?;
     let guard = "<meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'none'\">";
     if let Some(html) = message
         .html_part(0)
@@ -261,7 +280,7 @@ static CLEANER: LazyLock<ammonia::Builder<'static>> = LazyLock::new(|| {
 });
 
 pub(super) fn clean_html(html: &str) -> String {
-    layout::untable(&CLEANER.clean(html).to_string())
+    layout::untable(&CLEANER.clean(html).to_string()).unwrap_or_default()
 }
 
 pub(super) fn thread_name(subject: &str) -> &str {
@@ -287,7 +306,7 @@ pub(super) fn topic(subject: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::{GMAIL_ID, Person, clean_html, id_in_header, read, topic};
+    use super::{GMAIL_ID, Mail, Person, clean_html, id_in_header, read, topic};
 
     const MAIL: &str = "Message-ID: <a1@example.com>\r\n\
 From: Alice Smith <alice@example.com>\r\n\
@@ -379,5 +398,34 @@ JVBERi0xLjQK\r\n\
     fn a_thread_is_named_without_its_answers_marks() {
         assert_eq!(topic("Re: Fwd: RE: Lunch"), "Lunch");
         assert_eq!(topic("Return of the menu"), "Return of the menu");
+    }
+
+    fn read_on_a_worker_s_stack(raw: String) -> Mail {
+        const WORKER_STACK: usize = 2 << 20;
+        std::thread::Builder::new()
+            .stack_size(WORKER_STACK)
+            .spawn(move || read(raw.as_bytes(), 7, 0).unwrap())
+            .unwrap()
+            .join()
+            .unwrap()
+    }
+
+    #[test]
+    fn html_nested_too_deep_to_draw_reads_as_its_text() {
+        let nested = "<div>".repeat(4000);
+        let mail = read_on_a_worker_s_stack(format!(
+            "Message-ID: <a@b>\r\nContent-Type: text/html\r\n\r\n{nested}hello"
+        ));
+        assert_eq!((mail.text.trim(), mail.html.as_str()), ("hello", ""));
+    }
+
+    #[test]
+    fn mails_forwarded_inside_each_other_without_end_are_read() {
+        let nested = "Content-Type: message/rfc822\r\n\r\n".repeat(64_000);
+        let mail = read_on_a_worker_s_stack(format!(
+            "Message-ID: <a@b>\r\n{nested}Subject: x\r\n\r\nhello"
+        ));
+        assert_eq!(mail.id, "a@b");
+        assert_eq!(mail.attachments.len(), 1);
     }
 }
