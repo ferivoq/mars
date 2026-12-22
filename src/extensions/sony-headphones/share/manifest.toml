@@ -1,0 +1,15 @@
+name = "Sony Headphones"
+summary = "Controls for Sony headphones and earbuds in the Bluetooth panel: noise control, equalizer, sound and power settings"
+wake = "devices"
+commands = ["set", "retry"]
+
+[topics]
+headphones = "state"
+
+[uses]
+topics = ["bluetooth.devices"]
+
+[[ui]]
+name = "page"
+file = "SonyPage.qml"
+layer = "device"
