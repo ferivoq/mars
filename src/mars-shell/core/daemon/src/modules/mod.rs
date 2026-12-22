@@ -114,6 +114,7 @@ fn every_module(hooks: &Hooks) -> Vec<Arc<dyn Module>> {
         Arc::new(dictate::Dictate),
         Arc::new(github::GitHub),
         Arc::new(wifi::Wifi),
+        Arc::new(wifi::Internet),
         Arc::new(bluetooth::Bluetooth),
         Arc::new(bluetooth::Nearby),
         Arc::new(audio::Audio),

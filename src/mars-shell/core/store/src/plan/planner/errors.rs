@@ -3,6 +3,7 @@ use thiserror::Error;
 
 use super::super::pacman_print::PrintError;
 use super::super::private_sync::SyncError;
+use crate::aur;
 use crate::aur::AurPlanError;
 use crate::aur::PinError;
 use crate::aur::RpcError;
@@ -64,7 +65,7 @@ impl PlanError {
     pub(crate) fn code(&self) -> &'static str {
         match self {
             PlanError::Sync(SyncError::Offline)
-            | PlanError::Aur(AurPlanError::Rpc(RpcError::Offline(_))) => "unavailable",
+            | PlanError::Aur(AurPlanError::Rpc(RpcError::Offline(_))) => "unreachable",
             PlanError::Sync(_) | PlanError::Aur(AurPlanError::Pin(PinError::Clone { .. })) => {
                 "download_failed"
             }
@@ -83,8 +84,11 @@ impl PlanError {
     pub(crate) fn message(&self) -> String {
         match self {
             PlanError::Sync(SyncError::Offline) => {
-                "Can't work out the changes while offline.".to_string()
+                "Couldn't reach the package servers. Check your internet connection, then try again."
+                    .to_string()
             }
+            PlanError::Aur(AurPlanError::Rpc(RpcError::Offline(_))) => aur::UNREACHED.to_string(),
+            PlanError::Aur(AurPlanError::Pin(PinError::NoGit)) => PinError::NoGit.to_string(),
             PlanError::Pacman(PrintError::Refused(said)) => {
                 format!("Couldn't work out the changes: {said}")
             }

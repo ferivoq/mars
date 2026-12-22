@@ -1230,7 +1230,7 @@ fn a_catalog_comes_from_github_once_then_from_the_cache() {
     let offline = client
         .call("wallpaper.catalog", json!({"repo": "someone/else"}))
         .unwrap();
-    assert_eq!(offline.unwrap_err().code, "unavailable");
+    assert_eq!(offline.unwrap_err().code, "unreachable");
     let bad = client
         .call("wallpaper.catalog", json!({"repo": "../walls"}))
         .unwrap();

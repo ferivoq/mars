@@ -47,6 +47,10 @@ dotfiles); its line protocol is the contract this folder follows.
   before that transaction starts) or says the replace didn't happen.
 - A plan with `replaces` beside AUR builds or `ends_holds` is refused (`CallError`), never run
   with the names dropped.
+- The helper downloads the package lists (`pacman -Sy`) before an `install`, and before
+  `install-built` when it has repo packages; the plan was made from mars-store's own fresher copy,
+  so pacman's could name a file the server no longer has, or not exist. `system_first` already
+  upgrades with fresh lists. A `pacman_failed` reason ends with pacman's own last error.
 - Install reason is the helper's: a `--target` is explicit, another built package new to the
   system a dependency, one already installed keeps its reason. So the split siblings an app
   needs go with it when it is removed.

@@ -2248,6 +2248,7 @@ dependencies = [
  "mars-core-kit",
  "mars-core-proto",
  "mars-core-settings",
+ "mars-pacman",
  "mars-prefix",
  "rustix",
  "serde_json",

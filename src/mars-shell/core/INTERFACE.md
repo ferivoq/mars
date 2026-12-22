@@ -214,7 +214,8 @@ subscriber leaves.
 - **Effects before reply**: everything a command changed that core knows of when it replies is
   sent before the reply. A ui that gets `ok` already has the new state.
 - Error codes: `bad_request`, `unknown`, `not_found`, `busy`, `denied` (permission, or a dev core in
-  observe mode), `unavailable` (backend not running: iwd, BlueZ, PipeWire), `timeout`, `canceled`,
+  observe mode), `unavailable` (backend not running: iwd, BlueZ, PipeWire), `unreachable` (a
+  server on the web didn't answer: no internet, or the server is down), `timeout`, `canceled`,
   `failed` (the backend said no; `msg` is the user-facing text), `internal`.
   **As built (camera):** `exists` (a name that is taken: `camera.save` with a built-in's name).
   **As built (files):** `exists` (a path that is taken: a pick's save answer without `replace`,
@@ -722,7 +723,7 @@ Glyphs are sent as Nerd Font code points.
   An id from `yours` installs that kept file as `fonts.choose` does.
   Errors: `bad_request` `kind: "text" or "code"`, `id: a font id from fonts.catalog or from
   yours in fonts`;
-  `not_found` `no KIND font ID`; `unavailable` `Offline`; `failed` `Couldn't download FAMILY`,
+  `not_found` `no KIND font ID`; `unreachable` when the font's server didn't answer; `failed` `Couldn't download FAMILY`,
   `FAMILY: FILE isn't a font file`, a settings.toml error, or an fc-cache or theme apply
   failure (after one of those last two the font is in place and the state shows it).
 - Command `fonts.choose {kind, path?}` → `{family}` or `{cancelled: true}`, acting, no timeout
@@ -2708,6 +2709,9 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 - Prompts `wifi.passphrase`; wrong password re-asks with "That password didn't work. Try again."
 - Inside core it gives `vpn` the SSID (replacing `gdbus monitor` and `busctl`) and the launcher
   its Things.
+- State `internet {online}`: networkd's `OnlineState` isn't `offline` (networkd unreachable counts
+  as online). Watched only while followed. Settings pages follow it while something on them
+  couldn't be downloaded, to ask again once it is back.
 - **As built (portal):** `portal: true` in `wifi` is set by the probe above, run from the link
   poll (panel showing, joined), through media's curl `Http`; cleared on the online answer, an
   error, or leaving the network; `wifi.signin` makes the next poll ask again.
@@ -2959,8 +2963,10 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   file, or one that doesn't read, is `count` 0. Settings > Drivers shows it as "Firmware updates
   are ready in the Store" ("A firmware update is ready in the Store" for one).
 - State `store {backend: starting|ready|failed, online, catalog: {ready, built,
-  refreshing}, other_pm, half_done, news_blocking}`. `refreshing` while a newer catalog
-  downloads: an app `gone` from the old one may be in it. Core sets `{backend: starting}` when it starts the backend and
+  refreshing, unreached}, other_pm, half_done, news_blocking}`. `refreshing` while a newer catalog
+  downloads: an app `gone` from the old one may be in it. `unreached` while the last download got
+  no answer from the Store's server and is tried again. `online` is false only while networkd says
+  offline (core tells the backend with the op `network {online}`, no client's to send). Core sets `{backend: starting}` when it starts the backend and
   `{backend: failed}` (nothing else) when it can't start or stops while the window runs; the
   backend's own value carries `ready`. `other_pm`: pacman's db.lck held by someone else.
 - State `store.categories {items: [{id, name, glyph, chips: [{id, name}]}]}`.
@@ -2983,7 +2989,7 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   votes}|null, live: loading|done|failed}`. An info row with `date: true` has a `YYYY-MM-DD`
   value: "Updated", the offered package's build date (repo) or the AUR's LastModified.
 - `store.shot {url}` → `{path}` (a local file; fetched behind every waiting icon, so ask once
-  the page rests; `canceled` when its `store.app/*` page closes first, `unavailable` offline);
+  the page rests; `canceled` when its `store.app/*` page closes first, `unreachable` when its server didn't answer);
   `store.script {package}` → `{commit, files: [{name, text}]}`;
   `store.news_read {id}` → `{}`; `store.plan {kind: install|install_anyway|remove|update_all|repair,
   id?}` → `{plan}` (may take seconds). `install_anyway` ("Install Anyway" on a skipped app) is a
@@ -3105,7 +3111,8 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   colour starts on its first; `fill`/`outline` alone mean `colour: "custom"` (one of them may be
   kept from an in-effect custom choice). Unknown theme or colour → `not_found`; size outside
   24..96 (rounded), a bad hex, or custom colours for a theme whose drawings can't be recoloured →
-  `bad_request`; a failed download → `unavailable` "<Theme> couldn't be downloaded.". A newer
+  `bad_request`; a theme not downloaded yet whose server didn't answer → `unreachable`, saying so; any other failed
+  download → `failed` "<Theme> couldn't be downloaded.". A newer
   try replaces one still building, which then answers `{}`, as does a try whose trial ended
   (`settings.revert`) while it built. When Hyprland shows the pointer but a later target
   (gsettings, the `default` theme, the state file) fails, the try answers `failed` naming each.

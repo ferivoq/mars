@@ -18,6 +18,7 @@ mod restart_rule;
 mod search;
 mod serve;
 mod update_notice;
+mod web_retry;
 
 use std::env;
 use std::process::ExitCode;
