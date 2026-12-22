@@ -1484,6 +1484,15 @@ The one notification per device, ever, saying a driver catalog entry can be inst
 ("A driver is available for your ..."), which opens Settings > Drivers.
 _Avoid_: driver suggestion, driver alert, prompt
 
+## Video
+
+**Video encoder**:
+What this computer turns screen and camera frames into H.264 video with, for screen
+recordings, camera clips and a phone used as a display. A **GPU encoder** (through VA-API or
+NVENC) when one works, otherwise the **software encoder** on the processor. Chosen by a trial
+encode, never by what is merely listed.
+_Avoid_: codec, encoder tier, hardware acceleration
+
 ## Play
 
 **Game**:

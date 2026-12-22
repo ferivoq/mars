@@ -67,6 +67,7 @@ pub(super) use mars_core_theme::modules::theme;
 use mars_core_tripwire::modules::tripwire;
 use mars_core_undone::modules::undone;
 use mars_core_users::modules::users;
+use mars_core_video_encoder::modules::video_encoder;
 use mars_core_viewer::modules::viewer;
 use mars_core_vpn::modules::vpn;
 pub(super) use mars_core_wallpaper::modules::wallpaper;
@@ -183,6 +184,7 @@ fn machine_modules() -> Vec<Arc<dyn Module>> {
         Arc::new(about::About),
         Arc::new(startup::Startup),
         Arc::new(drivers::Drivers),
+        Arc::new(video_encoder::VideoEncoders),
     ]
 }
 

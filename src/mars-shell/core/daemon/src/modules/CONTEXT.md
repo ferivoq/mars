@@ -196,6 +196,10 @@ half (odd seconds).
 - The capture module runs the script (`capture.record`, INTERFACE 3.17a); its own
   `send bar recording` brings the change.
 
+## video_encoder (video_encoder/, its own CONTEXT.md, INTERFACE 3.17d)
+
+Which H.264 encoder works here, a GPU one or the software one, by a trial encode when first asked.
+
 ## setup (setup.rs, INTERFACE 3.25)
 
 The sheet over the screen while setup.sh (SUPER+SHIFT+R) runs,

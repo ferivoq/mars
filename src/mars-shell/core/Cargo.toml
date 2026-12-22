@@ -71,6 +71,7 @@ members = [
     "modules/tripwire",
     "modules/undone",
     "modules/users",
+    "modules/video-encoder",
     "modules/viewer",
     "modules/vpn",
     "modules/wallpaper",
@@ -177,6 +178,7 @@ mars-core-theme-settings = { path = "modules/theme-settings" }
 mars-core-tripwire = { path = "modules/tripwire" }
 mars-core-undone = { path = "modules/undone" }
 mars-core-users = { path = "modules/users" }
+mars-core-video-encoder = { path = "modules/video-encoder" }
 mars-core-viewer = { path = "modules/viewer" }
 mars-core-vpn = { path = "modules/vpn" }
 mars-core-wallpaper = { path = "modules/wallpaper" }

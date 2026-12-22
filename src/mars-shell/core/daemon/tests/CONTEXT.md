@@ -424,6 +424,21 @@ the real words unless `State.app`; `Setup()` is always off, and the test sends p
 and refused with `State.refuse_look`'s words when set. The 20 s end of a look is not waited out
 here; `link/look.rs`'s unit tests cover it.
 
+## video_encoder.rs
+
+Fake `ffmpeg`, `gst-launch-1.0` and `gst-inspect-1.0` alone on PATH (only shell builtins and
+`/usr/bin/sleep`), each logging its arguments to `bin/calls`. A fake encoder names its trial
+(`h264_vaapi-renderD129`, `h264_vaapi-renderD129-low-power`, `libx264`; for GStreamer the
+element before `fdsink`), appends the name to `tried` and its pid to `pids/NAME`, then does what
+the room says for that name: a file in `works/` writes bytes and exits 0, in `silent/` exits 0
+with nothing written, in `hangs/` never ends, and no file fails with a line on stderr. While
+`hold` exists every trial waits, which is how two picks are made to meet one trial; the test
+knows core has both picks once a `forget` sent after each has been answered. `gst-inspect-1.0`
+prints the file of the same name in `inspect/`, exit 255 without one. Render nodes, their driver
+links and `boot_vga`, the PCI functions and `usr/lib/dri` are under `MARS_SYSROOT`; a new VA
+driver is the folder's modification time moved. The hanging trial waits out core's real 5 s. A
+killed fake counts as gone once it is a zombie or has no `/proc` entry.
+
 ## Shared bus
 
 `common::Bus::start(BusKind::Session | System)` starts a private `dbus-daemon` (unique dir per call, dies with the test process); inbox, inbox_read, media, net and notify use it. Wait limits are `Duration`s (`SHORT_WAIT` 2 s, `LONG_WAIT` 5 s). `common::die_with_parent` is the one place a spawned helper is tied to the test's life.

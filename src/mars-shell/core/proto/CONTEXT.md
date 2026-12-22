@@ -31,6 +31,13 @@ it and has to start fast.
   `mars-dev`). With no `XDG_RUNTIME_DIR`, `/run/user/UID`; the uid is
   read from the owner of `/proc/self` to avoid libc.
 
+## Types of one module: video_encoder
+
+`video_encoder.rs` holds the `video_encoder` module's verbs, `Family` and `VideoEncoder`
+(INTERFACE 3.17d). They are here, not in the module, because this is the one crate that both
+core's modules and programs outside the workspace (mars-link's display) link: serde's derive on
+these types is the only Rust code that reads or writes the answer.
+
 ## State topics: merge patches
 
 RFC 7396: objects merge, `null` deletes a key, everything else (arrays included) is replaced

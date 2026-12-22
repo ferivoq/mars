@@ -74,6 +74,7 @@ mars-core-theme.workspace = true
 mars-core-tripwire.workspace = true
 mars-core-undone.workspace = true
 mars-core-users.workspace = true
+mars-core-video-encoder.workspace = true
 mars-core-viewer.workspace = true
 mars-core-vpn.workspace = true
 mars-core-wallpaper.workspace = true

@@ -3543,6 +3543,25 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 - `capture.shot {output, path}` -> `{}` once grim has written the PPM: Lens's shot. Only core's
   own modules (hub.ask) may; a client gets `denied`.
 
+### 3.17d `video_encoder`
+The video encoder (GLOSSARY) this computer makes H.264 with, found by a trial encode the first
+time a family is asked for and kept in memory until core restarts, the GPUs or the VA drivers
+change, or `forget` (modules/video_encoder/CONTEXT.md). No topic: nothing shows the encoder.
+- `video_encoder.pick {family: "ffmpeg"|"gstreamer"}` -> `{kind: "va", encoder: s, node: path,
+  postproc?: s, low_power?: b}` | `{kind: "nvenc", encoder: s}` | `{kind: "software", encoder:
+  s}`. `encoder` is the family's own name (`h264_vaapi`, `h264_nvenc`, `libx264`; `vah264enc`,
+  `vah264lpenc`, `varenderD129h264enc`, `nvh264enc`, `openh264enc`), `node` the render node the
+  trial passed on. `postproc` is GStreamer's only (the VA postprocessor of the same device),
+  `low_power: true` ffmpeg's only (the encoder needs `-low_power 1`). No command timeout: a
+  first ask waits for the trials, each of which has its own 5 s limit.
+- `video_encoder.forget {family}` -> `{}`: the next `pick` for that family runs the trial
+  again. Sent by whoever saw the picked encoder fail in use.
+- Errors: `bad_request` (no such family); `failed` "this computer has no working video encoder"
+  when every trial failed (each trial's last line is logged, not sent; nothing is kept, so the
+  next `pick` tries again).
+- Not acting: a trial encodes a test picture into a pipe and writes nothing, so a dev core
+  answers both. **As built:** `nvenc` is never answered yet (it is not in the order of trials).
+
 ### 3.18 Claude
 - An extension (`ext.claude.*`, its topics and commands): `src/extensions/claude/CONTEXT.md`.
 
