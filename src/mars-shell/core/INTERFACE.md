@@ -3560,7 +3560,8 @@ change, or `forget` (modules/video_encoder/CONTEXT.md). No topic: nothing shows 
   when every trial failed (each trial's last line is logged, not sent; nothing is kept, so the
   next `pick` tries again).
 - Not acting: a trial encodes a test picture into a pipe and writes nothing, so a dev core
-  answers both. **As built:** `nvenc` is never answered yet (it is not in the order of trials).
+  answers both. The one file it may remove is GStreamer's plugin registry, a cache, when that
+  has no `nvh264enc` on a machine NVIDIA's driver drives (modules/video_encoder/CONTEXT.md).
 
 ### 3.18 Claude
 - An extension (`ext.claude.*`, its topics and commands): `src/extensions/claude/CONTEXT.md`.

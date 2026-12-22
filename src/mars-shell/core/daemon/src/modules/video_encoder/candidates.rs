@@ -81,13 +81,6 @@ pub(super) fn gstreamer_va(
     candidates
 }
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "NVENC joins the order once it has encoded on an NVIDIA machine"
-    )
-)]
 #[must_use]
 pub(super) fn nvenc(family: Family, system_root: &Path) -> Option<VideoEncoder> {
     let encoder = match family {

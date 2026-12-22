@@ -7,6 +7,7 @@ use tokio::task;
 
 use super::candidates;
 use super::child;
+use super::registry;
 use super::stamp::RenderNode;
 use super::va_elements;
 
@@ -42,20 +43,31 @@ async fn candidates_in_order(
     system_root: PathBuf,
     render_nodes: Vec<RenderNode>,
 ) -> Vec<VideoEncoder> {
-    let va_nodes = task::spawn_blocking(move || candidates::va_nodes(&system_root, &render_nodes))
-        .await
-        .expect("reading sysfs never panics");
+    let (va_nodes, nvenc) = task::spawn_blocking(move || {
+        (
+            candidates::va_nodes(&system_root, &render_nodes),
+            candidates::nvenc(family, &system_root),
+        )
+    })
+    .await
+    .expect("reading sysfs never panics");
     let mut in_order = match family {
         Family::Ffmpeg => candidates::ffmpeg_va(&va_nodes),
         Family::Gstreamer => {
             candidates::gstreamer_va(&va_nodes, &va_elements::h264_encoders().await)
         }
     };
+    in_order.extend(nvenc);
     in_order.push(candidates::software(family));
     in_order
 }
 
 async fn works(family: Family, candidate: &VideoEncoder) -> bool {
+    if let (Family::Gstreamer, VideoEncoder::Nvenc { encoder }) = (family, candidate)
+        && !registry::lists_element(encoder).await
+    {
+        return false;
+    }
     let (program, arguments) = match family {
         Family::Ffmpeg => (FFMPEG, ffmpeg_arguments(candidate)),
         Family::Gstreamer => (GST_LAUNCH, gstreamer_arguments(candidate)),

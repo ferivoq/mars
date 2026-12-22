@@ -61,6 +61,7 @@ exit 1
 const FAKE_GST_INSPECT: &str = r#"
 for argument in "$@"; do inspected="$argument"; done
 [ -e "ROOM/inspect/$inspected" ] || exit 255
+[ -e "ROOM/registry.bin" ] && [ -e "ROOM/registry-hides/$inspected" ] && exit 255
 while IFS= read -r line; do printf '%s\n' "$line"; done < "ROOM/inspect/$inspected"
 "#;
 
@@ -80,6 +81,7 @@ impl Room {
             "hangs",
             "pids",
             "inspect",
+            "registry-hides",
             "usr/lib/dri",
             "sys/class/drm",
             "sys/bus/pci/devices",
@@ -112,8 +114,22 @@ impl Room {
             &[
                 ("PATH", bin.to_str().unwrap()),
                 ("MARS_SYSROOT", self.root.to_str().unwrap()),
+                ("GST_REGISTRY", self.registry().to_str().unwrap()),
             ],
         )
+    }
+
+    fn registry(&self) -> PathBuf {
+        self.root.join("registry.bin")
+    }
+
+    fn gstreamer_has_nvenc(&self) {
+        fs::write(self.root.join("inspect/nvh264enc"), "").unwrap();
+    }
+
+    fn registry_was_cached_without(&self, element: &str) {
+        fs::write(self.registry(), "").unwrap();
+        fs::write(self.root.join("registry-hides").join(element), "").unwrap();
     }
 
     fn driver_link(&self, node: &str) -> PathBuf {
@@ -417,10 +433,11 @@ fn the_low_power_encoder_is_the_answer_where_only_it_works() {
 }
 
 #[test]
-fn nvenc_is_not_tried_yet_even_with_nvidias_driver_bound() {
+fn nvenc_is_tried_where_nvidias_driver_drives_a_card() {
     let room = Room::new("nvidia");
     room.has_render_node("renderD128", "nvidia", true);
     room.has_nvidia_card();
+    room.gstreamer_has_nvenc();
     for encoder in ["h264_nvenc", "nvh264enc", "libx264", "openh264enc"] {
         room.trial_of(encoder, "works");
     }
@@ -429,17 +446,89 @@ fn nvenc_is_not_tried_yet_even_with_nvidias_driver_bound() {
 
     assert_eq!(
         pick(&mut ctl, "ffmpeg").unwrap(),
-        json!({"kind": "software", "encoder": "libx264"})
+        json!({"kind": "nvenc", "encoder": "h264_nvenc"})
     );
+    assert_eq!(
+        pick(&mut ctl, "gstreamer").unwrap(),
+        json!({"kind": "nvenc", "encoder": "nvh264enc"})
+    );
+    assert_eq!(room.tried(), ["h264_nvenc", "nvh264enc"]);
+    assert_eq!(
+        room.runs_of(GST_INSPECT),
+        ["--no-colors va", "--no-colors nvh264enc"]
+    );
+}
+
+#[test]
+fn a_registry_cached_without_nvenc_is_rebuilt_once_before_nvenc_is_tried() {
+    let room = Room::new("stale-registry");
+    room.has_render_node("renderD128", "nvidia", true);
+    room.has_nvidia_card();
+    room.gstreamer_has_nvenc();
+    room.registry_was_cached_without("nvh264enc");
+    room.trial_of("nvh264enc", "works");
+    let core = room.core(&[]);
+    let mut ctl = core.client(Role::Ctl);
+
+    assert_eq!(
+        pick(&mut ctl, "gstreamer").unwrap(),
+        json!({"kind": "nvenc", "encoder": "nvh264enc"})
+    );
+    assert!(!room.registry().exists(), "the stale registry is removed");
+    assert_eq!(
+        room.runs_of(GST_INSPECT),
+        [
+            "--no-colors va",
+            "--no-colors nvh264enc",
+            "--no-colors nvh264enc"
+        ]
+    );
+}
+
+#[test]
+fn nvenc_missing_even_from_a_rebuilt_registry_is_passed_over() {
+    let room = Room::new("no-nvcodec");
+    room.has_render_node("renderD128", "nvidia", true);
+    room.has_nvidia_card();
+    room.trial_of("nvh264enc", "works");
+    room.trial_of("openh264enc", "works");
+    let core = room.core(&[]);
+    let mut ctl = core.client(Role::Ctl);
+
     assert_eq!(
         pick(&mut ctl, "gstreamer").unwrap(),
         json!({"kind": "software", "encoder": "openh264enc"})
     );
-    assert_eq!(room.tried(), ["libx264", "openh264enc"]);
-    assert_eq!(
-        room.runs_of(GST_INSPECT),
-        ["--no-colors va"],
-        "no VA node, so only the plugin is listed (it rebuilds a stale registry) and no element is looked up"
+    assert_eq!(room.tried(), ["openh264enc"]);
+}
+
+#[test]
+fn a_hybrid_laptop_whose_integrated_gpu_encodes_never_looks_at_nvenc() {
+    let room = Room::new("hybrid");
+    room.has_render_node("renderD128", "nvidia", false);
+    room.has_render_node("renderD129", "amdgpu", true);
+    room.has_nvidia_card();
+    room.gstreamer_has_nvenc();
+    room.va_plugin_lists(&[("vah264enc", "renderD129"), ("vapostproc", "renderD129")]);
+    for encoder in [
+        "h264_vaapi-renderD129",
+        "vah264enc",
+        "h264_nvenc",
+        "nvh264enc",
+    ] {
+        room.trial_of(encoder, "works");
+    }
+    let core = room.core(&[]);
+    let mut ctl = core.client(Role::Ctl);
+
+    assert_eq!(pick(&mut ctl, "ffmpeg").unwrap()["kind"], "va");
+    assert_eq!(pick(&mut ctl, "gstreamer").unwrap()["kind"], "va");
+    assert_eq!(room.tried(), ["h264_vaapi-renderD129", "vah264enc"]);
+    assert!(
+        !room
+            .runs_of(GST_INSPECT)
+            .contains(&"--no-colors nvh264enc".to_owned()),
+        "listing nvh264enc loads NVIDIA's plugin, which wakes the card"
     );
 }
 

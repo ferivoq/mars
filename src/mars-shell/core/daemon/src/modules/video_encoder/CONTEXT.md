@@ -57,10 +57,24 @@ and which element or device; each asker owns its own properties (bitrate, key fr
   matched to its node by the default of its `device-path` property, which `gst-inspect-1.0`
   prints without opening the node. An encoder whose postprocessor is not listed is left out.
   `--no-colors` keeps the output plain whatever the environment says.
-- NVENC is written (`candidates::nvenc`, the NVENC arms of the trial arguments) but is not in
-  the order yet: it has not encoded on an NVIDIA machine. It joins after VA failed everywhere
-  and only when a display-class PCI device is bound to `nvidia`, so a hybrid laptop with a
-  working integrated GPU never wakes the NVIDIA card for a trial.
+- NVENC comes after VA failed everywhere, and only when a display-class PCI device is bound
+  to `nvidia`, so a hybrid laptop whose integrated GPU encodes never wakes the NVIDIA card: even
+  listing `nvh264enc` loads GStreamer's NVIDIA plugin, which starts CUDA. It needs
+  `nvidia_uvm` loaded (`/dev/nvidia-uvm`); without it CUDA fails with `CUDA_ERROR_UNKNOWN`
+  and both families' NVENC trials fail.
+
+## GStreamer's registry and NVENC
+
+GStreamer keeps what each plugin offered in `~/.cache/gstreamer-1.0/registry.*.bin` (or
+`$GST_REGISTRY`) and loads a plugin again only when its file changes. Its NVIDIA plugin
+registers no element where CUDA can't start (nouveau, a boot before the driver was in place,
+`nvidia_uvm` not loaded), and that empty answer is kept after the driver works. So before the
+GStreamer NVENC trial `nvh264enc` is looked up, and when it isn't listed the registry files are
+removed and it is looked up again, with the minute a rebuild may take (about 3 s on a GTX 1650
+laptop). The cache removed is the one core's children and mars-link read (`xdg::cache()`, core's
+own `XDG_CACHE_HOME`). mars-link loads the registry when a display starts, after its pick, so it
+reads the rebuilt one. Where the plugin is missing or CUDA still fails, the rebuild is paid once
+per core start, since the software answer is then kept.
 
 ## Decisions
 

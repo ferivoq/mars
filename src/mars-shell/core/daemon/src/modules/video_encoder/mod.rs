@@ -1,6 +1,7 @@
 mod candidates;
 mod child;
 mod picks;
+mod registry;
 mod stamp;
 #[cfg(test)]
 mod tests;

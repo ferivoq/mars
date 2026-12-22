@@ -5,8 +5,8 @@ use super::child;
 
 const INSPECT: &str = "gst-inspect-1.0";
 const PLAIN_OUTPUT: &str = "--no-colors";
-const INSPECT_LIMIT: Duration = Duration::from_secs(5);
-const REGISTRY_SCAN_LIMIT: Duration = Duration::from_mins(1);
+pub(super) const INSPECT_LIMIT: Duration = Duration::from_secs(5);
+pub(super) const REGISTRY_SCAN_LIMIT: Duration = Duration::from_mins(1);
 const VA_PLUGIN: &str = "va";
 const ENCODER_SUFFIXES_PLAIN_THEN_LOW_POWER: [&str; 2] = ["h264enc", "h264lpenc"];
 const POSTPROC_SUFFIX: &str = "postproc";
@@ -46,7 +46,7 @@ pub(super) async fn h264_encoders() -> Vec<VaEncoder> {
     encoders
 }
 
-async fn inspected(name: &str, limit: Duration) -> Option<String> {
+pub(super) async fn inspected(name: &str, limit: Duration) -> Option<String> {
     let arguments = vec![PLAIN_OUTPUT.into(), name.into()];
     match child::output(INSPECT, arguments, limit).await {
         Ok(output) if output.status.success() => {
