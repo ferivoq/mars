@@ -26,6 +26,7 @@ WallpaperTiles {
 
     readonly property bool leadAhead: shippedScheme !== "" && pictures.length > 0 && pictures[0]?.origin === front
     readonly property var rest: leadAhead ? pictures.slice(1) : pictures
+    readonly property bool unreached: thumbs.unreached
 
     component PictureTile: WallpaperTile {
         id: tile
@@ -60,6 +61,9 @@ WallpaperTiles {
         onPicked: grid.picked(picture)
     }
 
+    function askAgain(): void {
+        thumbs.askAgain()
+    }
     function fill(): void {
         const end = Math.min(shownCount, rest.length)
         for (let i = shown.count; i < end; ++i)
