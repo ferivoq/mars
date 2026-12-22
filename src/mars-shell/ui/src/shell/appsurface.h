@@ -18,6 +18,7 @@ class AppSurface : public SurfaceItems, public QQmlParserStatus
     QML_ELEMENT
     Q_INTERFACES(QQmlParserStatus)
     Q_PROPERTY(QString name READ name WRITE setName NOTIFY nameChanged)
+    Q_PROPERTY(QString appId MEMBER m_appId NOTIFY appIdChanged)
     Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged)
     Q_PROPERTY(int implicitWidth READ implicitWidth WRITE setImplicitWidth NOTIFY sizeChanged)
     Q_PROPERTY(int implicitHeight READ implicitHeight WRITE setImplicitHeight NOTIFY sizeChanged)
@@ -68,6 +69,7 @@ public:
 
 Q_SIGNALS:
     void nameChanged();
+    void appIdChanged();
     void titleChanged();
     void sizeChanged();
     void limitsChanged();
@@ -89,7 +91,7 @@ private:
     void destroyWindow();
     void setLimit(int &member, int value);
 
-    QString m_name, m_title;
+    QString m_name, m_appId, m_title;
     QSize m_size{800, 600};
     QSize m_last;
     QSize m_minimum{0, 0};

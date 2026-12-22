@@ -3160,9 +3160,10 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   minimized: b, focused: b, stable_id, w: f, h: f}]}]}`. `shown`: the focused monitor's active
   workspace floats. `apps`: the pinned ones in settings.toml's order (those installed), then the
   others with a window on that workspace, in the order they arrived there. `id` is the desktop
-  id without `.desktop` (a window no entry claims: its class, `name` the class, `icon` "");
+  id without `.desktop` (a window no entry claims: its class, `name` the class, `icon` ""; a
+  Proton game with no shortcut: its class, `name` and `icon` (a path) from Steam's library);
   `icon` the entry's Icon. `windows`: that app's mapped windows on the workspace, minimized ones
-  included, oldest first; `w`/`h` their size in layout px. While not `shown` the apps stay as
+  included, oldest first (the shell's file picker only while minimized); `w`/`h` their size in layout px. While not `shown` the apps stay as
   last published.
 - Pins: settings.toml `[dock] pinned = [id]`; absent is `["com.marslinux.files", "zen",
   "com.mitchellh.ghostty", "com.marslinux.store", "com.marslinux.settings"]`.

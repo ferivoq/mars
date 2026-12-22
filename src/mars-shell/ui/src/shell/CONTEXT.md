@@ -93,8 +93,13 @@ Windows, layer surfaces, frame pacing and measuring: what QML can't do itself.
   BlurArea region (without the object, the whole box). Min and max size reach xdg_toplevel
   only before mapping: Hyprland clamps a floating window to new hints and re-centres it. A user's close only hides
   it (it reopens as it was, its last size kept). Its app id is its process's: the shell's
-  `com.marslinux.shell` (Inbox, Dictation, the file picker), or `com.marslinux.settings`,
-  `.store` or `.files` (dev builds add `.next-dev`); a window rule matches the id it maps with. Mapping it moves Hyprland's monitor focus (Qt asks
+  `com.marslinux.shell`, or `com.marslinux.settings`,
+  `.store` or `.files` (dev builds add `.next-dev`), unless it sets `appId`: the Inbox,
+  Dictation and the file picker live in the shell's process but are `com.marslinux.inbox`,
+  `.dictation` and `.picker` in every build, so the dock finds their entries and icons.
+  Qt gives every window the process's id as it makes the toplevel; AppSurface sets its own on
+  `surfaceRoleCreated`, before the first commit. Any later, Hyprland's first size and float rules
+  would miss it. A window rule matches the id it maps with. Mapping it moves Hyprland's monitor focus (Qt asks
   xdg-activation on show); tests give focus back.
 
 ## Blur (ext-background-effect-v1)

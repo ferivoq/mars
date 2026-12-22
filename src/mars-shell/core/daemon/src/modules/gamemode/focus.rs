@@ -4,8 +4,8 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::processes;
+use crate::util::steam::game::PROTON_CLASS_START;
 
-const PROTON_CLASS_START: &str = "steam_app_";
 const INIT: u32 = 1;
 const ANCESTORS_LOOKED_AT: usize = 64;
 

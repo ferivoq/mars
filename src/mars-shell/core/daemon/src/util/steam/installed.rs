@@ -51,6 +51,13 @@ fn library_folders(root: &Path) -> Vec<PathBuf> {
 }
 
 #[must_use]
+pub fn manifest_of(root: &Path, app_id: &str) -> Option<Manifest> {
+    library_folders(root)
+        .iter()
+        .find_map(|folder| manifest(&folder.join(format!("steamapps/appmanifest_{app_id}.acf"))))
+}
+
+#[must_use]
 pub fn manifests(root: &Path) -> Vec<Manifest> {
     let mut seen = HashSet::new();
     let mut found = Vec::new();

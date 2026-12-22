@@ -4,6 +4,7 @@ import QtQuick
 AppWindow {
     id: inbox
     name: "messages"
+    appId: "com.marslinux.inbox"
     title: "Inbox"
     implicitWidth: Tokens.inboxWindowWidth
     implicitHeight: Tokens.inboxWindowHeight

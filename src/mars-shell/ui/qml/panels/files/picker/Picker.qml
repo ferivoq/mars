@@ -3,6 +3,7 @@ import QtQuick
 
 AppWindow {
     id: picker
+    appId: "com.marslinux.picker"
 
     readonly property string mappedTitle: "File Picker"
     property var request: ({})

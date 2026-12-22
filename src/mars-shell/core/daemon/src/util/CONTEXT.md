@@ -37,7 +37,8 @@ The one answer to "which app is this?" for a window class, app id, desktop id, n
 `StartupWMClass`, an id's last dotted part (`com.mitchellh.ghostty` answers `ghostty`), and the
 identifier's own last dotted part as an id (`org.mozilla.firefox` finds `firefox.desktop`), and
 last the program its `Exec` starts (`code` finds `com.microsoft.VSCode.desktop`), counted only
-when exactly one shown entry starts it (`env`, `sh` and `flatpak` start many apps). An
+when exactly one shown entry starts it (`env`, `sh` and `flatpak` start many apps). A Proton
+game's class, `steam_app_<appid>`, finds the shortcut whose `Exec` runs that id. An
 entry shown in this desktop wins a shared class or short name over a `NoDisplay` one.
 `installed_apps()` keeps one index for the whole core and reads it again only when an
 `applications` folder's mtime changes (no watch of its own, so it costs nothing while nobody
