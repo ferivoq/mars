@@ -1,0 +1,15 @@
+name = "Soundcore"
+summary = "Controls for Anker Soundcore earbuds and headphones in the Bluetooth panel: noise cancellation, transparency, equalizer and battery"
+wake = "devices"
+commands = ["set", "retry"]
+
+[topics]
+soundcore = "state"
+
+[uses]
+topics = ["bluetooth.devices"]
+
+[[ui]]
+name = "page"
+file = "SoundcorePage.qml"
+layer = "device"
