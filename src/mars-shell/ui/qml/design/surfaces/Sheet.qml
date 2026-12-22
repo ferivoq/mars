@@ -20,13 +20,16 @@ Item {
     readonly property var surfaces: [sheetLayer]
     readonly property real screenHeight: sheetLayer.height
     signal opening(var args)
+    signal openedAgain(var args)
     signal gone()
     signal keyPressed(var event)
 
     function toggle(a: var): void { isOpen ? close() : open(a) }
     function open(a: var): void {
-        if (isOpen)
+        if (isOpen) {
+            openedAgain(a ?? [])
             return
+        }
         isOpen = true
         opening(a ?? [])
         Shell.setShown(name, true)

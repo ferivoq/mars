@@ -6,7 +6,7 @@ SlideRow {
     required property CallCard card
     readonly property var call: card.call
     readonly property bool phone: !!call.phone
-    readonly property bool busy: phone && (!!call.taking || !!call.ending)
+    readonly property bool busy: phone && ((!!call.taking && call.state !== "calling") || !!call.ending)
     readonly property bool full: card.active && !card.collapsed && !phone
     readonly property real fullHeight: Tokens.roundControl + Tokens.roundControlCaptionGap + mic.captionHeight
     signal trayAsked(string which)
@@ -33,7 +33,7 @@ SlideRow {
     }
     CallControl {
         id: mic
-        present: !actions.card.ringing && (!actions.phone || (actions.card.active && !!actions.call.here))
+        present: !actions.card.ringing && !actions.card.ended && (!actions.phone || !!actions.call.here)
         glyph: actions.call.muted ? Tokens.glyphMicOff : Tokens.glyphMic
         on: !!actions.call.muted
         caption: actions.call.muted ? "Muted" : "Mic"
@@ -99,13 +99,57 @@ SlideRow {
         onClicked: actions.card.act("inbox.call_answer", {}, true)
     }
     CallControl {
+        objectName: "inbox.call.keypad"
+        present: actions.phone && !!actions.call.keypad
+        on: actions.card.keying
+        glyph: Tokens.glyphDialpad
+        caption: "Keypad"
+        tip: actions.card.keying ? "Hide the keypad" : "Show the keypad"
+        onClicked: actions.trayAsked("keypad")
+    }
+    CallControl {
+        objectName: "inbox.call.to_phone"
+        present: actions.phone && !!actions.call.to_phone
+        usable: !actions.card.holding
+        glyph: Tokens.glyphPhone
+        caption: "Phone"
+        tip: "Move the call's sound to your phone"
+        onClicked: actions.card.act("inbox.call_to_phone", {}, true)
+    }
+    CallControl {
+        objectName: "inbox.call.here"
+        present: actions.phone && !!actions.call.bring_here
+        usable: !actions.card.holding
+        glyph: Tokens.glyphLaptop
+        caption: "Here"
+        tip: "Bring the call's sound to this laptop"
+        onClicked: actions.card.act("inbox.call_here", {}, true)
+    }
+    CallControl {
         objectName: "inbox.call.hang_up"
-        present: !actions.card.ringing && (!actions.phone || !!actions.call.hang_up)
+        present: !actions.card.ringing && !actions.card.ended && (!actions.phone || !!actions.call.hang_up)
         usable: !actions.card.holding && !actions.busy
         kind: "stop"
         glyph: Tokens.glyphHangUp
         caption: actions.card.active ? "End" : "Cancel"
         tip: actions.card.active ? "Hang up" : "Cancel the call"
         onClicked: actions.card.act("inbox.call_hang_up", {}, true)
+    }
+    CallControl {
+        objectName: "inbox.call.close"
+        present: actions.card.ended && !!actions.call.close
+        usable: !actions.card.holding
+        glyph: Tokens.glyphClose
+        caption: "Close"
+        onClicked: actions.card.act("inbox.call_close", {}, true)
+    }
+    CallControl {
+        objectName: "inbox.call.again"
+        present: actions.card.ended && !!actions.call.again
+        usable: !actions.card.holding && !actions.card.dialing
+        kind: "go"
+        glyph: Tokens.glyphVoiceCall
+        caption: "Call again"
+        onClicked: actions.card.callAgain()
     }
 }

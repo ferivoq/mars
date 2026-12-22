@@ -6,13 +6,15 @@ LayerSurface {
     name: "inbox-call"
     layer: LayerSurface.Overlay
     anchors: LayerSurface.AnchorTop | LayerSurface.AnchorBottom | LayerSurface.AnchorLeft | LayerSurface.AnchorRight
-    keyboard: tray.adding ? LayerSurface.KeyboardOnDemand : LayerSurface.KeyboardNone
+    keyboard: tray.adding || tray.keying ? LayerSurface.KeyboardOnDemand : LayerSurface.KeyboardNone
     exclusiveZone: Tokens.overlaysBar
 
     readonly property var call: callTopic.data
     readonly property bool up: !!call.on
     readonly property bool ringing: call.state === "ringing"
     readonly property bool active: call.state === "active"
+    readonly property bool ended: call.state === "ended"
+    readonly property bool keying: tray.keying
     readonly property bool moving: !!call.video && ["active", "connecting", "calling"].indexOf(call.state) >= 0
     readonly property bool bar: collapsed && !moving
     readonly property var cameraNotes: ({
@@ -21,18 +23,26 @@ LayerSurface {
     })
     readonly property var cameraNote: cameraNotes[call.camera_note] ?? null
     property bool holding: false
+    readonly property bool dialing: dialer.busy
+    readonly property string againProblem: dialer.problem
     property bool collapsed: false
     property real chosenWidth: 0
     property real now: Date.now() / 1000
 
-    function act(verb: string, args: var, hold: bool): void {
+    function send(verb: string, args: var, hold: bool): void {
         if (hold)
             holding = true
-        Core.call(verb, Object.assign({ service: call.service }, args), (ok, reply) => {
+        Core.call(verb, args, (ok, reply) => {
             Core.logged(`inbox-call: ${verb}`)(ok, reply)
             if (!ok)
                 callCard.holding = false
         })
+    }
+    function act(verb: string, args: var, hold: bool): void {
+        send(verb, Object.assign({ service: call.service }, args), hold)
+    }
+    function callAgain(): void {
+        dialer.dial(call.line ?? "", call.sim_id ?? "")
     }
     function hang(): void {
         const span = Shell.iconSpan(screenName, "inbox")
@@ -51,7 +61,11 @@ LayerSurface {
         collapsed = next
     }
 
-    onCallChanged: holding = false
+    onCallChanged: {
+        holding = false
+        if (tray.keying && !call.keypad)
+            tray.close()
+    }
     onWidthChanged: if (up && !movable.moved) hang()
     onUpChanged: {
         if (up) {
@@ -72,7 +86,10 @@ LayerSurface {
     }
     onShownChanged: Qt.callLater(takeClicksOnCard)
 
+    onEndedChanged: dialer.reset()
+
     Topic { id: callTopic; name: "inbox.call" }
+    CallDialer { id: dialer }
     Topic {
         name: "inbox"
         onEvent: (name, data) => {

@@ -55,8 +55,8 @@ Item {
         anchors.fill: parent
         EmptyState {
             anchors.verticalCenter: parent.verticalCenter
-            glyph: Tokens.glyphInbox
-            text: "Pick a chat"
+            glyph: pane.host.callsView ? Tokens.glyphPhone : Tokens.glyphInbox
+            text: pane.host.callsView ? "Pick someone to call" : "Pick a chat"
         }
     }
     Fade {

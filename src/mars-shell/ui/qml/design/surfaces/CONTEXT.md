@@ -44,7 +44,9 @@
   its leave ends, for data core drops when it goes (clipboard history).
 - Sheet and Frost: the frost is its own layer, drawn once; the sheet comes after its first frame
   or a fallback timer. Hyprland fades both layers on the way out (animate_leave False). Sheet
-  closes on a press outside its card and hands keys out as `keyPressed`, as Popover.
+  closes on a press outside its card and hands keys out as `keyPressed`, as Popover. An `open`
+  while it is open keeps it up and sends `openedAgain(args)` in place of `opening`, for a sheet
+  whose question follows the newest ask (the call ask's `tel:` link).
   `Tokens.layerFadeMs` is Hyprland's fade of a layer: what must not be drawn under a fading
   sheet waits that long. `keyboard` is exclusive unless the sheet must leave other windows and
   prompts typeable (the Welcome: on demand, taken once when it shows). `away` sends the card and

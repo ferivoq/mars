@@ -447,6 +447,12 @@ QtObject {
     readonly property string glyphFilter: "\u{F0236}"
     readonly property string glyphSearch: "\u{F0349}"
     readonly property string glyphVoiceCall: "\u{F03F2}"
+    readonly property string glyphDialpad: "\u{F061C}"
+    readonly property string glyphCallIn: "\u{F03F7}"
+    readonly property string glyphCallOut: "\u{F03FB}"
+    readonly property string glyphCallMissed: "\u{F03FA}"
+    readonly property string glyphCallDeclined: "\u{F10BC}"
+    readonly property string glyphVoicemail: "\u{F057D}"
     readonly property string glyphVideoCall: "\u{F0567}"
     readonly property string glyphVideoOff: "\u{F0568}"
     readonly property string glyphCamera: "\u{F05A0}"
@@ -548,6 +554,9 @@ QtObject {
     readonly property int callReactionTall: 56
     readonly property real callReactionColumn: 0.15
     readonly property real callReactionSpread: 0.6
+    readonly property int callTonesShown: 24
+    readonly property int callKeyColumns: 3
+    readonly property real callTailGap: markGap / 2
     readonly property int accountsWidth: 560
     readonly property int accountsAbove: 36
     readonly property int accountsBelow: 32
@@ -1405,6 +1414,15 @@ QtObject {
                   publicshare: glyphFolderAccount, documents: glyphFolderText, music: glyphFolderMusic,
                   pictures: glyphFolderImage, videos: glyphFolderPlay, projects: glyphFolderWrench })[special]
                ?? glyphFolder
+    }
+    readonly property var callKinds: ({ in: [glyphCallIn, "Incoming"], out: [glyphCallOut, "Outgoing"],
+                                        missed: [glyphCallMissed, "Missed"], rejected: [glyphCallDeclined, "Declined"],
+                                        blocked: [glyphBlock, "Blocked"], voicemail: [glyphVoicemail, "Voicemail"] })
+    function callKindGlyph(kind: string): string {
+        return callKinds[kind]?.[0] ?? glyphVoiceCall
+    }
+    function callKindWord(kind: string): string {
+        return callKinds[kind]?.[1] ?? ""
     }
     function placeGlyph(name: string): string {
         return ({ recent: glyphClock, home: glyphHome, desktop: glyphDesktop, documents: glyphFileDocument,
