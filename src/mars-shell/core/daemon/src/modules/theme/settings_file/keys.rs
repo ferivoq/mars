@@ -87,6 +87,7 @@ pub const BAR_WORKSPACES: &str = "workspaces";
 pub const BAR_LOGO: &str = "logo";
 pub const BAR_START: &str = "start";
 pub const BAR_END: &str = "end";
+pub const BAR_OFF: &str = "off";
 pub const POINTER: &str = "pointer";
 pub const POINTER_THEME: &str = "theme";
 pub const POINTER_COLOUR: &str = "colour";

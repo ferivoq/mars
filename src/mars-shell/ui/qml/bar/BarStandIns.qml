@@ -20,10 +20,23 @@ QtObject {
         power: { name: "Battery", glyph: Tokens.glyphBattery }
     })
 
+    readonly property var chipGlyphs: ({
+        calendar: Tokens.glyphClock,
+        wifi: Tokens.glyphWifi,
+        sound: Tokens.glyphSound,
+        bluetooth: Tokens.glyphBluetooth,
+        cpu: Tokens.glyphCpu
+    })
+
     property Topic installed: Topic { name: "ext" }
 
     function of(id: string): var {
         const extension = (installed.data.installed ?? []).find(each => each.surface === id)
         return byId[id] ?? { name: extension ? extension.name : id }
+    }
+
+    function chipOf(id: string): var {
+        const face = of(id)
+        return { id: id, name: face.name, glyph: face.glyph ?? chipGlyphs[id] ?? Tokens.glyphExtensions }
     }
 }

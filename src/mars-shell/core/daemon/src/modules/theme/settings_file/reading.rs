@@ -5,7 +5,7 @@ use toml_edit::{DocumentMut, Item, Table};
 
 use super::file_access::document;
 use super::keys::{
-    APPS, BAR, BAR_BACKGROUND, BAR_END, BAR_LOGO, BAR_NUMBERING, BAR_SHAPE, BAR_SHORTCUTS,
+    APPS, BAR, BAR_BACKGROUND, BAR_END, BAR_LOGO, BAR_NUMBERING, BAR_OFF, BAR_SHAPE, BAR_SHORTCUTS,
     BAR_SOLID, BAR_START, BAR_WORKSPACES, BAR_ZERO_ICON, BATTERY, BATTERY_SAVER_BELOW,
     BATTERY_WARN_AT, BROWSER, CAMERA, CAMERA_EACH, CAMERA_FPS, CAMERA_ORDER, CAMERA_OWN_PRESETS,
     CAMERA_PRESET, CAMERA_SELECTED, CAMERA_VALUES, CLOCK, CLOCK_HOURS24, CODE_FONT, CORNER_LEVEL,
@@ -200,6 +200,7 @@ pub(super) fn bar_in(table: Option<&Table>) -> BarSetting {
         logo: text_in(table, BAR_LOGO),
         start: texts_in(table, BAR_START),
         end: texts_in(table, BAR_END),
+        off: texts_in(table, BAR_OFF),
     }
 }
 

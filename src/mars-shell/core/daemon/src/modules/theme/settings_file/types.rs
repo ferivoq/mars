@@ -324,6 +324,7 @@ pub struct BarSetting {
     pub logo: Option<String>,
     pub start: Vec<String>,
     pub end: Vec<String>,
+    pub off: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

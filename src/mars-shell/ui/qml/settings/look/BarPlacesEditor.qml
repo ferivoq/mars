@@ -46,13 +46,22 @@ Item {
     property var expected: null
     property int asking: 0
     property string refused
+    property bool overTray: false
+    property bool entering: false
+    property string trayPressedId
+    property string trayId
+    property point trayHand
+    property var hidden: []
+    property var leavers: []
+    property string poppedId
 
     readonly property var stripHints: ({
         left: "Workspaces at the left: everything else comes together at the right.",
         middle: "Workspaces in the middle: the other items sit either side.",
         right: "Workspaces at the right: everything else comes together at the left."
     })
-    readonly property string hint: carriedId === "" ? "Drag anything on the bar to move it."
+    readonly property string hint: carriedId === "" ? (trayId === "" ? "Drag items between the bar and here" : "Drag it up onto the bar.")
+        : overTray ? "Let go to take it off the bar."
         : carriedId === "notifications" ? "The Mars logo stays at an end of the bar."
         : carriedId === "workspaces" ? stripHints[bar.workspaces] ?? ""
         : bar.workspaces === "middle" ? "Any order. Across the workspaces changes its side."
@@ -61,13 +70,16 @@ Item {
     function boxOf(id: string): var {
         return boxes[id] ?? Qt.rect(0, 0, 0, 0)
     }
-    function ask(change: var): void {
+    function ask(change: var, then: var): void {
         const from = expected ?? bar
         const text = JSON.stringify(change)
-        if (!moves.differs(change, from) || text === refused)
+        if (!moves.differs(change, from) || text === refused) {
+            if (then)
+                then(false)
             return
+        }
         refused = ""
-        expected = Object.assign({ workspaces: from.workspaces, logo: from.logo, items: from.items }, change)
+        expected = Object.assign({ workspaces: from.workspaces, logo: from.logo, items: from.items, off: from.off ?? [] }, change)
         asking++
         run("bar.set", change, ok => {
             if (!ok)
@@ -75,18 +87,20 @@ Item {
             placesEditor.asking--
             if (placesEditor.asking === 0)
                 placesEditor.expected = null
+            if (then)
+                then(ok)
         })
     }
     function recarry(): void {
-        if (aimed)
+        if (aimed && !overTray)
             carry(aimedCentre)
     }
 
-    function lift(id: string): void {
+    function lift(id: string, from: var): void {
         carriedId = id
         aimed = false
         refused = ""
-        liftedFrom = moves.choiceOf(id, expected ?? bar)
+        liftedFrom = from
     }
     function carry(centre: real): void {
         if (carriedId === "")
@@ -96,7 +110,7 @@ Item {
         aimed = true
         carriedX = moves.held(centre - width / 2, moves.limits(carriedId, bar, boxes, stageWidth), Tokens.barHeight)
         layout.hold(carriedId, carriedX)
-        ask(moves.changeAt(carriedId, carriedX, width, bar, centres, stageWidth))
+        ask(moves.changeAt(carriedId, carriedX, width, bar, centres, stageWidth), null)
     }
     function drop(): void {
         const speed = pointer.carrying ? pointer.speed().x : 0
@@ -104,46 +118,163 @@ Item {
         pressedId = ""
         if (carriedId === "")
             return
-        landingId = carriedId
-        layout.letGo(carriedId, speed)
+        const id = carriedId
+        const removing = overTray
+        if (!removing) {
+            landingId = id
+            layout.letGo(id, speed)
+        }
         aimed = false
         liftedFrom = null
         carriedId = ""
+        overTray = false
+        if (removing)
+            takeOff(id, carriedX)
     }
     function cancel(): void {
+        overTray = false
         if (liftedFrom)
-            ask(liftedFrom)
+            ask(liftedFrom, null)
         drop()
+        endTray()
+    }
+    function leave(id: string, left: real): void {
+        const face = standIns.chipOf(id)
+        const centre = barStage.mapToItem(placesEditor, left + boxOf(id).width / 2, Tokens.barHeight / 2)
+        leavers = leavers.concat({ id: id, name: face.name, glyph: face.glyph, x: centre.x, y: centre.y })
+    }
+    function takeOff(id: string, left: real): void {
+        if (!moves.removable(id))
+            return
+        hidden = hidden.concat(id)
+        poppedId = id
+        leave(id, left)
+        ask(moves.takenOff(id, expected ?? bar), ok => {
+            placesEditor.hidden = placesEditor.hidden.filter(other => other !== id)
+            if (ok)
+                return
+            placesEditor.leavers = placesEditor.leavers.filter(other => other.id !== id)
+            placesEditor.layout.letGo(id, 0)
+        })
+        forceActiveFocus()
+    }
+    function putOn(id: string): void {
+        ask(moves.putOn(id, expected ?? bar), null)
+        forceActiveFocus()
     }
     function step(id: string, way: int): void {
-        ask(moves.stepped(id, way, expected ?? bar))
+        ask(moves.stepped(id, way, expected ?? bar), null)
     }
 
-    function grab(id: string, x: real, from: real): void {
+    function grab(id: string, x: real, y: real, from: real): void {
         pressedId = id
-        pointer.press(Qt.point(x, 0), Qt.point(from, 0))
+        pointer.press(Qt.point(x, y), Qt.point(from, y))
         placesEditor.forceActiveFocus()
     }
-    function pull(x: real): void {
-        if (!pointer.move(Qt.point(x, 0)))
+    function pull(x: real, y: real): void {
+        if (!pointer.move(Qt.point(x, y)))
             return
         if (carriedId === "")
-            lift(pressedId)
-        carry(pointer.at.x + boxOf(carriedId).width / 2)
+            lift(pressedId, moves.choiceOf(pressedId, expected ?? bar))
+        overTray = moves.removable(carriedId) && overTrayAt(barStage.mapToItem(placesEditor, x, y))
+        if (!overTray)
+            carry(pointer.at.x + boxOf(carriedId).width / 2)
     }
 
-    onBoxesChanged: Qt.callLater(placesEditor.recarry)
+    function overTrayAt(at: point): bool {
+        return tray.contains(tray.mapFromItem(placesEditor, at.x, at.y))
+    }
+    function grabFromTray(id: string, at: point, origin: point): void {
+        trayPressedId = id
+        trayPointer.press(at, origin)
+        forceActiveFocus()
+    }
+    function pullFromTray(at: point): void {
+        if (trayPressedId === "")
+            return
+        trayHand = at
+        if (carriedId === trayPressedId) {
+            const onStage = barStage.mapFromItem(placesEditor, at.x, at.y)
+            pull(onStage.x, onStage.y)
+            return
+        }
+        if (!trayPointer.move(at))
+            return
+        trayId = trayPressedId
+        if (!entering && at.y <= band.y + band.height)
+            enterBar()
+    }
+    function enterBar(): void {
+        entering = true
+        const before = expected ?? bar
+        liftedFrom = moves.offOf(before)
+        ask(moves.putOn(trayId, before), null)
+    }
+    function finishEntering(): void {
+        entering = false
+        const onStage = barStage.mapFromItem(placesEditor, trayHand.x, trayHand.y)
+        pointer.press(onStage, Qt.point(onStage.x - boxOf(trayId).width / 2, onStage.y))
+        pressedId = trayId
+        lift(trayId, liftedFrom)
+        carry(onStage.x)
+    }
+    function dropFromTray(): void {
+        const id = trayPressedId
+        if (id === "")
+            return
+        const moved = trayPointer.carrying
+        const carrying = carriedId === id
+        endTray()
+        if (carrying)
+            drop()
+        else if (!moved)
+            putOn(id)
+    }
+    function endTray(): void {
+        trayPointer.release()
+        trayPressedId = ""
+        trayId = ""
+        entering = false
+        syncTray()
+    }
+    function syncTray(): void {
+        const wanted = bar.off ?? []
+        const kept = []
+        for (let at = trayModel.count - 1; at >= 0; --at) {
+            const id = trayModel.get(at).itemId
+            if (wanted.includes(id) || id === trayId)
+                kept.push(id)
+            else
+                trayModel.remove(at)
+        }
+        for (const id of wanted.filter(id => !kept.includes(id))) {
+            const chip = standIns.chipOf(id)
+            trayModel.append({ itemId: id, name: chip.name, glyph: chip.glyph })
+        }
+    }
+
+    onBarChanged: syncTray()
+    Component.onCompleted: syncTray()
+    onBoxesChanged: {
+        if (entering && boxes[trayId])
+            finishEntering()
+        Qt.callLater(placesEditor.recarry)
+    }
 
     Keys.onEscapePressed: event => {
-        event.accepted = carriedId !== ""
-        if (event.accepted)
+        event.accepted = carriedId !== "" || trayId !== ""
+        if (carriedId !== "")
             cancel()
+        else
+            endTray()
     }
 
-    implicitHeight: hintLine.y + hintLine.height + Tokens.pad
+    implicitHeight: tray.y + tray.height + Tokens.pad
 
     BarMoves { id: moves }
+    ListModel { id: trayModel }
     Carry { id: pointer }
+    Carry { id: trayPointer }
     Topic { id: wallpaperTopic; name: "wallpaper" }
 
     RoundedLayer {
@@ -211,14 +342,48 @@ Item {
         }
     }
 
-    Txt {
-        id: hintLine
+    BarTray {
+        id: tray
         x: Tokens.pad
         y: band.y + band.height + Tokens.pad
         width: placesEditor.width - 2 * Tokens.pad
-        horizontalAlignment: Text.AlignHCenter
-        elide: Text.ElideRight
-        role: "sub"
-        text: placesEditor.hint
+        frame: placesEditor
+        hint: placesEditor.hint
+        chips: trayModel
+        targeting: placesEditor.carriedId !== "" && moves.removable(placesEditor.carriedId)
+        hovered: placesEditor.overTray
+        heldId: placesEditor.trayId
+        poppedId: placesEditor.poppedId
+        onGrabbed: (id, at, origin) => placesEditor.grabFromTray(id, at, origin)
+        onDragged: at => placesEditor.pullFromTray(at)
+        onDropped: placesEditor.dropFromTray()
+        onActivated: id => placesEditor.putOn(id)
+        onPopped: placesEditor.poppedId = ""
+    }
+
+    BarTrayChip {
+        readonly property var face: placesEditor.standIns.chipOf(placesEditor.trayId)
+        x: trayPointer.at.x
+        y: trayPointer.at.y
+        z: 1
+        visible: placesEditor.trayId !== "" && placesEditor.carriedId !== placesEditor.trayId
+        inert: true
+        lifted: true
+        text: face.name
+        glyph: face.glyph
+    }
+
+    Repeater {
+        model: placesEditor.leavers
+        BarLeavingChip {
+            id: leaver
+            required property var modelData
+            z: 1
+            text: modelData.name
+            glyph: modelData.glyph
+            from: Qt.point(modelData.x, modelData.y)
+            to: Qt.point(tray.x + tray.width / 2, tray.y + tray.height / 2)
+            onGone: placesEditor.leavers = placesEditor.leavers.filter(other => other.id !== leaver.modelData.id)
+        }
     }
 }

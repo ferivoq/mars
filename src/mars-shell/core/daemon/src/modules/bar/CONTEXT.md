@@ -42,8 +42,8 @@ publishes `shape` and `solid`, never `background`.
 
 Core, not the ui, turns the choices (`workspaces`: left, middle or right; `logo`: left or
 right; the two item runs) into the `places` the bar is drawn from, so the live bar and the
-Settings preview read one layout and never two copies in QML; turning items off will be a saved
-choice too, and will reach the same derivation. The rules are the user's:
+Settings preview read one layout and never two copies in QML; the items taken off (`off`, below)
+are left out of the runs before the derivation. The rules are the user's:
 - The logo (`notifications`) sits only at the far left (first id of the first left group) or the
   far right (last id of the last right group).
 - The two runs are apart only while the workspaces are in the middle (start items left, end
@@ -83,3 +83,14 @@ ways in take two policies on purpose:
   `bad_request` with nothing written. The ui sends the whole order after a drag, so a short list
   is a ui bug to see, not one to paper over.
 Both go through `known`, the one check that an id is an item.
+
+## Items off the bar (`off`)
+
+`[bar] off` is the ids taken off the bar, shown in the topic as `off` and left out of `items` and
+`places`. Only items can be off: the logo is the way to the notifications and the strip is how
+workspaces are shown, so both are choices of place only. The runs keep an item's place while it
+is off (core's `in_effect` rejoins it by default otherwise), so `bar.set {off}` alone puts it back
+where it was; the UI adds at a chosen spot by sending `items` and `off` together. An `items`
+command is checked against the ids not off (the `off` asked beside it, else the saved one), so
+the ui's list is always the whole visible bar. A list that is the default order minus the ids
+off is saved as no order. `reset_places` removes `off` too.

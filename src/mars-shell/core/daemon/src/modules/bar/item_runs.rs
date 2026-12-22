@@ -6,6 +6,7 @@ use crate::modules::theme::settings_file::{BAR_END, BAR_START, Entry};
 use super::places::{LOGO, WORKSPACES};
 
 pub(super) const ITEMS: &str = "items";
+pub(super) const OFF: &str = "off";
 const START: &[&str] = &["calendar", "media"];
 const END: &[&str] = &[
     "privacy",
@@ -148,13 +149,18 @@ impl ItemRuns {
         }
     }
 
-    pub(super) fn entries(&self, asked: &Value) -> Result<[(&'static str, Entry); 2], CmdError> {
-        let runs = self.asked(asked).ok_or_else(|| {
+    pub(super) fn entries(
+        &self,
+        asked: &Value,
+        off: &[String],
+    ) -> Result<[(&'static str, Entry); 2], CmdError> {
+        let on = self.without(off);
+        let runs = on.asked(asked).ok_or_else(|| {
             CmdError::bad_request(format!(
-                "{ITEMS}: {{{BAR_START}, {BAR_END}}}, lists holding every item id once"
+                "{ITEMS}: {{{BAR_START}, {BAR_END}}}, lists holding every item id that is not off once"
             ))
         })?;
-        if runs == *self {
+        if runs == on {
             return Ok([(BAR_START, Entry::Absent), (BAR_END, Entry::Absent)]);
         }
         Ok([
@@ -183,6 +189,47 @@ impl ItemRuns {
         asked_ids.sort_unstable();
         every_id.sort_unstable();
         (asked_ids == every_id).then_some(runs)
+    }
+
+    #[must_use]
+    pub(super) fn without(&self, off: &[String]) -> ItemRuns {
+        let kept = |run: &[String]| run.iter().filter(|id| !off.contains(id)).cloned().collect();
+        ItemRuns {
+            start: kept(&self.start),
+            end: kept(&self.end),
+            firsts: self.firsts.clone(),
+        }
+    }
+
+    #[must_use]
+    pub(super) fn off_in_effect(&self, saved: &[String]) -> Vec<String> {
+        let mut off: Vec<String> = Vec::new();
+        for id in saved.iter().filter(|id| self.knows(id)) {
+            if !off.contains(id) {
+                off.push(id.clone());
+            }
+        }
+        off
+    }
+
+    pub(super) fn off_entry(&self, asked: &Value) -> Result<(Vec<String>, Entry), CmdError> {
+        let wrong = || CmdError::bad_request(format!("{OFF}: a list of item ids, each once"));
+        let ids: Vec<String> = asked
+            .as_array()
+            .ok_or_else(wrong)?
+            .iter()
+            .map(|id| id.as_str().filter(|id| self.knows(id)).map(str::to_string))
+            .collect::<Option<_>>()
+            .ok_or_else(wrong)?;
+        if self.off_in_effect(&ids).len() != ids.len() {
+            return Err(wrong());
+        }
+        let entry = if ids.is_empty() {
+            Entry::Absent
+        } else {
+            Entry::Texts(ids.clone())
+        };
+        Ok((ids, entry))
     }
 
     #[must_use]
@@ -330,7 +377,7 @@ mod tests {
             (json!(["power"]), json!(every[..every.len() - 1])),
         ] {
             let asked = json!({"start": start, "end": end});
-            assert!(ItemRuns::default().entries(&asked).is_ok(), "{asked}");
+            assert!(ItemRuns::default().entries(&asked, &[]).is_ok(), "{asked}");
         }
         let without_power = &every[..every.len() - 1];
         for wrong in [
@@ -348,7 +395,7 @@ mod tests {
             json!([START, END]),
         ] {
             assert_eq!(
-                ItemRuns::default().entries(&wrong).unwrap_err().code,
+                ItemRuns::default().entries(&wrong, &[]).unwrap_err().code,
                 "bad_request",
                 "{wrong}"
             );
@@ -360,7 +407,7 @@ mod tests {
         let defaults = ItemRuns::default();
         let asked = json!({"start": defaults.start(), "end": defaults.end()});
         assert_eq!(
-            ItemRuns::default().entries(&asked).unwrap(),
+            ItemRuns::default().entries(&asked, &[]).unwrap(),
             [(BAR_START, Entry::Absent), (BAR_END, Entry::Absent)]
         );
     }
@@ -370,7 +417,7 @@ mod tests {
         let asked = json!({"start": ["media"], "end": ["power", "calendar", "privacy", "recording",
             "inbox", "fileops", "devices", "vpn", "wifi", "sound", "bluetooth", "cpu"]});
         assert_eq!(
-            ItemRuns::default().entries(&asked).unwrap(),
+            ItemRuns::default().entries(&asked, &[]).unwrap(),
             [
                 (BAR_START, Entry::Texts(saved(&["media"]))),
                 (
@@ -418,15 +465,62 @@ mod tests {
         let every = defaults.together();
         assert!(
             defaults
-                .entries(&json!({"start": [], "end": every}))
+                .entries(&json!({"start": [], "end": every}), &[])
                 .is_ok()
         );
         let without_notes: Vec<&String> = every.iter().filter(|id| *id != "notes").collect();
         assert!(
             defaults
-                .entries(&json!({"start": [], "end": without_notes}))
+                .entries(&json!({"start": [], "end": without_notes}), &[])
                 .is_err()
         );
+    }
+
+    #[test]
+    fn an_item_that_is_off_is_left_out_of_the_order_asked_for() {
+        let defaults = ItemRuns::default();
+        let off = saved(&["media", "cpu"]);
+        let on = defaults.without(&off);
+        assert!(!on.together().contains(&"media".to_string()));
+        let asked = json!({"start": on.start(), "end": on.end()});
+        assert_eq!(
+            defaults.entries(&asked, &off).unwrap(),
+            [(BAR_START, Entry::Absent), (BAR_END, Entry::Absent)]
+        );
+        assert!(defaults.entries(&asked, &[]).is_err());
+        let with_media = json!({"start": ["media", "calendar"], "end": on.end()});
+        assert!(defaults.entries(&with_media, &off).is_err());
+        assert!(defaults.entries(&with_media, &saved(&["cpu"])).is_ok());
+    }
+
+    #[test]
+    fn the_items_off_are_known_ids_listed_once() {
+        let defaults = ItemRuns::default();
+        let (ids, entry) = defaults.off_entry(&json!(["wifi", "media"])).unwrap();
+        assert_eq!(ids, saved(&["wifi", "media"]));
+        assert_eq!(entry, Entry::Texts(saved(&["wifi", "media"])));
+        assert_eq!(defaults.off_entry(&json!([])).unwrap().1, Entry::Absent);
+        for wrong in [
+            json!(["wifi", "wifi"]),
+            json!(["comet"]),
+            json!(["notifications"]),
+            json!(["workspaces"]),
+            json!([1]),
+            json!("wifi"),
+            json!(null),
+        ] {
+            assert_eq!(
+                defaults.off_entry(&wrong).unwrap_err().code,
+                "bad_request",
+                "{wrong}"
+            );
+        }
+    }
+
+    #[test]
+    fn items_saved_as_off_are_read_back_known_and_once() {
+        let off = ItemRuns::default().off_in_effect(&saved(&["wifi", "comet", "wifi", "cpu"]));
+        assert_eq!(off, saved(&["wifi", "cpu"]));
     }
 
     #[test]
