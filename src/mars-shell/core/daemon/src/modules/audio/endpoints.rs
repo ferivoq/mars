@@ -7,6 +7,8 @@ use crate::modules::sounds::SYSTEM_SOUND_PROPERTY;
 
 mod level;
 mod naming;
+#[cfg(test)]
+mod naming_tests;
 mod route;
 
 use level::mixer_level;
