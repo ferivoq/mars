@@ -311,6 +311,10 @@ pub(super) fn app_of(service: &str) -> &'static App {
         .unwrap_or(&UNKNOWN)
 }
 
+pub(super) fn can_call(service: &str, chat: &Map<String, Value>) -> bool {
+    app_of(service).calls && !py::truthy_opt(chat.get("group"))
+}
+
 pub(super) fn app_name(service: &str) -> String {
     let app = app_of(service);
     if app.name.is_empty() {

@@ -3,6 +3,7 @@ use serde_json::Value;
 use super::acting::{Request, flag, needed_flag};
 use super::commands::arg;
 use crate::mailbox::{Cmd, CmdError};
+use crate::util::phone_number;
 
 const MUTED_FOR_EVER: i64 = -1;
 const UNMUTED: i64 = 0;
@@ -10,6 +11,17 @@ const MOST_RGB: u32 = 0xff_ffff;
 
 fn on(cmd: &Cmd) -> Result<Value, CmdError> {
     needed_flag(cmd, "on").map(Value::from)
+}
+
+fn tones(cmd: &Cmd) -> Result<Value, CmdError> {
+    let tones = arg(cmd, "tones");
+    if phone_number::tones_valid(&tones) {
+        Ok(tones.into())
+    } else {
+        Err(CmdError::bad_request(
+            "tones: 1 to 32 of 0-9, *, # and A-D".into(),
+        ))
+    }
 }
 
 fn muted_until(cmd: &Cmd, now: i64) -> Result<Value, CmdError> {
@@ -86,6 +98,10 @@ fn call_request(cmd: &Cmd) -> Option<Result<Request, CmdError>> {
         "inbox.call_hand" => with_on("RaiseHand"),
         "inbox.call_react" => of_call("CallReact", vec![arg(cmd, "emoji").into()]),
         "inbox.call_add" => of_call("AddToCall", vec![arg(cmd, "chat").into()]),
+        "inbox.call_tones" => tones(cmd).and_then(|tones| of_call("SendTones", vec![tones])),
+        "inbox.call_to_phone" => of_call("SoundToPhone", vec![]),
+        "inbox.call_here" => of_call("SoundHere", vec![]),
+        "inbox.call_close" => of_call("Close", vec![]),
         _ => return None,
     })
 }

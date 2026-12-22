@@ -16,6 +16,7 @@ pub(super) enum Acted {
     Opened(&'static str),
     Named(&'static str),
     Drafted(&'static str),
+    NumberRead(Value),
     Done,
 }
 
@@ -110,6 +111,12 @@ impl Reader {
         }
     }
 
+    fn has_chats(&self, service: &str) -> bool {
+        self.daemons
+            .get(service)
+            .is_none_or(|daemon| daemon.service.has_chats())
+    }
+
     fn request_for(&mut self, cmd: &Cmd) -> Result<Request, CmdError> {
         match cmd.verb.as_str() {
             "inbox.send" => self.send(cmd),
@@ -122,6 +129,9 @@ impl Reader {
                 "CancelMedia",
                 vec![arg(cmd, "message").into()],
             )),
+            "inbox.call_start" if !self.has_chats(&arg(cmd, "service")) => Err(
+                CmdError::bad_request("service: no chats to call; use inbox.call_number".into()),
+            ),
             "inbox.view_status" => self.view_status(cmd),
             "inbox.mute_status" => mute_status(cmd),
             "inbox.media" => {
@@ -433,6 +443,14 @@ impl Reader {
                 if let Err(why) = &answer {
                     log::info!("inbox: a draft change didn't reach the account: {why}");
                 }
+            }
+            Acted::NumberRead(mut read) => {
+                if let Ok(Value::String(name)) = answer
+                    && !name.is_empty()
+                {
+                    read["name"] = name.into();
+                }
+                return reply.ok(read);
             }
             Acted::Done => {}
         }

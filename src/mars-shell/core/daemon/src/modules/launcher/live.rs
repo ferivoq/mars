@@ -9,6 +9,9 @@ use super::settings::Device;
 use super::settings::Link;
 use super::settings::Media;
 use super::settings::Network;
+use super::settings::Phone;
+use super::settings::PhoneNumber;
+use super::settings::PhonePerson;
 use super::settings::Power;
 use super::settings::Sink;
 use super::settings::Sound;
@@ -21,7 +24,7 @@ use crate::modules::display::NightLightNow;
 
 const WELCOME_AFTER: &str = "after";
 
-pub(super) const TOPICS: [(&str, usize); 18] = [
+pub(super) const TOPICS: [(&str, usize); 20] = [
     ("wifi", Source::Wifi.index()),
     ("wifi.bar", Source::Wifi.index()),
     ("wifi.networks", Source::Wifi.index()),
@@ -39,6 +42,8 @@ pub(super) const TOPICS: [(&str, usize); 18] = [
     ("inbox.recent", Source::Inbox.index()),
     ("inbox.accounts", Source::Inbox.index()),
     ("inbox.overview", Source::Inbox.index()),
+    ("inbox.phone", Source::Inbox.index()),
+    ("inbox.phone_people", Source::Inbox.index()),
     ("welcome", Source::Welcome.index()),
 ];
 
@@ -326,6 +331,7 @@ impl Sources for Topics {
                 id: text_of(r, "chat"),
                 name: text_of(r, "name"),
                 unread: r.get("unread").and_then(Value::as_i64).unwrap_or(0),
+                calls: flag_of(r, "calls"),
             };
             match out.iter_mut().find(|(sv, _)| *sv == service) {
                 Some((_, list)) => list.push(chat),
@@ -346,6 +352,32 @@ impl Sources for Topics {
             .filter(|row| !flag_of(row, "another"))
             .map(missing_account);
         added.chain(missing).collect()
+    }
+
+    fn phone(&self) -> Option<Phone> {
+        let phone = self
+            .get("inbox.phone")
+            .filter(|phone| flag_of(phone, "on"))?;
+        Some(Phone {
+            device_name: text_of(phone, "device_name"),
+        })
+    }
+
+    fn phone_people(&self) -> Vec<PhonePerson> {
+        self.rows("inbox.phone_people")
+            .iter()
+            .map(|row| PhonePerson {
+                id: text_of(row, "id"),
+                name: text_of(row, "name"),
+                numbers: rows_in(Some(row), "numbers")
+                    .iter()
+                    .map(|number| PhoneNumber {
+                        number: text_of(number, "number"),
+                        label: text_of(number, "label"),
+                    })
+                    .collect(),
+            })
+            .collect()
     }
 
     fn setup_left(&self) -> Option<usize> {

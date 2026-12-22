@@ -41,6 +41,7 @@ pub mod objmgr;
 pub mod package_energy;
 pub mod pci;
 pub mod peer_pidfd;
+pub mod phone_number;
 pub mod pidfd_pid;
 pub mod process_name;
 pub mod process_stat;

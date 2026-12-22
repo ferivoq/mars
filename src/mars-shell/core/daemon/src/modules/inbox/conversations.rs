@@ -385,8 +385,7 @@ impl Reader {
             } else {
                 let app = look::app_of(&key.service);
                 let mut state = conversation.model.state();
-                state["calls"] =
-                    (app.calls && !py::truthy_opt(conversation.model.chat.get("group"))).into();
+                state["calls"] = look::can_call(&key.service, &conversation.model.chat).into();
                 state["replies"] = app.replies.into();
                 state["schedules"] = app.schedules.into();
                 state["huddle"] = py::truthy_opt(conversation.model.chat.get("huddle")).into();

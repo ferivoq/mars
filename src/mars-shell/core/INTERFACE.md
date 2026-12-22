@@ -3753,13 +3753,52 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   "Direct voicemail"; absent without) and `note` (a short failure line) passed on. `inbox.call_answer`, `inbox.call_hang_up`
   and `inbox.call_mute` reach it as `Answer`, `HangUp` and `Mute`, through the same gate as any call verb.
   A daemon that doesn't have `Chats` has chats.
+  The Call dict's `state` is also `calling` (placed, not connected yet) and `ended` (kept up to
+  20 s or until `call_close`), with `alerting`, `sim`, `keypad`, `to_phone`, `bring_here`,
+  `close`, `again` and `sim_id` passed on as the daemon sends them. `inbox.call_tones {service,
+  tones}`, `call_to_phone {service}`, `call_here {service}` and `call_close {service}` reach it as
+  `SendTones`, `SoundToPhone`, `SoundHere` and `Close`; `call_tones` is `bad_request` unless the
+  tones are 1 to 32 of 0-9, `*`, `#` and A-D. `call_start` is `bad_request` for a service without
+  chats: a number is called with `inbox.call_number`.
+- **The phone's calls and people** (`modules/inbox/phone/`): a daemon whose `Phone` property is
+  a non-empty dict (the first such one) is the phone that places calls. The daemon keeps it while
+  the phone is away, so the book and history stay; it alone matches numbers to people.
+  - State `inbox.phone {on, device, device_name, linked, sims: [{id, label}], default_sim, missed,
+    needs}`: `on` is linked with at least one SIM; `default_sim` the SIM id calls use unasked
+    ("" if none); `needs` as the daemon says (`contacts`, `call_log`, `phone_calls`, …);
+    `{on: false}` and empty fields without a phone.
+  - List `inbox.phone_people`: `{id, name, numbers: [{number, label}], starred, picture?}` sorted
+    by name, every person with a number (PhoneBook, asked again when the property's `people`
+    stamp moves). `inbox.phone_people/search/Q`: the first 50 whose name holds Q, or whose number
+    holds Q's digits (three or more). Numbers `phone_number::parse` refuses are left out.
+    `picture` is the daemon's `picture_path` on every row; a search result or call row whose
+    person has a `picture` hash and no path asks ContactPicture while the phone is linked, once per
+    (id, hash) until the `pictures` stamp moves or the phone links again; the rows are read again
+    when that stamp moves. The whole list never asks.
+  - List `inbox.calls`: `{type: "call", id, number, name, person?, picture?, kind, when, count,
+    sim?, sim_id?}` (`sim` the label, only on a phone with two or more SIMs; `sim_id` the raw id
+    for Call again) from RecentCalls(200), only while the messages window shows (emptied when it hides;
+    asked again when the `calls` or `pictures` stamp moves; a failed ask is asked again at the
+    next change of an inbox service or when the window opens). `id` is the oldest call of the row, so it stays as calls join.
+    `person`, `name` and `picture` are the daemon's. A run of calls of one kind with the same
+    `person` (or, with none, the same digits) is one row with its `count`; `when` is worded as chat
+    rows are; `name` falls back to the number as typed, then "Unknown number".
+  - `inbox.overview.views` ends with `null` and `{view: "calls", glyph, name: "Calls", unread:
+    missed or "", in_all: false, account: false, …}` while `inbox.phone.on`.
+  - Commands: `inbox.call_number {number, sim?}` takes a number or a `tel:`/`callto:` link,
+    cleans it (shared parser `mars_core_kit::util::phone_number::parse`) and calls `Dial(number,
+    sim or "")`; `bad_request` when it isn't a number, `unavailable` without a phone that is on.
+    `inbox.calls_seen {}` calls CallsSeen (sent when the Calls view opens).
+  - Read `inbox.phone_number {text}` → `{number, shown, name?}` (`name`: the daemon's
+    `NameFor(number)`, left out when "" or without a phone); `bad_request` when it isn't a number.
 - **Read side:** the ui reaches the daemons only through core. Every
   call goes through one gate (`modules/inbox/bridge.rs`): the reads (every read except Media, Stream, ViewingTopic) always; those three (they write into the daemon's cache, or move
   what it fetches) only in a core that may act, never a dev core; nothing else in this build (every
   call that acts on an account, MoreHistory and Viewing and MarkRead too, is held back). Always
   NoAutoStart. Topics (row ids are strings; ids of rows that aren't chats or messages start with `#`):
-  - state `inbox.overview {empty, views: [{view, glyph, name, unread, in_all}|null], status_services}`:
-    the peek's empty text, the switcher's lines (null: the divider). `in_all` is
+  - state `inbox.overview {empty, views: [{view, glyph, name, account, unread, in_all}|null], status_services}`:
+    the peek's empty text, the switcher's lines (null: the divider). `account` is true for an
+    account's line, false for For you, All and Calls. `in_all` is
     false for an account hidden from All by `inbox.show_in_all {service, shown}` (answers `{}`).
   - list `inbox.recent`: each connected service's latest 40 chats (the launcher's "Message Alice"),
     asked as it connects and 3 s after ChatChanged/History; rows are the daemon's chat dicts with
