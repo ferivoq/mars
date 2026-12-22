@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cstdio>
 #include <malloc.h>
+#include <qpa/qplatformscreen.h>
 
 #include "core/client.h"
 #include "frametiming.h"
@@ -136,6 +137,8 @@ void Shell::screensChanged()
         surface->screensChanged();
     QStringList dressed, bare;
     for (const QScreen *screen : QGuiApplication::screens()) {
+        if (screen->handle()->isPlaceholder())
+            continue;
         if (dresses(screen))
             dressed.append(screen->name());
         else if (m_options.output.isEmpty())

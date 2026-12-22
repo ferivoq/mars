@@ -308,6 +308,10 @@ threaded loop hangs in `~QQuickWindow` when a layer surface's window is destroye
   window takes the screen's whole geometry, not only its size: at (0,0) Qt files it under the
   screen holding that point whatever `setScreen` said, and the lock surface is then asked for
   on that output.
+- With no output left (the last cable pulled with the lid shut), Qt lists a placeholder screen
+  with no name and no `wl_output`. `Shell` keeps it out of `outputs` and `bareOutputs`: a lock
+  surface asked for on it dereferences a null output, which kills the lock. The next real
+  screen gets its lock surface as any screen plugged in while locked does.
 - Hyprland 0.57: until our surfaces have drawn on
   every output it keeps drawing the desktop and its layers, then sends `locked` and draws only
   the lock (black under it). So whatever was on screen stays until our first frame: no black
