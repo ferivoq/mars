@@ -180,7 +180,10 @@ boots=0
   `vmlinuz` that a package owns (pacman's local db lists it), one per `pkgbase`; a folder left
   behind for the running kernel isn't one.
 - `boots` counts boots that started with the trial in place: the boot unit (before
-  `systemd-modules-load` and `systemd-udev-trigger`) adds one. When the new value is 2 it applies the mask (`why=unkept`)
+  `systemd-modules-load` and `systemd-udev-trigger`) adds one. It stays active once run
+  (`RemainAfterExit=yes`): a second job can pull it in again later in the same boot (seen on a
+  hybrid laptop, 1.3 s after the first run), and a oneshot that went inactive runs again: one
+  boot counted as two and masked the driver on the trial's own boot. When the new value is 2 it applies the mask (`why=unkept`)
   and deletes `trial`, on that same boot. So the restart after the install is boot 1 (the
   trial), and one more restart without Keep goes back: the sheet says "If the screen stays dark,
   restart once more and Mars goes back to the built-in driver."

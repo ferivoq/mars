@@ -18,6 +18,7 @@ ConditionPathExists=|/usr/lib/modprobe.d/nvidia-utils.conf
 
 [Service]
 Type=oneshot
+RemainAfterExit=yes
 ExecStart=/usr/lib/mars/root/drivers boot
 
 [Install]
