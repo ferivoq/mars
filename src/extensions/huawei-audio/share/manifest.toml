@@ -1,0 +1,15 @@
+name = "Huawei Audio"
+summary = "Controls for Huawei FreeBuds, FreeClip and FreeLace and HONOR Earbuds in the Bluetooth panel: noise control, equalizer, gestures and sound settings"
+wake = "devices"
+commands = ["set", "retry"]
+
+[topics]
+earbuds = "state"
+
+[uses]
+topics = ["bluetooth.devices"]
+
+[[ui]]
+name = "page"
+file = "HuaweiPage.qml"
+layer = "device"

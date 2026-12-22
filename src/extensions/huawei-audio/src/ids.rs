@@ -1,0 +1,25 @@
+use super::frame::Id;
+
+pub(super) const BATTERY_READ: Id = Id::new(0x01, 0x08);
+pub(super) const BATTERY_CHANGED: Id = Id::new(0x01, 0x27);
+pub(super) const ABOUT_READ: Id = Id::new(0x01, 0x07);
+pub(super) const DOUBLE_TAP_READ: Id = Id::new(0x01, 0x20);
+pub(super) const DOUBLE_TAP_WRITE: Id = Id::new(0x01, 0x1f);
+pub(super) const TRIPLE_TAP_READ: Id = Id::new(0x01, 0x26);
+pub(super) const TRIPLE_TAP_WRITE: Id = Id::new(0x01, 0x25);
+pub(super) const STATE_CHANGED: Id = Id::new(0x2b, 0x03);
+pub(super) const NOISE_READ: Id = Id::new(0x2b, 0x2a);
+pub(super) const NOISE_WRITE: Id = Id::new(0x2b, 0x04);
+pub(super) const AUTO_PAUSE_READ: Id = Id::new(0x2b, 0x11);
+pub(super) const AUTO_PAUSE_WRITE: Id = Id::new(0x2b, 0x10);
+pub(super) const LONG_TAP_READ: Id = Id::new(0x2b, 0x17);
+pub(super) const LONG_TAP_WRITE: Id = Id::new(0x2b, 0x16);
+pub(super) const NOISE_CYCLE_READ: Id = Id::new(0x2b, 0x19);
+pub(super) const NOISE_CYCLE_WRITE: Id = Id::new(0x2b, 0x18);
+pub(super) const SWIPE_READ: Id = Id::new(0x2b, 0x1f);
+pub(super) const SWIPE_WRITE: Id = Id::new(0x2b, 0x1e);
+pub(super) const EQUALIZER_READ: Id = Id::new(0x2b, 0x4a);
+pub(super) const EQUALIZER_WRITE: Id = Id::new(0x2b, 0x49);
+pub(super) const LOW_LATENCY: Id = Id::new(0x2b, 0x6c);
+pub(super) const SOUND_QUALITY_READ: Id = Id::new(0x2b, 0xa3);
+pub(super) const SOUND_QUALITY_WRITE: Id = Id::new(0x2b, 0xa2);
