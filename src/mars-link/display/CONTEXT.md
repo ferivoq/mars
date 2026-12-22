@@ -158,8 +158,12 @@ commands and by the encoder's output), 50 ms tick.
     properties after the launch. The first GPU's elements are `vah264enc` and `vapostproc`,
     another GPU's `varenderD129h264enc` and `varenderD129postproc`.
   - `nvenc`: `videoconvert ! NV12 ! nvh264enc`, 12 Mb/s, GOP 1024, `zerolatency`, `aud=false`,
-    `repeat-sequence-header`, High profile. Written from the plugin's property names; core
-    never answers this kind yet, and `tests/encoder_on_gpu.rs` has its case.
+    High profile (GStreamer 1.26's CUDA-mode element; a GTX 1650 laptop ran
+    `tests/encoder_on_gpu.rs`'s case). It writes SPS and PPS only at the start, not before a
+    later keyframe, forced or not, and has no property for that; `h264parse config-interval=-1`
+    would add them but also puts an AUD in every frame. So the encoder keeps the latest SPS and
+    PPS it saw and puts them in front of a keyframe that came without
+    (`encoder/parameter_sets.rs`), for every kind.
   - `software`: `videoconvert ! I420 ! openh264enc`, 12 Mb/s at most 20 (its `bitrate` is in
     bit/s, the others' in kbit/s), GOP 1024, `enable-frame-skip=false`, `complexity=low`, 4
     threads, Constrained Baseline (Android must decode Baseline and Main, High is optional;

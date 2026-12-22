@@ -31,7 +31,7 @@ fn encoding(video_encoder: &VideoEncoder) -> Encoding {
             memory_format: "NV12",
             element: format!(
                 "{encoder} name=encoder bitrate={TARGET_KILOBITS_PER_SECOND} \
-                 gop-size={GOP_FRAMES} zerolatency=true aud=false repeat-sequence-header=true"
+                 gop-size={GOP_FRAMES} zerolatency=true aud=false"
             ),
             profile: "high",
         },

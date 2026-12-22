@@ -87,13 +87,12 @@ fn another_gpu_puts_its_own_elements_in_the_same_pipelines() {
 }
 
 #[test]
-fn nvenc_takes_nv12_from_memory_and_repeats_the_headers_without_delimiters() {
+fn nvenc_takes_nv12_from_memory_without_delimiters() {
     assert_eq!(
         launch::pipeline(&nvenc(), &from_memory()),
         "appsrc name=frames is-live=true format=time do-timestamp=false \
          ! videoconvert n-threads=4 ! video/x-raw,format=NV12 \
          ! nvh264enc name=encoder bitrate=12000 gop-size=1024 zerolatency=true aud=false \
-         repeat-sequence-header=true \
          ! video/x-h264,profile=high,stream-format=byte-stream,alignment=au \
          ! appsink name=encoded sync=false emit-signals=false"
     );

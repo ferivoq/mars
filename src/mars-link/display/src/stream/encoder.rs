@@ -13,6 +13,9 @@ use gstreamer_video as gst_video;
 use super::video_encoder::VideoEncoder;
 
 mod launch;
+mod parameter_sets;
+
+use parameter_sets::ParameterSets;
 
 const KILOBITS_PER_SECOND: u32 = 20_000;
 const TARGET_PERCENT: u32 = 60;
@@ -113,6 +116,7 @@ impl Encoder {
         let (told, encoded) = mpsc::channel();
         let pushed = Pushed::default();
         let captured = Arc::clone(&pushed);
+        let mut parameter_sets = ParameterSets::default();
         sink.set_callbacks(
             gst_app::AppSinkCallbacks::builder()
                 .new_sample(move |sink| {
@@ -122,10 +126,12 @@ impl Encoder {
                         .unwrap_or_else(PoisonError::into_inner)
                         .pop_front()
                         .unwrap_or_default();
-                    if let Some(frame) = sample
+                    if let Some(mut frame) = sample
                         .buffer()
                         .and_then(|buffer| encoded_frame(buffer, captured_us))
                     {
+                        frame.access_unit =
+                            parameter_sets.in_front_of_keyframes(frame.access_unit, frame.keyframe);
                         told.send(frame).map_err(|_| gst::FlowError::Flushing)?;
                         woken();
                     }
