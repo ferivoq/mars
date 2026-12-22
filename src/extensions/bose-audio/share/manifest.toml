@@ -1,0 +1,15 @@
+name = "Bose"
+summary = "Controls for Bose headphones and earbuds in the Bluetooth panel: battery, listening modes, noise cancellation, equalizer and the headphones' own settings"
+wake = "devices"
+commands = ["set", "retry"]
+
+[topics]
+bose = "state"
+
+[uses]
+topics = ["bluetooth.devices"]
+
+[[ui]]
+name = "page"
+file = "BosePage.qml"
+layer = "device"
