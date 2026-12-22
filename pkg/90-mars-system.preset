@@ -28,3 +28,6 @@ enable bluetooth.service
 # fwupd's hourly check of LVFS for firmware updates (a run soon after the last downloads nothing), as
 # its own unprivileged user
 enable fwupd-refresh.timer
+# the clock is set from the internet; Arch leaves this off, and a PC whose own clock is wrong
+# stayed wrong whatever time zone was picked
+enable systemd-timesyncd.service
