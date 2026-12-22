@@ -207,8 +207,8 @@ QtObject {
 
     readonly property var zone: ({
         title: "Where are you?",
-        line: (time, day, city) => `It's ${time} on ${day} in ${city}. Search for your city if that's wrong.`,
-        search: "Search a city, country or UTC offset",
+        line: (time, day, city) => `It's ${time} on ${day} in ${city}. Search for your country if that's wrong.`,
+        search: "Search a country, state, city or time zone",
         noun: "places",
         list: "Time zones",
         caption: (time, offset) => `${time} · ${offset}`

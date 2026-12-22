@@ -3,6 +3,8 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde::Serialize;
 
+use crate::zone_names::ZoneNames;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CatalogKeyboard {
     pub layout: String,
@@ -16,6 +18,8 @@ pub struct CatalogKeyboard {
 pub struct CatalogZone {
     pub id: String,
     pub country_code: String,
+    #[serde(default)]
+    pub names: ZoneNames,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

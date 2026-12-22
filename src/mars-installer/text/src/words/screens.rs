@@ -331,12 +331,12 @@ pub(crate) mod wifi {
 
 pub(crate) mod zone {
     pub(crate) const TITLE: &str = "Where are you?";
-    pub(crate) const SEARCH: &str = "Search a city, country or UTC offset";
+    pub(crate) const SEARCH: &str = "Search a country, state, city or time zone";
     pub(crate) const NOUN: &str = "places";
 
     #[must_use]
     pub(crate) fn line(time: &str, day: &str, city: &str) -> String {
-        format!("It's {time} on {day} in {city}. Search for your city if that's wrong.")
+        format!("It's {time} on {day} in {city}. Search for your country if that's wrong.")
     }
 
     #[must_use]

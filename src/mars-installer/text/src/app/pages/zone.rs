@@ -1,6 +1,8 @@
 use jiff::Timestamp;
 use mars_install_proto::Answer;
 use mars_install_proto::Request;
+use mars_install_proto::ZoneRank;
+use mars_install_proto::plain_name;
 
 use crate::app::flow::Flow;
 use crate::app::pending::Pending;
@@ -16,7 +18,14 @@ use crate::words::common;
 use crate::words::keys;
 use crate::words::zone;
 
-const OFFSET_QUERY: &str = "utc";
+const UTC: &str = "utc";
+const GMT: &str = "gmt";
+
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum Match {
+    Name(ZoneRank),
+    Offset { longer: bool },
+}
 
 struct ZoneQuery<'query> {
     first: [Option<&'query str>; 2],
@@ -33,22 +42,42 @@ fn squeezed(text: &str) -> String {
         .collect()
 }
 
-fn matches(entry: &Zone, query: &str, now: Timestamp) -> bool {
-    entry.place.city.to_lowercase().contains(query)
-        || entry.place.country.to_lowercase().contains(query)
-        || entry.place.id.to_lowercase().contains(query)
-        || (query.starts_with(OFFSET_QUERY)
-            && squeezed(&entry.offset_at(now)).starts_with(&squeezed(query)))
+fn offset_asked(query: &str) -> Option<String> {
+    let squeezed = squeezed(query);
+    let offset = squeezed
+        .strip_prefix(UTC)
+        .or_else(|| squeezed.strip_prefix(GMT))
+        .unwrap_or(&squeezed);
+    offset
+        .starts_with(['+', '-'])
+        .then(|| format!("{UTC}{offset}"))
+}
+
+fn found<'catalog>(catalog: &'catalog Catalog, query: &str, now: Timestamp) -> Vec<&'catalog Zone> {
+    let offset = offset_asked(query);
+    let plain_query = plain_name(query);
+    let match_of = |entry: &Zone| match &offset {
+        Some(offset) => squeezed(&entry.offset_at(now))
+            .strip_prefix(offset.as_str())
+            .map(|rest| Match::Offset {
+                longer: !rest.is_empty(),
+            }),
+        None => entry.names.rank(&plain_query).map(Match::Name),
+    };
+    let mut matched: Vec<(Match, &Zone)> = catalog
+        .zones
+        .iter()
+        .filter_map(|entry| Some((match_of(entry)?, entry)))
+        .collect();
+    matched.sort_by(|(left, _), (right, _)| left.cmp(right));
+    matched.into_iter().map(|(_, entry)| entry).collect()
 }
 
 fn shown<'catalog>(catalog: &'catalog Catalog, asked: &ZoneQuery<'_>) -> Vec<&'catalog Zone> {
     if !asked.query.is_empty() {
-        return catalog
-            .zones
-            .iter()
-            .filter(|entry| matches(entry, asked.query, asked.now))
-            .take(SHOWN)
-            .collect();
+        let mut found = found(catalog, asked.query, asked.now);
+        found.truncate(SHOWN);
+        return found;
     }
     let mut picks: Vec<&Zone> = Vec::new();
     let first: Vec<&Zone> = asked
@@ -159,6 +188,71 @@ impl Flow {
             hints: vec![Hint::new(keys::ARROWS, keys::PICK)],
             next: Some(Hint::new(keys::ENTER, common::NEXT).on_if(here.is_some())),
             ..Page::default()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use jiff::tz::Offset;
+    use jiff::tz::TimeZone;
+    use mars_install_proto::ZoneNames;
+
+    use super::*;
+    use crate::catalog::Place;
+
+    fn zone(id: &str, minutes: i32, names: ZoneNames) -> Zone {
+        Zone {
+            place: Place {
+                id: id.to_owned(),
+                city: String::new(),
+                country: String::new(),
+            },
+            names,
+            tz: TimeZone::fixed(Offset::from_seconds(minutes * 60).unwrap()),
+        }
+    }
+
+    fn found_ids(query: &str) -> Vec<String> {
+        let mut catalog = Catalog::read(false);
+        catalog.zones = vec![
+            zone(
+                "America/Indiana/Indianapolis",
+                -300,
+                ZoneNames {
+                    states: vec!["indiana".to_owned()],
+                    ..ZoneNames::default()
+                },
+            ),
+            zone(
+                "Asia/Kolkata",
+                330,
+                ZoneNames {
+                    countries: vec!["india".to_owned()],
+                    ..ZoneNames::default()
+                },
+            ),
+            zone("Asia/Karachi", 300, ZoneNames::default()),
+        ];
+        found(&catalog, query, Timestamp::UNIX_EPOCH)
+            .into_iter()
+            .map(|entry| entry.place.id.clone())
+            .collect()
+    }
+
+    #[test]
+    fn a_country_is_found_before_a_state_that_starts_the_same() {
+        assert_eq!(
+            found_ids("india"),
+            ["Asia/Kolkata", "America/Indiana/Indianapolis"]
+        );
+    }
+
+    #[test]
+    fn an_offset_finds_its_own_zones_first_however_it_is_written() {
+        assert_eq!(found_ids("utc+5"), ["Asia/Karachi", "Asia/Kolkata"]);
+        for query in ["UTC +5:30", "gmt+5:30", "+5:30"] {
+            assert_eq!(found_ids(query), ["Asia/Kolkata"], "{query}");
         }
     }
 }

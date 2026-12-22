@@ -23,7 +23,8 @@ zbus.workspace = true
 miniz_oxide.workspace = true
 object = { version = "0.37", default-features = false, features = ["read_core", "pe", "std"] }
 zxcvbn = { version = "3.1.2", default-features = false }
-unicode-normalization = { version = "0.1.25", default-features = false, features = ["std"] }
+unicode-normalization.workspace = true
+jiff.workspace = true
 mars-core-proto = { path = "../../mars-shell/core/proto" }
 
 [features]

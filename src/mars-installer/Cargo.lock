@@ -736,6 +736,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "unicode-normalization",
  "zeroize",
 ]
 
@@ -759,6 +760,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "crc32fast",
+ "jiff",
  "mars-core-proto",
  "mars-efi",
  "mars-image-writer",

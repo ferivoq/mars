@@ -10,6 +10,8 @@ use jiff::tz::Offset;
 use jiff::tz::TimeZone;
 use mars_install_proto::EngineMsg;
 use mars_install_proto::PROTO;
+use mars_install_proto::ZoneNames;
+use mars_install_proto::plain_name;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use serde_json::Value;
@@ -53,6 +55,11 @@ fn zone(id: &str, country: &str, hours: i8) -> Zone {
             id: id.to_owned(),
             city: id.rsplit('/').next().unwrap().replace('_', " "),
             country: country.to_owned(),
+        },
+        names: ZoneNames {
+            countries: vec![plain_name(country)],
+            cities: vec![plain_name(id)],
+            ..ZoneNames::default()
         },
         tz: TimeZone::fixed(Offset::constant(hours)),
     }

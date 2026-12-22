@@ -109,8 +109,13 @@ set and `rustfmt.toml` here are copies of that workspace's.
   `running{progress?}`, `done{min_keep_bytes, max_keep_bytes}` or `failed{why}`) and
   `passphrase_same_as_login`. An `Option` field is left out when empty, never `null`, because a
   merge patch reads `null` as "remove".
-- `catalog` holds `{layout, variant, name, console_keymap}` keyboards and `{id, country_code}`
-  zones; a `keyboard` or `timezone` answer must be one of them (the keymap must be that keyboard's
+- `catalog` holds `{layout, variant, name, console_keymap}` keyboards and
+  `{id, country_code, names}` zones, most people first. `names` is what a search finds a zone by, in
+  plain form (`plain_name`), in the order matches rank: `countries`, `codes` (IST; only typed whole),
+  `states`, `partial_states` (mostly in another zone), `cities`. They come from
+  `engine/places` (GeoNames; its `generate` rewrites the tables, `other-names.toml` adds names
+  by hand) and tzdata's links, which hold former names such as Asia/Calcutta. The GUI ranks with its
+  own copy of `ZoneNames::rank` in `InstallZone.qml`; a `keyboard` or `timezone` answer must be one of them (the keymap must be that keyboard's
   `console_keymap`). `log_targets` is sent to everyone again each time the list is made: after each
   scan and whenever the disks in use change (the plan's disk, an unlocked Mars, the unfinished
   install); a list that can't be read offers nothing.
