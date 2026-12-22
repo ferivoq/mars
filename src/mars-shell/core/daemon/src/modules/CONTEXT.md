@@ -243,6 +243,8 @@ looked up. Programs start like this:
 in a scope named after the chosen entry (`--print-id`); with no argv and no `folder` it starts the
 chosen entry (and action) as `spawn.app` does, on the bus when it is activatable.
 `slice` (with `app`) names the slice the scope goes in, a name ending `.slice` (autostart's feature daemons: `mars-app -s SLICE --`).
+`folder` is also the process's cwd: `xdg-terminal-exec --dir=` reads one line and drops a final `=`, so
+a name with either, or one that isn't UTF-8, goes by cwd alone (and past the bus if not UTF-8).
 `spawn.app {desktop_id, action?, files?}` runs the entry's Exec line expanded (util/exec_line.rs:
 field codes, one start per file for `%f`/`%u`; the entry's `Path` wins over `cwd`).
 A Terminal=true entry runs inside `xdg-terminal-exec -e`, not inside the terminal's own entry Exec:

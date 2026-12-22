@@ -8,6 +8,7 @@ mod planning;
 mod request;
 mod running_terminal;
 mod starting;
+mod terminal_folder;
 
 use std::sync::{Arc, Mutex};
 

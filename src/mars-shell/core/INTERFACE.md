@@ -118,7 +118,7 @@ Details:
 - Times: wall clock as `ts` = integer ms since the epoch; durations as float seconds.
 - Paths are strings in one encoding (`util/wire_path.rs`). The modules that carry file paths
   use it everywhere (commands, replies, rows, topic segments, helper calls, journal): `files`
-  (picker and portal answers included), `fileops`, `trash` and `explorer` (FileManager1). Other
+  (picker and portal answers included), `fileops`, `trash`, `explorer` (FileManager1) and `spawn.cmd`'s `folder`. Other
   modules' paths (settings, theme, camera, ...) are plain UTF-8 text. A path that is valid UTF-8 is itself; any other is a
   NUL (`\u0000`, which no path holds) then its bytes, `%` and each byte of a broken UTF-8
   sequence written `%XX` (`/a/caf\xe9 %.txt` → `"\u0000/a/caf%E9 %25.txt"`). Core accepts any
@@ -445,7 +445,10 @@ Glyphs are sent as Nerd Font code points.
   `terminal` runs `xdg-terminal-exec` (the terminal `handlers.defaults` names) `-e ARGV` as an app in a scope named after that terminal's entry, and with an empty argv and no folder starts the terminal's entry as `spawn.app`. `folder` (only with `terminal`, absolute) puts
   `--dir=FOLDER` after its name (the launcher's project in a terminal:
   `{argv: [], terminal: true, folder: PATH}`, which runs `$SHELL`, else the passwd login shell,
-  else `/bin/sh`). `spawn.open {uri, token?}`
+  else `/bin/sh`; Files' Open in Terminal sends the same). `folder` is a path in the one encoding
+  above and also the started process's own folder, so a name `--dir=` can't carry (a newline, a
+  final `=`, bytes that aren't UTF-8) goes by that alone. A folder that is gone answers
+  `not_found`, one the user can't open `failed`, each with a sentence to show. `spawn.open {uri, token?}`
   opens URI in its default app, found as `handlers` finds it (3.1o): an absolute path
   or a local `file://` URI by the file's type (`inode/directory` for a folder), any other
   `SCHEME:` URI by `x-scheme-handler/SCHEME` (scheme lowercased). That app starts exactly as

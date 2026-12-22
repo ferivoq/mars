@@ -16,7 +16,7 @@ pub(super) fn launches(request: Request, apps: &AppIndex) -> Result<Vec<Launch>,
         token,
         ..
     } = request;
-    let (argv, scope, past_shims) = match program {
+    let (argv, scope, cwd, past_shims) = match program {
         Program::Command { argv, started } => {
             let past_shims = started == Started::PastShims;
             let scope = match started {
@@ -24,19 +24,16 @@ pub(super) fn launches(request: Request, apps: &AppIndex) -> Result<Vec<Launch>,
                 Started::InScope { slice } => Some(command_scope(&argv[0], slice)),
                 Started::PastShims => Some(command_scope(&argv[0], APP_SLICE.to_string())),
             };
-            (argv, scope, past_shims)
+            (argv, scope, cwd, past_shims)
         }
         Program::Terminal {
             folder,
             command,
             chosen,
         } => {
+            let argv = terminal_argv(folder.as_deref(), &command);
             let scope = terminal_scope(chosen.as_deref(), TERMINAL, apps);
-            (
-                terminal_argv(folder.as_deref(), &command),
-                Some(scope),
-                false,
-            )
+            (argv, Some(scope), folder.or(cwd), false)
         }
         Program::Entry {
             id, action, files, ..
