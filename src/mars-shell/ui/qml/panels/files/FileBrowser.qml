@@ -12,6 +12,7 @@ FocusScope {
     property alias chosen: choice.chosen
     readonly property bool ticking: multiple && chosen.length > 1
     property string order: "name"
+    property string orderKeptBy: "picker"
     property bool hiddenShown: false
     property bool previewShown: true
     property real columnWidth: Tokens.pickerColumn
@@ -28,7 +29,10 @@ FocusScope {
     default property alias footer: footerHolder.data
     readonly property string view: chosenView !== "" ? chosenView : placeState.view ?? "list"
     readonly property bool inColumns: view === "columns" && !searching && folder !== ""
-    readonly property string opened: inColumns && chosen.length === 1 && chosenFiles.length === 1 && opensAsFolder(chosenFiles[0]) ? chosenFiles[0].path : ""
+    property var drawnOver: null
+    readonly property bool drawing: drawnOver !== null
+    readonly property bool hasChoice: drawing ? drawnOver.chosen : chosen.length > 0
+    readonly property string opened: drawing ? drawnOver.opened : inColumns && chosen.length === 1 && chosenFiles.length === 1 && opensAsFolder(chosenFiles[0]) ? chosenFiles[0].path : ""
     readonly property string target: opened !== "" ? opened : folder
     readonly property real zoom: TextZoom.factor
     readonly property list<var> chosenFiles: choice.chosenRows
@@ -36,8 +40,14 @@ FocusScope {
         file: quickLookItem.showing ? quickLookItem.file : fileBrowser.chosenFiles.length === 1 ? fileBrowser.chosenFiles[0] : null
         wanted: quickLookItem.showing || fileBrowser.previewShown || fileBrowser.inColumns
         packed: fileBrowser.inArchive
+        measures: fileBrowser.measuresFolders
         whole: quickLookItem.showing
     }
+    readonly property ChosenSize chosenSize: ChosenSize { browser: fileBrowser }
+    readonly property FileHistory history: FileHistory { browser: fileBrowser }
+    readonly property alias jumping: pathJump.shown
+    readonly property alias dragPeek: dragPeekItem
+    readonly property alias liftedFiles: liftedFilesItem
     readonly property bool pickable: chosen.length > 0 && chosenFiles.length === chosen.length && chosenFiles.every(row => row.matches)
     readonly property bool searching: query !== ""
     readonly property RowModel rows: searching ? settled.rows : elsewhere ? other.rows : folder === "" ? recent.rows : listing.rows
@@ -79,6 +89,7 @@ FocusScope {
     readonly property bool canRenameMany: renamesMany !== null && chosen.length > 1 && !inArchive && !elsewhere
                                           && (folder === "" || searching || canChange)
     property bool entersArchives: false
+    property bool measuresFolders: false
     readonly property var archive: folder !== "" ? placeState.archive ?? null : null
     readonly property var targetArchive: target !== "" ? targetState.archive ?? null : null
     readonly property bool inArchive: archive !== null
@@ -131,6 +142,7 @@ FocusScope {
     property string notice: ""
     property var noticeAction: null
     property string revealing: ""
+    property var returningTo: null
     property string windowToken: ""
     property var renamesPacked: null
     property var renamesMany: null
@@ -140,14 +152,16 @@ FocusScope {
     readonly property string placesMode: mode === "folder" ? "folder" : mode.startsWith("save") ? "save" : "open"
 
     function zoomed(size: real): int { return Math.round(size * zoom) }
+    function measurable(row: var): string { return measuresFolders && !inArchive && row?.kind === "folder" ? row.path : "" }
     function placeExpected(path: string): var {
         if (openedPlace.data.path === path)
             return openedPlace.data
         const at = crumbs.findIndex(crumb => crumb.path === path)
         if (at >= 0)
             return { crumbs: crumbs.slice(0, at + 1), view: view, writable: canChange, archive: archiveAround(path) }
-        if (crumbs.length > 0 && Shell.parentPath(path) === folder)
-            return { crumbs: crumbs.concat([{ name: Format.baseName(path), path: path }]), view: view, writable: canChange, archive: archiveAround(path) }
+        const parent = trail.findIndex(crumb => crumb.path === Shell.parentPath(path))
+        if (parent >= 0)
+            return { crumbs: trail.slice(0, parent + 1).concat([{ name: Format.baseName(path), path: path }]), view: view, writable: canChange, archive: archiveAround(path) }
         return { view: view }
     }
     function archiveAround(path: string): var {
@@ -160,6 +174,8 @@ FocusScope {
             return
         }
         const keptView = view === "columns" ? view : ""
+        history.note()
+        returningTo = null
         renameAt("")
         expectedPlace = placeExpected(path)
         elsewhere = null
@@ -178,13 +194,56 @@ FocusScope {
             goTo(into)
         showChosen(paths)
     }
+    function place(): var {
+        return returningTo ?? { place: elsewhere ? elsewhere.topic : target, folder: folder, elsewhere: elsewhere, query: query,
+                 view: placeKnown || chosenView !== "" ? view : "", chosen: chosen, opened: opened !== "" ? chosenFiles[0] : null, scroll: content.scrolled() }
+    }
+    function restore(was: var): void {
+        renameAt("")
+        if (was.elsewhere)
+            goElsewhere(was.elsewhere)
+        else
+            goTo(was.folder)
+        chosenView = was.view
+        if (was.query !== query)
+            showSearch(was.query)
+        if (was.opened)
+            showRow(was.opened)
+        else
+            chooseAgain(was.chosen)
+        focusList()
+        returningTo = was
+        finishReturn()
+    }
+    function chooseAgain(paths: list<string>): void {
+        if (paths.length > 0)
+            showChosen(paths)
+        else
+            chosen = []
+    }
+    function finishReturn(): void {
+        if (returningTo === null || !rowsReady || loading || stillSearching)
+            return
+        const was = returningTo
+        returningTo = null
+        choice.letGoUnlisted()
+        if (was.query === "")
+            Qt.callLater(content.scrollTo, was.scroll)
+    }
+    function letGo(paths: list<string>): void { history.unrecorded(() => choice.letGo(paths)) }
     function showChosen(paths: list<string>): void {
+        returningTo = null
         revealing = paths[0]
         chosen = paths
         revealListed()
     }
+    function showRow(row: var): void {
+        chooseFile(row)
+        revealing = row.path
+        revealListed()
+    }
     function revealListed(): void {
-        if (chosen.length !== 1 || chosen[0] !== revealing) {
+        if (!choice.wants(revealing)) {
             revealing = ""
             return
         }
@@ -192,10 +251,11 @@ FocusScope {
         if (index < 0 || index >= fileCount)
             return
         revealing = ""
-        cursor = index
         content.reveal(index)
     }
     function goElsewhere(place: var): void {
+        history.note()
+        returningTo = null
         renameAt("")
         expectedPlace = ({})
         crumbs = []
@@ -222,14 +282,16 @@ FocusScope {
             goTo(trail[trail.length - 2].path)
     }
     function setView(next: string): void {
+        returningTo = null
         chosenView = next
         if (folder !== "")
             Core.send("files.view", { path: folder, view: next })
         focusList()
     }
     function setOrder(next: string): void {
+        returningTo = null
         order = next
-        Core.send("files.order", { order: next })
+        Core.send("files.order", { by: orderKeptBy, order: next })
         focusList()
     }
     function showHidden(shown: bool): void {
@@ -237,6 +299,7 @@ FocusScope {
         Core.send("files.hidden", { shown: shown })
     }
     function search(text: string): void {
+        returningTo = null
         if (text !== "" && opened !== "") {
             const into = opened
             expectedPlace = placeExpected(into)
@@ -244,6 +307,10 @@ FocusScope {
             folder = into
             choice.clear()
         }
+        query = text
+    }
+    function showSearch(text: string): void {
+        pathBar.showSearch(text)
         query = text
     }
     function jumpToSearch(): void { pathBar.focusSearch() }
@@ -261,6 +328,7 @@ FocusScope {
     function isChosen(path: string): bool { return chosen.length > 0 && choice.has(path) }
     function byTap(change: var): void {
         const before = tapping
+        returningTo = null
         tapping = true
         try {
             change()
@@ -268,10 +336,41 @@ FocusScope {
             tapping = before
         }
     }
+    function clearChosen(): void {
+        returningTo = null
+        chosen = []
+    }
     function choose(index: int, modifiers: int): void { byTap(() => choice.choose(index, modifiers)) }
-    function chooseFile(row: var): void { choice.chooseRow(row) }
+    function chooseFile(row: var): void {
+        returningTo = null
+        choice.chooseRow(row)
+    }
+    function armBox(item: Item, at: point): void { content.armBox(item, at) }
+    function beginBox(into: string, modifiers: int): void {
+        if (into !== folder)
+            goTo(into)
+        returningTo = null
+        focusList()
+        drawnOver = { opened: opened, chosen: chosen.length > 0 }
+        choice.beginBox(modifiers)
+    }
+    function stretchBox(cells: rect, across: int, rightward: bool, downward: bool): void {
+        byTap(() => choice.stretchBox(cells, across, rightward, downward))
+    }
+    function endBox(): void {
+        choice.endBox()
+        drawnOver = null
+    }
+    function cancelBox(): void {
+        content.letGoBox()
+        choice.cancelBox()
+        drawnOver = null
+    }
     function toggle(index: int): void { byTap(() => choice.toggle(index)) }
-    function chooseAll(): void { choice.chooseAll() }
+    function chooseAll(): void {
+        returningTo = null
+        choice.chooseAll()
+    }
     function opensAsFolder(row: var): bool { return row.kind === "folder" || (entersArchives && row.browsable === true) }
     function opensInNewWindow(row: var): bool { return row.kind === "folder" && !inArchive && !elsewhere }
     function open(index: int): void {
@@ -284,16 +383,22 @@ FocusScope {
             activated(row.path)
     }
     function step(by: int, modifiers: int): void {
+        returningTo = null
         const next = choice.step(by, modifiers)
         if (next >= 0)
             content.reveal(next)
     }
+    function chosenByStep(): bool { return choice.madeByStep() }
     function roam(by: int): void {
+        returningTo = null
         const next = choice.roam(by)
         if (next >= 0)
             content.reveal(next)
     }
-    function toggleCursor(): void { choice.toggleCursor() }
+    function toggleCursor(): void {
+        returningTo = null
+        choice.toggleCursor()
+    }
     function showMenu(index: int, file: var, at: Item, x: real, y: real): void {
         if (file && !isChosen(file.path))
             choose(index, Qt.NoModifier)
@@ -320,6 +425,7 @@ FocusScope {
         }
     }
     function typeAhead(letter: string): void {
+        returningTo = null
         const found = choice.typeAhead(letter)
         if (found >= 0)
             content.reveal(found)
@@ -366,10 +472,8 @@ FocusScope {
         if (opened !== "")
             goTo(opened)
         run(verb, Object.assign({ folder: folder, window: windowToken }, args), reply => {
-            fileBrowser.revealing = reply.path
-            fileBrowser.chosen = [reply.path]
+            fileBrowser.showChosen([reply.path])
             fileBrowser.renameAt(reply.path)
-            fileBrowser.revealListed()
         })
     }
     function startRename(): void {
@@ -401,10 +505,9 @@ FocusScope {
     }
     function rename(path: string, name: string): var {
         const packed = inArchive
-        const shown = folder
         const answered = (ok, reply) => {
-            if (ok && !packed && fileBrowser.folder === shown)
-                fileBrowser.chosen = [reply.path]
+            if (ok && !packed)
+                fileBrowser.history.unrecorded(() => choice.replace(path, reply.path))
             renameEdit.resolve(ok ? "" : reply.msg ?? reply.code ?? "")
         }
         notice = ""
@@ -421,7 +524,7 @@ FocusScope {
     }
     function trashPaths(paths: list<string>): void {
         run("fileops.trash", { paths: paths, window: windowToken }, started => {
-            fileBrowser.chosen = []
+            fileBrowser.letGo(paths)
             fileBrowser.trashStarted(started.job, paths)
         })
     }
@@ -465,6 +568,10 @@ FocusScope {
     function unpin(path: string): void { run("files.unpin", { path: path }, null) }
 
     onNoticeChanged: noticeAction = null
+    onRowsChanged: if (drawing) cancelBox()
+    onRowsReadyChanged: Qt.callLater(finishReturn)
+    onLoadingChanged: Qt.callLater(finishReturn)
+    onStillSearchingChanged: Qt.callLater(finishReturn)
     onPlaceStateChanged: {
         const known = placeState.crumbs ?? crumbs
         if (JSON.stringify(known) !== JSON.stringify(crumbs))
@@ -530,6 +637,8 @@ FocusScope {
     }
 
     FileKeys { id: fileKeys; browser: fileBrowser }
+    DragPeek { id: dragPeekItem; browser: fileBrowser }
+    LiftedFiles { id: liftedFilesItem; browser: fileBrowser }
 
     Row {
         anchors.fill: parent
@@ -600,6 +709,15 @@ FocusScope {
         room: fileBrowser.width - Tokens.pickerListLeast
         x: side.width - width / 2
         height: parent.height
+    }
+    Item {
+        anchors.fill: parent
+        TapHandler {
+            acceptedButtons: Qt.BackButton | Qt.ForwardButton
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: (point, button) => fileBrowser.history.go(button === Qt.BackButton ? -1 : 1)
+        }
     }
     PathJump { id: pathJump; browser: fileBrowser; anchors.fill: parent }
     FileMenu { id: fileMenuItem; browser: fileBrowser }

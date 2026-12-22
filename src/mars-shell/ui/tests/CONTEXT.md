@@ -49,6 +49,10 @@ Checks and measurements.
 
 ## App icons
 
+- `placehistorycheck.cpp`: what counts as a move, what Back returns to, the bound.
+  `dragpointercheck.cpp`: a target that appears under a still drag is entered, a leave ends once.
+  Built as `rowchoicecheck`, each with only its own src/design file (and Qt6Quick for the second,
+  run with `QT_QPA_PLATFORM=offscreen`).
 - `iconcheck.cpp`: what the judge (src/design/appiconjudge.cpp) decides for drawn shapes, and the
   pictures made from it: `c++ -O2 -std=c++20 -fPIC -DCORNER_POWER=4.0 -Isrc tests/iconcheck.cpp
   src/design/appiconjudge.cpp src/design/appiconpicture.cpp src/design/oklab.cpp

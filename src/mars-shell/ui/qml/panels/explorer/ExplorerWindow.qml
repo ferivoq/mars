@@ -13,6 +13,7 @@ AppWindow {
     property Item dropOver: null
     property string dropAction: ""
     property string dropInto: ""
+    property int dropOffer: Qt.IgnoreAction
     readonly property bool dropRefused: dropAction === "" || drops.refuses(dropAction, dropInto)
     property var shownDrive: null
     property string driveNote: ""
@@ -20,7 +21,7 @@ AppWindow {
     readonly property string statusNow: fileBrowser.rowsReady ? status() : ""
     readonly property bool keysTaken: confirmDialog.isOpen || clashQuestion.isOpen || passwordQuestion.isOpen || renameMany.isOpen
                                       || serverConnect.isOpen
-                                      || fileBrowser.menu.open
+                                      || fileBrowser.menu.open || fileBrowser.drawing
     readonly property bool typing: fileBrowser.Window.activeFocusItem instanceof TextInput
 
     function shows(folder: string): bool {
@@ -34,8 +35,7 @@ AppWindow {
     function status(): string {
         const count = fileBrowser.fileCount
         const chosen = fileBrowser.chosenFiles
-        const size = chosen.reduce((sum, row) => sum + (row.size ?? 0), 0)
-        const base = chosen.length > 0 ? `${Format.number(chosen.length)} of ${Format.number(count)} selected${size > 0 ? ", " + Format.bytes(size) : ""}` : Format.count(count, "item", "items")
+        const base = chosen.length > 0 ? `${Format.number(chosen.length)} of ${Format.number(count)} selected${fileBrowser.chosenSize.text !== "" ? ", " + fileBrowser.chosenSize.text : ""}` : Format.count(count, "item", "items")
         const drive = drops.driveOf(fileBrowser.folder)
         const free = drive !== "" ? explorerWindow.drives.find(row => row.path === drive)?.free ?? null : null
         const line = free !== null && !fileBrowser.elsewhere ? `${base} · ${Format.bytes(free)} free` : base
@@ -52,7 +52,7 @@ AppWindow {
         const gone = shownDrive !== null && drivesTopic.ready && !drives.some(row => row.mounted && row.path === shownDrive.path)
         if (gone) {
             const name = shownDrive.name
-            fileBrowser.goTo(fileBrowser.homeFolder)
+            fileBrowser.history.unrecorded(() => fileBrowser.goTo(fileBrowser.homeFolder))
             driveNote = `“${name}” was disconnected`
         }
         noteDrive()
@@ -64,8 +64,11 @@ AppWindow {
             choices.trash(paths)
     }
     function hovered(into: string, drag: var, over: Item): void {
+        if (dropOver === over && dropInto === into && dropOffer === drag.proposedAction)
+            return
         dropOver = over
         dropInto = into
+        dropOffer = drag.proposedAction
         dropAction = drops.actionFor(drag, into)
         drops.check(into)
     }
@@ -78,10 +81,6 @@ AppWindow {
     onClosed: explorerWindow.app.closed(key)
     onDrivesChanged: leaveGoneDrive()
     onStatusNowChanged: if (statusNow !== "") shownStatus = statusNow
-    Component.onCompleted: {
-        if (askedFolder === "trash:")
-            fileBrowser.goElsewhere(trashPlace.place)
-    }
 
     Topic { id: drivesTopic; name: "drives.list/all" }
     JobDetails {
@@ -103,6 +102,7 @@ AppWindow {
         app: explorerWindow.app
         window: explorerWindow.token
         asking: foreverAsk
+        previewOn: explorerWindow.app.asked[explorerWindow.key]?.preview ?? false
         onTrashStarted: job => undoing.follow(job)
     }
     DeleteForever {
@@ -120,10 +120,11 @@ AppWindow {
     FileBrowser {
         id: fileBrowser
         entersArchives: true
+        measuresFolders: true
         windowToken: explorerWindow.token
         renamesPacked: (path, name, answered) => Core.call("fileops.rename", { path: path, name: name, window: explorerWindow.token }, answered)
-        renamesMany: paths => renameMany.ask(paths)
-        connects: address => serverConnect.connect(address)
+        renamesMany: paths => renameMany.made().ask(paths)
+        connects: address => serverConnect.made().connect(address)
         trashes: paths => explorerWindow.trashOrPurge(paths)
         anchors.fill: parent
         focus: true
@@ -133,7 +134,11 @@ AppWindow {
         refusedOver: explorerWindow.dropRefused ? explorerWindow.dropOver : null
         justNowShown: false
         previewShown: choices.previewOn
+        order: explorerWindow.app.asked[explorerWindow.key]?.order ?? "name"
+        orderKeptBy: "explorer"
+        hiddenShown: explorerWindow.app.asked[explorerWindow.key]?.hidden ?? false
         folder: explorerWindow.askedFolder === "trash:" ? "" : explorerWindow.askedFolder
+        elsewhere: explorerWindow.askedFolder === "trash:" ? trashPlace.place : null
         chosen: explorerWindow.app.asked[explorerWindow.key]?.chosen ?? []
         fileVerbs: choices
         onNewWindowAsked: folder => explorerWindow.app.openFolders([folder])
@@ -146,14 +151,17 @@ AppWindow {
                 browser: fileBrowser
                 confirm: confirmDialog
                 rows: explorerWindow.drives
-                onConnectAsked: serverConnect.choose()
+                onConnectAsked: serverConnect.made().choose()
             }
         ]
         side.foot: [TrashPlace { id: trashPlace; browser: fileBrowser }]
 
+        property string wentTo: ""
         function went(): void {
-            if (target !== "")
+            if (target !== "" && target !== wentTo && !history.peeking) {
+                wentTo = target
                 Core.send("explorer.went", { folder: target })
+            }
             explorerWindow.noteDrive()
         }
         onTargetChanged: {
@@ -166,12 +174,15 @@ AppWindow {
         onDropLeft: over => {
             if (explorerWindow.dropOver !== over)
                 return
+            explorerWindow.dropOver = null
             explorerWindow.dropAction = ""
             drops.forget()
         }
         onDroppedOn: (into, drop) => {
+            explorerWindow.dropOver = null
             explorerWindow.dropAction = ""
-            drops.drop(drop, into, explorerWindow.token)
+            if (drops.drop(drop, into, explorerWindow.token))
+                dragPeek.end(true)
         }
 
         Column {
@@ -212,6 +223,11 @@ AppWindow {
         }
     }
 
+    Connections {
+        target: fileBrowser.history
+        function onPeekingChanged(): void { Qt.callLater(fileBrowser.went) }
+    }
+
     TextZoomKeys {}
 
     ConfirmDialog { id: confirmDialog }
@@ -230,27 +246,27 @@ AppWindow {
         browser: fileBrowser
     }
 
-    ServerConnect {
+    DialogOnDemand {
         id: serverConnect
-        window: explorerWindow.token
-        browser: fileBrowser
+        file: "ServerConnect.qml"
+        given: ({ window: explorerWindow.token, browser: fileBrowser })
     }
 
-    RenameMany {
+    DialogOnDemand {
         id: renameMany
-        window: explorerWindow.token
-        browser: fileBrowser
+        file: "RenameMany.qml"
+        given: ({ window: explorerWindow.token, browser: fileBrowser })
     }
 
     Shortcut { sequence: "Ctrl+N"; enabled: !explorerWindow.keysTaken && !explorerWindow.typing; onActivated: explorerWindow.app.openFolders([explorerWindow.shownLocation()]) }
     Shortcut { sequences: ["Ctrl+Return", "Ctrl+Enter"]; enabled: !explorerWindow.keysTaken && !explorerWindow.typing; onActivated: choices.openInNewWindows(fileBrowser.chosenFiles) }
     Shortcut { sequence: "Ctrl+Shift+C"; enabled: !explorerWindow.keysTaken && !explorerWindow.typing; onActivated: choices.copyPaths(fileBrowser.chosen) }
-    Shortcut { sequence: "Ctrl+P"; enabled: !explorerWindow.keysTaken && !fileBrowser.inColumns; onActivated: choices.previewOn = !choices.previewOn }
+    Shortcut { sequence: "Ctrl+P"; enabled: !explorerWindow.keysTaken && !fileBrowser.inColumns; onActivated: choices.showPreview(!choices.previewOn) }
     Shortcut { sequences: ["Alt+Return", "Alt+Enter"]; enabled: !explorerWindow.keysTaken; onActivated: choices.openProperties(fileBrowser.chosen) }
     Shortcut { sequence: "Ctrl+C"; enabled: !explorerWindow.keysTaken; onActivated: choices.copy(fileBrowser.chosen) }
     Shortcut { sequence: "Ctrl+X"; enabled: !explorerWindow.keysTaken; onActivated: choices.cut(fileBrowser.chosen) }
     Shortcut { sequence: "Ctrl+V"; enabled: !explorerWindow.keysTaken; onActivated: choices.paste(fileBrowser.targetCanChange ? fileBrowser.target : "") }
-    Shortcut { sequence: "Ctrl+K"; enabled: !explorerWindow.keysTaken && !explorerWindow.typing; onActivated: serverConnect.choose() }
+    Shortcut { sequence: "Ctrl+K"; enabled: !explorerWindow.keysTaken && !explorerWindow.typing; onActivated: serverConnect.made().choose() }
     Shortcut { sequence: "Ctrl+Z"; enabled: !explorerWindow.keysTaken; onActivated: undoing.undo() }
     Shortcut { sequence: "Del"; enabled: !explorerWindow.keysTaken; onActivated: fileBrowser.trashChosen() }
     Shortcut { sequence: "Shift+Del"; enabled: !explorerWindow.keysTaken; onActivated: choices.askToDeleteForever(fileBrowser.chosenFiles) }

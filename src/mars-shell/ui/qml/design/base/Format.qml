@@ -52,6 +52,9 @@ QtObject {
         const unit = byteUnit(count)
         return `${byteAmount(count, unit)} ${unit[0]}`
     }
+    function measured(count: real, partial: bool): string {
+        return partial ? `${bytes(count)}+` : bytes(count)
+    }
     function timeLeft(seconds: real): string {
         return seconds < 60 ? `${Math.max(1, Math.round(seconds))} s left` : `about ${duration(seconds)} left`
     }

@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-Item {
+CellsView {
     id: scrollList
 
     property alias model: list.model
@@ -11,8 +11,12 @@ Item {
     property alias spacing: list.spacing
     property alias indent: list.leftMargin
     property alias reuseItems: list.reuseItems
+    property alias acceptedButtons: list.acceptedButtons
+    property real rowHeight: 0
     readonly property alias contentHeight: list.contentHeight
     readonly property real indicatorRoom: indicator.room
+
+    flick: list
 
     function toTop(): void {
         list.positionViewAtBeginning()
@@ -22,6 +26,18 @@ Item {
     function itemAt(index: int): Item { return list.itemAtIndex(index) }
 
     function reveal(index: int): void { list.positionViewAtIndex(index, ListView.Contain) }
+
+    function cellsAt(x: real, y: real): var {
+        const at = list.indexAt(list.width / 2, y)
+        if (at < 0) {
+            const next = y < list.originY ? 0 : list.count
+            const between = y >= list.originY && y < list.originY + list.contentHeight
+            return between ? null : { first: Qt.point(0, next), last: Qt.point(0, next - 1) }
+        }
+        const row = list.itemAtIndex(at)
+        const aboveRow = rowHeight > 0 && y - row.y < row.height - rowHeight
+        return { first: Qt.point(0, at), last: Qt.point(0, aboveRow ? at - 1 : at) }
+    }
 
     Elastic {
         anchors.fill: parent

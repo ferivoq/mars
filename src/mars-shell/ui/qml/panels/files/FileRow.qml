@@ -6,11 +6,13 @@ FileItem {
 
     property bool compact: false
     property list<real> widths: []
+    readonly property FolderSize folderSize: FolderSize { folder: !line.compact && line.widths.length > 2 ? line.browser.measurable(line.file) : "" }
     readonly property int lead: browser.zoomed(Tokens.pickerLead)
 
     height: browser.zoomed(compact ? Tokens.pickerColumnRow : Tokens.pickerRow)
     tickReach: Qt.size(Tokens.relatedGap + lead, height)
     arrivingBox: Qt.rect(cells.x + nameText.x, (height + nameText.height) / 2, Math.min(nameText.width, Tokens.arrivingLineMost), 0)
+    fileBox: Qt.rect(0, 0, cells.x + nameText.x + Math.min(nameText.width, nameText.contentWidth), height)
     nameSlot: renameSlot
 
     Row {
@@ -75,7 +77,7 @@ FileItem {
             role: "sub"
             num: true
             horizontalAlignment: Text.AlignRight
-            text: line.file.size === null || line.file.size === undefined ? "" : Format.bytes(line.file.size)
+            text: line.file.size === null || line.file.size === undefined ? line.folderSize.text : Format.bytes(line.file.size)
         }
         Txt {
             width: line.widths[3] ?? 0

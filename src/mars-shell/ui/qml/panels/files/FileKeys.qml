@@ -14,6 +14,8 @@ QtObject {
             browser.menuAtCursor()
             return true
         }
+        if (alongHistory(event))
+            return true
         if (event.key === Qt.Key_Up && event.modifiers & Qt.AltModifier) {
             browser.goUp()
             return true
@@ -40,7 +42,19 @@ QtObject {
         return { [Qt.Key_Up]: -across, [Qt.Key_Down]: across, [Qt.Key_Left]: -beside, [Qt.Key_Right]: beside }[event.key] ?? 0
     }
 
+    function alongHistory(event: KeyEvent): bool {
+        const alt = (event.modifiers & ~Qt.KeypadModifier) === Qt.AltModifier
+        const back = event.key === Qt.Key_Back || (alt && event.key === Qt.Key_Left)
+        const forward = event.key === Qt.Key_Forward || (alt && event.key === Qt.Key_Right)
+        if (browser.jumping || !(back || forward))
+            return false
+        browser.history.go(back ? -1 : 1)
+        return true
+    }
+
     function anywhere(event: KeyEvent): bool {
+        if (alongHistory(event))
+            return true
         if (event.key === Qt.Key_L && event.modifiers === Qt.ControlModifier)
             browser.jumpFromHere()
         else if (event.key === Qt.Key_F2 && event.modifiers === Qt.NoModifier)

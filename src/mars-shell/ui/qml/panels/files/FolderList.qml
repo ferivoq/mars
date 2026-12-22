@@ -3,6 +3,7 @@ import QtQuick
 
 FolderView {
     id: folderList
+    cells: scroller
 
     readonly property var heads: [
         { key: "name", name: "Name" },
@@ -29,6 +30,7 @@ FolderView {
 
     function reveal(index: int): void { scroller.reveal(index) }
     function itemAt(index: int): Item { return scroller.itemAt(index) }
+    function cellsUnder(at: point): CellsView { return at.y >= scroller.y ? scroller : null }
     function sortBy(key: string): void {
         const now = browser.order.split("-")[0]
         browser.setOrder(now === key && !browser.order.endsWith("-desc") ? `${key}-desc` : key)
@@ -69,6 +71,8 @@ FolderView {
         width: folderList.width
         height: folderList.height - y
         model: folderList.browser.rows
+        acceptedButtons: Qt.NoButton
+        rowHeight: folderList.browser.zoomed(Tokens.pickerRow)
         delegate: Column {
             id: entry
             required property var row

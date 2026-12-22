@@ -13,6 +13,7 @@ Item {
     property real tintInset: 0
     property size tickReach
     property rect arrivingBox
+    property rect fileBox
     property Item nameSlot: null
     property real nameAlign: 0
     property real nameSize: Tokens.body
@@ -25,6 +26,11 @@ Item {
 
     function onTick(position: point): bool {
         return position.x < tickReach.width && position.y < tickReach.height
+    }
+    function lifts(position: point): bool {
+        return !browser.multiple || chosenHere
+            || (position.x >= fileBox.x && position.x < fileBox.x + fileBox.width
+                && position.y >= fileBox.y && position.y < fileBox.y + fileBox.height)
     }
     function tap(modifiers: int, position: point, touch: bool): void {
         browser.focusList()
@@ -51,7 +57,8 @@ Item {
         anchors.margins: fileItem.tintInset
         chosen: fileItem.chosenHere
         hovered: hover.hovered
-        taking: carry.hot
+        taking: carry.lit
+        cueing: carry.cueing
         cursor: !fileItem.ancestor && fileItem.browser.cursor === fileItem.index
         ringed: cursor && fileItem.browser.roaming
     }
@@ -76,6 +83,9 @@ Item {
         browser: fileItem.browser
         file: fileItem.file.id === "" ? null : fileItem.file
         into: fileItem.file.kind === "folder" && !fileItem.browser.inArchive ? fileItem.file.path : ""
+        opens: true
+        takes: at => fileItem.lifts(at)
+        onPassed: at => fileItem.browser.armBox(fileItem, at)
     }
     HoverHandler { id: hover }
     TapHandler {

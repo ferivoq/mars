@@ -418,9 +418,14 @@ the keys, under the row's middle.
 - A file drags out through `FileDrag` (the system drag: `paths`, `files` for its picture, `lifted`)
   and is picked up by `FileLift`, which fills its parent. They are two because an Inbox drag outlives
   the bubble it was lifted from. Qt offers a press to a `DragHandler` even under an item that took
-  it, so `FileLift` starts a mouse drag only from a press made while hovered: a pane, menu or dialog
-  over it stops hover. The press is remembered, as a quick drag leaves a thin row before it starts.
-  Touch has no hover, so a finger is not held back; `fingers: false` leaves touch out.
+  it, so `FileLift` starts a mouse drag only from a press its own MouseArea was given (and refused).
+  Not from hover: Qt leaves it stale for rows laid out under a still pointer, and such a press lifted
+  nothing. `takes(point)` lets the owner turn a press down; it comes out as `passed`.
+  `fingers: false` leaves touch out.
+- `BoxDraw` draws a selection box over a `CellsView` (ScrollList, ScrollGrid). It lies behind what it
+  draws over and is armed by whoever took the press (`arm`), since its handler gets every press.
+  `ScrollList.rowHeight`: set it when a delegate has a heading above its row, so a box over the
+  heading doesn't take the row.
 - `CarriedPicture` is what a file drag shows above the pointer: up to three of the carried
   `files` fanned as a see-through stack, an accent badge counting them ("4 files", "folders",
   "items" when mixed) and the first name in a pill. Without a `Drag.imageSource` the Wayland

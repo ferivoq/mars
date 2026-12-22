@@ -22,12 +22,33 @@ FocusScope {
         return (view?.key(event) ?? false) || body.keys.handle(event, view?.across ?? 1)
     }
     function itemAt(index: int): Item { return (shown.item as FolderView)?.itemAt(index) ?? body }
+    function scrolled(): real { return (shown.item as FolderView)?.cells?.flick?.contentY ?? 0 }
+    function scrollTo(y: real): void {
+        const flick = (shown.item as FolderView)?.cells?.flick ?? null
+        if (flick)
+            flick.contentY = Math.max(flick.originY, Math.min(y, flick.originY + flick.contentHeight - flick.height))
+    }
+    function armBox(item: Item, at: point): void {
+        const view = shown.item as FolderView
+        if (!view || !browser.multiple)
+            return
+        const spot = view.mapFromItem(item, at)
+        boxDraw.folder = view.folderUnder(spot)
+        boxDraw.arm(view.contains(spot) ? view.cellsUnder(spot) : null, item.mapToItem(null, at))
+    }
+    function letGoBox(): void { boxDraw.cancel() }
 
     activeFocusOnTab: true
     Accessible.role: Accessible.List
     Keys.onPressed: event => {
+        if (body.browser.drawing) {
+            if (event.key === Qt.Key_Escape)
+                body.browser.cancelBox()
+            event.accepted = true
+            return
+        }
         if (event.key === Qt.Key_Escape && body.browser.escapeClearsChoice && body.browser.chosen.length > 0) {
-            body.browser.chosen = []
+            body.browser.clearChosen()
             event.accepted = true
             return
         }
@@ -44,6 +65,14 @@ FocusScope {
         event.accepted = body.moves(event)
     }
 
+    BoxDraw {
+        id: boxDraw
+        property string folder: ""
+        anchors.fill: parent
+        onBegan: modifiers => body.browser.beginBox(boxDraw.folder, modifiers)
+        onStretched: (cells, across, rightward, downward) => body.browser.stretchBox(cells, across, rightward, downward)
+        onEnded: body.browser.endBox()
+    }
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons
@@ -51,15 +80,19 @@ FocusScope {
             body.forceActiveFocus()
             if (mouse.button === Qt.RightButton)
                 body.browser.menu.popup(body, mouse.x, mouse.y, body.browser.fileMenu.choicesFor(null), "")
-            else
-                body.browser.chosen = []
+            else if (mouse.button === Qt.LeftButton)
+                body.armBox(body, Qt.point(mouse.x, mouse.y))
+        }
+        onClicked: mouse => {
+            if (mouse.button === Qt.LeftButton)
+                body.browser.clearChosen()
         }
     }
 
     FileCarry {
         anchors.fill: listSide
         browser: body.browser
-        into: body.browser.canChange ? body.browser.folder : ""
+        into: body.browser.folder
     }
     Column {
         id: listSide

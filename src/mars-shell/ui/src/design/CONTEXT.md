@@ -276,6 +276,9 @@ drawn is kept too, as none.
 - A frame is a band along the edge on three sides or more, then a clear step to another even
   color, 5 or 10 of 100 in: a framed square zoomed to fill would lose its rim to the squircle.
 
+- `DragPointer`: Qt delivers a drag only when the pointer moves, so items that change under a still
+  drag get neither the highlight nor the drop. It repeats the last position with each drawn frame
+  while a drag is over the window; `ended` comes after a leave or drop was delivered.
 - `BeforeFrame`: `ask()` runs `due` once in the polish of the frame about to be drawn, after every
   binding has followed. `Timer { interval: 0 }` waits for the next animation tick, a frame late,
   and `Qt.callLater` may still run after its component is gone.

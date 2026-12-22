@@ -80,6 +80,7 @@ AppWindow {
         forever.forget()
         toast.forget()
         fileBrowser.notice = ""
+        fileBrowser.history.startOver()
     }
     function fold(wanted: bool): void {
         if (wanted === grown)
@@ -171,7 +172,7 @@ AppWindow {
         if (paths.length > 0)
             foreverAsk.askToSkipTrash(paths.length, Format.baseName(paths[0]),
                                      () => fileBrowser.run("fileops.delete", { paths: paths, window: fileBrowser.windowToken }, started => {
-                                         fileBrowser.chosen = []
+                                         fileBrowser.letGo(paths)
                                          forever.followDeleting(started.job)
                                      }))
     }

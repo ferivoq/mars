@@ -6,7 +6,7 @@ FolderView {
 
     readonly property var trail: browser.trail
     readonly property int active: browser.crumbs.length - 1
-    readonly property bool previewing: browser.chosen.length > 0 && browser.opened === ""
+    readonly property bool previewing: browser.hasChoice && browser.opened === ""
     property var ownWidths: ({})
     property bool glides: false
     property var menuOnArrival: null
@@ -32,6 +32,9 @@ FolderView {
     }
     function itemAt(index: int): Item { return columnAt(active)?.itemAt(index) ?? null }
     function columnAt(at: int): FolderColumn { return lanes.itemAt(at) as FolderColumn }
+    function laneUnder(at: point): FolderColumn { return lanesRow.childAt(strip.contentX + at.x, at.y) as FolderColumn }
+    function cellsUnder(at: point): CellsView { return laneUnder(at)?.cells ?? null }
+    function folderUnder(at: point): string { return laneUnder(at)?.path ?? browser.folder }
     function widthOf(path: string): real { return ownWidths[path] ?? browser.columnWidth }
 
     function resize(path: string, wanted: real, all: bool): void {

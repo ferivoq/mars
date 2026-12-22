@@ -24,7 +24,7 @@ Item {
         const amount = details.items !== null && details.items !== undefined
             ? `${details.items}${details.items_more ? "+" : ""} items`
             : Format.bytes(details.size)
-        return `${details.kind_text} · ${amount}`
+        return [details.kind_text, amount, looked.folderSize.text].filter(part => part !== "").join(" · ")
     }
     readonly property string unpickableReason: {
         if (!file || file.matches !== false || browser.opensAsFolder(file) && browser.mode !== "folder")
@@ -37,7 +37,14 @@ Item {
         return dot > 0 ? `This app can't open .${file.name.slice(dot + 1)} files` : "This app can't open this kind of file"
     }
 
-    onDetailsChanged: if (details) pictureRatio = details.width && details.height ? details.width / details.height : 1
+    readonly property bool settled: looked.settled
+    onDetailsChanged: shape()
+    onSettledChanged: shape()
+
+    function shape(): void {
+        if (details && settled)
+            pictureRatio = details.width && details.height ? details.width / details.height : 1
+    }
 
     function facts(): list<var> {
         if (!details)
@@ -102,9 +109,9 @@ Item {
         }
         Txt {
             width: parent.width
-            visible: pane.allFiles
+            visible: pane.browser.chosenSize.text !== ""
             role: "sub"
-            text: `${Format.bytes(pane.chosenRows.reduce((sum, row) => sum + (row.size ?? 0), 0))} in all`
+            text: `${pane.browser.chosenSize.text} in all`
         }
     }
 

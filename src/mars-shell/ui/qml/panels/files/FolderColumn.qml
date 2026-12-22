@@ -9,6 +9,7 @@ Item {
     property string next: ""
     readonly property bool current: path === browser.folder
     readonly property RowModel rows: listing.rows
+    readonly property CellsView cells: scroller
     onPathChanged: scroller.toTop()
     signal picked(var row)
     signal menuAsked(var row, Item at, real x, real y)
@@ -36,10 +37,12 @@ Item {
         enabled: !column.current
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onPressed: mouse => {
-            if (mouse.button === Qt.RightButton)
+            if (mouse.button === Qt.RightButton) {
                 column.menuAsked(null, column, mouse.x, mouse.y)
-            else
+            } else {
+                column.browser.armBox(column, Qt.point(mouse.x, mouse.y))
                 column.browser.goTo(column.path)
+            }
             column.browser.focusList()
         }
     }
@@ -49,6 +52,7 @@ Item {
         width: column.width - 2 * Tokens.relatedGap - 1
         height: column.height
         model: listing.rows
+        acceptedButtons: Qt.NoButton
         delegate: FileRow {
             id: entry
             required property var row

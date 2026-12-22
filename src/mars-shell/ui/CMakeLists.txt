@@ -171,7 +171,9 @@ set(MARS_UI_SHARED_SOURCES
     src/design/roundedboxborder.h src/design/roundedboxborder.cpp
     src/design/roundedboxmaterial.h src/design/roundedboxmaterial.cpp
     src/design/beforeframe.h
+    src/design/dragpointer.h src/design/dragpointer.cpp
     src/design/rowchoice.h src/design/rowchoice.cpp
+    src/design/placehistory.h src/design/placehistory.cpp
     src/design/rowlines.h src/design/rowlines.cpp
     src/design/pixelsnap.h src/design/pixelsnap.cpp
     src/design/onscreen.h src/design/onscreen.cpp

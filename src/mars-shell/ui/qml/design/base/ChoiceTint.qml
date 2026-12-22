@@ -5,6 +5,7 @@ Tint {
     id: choiceTint
 
     property bool taking: false
+    property bool cueing: false
     property bool chosen: false
     property bool hovered: false
     property bool cursor: false
@@ -20,6 +21,6 @@ Tint {
     Loader {
         anchors.fill: parent
         active: choiceTint.taking
-        sourceComponent: DropTint {}
+        sourceComponent: DropTint { cueing: choiceTint.cueing }
     }
 }

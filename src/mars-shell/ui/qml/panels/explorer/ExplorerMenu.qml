@@ -25,10 +25,14 @@ QtObject {
                            .map(entry => [browser.menu.keyed(entry.name, entry.keys), () => browser.setView(entry.view), view === entry.view ? "current" : ""])
         const sorts = orders.map(entry => [entry.name, () => browser.setOrder(entry.order), browser.order === entry.order ? "current" : ""])
         return shown.concat([null], sorts, [null, choices.hiddenEntry(),
-                            [choices.keyed("Preview pane", "previewPane"), () => previewOn = !previewOn, browser.inColumns ? "disabled" : choices.marked(previewOn)],
+                            [choices.keyed("Preview pane", "previewPane"), () => menu.showPreview(!previewOn), browser.inColumns ? "disabled" : choices.marked(previewOn)],
                             null, choices.jumpEntry()])
     }
 
+    function showPreview(shown: bool): void {
+        previewOn = shown
+        Core.send("files.preview", { shown: shown })
+    }
     function open(files: list<var>): void {
         const opened = files.filter(row => row.kind !== "folder").map(row => row.path)
         if (files.length === 1 && browser.opensAsFolder(files[0]))
@@ -55,6 +59,13 @@ QtObject {
     }
     function openIn(paths: list<string>, app: string, remember: bool): void {
         browser.unpacked(paths, local => browser.run("handlers.open", { paths: local, app: app, remember: remember }, null))
+    }
+    function openTerminal(folder: string): void {
+        browser.notice = ""
+        Launch.call("spawn.cmd", { argv: [], terminal: true, folder: folder }, (ok, reply) => {
+            if (!ok)
+                menu.browser.notice = reply.msg ?? reply.code ?? ""
+        })
     }
     function extract(paths: list<string>, into: string): void {
         const jobs = browser.inArchive ? [paths] : paths.map(path => [path])
@@ -121,7 +132,7 @@ QtObject {
     function trash(paths: list<string>): void {
         if (removable(paths))
             browser.run("fileops.trash", { paths: paths, window: window }, started => {
-                browser.chosen = []
+                browser.letGo(paths)
                 menu.trashStarted(started.job)
             })
     }
@@ -142,7 +153,7 @@ QtObject {
         const paths = files.map(row => row.path)
         if (inTrash ? files.length === 0 : !removable(paths))
             return
-        const deleted = () => menu.browser.chosen = []
+        const deleted = () => menu.browser.letGo(paths)
         if (inTrash)
             asking.askToPurge(files.length, files[0].name, () => browser.run("fileops.purge", { items: trashed(files), window: window }, deleted))
         else

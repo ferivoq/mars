@@ -1,36 +1,40 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-FileDrag {
+Item {
     id: carry
 
     required property FileBrowser browser
     property var file: null
     property string into: ""
+    property bool opens: false
+    property alias takes: lift.takes
     readonly property bool hot: target.containsDrag && browser.refusedOver !== carry
-    readonly property bool packed: browser.inArchive && (file?.path ?? "").startsWith(browser.archive.path + "/")
+    readonly property string opening: target.containsDrag && opens && into !== browser.target && !browser.liftedFiles.holds(into) ? into : ""
+    readonly property bool cueing: browser.dragPeek.cueing && browser.dragPeek.over === carry
+    readonly property bool lit: hot || cueing
+    readonly property bool justAppeared: browser.dragPeek.waitsForMove && into !== browser.folder
 
-    lifted: lift.active
-    paths: !file || !lift.active ? [] : browser.isChosen(file.path) ? browser.chosen : [file.path]
-    files: lift.active ? carriedFiles() : []
-    count: paths.length
+    signal passed(point at)
 
-    function carriedFiles(): list<var> {
-        const others = paths.length > 1 ? browser.chosenFiles.filter(row => row.path !== file.path) : []
-        return [file].concat(others)
-    }
-
-    Drag.supportedActions: packed ? Qt.CopyAction : Qt.CopyAction | Qt.MoveAction | Qt.LinkAction
-    Drag.proposedAction: packed ? Qt.CopyAction : Qt.LinkAction
+    onOpeningChanged: browser.dragPeek.restOn(carry)
+    Component.onDestruction: if (lift.active) browser.liftedFiles.letGo()
 
     FileLift {
         id: lift
         enabled: carry.browser.lifts && carry.file !== null && carry.browser.renaming !== carry.file.path
+        onPassed: at => carry.passed(at)
+        onActiveChanged: {
+            if (active)
+                carry.browser.liftedFiles.lift(carry.file)
+            else
+                carry.browser.liftedFiles.letGo()
+        }
     }
     DropArea {
         id: target
         anchors.fill: parent
-        enabled: carry.browser.carries && carry.into !== ""
+        enabled: carry.browser.carries && carry.into !== "" && !carry.justAppeared
         keys: ["text/uri-list"]
         onEntered: drag => carry.browser.dropHovered(carry.into, drag, carry)
         onPositionChanged: drag => carry.browser.dropHovered(carry.into, drag, carry)

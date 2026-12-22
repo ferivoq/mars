@@ -18,6 +18,11 @@ Contract: `core/INTERFACE.md` 3.1q `explorer`; core half: `core/daemon/src/modul
   the prefix.
 - On every connect it says `explorer.ready`: the ui client subscribes its topics before it
   announces the connection, so core's events can't arrive before `explorer.events` is followed.
+- `ExplorerApp` holds show requests until `files.choices/all` (sort, hidden, preview) has arrived and
+  gives each window a copy: a window made earlier would list by name first and re-sort. It follows
+  `ui.prefs` only so saved pane widths are known before a window's first frame.
+- Dialogs only a command opens (rename many, connect to server) are `DialogOnDemand`: made on first
+  use, kept after. Clash and password questions open themselves from a topic, so they always exist.
 - `items` open one window per parent folder with those files chosen; `properties` open one
   Properties window for all of them. A `trash:` folder opens on the Trash view.
 - Each window hosts the shared `panels/files/FileBrowser` in its open mode and reports the

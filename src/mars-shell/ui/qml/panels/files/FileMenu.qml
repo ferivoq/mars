@@ -46,6 +46,7 @@ Item {
                     browser.targetArchiveWritable ? [newFolderEntry(), pasteEntry(browser.target)] : [],
                     [hiddenEntry()]]
         return [[newFolderEntry(), newFileEntry(), pasteEntry(browser.target), copyPathEntry([])],
+                browser.target !== "" && !browser.searching ? [terminalEntry(browser.target)] : [],
                 [hiddenEntry(), propertiesEntry([browser.target])]]
     }
 
@@ -61,6 +62,8 @@ Item {
             out.push([keyed("Open in New Window", "newWindow"), () => verbs.openInNewWindows(files)])
         if (files.length === 1 && file.kind !== "folder")
             out.push(openWithEntry(file))
+        if (files.length === 1 && file.kind === "folder" && !packed)
+            out.push(terminalEntry(file.path))
         return out
     }
     function choosing(file: var): list<var> {
@@ -155,6 +158,7 @@ Item {
     }
     function deleteForeverEntry(ask: var): var { return [keyed("Delete Forever…", "deleteForever"), ask, "danger"] }
     function propertiesEntry(paths: list<string>): var { return [keyed("Properties", "properties"), () => verbs.openProperties(paths)] }
+    function terminalEntry(folder: string): var { return ["Open in Terminal", () => verbs.openTerminal(folder)] }
     function hiddenEntry(): var {
         return [keyed("Show hidden files", "hidden"), () => browser.showHidden(!browser.hiddenShown), marked(browser.hiddenShown)]
     }

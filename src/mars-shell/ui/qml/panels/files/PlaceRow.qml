@@ -25,7 +25,8 @@ ListRow {
     padX: Tokens.relatedGap
     Accessible.name: name
     selected: here
-    taking: carry.hot
+    taking: carry.lit
+    cueing: carry.cueing
     onMenuAsked: if (choices.length > 0) offerChoices(width / 2, height)
 
     NewWindowTap {
@@ -56,6 +57,7 @@ ListRow {
         anchors.fill: parent
         browser: placeRow.browser
         into: placeRow.into
+        opens: placeRow.opens && placeRow.into === placeRow.path
     }
     SecondaryTap {
         enabled: placeRow.choices.length > 0

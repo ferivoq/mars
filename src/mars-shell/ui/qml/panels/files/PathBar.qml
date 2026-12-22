@@ -24,10 +24,17 @@ Item {
     property bool searchOpen: false
     readonly property bool searchFocused: search.focused
     readonly property real homeRoom: (probes.itemAt(0)?.width ?? 0) + Tokens.iconSize
-    readonly property real fullTrail: width - trail.x - 4 * Tokens.pad - Tokens.pickerTool - buttons.width - Tokens.relatedGap - Tokens.pickerSearchWidth
+    readonly property real leadRoom: steps.width + upButton.width + 2 * Tokens.relatedGap
+    readonly property real fullTrail: width - leadRoom - 4 * Tokens.pad - Tokens.pickerTool - buttons.width - Tokens.relatedGap - Tokens.pickerSearchWidth
     readonly property bool compact: fullTrail < homeRoom + Tokens.pickerCurrentLeast
     readonly property bool searchShown: !compact || searchOpen || search.text !== ""
+    readonly property bool tight: compact && width - leadRoom - 4 * Tokens.pad - Tokens.pickerTool - tools.width < homeRoom + Tokens.pickerCurrentLeast
     property bool homeBare: false
+
+    function showSearch(text: string): void {
+        searchWait.stop()
+        search.setText(text)
+    }
 
     function clearSearch(): void {
         searchWait.stop()
@@ -103,16 +110,35 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Tokens.relatedGap
 
+        Row {
+            id: steps
+            GlyphButton {
+                glyph: Tokens.glyphBack
+                tip: "Back"
+                tipKeys: "Alt+←"
+                enabled: bar.browser.history.canGoBack
+                onClicked: bar.browser.history.goBack()
+            }
+            GlyphButton {
+                glyph: Tokens.glyphNext
+                tip: "Forward"
+                tipKeys: "Alt+→"
+                enabled: bar.browser.history.canGoForward
+                onClicked: bar.browser.history.goForward()
+            }
+        }
         GlyphButton {
+            id: upButton
+            visible: !bar.tight
             glyph: Tokens.glyphParent
             tip: "Up"
-            tipKeys: "Ctrl+↑"
+            tipKeys: "Alt+↑"
             enabled: bar.crumbs.length > 1
             onClicked: bar.browser.goUp()
         }
         Row {
             id: trail
-            width: bar.width - x - tools.width - 4 * Tokens.pad - Tokens.pickerTool
+            width: bar.width - x - tools.width - (bar.tight ? 2 : 4) * Tokens.pad - Tokens.pickerTool
             clip: true
             anchors.verticalCenter: parent.verticalCenter
             onWidthChanged: bar.fit()
@@ -136,7 +162,7 @@ Item {
                         id: crumbButton
                         text: bar.homeBare && crumb.modelData.home === true ? "" : crumb.modelData.name
                         glyph: crumb.modelData.glyph ? Tokens.placeGlyph(crumb.modelData.glyph) : ""
-                        checked: crumb.here || carry.hot
+                        checked: crumb.here
                         tip: crumbButton.text === "" ? crumb.modelData.name : ""
                         most: crumb.here ? bar.hereRoom : Tokens.pickerCrumbMost
                         onClicked: {
@@ -150,7 +176,14 @@ Item {
                             anchors.fill: parent
                             browser: bar.browser
                             file: crumb.choices.length > 0 ? { path: crumb.folder, name: crumb.modelData.name, kind: "folder" } : null
-                            into: crumb.here || crumb.choices.length === 0 ? "" : crumb.folder
+                            into: crumb.choices.length === 0 ? "" : crumb.folder
+                            opens: true
+                        }
+                        Loader {
+                            z: -1
+                            anchors.fill: parent
+                            active: carry.lit
+                            sourceComponent: DropTint { cueing: carry.cueing }
                         }
                         SecondaryTap {
                             enabled: crumb.choices.length > 0
