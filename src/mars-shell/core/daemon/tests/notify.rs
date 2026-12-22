@@ -687,3 +687,29 @@ fn an_app_listening_through_the_desktops_name_hears_its_button_after_core_takes_
     });
     assert_eq!(heard, Some((id, "mark-read".into())));
 }
+
+#[test]
+fn an_old_note_told_over_the_bus_is_filed_by_its_time_without_a_toast() {
+    let bus = Bus::start(BusKind::Session);
+    let core = bus.core(&[]);
+    let app = App::connect(&bus);
+    let (mut c, mut m) = following(&core, &["notify.list", "notify.toasts"]);
+    let new = app.notify("New", "", &[], no_hints());
+    let posted_ms = 1_700_000_000_123_u64;
+    let hints = HashMap::from([
+        ("x-mars-no-toast", zvariant::Value::Bool(true)),
+        ("x-mars-posted-ms", zvariant::Value::U64(posted_ms)),
+    ]);
+    let old = app.notify("Old", "", &[], hints);
+    wait(&mut c, &mut m, 2, |m| ids(m, "notify.list").len() == 2);
+    assert_eq!(ids(&m, "notify.list"), [new.to_string(), old.to_string()]);
+    assert_eq!(m.get("notify.list").unwrap()[1]["ts"], json!(posted_ms));
+    let last = app.notify("Last", "", &[], no_hints());
+    wait(&mut c, &mut m, 2, |m| {
+        ids(m, "notify.toasts").contains(&last.to_string())
+    });
+    assert_eq!(
+        ids(&m, "notify.toasts"),
+        [last.to_string(), new.to_string()]
+    );
+}

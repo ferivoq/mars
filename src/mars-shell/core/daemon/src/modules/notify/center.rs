@@ -130,14 +130,21 @@ impl Center {
         note.reply = reply_after_replacement(before, note.reply_error.take());
         self.history_newest_first.retain(|kept| kept.id != note.id);
         if !note.transient {
-            self.history_newest_first.insert(0, note.clone());
+            self.keep_by_time(note.clone());
             let kept = HISTORY_MAX.min(self.history_newest_first.len());
             for gone in self.history_newest_first.split_off(kept) {
                 self.closed(gone.id, CloseReason::Expired, out);
             }
         }
+        if !self.ids.is_live(note.id) {
+            self.toasts.remove(note.id);
+            return;
+        }
+        if note.no_toast && self.toasts.update(&note) {
+            return;
+        }
         let quiet = self.dnd || self.holding_new_notes;
-        let toasted = !self.panel_open && (!quiet || note.urgency == CRITICAL);
+        let toasted = !note.no_toast && !self.panel_open && (!quiet || note.urgency == CRITICAL);
         if toasted {
             if !replacing && note.sound != Sound::Silent {
                 out.push(Out::Sound(note.sound.clone()));
@@ -148,6 +155,15 @@ impl Center {
         }
     }
 
+    fn keep_by_time(&mut self, note: Note) {
+        let place = self
+            .history_newest_first
+            .iter()
+            .position(|kept| kept.posted_epoch_s <= note.posted_epoch_s)
+            .unwrap_or(self.history_newest_first.len());
+        self.history_newest_first.insert(place, note);
+    }
+
     pub(super) fn due_waiting(&mut self, now: Instant) -> Vec<Note> {
         let (due, still_waiting): (Vec<_>, Vec<_>) = mem::take(&mut self.waiting)
             .into_iter()
@@ -156,7 +172,7 @@ impl Center {
         due.into_iter().map(|waiting| waiting.note).collect()
     }
 
-    pub(super) fn post(&mut self, post: &Post, arrived_epoch_s: f64) -> Note {
+    pub(super) fn post(&mut self, post: &Post, posted_epoch_s: f64) -> Note {
         let sync_key = post.key.map(|key| format!("{POST_SYNC_HINT}:{key}"));
         let id = self.ids.assign_live(sync_key);
         let actions = note::split_default(post.actions.to_vec());
@@ -176,7 +192,8 @@ impl Center {
             resident: false,
             picture_file: None,
             code: None,
-            arrived_epoch_s,
+            posted_epoch_s,
+            no_toast: false,
             reply: None,
             reply_error: None,
             sound: if post.silent {

@@ -42,7 +42,7 @@ pub(super) fn row(note: &Note) -> Value {
         "code": note.code,
         "resident": note.resident,
         "transient": note.transient,
-        "ts": epoch_ms(note.arrived_epoch_s),
+        "ts": epoch_ms(note.posted_epoch_s),
     })
 }
 
@@ -60,6 +60,6 @@ fn reply_row(label: &str, reply: Option<&Reply>) -> Value {
     clippy::cast_possible_truncation,
     reason = "Python's int(): toward zero; an epoch in ms is far inside i64"
 )]
-fn epoch_ms(epoch_s: f64) -> i64 {
+pub(super) fn epoch_ms(epoch_s: f64) -> i64 {
     (epoch_s * 1000.0).trunc() as i64
 }
