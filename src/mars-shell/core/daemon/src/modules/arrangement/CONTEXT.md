@@ -252,14 +252,15 @@ note left alone leaves it extended.
 - Devices claim spots in that order and a drop moves its device first in the file, so of two on
   one level the one dropped last keeps the spot it was dropped on and an overlapped one moves.
 - `snap` has one set: what a moving thing can land against is also what it must not overlap.
-  For a device that is the lit screens and every other placed device, except the dropped
-  device's descendants, which are left out entirely: they move with it, and nothing can be
-  anchored on itself or on something hanging from it, so the file never holds a loop.
+  For a device that is the lit screens and every other placed device. Only the dropped device
+  moves: each device hanging from it keeps its rect and is anchored again on what it touches
+  most there (`chains::left_behind`), or snapped to the nearest free side when it touches
+  nothing. The dropped device counts for that unless it now hangs from the child's own family,
+  so the file never holds a loop.
 - `beside` in the topic is `{kind: "screen"|"device", id}`, the thing the rect was worked out
   from (after skipping parents that are away; a screen that is off reads as the main one), or,
-  when it had to move off an overlap, the thing it now touches most. So the page finds the same
-  descendants core leaves out of a drop, and the pointer note follows what it really touches;
-  the file keeps the anchor it was dropped with.
+  when it had to move off an overlap, the thing it now touches most, so the pointer note follows
+  what it really touches; the file keeps the anchor it was dropped with.
 - A device whose chain to its screen passes through a device with `pointer` off can't take the
   pointer (mars-link gets only the devices whose `pointer` is on, and hops only between devices
   it was sent): `pointer_able` is false and `pointer_note` reads "Reached through NAME, whose

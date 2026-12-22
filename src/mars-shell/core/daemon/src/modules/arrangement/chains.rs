@@ -1,7 +1,8 @@
 use std::iter;
 
-use super::anchoring::{Placed, ShownDevice};
+use super::anchoring::{self, Placed, ShownDevice};
 use super::device_places::{Anchor, Beside, DeviceKey, Places};
+use super::layout::Layout;
 
 #[must_use]
 pub(super) fn resolved(anchor: &Anchor, places: &Places, shown: &[ShownDevice]) -> Option<Anchor> {
@@ -48,4 +49,29 @@ pub(super) fn ancestors<'a>(
     placed: &'a [Placed],
 ) -> impl Iterator<Item = &'a Placed> {
     iter::successors(parent(device, placed), |above| parent(above, placed))
+}
+
+#[must_use]
+pub(super) fn left_behind(
+    layout: &Layout,
+    moved: &Placed,
+    placed: &[Placed],
+) -> Vec<(DeviceKey, Anchor)> {
+    let mut anchors = Vec::new();
+    for child in placed
+        .iter()
+        .filter(|device| device.beside == Beside::Device(moved.key.clone()))
+    {
+        let family = with_descendants(&child.key, placed);
+        let held_by_family = matches!(&moved.beside, Beside::Device(key) if family.contains(&key));
+        let others: Vec<&Placed> = placed
+            .iter()
+            .filter(|device| device.key != moved.key && !family.contains(&&device.key))
+            .chain((!held_by_family).then_some(moved))
+            .collect();
+        if let Some(anchor) = anchoring::kept_anchor(layout, child.rect, &others) {
+            anchors.push((child.key.clone(), anchor));
+        }
+    }
+    anchors
 }

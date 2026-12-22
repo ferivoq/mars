@@ -6,6 +6,8 @@ mod arrival;
 #[cfg(test)]
 mod arrival_tests;
 mod chains;
+#[cfg(test)]
+mod chains_tests;
 mod change;
 mod commands;
 mod density;
