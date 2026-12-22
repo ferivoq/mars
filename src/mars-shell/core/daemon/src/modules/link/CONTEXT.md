@@ -155,6 +155,9 @@ and the service's owner, and passes on the signals and verbs that are its.
 - `pointer` is the `arrangement` row's `pointer` (false with no row; `blocked.pointer` is then
   "app", as for Extend): one switch with Settings > Arrangement, so the panel never holds its
   own copy of `PointerSharing` and has no pointer verb. The tile calls `arrangement.device`.
+- `silent` is mars-link's (`DeviceInfo`): a device that vanished without closing its link stays
+  linked for up to 40 s, and the ask sent on becoming shown is what finds it out within 3 s. It
+  stays `reachable`, since a phone slow to wake is linked all the same.
 - Transfers: `Transfers()` at start and on a new owner, then `TransferChanged`. Rows only carry
   ids and bytes, so a file's name comes from what `link.send` sent (the reply's id may arrive
   after the first row: names wait for their row) or, received, from the saved path. Rows the

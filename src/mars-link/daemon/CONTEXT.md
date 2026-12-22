@@ -63,6 +63,10 @@ Subfolders keep their own CONTEXT.md: `setup/`, `files/` (with app updates), `me
   (`mars.audio.microphone`), webcam (`mars.camera.start`), extend (`mars.display.start`). The
   pointer needs nothing from the app (the cable's accessory HID or the Bluetooth route), so it is
   never listed. Before a link's `mars.capabilities` arrives every control is listed.
+- `silent` in `DeviceInfo` (listed only while true): a linked device that sent no packet within
+  3 s of an `AskDeviceInfo`; any packet, or its link ending, clears it. The link is not ended
+  for it: a sleeping phone can take that long, and core's keepalive decides when a link is dead
+  (up to 40 s, `../core/CONTEXT.md`). Devices whose app can't be asked are never silent.
 - `state_files.rs`: JSON files in the state folder, written with core's `write_private_atomic`
   (0600, `NAME.new`, fsync, rename). Mutexes are taken with core's `lock` (a poisoned one is
   used as is).

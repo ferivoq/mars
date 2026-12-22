@@ -223,8 +223,11 @@ impl LinkService {
         Ok(self.devices.info(&self.paired().await?))
     }
 
-    async fn ask_device_info(&self) -> fdo::Result<()> {
-        device_info::ask(&self.node, &self.devices)
+    async fn ask_device_info(
+        &self,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> fdo::Result<()> {
+        device_info::ask(&self.node, &self.devices, emitter.into_owned())
             .await
             .map_err(stopping)
     }

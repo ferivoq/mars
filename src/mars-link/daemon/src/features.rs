@@ -126,6 +126,9 @@ impl Features {
             log::debug!("{peer} sent something that is not a packet");
             return Ok(());
         };
+        if self.devices.heard_after_silence(&peer.to_string()) {
+            LinkService::device_info_changed(emitter, &peer.to_string()).await?;
+        }
         match packet.kind.as_str() {
             CAPABILITIES => self.linked(emitter, peer, &packet.body).await?,
             PING => {
@@ -138,11 +141,7 @@ impl Features {
             MPRIS_REQUEST => self.media.request(peer, packet.body),
             UPDATE_CHECK => self.check_update(peer, &packet.body),
             FACE => self.face_told(emitter, peer, &packet.body).await?,
-            DEVICE_INFO => {
-                if self.devices.info_told(&peer.to_string(), &packet.body) {
-                    LinkService::device_info_changed(emitter, &peer.to_string()).await?;
-                }
-            }
+            DEVICE_INFO => self.info_told(emitter, peer, &packet.body).await?,
             CLIPBOARD | CLIPBOARD_CONNECT => {
                 if let Some(clipboard) = &self.clipboard {
                     clipboard.on_packet(peer, &packet);
@@ -255,6 +254,19 @@ impl Features {
                 log::debug!("{UPDATE_LATEST} was not sent: mars-link is stopping");
             }
         });
+    }
+
+    async fn info_told(
+        &self,
+        emitter: &SignalEmitter<'_>,
+        peer: PublicKey,
+        body: &Value,
+    ) -> zbus::Result<()> {
+        let device = peer.to_string();
+        if self.devices.info_told(&device, body) {
+            LinkService::device_info_changed(emitter, &device).await?;
+        }
+        Ok(())
     }
 
     async fn face_told(

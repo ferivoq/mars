@@ -11,6 +11,7 @@ pub(super) const DEVICES_TOPIC: &str = "link.devices";
 pub(super) const LENSES_TOPIC: &str = "link.lenses";
 const APP_TOO_OLD: &str = "app";
 const NO_ROUTE: &str = "route";
+const NO_ANSWER: &str = "silent";
 const CONTROLS: [&str; 5] = ["sound", "webcam", "microphone", "pointer", "extend"];
 const CAMERA_WITHHELD: &str = "withheld";
 
@@ -95,6 +96,7 @@ fn reachable_json(seen: &Seen<'_>, device: &Device) -> Value {
         ),
         ("used", json!(seen.used.get(&device.key))),
         ("blocked", blocked),
+        ("silent", json!(info.is_silent())),
     ] {
         shown[field] = value;
     }
@@ -117,8 +119,10 @@ fn blocked(info: &Info, arranged: Option<&Value>) -> Value {
                 || (control == "pointer" && arranged.is_none());
             let reason = if cannot {
                 Some(APP_TOO_OLD)
+            } else if control == "pointer" && no_route {
+                Some(NO_ROUTE)
             } else {
-                (control == "pointer" && no_route).then_some(NO_ROUTE)
+                info.is_silent().then_some(NO_ANSWER)
             };
             (control.to_string(), json!(reason))
         })
@@ -279,7 +283,7 @@ mod tests {
             (&away["battery"], &away["model"]),
             (&Value::Null, &json!(""))
         );
-        for tile in ["sound", "pointer", "extend", "blocked"] {
+        for tile in ["sound", "pointer", "extend", "blocked", "silent"] {
             assert!(away.get(tile).is_none(), "{tile} is a tile's");
         }
     }
@@ -310,6 +314,34 @@ mod tests {
             (&json!(false), &json!(true))
         );
         assert_eq!(devices[0]["reachable"], true);
+    }
+
+    #[test]
+    fn a_silent_device_keeps_its_last_facts_and_its_controls_are_blocked() {
+        let arrangement = json!({"devices": [
+            {"id": "tab", "display": {"able": true, "state": "off", "detail": ""},
+             "pointer_able": false},
+        ]});
+        let unable = zbus::zvariant::Value::from(vec!["webcam".to_string()]);
+        let fields = [
+            ("silent", true.into()),
+            ("battery", 21_u32.into()),
+            ("unable", unable),
+        ];
+        let info = HashMap::from([("tab".to_string(), info_row(&fields))]);
+        let devices = shown_with(&arrangement, &HashMap::new(), &info);
+        let tab = &devices[1];
+        assert_eq!(
+            (&tab["silent"], &tab["reachable"], &tab["battery"]),
+            (&json!(true), &json!(true), &json!(21))
+        );
+        assert_eq!(
+            tab["blocked"],
+            json!({"sound": "silent", "webcam": "app", "microphone": "silent",
+                   "pointer": "route", "extend": "silent"})
+        );
+        assert_eq!(tab["extend"]["able"], false);
+        assert_eq!(devices[0]["silent"], false);
     }
 
     #[test]

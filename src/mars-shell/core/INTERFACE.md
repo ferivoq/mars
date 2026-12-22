@@ -1184,7 +1184,8 @@ Glyphs are sent as Nerd Font code points.
   charging), storage_free: i?, storage_total: i?, model, android, temperature: f?, hot: b,
   playing: {title, artist, playing: b}?, face: {colours: [s], picture: s}?, extend: {able: b,
   on: b, state: "off"|"starting"|"on"|"paused"}, sound: b, webcam: b, microphone: b, pointer: b,
-  blocked: {sound: s?, webcam: s?, microphone: s?, pointer: s?, extend: s?}, used: unix s?}],
+  blocked: {sound: s?, webcam: s?, microphone: s?, pointer: s?, extend: s?}, silent: b,
+  used: unix s?}],
   transfers: [{id: i, key, device, sending: b,
   state: "sending"|"receiving"|"done"|"canceled"|"refused"|"failed", done, total (bytes),
   sized: b, name, detail, path: s?, file: i?, ended: ts?}]}`. A transfer is one row (`name`: the
@@ -1193,7 +1194,7 @@ Glyphs are sent as Nerd Font code points.
   size as `done` and `total`. Devices: the linked ones (`reachable` true), last used first
   (`used`: last send or transfer, memory only), then the paired ones out of reach, last seen
   first: those have `link` "", every info field null (as never told), and no `extend`, `sound`,
-  `webcam`, `microphone`, `pointer`, `blocked` or `used`. `seen`: unix seconds the device was
+  `webcam`, `microphone`, `pointer`, `blocked`, `silent` or `used`. `seen`: unix seconds the device was
   last linked or unlinked (mars-link keeps it across restarts; null when never). `temperature`:
   the battery's, °C, one decimal; `hot` from 40 °C (`util::charge::HOT_AT_CELSIUS`).
   `webcam`: the device's camera is offered to the laptop's apps as a camera of its own (false
@@ -1202,7 +1203,9 @@ Glyphs are sent as Nerd Font code points.
   for the device (false with no row there). `blocked`: per control,
   null when it can be used, else why not: `"app"` (the device's Mars Link is too old to do it;
   for `extend` and `pointer` also a device that never told its screen), `"route"` (pointer only: neither a
-  cable nor Bluetooth carries input to it, `arrangement`'s `pointer_able` false). The ui words every code, naming the
+  cable nor Bluetooth carries input to it, `arrangement`'s `pointer_able` false), `"silent"` (the
+  device hasn't answered the last ask). `silent`: the same for the device as a whole, on linked
+  devices only; its other fields stay as last told. The ui words every code, naming the
   device. `extend.able` is `blocked.extend == null`. `screen`, `face` and `extend.state` come
   from `arrangement`, `screen` and `face` copied as they are (null screen and face / off extend
   for a device that never told its screen). `?` fields are null until the device tells them. Transfers newest first, finished

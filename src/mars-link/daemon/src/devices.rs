@@ -4,6 +4,8 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::Mutex;
+use std::time::Duration;
+use std::time::Instant;
 use std::time::SystemTime;
 
 use mars_link_core::DeviceView;
@@ -55,11 +57,20 @@ struct Kept {
 }
 
 #[derive(Default)]
+enum Answering {
+    #[default]
+    Answered,
+    AskedAt(Instant),
+    Silent,
+}
+
+#[derive(Default)]
 struct Record {
     kept: Kept,
     screen: Option<Screen>,
     info: Info,
     capabilities: Option<HashSet<String>>,
+    answering: Answering,
 }
 
 impl Record {
@@ -74,6 +85,7 @@ impl Record {
             screen,
             info,
             capabilities: None,
+            answering: Answering::Answered,
         }
     }
 
@@ -255,6 +267,36 @@ impl Devices {
             .is_some_and(|capabilities| capabilities.contains(kind))
     }
 
+    pub(crate) fn asked(&self, device: &str) {
+        if let Some(record) = lock(&self.book).records.get_mut(device)
+            && matches!(record.answering, Answering::Answered)
+        {
+            record.answering = Answering::AskedAt(Instant::now());
+        }
+    }
+
+    pub(crate) fn fallen_silent(&self, answer_limit: Duration) -> Vec<String> {
+        let mut silent = Vec::new();
+        for (key, record) in &mut lock(&self.book).records {
+            if matches!(record.answering, Answering::AskedAt(asked) if asked.elapsed() >= answer_limit)
+            {
+                record.answering = Answering::Silent;
+                silent.push(key.clone());
+            }
+        }
+        silent
+    }
+
+    pub(crate) fn heard_after_silence(&self, device: &str) -> bool {
+        lock(&self.book)
+            .records
+            .get_mut(device)
+            .is_some_and(|record| {
+                let before = std::mem::take(&mut record.answering);
+                matches!(before, Answering::Silent)
+            })
+    }
+
     pub(crate) fn info_told(&self, device: &str, body: &Value) -> bool {
         let Some(info) = Info::read(body) else {
             log::debug!("{device} sent device info that doesn't add up");
@@ -306,7 +348,8 @@ impl Devices {
                 let shown = record
                     .info
                     .clone()
-                    .with_record(record.kept.last_linked, record.unable());
+                    .with_record(record.kept.last_linked, record.unable())
+                    .with_silence(matches!(record.answering, Answering::Silent));
                 Some(DeviceInfoRow::new(key, shown))
             })
             .collect();
@@ -398,6 +441,7 @@ fn linking_turned(book: &mut Book, turned: &[(String, bool)]) -> Vec<String> {
     for (key, linked) in turned {
         let record = book.records.entry(key.clone()).or_default();
         record.kept.last_linked = Some(now);
+        record.answering = Answering::Answered;
         if !linked {
             record.info = Info::kept(record.kept.model.clone(), record.kept.android.clone());
         }
