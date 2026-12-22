@@ -31,8 +31,9 @@ use panel::Panel;
 use watcher::Watcher;
 
 const HOTSPOT_INTERFACE: &str = "ap0";
-const ANSWERED_WHEN_DONE: [&str; 5] = [
+const ANSWERED_WHEN_DONE: [&str; 6] = [
     "wifi.join",
+    "wifi.join_code",
     "wifi.private",
     "wifi.configure_ip",
     "wifi.configure_dns",

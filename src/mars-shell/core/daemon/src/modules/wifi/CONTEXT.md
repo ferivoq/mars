@@ -65,7 +65,25 @@ ask core while the live shell's ask the live shell.
 
 `wifi.join_hidden {name, password}`: Station.ConnectHiddenNetwork; the password goes to iwd's agent
 call (no password: Canceled and "That network needs a password."); failures answer `failed` with
-its own texts. `wifi.wps {on}`: SimpleConfiguration PushButton (130 s) answers once done
+its own texts.
+
+`wifi.join_code {text}` joins from the text of a Wi-Fi QR code (`join_code.rs` reads the format the
+hotspot page writes; `actions/code_join.rs` joins). It answers when Connect does, and every refusal is
+`failed` with a sentence the page shows as it comes, or `aborted` when another join took over.
+
+- iwd is answered from the code, never by a prompt, whether or not the panel shows.
+- The network must be of the kind the code names: an open network with the name of one the code
+  has a password for is refused, since anyone can put up that name.
+- iwd joins a saved network with its saved password without asking. When that fails in the
+  handshake it asks on the next Connect (`network_connect_failed`, iwd's network.c), so a failure
+  before any password was given is tried once more, and the code's password replaces the old one.
+- iwd's list is only as fresh as its last scan, and a phone's hotspot has often just been turned on.
+  A network that isn't listed is scanned for (two scans, 20 s at most) and joined as soon as it is
+  heard, before it is called out of range. Another join meanwhile ends the search with `aborted`.
+- A code marked hidden (`H:true`) whose network isn't listed goes the `wifi.join_hidden` way.
+- `joining` in the `wifi` state is the name of the network core is joining, hidden ones too.
+
+`wifi.wps {on}`: SimpleConfiguration PushButton (130 s) answers once done
 (`aborted` when stopped, no error shown) or Cancel for `on: false`. `wifi.signin` opens
 http://neverssl.com through `spawn.open` (needs `--allow spawn`).
 

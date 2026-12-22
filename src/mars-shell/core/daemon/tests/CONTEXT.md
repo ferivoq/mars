@@ -241,7 +241,8 @@ notifications. The bus config has no DOCTYPE line; dbus-daemon doesn't need it.
   verbs answer `denied`.
 - The acting core is answered by fakes that call back into core the way the real daemons do: the
   psk network's Connect asks core's agent (`RequestPassphrase`) on the caller's name and fails
-  `Failed` for any password but "right"; the open one fails `NotFound`; a BlueZ device's Pair asks
+  `Failed` for any password but "right" (Loft first fails once with its saved password, without
+  asking, as iwd does with an old one); the open one fails `NotFound`; a BlueZ device's Pair asks
   `RequestConfirmation` and fails `AuthenticationCanceled` when refused. Joins and pairs are sent
   from a second client so the ui client is free to answer the prompt.
 

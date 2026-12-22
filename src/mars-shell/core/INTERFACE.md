@@ -2728,6 +2728,11 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   agent at `/com/marslinux/shell/wifi_agent` (registered whenever iwd appears) puts up
   `wifi.passphrase {network, name, note}` only while `wifi` is shown. Rows `joining`, `asking`,
   `error` (8 s).
+- **As built (QR codes):** `wifi.join_code {text}` (the text of a `WIFI:` code) → `{}` once joined
+  (or already on it), no timeout; `failed` with a sentence (not a Wi-Fi code, out of range, wrong
+  password, WEP, a work account, Wi-Fi off), `busy` while another code or hidden join runs,
+  `aborted` when another join took over. A network not in the list is scanned for first (up to 20 s).
+  No prompt. `wifi` carries `joining` (name or null).
 - **As built (network settings):** state family `wifi.settings/KNOWN` (KNOWN: a `wifi.saved`
   row's id, one encoded segment) `{ready, configurable, private, has_password, managed, ip:
   {manual, address, mask, router}, dns: {manual, servers: [s], max: i}}` (`max`: how many
@@ -4566,11 +4571,11 @@ When unsure: core. Moving code from core to the ui later is cheaper than keeping
 
 ### 5.3 Secrets
 - Passwords, passphrases and PINs pass through core memory only: from `prompt.answer` (or
-  `wifi.join_hidden`) to the helper or the D-Bus reply. Never in a topic, a reply, or a log line,
+  `wifi.join_hidden`, `wifi.join_code`) to the helper or the D-Bus reply. Never in a topic, a reply, or a log line,
   save the `wifi.password` reply (a saved network's passphrase, after an admin's password; the
   command logger writes no replies).
   The command logger redacts any top-level `secret`, `password`, `old` or `new` argument of any
-  verb, the `text` of `prompt.answer`, `hotspot.qr` and a sensitive `clipboard.copy`, and
+  verb, the `text` of `prompt.answer`, `hotspot.qr`, `wifi.join_code` and a sensitive `clipboard.copy`, and
   `inbox.call_method` args of `Password` and `SignIn` methods.
 - Written to disk only here: `hotspot.json` (0600), the VPN import work dir in
   tmpfs (0700, removed after), the calendars file (0600). The calendar URLs never leave core.

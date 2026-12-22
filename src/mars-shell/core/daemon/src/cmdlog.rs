@@ -8,7 +8,7 @@ const SECRET_NAMES: [&str; 4] = ["secret", "password", "old", "new"];
 const SECRET_METHODS: [&str; 2] = ["Password", "SignIn"];
 const PASSED_THROUGH: &[&str] = &["args"];
 const SECRET_TEXT: &[&str] = &["text"];
-const TEXT_VERBS: [&str; 2] = ["prompt.answer", "hotspot.qr"];
+const TEXT_VERBS: [&str; 3] = ["prompt.answer", "hotspot.qr", "wifi.join_code"];
 
 pub fn log(cmd: &Cmd) {
     if !log::log_enabled!(target: "mars_core::cmd", log::Level::Debug) {
@@ -106,8 +106,10 @@ mod tests {
         assert_eq!(r, json!({"id":"c1","user":"me","password":"<redacted>"}));
         let r = redact("audio.set", &json!({"volume":0.5}));
         assert_eq!(r, json!({"volume":0.5}));
-        let r = redact("hotspot.qr", &json!({"text":"WIFI:T:WPA;S:x;P:pw;;"}));
-        assert_eq!(r, json!({"text":"<redacted>"}));
+        for verb in ["hotspot.qr", "wifi.join_code"] {
+            let r = redact(verb, &json!({"text":"WIFI:T:WPA;S:x;P:pw;;"}));
+            assert_eq!(r, json!({"text":"<redacted>"}), "{verb}");
+        }
         let r = redact("lock.check", &json!({"secret":"pw"}));
         assert_eq!(r, json!({"secret":"<redacted>"}));
         let r = redact("users.password", &json!({"old":"a","new":"b"}));
