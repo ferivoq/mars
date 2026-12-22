@@ -11,7 +11,7 @@ hl.bind("XF86Calculator", function()
     else
         hl.dispatch(dsp.exec_cmd("mars-app com.marslinux.calculator"))
     end
-end, { id = "shell.calculator", description = "Calculator" })
+end, { id = "shell.calculator", description = "Calculator", demo = "open-calculator" })
 hl.bind("SUPER + SPACE", dsp.exec_cmd("mars-shell toggle launcher"), { id = "shell.launcher", description = "Launch apps", demo = "launcher" })
 
 hl.bind("CTRL + ALT + DELETE", dsp.exec_cmd("mars-shell toggle session"), { id = "shell.power-menu", description = "Power menu", demo = "power" })
