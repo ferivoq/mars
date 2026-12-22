@@ -1,0 +1,15 @@
+name = "Marshall"
+summary = "Controls for Marshall speakers, headphones and earbuds in the Bluetooth panel: sound mode, equalizer, noise control, Stack mode and battery"
+wake = "devices"
+commands = ["set", "retry", "set_up"]
+
+[topics]
+marshall = "state"
+
+[uses]
+topics = ["bluetooth.devices"]
+
+[[ui]]
+name = "page"
+file = "MarshallPage.qml"
+layer = "device"
