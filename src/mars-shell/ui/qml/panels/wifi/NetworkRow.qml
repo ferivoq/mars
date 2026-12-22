@@ -40,6 +40,9 @@ SettingsRow {
                     width: parent.width - joinButton.width - Tokens.fieldGap
                     password: true
                     placeholder: "Password"
+                    actionGlyph: nr.panel.hasCamera ? Tokens.glyphQr : ""
+                    actionTip: "Scan a QR code"
+                    onActionAsked: nr.panel.openCode()
                     onAccepted: nr.panel.answer()
                 }
                 Button {

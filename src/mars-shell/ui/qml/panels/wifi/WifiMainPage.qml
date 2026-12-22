@@ -138,6 +138,14 @@ Page {
                     onClicked: page.pages.enter("hotspot")
                 }
                 SettingsRow {
+                    objectName: "wifi.row.code"
+                    visible: page.panel.hasCamera
+                    title: "Join with QR Code"
+                    chevron: true
+                    clickable: true
+                    onClicked: page.panel.openCode()
+                }
+                SettingsRow {
                     objectName: "wifi.row.other"
                     title: "Other Network…"
                     chevron: true

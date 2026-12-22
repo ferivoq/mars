@@ -23,6 +23,8 @@ PanelCard {
     readonly property var known: nets.filter(n => n.group === "known")
     readonly property var others: nets.filter(n => n.group !== "known")
     readonly property var savedRows: saved.list
+    readonly property var camera: cameraTopic.data
+    readonly property bool hasCamera: !!camera.selected
 
     property string joining: ""
     property string error: ""
@@ -133,6 +135,10 @@ PanelCard {
         pages.enter(name)
         page?.start()
     }
+    function openCode(): void {
+        cancelAsk()
+        pages.enter("code")
+    }
     function openOther(): void {
         pages.enter("other")
         otherPage.focusName()
@@ -192,6 +198,7 @@ PanelCard {
     property bool hotspotShown: false
     onHotspotShownChanged: Shell.setShown("wifi.hotspot", hotspotShown)
 
+    onHasCameraChanged: if (!hasCamera && pages.current === "code") pages.stepBack()
     onDetailNetChanged: checkDetail()
     onDetailKnownChanged: checkDetail()
     function checkDetail(): void {
@@ -207,6 +214,7 @@ PanelCard {
 
     Topic { id: info; name: "wifi" }
     Topic { id: networks; name: wifi.following ? "wifi.networks" : "" }
+    Topic { id: cameraTopic; name: wifi.following ? "camera" : "" }
     Topic { id: saved; name: wifi.following ? "wifi.saved" : "" }
     Topic { id: linkTopic; name: wifi.following ? "wifi.link" : "" }
     Topic { id: prompts; name: wifi.following ? "prompts" : "" }
@@ -247,6 +255,7 @@ PanelCard {
         WifiDetailsPage { id: detailsPage; panel: wifi; menu: wifi.forgetMenu }
         WifiIpPage { panel: wifi }
         WifiDnsPage { panel: wifi }
+        WifiCodePage { panel: wifi }
         WifiOtherPage { id: otherPage; panel: wifi }
         WifiSavedPage { panel: wifi }
         Page {

@@ -16,6 +16,8 @@ FocusScope {
     property alias validator: textInput.validator
     property alias readOnly: textInput.readOnly
     property alias input: textInput
+    property string actionGlyph
+    property string actionTip
     property real textAlign: 0
     property real textSize: big ? Tokens.heroText : Tokens.body
     property bool error: false
@@ -38,6 +40,7 @@ FocusScope {
     signal keyPressed(var event)
     signal keyReleased(var event)
     signal cleared()
+    signal actionAsked()
 
     function setText(t: string): void {
         textInput.text = t
@@ -82,7 +85,7 @@ FocusScope {
     Item {
         id: box
         x: field.search ? lens.x + lens.width + (field.hero ? Tokens.heroIconGap : Tokens.iconGap) : field.pad
-        width: (tail.visible ? tail.x - Tokens.iconGap : field.width - field.pad) - x
+        width: (action.visible ? action.x - Tokens.iconGap : field.actionEnd) - x
         height: parent.height
         clip: true
 
@@ -131,6 +134,31 @@ FocusScope {
                 on: textInput.activeFocus && textInput.selectedText === "" && !textInput.readOnly
             }
             HoverHandler { cursorShape: Qt.IBeamCursor }
+        }
+    }
+
+    readonly property real actionEnd: tail.visible ? tail.x - Tokens.iconGap : width - pad
+
+    Item {
+        id: action
+        objectName: field.objectName + ".action"
+        visible: field.actionGlyph !== ""
+        x: field.actionEnd - width
+        width: Tokens.iconSize
+        height: parent.height
+        Accessible.role: Accessible.Button
+        Accessible.name: field.actionTip
+        Accessible.onPressAction: field.actionAsked()
+        Glyph {
+            anchors.centerIn: parent
+            font.pixelSize: Tokens.iconSize
+            text: field.actionGlyph
+            color: Theme.alpha(Theme.fg, Tokens.iconAlpha)
+        }
+        TipHover { text: field.actionTip; cursorShape: Qt.PointingHandCursor }
+        TapHandler {
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: field.actionAsked()
         }
     }
 
