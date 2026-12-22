@@ -134,9 +134,7 @@ fn a_service_without_chats_only_brings_its_call() {
 
     let mut ui = core.client(Role::Ui);
     for verb in ["inbox.call_answer", "inbox.call_hang_up"] {
-        ui.call(verb, json!({"service": "Phone"}))
-            .unwrap()
-            .unwrap();
+        ui.call(verb, json!({"service": "Phone"})).unwrap().unwrap();
     }
     eventually(LONG_WAIT, || log.lock().unwrap().len() >= 2);
     assert_eq!(*log.lock().unwrap(), ["Answer", "HangUp"]);

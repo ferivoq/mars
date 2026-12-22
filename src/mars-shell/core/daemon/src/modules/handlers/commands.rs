@@ -23,7 +23,11 @@ pub(super) struct Read {
 }
 
 impl Read {
-    pub(super) fn now(search: SearchPath, apps: Arc<AppIndex>, types: Arc<MimeDb>) -> io::Result<Read> {
+    pub(super) fn now(
+        search: SearchPath,
+        apps: Arc<AppIndex>,
+        types: Arc<MimeDb>,
+    ) -> io::Result<Read> {
         let lookup = Lookup::read(search.levels(), &apps, &types)?;
         Ok(Read {
             search,

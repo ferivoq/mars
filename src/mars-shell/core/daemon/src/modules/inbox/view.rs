@@ -138,7 +138,8 @@ pub(super) fn bar(list: &[&Service]) -> Value {
 }
 
 pub(super) fn call(by_name: &[&Service]) -> Value {
-    let ringing = |c: &Map<String, Value>| c.get("state").and_then(Value::as_str) == Some("ringing");
+    let ringing =
+        |c: &Map<String, Value>| c.get("state").and_then(Value::as_str) == Some("ringing");
     let calls: Vec<(&Service, Map<String, Value>)> = by_name
         .iter()
         .map(|s| (*s, s.call_now()))

@@ -57,7 +57,9 @@ impl MimeDb {
             .into_iter()
             .map(|dir| {
                 let folder = dir.join(FOLDER_NAME);
-                let changed_at = fs::metadata(&folder).and_then(|metadata| metadata.modified()).ok();
+                let changed_at = fs::metadata(&folder)
+                    .and_then(|metadata| metadata.modified())
+                    .ok();
                 (folder, changed_at)
             })
             .collect();
