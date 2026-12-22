@@ -335,7 +335,8 @@ sheet text first checks the laptop speaks `mars.clipboard` ("can't take copies y
   `Core.nearby`, the core's one round now (the same call the laptop makes; how often a round
   goes out is the core's rule, one per 2 minutes, and `NearbyPace` paces only the channel).
   When (`NearbyPace`, pure, `NearbyPaceTest`): a Bluetooth connection to that address coming up (ACL connected,
-  either transport); a link just lost (2, 8 and 20 s later under a 30 s wake lock, since a
+  either transport); a network joined (behind a one-way router the laptop hears nothing of it
+  otherwise); a link just lost (2, 8 and 20 s later under a 30 s wake lock, since a
   restarted laptop is back within seconds and a sleeping phone's timers don't run); the app
   starting (once); and the screen coming on, by the sign there is of the laptop: a Bluetooth
   connection to that address up, once a minute; else the phone on the Wi-Fi it was on when that
@@ -396,7 +397,11 @@ L2CAP PSM; the laptop advertises the presence id, connectable, and listens on th
 
 Every network change goes to the core through `Core.networksChanged()` (the provider's network
 callback, the group coming or going, joining a group while pairing), never a bare
-`networksChanged` request. It names the Wi-Fi network the device is on as `"<subnet> via
+`networksChanged` request. A network joined goes through `Core.lookNow` instead, with
+`Nearby.joinedNetwork` beside it: joined is when its IPv4 address and route arrive
+(`onLinkPropertiesChanged`; `onAvailable` can come before them, and a look then finds no
+network; the Bluetooth try waits 2 s, so a join that links over Wi-Fi never opens one), and the same network left and rejoined counts again. Addresses are
+compared as text: a `LinkAddress` also holds its lease times, so a renewal would look like a join. It names the Wi-Fi network the device is on as `"<subnet> via
 <gateway>"` (the first Wi-Fi network's IPv4 address and default route, else the active one), so
 the core can remember the laptop's subnets per network and reach the laptop from a guest network
 (`../core/CONTEXT.md`, "Other subnets"). Only `ACCESS_NETWORK_STATE`; no SSID or BSSID, which
