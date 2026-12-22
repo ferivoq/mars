@@ -12,10 +12,12 @@ mod recognition;
 mod remembered;
 mod samsung;
 #[cfg(test)]
+mod service_tests;
+#[cfg(test)]
 pub(crate) mod tests;
 
 pub(crate) use advert::{Advert, PAIRING_FRAMES, adverts_of};
-pub(crate) use catalogue::{Catalogue, ProductIndex, names_brand};
+pub(crate) use catalogue::{Catalogue, Category, ProductIndex, Service, ServiceIndex, names_brand};
 pub(crate) use names::NameMatches;
 pub(crate) use pictures::Pictures;
 pub(crate) use recognition::{Recognised, Recogniser, Source, Twins, owned};

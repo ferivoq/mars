@@ -118,9 +118,34 @@ pub(crate) fn names_brand(name: &str, brand: &str) -> bool {
     name.to_lowercase().starts_with(&first_word.to_lowercase())
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(crate) struct ServiceIndex(usize);
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Service {
+    pub uuid: String,
+    pub brand: String,
+    pub extension: String,
+    pub categories: Vec<Category>,
+}
+
+impl Service {
+    #[must_use]
+    pub(crate) fn category_of(&self, device_icon: Option<&str>) -> Option<Category> {
+        let mut fitting = self
+            .categories
+            .iter()
+            .copied()
+            .filter(|category| category.fits_icon(device_icon));
+        let first = fitting.next()?;
+        fitting.next().is_none().then_some(first)
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Catalogue {
     products: Vec<Product>,
+    services: Vec<Service>,
     by_key: HashMap<ProductKey, ProductIndex>,
     by_id: HashMap<String, ProductIndex>,
     names: Vec<(String, Vec<ProductIndex>)>,
@@ -132,11 +157,16 @@ struct IndexFile {
     categories: Vec<Category>,
     extensions: Vec<String>,
     products: Vec<ProductLine>,
+    #[serde(default)]
+    services: Vec<ServiceLine>,
     keys: HashMap<String, HashMap<String, OneOrMore>>,
 }
 
 #[derive(Deserialize)]
 struct ProductLine(String, usize, String, usize, u8, usize, u8);
+
+#[derive(Deserialize)]
+struct ServiceLine(String, usize, usize, Vec<usize>);
 
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -178,10 +208,16 @@ impl Catalogue {
             .enumerate()
             .map(|(at, product)| (product.id.clone(), ProductIndex(at)))
             .collect();
+        let services = index
+            .services
+            .iter()
+            .map(|line| service_of(line, &index))
+            .collect::<anyhow::Result<Vec<Service>>>()?;
         let by_key = advert_keys(&index.keys);
         let names = name_keys(&products, index.keys.get(NAME_SCHEME));
         Ok(Catalogue {
             products,
+            services,
             by_key,
             by_id,
             names,
@@ -191,6 +227,21 @@ impl Catalogue {
     #[must_use]
     pub(crate) fn product(&self, at: ProductIndex) -> &Product {
         &self.products[at.0]
+    }
+
+    #[must_use]
+    pub(crate) fn service(&self, at: ServiceIndex) -> &Service {
+        &self.services[at.0]
+    }
+
+    #[must_use]
+    pub(crate) fn service_among(&self, uuids: &[String]) -> Option<ServiceIndex> {
+        self.services
+            .iter()
+            .enumerate()
+            .filter(|(_, service)| uuids.iter().any(|uuid| uuid.starts_with(&service.uuid)))
+            .max_by_key(|(_, service)| service.uuid.len())
+            .map(|(at, _)| ServiceIndex(at))
     }
 
     #[must_use]
@@ -238,6 +289,52 @@ fn product_of(line: &ProductLine, index: &IndexFile) -> anyhow::Result<Product> 
         extension,
         own_picture: *own_picture == 1,
     })
+}
+
+fn service_of(line: &ServiceLine, index: &IndexFile) -> anyhow::Result<Service> {
+    let ServiceLine(uuid, brand, extension, categories) = line;
+    let uuid = uuid.to_ascii_lowercase();
+    if !is_uuid_start(&uuid) {
+        anyhow::bail!("service {uuid:?} isn't a UUID or the start of one");
+    }
+    let brand = index
+        .brands
+        .get(*brand)
+        .with_context(|| format!("service {uuid} names brand {brand}, which isn't listed"))?;
+    let extension = index.extensions.get(*extension).with_context(|| {
+        format!("service {uuid} names extension {extension}, which isn't listed")
+    })?;
+    let categories =
+        categories
+            .iter()
+            .map(|&at| {
+                index.categories.get(at).copied().with_context(|| {
+                    format!("service {uuid} names category {at}, which isn't listed")
+                })
+            })
+            .collect::<anyhow::Result<Vec<Category>>>()?;
+    Ok(Service {
+        uuid,
+        brand: brand.clone(),
+        extension: extension.clone(),
+        categories,
+    })
+}
+
+fn is_uuid_start(text: &str) -> bool {
+    const WHOLE: &str = "00000000-0000-0000-0000-000000000000";
+    let shaped = text.chars().zip(WHOLE.chars()).all(|(got, shape)| {
+        if shape == '-' {
+            got == '-'
+        } else {
+            got.is_ascii_hexdigit()
+        }
+    });
+    let started = text
+        .chars()
+        .next()
+        .is_some_and(|first| first.is_ascii_hexdigit());
+    started && text.len() <= WHOLE.len() && shaped
 }
 
 fn advert_keys(

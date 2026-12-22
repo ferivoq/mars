@@ -2758,11 +2758,19 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 - State `bluetooth {state: "loading"|"nobluez"|"on"|"off"|"blocked"|"turning-on"|"turning-off"|
   "unavailable", reason: s?, discovering: b, subtitle: s, error: s?, note: s?, looking_again: b?, bar: {glyph, tooltip}}`.
   List `bluetooth.devices {id: path, group: "mine"|"other", name, address, icon: s, glyph: s,
-  kind: s, connected: b, battery: i?, charging: b, low: b, critical: b, seconds: i?, busy: "connecting"|"disconnecting"|"pairing"|"forgetting"?, error: s?, forgot: b?, product: {id, brand, name, kind, picture: path, extension: s?}?}`
+  kind: s, connected: b, battery: i?, charging: b, low: b, critical: b, seconds: i?, busy: "connecting"|"disconnecting"|"pairing"|"forgetting"?, error: s?, forgot: b?, product: {id: s?, brand, name, kind: s?, picture: path|"", extension: s?}?}`
   ordered (mine: connected then name; others: RSSI, re-sorted only when the set changes;
   unnamed and blocked hidden, except an unnamed advert in pairing mode (Fast Pair, Samsung, Apple), listed by its product's name;
   an advert whose classic twin is listed is hidden, and of two Galaxy Buds of one pair one is listed). A recognised device's `kind` and glyph are
-  its product's; an unpaired one's `sub` is its brand when the name doesn't say it. Errors shown 8 s.
+  its product's; an unpaired one's `sub` is its brand when the name doesn't say it. A paired device
+  whose `UUIDs` hold a control service the index lists (mars-devices `services`) takes that
+  service's extension when its product has none; with no product it gets `product {id: null,
+  brand: the service's, name: the row's name, kind: the row's kind, picture: the generic shape of
+  the service's one category, else "other", extension}`, so no model is made up and the row keeps
+  BlueZ's `kind` and glyph unless the service names one category. Errors shown 8 s.
+  `connected` (here, in `bluetooth.bar` and in `bluetooth.paired`) is the classic link's for a device that plays over classic
+  audio and has no LE Audio, so its LE link alone doesn't count; any other device's is `Device1.Connected`. `name` leaves out a
+  trailing " [LE]" of the name the device sent (bluetooth/CONTEXT.md).
 - Commands: `bluetooth.power {on}`, `.connect|.disconnect|.pair|.pair_again|.forget {device}`,
   `.cancel_pair`, and the front door's by-name form. Prompts `bt.*`.
 - The sleep hook's power-off stays root's.

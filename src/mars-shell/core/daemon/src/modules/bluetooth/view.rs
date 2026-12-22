@@ -2,9 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value, json};
 
+use super::bearers;
 use super::products::{self, Recognised};
 use crate::modules::media::unicode::casefold;
 use crate::util::charge;
+use crate::util::le_name::without_le_ending;
 use crate::util::objmgr::Objects;
 use crate::util::py;
 
@@ -59,11 +61,11 @@ pub fn paired(objs: Option<&Objects>) -> Value {
     };
     let devices: Vec<Value> = objs
         .iter()
-        .filter_map(|(path, i)| i.get(DEVICE).map(|d| (path, d)))
-        .filter(|(_, d)| py::truthy_opt(d.get("Paired")))
-        .map(|(path, d)| {
+        .filter_map(|(path, i)| i.get(DEVICE).map(|d| (path, d, bearers::connected(i))))
+        .filter(|(_, d, _)| py::truthy_opt(d.get("Paired")))
+        .map(|(path, d, connected)| {
             let name = alias_or_name(d).unwrap_or_else(|| "Device".into());
-            json!({"id": path, "name": name, "kind": icon_info(s_of(d.get("Icon")).as_deref()).0, "connected": py::truthy_opt(d.get("Connected"))})
+            json!({"id": path, "name": name, "kind": icon_info(s_of(d.get("Icon")).as_deref()).0, "connected": connected})
         })
         .collect();
     json!({"available": true, "powered": py::truthy_opt(adapter.get("Powered")), "devices": devices})
@@ -77,10 +79,14 @@ fn s_of(v: Option<&Value>) -> Option<String> {
 }
 
 fn alias_or_name(device: &Map<String, Value>) -> Option<String> {
-    [device.get("Alias"), device.get("Name")]
-        .into_iter()
-        .find(|v| py::truthy_opt(*v))
-        .and_then(s_of)
+    let sent = device.get("Name").filter(|name| py::truthy_opt(Some(name)));
+    let alias = device
+        .get("Alias")
+        .filter(|alias| py::truthy_opt(Some(alias)));
+    match alias {
+        Some(given) if Some(given) != sent => s_of(Some(given)),
+        _ => s_of(sent).map(|name| without_le_ending(&name).to_string()),
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -98,6 +104,8 @@ pub(crate) struct Dev {
     pub heard: Vec<products::Advert>,
     pub advert: Option<products::Advert>,
     pub product: Option<Recognised>,
+    pub services: Vec<String>,
+    pub service: Option<products::ServiceIndex>,
     pub twin_of: Option<String>,
     pub pairs_through: Option<String>,
     pub hidden: bool,
@@ -119,10 +127,10 @@ pub(crate) enum AddressKind {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Shown {
-    pub id: String,
+    pub id: Option<String>,
     pub brand: String,
     pub full_name: String,
-    pub kind: &'static str,
+    pub kind: Option<&'static str>,
     pub icon: Option<&'static str>,
     pub picture: String,
     pub extension: Option<String>,
@@ -211,13 +219,17 @@ pub(super) fn read(objs: Option<&Objects>) -> Read {
             continue;
         };
         if s_of(d.get("Adapter")).as_deref() == Some(apath.as_str()) {
-            s.devices.push(device_of(path, d, ifaces.get(BATTERY)));
+            s.devices.push(device_of(path, d, ifaces));
         }
     }
     s
 }
 
-fn device_of(path: &str, d: &Map<String, Value>, battery: Option<&Map<String, Value>>) -> Dev {
+fn device_of(
+    path: &str,
+    d: &Map<String, Value>,
+    ifaces: &BTreeMap<String, Map<String, Value>>,
+) -> Dev {
     let address = s_of(d.get("Address")).unwrap_or_default();
     let own_alias = d
         .get("Alias")
@@ -247,19 +259,32 @@ fn device_of(path: &str, d: &Map<String, Value>, battery: Option<&Map<String, Va
         address_kind,
         icon: s_of(d.get("Icon")),
         paired: py::truthy_opt(d.get("Paired")) || py::truthy_opt(d.get("Bonded")),
-        connected: py::truthy_opt(d.get("Connected")),
+        connected: bearers::connected(ifaces),
         rssi: d.get("RSSI").and_then(Value::as_f64),
-        battery: battery
+        battery: ifaces
+            .get(BATTERY)
             .and_then(|b| b.get("Percentage"))
             .and_then(Value::as_i64),
         heard,
         advert,
         product: None,
+        services: service_uuids(d),
+        service: None,
         twin_of: None,
         pairs_through: None,
         hidden: py::truthy_opt(d.get("Blocked")),
         shown: None,
     }
+}
+
+fn service_uuids(d: &Map<String, Value>) -> Vec<String> {
+    d.get("UUIDs")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_ascii_lowercase)
+        .collect()
 }
 
 #[derive(Default)]
@@ -356,7 +381,11 @@ fn device_row(d: &Dev, group: &str, warn_at: i64) -> Value {
         .and_then(|shown| shown.icon)
         .or(d.icon.as_deref());
     let (bluez_kind, glyph) = icon_info(icon);
-    let kind = d.shown.as_ref().map_or(bluez_kind, |shown| shown.kind);
+    let kind = d
+        .shown
+        .as_ref()
+        .and_then(|shown| shown.kind)
+        .unwrap_or(bluez_kind);
     let sub = if d.connected {
         Value::from("Connected")
     } else {
@@ -369,7 +398,7 @@ fn device_row(d: &Dev, group: &str, warn_at: i64) -> Value {
         "kind": kind, "address": d.address,
     });
     if let (Some(row), Some(shown)) = (row.as_object_mut(), d.shown.as_ref()) {
-        row.insert("product".into(), product_fields(shown));
+        row.insert("product".into(), product_fields(shown, kind));
     }
     let level = d.battery;
     if let (Some(row), Some(shown)) = (
@@ -389,11 +418,7 @@ pub(super) fn any_battery(objs: Option<&Objects>) -> bool {
 #[must_use]
 pub(super) fn connected_devices(objs: &Objects) -> BTreeSet<String> {
     objs.iter()
-        .filter(|(_, ifaces)| {
-            ifaces
-                .get(DEVICE)
-                .is_some_and(|d| py::truthy_opt(d.get("Connected")))
-        })
+        .filter(|(_, ifaces)| bearers::connected(ifaces))
         .map(|(path, _)| path.clone())
         .collect()
 }
@@ -411,8 +436,8 @@ pub(super) fn bar(objs: Option<&Objects>) -> Value {
     }
     let devices: Vec<String> = objs
         .values()
+        .filter(|i| bearers::connected(i))
         .filter_map(|i| i.get(DEVICE))
-        .filter(|d| py::truthy_opt(d.get("Connected")))
         .map(|d| alias_or_name(d).unwrap_or_else(|| "a device".into()))
         .collect();
     bar_of(
@@ -447,9 +472,9 @@ fn maker_line(d: &Dev) -> Option<String> {
     Some(shown.brand.clone())
 }
 
-fn product_fields(shown: &Shown) -> Value {
+fn product_fields(shown: &Shown, kind: &str) -> Value {
     json!({
         "id": shown.id, "brand": shown.brand, "name": shown.full_name,
-        "kind": shown.kind, "picture": shown.picture, "extension": shown.extension,
+        "kind": kind, "picture": shown.picture, "extension": shown.extension,
     })
 }

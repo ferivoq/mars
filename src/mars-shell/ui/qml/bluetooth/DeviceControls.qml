@@ -124,7 +124,7 @@ Column {
     EmptyState {
         visible: controls.shows !== "" && (controls.shows !== "page" || controls.pageFailed)
         tone: controls.problem !== "" || controls.pageFailed ? "danger" : "empty"
-        picture: controls.product !== null ? productPicture : null
+        picture: !!controls.product?.picture ? productPicture : null
         text: controls.words()
         actions: [
             ProgressButton {

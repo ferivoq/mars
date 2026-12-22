@@ -9,7 +9,7 @@ use super::super::products::{self, Catalogue, Pictures, ProductIndex, Source};
 use super::super::view::{Dev, Read};
 use super::monitor::{CLOSE_DBM, FOUND_DUE_WITHIN, Sighting};
 
-const TWIN_WAIT: Duration = Duration::from_secs(8);
+const TWIN_WAIT: Duration = Duration::from_secs(20);
 const PAIRING_GIVES_UP: Duration = Duration::from_secs(90);
 const CONNECTED_SHOWN: Duration = Duration::from_secs(4);
 const FAILED_SHOWN: Duration = Duration::from_secs(10);

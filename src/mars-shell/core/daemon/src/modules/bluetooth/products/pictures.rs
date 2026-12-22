@@ -7,7 +7,7 @@ use mars_fetch::download;
 use serde::Deserialize;
 use tokio::task::JoinSet;
 
-use super::catalogue::Product;
+use super::catalogue::{Category, Product};
 use crate::modules::activity;
 use crate::util::recently_used;
 use crate::util::xdg;
@@ -109,9 +109,14 @@ impl Pictures {
         if self.ready.contains(&product.id) {
             return self.still(&product.id);
         }
+        self.generic(product.category)
+    }
+
+    #[must_use]
+    pub(crate) fn generic(&self, category: Category) -> PathBuf {
         self.shipped
             .join(GENERIC_FOLDER)
-            .join(format!("{}.svg", product.category.shape()))
+            .join(format!("{}.svg", category.shape()))
     }
 
     pub(crate) fn want(&mut self, product: &Product) {

@@ -1,7 +1,10 @@
 mod actions;
 mod agent;
+mod bearers;
 mod bluetoothd;
 mod dressing;
+#[cfg(test)]
+mod dual_mode_tests;
 #[cfg(test)]
 mod goldens;
 mod nearby;

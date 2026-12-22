@@ -1,0 +1,252 @@
+#![expect(
+    clippy::unwrap_used,
+    reason = "a test stops at the first value it didn't expect, at the line that met it"
+)]
+
+pub mod common;
+
+use std::os::unix::net::UnixDatagram;
+use std::sync::{Arc, Mutex};
+
+use common::{Bus, BusKind, Core, LONG_WAIT, eventually, snap};
+use mars_core_proto::Role;
+use serde_json::{Value, json};
+use tokio::runtime::Runtime;
+use zbus::Connection;
+use zbus::zvariant::OwnedObjectPath;
+
+const ADAPTER_PATH: &str = "/org/bluez/hci0";
+const SPEAKER_PATH: &str = "/org/bluez/hci0/dev_AA_00_00_00_00_40";
+const SPEAKER_NAME_OVER_LE: &str = "Amp 40 [LE]";
+const AUDIO_SINK: &str = "0000110b-0000-1000-8000-00805f9b34fb";
+
+type Log = Arc<Mutex<Vec<String>>>;
+
+struct Adapter;
+#[zbus::interface(name = "org.bluez.Adapter1")]
+#[expect(
+    clippy::unused_self,
+    reason = "zbus serves a fake's methods and properties through &self"
+)]
+impl Adapter {
+    #[zbus(property)]
+    fn powered(&self) -> bool {
+        true
+    }
+}
+
+struct Speaker(Log);
+#[zbus::interface(name = "org.bluez.Device1")]
+#[expect(
+    clippy::unused_self,
+    reason = "zbus serves a fake's methods and properties through &self"
+)]
+impl Speaker {
+    #[zbus(property)]
+    fn adapter(&self) -> OwnedObjectPath {
+        OwnedObjectPath::try_from(ADAPTER_PATH).unwrap()
+    }
+    #[zbus(property)]
+    fn address(&self) -> String {
+        "AA:00:00:00:00:40".into()
+    }
+    #[zbus(property)]
+    fn name(&self) -> String {
+        SPEAKER_NAME_OVER_LE.into()
+    }
+    #[zbus(property)]
+    fn alias(&self) -> String {
+        SPEAKER_NAME_OVER_LE.into()
+    }
+    #[zbus(property)]
+    fn icon(&self) -> String {
+        "audio-card".into()
+    }
+    #[zbus(property, name = "UUIDs")]
+    fn services(&self) -> Vec<String> {
+        vec![AUDIO_SINK.into()]
+    }
+    #[zbus(property)]
+    fn paired(&self) -> bool {
+        true
+    }
+    #[zbus(property)]
+    fn connected(&self) -> bool {
+        true
+    }
+    fn connect(&self) {
+        self.0.lock().unwrap().push("Connect".into());
+    }
+    fn disconnect(&self) {
+        self.0.lock().unwrap().push("Disconnect".into());
+    }
+}
+
+struct ClassicBearer {
+    connected: bool,
+}
+#[zbus::interface(name = "org.bluez.Bearer.BREDR1")]
+#[expect(
+    clippy::unused_self,
+    reason = "zbus serves a fake's methods and properties through &self"
+)]
+impl ClassicBearer {
+    #[zbus(property)]
+    fn paired(&self) -> bool {
+        true
+    }
+    #[zbus(property)]
+    fn connected(&self) -> bool {
+        self.connected
+    }
+}
+
+struct Bluez {
+    calls: Log,
+    conn: Connection,
+    runtime: Runtime,
+}
+
+impl Bluez {
+    fn with_only_the_le_link_up(bus: &Bus) -> Bluez {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()
+            .unwrap();
+        let calls = Log::default();
+        let speaker = Speaker(Arc::clone(&calls));
+        let conn = runtime.block_on(async {
+            zbus::connection::Builder::address(bus.address.as_str())
+                .unwrap()
+                .serve_at("/", zbus::fdo::ObjectManager)
+                .unwrap()
+                .serve_at(ADAPTER_PATH, Adapter)
+                .unwrap()
+                .serve_at(SPEAKER_PATH, speaker)
+                .unwrap()
+                .serve_at(SPEAKER_PATH, ClassicBearer { connected: false })
+                .unwrap()
+                .name("org.bluez")
+                .unwrap()
+                .build()
+                .await
+                .unwrap()
+        });
+        Bluez {
+            calls,
+            conn,
+            runtime,
+        }
+    }
+
+    fn set_classic_link(&self, up: bool) {
+        self.runtime.block_on(async {
+            let bearer = self
+                .conn
+                .object_server()
+                .interface::<_, ClassicBearer>(SPEAKER_PATH)
+                .await
+                .unwrap();
+            bearer.get_mut().await.connected = up;
+            bearer
+                .get()
+                .await
+                .connected_changed(bearer.signal_emitter())
+                .await
+                .unwrap();
+        });
+    }
+
+    fn calls(&self) -> Vec<String> {
+        self.calls.lock().unwrap().clone()
+    }
+}
+
+fn topic(core: &Core, name: &str) -> Value {
+    snap(&core.socket(), name)
+}
+
+fn speaker_row(core: &Core) -> Value {
+    topic(core, "bluetooth.devices")
+        .as_array()
+        .and_then(|rows| rows.iter().find(|row| row["id"] == SPEAKER_PATH).cloned())
+        .unwrap_or(Value::Null)
+}
+
+fn connected_where(core: &Core) -> Value {
+    let bar = topic(core, "bluetooth.bar");
+    json!({
+        "row": speaker_row(core)["connected"],
+        "bar": bar["kind"],
+        "bar_names": bar["devices"],
+        "paired": topic(core, "bluetooth.paired")["devices"][0]["connected"],
+    })
+}
+
+fn start(bus: &Bus) -> Core {
+    let core = Core::start_with(
+        &["--modules", "bluetooth"],
+        &[("DBUS_SYSTEM_BUS_ADDRESS", &bus.address)],
+    );
+    eventually(LONG_WAIT, || !speaker_row(&core).is_null());
+    core
+}
+
+fn through_the_front_door(core: &Core, words: &[&str]) {
+    UnixDatagram::unbound()
+        .unwrap()
+        .send_to(words.join("\0").as_bytes(), core.front())
+        .unwrap();
+}
+
+#[test]
+fn a_classic_speaker_is_connected_only_while_its_classic_link_is_up() {
+    let bus = Bus::start(BusKind::System);
+    let bluez = Bluez::with_only_the_le_link_up(&bus);
+    let core = start(&bus);
+    let not_connected = json!({"row": false, "bar": "on", "bar_names": [], "paired": false});
+    assert_eq!(connected_where(&core), not_connected);
+    bluez.set_classic_link(true);
+    let connected =
+        json!({"row": true, "bar": "connected", "bar_names": ["Amp 40"], "paired": true});
+    eventually(LONG_WAIT, || connected_where(&core) == connected);
+    bluez.set_classic_link(false);
+    eventually(LONG_WAIT, || connected_where(&core) == not_connected);
+}
+
+#[test]
+fn connect_and_disconnect_reach_a_speaker_whose_le_link_alone_is_up() {
+    let bus = Bus::start(BusKind::System);
+    let bluez = Bluez::with_only_the_le_link_up(&bus);
+    let core = start(&bus);
+    let mut ui = core.client(Role::Ui);
+    let device = json!({"device": SPEAKER_PATH});
+    assert_eq!(
+        ui.call("bluetooth.connect", device.clone())
+            .unwrap()
+            .unwrap(),
+        json!({"connected": true})
+    );
+    assert_eq!(
+        ui.call("bluetooth.disconnect", device).unwrap().unwrap(),
+        json!({"disconnected": true})
+    );
+    assert_eq!(bluez.calls(), ["Connect", "Disconnect"]);
+}
+
+#[test]
+fn the_front_door_knows_a_speaker_by_its_name_without_the_le_ending() {
+    let bus = Bus::start(BusKind::System);
+    let bluez = Bluez::with_only_the_le_link_up(&bus);
+    let core = start(&bus);
+    through_the_front_door(&core, &["send", "bluetooth", "connect", "amp", "40"]);
+    eventually(LONG_WAIT, || bluez.calls() == ["Connect"]);
+    bluez.set_classic_link(true);
+    eventually(LONG_WAIT, || {
+        let row = speaker_row(&core);
+        row["connected"] == true && row["busy"].is_null()
+    });
+    through_the_front_door(&core, &["send", "bluetooth", "disconnect", "amp", "40"]);
+    eventually(LONG_WAIT, || bluez.calls() == ["Connect", "Disconnect"]);
+}

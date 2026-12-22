@@ -32,6 +32,7 @@ pub mod idle_inhibitor;
 pub mod installed_package;
 pub mod jobs;
 pub mod kept_lines;
+pub mod le_name;
 pub mod libarchive;
 pub mod machine_sleep;
 pub mod memory_info;

@@ -4,7 +4,9 @@ use std::path::PathBuf;
 use serde_json::Value;
 use tokio::task::JoinSet;
 
-use super::products::{self, Catalogue, NameMatches, Pictures, Recogniser, Remembered, Twins};
+use super::products::{
+    self, Catalogue, Category, NameMatches, Pictures, Recogniser, Remembered, Service, Twins,
+};
 use super::view::{DEVICE, Dev, Read, Shown};
 use crate::util::objmgr::Objects;
 use crate::util::py;
@@ -52,22 +54,13 @@ impl Dressing {
         }
         .recognise(&mut read.devices);
         for device in &mut read.devices {
-            let Some(recognised) = device.product else {
-                continue;
-            };
-            let product = self.catalogue.product(recognised.product);
-            if device.paired || (panel_shown && device.listed_when_found()) {
-                self.pictures.want(product);
+            if let Some(recognised) = device.product
+                && (device.paired || (panel_shown && device.listed_when_found()))
+            {
+                self.pictures
+                    .want(self.catalogue.product(recognised.product));
             }
-            device.shown = Some(Shown {
-                id: product.id.clone(),
-                brand: product.brand.clone(),
-                full_name: product.full_name(),
-                kind: product.category.kind(),
-                icon: product.category.bluez_icon(),
-                picture: self.pictures.path_for(product).display().to_string(),
-                extension: product.extension.clone(),
-            });
+            device.shown = shown(self.catalogue, &self.pictures, device);
         }
         self.remember_paired(&read.devices, objs);
     }
@@ -101,6 +94,45 @@ impl Dressing {
                 log::warn!("bluetooth: saving {}: {error}", file.display());
             }
         });
+    }
+}
+
+#[must_use]
+pub(super) fn shown(catalogue: &Catalogue, pictures: &Pictures, device: &Dev) -> Option<Shown> {
+    let service = device.service.map(|at| catalogue.service(at));
+    let Some(recognised) = device.product else {
+        return service.map(|service| shown_by_service(service, pictures, device));
+    };
+    let product = catalogue.product(recognised.product);
+    let same_brand = service.filter(|service| {
+        service.brand == product.brand && service.categories.contains(&product.category)
+    });
+    let extension = product
+        .extension
+        .clone()
+        .or_else(|| same_brand.map(|service| service.extension.clone()));
+    Some(Shown {
+        id: Some(product.id.clone()),
+        brand: product.brand.clone(),
+        full_name: product.full_name(),
+        kind: Some(product.category.kind()),
+        icon: product.category.bluez_icon(),
+        picture: pictures.path_for(product).display().to_string(),
+        extension,
+    })
+}
+
+fn shown_by_service(service: &Service, pictures: &Pictures, device: &Dev) -> Shown {
+    let category = service.category_of(device.icon.as_deref());
+    let picture = category.map(|shape| pictures.generic(shape).display().to_string());
+    Shown {
+        id: None,
+        brand: service.brand.clone(),
+        full_name: device.name.clone(),
+        kind: category.map(Category::kind),
+        icon: category.and_then(Category::bluez_icon),
+        picture: picture.unwrap_or_default(),
+        extension: Some(service.extension.clone()),
     }
 }
 

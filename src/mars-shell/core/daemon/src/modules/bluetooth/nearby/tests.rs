@@ -116,7 +116,7 @@ fn with_no_twin_in_time_the_advert_itself_is_paired() {
     cards.offer(&read(&advert_only()));
     assert_eq!(cards.connect(&read(&advert_only()), now), None);
     assert_eq!(
-        cards.expire(now + Duration::from_secs(9)),
+        cards.expire(now + Duration::from_secs(21)),
         Some(Then::Pair(ADVERT.into()))
     );
 }

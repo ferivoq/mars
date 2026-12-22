@@ -61,16 +61,52 @@ is shown and the adapter is on, and stops when the panel goes.
 - The front door's `send bluetooth connect|disconnect|pair|forget NAME` finds the device by name or
   address (case-insensitive) and does what a click does.
 
+## Connected (bearers.rs)
+
+`Device1.Connected` is true while any link to the device stands. Once the LE side of a dual-mode
+speaker is bonded as well as its classic side, BlueZ reconnects the LE link whenever the speaker
+advertises: measured on a Marshall Emberton II, `Device1.Connected` was true again 0.5 s after a
+disconnect, with no audio link. (`Device1.PreferredBearer = "bredr"` stops that reconnect; nothing
+here sets it or counts on it.)
+
+BlueZ also exports each link on the device's path (seen in 5.88), `org.bluez.Bearer.BREDR1` and
+`org.bluez.Bearer.LE1`, with their own `Paired`, `Bonded` and `Connected`, signalled like any
+other property; the object mirror keeps every interface, so they need nothing more.
+`bearers::connected` is the one answer to "is it connected", for the rows, `bluetooth.paired`,
+the bar, the sounds and all that reads `Dev::connected` (the nearby card, the `forgot` mark, the
+front door), and through those topics for the extensions' wake and the launcher:
+
+- A device that plays over classic audio is connected while its classic bearer is. That is one
+  that lists Audio Sink (110b) or Handsfree (111e), has a `Bearer.BREDR1` that is `Paired`, and
+  lists no LE Audio service (Audio Stream Control 184e, Broadcast Audio Scan 184f, Published
+  Audio Capabilities 1850). Audio Source (110a) is not one of them: it is what a phone lists,
+  and a phone held over LE alone is connected.
+- Every other device goes by `Device1.Connected`: one with LE Audio plays over its LE link, one
+  whose classic side isn't paired has no classic link to wait for, and a bluetoothd without
+  bearer objects is read as before.
+
+The commands call `Device1.Connect` and `Device1.Disconnect` whatever `connected` says.
+Disconnect ends both links. Connect on a dual-mode device with one link up connects the other
+(org.bluez.Device(5): "Connect the disconnected bearer if already connected"), so a click on a
+speaker whose LE link alone is up brings its audio up. Only the front door looks first
+(`connect` when not connected, `disconnect` when connected), by the same answer as the row.
+
 ## Sounds
 
-`device-added` / `device-removed` when any device's Connected turns true / false, on any
-adapter; the first mirror after the module starts (or after bluetoothd went away) is only the
-baseline.
+`device-added` / `device-removed` when any device turns connected / not connected (Connected
+above), on any adapter; the first mirror after the module starts (or after bluetoothd went away)
+is only the baseline. A reconnecting LE link of a classic speaker is therefore silent.
 
 ## Naming and order
 
 - A device's name is its Alias, else Name, else Address, else "?" (the bar
   says "a device", `bluetooth.paired` says "Device").
+- A dual-mode device can name its LE side apart: an Emberton II reads "EMBERTON II [LE]" over
+  LE, and BlueZ then shows that as both Name and Alias, so the name would change with the link
+  last used. A trailing " [LE]" is dropped from the name the device sent, wherever a name is
+  read (rows, bar, `bluetooth.paired`, prompts, the front door, the product name match, the
+  twin's name). BlueZ's Alias equals Name until the person sets one, so an Alias that differs
+  from Name is theirs and is kept whole, " [LE]" included.
 - The panel reads the first powered adapter (else the first); its devices are those on that
   adapter. The bar's devices are every connected one, on any adapter.
 - The other devices keep their order until the set of them changes; then they are put in path
@@ -97,6 +133,22 @@ A device's product, first match wins:
 - **Name**: the longest product name (6+ letters and digits, case and punctuation ignored) inside
   the device's name; a tie between products is no match. For display only: nothing that decides
   who is paired with ever goes by name (see Pair Again above).
+
+Apart from the product, a paired device's `Device1.UUIDs` can name its extension: index.json
+`services` lists `[uuid, brand, extension, categories]`, where `uuid` is a whole UUID or the
+start of one (Soundcore ends its control service in the model), matched case-insensitively and
+longest first, and `categories` are the kinds the brand's extension covers. A brand's
+control protocol sits behind its own RFCOMM service, which BlueZ lists only once paired, so this
+reaches models the list has no ID for. build.py writes the services of every built extension
+except one marked `listed_only` (Galaxy Buds today), which is offered by product alone, so a
+model it doesn't support never gets it through its service. Every other extension takes any
+model of its service and shows what that model reports, or says it is unsupported. The product's
+own extension wins; a product without one takes the service's only when both name the same brand.
+A device with no product gets a `Shown` with no id, the service's brand and the device's own name;
+its kind, icon and generic picture come from the one category its BlueZ icon fits, and with none
+or several (the icon tells audio from input, not earbuds from headphones) it has no kind of its
+own and an empty `picture`, which the pages leave out (INTERFACE 3.8). The row never claims a
+model.
 
 A pairing advert from an LE random address doesn't carry the public address audio pairs at over
 BR/EDR. Its **twin** is the unpaired, named, public-address device whose name gives the same
@@ -184,7 +236,7 @@ advert), so only a DeviceFound still missing 5 s on is warned about, once per ad
 for a close, unpaired device whose advert is in pairing mode and names a product nobody has paired
 here, unless Not Now or Close declined that product this session; a connect that fails and is left
 to time out, or one that finishes, leaves it free to come again. An offered card leaves when its
-advert does. Connect waits up to 8 s for the twin (the card on screen counts as the Bluetooth
+advert does. Connect waits up to 20 s for the twin (a classic inquiry and the name read that follows it take longer than 8 s; a dual-mode speaker paired through its LE advert address fails with Page Timeout) (the card on screen counts as the Bluetooth
 surface being shown, so the bluetooth module discovers while it shows, and its pairing prompts are
 answered from the card), then asks `bluetooth.pair` for the twin, else the advert itself; an advert
 from a public address with no twin is paired at once. Stopping it (Not Now,

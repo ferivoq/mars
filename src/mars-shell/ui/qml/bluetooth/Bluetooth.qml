@@ -265,7 +265,7 @@ Popover {
                     width: parent.width
                     DevicePicture {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        visible: !!bt.selected && !!bt.selected.product
+                        visible: !!bt.selected && !!bt.selected.product && !!bt.selected.product.picture
                         width: Tokens.devicePicture
                         height: visible ? Tokens.devicePicture : 0
                         picture: bt.selected && bt.selected.product ? bt.selected.product.picture : ""
@@ -292,7 +292,7 @@ Popover {
                     Group {
                         width: parent.width
                         SettingsRow { title: "Type"; value: bt.selected ? bt.selected.kind : ""; valueNum: true }
-                        SettingsRow { title: "Model"; visible: !!bt.selected && !!bt.selected.product; value: bt.selected && bt.selected.product ? bt.selected.product.name : "" }
+                        SettingsRow { title: "Model"; visible: !!bt.selected && !!bt.selected.product && !!bt.selected.product.id; value: bt.selected && bt.selected.product ? bt.selected.product.name : "" }
                         SettingsRow { title: "Battery"; visible: !!bt.selected && bt.selected.battery != null; value: bt.selected && bt.selected.battery != null ? bt.selected.battery + "%" : ""; valueNum: true }
                         SettingsRow { title: "Address"; value: bt.selected ? bt.selected.address : ""; valueNum: true }
                     }

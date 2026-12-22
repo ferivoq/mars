@@ -2,7 +2,7 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use super::advert::{Advert, ProductKey, Scheme};
-use super::catalogue::{Catalogue, ProductIndex};
+use super::catalogue::{Catalogue, ProductIndex, ServiceIndex};
 use super::names::NameMatches;
 use super::remembered::Remembered;
 use super::samsung::PairTag;
@@ -64,6 +64,7 @@ impl Recogniser<'_> {
                 .known_advert(device)
                 .or_else(|| device.heard.first().copied());
             device.product = self.own_product(device);
+            device.service = self.own_service(device);
         }
         self.link_twins(devices);
         link_buds(devices);
@@ -114,6 +115,13 @@ impl Recogniser<'_> {
         let product = self.names.product_named(self.catalogue, &device.name)?;
         self.fits(product, device).then_some(())?;
         found(product, Source::Name)
+    }
+
+    fn own_service(&self, device: &Dev) -> Option<ServiceIndex> {
+        if !device.paired {
+            return None;
+        }
+        self.catalogue.service_among(&device.services)
     }
 
     fn fits(&self, product: ProductIndex, device: &Dev) -> bool {
