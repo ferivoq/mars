@@ -120,7 +120,7 @@ SettingsPage {
             title: "When the lid closes"
             sub: "With no other screen connected"
             trail: Component {
-                PillRow {
+                Segmented {
                     choices: [{ key: "sleep", name: "Sleep" }, { key: "lock", name: "Lock" }, { key: "nothing", name: "Do nothing" }]
                     chosen: page.idle.lid ?? ""
                     act: (key, done) => page.set({ lid: key }, done)

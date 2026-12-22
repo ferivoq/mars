@@ -28,6 +28,7 @@ Item {
     property bool held: false
     property bool indent: false
     property bool nested: false
+    property bool revealed: false
     property Component extra: null
     property Component trail: null
     property Component leadControl: null
@@ -98,7 +99,7 @@ Item {
     readonly property bool hasMark: mark.a > 0
     readonly property bool emojiLead: leadClass === "flag" && lead.codePointAt(0) >= 0x1F1E6 && lead.codePointAt(0) <= 0x1F1FF
     readonly property bool titleGivenUp: editing && editReplacesTitle
-    readonly property int sep: first && !nested ? 0 : 1
+    readonly property int sep: (first && !nested) || revealed ? 0 : 1
     readonly property bool roomy: {
         for (let above = parent; above; above = above.parent) {
             const group = above as Group

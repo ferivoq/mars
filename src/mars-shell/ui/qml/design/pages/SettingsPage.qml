@@ -29,6 +29,7 @@ FocusScope {
     readonly property Item pin: pinBox
     readonly property real pinLine: edges.fade
     readonly property real contentWidth: Math.min(width - 2 * Tokens.settingsPaneX, Tokens.settingsContentMax)
+    readonly property real headTop: pageTitle.visible ? pageTitle.y + pageTitle.height + Tokens.groupGap : Tokens.settingsPaneX
     readonly property real inset: Math.round((width - contentWidth) / 2)
     signal endReached()
     signal askedAgain()
@@ -107,13 +108,21 @@ FocusScope {
         if (!visible)
             return
         const found = shownTitled(revealState.column, revealState.title)
-        if (found === null)
+        if (found === null) {
+            flashInPlace(shownTitled(asideBox, revealState.title))
             return
+        }
         revealState.following = found
         revealState.scroller.reveal(found, true)
         flashOver(found)
         revealTimer.interval = revealSteadyMs
         revealTimer.restart()
+    }
+    function flashInPlace(item: Item): void {
+        if (item === null)
+            return
+        flashOver(item)
+        stopRevealing()
     }
     function followRow(): void {
         if (!revealState.following.visible) {
@@ -250,7 +259,7 @@ FocusScope {
             Item {
                 id: headBox
                 x: page.inset
-                y: pageTitle.visible ? pageTitle.y + pageTitle.height + (height > 0 ? Tokens.groupGap : 0) : Tokens.settingsPaneX
+                y: pageTitle.visible && height === 0 ? pageTitle.y + pageTitle.height : page.headTop
                 width: page.contentWidth
                 height: childrenRect.y + childrenRect.height
             }

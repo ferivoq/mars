@@ -5,9 +5,10 @@ Item {
     id: segmented
 
     property var choices: []
-    property string chosen
+    property var chosen: null
+    property var act: null
     property bool onStage: false
-    signal picked(string key)
+    signal picked(var key)
 
     readonly property real inset: 2
     readonly property real padX: 11
@@ -15,12 +16,14 @@ Item {
     readonly property real stageTrackAlpha: 0.12
     readonly property real stageThumbAlpha: 0.24
     readonly property real stageQuietAlpha: 0.6
-    readonly property int chosenIndex: choices.findIndex(choice => choice.key === chosen)
+    readonly property var shown: hold.shown
+    readonly property int chosenIndex: choices.findIndex(choice => choice.key === shown)
     readonly property Item chosenItem: chosenIndex >= 0 && buttons.count > chosenIndex ? buttons.itemAt(chosenIndex) : null
     readonly property real chosenLeft: chosenItem ? row.x + chosenItem.x : 0
     readonly property real chosenRight: chosenItem ? row.x + chosenItem.x + chosenItem.width : 0
     readonly property bool mapped: visible && Window.window !== null && Window.window.visible
 
+    opacity: enabled ? 1 : Tokens.disabledAlpha
     implicitWidth: row.implicitWidth + 2 * inset
     implicitHeight: row.implicitHeight + 2 * inset
 
@@ -35,6 +38,13 @@ Item {
     onChosenLeftChanged: place()
     onChosenRightChanged: place()
 
+    function pick(key: var): void {
+        picked(key)
+        if (act)
+            hold.choose(key, act)
+    }
+
+    HeldPick { id: hold; inEffect: segmented.chosen }
     PillEdges { id: edges }
 
     function reveal(): void {
@@ -95,7 +105,7 @@ Item {
                 Item {
                     id: button
                     required property var modelData
-                    readonly property bool on: modelData.key === segmented.chosen
+                    readonly property bool on: modelData.key === segmented.shown
                     objectName: "segment." + modelData.key
                     width: label.implicitWidth + 2 * segmented.padX
                     height: label.implicitHeight + 2 * segmented.padY
@@ -111,7 +121,7 @@ Item {
                     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                     TapHandler {
                         gesturePolicy: TapHandler.ReleaseWithinBounds
-                        onTapped: if (!button.on) segmented.picked(button.modelData.key)
+                        onTapped: if (!button.on) segmented.pick(button.modelData.key)
                     }
                 }
             }

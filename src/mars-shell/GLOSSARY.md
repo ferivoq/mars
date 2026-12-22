@@ -272,6 +272,12 @@ _Avoid_: max radius, clamp
 The corner of a chip, tag, text pill, count or badge: a full capsule, or the small corner in Sharp.
 _Avoid_: pill radius, height / 2
 
+**Preset**:
+A named set of values a page can go back to (Camera, Sound): **built-in**, Mars's own and fixed, or
+**yours**, saved, updated, renamed and deleted by the person. Changing a value afterwards makes it
+**edited**; values that are no preset's are **custom**.
+_Avoid_: profile, mine, forget (in text for people: delete)
+
 ## Motion
 
 **Feel**:
@@ -653,7 +659,7 @@ scrolls the row into view and flashes it once.
 _Avoid_: deep link, anchor, URL
 
 **Page** (of Settings):
-One entry of Settings' sidebar, under one of four headings: Look & Feel, Devices, System, Learn.
+One entry of Settings' sidebar, under one of five headings: Look & Feel, Desktop, Devices, System, Learn.
 _Avoid_: tab, pane, section (a header inside a page)
 
 **Subpage**:

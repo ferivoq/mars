@@ -8,43 +8,45 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
   answers `denied`, which shows in the line under the preview. The page shows nothing but the
   preview until the topic has `ranges`.
 - Everything on the page is about the selected camera (`camera.selected`). With more than one
-  camera a `PillRow` at the top picks it (`camera.select`); presets are shared, everything else
-  (values, frame rate, mirror, Effects) is that camera's own. Effects (`camera.set {effects}`) is
-  the look and noise reduction together, run in that camera's stream for every app.
+  camera a `Segmented` picks it (`camera.select`); own presets are shared, everything else
+  (values, the switches) is that camera's own. Effects (`camera.set {effects}`) is the look, Low
+  light and Auto framing together, run in that camera's stream for every app.
 - With no selected camera (none connected, or `camera.service` false: core can't reach the
   service) the page is the shared `EmptyState` and nothing else: every row would fail. With
-  Effects off the stream passes the camera's picture through untouched (only the frame rate
-  applies: src/mars-camera), so Preset, Camera and Look are disabled (`enabled: false`, the shared
+  Effects off the stream passes the camera's picture through untouched, so the preset, the
+  switches and Adjust are disabled (`enabled: false`, the shared
   faded look of rows, sliders, switches and pills) and Effects' sub line says so.
 - The Mirror, Effects and Auto framing switches show the choice (`camera.flags`), never what
   runs: Auto framing keeps showing its choice while Effects is off, only disabled. What runs (the
-  camera's `effects` and `framing`) disables rows and words the sub lines: Effects names Auto
-  framing only while it runs, and Auto framing says why when it is `unavailable`, and then shows
+  camera's `effects` and `framing`) disables rows and words the sub lines: Auto framing says why when it is `unavailable`, and then shows
   off, since it can't run whatever was chosen.
 - The preview is `VideoCompare` on `VideoFeed`'s `camera:KEY` source (src/video/CONTEXT.md, "The
   camera preview"): left of the divider the camera alone, right of it with the look. It plays
   only while the page shows; holding it is what keeps the camera on, so leaving the page or
-  closing Settings lets the camera go about 1.5 s later unless an app uses it. No pause, no
-  buttons on it.
-- The line under it says the camera is off (the camera key), or that it didn't start (its
-  `engine` "failed": the service is trying it again), or which apps also use the selected camera
-  (its `apps`), or "Starting the camera…" until the first frame, or a failed call. The Inbox's
+  closing Settings lets the camera go about 1.5 s later unless an app uses it. `CameraStage`
+  (the preview and the preset row) is one item laid over both the main page and Adjust, which
+  leave room for it (`head`, `SettingsSubpage.headRoom`): a preview per page would start its
+  picture again on the way in.
+- Until the preview shows a picture it says why on itself: the camera is off (with Turn On,
+  `camera.switch`), it didn't start (its `engine` "failed": the service is trying it again), or
+  it is starting. Which apps also use the selected camera is a note under the rows. The Inbox's
   viewfinder (`ComposeCamera`) uses the same words for off, didn't start and no service.
-- Preset and Warmth light no pill when the values match none (`PillRow.unchosenShowsNone`), and
-  "Edited from …" shows only while there is a preset to name.
-- Presets use `design/PresetRows` (Save as Preset row, Forget row, `pick`, `arrange`) as Sound's tuning presets do: built-ins and own ones in one reorderable `PillRow`
-  (`camera.arrange`), "Save as Preset…" names the current values (`camera.save`, an `InlineEdit`
-  that waits for core's answer: a built-in's name is refused), "Forget" asks in a Menu heading.
+- Presets are `design/PresetRow` (../../design/CONTEXT.md). They hold only what Adjust shows; Low
+  light, Mirror and Auto framing are no preset's, so picking one never flips the picture back.
+- Low light is hidden for a linked phone: its own processing runs first, so the stream reduces no
+  noise there. On a webcam it only reduces noise, so its words leave out the slower movement.
+- Warmth and Shadows show only for a built-in camera on Intel's stack: the service hands them to
+  that one's image processor, and nothing else reads them.
+- Warmth lights no choice when its value is none of them.
 - Sliders send `camera.set` while dragging through `SliderRow`'s `act` (one call in flight per
   row, the newest move next, the knob held until the topic has the newest value, values snapped
   to the range's `step`).
-- Mirror is no preset's: core keeps it apart (`camera.set {mirror}`), so picking a preset never
-  flips the picture back. The stream turns it live, on both sides of the split.
-- Groups follow where a setting runs: Camera (Intel's processing and the stream's noise
-  reduction, both sides of the split) and Look (the GPU's `vapostproc`, the right side only). Warmth is pills, not a slider: 0 is the
-  camera's auto white balance and any other value a fixed colour temperature
-  (src/mars-camera/README.md), so the values next to 0 aren't close to it. Usage (the laptop's power only: the stream runs as another user, so its CPU and memory
-  can't be read) shows while the selected camera is on.
+- One slider sets how light the picture is (Brightness, on the graphics chip, for every camera).
+  The sensor's exposure went: whole steps, and only Intel's camera has it. Noise reduction and
+  frame rate went into Low light, which core turns into both.
+- Warmth is a `Segmented`, not a slider: 0 is the camera's auto white balance and any other value
+  a fixed colour temperature (src/mars-camera/README.md), so the values next to 0 aren't close to
+  it.
 
 ## Arrangement
 
@@ -56,6 +58,14 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
   `arrangementAir` of the widest and tallest one, so a landing slot on any side is at least half in
   view; capped (`arrangementFitMost`) so a lone laptop is not drawn huge. A mirroring screen sits
   behind the main one, `mirrorOffset` down and right, dimmed, and moves with it.
+- Tiles stay at their true scale, however small (a phone beside a large monitor): a tile too
+  narrow for its own name wears it outside, at the first place clear of the other tiles (below,
+  then above; centred, then flush with either edge), and its grab area is at least
+  `arrangementGrabLeast` around it. A drawn floor was turned down: it would show a longer shared
+  edge than the pointer really crosses.
+- Zoom is the user's alone, never automatic: Ctrl+wheel or a pinch zooms about the pointer, a
+  plain wheel or a drag on empty space pans while zoomed, and a double-click or the Fit button
+  (shown only while zoomed) goes back to the whole picture.
 - Tiles are keyed by the thing's id (a ListModel synced on each publish, as the wallpaper rows
   are), so a publish never remakes them and a newly plugged screen arrives on its own. A carry, a
   bar carry or an aim whose screen is gone is let go.
@@ -72,7 +82,10 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
   shut until `trying` is gone (a countdown publish can still be on its way). Go back, Escape and a
   press outside answer it with `arrangement.revert` (`askWithAnswer`; an answer after the trial
   ended sends nothing). Advanced is a `WindowDialog` behind the cog.
-- Brightness is the `display` topic's backlight, shown only for a thing with `backlight: true`.
+- Brightness is the `display` topic's backlight for a thing with `backlight: true` (the panel),
+  else its `monitors[connector]` (an outside monitor that answered over DDC; none, no slider),
+  whose calls carry `screen: connector`. Opening the page sends `display.monitors_read`, so a
+  level changed on the monitor's own buttons shows.
   Its slider sends `display.brightness` through `SliderRow`'s `act`, one call in flight: a call
   per move once queued every step of a drag behind a backlight write, so the level played the
   drag back after it ended and the 65th step failed with `busy`.
@@ -81,12 +94,9 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
 - Phones and tablets are core's `devices` (every linked one nearby, with or without a pointer
   route), drawn in the same `ScreenStage` as tiles of their own kind (`ScreenTile.device` wears
   `DeviceOutline` fed the device's `screen` and `face`, as on every device surface), with the same drag, slot and springs. Their `Snap` lands against the lit screens and the other
-  devices (they are magnets as well as obstacles), leaving out the devices hanging from the
-  carried one (found through each device's `beside`), as core does; a screen's drag ignores
-  devices. Those descendants ride with the carried device: while it is held, thrown or landing,
-  each one's springs are jumped to the carried tile's drawn spot plus its own offset, so they
-  move in the same frame, lifted with it and drawn under it; when the ride ends they glide from
-  where they were drawn to core's place. A tile is sized
+  devices (they are magnets as well as obstacles); a screen's drag ignores devices. Only the
+  carried tile moves: devices hanging from it stay where they are drawn, and core hangs each on
+  what it touches once the carried one lands. A tile is sized
   from the device's logical size, so a turned tablet re-shapes on GLIDE as a resized screen does.
   The bar strip can't land on a device. Devices count in the fit, so they stay in view; with
   one screen and a device the hint line shows and the device has a ring when picked.

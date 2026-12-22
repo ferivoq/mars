@@ -14,32 +14,44 @@ SettingsPage {
     readonly property string spacing: windowsTopic.data.spacing?.choice ?? ""
     readonly property var glass: windowsTopic.data.glass ?? ({})
     readonly property string glassChoice: glass.choice ?? "frosted"
-    readonly property bool customShown: glassChoice === "custom"
+    readonly property bool customShown: glassPick.shown === "custom"
     readonly property var solidApps: windowsTopic.data.solid_apps ?? []
     readonly property list<string> solidClasses: solidApps.map(app => app.class)
     readonly property var layout: windowsTopic.data.layout ?? ({})
     readonly property string layoutChoice: layout.choice ?? ""
     readonly property bool floatInstalled: !!layout.float_installed
-    readonly property var layoutSentences: ({
-        tiling: "Windows share the screen. A new one splits the space.",
-        scrolling: "Windows sit in a row that runs past the screen. A new one opens at half its width.",
-        floating: floatInstalled || !windowsTopic.ready
-            ? "Windows overlap. An app reopens where its window last was; a new one opens in the middle."
-            : "The mars-float plugin isn't loaded in Hyprland, so windows stay tiled."
+    readonly property bool floatMissing: windowsTopic.ready && !floatInstalled
+    readonly property var glassSentences: ({
+        solid: "Nothing shows through.",
+        frosted: "Soft and calm. The default.",
+        clear: "Like glass: sharp behind, darker, lit at the edges.",
+        custom: "Set each part yourself."
     })
+    readonly property var presetLook: glassPick.shown === "custom" ? glass : glass.presets?.[glassPick.shown] ?? glass
+    readonly property var scene: ({
+        layout: layoutPick.shown,
+        spacing: spacingPick.shown,
+        corners: cornersPick.shown,
+        newWindow: newWindowPick.shown,
+        focusedColumn: columnPick.shown,
+        look: presetLook,
+        solidNames: solidApps.map(app => app.name)
+    })
+    readonly property string solidCount: solidApps.length === 0 ? "None" : `${solidApps.length} ${solidApps.length === 1 ? "app" : "apps"}`
     property var cycleWidthKeys: []
+    property var solidKeys: []
     readonly property bool coreConnected: Core.connected
 
     function set(change: var, then: var): void {
         run("windows.set", change, then)
     }
-    function percent(value: real): string {
-        return `${value}%`
+    function choose(pick: HeldPick, field: string, key: string): void {
+        pick.choose(key, (value, done) => page.set({ [field]: value }, done))
     }
     function setSolidApps(apps: list<string>): void {
         set({ solid_apps: apps }, null)
     }
-    function readCycleWidthKeys(): void {
+    function readKeys(): void {
         if (!coreConnected)
             return
         run("hypr.bindings", {}, (ok, reply) => {
@@ -47,9 +59,15 @@ SettingsPage {
                 return
             for (const group of reply.groups)
                 for (const binding of group.bindings)
-                    if (binding.id === "window.cycle-width")
-                        page.cycleWidthKeys = binding.state === "off" || binding.state === "taken" ? [] : binding.combos.slice(0, 1)
+                    page.showKeys(binding)
         })
+    }
+    function showKeys(binding: var): void {
+        const combos = binding.state === "off" || binding.state === "taken" ? [] : binding.combos.slice(0, 1)
+        if (binding.id === "window.cycle-width")
+            cycleWidthKeys = combos
+        else if (binding.id === "window.transparency")
+            solidKeys = combos
     }
     function offerApps(item: Item): void {
         run("windows.open_apps", {}, (ok, reply) => {
@@ -65,55 +83,109 @@ SettingsPage {
         })
     }
 
+    HeldPick { id: layoutPick; inEffect: page.layoutChoice }
+    HeldPick { id: newWindowPick; inEffect: page.layout.tiling_new_window ?? "" }
+    HeldPick { id: columnPick; inEffect: page.layout.scrolling_focus ?? "" }
+    HeldPick { id: spacingPick; inEffect: page.spacing }
+    HeldPick { id: glassPick; inEffect: page.glassChoice }
+    HeldPick { id: cornersPick; inEffect: Tokens.corners.level ?? "default" }
+
     Topic { id: windowsTopic; name: "windows" }
     Topic { id: wallpaperTopic; name: "wallpaper" }
     aside: Menu { id: menu }
-    Component.onCompleted: readCycleWidthKeys()
-    onCoreConnectedChanged: readCycleWidthKeys()
-    onVisibleChanged: if (visible) readCycleWidthKeys()
+    Component.onCompleted: readKeys()
+    onCoreConnectedChanged: readKeys()
+    onVisibleChanged: if (visible) readKeys()
 
     SettingsGroup {
-        SettingsRow {
-            title: "Layout"
-            sub: page.layoutSentences[page.layoutChoice] ?? ""
-            fitsTrail: true
-            trail: Component {
-                LayoutChoices {
+        Item {
+            id: deskCard
+            readonly property bool beside: width - deskBox.width >= Tokens.deskPicksLeast
+            width: parent.width
+            height: beside ? Math.max(deskBox.height, picks.height) : deskBox.height + picks.height
+
+            Item {
+                id: deskBox
+                x: deskCard.beside ? 0 : (deskCard.width - width) / 2
+                width: desk.width + 2 * Tokens.settingsCardPad
+                height: desk.height + 2 * Tokens.settingsCardPad
+                WindowsDesk {
+                    id: desk
+                    x: Tokens.settingsCardPad
+                    y: Tokens.settingsCardPad
+                    width: Math.min(Tokens.deskWidth, deskCard.width - 2 * Tokens.settingsCardPad)
                     wallpaper: wallpaperTopic.data
-                    look: page.glass
-                    chosen: page.layoutChoice
-                    act: (key, done) => page.set({ layout: key }, done)
+                    scene: page.scene
+                }
+            }
+            Column {
+                id: picks
+                x: deskCard.beside ? deskBox.width : 0
+                y: deskCard.beside ? (deskCard.height - height) / 2 : deskBox.height
+                width: deskCard.width - x
+                SettingsRow {
+                    title: "Layout"
+                    sub: layoutPick.shown === "floating" && page.floatMissing ? "The mars-float plugin isn't loaded in Hyprland, so windows stay tiled." : ""
+                    trail: Component {
+                        Segmented {
+                            choices: [{ key: "tiling", name: "Tiling" }, { key: "scrolling", name: "Scrolling" }, { key: "floating", name: "Floating" }]
+                            chosen: layoutPick.shown
+                            onPicked: key => page.choose(layoutPick, "layout", key)
+                        }
+                    }
+                }
+                SettingsRow {
+                    title: "Spacing"
+                    trail: Component {
+                        Segmented {
+                            choices: [{ key: "none", name: "None" }, { key: "compact", name: "Compact" }, { key: "roomy", name: "Roomy" }]
+                            chosen: spacingPick.shown
+                            onPicked: key => page.choose(spacingPick, "spacing", key)
+                        }
+                    }
+                }
+                SettingsRow {
+                    title: "Corners"
+                    trail: Component {
+                        Segmented {
+                            objectName: "settings.corners"
+                            choices: [{ key: "sharp", name: "Sharp" }, { key: "default", name: "Default" }, { key: "rounder", name: "Rounder" }]
+                            chosen: cornersPick.shown
+                            onPicked: key => cornersPick.choose(key, (level, done) => page.run("corners.level", { level: level }, done))
+                        }
+                    }
                 }
             }
         }
+    }
+
+    Header { text: "How they sit" }
+    SettingsGroup {
         SettingsRow {
-            nested: true
-            visible: page.layoutChoice === "tiling"
+            visible: layoutPick.shown === "tiling"
             title: "New window opens"
             sub: "A split stays the way it was made; windows never rearrange on their own."
             trail: Component {
-                PillRow {
+                Segmented {
                     choices: [{ key: "after", name: "Right or below" }, { key: "before", name: "Left or above" }]
-                    chosen: page.layout.tiling_new_window ?? ""
-                    act: (key, done) => page.set({ tiling_new_window: key }, done)
+                    chosen: newWindowPick.shown
+                    onPicked: key => page.choose(newWindowPick, "tiling_new_window", key)
                 }
             }
         }
         SettingsRow {
-            nested: true
-            visible: page.layoutChoice === "scrolling"
+            visible: layoutPick.shown === "scrolling"
             title: "Focused column"
             trail: Component {
-                PillRow {
+                Segmented {
                     choices: [{ key: "fit", name: "Fully in view" }, { key: "centre", name: "Centred" }]
-                    chosen: page.layout.scrolling_focus ?? ""
-                    act: (key, done) => page.set({ scrolling_focus: key }, done)
+                    chosen: columnPick.shown
+                    onPicked: key => page.choose(columnPick, "scrolling_focus", key)
                 }
             }
         }
         SettingsRow {
-            nested: true
-            visible: page.layoutChoice === "scrolling" && page.cycleWidthKeys.length > 0
+            visible: layoutPick.shown === "scrolling" && page.cycleWidthKeys.length > 0
             title: "Change a column's width"
             sub: "Each press steps to the next width: a third, half, two thirds or the whole screen."
             trail: Component {
@@ -123,105 +195,13 @@ SettingsPage {
             }
         }
         SettingsRow {
-            nested: true
-            visible: page.layoutChoice === "floating" && (page.floatInstalled || !windowsTopic.ready)
+            visible: layoutPick.shown === "floating" && (page.floatInstalled || !windowsTopic.ready)
             title: "Snap to edges when dragged"
             sub: "A window lines up with the screen's edges and with other windows."
             trail: Component {
                 Switch {
                     checked: page.layout.floating_snap ?? true
                     act: (on, done) => page.set({ floating_snap: on }, done)
-                }
-            }
-        }
-    }
-    Gap {}
-    SettingsGroup {
-        GlassRow {
-            wallpaper: wallpaperTopic.data
-            presets: page.glass.presets ?? ({})
-            chosen: page.glassChoice
-            act: (key, done) => page.set({ glass: key }, done)
-        }
-        SliderRow {
-            id: focusedRow
-            nested: true
-            visible: page.customShown
-            title: "Focused window"
-            from: 50
-            to: 100
-            step: 1
-            position: page.glass.focused ?? 0
-            value: page.percent(focusedRow.snappedValue)
-            settle: (value, done) => page.set({ glass_focused: value }, done)
-        }
-        SliderRow {
-            id: othersRow
-            nested: true
-            visible: page.customShown
-            title: "Other windows"
-            from: 40
-            to: 100
-            step: 1
-            position: page.glass.others ?? 0
-            value: page.percent(othersRow.snappedValue)
-            settle: (value, done) => page.set({ glass_others: value }, done)
-        }
-        SliderRow {
-            id: blurRow
-            nested: true
-            visible: page.customShown
-            title: "Blur"
-            from: 0
-            to: 100
-            step: 1
-            position: page.glass.blur ?? 0
-            value: blurRow.snappedValue > 0 ? page.percent(blurRow.snappedValue) : "Off"
-            settle: (value, done) => page.set({ glass_blur: value }, done)
-        }
-        SliderRow {
-            id: darkenRow
-            nested: true
-            visible: page.customShown
-            title: "Darken behind"
-            from: 0
-            to: 60
-            step: 1
-            position: page.glass.darken ?? 0
-            value: page.percent(darkenRow.snappedValue)
-            settle: (value, done) => page.set({ glass_darken: value }, done)
-        }
-        SliderRow {
-            id: bendRow
-            nested: true
-            visible: page.customShown && !!page.glass.bend_installed
-            title: "Bend at edges"
-            from: 0
-            to: 100
-            step: 1
-            position: page.glass.bend ?? 0
-            value: page.percent(bendRow.snappedValue)
-            settle: (value, done) => page.set({ glass_bend: value }, done)
-        }
-        SettingsRow {
-            nested: true
-            visible: page.customShown
-            title: "Light on edges"
-            trail: Component {
-                Switch {
-                    checked: !!page.glass.rim
-                    act: (on, done) => page.set({ glass_rim: on }, done)
-                }
-            }
-        }
-        SettingsRow {
-            title: "Spacing"
-            sub: "Room around and between windows"
-            trail: Component {
-                PillRow {
-                    choices: [{ key: "none", name: "None" }, { key: "compact", name: "Compact" }, { key: "roomy", name: "Roomy" }]
-                    chosen: page.spacing
-                    act: (key, done) => page.set({ spacing: key }, done)
                 }
             }
         }
@@ -235,6 +215,60 @@ SettingsPage {
                 }
             }
         }
+    }
+
+    Header { text: "How they look" }
+    SettingsGroup {
+        SettingsRow {
+            title: "Glass"
+            sub: page.glassSentences[glassPick.shown] ?? ""
+            trail: Component {
+                Segmented {
+                    choices: [{ key: "solid", name: "Solid" }, { key: "frosted", name: "Frosted" }, { key: "clear", name: "Clear" }, { key: "custom", name: "Custom" }]
+                    chosen: glassPick.shown
+                    onPicked: key => page.choose(glassPick, "glass", key)
+                }
+            }
+        }
+        SettingsRow {
+            revealed: true
+            visible: page.customShown
+            title: "Custom glass"
+            sub: "Opacity, blur, darkening, edges"
+            chevron: true
+            clickable: true
+            onClicked: page.enter("custom")
+        }
+        SettingsRow {
+            visible: cornersPick.shown === "sharp"
+            title: "Square corners on websites"
+            sub: "Pages in the browser lose their rounded corners too, avatars and switches included."
+            trail: Component {
+                Switch {
+                    objectName: "settings.corners.websites"
+                    checked: Tokens.corners.websites ?? false
+                    act: (on, done) => page.run("corners.websites", { websites: on }, done)
+                }
+            }
+        }
+        SettingsRow {
+            title: "Always solid"
+            sub: "Apps that never show the desk through"
+            value: page.solidCount
+            chevron: true
+            clickable: true
+            titleTrail: Component {
+                InfoMark {
+                    heading: "Always solid"
+                    text: "Some apps, like video players, are hard to watch with the desk showing through. Apps in this list keep a solid background whatever the glass setting is."
+                }
+            }
+            onClicked: page.enter("solid")
+        }
+    }
+
+    Header { text: "How they move" }
+    SettingsGroup {
         SettingsRow {
             title: "Throw windows"
             sub: page.throwInstalled || !windowsTopic.ready ? "" : "The mars-fling2snap plugin isn't loaded in Hyprland."
@@ -254,11 +288,10 @@ SettingsPage {
             }
         }
         SettingsRow {
-            nested: true
-            title: "How far a throw carries"
+            title: "Distance"
             visible: page.throwShown
             trail: Component {
-                PillRow {
+                Segmented {
                     choices: [{ key: "short", name: "Short" }, { key: "medium", name: "Medium" }, { key: "far", name: "Far" }]
                     chosen: page.throwCarry
                     act: (key, done) => page.set({ throw_carry: key }, done)
@@ -266,41 +299,19 @@ SettingsPage {
             }
         }
     }
-    Gap {}
-    CornersRow {
-        run: page.run
-    }
 
-    Header { text: "Always solid" }
-    SettingsGroup {
-        Repeater {
-            model: page.solidApps
-            SettingsRow {
-                id: appRow
-                required property var modelData
-                title: appRow.modelData.name
-                iconNames: appRow.modelData.icon !== "" ? [appRow.modelData.icon] : null
-                lead: Tokens.glyphApps
-                trail: Component {
-                    Button {
-                        text: "Remove"
-                        filled: true
-                        onClicked: page.setSolidApps(page.solidClasses.filter(app => app !== appRow.modelData.class))
-                    }
-                }
-            }
+    subpages: [
+        CustomGlassPage {
+            wallpaper: wallpaperTopic.data
+            scene: page.scene
+            glass: page.glass
+            set: page.set
+        },
+        SolidAppsPage {
+            apps: page.solidApps
+            change: page.setSolidApps
+            offer: page.offerApps
+            toggleKeys: page.solidKeys
         }
-        SettingsRow {
-            title: "These never show the desk through."
-            titleColor: Theme.alpha(Theme.fg, Tokens.secondaryAlpha)
-            trail: Component {
-                Button {
-                    id: addButton
-                    text: "Add app…"
-                    filled: true
-                    onClicked: page.offerApps(addButton)
-                }
-            }
-        }
-    }
+    ]
 }

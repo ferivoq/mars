@@ -116,6 +116,7 @@ qml/settings/CONTEXT.md; the arrangement's `ScreenStage`/`ScreenTile`: qml/setti
 `ShortcutDemo.inputs: false` drops the keys and touchpad and lets the stage fill the demo's box (an explainer's demo is one: `binding: ({ combos: [], demo: "shake" })`)
 (the Welcome's key pages): the scene lays out at that size, so a wide box is a wide desktop.
 `DemoStage` loads the wallpaper only while on screen (`OnScreen.shown`): pages hold many demos.
+`DemoDock` is the dock rising from the screen's foot (scene `dock`; `Appear`, so it pops on the shell's `enter`); `DemoApp` draws `calculator` as a readout over a key grid. `arrangement` is two screens side by side. A window's `sunk` (with `sinkBy`) shrinks it into the dock; the bar's `pulse` swells one workspace dot on `Feels.pop`; `DemoSelection` labels the drawn area with its size at the real screen's scale; `DemoOsd` also knows `keyboard` (a level) and `camera`/`camera-off` (On/Off). The shortcut subpage (`ShortcutPage`, `ShortcutKeyRow` in settings/learn) puts a `ShortcutDemo` in a `SettingsGroup` over the "Keys" group.
 Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-shake's `max_scale`) redraws the arrow at that size from its tip, `brisk` lets the pointer follow quick strokes, and a window's `dented` bends only a circle under the pointer (`shaders/dent.frag`, mars-press's falloff, strength and radius scaled up for a small desktop) with its layer on only while it dents.
 - `PageNote` is a page's line of words between groups: `Tokens.pad` in from the column, wrapping,
   `sub` (or `empty`/`caption`). `ListOrSegmented` shows `choices` as a `ChoiceList` under a
@@ -126,13 +127,17 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   earlier load's late answer.
 - `GlyphChoices` picks one glyph of core's list (`{key, glyph, name}`, the name as tooltip) as
   a wrapping row of `Swatch`es with a `glyph`: the chosen one rings in the accent, a pick holds
-  through a HeldPick on `chosen` with `act` as PillRow's. Disabled, it fades by opacity alone: a
+  through a HeldPick on `chosen` with `act` as PillRow's and Segmented's. Disabled, it fades by opacity alone: a
   layer would cut the chosen ring off, which reaches outside the row.
 - `SampleChoice` is one small drawing picked from a row (Glass/Material looks, the bar's Shape):
   its children are the drawing, filling its tile, under the chosen and focus rings, press nudge,
   keys and `busy` spinner. `SampleChoices` is the row: its `options` ({key, name}) each get a
   `SampleChoice` drawing the `sample` component, which takes `key` and `corner`, and it holds
   the pick through a HeldPick as GlyphChoices. Glass, Shape and Layout are each one.
+- `SoundTile` is one sound on Settings > Sounds: its glyph in an accent badge, its name, and the
+  theme it plays from (a dot before it when picked by hand). A click or Space/Enter plays it, and
+  the badge fills while the preview plays; Change asks for its choices. Silent, it fades and
+  doesn't play.
 - `WallpaperSample` is the current wallpaper at a sample's size (one shared decode for all, since
   no smaller copy of the applied, recoloured picture exists) in a `RoundedLayer`, which cuts a
   full-width bar at its corners. A `GlassPane` on it is a glass shape at `area` (shares of the
@@ -144,7 +149,7 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   `PanelStandIn` puts one, in the panels' own material and corner, under a panel card drawn on
   a picture (the Theme preview's Music, Wi-Fi and notification), so it reads as it does on the
   desktop instead of as a bare tint over the windows.
-- `GlassRow` is the Glass row of Settings > Windows and the Material row of Bar & Panels: the
+- `GlassRow` is the Glass row on Bar & Panels' Material subpage: the
   choice's sentence and `GlassChoices`, a `GlassSample` per look, led by Follow windows for the
   panels (`followsWindows`). A sample is two windows (core's `ground` on the front one,
   `others_ground`, else `ground`, on the back one), or, given a `barShape`, that shape's
@@ -153,10 +158,16 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
 - `BarShapeChoices` picks the bar's shape from `BarShapeSample`s over the wallpaper: the bar as a
   top-edge strip, a rounded strip set in from the edges, or three pills, in the panels' look
   (ground 1 while `solid`).
-- `LayoutChoices` picks the window layout (Settings > Windows) from `LayoutSample`s over the
-  wallpaper: windows splitting the screen, a row of columns running off both edges, or windows
-  overlapping, in the windows' glass in effect, the focused one at its ground.
-- `ChoiceCard` is every card picked in a `ChoiceGrid` (`SchemeCard`, `SoundThemeCard`,
+- `WindowsDesk` is the picture at the top of Settings > Windows (and on its Custom glass subpage): the
+  wallpaper, a bar strip and four `DeskPane`s (Browser, Notes, Files, Terminal) laid out from the page's
+  `scene` (layout, spacing, corners, New window opens, Focused column, the glass `look`, the names of the
+  always-solid apps). A pane glides to its place on `Feels.glide`, fades in or out when the layout
+  has no such window, and takes its ground, corner and solid state on springs; it is a `GlassPane` over
+  the wallpaper, so the glass reads as the preset samples do. Over it a `DeskContent` draws the
+  window's stand-in (terminal lines, folders, a note, a page) at `Tokens.deskScreenWidth` and scales
+  it to the desk, so spacing and glass read against something. Gap and corner sizes are
+  `Tokens.deskGaps` and `Tokens.deskCorners`: a sketch's proportions, not Hyprland's pixels.
+- `ChoiceCard` is every card picked in a `ChoiceGrid` (`SchemeCard`,
   `PointerCard`'s card): the press nudge, Tab and Space/Enter, the `CardFace` with its chosen
   ring, the focus ring, hover and `ReleaseWithinBounds` tap, and `busy` as a spinner (after
   `Pending`'s wait) at the end of `nameLine`, whose words end at `nameEnd`. A card is only its
@@ -200,7 +211,8 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
 - `SettingsRow.detail` opens under the row in a `Grow`; it is made on open and destroyed
   `detailKeepMs` after closing, then `gc()`, so a closed row holds nothing. Rows inside a detail
   are `nested` (a lead one step in, at `textIndent`); under a Group's last row the last one
-  rounds to its corners.
+  rounds to its corners. Revealed rows (the glossary's) are `revealed`: at the page's left
+  edge with no divider above, so they read as one block with the row they open under.
 - `SettingsRow.titleRole` names the title's `Txt` role (`strong` while `titleStrong`).
   `FontRow` is a font's row in Settings > Fonts: its name (or the words given) at `specimen` size
   in its own face, loaded from `source` once `near`, led by a `RadioDot`; while `chosen` it is
@@ -225,14 +237,11 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   A mark's label is centred on its tick but kept inside the slider, so labels at the ends
   (`[[0, "Off"], [100, "Strong"]]`) line up with them.
 - Dragging into order (`Reorder`, worn through `Reordered`; rows take it by `ReorderGrip` or a
-  `ReorderHandle` (⠿) at their end; a `PillRow` by `reorderable`; a Menu's choices styled
+  `ReorderHandle` (⠿) at their end; a Menu's choices styled
   `"movable"`, whose order comes back through `moved` and `rearranged(list)`): the owner's model
   changes a moment after the drop, mid-glide, so `commit()` hands each item's distance still to go
   to the item now in its place and nothing jumps; no answer in 1.5 s and everything glides back.
-  A PillRow keeps showing `laid` until then (its Repeater rebuilds on every new `choices`), takes
-  the press with a MouseArea (the Flickable drags along the same axis and would steal a handler's),
-  and never writes `chosen` (that dropped the owner's binding: the first pill stayed lit). The
-  dropped row lands on `ARRIVE`; rows of different heights pass `spans`.
+  The dropped row lands on `ARRIVE`; rows of different heights pass `spans`.
 - `CarryChip` (drag/) is a small thing picked up and carried along a line (the bar's items in
   Settings > Bar): a faint fill with a hairline at rest, stronger on hover, the open hand over it
   and the closed hand while carried, lifted on `PRESS` (`chipLift` and the lifted shadow, an
@@ -240,6 +249,11 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   owner moves it. Its landing place is a `LandingSlot`. A rubber band past a limit is
   `Tokens.resisted`, the one curve `Elastic` and `Pager` stretch by (`Tokens.unresisted` is its
   inverse).
+- `BarTray` / `BarTrayChip` (parts/settings) are Settings > Bar's More items: a quiet card (title, hint,
+  `chips` a `ListModel` of `{itemId, name, glyph}` the owner keeps stable, so a held chip is never rebuilt) holding `Chip`-looking tiles that can be grabbed (`grabbed`,
+  `dragged`, `dropped`, in `frame`'s coordinates), pressed with Enter or Space (`activated`) and
+  faded while held; `pops` makes a chip spring in (`poppedId` on the tray picks which; `popped` says it is done). `BarLeavingChip` is the chip that shrinks and fades from a point to another (`from`, `to`, `gone`). `targeting` outlines the card as a drop target and `hovered` turns it to the
+  accent. `CarryChip.dragged` reports the pointer's `x` and `y` along its frame.
 - `BarGround` is one of the bar's faces, drawn by `bar/BarPlaces` for each row of
   `BarLayout.faces`: a `GlassFace`, or a plain fill while square and solid. A bar drawn over a
   picture (the Items editor, the Theme preview) passes that picture as `BarPlaces.backdrop` with

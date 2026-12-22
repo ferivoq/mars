@@ -186,12 +186,12 @@ SettingsPage {
             enabled: page.upscalerInstalled
         }
         SettingsRow {
-            nested: true
+            revealed: true
             title: "Render scale"
             sub: `In the game, choose Fullscreen and ${page.upscaledSize()}`
             visible: page.upscaleOn && page.upscalerInstalled
             trail: Component {
-                PillRow {
+                Segmented {
                     choices: [{ key: 0.5, name: "Performance" }, { key: 0.67, name: "Balanced" }, { key: 0.77, name: "Quality" }]
                     chosen: page.choices.render_scale ?? null
                     act: (key, done) => page.set({ render_scale: key }, done)

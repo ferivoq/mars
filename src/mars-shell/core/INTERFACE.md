@@ -217,7 +217,7 @@ subscriber leaves.
   observe mode), `unavailable` (backend not running: iwd, BlueZ, PipeWire), `unreachable` (a
   server on the web didn't answer: no internet, or the server is down), `timeout`, `canceled`,
   `failed` (the backend said no; `msg` is the user-facing text), `internal`.
-  **As built (camera):** `exists` (a name that is taken: `camera.save` with a built-in's name).
+  **As built (camera):** `exists` (a preset's name that is taken: `camera.save`, `camera.rename`, `audio.effects.save`, `audio.effects.rename`).
   **As built (files):** `exists` (a path that is taken: a pick's save answer without `replace`,
   `files.rename`, `fileops.new_folder`, undo).
   **As built (arrangement):** `unknown_thing` (no connected screen has that id),
@@ -578,7 +578,8 @@ Glyphs are sent as Nerd Font code points.
   `~/.oh-my-zsh/custom/*.zsh` (modules/CONTEXT.md, "settings").
 
 ### 3.1c `sounds`
-- State `sounds.catalog {events: [{id, label, kind: "alert"|"typing", follows_theme: b}],
+- State `sounds.catalog {events: [{id, label, kind: "alert"|"typing", group: "notifications"|"system",
+  follows_theme: b}],
   themes: [{id, name, sounds: [s]}]}` (the events in core's order; the themes from the repo's
   `theme/sounds/*.toml`, the Mars theme `mars-belen` first, then by name). An event with `follows_theme` false
   plays nothing unless picked. State `sounds {theme, volumes:
@@ -768,9 +769,9 @@ Glyphs are sent as Nerd Font code points.
   readers: i, effects: b, engine: "intel"|"libcamera"|"v4l2"|"remote"|"failed"|null,
   framing: "on"|"off"|"unavailable", apps: [s]}],
   selected: s|null, on: b, source: s|null, recording: b, preset: s|null, edited: b, values:
-  {exposure, shadows, warmth, saturation, contrast, brightness, skin, denoise, sharpness: i},
-  fps: i, flags: {mirror: b, effects: b, framing: b}, presets: [{name, own: b, values: {...}, fps: i}], ranges: {KEY: {min, max,
-  neutral, step}}, fps_choices: [30, 24, 15], usage: {watts: f|null}|null}`.
+  {shadows, warmth, saturation, contrast, brightness, skin, sharpness: i}, undoable: b,
+  flags: {mirror: b, effects: b, framing: b, low_light: b}, presets: [{name, own: b, values: {...}}],
+  ranges: {KEY: {min, max, neutral, step}}}`.
   - `service`: core has the service's snapshot (false before the first, while it is unreachable
     or refusing this session).
   - `off`, and each camera but `apps`, from the service's latest snapshot; no service: no
@@ -785,25 +786,22 @@ Glyphs are sent as Nerd Font code points.
   - `apps`: the apps reading that camera, by name (an unnamed one is left out).
   - `on`: the selected camera is `live` and not `off`; `source` its `engine` while on (never
     "failed"), else null.
-  - `preset`, `edited`, `values`, `fps`, `flags` are the selected camera's. `flags`: the
-    choices of `mirror` (never chosen: off), `effects` and `framing` (never chosen: the service's
+  - `preset`, `edited`, `values`, `flags` are the selected camera's. `flags`: the
+    choices of `mirror` and `low_light` (never chosen: off), `effects` and `framing` (never chosen: the service's
     default for the camera's kind: effects on for all but usb, framing for builtin alone); `{}` with no camera. They are
     choices: the camera's own `effects` and `framing` say what runs. `preset`: the
-    chosen one while it exists, `edited` when the values or fps differ from it; else the first
-    preset (arranged order) with exactly these values and fps (`edited` false); else null
+    chosen one while it exists, `edited` when the values differ from it; else the first
+    preset with exactly these values (`edited` false); else null
     (`edited` true).
-  - `presets`: built-ins and own ones in the arranged order, shared by every camera.
-  - `ranges`: exposure -3..3, shadows / warmth / sharpness -100..100, saturation 0..200 (neutral
-    100), contrast 50..150 (100), brightness -50..50, skin / denoise 0..100; neutral 0 unless
+  - `presets`: built-ins, then own ones in the order they were made, shared by every camera.
+  - `undoable`: `camera.undo` has something to bring back.
+  - `ranges`: shadows / warmth / sharpness -100..100, saturation 0..200 (neutral
+    100), contrast 50..150 (100), brightness -50..50, skin 0..100; neutral 0 unless
     given; step 1.
   - `apps` per camera, only while someone follows `camera` (else empty): programs other than
     mars-camera's and core's own captures with the camera's `device` open (a
     `/proc/PID/fd` link to it), named by a Hyprland window of the process or an ancestor (its
     desktop entry's name, else its class), else `comm`; deduplicated.
-  - `usage`: while `on` and someone follows `camera`, every 2 s, `watts` the package's (RAPL
-    through `mars-energy.socket`; null when unreadable). Null while not on and until two samples of the same camera exist.
-    The stream's own CPU and memory are not shown: it runs as the `mars-camera` user, whose
-    `/proc` core can't read.
 - `notice blocked KEY` from the service (an app opened a camera while `off`) posts a
   notification, "Camera is off" / "Press the camera key to turn it on." ("An app opened NAME.
   …" with several cameras), once per notice, by an acting core only.
@@ -811,22 +809,25 @@ Glyphs are sent as Nerd Font code points.
   settings.toml is written and the state shows it; the choice goes to the service after the
   reply (a service that isn't there gets it when it comes; its refusal is logged and tried again
   with the next snapshot):
-  - `camera.set {values?: {KEY: n}, fps?: i, mirror?: b, effects?: b, framing?: b}`: the
+  - `camera.set {values?: {KEY: n}, mirror?: b, effects?: b, framing?: b, low_light?: b}`: the
     selected camera's; numbers rounded and clamped to `ranges`; none of the keys, an unknown key,
-    a non-number, a non-boolean mirror, effects or framing or an fps not in `fps_choices` is
-    `bad_request`; no camera is `unavailable` "there's no camera". `mirror`, `effects` and
-    `framing` are no preset's: presets neither
-    set nor compare them. The chosen preset stays (so `edited` turns true). Fire-and-forget
+    a non-number or a non-boolean switch
+    is `bad_request`; no camera is `unavailable` "there's no camera". The switches are no
+    preset's: presets neither set nor compare them. The chosen preset stays (so `edited` turns true). Fire-and-forget
     calls are latest-wins per set of keys.
-  - `camera.preset {name}`: the selected camera's values and fps become the preset's, and it is
-    its chosen one; `not_found`.
-  - `camera.save {name}` (trimmed): an own preset from the selected camera's values and fps,
-    replacing an own one of that name, and it becomes that camera's chosen one. A built-in's
-    name (any case) is `exists`; empty is `bad_request`.
-  - `camera.forget {name}`: own only; a built-in is `bad_request`, else `not_found`. Its place in
-    `order` goes too, and every camera that had it chosen gets `preset = ""`.
-  - `camera.arrange {preset, before?}`: the preset's place among all; no `before`: last. An
-    unknown preset or `before` is `not_found`.
+  - `camera.preset {name}`: the selected camera's values become the preset's, and it is its
+    chosen one; `not_found`.
+  - `camera.save {name}` (trimmed): a new own preset from the selected camera's values, which
+    becomes its chosen one. A name that is taken, by a built-in or an own one (any case), is
+    `exists`; empty is `bad_request`.
+  - `camera.update {name}`: an own preset takes the selected camera's values and is its chosen
+    one; other cameras keep theirs. Not an own one: `not_found`.
+  - `camera.rename {name, to}`: own only, else `not_found`; `to` as for `save`. It keeps its place
+    and every camera that had it chosen follows.
+  - `camera.forget {name}`: own only, else `not_found`. Every camera that had it chosen keeps its
+    values and gets `preset = ""`.
+  - `camera.undo`: takes back the last `update`, `forget`, or `preset` that dropped edits, until
+    any other choice command; nothing to take back is `not_found`.
   - `camera.select {key}`: `select KEY` to the service; `{}` once it took it, `selected` already
     the key. A key not among `cameras` is `not_found`; no service `unavailable`; its refusal
     `failed`.
@@ -2863,10 +2864,10 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   (`/2/bands/1/gain`, `/-` appends; an inserted stage starts from its kind's values). Numbers are
   clamped to `ranges`; anything else that doesn't make a rack is `bad_request`. Setting a whole
   stage (`/3`) to `{kind}` resets it. Also `audio.effects.output {device, balance?, loud?}`,
-  `.save {device, name}` (an own preset from the rack), `.forget {name}`, `.arrange {preset, before?}` (a preset's place among all of them; no `before`: last), `.bypass {on, input?}`; `output` also takes the microphone's `boost` (dB, 0..24) and `hear`. Device
+  `.save {device, name}`, `.update {device, name}`, `.rename {name, to}`, `.forget {name}`, `.undo` (own presets, exactly as `camera.*` in 3.1g, the rack in place of the values), `.bypass {on, input?}`; `output` also takes the microphone's `boost` (dB, 0..24) and `hear`. Device
   entries add `balance`, `loud`, `curve` (97 points, dB), `handles` (per stage: `[[freq, dB]]`
   for an equalizer), `transfers` (per stage: output dB for inputs `transfer_range` in 2 dB steps,
-  compressor and limiter); top level adds `own_presets`, `preset_order` (built-ins and own, as arranged), `bypassed`.
+  compressor and limiter); `preset` is null when the rack is no preset's; top level adds `own_presets` (in the order they were made), `undoable`, `bypassed`.
 - **As built (privacy):** state `audio.in_use`, who reads a microphone, and the command
   `audio.microphones {mute}` that mutes every microphone read (3.17c).
 - **As built (apps):** list `audio.recording` (apps using a mic, rows as
@@ -3149,7 +3150,7 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   logo sits at: "left" or "right"; absent or anything else is "left"), and `start` and `end`
   (lists of item ids: the items before and after the workspace strip, in order).
 - State `bar {shape: s, solid: b, shortcuts: b, numbering: s, zero_icon: s, zero_icons: [{key, name, glyph}],
-  workspaces: s, logo: s, items: {start: [id], end: [id]}, moved: b, places: {left: [[id]],
+  workspaces: s, logo: s, items: {start: [id], end: [id]}, off: [id], moved: b, places: {left: [[id]],
   middle: [[id]], right: [[id]]}}`: the choices in effect, and every icon workspace 0 may show,
   in the order to offer them (the first is the default). From 0, workspace 1 is labelled with
   the icon and 2-10 with 1-9; from 1, 1-10 with their numbers (`hypr.bar`, `hypr.overview`).
@@ -3159,8 +3160,9 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   (`start` is read before `end`), and an item in neither list joins the run it belongs to by
   default, after the saved ones (before them for an extension item placed `first`). Nothing saved:
   `{start: [first extension items…, "calendar", "media", last ones…], end:
-  ["recording", …, "power"]}`. `moved` is true while `workspaces`, `logo` or `items` differ
-  from what nothing saved gives.
+  ["recording", …, "power"]}`. `off` are the item ids taken off the bar (saved in `[bar] off`,
+  known ids only, none nothing saved); `items` and `places` leave them out. `moved` is true
+  while `workspaces`, `logo`, `items` or `off` differ from what nothing saved gives.
 - `places` is the bar's layout, derived by core from `workspaces`, `logo` and `items`: each place
   a list of item groups in reading order, each group a list of item ids ("notifications" is the
   Mars logo, "workspaces" the strip; the others are "calendar", "media", "recording",
@@ -3172,16 +3174,19 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   them and `end` right; at a side both runs are one group, `start` first. The rules are in
   `modules/bar/CONTEXT.md`.
 - Command `bar.set {shape?: s, solid?: b, shortcuts?: b, numbering?: s, zero_icon?: s, workspaces?: s, logo?: s,
-  items?: {start: [id], end: [id]}}` (at least one) → `{}` once settings.toml has them and the
+  items?: {start: [id], end: [id]}, off?: [id]}` (at least one) → `{}` once settings.toml has them and the
   state shows them. A name not listed, or a `solid` or `shortcuts` that is not a JSON bool → `bad_request`, nothing written. A
   `shape` or `solid` also removes the legacy `background` key. `items` needs both lists,
-  which together hold every item id exactly once ("notifications" and "workspaces" are not
-  items); either may be empty. A missing, unknown or repeated id, or a missing list, is
-  `bad_request`, nothing written. A `numbering` then runs `eval mars_bind_workspace_keys()` so
+  which together hold every item id that is not off exactly once ("notifications" and
+  "workspaces" are not items, and cannot be taken off); either may be empty. A missing, unknown
+  or repeated id, an id that is off, or a missing list, is `bad_request`, nothing written. `off`
+  is the whole list of ids taken off the bar, each a known item once (`[]` brings all back); the
+  `items` asked beside it is checked against that list, else against the one saved. Taking an
+  item off leaves its saved place in the runs, so `off` alone brings it back where it was. A `numbering` then runs `eval mars_bind_workspace_keys()` so
   the SUPER+digit binds follow; Hyprland's answer other than `ok` (or no Hyprland) is `failed`,
   with the choice already saved. Acting.
   An `items` that is the default order removes `start` and `end` instead of writing them.
-- Command `bar.reset_places {}` → `{}`: removes `workspaces`, `logo`, `start` and `end` from
+- Command `bar.reset_places {}` → `{}`: removes `workspaces`, `logo`, `start`, `end` and `off` from
   `[bar]`, so the places are the defaults again; the shape, solidity, numbering and icon stay.
   Acting.
 
@@ -3233,8 +3238,10 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   (the first `*kbd_backlight*` LED), the night light (settings.toml `[nightlight]`, rendered to
   `$XDG_STATE_HOME/mars/nightlight.conf` for the mars-nightlight daemon; its state read by
   inotify from `$XDG_RUNTIME_DIR/mars-nightlight.state`; switching goes through its socket),
-  the lightbox boost (brightness to max while held, restored on release or disconnect).
+  the lightbox boost (brightness to max while held, restored on release or disconnect), and
+  outside monitors' brightness over DDC (`ddcutil`, keyed by connector).
 - State `display {backlight: {device, value: i, max: i, level: f}?, kbd: {level: i, max: i}?,
+  monitors: {CONNECTOR: {level: f, max: i}}?,
   nightlight: {running: b, on: b, held: b, until: epoch?, until_is: "sunset"|"sunrise"|"time"?,
   until_sun: epoch?, until_words: s, stated: s, sunset: epoch?, sunrise: epoch?, place_known: b,
   schedule: "off"|"sunset"|"custom", from: "HH:MM", to: "HH:MM", warmth: i, warmth_min: i,
@@ -3246,8 +3253,14 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   it), `stated` is the light's one line for Settings, the launcher and the OSD ("On until
   07:00", "Off"; "" while not running). `sunset`/`sunrise` are today's, from the zone's place, in Sunset
   mode only (absent otherwise, with no place, or on a polar day/night). `warmth_min`/`warmth_max`
-  are the accepted kelvin range. Nothing saved: custom, 21:00 to 07:00, 3400 K.
-- Commands: `display.brightness {step: "up"|"down"|"+N"|"-N"} | {set: f}`, `display.kbd {level}`,
+  are the accepted kelvin range. Nothing saved: custom, 21:00 to 07:00, 3400 K. `monitors`
+  holds only the lit outside screens that answered over DDC (absent when none); `level` is the
+  level asked for last, shown at once while the monitor is still being written.
+- Commands: `display.brightness {step: "up"|"down"|"+N"|"-N"} | {set: f}` with `screen?:
+  CONNECTOR` (none is the panel; a screen not in `monitors` is `unavailable`; a monitor's
+  change answers `{}` before it is written, and a failed write puts `level` back),
+  `display.monitors_read {}` (reads the monitors' levels again, in the background),
+  `display.kbd {level}`,
   `display.nightlight {on}` (→ `{}` once the daemon has it; `unavailable` when it isn't running),
   `display.nightlight_set {schedule?, from?, to?, warmth?}` (at least
   one; `from`/`to` "HH:MM" 24-hour, `warmth` whole kelvin 2700 to 5000; anything else, `from`
@@ -3268,8 +3281,9 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 ### 3.11 `osd`
 - Owns: the action queue for keys (strict order).
 - Events `osd.show {kind: "level"|"message", icon, text?, off?, detail?, value?, before?, muted?,
-  push?: -1|0|1, number: b, steps?: i, control?: "sink"|"source"|"backlight"}`. `detail` is a
-  message's second line.
+  push?: -1|0|1, number: b, steps?: i, control?: "sink"|"source"|"backlight", screen?}`. `detail`
+  is a message's second line. `screen` (a connector) names the outside monitor a brightness
+  pop-up shows; the ui's drag sends it back in `display.brightness {set, screen}`.
   Sent on the channel `osd`; `control` is "volume", "brightness", ….
 - Commands: `osd.volume {step}`, `osd.mic {}`, `osd.brightness {step}`,
   `osd.kbd {step: "up"|"down"|"cycle"}` (5 % of the light's max, at least one level; cycle goes off after the brightest), `osd.player {cmd}` (play-pause: status after 50 ms, then icon + title; next/previous: "Next" at once, the new title
@@ -3283,7 +3297,10 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   `osd.mic`, `osd.brightness {step}`, `osd.kbd {step}`, `osd.player {cmd}` act, in order, never
   merged when sent without an id; volume and mic go through `audio`'s commands
   (`--allow osd,audio`), the player through `media.control` (`--allow osd,media`), brightness
-  and the keyboard light through brightnessctl itself.
+  and the keyboard light through brightnessctl itself. `osd.brightness` acts on the screen with
+  focus (Hyprland's `monitors`): the panel as above, or when it is an outside monitor in
+  `display.monitors`, `display.brightness {step, screen}` (`--allow osd,display`); an outside
+  monitor not there gets nothing and no pop-up.
 
 ### 3.13 `media`
 - Owns: MPRIS on the session bus (players appearing and going, `Identity`, `GetConnectionUnixProcessID`

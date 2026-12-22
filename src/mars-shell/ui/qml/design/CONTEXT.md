@@ -466,7 +466,18 @@ the keys, under the row's middle.
   `ReflowColumn` is a Column whose rows glide to new places and fade in (`slideMs`). Its move
   also fades to 1: a move starting while a row still fades in cancels the fade, and the row
   would stay at whatever opacity it had.
-- `PresetRows` is the shared save/forget/reorder logic of a named preset list (`prefix`, `run`, `menu`, `names`, `chosen`, `own`).
+- `PresetRow` is the one way to pick, make and change named presets (Camera, Sound): one row and
+  its menu, never a list of rows with a save row under it. The menu holds the built-ins, then
+  "Yours", then New Preset…, and for a chosen own preset Rename… and Delete. After a change the
+  same row says Edited with Reset and Save as New… (Update for an own one). A name is typed in the
+  row, prefilled with a free one; leaving the row cancels (`InlineEdit.leaveCancels`; its own
+  buttons and another window don't count), so a click elsewhere never makes a preset.
+  `subjectKey` names what is being changed (a camera, a sound device): when it changes, the name
+  being typed, the problem shown and the undo toast go, since the verbs act on what is selected. The page gives it `builtIn` as `{key, name}`, `own` names,
+  the topic's `chosen` ("" for none, shown as Custom), `edited` and `undoable`, `subject` (args
+  every call carries) and an `UndoToast`. It calls `PREFIX.preset|save|update|rename|forget|undo`,
+  whose shared behaviour is core's `util/named_presets.rs`. Undo is offered only when core says
+  something was lost, and goes as soon as core can no longer undo.
 
 ## Timed switches
 

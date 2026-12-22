@@ -967,7 +967,14 @@ QtObject {
     readonly property int hyprGapsOut: hyprGaps.outer ?? 8
     readonly property int hyprBorder: 2
     readonly property int hyprRounding: 5
+    readonly property int deskWidth: 420
+    readonly property real deskAspect: 0.536
+    readonly property real deskBarShare: 0.07
+    readonly property var deskGaps: ({ none: 0, compact: 0.012, roomy: 0.03 })
+    readonly property var deskCorners: ({ sharp: 0, default: 4, rounder: 8 })
     readonly property real deskSplit: 0.55
+    readonly property int deskScreenWidth: 560
+    readonly property int deskPicksLeast: 340
     readonly property int saveBarRoom: 72
     readonly property int saveBarBelow: 18
     readonly property int saveBarLift: 24
@@ -978,6 +985,25 @@ QtObject {
     readonly property string glyphBell: "\u{F009A}"
     readonly property string glyphSoundLow: "\u{F057F}"
     readonly property string glyphSoundOff: "\u{F075F}"
+    readonly property string glyphAlertStop: "\u{F0029}"
+    readonly property string glyphTimer: "\u{F051B}"
+    readonly property string glyphPlug: "\u{F06A5}"
+    readonly property string glyphUnplug: "\u{F06A6}"
+    readonly property string glyphBatteryAlert: "\u{F0083}"
+    readonly property string glyphDone: "\u{F05E1}"
+    readonly property string glyphBellRing: "\u{F009E}"
+    readonly property string glyphLogin: "\u{F0342}"
+    readonly property var soundGlyphs: ({
+        "message": glyphBell, "message-new-instant": glyphInbox, "dialog-warning": glyphError,
+        "dialog-error": glyphAlertStop, "phone-incoming-call": glyphVoiceCall,
+        "alarm-clock-elapsed": glyphTimer, "audio-volume-change": glyphSound,
+        "screen-capture": glyphScreenshot, "power-plug": glyphPlug, "power-unplug": glyphUnplug,
+        "battery-low": glyphBatteryAlert, "device-added": glyphCable, "device-removed": glyphEject,
+        "complete": glyphDone, "bell": glyphBellRing, "desktop-login": glyphLogin,
+        "x-mars-key": glyphKeyboard, "x-mars-click": glyphMouse
+    })
+    readonly property int soundTileWidth: 130
+    readonly property int soundTileBadge: 34
     readonly property string glyphPaused: "\u{F0F65}"
     readonly property string glyphHuddle: "\u{F02CB}"
     readonly property int statusEmoji: 13
@@ -1022,9 +1048,17 @@ QtObject {
     readonly property int mirrorOffset: 8
     readonly property int arrangementTileGap: 8
     readonly property int tileNameLeast: 92
+    readonly property int arrangementGrabLeast: 44
+    readonly property int arrangementNameGap: 4
+    readonly property real arrangementZoomMost: 6
+    readonly property real arrangementWheelZoom: 1.2
+    readonly property real arrangementWheelPan: 0.4
+    readonly property int arrangementZoomTravel: 20
     readonly property int tilePicture: 320
     readonly property real tileLift: 0.035
     readonly property real chipLift: 0.06
+    readonly property real chipSmallest: 0.4
+    readonly property int outlineWidth: 1
     readonly property real tileDim: 0.4
     readonly property real deviceCornerShare: 0.1
     readonly property int deviceEdge: 1
