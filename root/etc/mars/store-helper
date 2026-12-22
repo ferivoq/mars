@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """The Store's root half: mars-store runs it through pkexec, and the verb picks the polkit action.
 
-  store-helper install PKG...   download, then install from the repos
+  store-helper install PKG...   sync, download, then install from the repos
   store-helper install-starting PKG... [--start UNIT...] [--join GROUP...] [--system-first]
                                 the upgrade (and cache trim) if --system-first, install as install
                                 does, then start the app's services and join its groups (SERVICES)
@@ -91,6 +91,11 @@ the packages are still in the cache and the databases are the ones the replace w
 against), or, when that can't work, says the replace didn't happen and what is no longer
 installed, and stops carrying it. Until repair has done that, every other verb is refused before
 acting, JOB left as it was: its own record would drop the replace.
+
+An install syncs first even without an upgrade: the plan was made from the Store's own fresh copy of
+the package lists, and pacman's can be older or, on a new machine, not there at all. The plan
+already asks for --system-first when the install itself would upgrade something installed; an
+installed dependency that is older than the lists but still satisfies the package is left as it is.
 
 Every upgrade brings Mars's repo packages (REPO_PACKAGES: its keyring, its mirror list and the
 Arch Archive day mars-snapshot names) first, in a transaction of their own, where any is installed
@@ -211,6 +216,8 @@ STEP = re.compile(r"\((\d+)/(\d+)\) (?:installing|upgrading|reinstalling|downgra
 PKGFILE = re.compile(r"(.+)-([^-]+-[^-]+)-[^-]+\.pkg\.tar(?:\.\w+)?")
 KEEP = 2
 LINE_LIMIT = 65536
+REASON_LIMIT = 200
+SUMMARY = re.compile(r"failed to (?:prepare|commit) transaction ")
 WHY = {"install": "Installing apps", "install-starting": "Installing apps", "remove": "Removing apps", "update": "Updating the system",
        "repair": "Repairing the system", "install-built": "Installing apps",
        "replace": "Replacing software"}
@@ -220,7 +227,8 @@ FAILURES = [
     ("conflict", ("conflicting files", "are in conflict", "conflicting dependencies",
                   "unresolvable package conflicts", "mars-store: not one the plan replaces")),
     ("download_failed", ("failed retrieving file", "failed to retrieve some files",
-                         "failed to synchronize")),
+                         "failed to synchronize all databases (download library error)")),
+    ("not_found", ("target not found",)),
 ]
 MESSAGES = {
     "canceled": "Canceled.",
@@ -228,6 +236,7 @@ MESSAGES = {
     "no_space": "There isn't enough free space on the disk.",
     "conflict": "This clashes with software that's already installed.",
     "download_failed": "Couldn't download everything. Check the connection and try again.",
+    "not_found": "The package repositories don't have this any more.",
     "pacman_failed": "Something went wrong.",
 }
 REPLACE_CUT_OFF = "A replace was cut off before it finished. Repair the system first, then try again."
@@ -413,7 +422,8 @@ class Job:
             self.unit = None
             canceled = self.canceled and not self.changing
             if code != 0 or canceled and not quiet:
-                raise Failed("canceled" if canceled else classify(lines))
+                why = "canceled" if canceled else classify(lines)
+                raise Failed(why, reason(why, lines))
 
     def cache_entries(self) -> set[str]:
         found = set()
@@ -473,6 +483,15 @@ def classify(lines) -> str:
         if any(n in text for n in needles):
             return code
     return "pacman_failed"
+
+
+def reason(code: str, lines) -> str | None:
+    """pacman's own last error, for a failure Mars has no words for"""
+    if code != "pacman_failed":
+        return None
+    said = [line.removeprefix("error: ").strip() for line in lines if line.startswith("error: ")]
+    causes = [line for line in said if not SUMMARY.match(line)] or said
+    return f"Something went wrong: {causes[-1][:REASON_LIMIT].rstrip('.')}." if causes else None
 
 
 def read_removed() -> set[str]:
@@ -577,7 +596,7 @@ def repo_packages() -> list[str]:
 
 def upgrade(job: Job, names: list[str], anyway: bool = False) -> None:
     targets = ["--", *names] if names else []
-    job.run(["pacman", "-Sy", "--noconfirm"], "download")
+    sync(job)
     end_holds(job)
     if repo := repo_packages():
         held = set(query_conf("IgnorePkg"))
@@ -593,7 +612,13 @@ def upgrade(job: Job, names: list[str], anyway: bool = False) -> None:
         drop_holds(job, names)
 
 
+def sync(job: Job) -> None:
+    job.run(["pacman", "-Sy", "--noconfirm"], "download")
+
+
 def install(job: Job, call: Call) -> dict:
+    if not call.system_first:
+        sync(job)
     job.run(["pacman", "-Sw", "--needed", "--noconfirm", "--", *call.names], "download")
     job.run(["pacman", "-S", "--needed", "--noconfirm", "--", *call.names], "install", True)
     note_removed(call.names, False)
@@ -917,6 +942,8 @@ def install_built(job: Job, call: Call) -> dict:
     clear_builds()
     try:
         if call.names:
+            if not call.system_first:
+                sync(job)
             job.run(["pacman", "-Sw", "--needed", "--noconfirm", "--", *call.names], "download")
             job.run(["pacman", "-S", "--needed", "--asdeps", "--noconfirm", "--", *call.names], "install",
                     True, quiet=True)
@@ -1208,7 +1235,7 @@ def run_job(call: Call) -> int:
     job.call = call
     job.carried = carried
     threading.Thread(target=job.listen, daemon=True).start()
-    stop_unit("mars-store-download.service")
+    stop_unit("mars-store-lists.service")
     write_job(call.verb, call.names, job.carried)
     try:
         extra = VERBS[call.verb][0](job, call)
