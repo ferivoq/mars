@@ -140,7 +140,8 @@ std::expected<SPlace, std::string> placeFor(const SLaunch& launch) {
         return std::unexpected("no such workspace");
     if (!WS->space())
         return std::unexpected("workspace has no layout");
-    if (Fullscreen::controller()->hasFullscreen(WS, std::nullopt))
+    const auto COVERED_BY = Fullscreen::controller()->getFullscreenModes(WS, std::nullopt).internal;
+    if (COVERED_BY == Fullscreen::FSMODE_FULLSCREEN)
         return std::unexpected("workspace has a fullscreen window");
     SPlace place{.ws = WS, .plan = {}, .floatBox = {}};
     if (!launch.appClass.empty()) {
@@ -154,7 +155,9 @@ std::expected<SPlace, std::string> placeFor(const SLaunch& launch) {
         if (!BOX)
             return std::unexpected(BOX.error());
         place.floatBox = *BOX;
-    } else if (!isDwindle(WS->space()) && !isScrolling(WS->space()))
+    } else if (COVERED_BY != Fullscreen::FSMODE_NONE)
+        return std::unexpected("tiles under a maximized window");
+    else if (!isDwindle(WS->space()) && !isScrolling(WS->space()))
         return std::unexpected("layout is neither dwindle nor scrolling");
     return place;
 }

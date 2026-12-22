@@ -115,12 +115,21 @@ std::optional<Vector2D> onPredictSize(Layout::CLayoutManager* self) {
     return reinterpret_cast<PredictSizeFn>(g_predictSizeHook->m_original)(self);
 }
 
-void onRenderWindows(Render::IHyprRenderer* self, Render::CRenderContext& ctx, PHLMONITOR mon, PHLWORKSPACE ws, const Time::steady_tp& time, Render::eSceneMode mode) {
-    const auto DRAW_WINDOWS = [&] { reinterpret_cast<RenderWindowsFn>(g_renderWindowsHook->m_original)(self, ctx, mon, ws, time, mode); };
+void renderWithCards(CFunctionHook* hook, Render::IHyprRenderer* self, Render::CRenderContext& ctx, const PHLMONITOR& mon, const PHLWORKSPACE& ws, const Time::steady_tp& time,
+                     Render::eSceneMode mode) {
+    const auto DRAW_WINDOWS = [&] { reinterpret_cast<RenderWindowsFn>(hook->m_original)(self, ctx, mon, ws, time, mode); };
     if (!mon || !ws || g_cards.empty())
         return DRAW_WINDOWS();
     refreshFloating();
     drawWithCards(ctx, mon, ws, mode, DRAW_WINDOWS);
+}
+
+void onRenderWindows(Render::IHyprRenderer* self, Render::CRenderContext& ctx, PHLMONITOR mon, PHLWORKSPACE ws, const Time::steady_tp& time, Render::eSceneMode mode) {
+    renderWithCards(g_renderWindowsHook, self, ctx, mon, ws, time, mode);
+}
+
+void onRenderCovered(Render::IHyprRenderer* self, Render::CRenderContext& ctx, PHLMONITOR mon, PHLWORKSPACE ws, const Time::steady_tp& time, Render::eSceneMode mode) {
+    renderWithCards(g_renderCoveredHook, self, ctx, mon, ws, time, mode);
 }
 
 void setHook(CFunctionHook* hook, bool on) {
@@ -138,8 +147,10 @@ void setCloseHook(bool on) {
 }
 
 void setHooks(bool cards, bool claims) {
-    if (cards)
+    if (cards) {
         setHook(g_renderWindowsHook, true);
+        setHook(g_renderCoveredHook, true);
+    }
     if (claims) {
         setHook(g_commitWindowHook, true);
         setHook(g_predictSizeHook, true);
@@ -149,8 +160,10 @@ void setHooks(bool cards, bool claims) {
     if (cards && claims)
         return;
     g_tidy = g_pEventLoopManager->doLaterLock([] {
-        if (g_cards.empty())
+        if (g_cards.empty()) {
             setHook(g_renderWindowsHook, false);
+            setHook(g_renderCoveredHook, false);
+        }
         if (!handingOff())
             setHook(g_borderDrawHook, false);
         if (!placedAny()) {

@@ -6,6 +6,7 @@ namespace mars_hyprskeleton {
 
 inline CFunctionHook*          g_updateTiledAlgoHook = nullptr;
 inline CFunctionHook*          g_renderWindowsHook   = nullptr;
+inline CFunctionHook*          g_renderCoveredHook   = nullptr;
 inline CFunctionHook*          g_commitWindowHook    = nullptr;
 inline CFunctionHook*          g_predictSizeHook     = nullptr;
 inline CFunctionHook*          g_setGradientHook     = nullptr;
@@ -27,6 +28,7 @@ void onCommitWindow(Desktop::View::CWindow* self, bool initial);
 bool onReadStaticRules(Desktop::Rule::CWindowRuleApplicator* self, bool preRead);
 std::optional<Vector2D> onPredictSize(Layout::CLayoutManager* self);
 void onRenderWindows(Render::IHyprRenderer* self, Render::CRenderContext& ctx, PHLMONITOR mon, PHLWORKSPACE ws, const Time::steady_tp& time, Render::eSceneMode mode);
+void onRenderCovered(Render::IHyprRenderer* self, Render::CRenderContext& ctx, PHLMONITOR mon, PHLWORKSPACE ws, const Time::steady_tp& time, Render::eSceneMode mode);
 void setHook(CFunctionHook* hook, bool on);
 void setCloseHook(bool on);
 bool hooked(CFunctionHook* hook);

@@ -36,12 +36,18 @@ A rule the plugin can't decide (title, content, xwayland, a tag another such rul
 fullscreen, maximize, group, monitor or pseudo rule, a border, decorate or size-limit rule on a
 floating window, or a float on another workspace refuses the card.
 
+On a workspace with a maximized window only a floating card is shown: the window it waits for opens
+on top, while a tiled one would open underneath. A fullscreen window refuses every card.
+
 ## What a card is drawn over
 
 A card in a tiled slot is drawn below every window. A floating card is drawn above its workspace's
 windows, as the window it waits for will open on top. Once that window opens, the card is drawn
 right below it and its border right above, so the two crossfade as one wherever the window is in
 the stack.
+
+Hyprland draws a workspace that a maximized window covers with a function of its own
+(`renderWorkspaceWindowsFullscreen`), so both render functions are hooked.
 
 ## Lua
 

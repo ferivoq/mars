@@ -42,6 +42,11 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
                                                   "Hyprutils::Memory::CSharedPointer<Workspace::CHLWorkspace>, std::chrono::time_point<std::chrono::_V2::steady_clock, "
                                                   "std::chrono::duration<long, std::ratio<1l, 1000000000l> > > const&, Render::eSceneMode)",
                                                   rc<void*>(&onRenderWindows));
+    g_renderCoveredHook   = mars_hypr::createHook(PHANDLE, "mars-hyprskeleton", "renderWorkspaceWindowsFullscreen",
+                                                  "Render::IHyprRenderer::renderWorkspaceWindowsFullscreen(Render::CRenderContext&, Hyprutils::Memory::CSharedPointer<Monitor::CMonitor>, "
+                                                  "Hyprutils::Memory::CSharedPointer<Workspace::CHLWorkspace>, std::chrono::time_point<std::chrono::_V2::steady_clock, "
+                                                  "std::chrono::duration<long, std::ratio<1l, 1000000000l> > > const&, Render::eSceneMode)",
+                                                  rc<void*>(&onRenderCovered));
     g_commitWindowHook    = mars_hypr::createHook(PHANDLE, "mars-hyprskeleton", "commitWindow", "Desktop::View::CWindow::commitWindow(", rc<void*>(&onCommitWindow));
     g_predictSizeHook     = mars_hypr::createHook(PHANDLE, "mars-hyprskeleton", "predictSizeForNewTiledTarget", "Layout::CLayoutManager::predictSizeForNewTiledTarget(", rc<void*>(&onPredictSize));
     g_setGradientHook     = mars_hypr::createHook(PHANDLE, "mars-hyprskeleton", "setTarget", "CAnimatedDecorationGradient::setTarget(", rc<void*>(&onSetGradient));
@@ -68,10 +73,10 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 APICALL EXPORT void PLUGIN_EXIT() {
     g_openEarlyListener.reset();
     g_workspaceRemovedListener.reset();
-    for (auto* hook : {g_updateTiledAlgoHook, g_renderWindowsHook, g_commitWindowHook, g_predictSizeHook, g_setGradientHook, g_borderDrawHook, g_closeWindowHook, g_readRulesHook, g_scrollingNewTargetHook})
+    for (auto* hook : {g_updateTiledAlgoHook, g_renderWindowsHook, g_renderCoveredHook, g_commitWindowHook, g_predictSizeHook, g_setGradientHook, g_borderDrawHook, g_closeWindowHook, g_readRulesHook, g_scrollingNewTargetHook})
         if (hook)
             HyprlandAPI::removeFunctionHook(PHANDLE, hook);
-    g_updateTiledAlgoHook = g_renderWindowsHook = g_commitWindowHook = g_predictSizeHook = g_setGradientHook = g_borderDrawHook = g_closeWindowHook = g_readRulesHook = g_scrollingNewTargetHook = nullptr;
+    g_updateTiledAlgoHook = g_renderWindowsHook = g_renderCoveredHook = g_commitWindowHook = g_predictSizeHook = g_setGradientHook = g_borderDrawHook = g_closeWindowHook = g_readRulesHook = g_scrollingNewTargetHook = nullptr;
     g_hooked.clear();
     std::vector<std::string> tokens;
     for (const auto& r : g_reservations)
