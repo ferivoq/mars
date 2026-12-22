@@ -237,7 +237,10 @@ its `mars.capabilities` answer lists `mars.notification` (`LaptopNotifications.l
   `NotificationsListener.stop` asks for a rebind first, which puts that right. Off, or access taken away,
   clears every laptop with an empty `active`, also one that links later.
 - A link replaced while the laptop stayed linked (`linkReplaced`) may have lost packets, so
-  everything goes again, silent; so does a send the link refused, 5 s later. At most 40 notes go.
+  everything goes again; so does a send the link refused, 5 s later. The newest 40 notes go,
+  oldest first, after the `active` that lists them. One posted over a minute ago goes silent, so
+  the laptop files it without a toast; a newer one keeps its own `silent`, since the first send
+  may be the one that was lost (`NotifyRules.isNews`).
 - What travels (`NotifyRules`, pure, `NotifyRulesTest`): not our own, not ongoing or a
   foreground service, not a group summary, not media, importance LOW or above (MIN/NONE stay),
   some words. Apps the laptop's Inbox already shows start off: `NotifyRules.INBOX_COVERED`, the

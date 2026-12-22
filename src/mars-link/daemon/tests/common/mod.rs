@@ -38,7 +38,7 @@ pub(crate) const WAIT: Duration = Duration::from_secs(10);
 
 pub(crate) struct Running {
     bus: Child,
-    daemon: Child,
+    pub(crate) daemon: Child,
     pub(crate) state: PathBuf,
 }
 

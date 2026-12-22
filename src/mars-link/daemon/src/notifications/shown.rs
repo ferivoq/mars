@@ -63,6 +63,13 @@ pub(crate) enum ServerChange {
     New { lost_notes: bool },
 }
 
+#[derive(Debug, PartialEq)]
+pub(crate) enum Room {
+    Free,
+    MadeBy(Box<Shown>),
+    Full,
+}
+
 #[derive(Serialize, Deserialize)]
 struct Dismissed {
     key: String,
@@ -93,10 +100,21 @@ impl Book {
         self.devices.get(device)?.get(key)
     }
 
-    pub(crate) fn has_room(&self, device: &str, key: &str) -> bool {
-        self.devices
-            .get(device)
-            .is_none_or(|notes| notes.len() < MOST_SHOWN || notes.contains_key(key))
+    pub(crate) fn make_room(&mut self, device: &str, key: &str, posted: u64) -> Room {
+        let Some(notes) = self.devices.get_mut(device) else {
+            return Room::Free;
+        };
+        if notes.len() < MOST_SHOWN || notes.contains_key(key) {
+            return Room::Free;
+        }
+        let oldest = notes
+            .iter()
+            .min_by_key(|(_, shown)| (shown.posted, shown.id))
+            .filter(|(_, shown)| shown.posted <= posted)
+            .map(|(key, _)| key.clone());
+        oldest
+            .and_then(|key| notes.remove(&key))
+            .map_or(Room::Full, |shown| Room::MadeBy(Box::new(shown)))
     }
 
     pub(crate) fn shown_mut(&mut self, device: &str, key: &str) -> Option<&mut Shown> {
@@ -283,16 +301,33 @@ mod tests {
     }
 
     #[test]
-    fn one_device_shows_only_so_many_notes() {
+    fn a_full_device_lets_its_oldest_note_go_for_a_newer_one() {
         let mut book = Book::default();
         for index in 0..MOST_SHOWN {
             let key = index.to_string();
-            assert!(book.has_room(TABLET, &key));
-            book.record(TABLET, &key, Shown::of(1, &note(&key, "hi")));
+            let posted = 100 + u64::try_from(index).unwrap();
+            assert_eq!(book.make_room(TABLET, &key, posted), Room::Free);
+            book.record(TABLET, &key, posted_at(&key, "hi", posted));
         }
-        assert!(!book.has_room(TABLET, "one more"));
-        assert!(book.has_room(TABLET, "0"));
-        assert!(book.has_room("phone", "one more"));
+        assert_eq!(book.make_room(TABLET, "0", 100), Room::Free, "an update");
+        assert_eq!(book.make_room("phone", "one more", 500), Room::Free);
+        assert_eq!(book.make_room(TABLET, "older", 99), Room::Full);
+        assert!(book.shown(TABLET, "0").is_some());
+        let made = book.make_room(TABLET, "newer", 500);
+        assert!(matches!(made, Room::MadeBy(oldest) if oldest.posted == 100));
+        assert!(book.shown(TABLET, "0").is_none());
+        assert_eq!(book.make_room(TABLET, "newer", 500), Room::Free);
+    }
+
+    #[test]
+    fn a_full_device_that_tells_no_times_lets_its_first_note_go() {
+        let mut book = Book::default();
+        for id in (1..).take(MOST_SHOWN) {
+            let key = id.to_string();
+            book.record(TABLET, &key, Shown::of(id, &note(&key, "hi")));
+        }
+        let made = book.make_room(TABLET, "one more", 0);
+        assert!(matches!(made, Room::MadeBy(first) if first.id == 1));
     }
 
     #[test]

@@ -33,6 +33,7 @@ use self::note::device_action;
 use self::replies::Replies;
 use self::server::Server;
 use self::shown::Book;
+use self::shown::Room;
 use self::shown::ServerChange;
 use self::shown::Shown;
 use crate::Radios;
@@ -330,9 +331,16 @@ impl Mirror {
         }
         let shown = self.book.shown(&device, &note.key);
         let replaces = shown.map_or(0, |shown| shown.id);
-        if !self.book.has_room(&device, &note.key) {
-            log::debug!("{peer} shows too many notifications; one more dropped");
-            return;
+        match self.book.make_room(&device, &note.key, note.posted) {
+            Room::Free => {}
+            Room::MadeBy(oldest) => {
+                self.save();
+                self.server.close(oldest.id).await;
+            }
+            Room::Full => {
+                log::debug!("{peer} shows as many newer notifications as fit; one dropped");
+                return;
+            }
         }
         self.show(peer, note, replaces, None).await;
     }
