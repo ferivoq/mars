@@ -8,6 +8,7 @@ use crate::modules::display::Direction;
 use crate::modules::display::NightLightNow;
 use crate::modules::display::Step;
 use crate::modules::display::Stepped;
+use crate::modules::display::floor_of;
 use crate::modules::display::keyboard_step;
 use crate::modules::display::set_level_command;
 use crate::modules::display::step_command;
@@ -59,6 +60,18 @@ pub(super) enum BacklightReading {
     Read(Backlight),
 }
 
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(super) enum Focus {
+    Panel,
+    Outside(String),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) struct MonitorLevel {
+    pub(super) level: i64,
+    pub(super) max: i64,
+}
+
 pub(super) trait World {
     fn level(&mut self, device: Device) -> (f64, bool);
     fn loudest(&mut self, device: Device) -> f64;
@@ -67,6 +80,9 @@ pub(super) trait World {
     fn backlight(&mut self) -> BacklightReading;
     fn keyboard_light(&mut self) -> BacklightReading;
     fn brightnessctl(&mut self, args: &[String]);
+    fn focus(&mut self) -> Focus;
+    fn monitor_level(&mut self, screen: &str) -> Option<MonitorLevel>;
+    fn step_monitor(&mut self, screen: &str, step: &str) -> bool;
     fn player(&mut self, command: &str);
     fn player_playing(&mut self) -> bool;
     fn player_title(&mut self) -> String;
@@ -122,6 +138,39 @@ fn mic(world: &mut dyn World) {
 }
 
 fn brightness(arg: &str, world: &mut dyn World) -> Result<(), Refused> {
+    match world.focus() {
+        Focus::Panel => panel_brightness(arg, world),
+        Focus::Outside(screen) => monitor_brightness(arg, &screen, world),
+    }
+}
+
+fn monitor_brightness(arg: &str, screen: &str, world: &mut dyn World) -> Result<(), Refused> {
+    let Some(before) = world.monitor_level(screen) else {
+        return Ok(());
+    };
+    let step = Step::parse(arg).ok_or(Refused::WrongArguments)?;
+    if before.max <= 0 {
+        return Err(Refused::Unreadable);
+    }
+    let push = match step.direction {
+        Direction::Up if before.level >= before.max => 1,
+        Direction::Down if before.level <= floor_of(before.max) => -1,
+        _ => 0,
+    };
+    if push == 0 && !world.step_monitor(screen, arg) {
+        return Ok(());
+    }
+    let after = world.monitor_level(screen).unwrap_or(before);
+    let top = before.max as f64;
+    world.show(json!({
+        "kind": "level", "icon": "sun", "value": after.level as f64 / top,
+        "before": before.level as f64 / top, "muted": false, "push": push, "number": true,
+        "control": "brightness", "screen": screen,
+    }));
+    Ok(())
+}
+
+fn panel_brightness(arg: &str, world: &mut dyn World) -> Result<(), Refused> {
     let backlight = match world.backlight() {
         BacklightReading::Missing => return Ok(()),
         BacklightReading::Unreadable => return Err(Refused::Unreadable),

@@ -76,6 +76,8 @@ fwupd
 libarchive 7zip
 # volume/brightness keys (mars-osd) and the Sound panel
 wireplumber brightnessctl
+# external monitors' brightness over DDC (Settings > Arrangement, the brightness keys)
+ddcutil
 # the Sound panel's effects (PipeWire runs them): compressor, limiter, gate, bass and treble
 # overtones; noise removal for the microphone
 # (pipewire-audio is the LADSPA host they ask for: without it pacman picks Ardour, a whole DAW;
