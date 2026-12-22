@@ -2035,6 +2035,14 @@ source of kind text, MIME, item count and image size; this adds what it doesn't.
   on_disk, files, folders, unreadable, other_mounts, done, stalled}` every 250 ms while walking
   and at the end. Hard links count once, links count as themselves, other mounts are not
   entered. Unfollowing stops the walk; a finished result is kept 30 s.
+- State `props.folder_size/PATH` (one absolute path as one encoded segment): `{bytes, partial, done}`, what a
+  folder's files add up to (`bytes` as above, the same size `files.folder` rows give a file), for a
+  row on screen or a chosen folder. `done: false` while the number still grows, every 250 ms;
+  `partial` when some folder inside couldn't be read or is another mount or btrfs subvolume. `{}` for what isn't measured: a link, a file,
+  a path that is gone, a folder that can't be opened, and network, FUSE and virtual file systems. A
+  walk starts 70 ms after the follow, at most two run at once, and unfollowing stops it. A
+  finished size is kept 5 min after its last follower (512 at most): a new follow gets it at once
+  and it is measured again.
   LEVEL is `write` (read and write), `read`, `write_only` or `none`, from the read and write
   bits of that class.
 - `props.permissions {paths, mode?: "0640" | set?: {who: owner|group|other|all, level: LEVEL} |
