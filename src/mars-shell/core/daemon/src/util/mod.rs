@@ -38,6 +38,7 @@ pub mod machine_sleep;
 pub mod memory_info;
 pub mod method_calls;
 pub mod name_owner;
+pub mod named_presets;
 pub mod objmgr;
 pub mod offered_record;
 pub mod online;

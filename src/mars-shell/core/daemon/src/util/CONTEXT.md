@@ -297,6 +297,12 @@ answers), quoting as `http::quote` does for a path.
   characters so the result fits `LONGEST_NAME_BYTES` (255). `cut_to_fit` is that cut. Copies,
   moves and extractions (fileops), the trash and saved wallpapers all name through it.
 
+## Named presets (named_presets.rs)
+
+Presets people name themselves (camera, sound effects) all go through `OwnPresets`, so a name is
+refused the same way everywhere, whatever its case. Saving never replaces: `update` is the only
+way to change one. The errors' words are shown to people as they are.
+
 ## Wire names (wire_name.rs)
 
 `named_on_the_wire!(T, ...)` gives a serde unit enum `Display` and `FromStr` through its serde

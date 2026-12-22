@@ -1,10 +1,10 @@
 use super::choice::Choice;
-use super::commands;
 use super::control::{self, ControlError};
 use super::flag::Flag;
 use super::requests::Asked;
 use super::runner::Runner;
 use super::snapshot::CameraFacts;
+use super::table_write;
 use crate::modules::theme::settings_file::{
     CAMERA_EACH, CAMERA_FPS, CAMERA_PRESET, CAMERA_SELECTED, CAMERA_VALUES, Entry,
 };
@@ -33,7 +33,7 @@ impl Runner {
             return;
         }
         if let Err(error) = self
-            .written(vec![commands::camera_table_write(entries)])
+            .written(vec![table_write::camera_table_write(entries)])
             .await
         {
             log::warn!("camera: moving the old camera settings: {}", error.msg);
@@ -96,9 +96,11 @@ impl Runner {
                 .setting
                 .cameras
                 .iter()
-                .map(|(camera, stored)| (camera.clone(), Choice::from_setting(stored).entry()))
+                .map(|(camera, stored)| {
+                    (camera.clone(), Choice::from_setting(camera, stored).entry())
+                })
                 .collect();
-            let moved = Choice::from_setting(&self.setting.flat).entry();
+            let moved = Choice::from_setting(&camera.key, &self.setting.flat).entry();
             cameras.push((camera.key.clone(), moved));
             entries.push((CAMERA_EACH.to_string(), Entry::Table(cameras)));
         }

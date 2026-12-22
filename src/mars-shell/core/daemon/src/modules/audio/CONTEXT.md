@@ -190,10 +190,10 @@ with LSP plugins 50 MB and 3.4-4.8 %.
   are two biquads (24 dB/octave).
 - Tunings are saved per output `node.name` in `$XDG_STATE_HOME/mars/sound/tuning.json`, with
   the user's own presets; an output with none is Flat. A tuning's `preset` names a built-in or
-  an own preset; `edited` is the rack differing from it (or the preset being gone). `order` in
-  the same file is every preset's place, built-ins too; `preset_order` lists both directions'
-  presets and the panel leaves out the other direction's built-ins, so `arrange` names the
-  preset and the one it goes before instead of an index.
+  an own preset; `edited` is the rack differing from it. Own presets follow
+  `util/named_presets.rs`, both directions sharing one list; a forgotten one leaves its devices
+  with no preset (`""`) and their sound as it was. `order` in the same file is the order own
+  presets were made in; built-in names in it (from when the list could be rearranged) are ignored.
 - An output's balance is a `linear` gain per side after the last effect. It is in every chain,
   at 1.0 when centred, so dragging it never changes the graph's shape; a balance alone (no
   effects) is a chain too. "Above 100%" is no gain in the chain: a device's `loudest` (1.53 or
