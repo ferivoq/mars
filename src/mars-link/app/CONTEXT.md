@@ -198,27 +198,7 @@ Laptops draw a linked device in its home-screen wallpaper's colours, never its p
 
 ## Device info (`backends/mars/info/`)
 
-The laptop shows this device's battery, storage, model and Android version. Device → laptop
-`mars.device.info {battery 0-100, charging, fullIn (min or -1), batteryTemp? (tenths °C),
-storageFree, storageTotal, model, android, playing: {title, artist, playing}|null}`, always the
-full body; laptop → device `mars.device.info.ask {}`. The laptop's side: `../daemon/CONTEXT.md`
-(`DeviceInfo()`). `Info.kt` owns the state (one worker thread);
-`InfoPackets.kt` builds the body (pure, unit-tested in `InfoPacketsTest`).
-- `mars.device.info` (always the full body) goes to a laptop when its link opens and in answer
-  to its `mars.device.info.ask`, and to every linked laptop when the battery level or charging
-  state changes. `fullIn` or `batteryTemp` alone changing sends nothing.
-- Battery: the `ACTION_BATTERY_CHANGED` receiver is registered while at least one laptop is
-  linked and unregistered when the last link ends, so nothing runs unlinked. `charging` is
-  "plugged in" (`EXTRA_PLUGGED != 0`), level is `EXTRA_LEVEL * 100 / EXTRA_SCALE`, `fullIn` is
-  `computeChargeTimeRemaining()` in minutes, -1 when unknown or not plugged in. `batteryTemp`
-  is `EXTRA_TEMPERATURE` as Android gives it (tenths of °C), left out when the intent has none;
-  it rides along with the battery fields, never its own send. A link opening or an ask re-reads
-  the sticky intent.
-- Storage: `StatFs` on the data partition (`Environment.getDataDirectory()`, the same partition
-  as the primary shared storage), read only on link open and on ask; a battery change reuses it.
-- `model` = `Build.MODEL`, `android` = `Build.VERSION.RELEASE`.
-- `playing` is always null: the app reads no other app's media session (the notification listener
-  below skips media notifications; the MPRIS plugin only publishes the laptop's media).
+Battery, storage and model for the laptop: `info/CONTEXT.md`.
 
 ## Notifications on the laptop (`backends/mars/notify/`)
 
@@ -237,7 +217,8 @@ its `mars.capabilities` answer lists `mars.notification` (`LaptopNotifications.l
   `NotificationsListener.stop` asks for a rebind first, which puts that right. Off, or access taken away,
   clears every laptop with an empty `active`, also one that links later.
 - A link replaced while the laptop stayed linked (`linkReplaced`) may have lost packets, so
-  everything goes again; so does a send the link refused, 5 s later. The newest 40 notes go,
+  everything goes again, the capabilities too (a lost introduction left the laptop with no notes
+  and no calling); so does a send the link refused, 5 s later. The newest 40 notes go,
   oldest first, after the `active` that lists them. One posted over a minute ago goes silent, so
   the laptop files it without a toast; a newer one keeps its own `silent`, since the first send
   may be the one that was lost (`NotifyRules.isNews`).
@@ -302,70 +283,7 @@ its `mars.capabilities` answer lists `mars.notification` (`LaptopNotifications.l
 
 ## Calls on the laptop (`backends/mars/call/`)
 
-A ringing or active call shows on a laptop whose `mars.capabilities` answer lists `mars.call`
-(`LaptopCalls.laptopAnswered`); packets: `../daemon` and `CALLS.plan.md`. It rides the
-notification listener (`NotificationsListener` hands each post and removal to `LaptopCalls` as
-well) and follows the same "Notifications on the laptop" switch; no per-app switch.
-- A call is a notification with template `Notification$CallStyle`, or category `call` with an
-  `android.callType`. `NoteReader` returns nothing for it, so it never also travels as a note.
-- `mars.call {key, state, name, number?, video, since?, can}`: `name` is the title, else the
-  `android.callPerson` name, else "Call"; `number` the person's `tel:` uri; `can` the `decline` /
-  `hang_up` whose `android.declineIntent` / `hangUpIntent` really exist (no synthetic decline);
-  never `answer` (the laptop answers over Bluetooth hands-free, pressing `answer` on the phone
-  beside it). `since` is the moment the app saw the call turn active, kept for
-  that key (the notification's `when` is not trusted). A secret notification (`VISIBILITY_SECRET`,
-  notification or channel) sends name "Call" and no number. An unchanged repost sends nothing; a
-  live removal sends `mars.call.ended {key}`.
-- `hands_free: true` is sent when the notification's package is one whose calls the phone's
-  call system knows (`PhoneCallApps`): the default dialer, a system call screen, or an app that
-  holds `MANAGE_OWN_CALLS` (WhatsApp and the like place their calls through Telecom, which hands
-  them to the Bluetooth call service like a cellular one; seen in `dumpsys telecom` on a Galaxy
-  S26, 2026-12-21). Hands-free carries only those calls, so the laptop offers Answer only for
-  them. The set is read at the first call after none was live, so an app installed since counts.
-- Snapshots: a link opening, a link replaced and a send the link refused (5 s later) send
-  `mars.call` for each current call, then `mars.call.active {keys}` (every live call key, possibly
-  empty). The listener unbound, access taken away or the switch turned off sends
-  `mars.call.active {keys: []}`. A laptop's feed (worker, linked set, resend after a refused
-  send) is `LaptopFeed`, shared with `LaptopNotifications`; the listener stays bound while a
-  laptop takes either.
-- The state is not only the notification's `callType`: Samsung's one in-call notification says
-  `callType` 2 also while a call-waiting call rings, with only a "Hang up" intent. `callType` 1
-  and 3 ring; for 2 (and with no `callType`) the `AudioManager` mode decides (`CallRules.state`):
-  ringtone is `ringing`, in-call or in-communication `active`, and normal `ringing` only while the
-  notification has no start time (`when` 0: Samsung's ringing call; a ring silenced by Do Not
-  Disturb or the ringer switch never sets the ringtone mode, 2026-12-22), else `active`. Call waiting keeps the mode at
-  in-call while the second call rings, which is why an explicit 1 or 3 wins. The mode needs no
-  permission. From Android 12 a mode listener is registered before the first read and stays while
-  a call is sent; a changed state sends the call again. On Android 11 the mode is read when the
-  notification updates.
-- `mars.call.press {key, what}` on a call of the phone's own dialer (`PhoneCallApps.dialers`:
-  the default dialer and the system call screens) answers it (`answer`: `CallAccess.answer`,
-  `TelecomManager.acceptRingingCall`) or ends it (`CallAccess.endCall`, `TelecomManager.endCall`)
-  through Telecom, both needing only `ANSWER_PHONE_CALLS`. An answer also reaches a ring Do Not
-  Disturb silenced, which Android hides from hands-free. Never
-  through the notification: Samsung's in-call notification carries a `hangUpIntent` that is its
-  content intent (it opens the in-call screen and ends nothing; `dumpsys notification` on a
-  Galaxy S26, 2026-12-22). `endCall` ends Telecom's foreground call or rejects the one ringing,
-  so an `answer` or `decline` while the audio mode says a call is under way (call waiting) is
-  refused with `needs: "unsupported"` rather than holding or ending the call in progress. Without the grant the answer
-  is `done: false, needs: "phone_calls"`, and the phone shows an Allow notification that opens
-  `AllowCallsActivity` (the system prompt, or the app's settings once it was refused for good);
-  pairing asks for it after the microphone. Telecom ignores this for calls other apps manage
-  themselves, which is why those keep their buttons; an `answer` on one of those is refused with
-  `needs: "unsupported"`, hands-free alone answering those.
-- On any other app's call the live notification's intent for `what` is sent through
-  `LaptopNotifications.fire`, which allows a background start from Android 14. `decline` falls
-  back to the hang-up intent and `hang_up` to the decline intent, whichever exists. An intent
-  equal to the notification's content intent only opens the app, so it is answered
-  `done: false, needs: "unsupported"`. These are
-  activities and need what notes' screens need (`LaptopNotifications.opensHere`: the laptop's
-  marker, the per-laptop **Open notifications here** switch, the companion association,
-  Android 14). Missing, the answer is `mars.call.pressed {key, what, done: false, needs}` with
-  `open_here` when the device and laptop support it (Android 14 and the laptop lists
-  `mars.marker.show`) and `unsupported` otherwise. Otherwise `done: true`, or `false` without
-  `needs` when the notification, intent or send is gone. The notes' locked-or-asleep gate does
-  not apply: the in-call screen shows over the lock screen.
-- Pure logic: `CallRules`, tested in `CallRulesTest`.
+Showing, answering and placing phone calls from the laptop: `calls/CONTEXT.md`.
 
 ## Links and text from the laptop (`backends/mars/OpenLink.kt`)
 
