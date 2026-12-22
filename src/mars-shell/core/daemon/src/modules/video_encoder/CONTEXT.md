@@ -1,8 +1,9 @@
 # video_encoder
 
 Which H.264 encoder works on this computer (INTERFACE 3.17d; "Video encoder" in the GLOSSARY): a
-GPU encoder through VA-API, else the software encoder. Screen recording, the camera clip and a
-phone used as a display ask here instead of each naming an encoder. The module says which kind
+GPU encoder through VA-API, then through NVENC, else the software encoder. Screen recording and a
+phone used as a display ask here instead of each naming an encoder; the camera clip doesn't yet
+(it names `vah264enc`, so it needs a GPU that encodes through VA-API). The module says which kind
 and which element or device; each asker owns its own properties (bitrate, key frames, profile).
 
 ## Why a trial, and what counts as working
@@ -23,8 +24,8 @@ and which element or device; each asker owns its own properties (bitrate, key fr
   `~/.cache/gstreamer-1.0` rebuilds the plugin registry (about 7 s here, longer under load),
   and a trial that paid for that scan would be passed over as broken.
 - The children are found on core's `PATH`, get the parent-death signal and are killed when the
-  module's task ends. A trial writes nothing, so the commands are not acting and a dev core
-  answers them.
+  module's task ends. A trial writes nothing (the one file ever removed is a
+  cache, GStreamer's registry, below), so the commands are not acting and a dev core answers them.
 
 ## When it runs
 

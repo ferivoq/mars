@@ -19,8 +19,8 @@ hyprland>=0.57 uwsm hypridle swaybg
 # Hyprland's InputCapture portal; libei comes with Hyprland
 xdg-desktop-portal-hyprland
 # a phone or tablet as one more screen (mars-link's extended display): the picture is
-# encoded on the GPU (VA-API through GStreamer's va plugin, below with the inbox's); GPU
-# buffers come from mesa's gbm
+# encoded on the GPU (VA-API or NVENC), else on the processor (OpenH264), all through
+# GStreamer's plugins, below with the inbox's; GPU buffers come from mesa's gbm
 mesa
 # graphics, by the maker of the chips the machine has. The kernel and mesa drive all three
 # (NVIDIA's through nouveau); these are the parts beside them: each maker's Vulkan driver
