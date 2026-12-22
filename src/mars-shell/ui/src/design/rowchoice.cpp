@@ -82,6 +82,7 @@ void RowChoice::setChosen(const QStringList &chosen)
 {
     changeChosen(chosen);
     m_anchorPath = chosen.isEmpty() ? QString() : chosen.constLast();
+    m_pickedBefore = chosenBesides(m_anchorPath);
     if (!chosen.isEmpty())
         moveCursor(chosen.constLast(), indexOf(chosen.constLast()));
 }
@@ -151,13 +152,15 @@ void RowChoice::choose(int index, int modifiers)
     const bool extending = m_multiple && (modifiers & Qt::ShiftModifier);
     const int anchor = extending ? indexOf(m_anchorPath) : -1;
     if (anchor >= 0)
-        changeChosen(range(anchor, index));
+        changeChosen(withPicked(range(anchor, index)));
     else if (m_multiple && (modifiers & Qt::ControlModifier))
         changeChosen(flipped(path));
     else
         changeChosen({path});
-    if (anchor < 0)
+    if (anchor < 0) {
         m_anchorPath = path;
+        m_pickedBefore = chosenBesides(path);
+    }
     moveCursor(path, index);
 }
 
@@ -167,6 +170,23 @@ QStringList RowChoice::flipped(const QString &path) const
     if (out.removeAll(path) == 0)
         out.append(path);
     return out;
+}
+
+QStringList RowChoice::chosenBesides(const QString &path) const
+{
+    QStringList others = m_chosen;
+    others.removeAll(path);
+    return others;
+}
+
+QStringList RowChoice::withPicked(const QStringList &paths) const
+{
+    const QSet<QString> inRange(paths.cbegin(), paths.cend());
+    QStringList out;
+    for (const QString &path : m_pickedBefore)
+        if (!inRange.contains(path))
+            out.append(path);
+    return out + paths;
 }
 
 void RowChoice::toggle(int index)

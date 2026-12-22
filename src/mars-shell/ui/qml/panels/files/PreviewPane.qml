@@ -15,7 +15,7 @@ Item {
     readonly property real valueShare: 0.7
     readonly property bool allFiles: chosenRows.every(row => row.kind !== "folder")
     readonly property real contentWidth: Math.min(width - 2 * Tokens.cardPad, Tokens.pickerPreviewMost)
-    readonly property real pictureRatio: details?.width && details?.height ? details.width / details.height : 1
+    property real pictureRatio: 1
     readonly property int pictureSize: pictureRatio >= 1 ? Math.min(contentWidth, Tokens.pickerPreviewPictureMost * pictureRatio)
                                                          : Math.min(Tokens.pickerPreviewPictureMost, contentWidth / pictureRatio)
     readonly property string summary: {
@@ -36,6 +36,8 @@ Item {
         const dot = file.name.lastIndexOf(".")
         return dot > 0 ? `This app can't open .${file.name.slice(dot + 1)} files` : "This app can't open this kind of file"
     }
+
+    onDetailsChanged: if (details) pictureRatio = details.width && details.height ? details.width / details.height : 1
 
     function facts(): list<var> {
         if (!details)

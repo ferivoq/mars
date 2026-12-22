@@ -7,7 +7,6 @@ FileDrag {
     required property FileBrowser browser
     property var file: null
     property string into: ""
-    property bool choosable: true
     readonly property bool hot: target.containsDrag && browser.refusedOver !== carry
     readonly property bool packed: browser.inArchive && (file?.path ?? "").startsWith(browser.archive.path + "/")
 
@@ -27,10 +26,6 @@ FileDrag {
     FileLift {
         id: lift
         enabled: carry.browser.lifts && carry.file !== null && carry.browser.renaming !== carry.file.path
-        onActiveChanged: {
-            if (active && carry.choosable && !carry.browser.isChosen(carry.file.path))
-                carry.browser.chosen = [carry.file.path]
-        }
     }
     DropArea {
         id: target

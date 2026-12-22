@@ -20,7 +20,12 @@ Item {
 
     Topic { id: listing; name: column.browser.folderTopic(column.path) }
 
+    DropTint {
+        anchors.fill: parent
+        visible: emptySpace.hot
+    }
     FileCarry {
+        id: emptySpace
         anchors.fill: parent
         browser: column.browser
         into: column.current || (column.browser.targetArchive !== null && column.path !== column.browser.target

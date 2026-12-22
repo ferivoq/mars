@@ -50,7 +50,8 @@ Item {
         anchors.fill: parent
         anchors.margins: fileItem.tintInset
         chosen: fileItem.chosenHere
-        hovered: hover.hovered || carry.hot
+        hovered: hover.hovered
+        taking: carry.hot
         cursor: !fileItem.ancestor && fileItem.browser.cursor === fileItem.index
     }
 
@@ -73,7 +74,6 @@ Item {
         z: 1
         browser: fileItem.browser
         file: fileItem.file.id === "" ? null : fileItem.file
-        choosable: !fileItem.ancestor
         into: fileItem.file.kind === "folder" && !fileItem.browser.inArchive ? fileItem.file.path : ""
     }
     HoverHandler { id: hover }

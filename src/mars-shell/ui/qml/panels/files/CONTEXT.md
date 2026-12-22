@@ -88,13 +88,16 @@ Contract: `core/INTERFACE.md` section 3.1l `files`. The picker window itself is 
   folder's `files.place` state is in (`menuOnArrival`), so what the menu enables is that folder's.
   It opens only while that choice still stands, and after the columns are laid out and slid, since
   a menu keeps the point it opened at.
-- Rows in every column drag. One in an earlier column lifts alone and isn't chosen
-  (`FileCarry.choosable`), so the columns stay as they are during the drag. A drop on an
+- Rows in every view drag, and lifting one never changes the choice: a chosen row takes the whole
+  choice along, any other lifts alone. Choosing it would close the opened column, often the very
+  folder the drag is headed for. The columns follow a change through `BeforeFrame`, in the frame
+  that draws it: a zero timer runs a frame late, with the preview beside the column it replaces. A drop on an
   earlier column's empty space goes into that column's folder; the deepest column's falls
   through to the body's drop target, like the other views.
 - Rows are chosen by path (`chosen`); the keyboard cursor and the start of a Shift range are paths
   too, so rows arriving above or a new order don't move them. All are held by `RowChoice` (C++,
-  `tests/rowchoicecheck.cpp`); a choice from anywhere (a column, a reply, a drag) starts a range.
+  `tests/rowchoicecheck.cpp`); a choice from anywhere (a column, a reply) starts a range.
+  Shift keeps the rows picked before that start, and a shrinking range lets go of its own only.
   Escape in the list clears the choice where `escapeClearsChoice` (the explorer), before a search.
   A tap gives the keyboard to the list, not the row, and so does a view switch.
   A row chosen from outside the shown folder (Just now) is kept by `chooseRow`, so the

@@ -5,6 +5,7 @@ Item {
     id: row
     property bool selected: false
     property bool held: false
+    property bool taking: false
     property int clickModifiers: Qt.NoModifier
     readonly property bool hovered: hover.hovered
     default property alias content: body.data
@@ -39,6 +40,7 @@ Item {
         anchors.topMargin: row.rowGap
         anchors.bottomMargin: row.rowGap
         chosen: row.selected
+        taking: row.taking
         hovered: hover.hovered
         cursor: row.held || row.activeFocus
     }

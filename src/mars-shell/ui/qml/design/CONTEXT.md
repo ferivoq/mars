@@ -155,7 +155,7 @@ the keys, under the row's middle.
   `stateMs`, `firm` (pressed, chosen, active, keyboard cursor) is drawn at once; the higher wins.
   A theme change snaps every Tint: only `level` eases. Text colour fades stay `Behavior`s.
   `ChoiceTint` is the one chosen/hover/cursor look of a row, tile or cell (neutral, never
-  accent); `ListRow.held` its cursor. `ListRow.clickModifiers` holds the keys held at its last click.
+  accent); `ListRow.held` its cursor. `taking` lays `DropTint` (accent, edged) over it: the row a drag would drop into. `ListRow.clickModifiers` holds the keys held at its last click.
 - Button: primary is accent with bg ink at 600, hover shade 1.08, 14 px in; plain is bare until
   hovered, 4/8 px in; `tone: "danger"` turns the label red (Status tones); icon is 24 px square with SMALL corners. Disabled controls fade as one picture.
 - GlyphButton `bare`: no fill in any state (an icon beside a row's value); the glyph rests at

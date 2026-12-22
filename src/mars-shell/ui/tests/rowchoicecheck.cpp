@@ -63,7 +63,15 @@ int main()
     choice.choose(2, Qt::ControlModifier);
     expect("Ctrl adds a row", choice, {"new", "b"}, 2);
     choice.choose(3, Qt::ShiftModifier);
-    expect("and Shift goes on from it", choice, {"b", "c"}, 3);
+    expect("and Shift adds a range from it, keeping the row picked before", choice, {"new", "b", "c"}, 3);
+    choice.choose(5, Qt::ShiftModifier);
+    choice.choose(3, Qt::ShiftModifier);
+    expect("a range made smaller lets go of its own rows only", choice, {"new", "b", "c"}, 3);
+    choice.choose(0, Qt::ShiftModifier);
+    expect("a range over a row picked before holds it once", choice, {"new", "a", "b"}, 0);
+    choice.choose(1, Qt::NoModifier);
+    choice.choose(2, Qt::ShiftModifier);
+    expect("a plain click forgets the rows picked before", choice, {"a", "b"}, 2);
 
     choice.choose(2, Qt::NoModifier);
     choice.setHolding(true);

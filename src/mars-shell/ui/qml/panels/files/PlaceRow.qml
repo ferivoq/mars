@@ -24,7 +24,8 @@ ListRow {
 
     padX: Tokens.relatedGap
     Accessible.name: name
-    selected: carry.hot || here
+    selected: here
+    taking: carry.hot
     onMenuAsked: if (choices.length > 0) offerChoices(width / 2, height)
 
     NewWindowTap {

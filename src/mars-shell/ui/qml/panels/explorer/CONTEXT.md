@@ -202,7 +202,8 @@ Contract: `core/INTERFACE.md` 3.1q `explorer`; core half: `core/daemon/src/modul
   an archive into itself, the Trash for a copy-only drag or a trash). Copy and move also need
   the target to take files: the window's own folder by `canChange`, an archive by
   `archiveWritable`, any other folder by `files.check_name {folder, name: ""}`'s `writable`,
-  asked once per hovered target. A refused target doesn't light up (the window sets the
+  asked once per hovered target. A target that refuses, or that the drop
+  wouldn't change, doesn't light up (the window sets the
   browser's `refusedOver`, which `FileCarry.hot` leaves out) and the drop does nothing.
 - The drag says nothing about move or copy: the drag picture is fixed when the drag starts and
   a window-drawn sign trails the compositor-drawn picture by a frame or two, so there is no live

@@ -275,3 +275,7 @@ drawn is kept too, as none.
   drawn as any app's.
 - A frame is a band along the edge on three sides or more, then a clear step to another even
   color, 5 or 10 of 100 in: a framed square zoomed to fill would lose its rim to the squircle.
+
+- `BeforeFrame`: `ask()` runs `due` once in the polish of the frame about to be drawn, after every
+  binding has followed. `Timer { interval: 0 }` waits for the next animation tick, a frame late,
+  and `Qt.callLater` may still run after its component is gone.

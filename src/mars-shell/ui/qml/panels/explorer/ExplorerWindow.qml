@@ -13,7 +13,7 @@ AppWindow {
     property Item dropOver: null
     property string dropAction: ""
     property string dropInto: ""
-    readonly property bool dropRefused: drops.refuses(dropAction, dropInto)
+    readonly property bool dropRefused: dropAction === "" || drops.refuses(dropAction, dropInto)
     property var shownDrive: null
     property string driveNote: ""
     property string shownStatus: ""

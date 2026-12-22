@@ -150,7 +150,6 @@ Item {
                             anchors.fill: parent
                             browser: bar.browser
                             file: crumb.choices.length > 0 ? { path: crumb.folder, name: crumb.modelData.name, kind: "folder" } : null
-                            choosable: false
                             into: crumb.here || crumb.choices.length === 0 ? "" : crumb.folder
                         }
                         SecondaryTap {

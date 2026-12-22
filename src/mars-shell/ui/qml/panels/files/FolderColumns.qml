@@ -130,8 +130,8 @@ FolderView {
         settle()
     }
 
-    onTrailChanged: arranging.restart()
-    onBesideActiveChanged: arranging.restart()
+    onTrailChanged: arranging.ask()
+    onBesideActiveChanged: arranging.ask()
     Connections {
         target: columns.browser
         function onChosenChanged(): void { columns.glides = columns.browser.tapping }
@@ -140,10 +140,9 @@ FolderView {
     Component.onCompleted: arrange()
 
     ListModel { id: lanePaths }
-    Timer {
+    BeforeFrame {
         id: arranging
-        interval: 0
-        onTriggered: columns.arrange()
+        onDue: columns.arrange()
     }
     Timer {
         id: menuArriving
@@ -184,7 +183,7 @@ FolderView {
         Row {
             id: lanesRow
             height: strip.height
-            onWidthChanged: arranging.restart()
+            onWidthChanged: arranging.ask()
 
             Repeater {
                 id: lanes

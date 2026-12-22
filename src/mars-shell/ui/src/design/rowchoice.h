@@ -72,6 +72,8 @@ private:
     QString pathAt(int index) const;
     QStringList range(int from, int to) const;
     QStringList flipped(const QString &path) const;
+    QStringList chosenBesides(const QString &path) const;
+    QStringList withPicked(const QStringList &paths) const;
     int indexOf(const QString &path) const;
     void changeChosen(const QStringList &chosen);
     void moveCursor(const QString &path, int index);
@@ -91,6 +93,7 @@ private:
     int m_cursor = -1;
     QString m_cursorPath;
     QString m_anchorPath;
+    QStringList m_pickedBefore;
     QString m_typedText;
     QTimer m_typed;
 };
