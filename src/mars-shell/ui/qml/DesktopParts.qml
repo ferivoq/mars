@@ -29,6 +29,7 @@ QtObject {
         PanelSlot { name: "inbox"; InboxPeek {} },
         PanelSlot { name: "messages"; InboxWindow {} },
         PanelSlot { name: "inbox-call"; warm: true; CallCard {} },
+        PanelSlot { name: "call-ask"; CallAsk {} },
         PanelSlot { name: "lens"; Lens {} },
         PanelSlot { id: setupSlot; name: "setup"; Setup {} },
         PanelSlot { name: "welcome"; Welcome {} },
