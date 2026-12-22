@@ -8,7 +8,7 @@ Item {
 
     readonly property bool playing: OnScreen.shown
     readonly property rect area: Qt.rect(Tokens.demoGapsOut, Tokens.demoBarHeight + Tokens.demoGapsOut,
-        Tokens.demoWidth - 2 * Tokens.demoGapsOut, Tokens.demoHeight - Tokens.demoBarHeight - 2 * Tokens.demoGapsOut)
+        width - 2 * Tokens.demoGapsOut, height - Tokens.demoBarHeight - 2 * Tokens.demoGapsOut)
     readonly property real widthShare: 0.36
     readonly property real heightShare: 0.42
     readonly property size windowSize: Qt.size(Math.round(area.width * widthShare), Math.round(area.height * heightShare))
@@ -36,8 +36,6 @@ Item {
     property bool held: false
     property point rest
     property point pointerAt
-
-    implicitHeight: stage.height
 
     function spot(share: var): point {
         return Qt.point(area.x + share[0] * (area.width - windowSize.width), area.y + share[1] * (area.height - windowSize.height))
@@ -104,7 +102,7 @@ Item {
 
     DemoStage {
         id: stage
-        x: Math.max(0, (demo.width - width) / 2)
+        anchors.fill: parent
 
         DemoBar {
             width: stage.width
@@ -114,7 +112,6 @@ Item {
         }
         Loader {
             id: scenery
-            anchors.fill: parent
             opacity: Math.max(0, veil.value)
             active: false
             sourceComponent: DemoWindow {

@@ -237,9 +237,14 @@ SettingsPage {
         }
         SettingsRow {
             title: "Throw windows"
-            sub: page.throwInstalled || !windowsTopic.ready
-                ? "Let go of a floating window mid-move and it glides on; thrown at an edge, it stays there."
-                : "The mars-fling2snap plugin isn't loaded in Hyprland."
+            sub: page.throwInstalled || !windowsTopic.ready ? "" : "The mars-fling2snap plugin isn't loaded in Hyprland."
+            titleTrail: Component {
+                InfoMark {
+                    heading: "Throw windows"
+                    text: "Let go of a floating window mid-move and it glides on."
+                    demo: Component { ThrowDemo { carry: page.throwCarrySeconds } }
+                }
+            }
             enabled: page.throwInstalled
             trail: Component {
                 Switch {
@@ -259,7 +264,6 @@ SettingsPage {
                     act: (key, done) => page.set({ throw_carry: key }, done)
                 }
             }
-            below: page.throwShown ? throwDemo : null
         }
     }
     Gap {}
@@ -298,10 +302,5 @@ SettingsPage {
                 }
             }
         }
-    }
-
-    Component {
-        id: throwDemo
-        ThrowDemo { carry: page.throwCarrySeconds }
     }
 }

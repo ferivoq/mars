@@ -238,11 +238,10 @@ Facts the code can't show:
   disabled, its sub text saying so, while the topic's `throw.installed` is false (the plugin
   failed to build or load). Spacing's pills name no
   pixels and the carry's pills no seconds: both are window-choices.lua's.
-- While Throw windows is on and installed, a nested row picks how far a throw carries, and
-  `ThrowDemo` plays under it: one window thrown every few seconds, carried by core's
-  `throw.carry_seconds` (what Hyprland has, not a copy of the Lua's table); a new pick fades the
-  throw on screen and plays it again with the new carry. Off, the row and the demo are gone, not
-  hidden.
+- While Throw windows is on and installed, a nested row picks how far a throw carries; off, it is
+  gone, not hidden. `ThrowDemo` plays in Throw windows' explainer (its ⓘ): one window thrown
+  every few seconds, carried by core's `throw.carry_seconds` (what Hyprland has, not a copy of
+  the Lua's table).
 
 - Glass: Custom's nested sliders send on settle and show as Throw's carry row does; any of
   them makes core call the choice Custom. Always solid's rows and "Add app…"'s menu show the
@@ -460,7 +459,7 @@ disabled. `savedScene` is the "Saved" side, clipped at the divider. `WallpaperPi
 - Each loop the scene fades and is made again (a Loader), so every spring starts from rest; the
   wallpaper (the applied file at the stage's pixel size) stays. It plays only while mapped; an open
   demo cost ~1.5 MB of the Settings process, back within 2.5 s of closing (3 runs).
-- `ThrowDemo` (Settings > Windows) is not a shortcut script: its window is let go of with a
+- `ThrowDemo` (Settings > Windows, Throw windows' ⓘ) is not a shortcut script: its window is let go of with a
   speed and comes to rest where `Throw.rest` says, which is mars-fling2snap's own rule compiled in
   (`src/hypr/plugins/shared/mars_hypr/throw.hpp`: glide to the projection, else park at the edge
   crossed, a corner by its share of the edge or by overshooting both ways, the top and bottom
