@@ -21,7 +21,7 @@ Contract: `core/INTERFACE.md` 3.1q `explorer`; core half: `core/daemon/src/modul
 - `items` open one window per parent folder with those files chosen; `properties` open one
   Properties window for all of them. A `trash:` folder opens on the Trash view.
 - Each window hosts the shared `panels/files/FileBrowser` in its open mode and reports the
-  folder it shows with `explorer.went` (core remembers the last one). Activated files go to
+  folder it shows (`target`) with `explorer.went` (core remembers the last one). Activated files go to
   `spawn.open`. Nothing from `panels/files/picker/` or the browser's pick-side props is used.
 
 ## Clipboard

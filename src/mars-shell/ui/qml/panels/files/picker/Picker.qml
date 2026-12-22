@@ -97,7 +97,7 @@ AppWindow {
         return [rows.length === 1 && rows[0].kind === "folder" ? rows[0].path : fileBrowser.folder]
     }
     function endedIn(): var {
-        const folder = saving && saveBox ? saveBox.folder : fileBrowser.folder
+        const folder = saving && saveBox ? saveBox.folder : fileBrowser.target
         const ending = { id: request.id, width: browserWidth, height: browserHeight }
         if (folder !== "")
             ending.folder = folder

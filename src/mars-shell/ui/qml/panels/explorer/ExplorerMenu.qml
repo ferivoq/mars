@@ -80,7 +80,7 @@ QtObject {
 
     function copy(paths: list<string>): void { offer(paths, false) }
     function copyPaths(paths: list<string>): void {
-        const copied = paths.length > 0 ? paths : [browser.folder].filter(folder => folder !== "")
+        const copied = paths.length > 0 ? paths : [browser.target].filter(folder => folder !== "")
         if (!inTrash && !browser.inArchive && copied.length > 0)
             app.copyPaths(copied)
     }
@@ -100,7 +100,7 @@ QtObject {
         browser.run("fileops.clip", { paths: paths, cut: cut }, reply => Shell.offerFiles(reply.types, image))
     }
     function canPaste(): bool {
-        return browser.canChange && Object.keys(Shell.clipboardFiles()).length > 0
+        return browser.targetCanChange && Object.keys(Shell.clipboardFiles()).length > 0
     }
     function paste(into: string): void {
         const offered = Shell.clipboardFiles()
@@ -128,7 +128,7 @@ QtObject {
     function openProperties(paths: list<string>): void {
         if (browser.inArchive)
             return
-        const rows = paths.map(path => browser.chosenFiles.find(row => row.path === path) ?? { path: path, kind: path === browser.folder ? "folder" : "" })
+        const rows = paths.map(path => browser.chosenFiles.find(row => row.path === path) ?? { path: path, kind: path === browser.target ? "folder" : "" })
         menu.app.openProperties(paths, rows, window)
     }
     function trashed(files: list<var>): list<var> {

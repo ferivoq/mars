@@ -27,13 +27,11 @@ Item {
         return position.x < tickReach.width && position.y < tickReach.height
     }
     function tap(modifiers: int, position: point, touch: bool): void {
-        forceActiveFocus()
+        browser.focusList()
         if (ticking && (touch || onTick(position)))
             browser.toggle(index)
-        else if (picks && !(modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))
-            picked()
         else if (ancestor)
-            browser.goTo(file.kind === "folder" ? file.path : browser.folder)
+            picked()
         else
             browser.choose(index, modifiers)
     }

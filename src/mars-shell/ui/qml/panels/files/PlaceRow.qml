@@ -10,7 +10,7 @@ ListRow {
     property string path: ""
     property bool opens: true
     property string into: opens ? path : ""
-    property bool here: opens && path === browser.folder && !browser.searching && !browser.elsewhere
+    property bool here: opens && path === browser.target && !browser.searching && !browser.elsewhere
     property var choices: []
     property bool busy: false
     property alias trail: label.trailing

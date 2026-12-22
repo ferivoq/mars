@@ -4,28 +4,35 @@ import QtQuick
 FolderView {
     id: columns
 
-    readonly property var crumbs: browser.placeState.crumbs ?? []
-    readonly property bool previewing: browser.chosen.length > 0
-    property var held: ({ column: "", folder: "" })
+    readonly property var trail: browser.trail
+    readonly property int active: browser.crumbs.length - 1
+    readonly property bool previewing: browser.chosen.length > 0 && browser.opened === ""
     property var ownWidths: ({})
-    property real shownWidth: 0
-    property string clickedInto: ""
+    property bool glides: false
     property var menuOnArrival: null
-    readonly property int focusedColumn: {
-        const at = held.folder === browser.folder ? crumbs.findIndex(crumb => crumb.path === held.column) : -1
-        return at >= 0 ? at : crumbs.length - 1
-    }
-
-    function reveal(index: int): void { columnAt(lanes.count - 1)?.reveal(index) }
-    function itemAt(index: int): Item { return columnAt(lanes.count - 1)?.itemAt(index) ?? null }
-    function columnAt(at: int): FolderColumn { return lanes.itemAt(at) as FolderColumn }
-    function widthOf(path: string): real { return ownWidths[path] ?? browser.columnWidth }
     readonly property real lanesWidth: {
         let sum = 0
         for (let at = 0; at < lanePaths.count; ++at)
             sum += widthOf(lanePaths.get(at).path)
         return sum
     }
+    readonly property real previewLeast: Math.max(browser.columnWidth, Tokens.pickerColumnsPreview)
+    readonly property real besideActive: browser.opened !== "" ? Math.max(widthOf(browser.opened), previewLeast)
+                                         : previewing ? previewLeast : 0
+    readonly property real activeEnd: {
+        let sum = 0
+        for (let at = 0; at <= active && at < trail.length; ++at)
+            sum += widthOf(trail[at].path)
+        return sum
+    }
+
+    function reveal(index: int): void {
+        arrange()
+        columnAt(active)?.reveal(index)
+    }
+    function itemAt(index: int): Item { return columnAt(active)?.itemAt(index) ?? null }
+    function columnAt(at: int): FolderColumn { return lanes.itemAt(at) as FolderColumn }
+    function widthOf(path: string): real { return ownWidths[path] ?? browser.columnWidth }
 
     function resize(path: string, wanted: real, all: bool): void {
         const width = fit.clamped(wanted)
@@ -37,148 +44,112 @@ FolderView {
         }
     }
 
-    function click(path: string, row: var): void {
-        pick(path, row)
-        clickedInto = browser.folder
-    }
-
     function pick(path: string, row: var): void {
-        if (browser.opensAsFolder(row)) {
-            held = { column: path, folder: row.path }
-            browser.goTo(row.path)
-            return
-        }
-        chooseIn(path, row)
-    }
-
-    function chooseIn(path: string, row: var): void {
-        held = { column: "", folder: "" }
-        browser.goTo(path)
+        if (path !== browser.folder)
+            browser.goTo(path)
         browser.chooseFile(row)
     }
 
     function menuFor(path: string, row: var, at: Item, x: real, y: real): void {
-        chooseIn(path, row)
+        if (row)
+            pick(path, row)
+        else
+            browser.goTo(path)
         menuOnArrival = { folder: path, row: row, at: at, x: x, y: y }
         showArrivedMenu()
     }
 
     function showArrivedMenu(): void {
-        if (menuOnArrival && browser.placeState.writable !== undefined)
-            Qt.callLater(popArrivedMenu)
+        if (menuOnArrival && browser.placeKnown)
+            menuArriving.restart()
     }
 
     function popArrivedMenu(): void {
         const asked = menuOnArrival
         menuOnArrival = null
-        const stillChosen = asked && browser.folder === asked.folder && browser.chosen.length === 1 && browser.chosen[0] === asked.row.path
-        if (!stillChosen || !asked.at)
+        if (!asked?.at || browser.folder !== asked.folder)
             return
-        sync()
-        lanesRow.forceLayout()
-        settle(false)
+        const stillChosen = asked.row ? browser.chosen.length === 1 && browser.chosen[0] === asked.row.path : browser.chosen.length === 0
+        if (!stillChosen)
+            return
+        glides = false
+        arrange()
         browser.menu.popup(asked.at, asked.x, asked.y, browser.fileMenu.choicesFor(asked.row), "")
     }
 
-    function indexIn(rows: RowModel, path: string): int {
-        const at = rows.indexOf(path.slice(path.lastIndexOf("/") + 1))
-        return at >= 0 && rows.get(at).path === path ? at : -1
-    }
-
-    function stepIn(at: int, by: int): void {
-        const lane = columnAt(at)
-        const rows = lane?.rows
-        if (!rows || rows.count === 0)
-            return
-        const last = at === crumbs.length - 1
-        const now = last ? browser.cursor : indexIn(rows, crumbs[at + 1].path)
-        const next = Math.max(0, Math.min(rows.count - 1, now < 0 ? 0 : now + by))
-        const row = rows.get(next)
-        if (row.id === "" || (row.path === (last ? "" : crumbs[at + 1].path)))
-            return
-        pick(crumbs[at].path, row)
-        lane.reveal(next)
-    }
-
     function key(event: KeyEvent): bool {
-        clickedInto = ""
         if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier))
             return false
-        const at = focusedColumn
-        const last = crumbs.length - 1
-        if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
-            stepIn(at, event.key === Qt.Key_Up ? -1 : 1)
-            return true
-        }
         if (event.key === Qt.Key_Right) {
-            if (at < last) {
-                held = { column: "", folder: "" }
-                const rows = columnAt(last)?.rows
-                if (rows && rows.count > 0 && rows.get(0).id !== "")
-                    pick(crumbs[last].path, rows.get(0))
-            }
+            const rows = browser.opened !== "" ? columnAt(active + 1)?.rows ?? null : null
+            if (rows && rows.count > 0 && rows.get(0).id !== "")
+                pick(browser.opened, rows.get(0))
             return true
         }
         if (event.key === Qt.Key_Left) {
-            if (at > 0) {
-                held = { column: crumbs[at - 1].path, folder: crumbs[at].path }
-                if (at === last)
-                    browser.chosen = []
-                else
-                    browser.goTo(crumbs[at].path)
-            }
+            if (active > 0)
+                browser.goToFile(trail[active - 1].path, trail[active].path)
             return true
         }
-        return (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && at < last
+        return false
     }
 
     function sync(): void {
-        if (crumbs.length === 0)
+        if (trail.length === 0)
             return
         let same = 0
-        while (same < lanePaths.count && same < crumbs.length && lanePaths.get(same).path === crumbs[same].path)
+        while (same < lanePaths.count && same < trail.length && lanePaths.get(same).path === trail[same].path)
             ++same
+        if (same < lanePaths.count && same < trail.length) {
+            lanePaths.setProperty(same, "path", trail[same].path)
+            ++same
+        }
         if (same < lanePaths.count)
             lanePaths.remove(same, lanePaths.count - same)
-        for (let at = same; at < crumbs.length; ++at)
-            lanePaths.append({ path: crumbs[at].path })
+        for (let at = same; at < trail.length; ++at)
+            lanePaths.append({ path: trail[at].path })
     }
 
-    function settle(toEnd: bool): void {
+    function settle(): void {
+        const lane = columnAt(active)
+        if (!lane)
+            return
         const room = strip.width
-        const end = lanesRow.width
-        const grew = toEnd || end > shownWidth
-        shownWidth = end
-        let to = grew ? end - room : Math.min(slide.target, end - room)
-        const focused = columnAt(focusedColumn)
-        if (!grew && focused && focused.x < to)
-            to = focused.x
-        else if (!grew && focused && focused.x + focused.width > to + room)
-            to = focused.x + focused.width - room
-        if (clickedInto !== "" && clickedInto === browser.folder)
-            slide.target = Math.max(0, to)
+        const end = lane.x + lane.width + besideActive
+        const shownFrom = Math.max(slide.target, end - room)
+        const to = Math.max(0, Math.min(shownFrom, lane.x, strip.contentWidth - room))
+        if (glides)
+            slide.target = to
         else
-            slide.jump(Math.max(0, to))
+            slide.jump(to)
     }
 
-    onCrumbsChanged: sync()
+    function arrange(): void {
+        sync()
+        lanesRow.forceLayout()
+        settle()
+    }
+
+    onTrailChanged: arranging.restart()
+    onBesideActiveChanged: arranging.restart()
     Connections {
         target: columns.browser
-        function onFolderChanged(): void {
-            if (columns.browser.folder !== columns.clickedInto)
-                columns.clickedInto = ""
-        }
-        function onPlaceStateChanged(): void {
-            columns.showArrivedMenu()
-        }
+        function onChosenChanged(): void { columns.glides = columns.browser.tapping }
+        function onPlaceStateChanged(): void { columns.showArrivedMenu() }
     }
-    onFocusedColumnChanged: Qt.callLater(settle, false)
-    Component.onCompleted: {
-        sync()
-        settle(true)
-    }
+    Component.onCompleted: arrange()
 
     ListModel { id: lanePaths }
+    Timer {
+        id: arranging
+        interval: 0
+        onTriggered: columns.arrange()
+    }
+    Timer {
+        id: menuArriving
+        interval: 0
+        onTriggered: columns.popArrivedMenu()
+    }
     Spring {
         id: slide
         feel: Feels.glide
@@ -197,22 +168,23 @@ FolderView {
         id: strip
         width: columns.width
         height: columns.height
-        contentWidth: lanesRow.width
+        contentWidth: Math.max(lanesRow.width, columns.activeEnd + columns.besideActive)
+        acceptedButtons: Qt.NoButton
         contentHeight: height
         flickableDirection: Flickable.HorizontalFlick
         boundsBehavior: Flickable.StopAtBounds
         interactive: contentWidth > width
         clip: true
         onWidthChanged: {
-            columns.settle(true)
-            slide.jump(slide.target)
+            columns.glides = false
+            columns.settle()
         }
         onMovementEnded: slide.jump(contentX)
 
         Row {
             id: lanesRow
             height: strip.height
-            onWidthChanged: Qt.callLater(columns.settle, false)
+            onWidthChanged: arranging.restart()
 
             Repeater {
                 id: lanes
@@ -221,18 +193,17 @@ FolderView {
                     id: lane
                     required property int index
                     browser: columns.browser
-                    next: lane.index + 1 < columns.crumbs.length ? columns.crumbs[lane.index + 1].path : ""
-                    current: lane.index === columns.crumbs.length - 1
+                    next: columns.trail[lane.index + 1]?.path ?? ""
                     width: columns.widthOf(lane.path)
                     height: lanesRow.height
-                    onPicked: row => columns.click(lane.path, row)
+                    onPicked: row => columns.browser.byTap(() => columns.pick(lane.path, row))
                     onMenuAsked: (row, at, x, y) => columns.menuFor(lane.path, row, at, x, y)
                     onResized: (wanted, all) => columns.resize(lane.path, wanted, all)
                     onFitAsked: columns.resize(lane.path, fit.fit(lane.rows), false)
                 }
             }
             PreviewPane {
-                width: Math.max(Tokens.pickerColumnsPreview, strip.width - columns.lanesWidth)
+                width: Math.max(columns.previewLeast, strip.width - columns.lanesWidth)
                 height: lanesRow.height
                 visible: columns.previewing
                 browser: columns.browser

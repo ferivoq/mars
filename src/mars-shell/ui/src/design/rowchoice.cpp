@@ -61,6 +61,15 @@ void RowChoice::setKeyedByPath(bool byPath)
     refreshRows();
 }
 
+void RowChoice::setHolding(bool holding)
+{
+    if (holding == m_holding)
+        return;
+    m_holding = holding;
+    Q_EMIT holdingChanged();
+    refreshRows();
+}
+
 void RowChoice::setTypeAheadMs(int ms)
 {
     if (ms == m_typed.interval())
@@ -70,6 +79,14 @@ void RowChoice::setTypeAheadMs(int ms)
 }
 
 void RowChoice::setChosen(const QStringList &chosen)
+{
+    changeChosen(chosen);
+    m_anchorPath = chosen.isEmpty() ? QString() : chosen.constLast();
+    if (!chosen.isEmpty())
+        moveCursor(chosen.constLast(), indexOf(chosen.constLast()));
+}
+
+void RowChoice::changeChosen(const QStringList &chosen)
 {
     if (chosen == m_chosen)
         return;
@@ -85,8 +102,30 @@ void RowChoice::setCursor(int cursor)
 {
     if (cursor == m_cursor)
         return;
-    m_cursor = cursor;
+    moveCursor(pathAt(cursor), cursor);
+}
+
+void RowChoice::moveCursor(const QString &path, int index)
+{
+    m_cursorPath = path;
+    if (index == m_cursor)
+        return;
+    m_cursor = index;
     Q_EMIT cursorChanged();
+}
+
+void RowChoice::followCursor()
+{
+    if (m_cursorPath.isEmpty())
+        return;
+    const int index = indexOf(m_cursorPath);
+    if (index >= 0)
+        moveCursor(m_cursorPath, index);
+}
+
+int RowChoice::indexOf(const QString &path) const
+{
+    return m_rows && !path.isEmpty() ? m_rows->indexOf(idOf(path)) : -1;
 }
 
 QString RowChoice::idOf(const QString &path) const
@@ -109,15 +148,17 @@ void RowChoice::choose(int index, int modifiers)
     const QString path = pathAt(index);
     if (path.isEmpty())
         return;
-    if (m_multiple && (modifiers & Qt::ShiftModifier) && m_anchor >= 0)
-        setChosen(range(m_anchor, index));
+    const bool extending = m_multiple && (modifiers & Qt::ShiftModifier);
+    const int anchor = extending ? indexOf(m_anchorPath) : -1;
+    if (anchor >= 0)
+        changeChosen(range(anchor, index));
     else if (m_multiple && (modifiers & Qt::ControlModifier))
-        setChosen(flipped(path));
+        changeChosen(flipped(path));
     else
-        setChosen({path});
-    if (!(modifiers & Qt::ShiftModifier))
-        m_anchor = index;
-    setCursor(index);
+        changeChosen({path});
+    if (anchor < 0)
+        m_anchorPath = path;
+    moveCursor(path, index);
 }
 
 QStringList RowChoice::flipped(const QString &path) const
@@ -167,7 +208,7 @@ QStringList RowChoice::range(int from, int to) const
 void RowChoice::chooseAll()
 {
     if (m_multiple)
-        setChosen(range(0, m_count - 1));
+        changeChosen(range(0, m_count - 1));
 }
 
 void RowChoice::chooseRow(const QVariantMap &row)
@@ -177,22 +218,25 @@ void RowChoice::chooseRow(const QVariantMap &row)
         return;
     m_outside.insert(path, row);
     setChosen({path});
-    setCursor(m_rows ? m_rows->indexOf(idOf(path)) : -1);
 }
 
 void RowChoice::clear()
 {
     setChosen({});
-    setCursor(-1);
-    m_anchor = -1;
+    moveCursor({}, -1);
 }
 
 void RowChoice::refreshRows()
 {
+    followCursor();
+    QHash<QString, QVariantMap> held;
+    if (m_holding)
+        for (const QVariant &row : std::as_const(m_chosenRows))
+            held.insert(row.toMap().value(kPath).toString(), row.toMap());
     QVariantList rows;
     for (const QString &path : std::as_const(m_chosen)) {
-        const int index = m_rows ? m_rows->indexOf(idOf(path)) : -1;
-        const QVariantMap row = index >= 0 ? m_rows->get(index) : m_outside.value(path);
+        const int index = indexOf(path);
+        const QVariantMap row = index >= 0 ? m_rows->get(index) : m_outside.value(path, held.value(path));
         if (row.contains(kPath))
             rows.append(row);
     }

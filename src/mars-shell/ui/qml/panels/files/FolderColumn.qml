@@ -7,8 +7,9 @@ Item {
     required property FileBrowser browser
     required property string path
     property string next: ""
-    property bool current: false
+    readonly property bool current: path === browser.folder
     readonly property RowModel rows: listing.rows
+    onPathChanged: scroller.toTop()
     signal picked(var row)
     signal menuAsked(var row, Item at, real x, real y)
     signal resized(real wanted, bool all)
@@ -22,7 +23,20 @@ Item {
     FileCarry {
         anchors.fill: parent
         browser: column.browser
-        into: column.current || column.browser.inArchive ? "" : column.path
+        into: column.current || (column.browser.targetArchive !== null && column.path !== column.browser.target
+                                 && Shell.pathWithin(column.path, column.browser.targetArchive.path)) ? "" : column.path
+    }
+    MouseArea {
+        anchors.fill: parent
+        enabled: !column.current
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onPressed: mouse => {
+            if (mouse.button === Qt.RightButton)
+                column.menuAsked(null, column, mouse.x, mouse.y)
+            else
+                column.browser.goTo(column.path)
+            column.browser.focusList()
+        }
     }
     ScrollList {
         id: scroller
@@ -47,7 +61,7 @@ Item {
     FolderState {
         x: Tokens.relatedGap
         width: scroller.width
-        visible: column.current && listing.rows.count === 0 && due
+        visible: column.path === column.browser.target && listing.rows.count === 0 && due
         browser: column.browser
     }
     Hairline {

@@ -13,6 +13,10 @@ FocusScope {
     readonly property real paneWidth: browser.previewShown && !columns && paneFits ? previewEdge.paneWidth : 0
 
     function reveal(index: int): void { (shown.item as FolderView)?.reveal(index) }
+    function revealCursor(): void {
+        if (browser.cursor >= 0)
+            reveal(browser.cursor)
+    }
     function moves(event: KeyEvent): bool {
         const view = shown.item as FolderView
         return (view?.key(event) ?? false) || body.keys.handle(event, view?.across ?? 1)
@@ -22,6 +26,11 @@ FocusScope {
     activeFocusOnTab: true
     Accessible.role: Accessible.List
     Keys.onPressed: event => {
+        if (event.key === Qt.Key_Escape && body.browser.escapeClearsChoice && body.browser.chosen.length > 0) {
+            body.browser.chosen = []
+            event.accepted = true
+            return
+        }
         if (event.key === Qt.Key_Escape && body.browser.searching) {
             body.browser.clearSearch()
             event.accepted = true
@@ -67,6 +76,7 @@ FocusScope {
             id: shown
             width: listSide.width
             height: listSide.height - strip.height - (endNote.visible ? endNote.height : 0)
+            onLoaded: Qt.callLater(body.revealCursor)
             sourceComponent: body.columns ? columnsView : body.grid ? gridView : listView
         }
         Footer {

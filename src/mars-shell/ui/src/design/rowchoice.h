@@ -20,6 +20,7 @@ class RowChoice : public QObject
     Q_PROPERTY(int count READ count WRITE setCount NOTIFY countChanged)
     Q_PROPERTY(bool multiple READ multiple WRITE setMultiple NOTIFY multipleChanged)
     Q_PROPERTY(bool keyedByPath READ keyedByPath WRITE setKeyedByPath NOTIFY keyedByPathChanged)
+    Q_PROPERTY(bool holding READ holding WRITE setHolding NOTIFY holdingChanged)
     Q_PROPERTY(int typeAheadMs READ typeAheadMs WRITE setTypeAheadMs NOTIFY typeAheadMsChanged)
     Q_PROPERTY(QStringList chosen READ chosen WRITE setChosen NOTIFY chosenChanged)
     Q_PROPERTY(QVariantList chosenRows READ chosenRows NOTIFY chosenRowsChanged)
@@ -35,6 +36,8 @@ public:
     void setMultiple(bool multiple);
     bool keyedByPath() const { return m_keyedByPath; }
     void setKeyedByPath(bool byPath);
+    bool holding() const { return m_holding; }
+    void setHolding(bool holding);
     int typeAheadMs() const { return m_typed.interval(); }
     void setTypeAheadMs(int ms);
     QStringList chosen() const { return m_chosen; }
@@ -58,6 +61,7 @@ Q_SIGNALS:
     void countChanged();
     void multipleChanged();
     void keyedByPathChanged();
+    void holdingChanged();
     void typeAheadMsChanged();
     void chosenChanged();
     void chosenRowsChanged();
@@ -68,6 +72,10 @@ private:
     QString pathAt(int index) const;
     QStringList range(int from, int to) const;
     QStringList flipped(const QString &path) const;
+    int indexOf(const QString &path) const;
+    void changeChosen(const QStringList &chosen);
+    void moveCursor(const QString &path, int index);
+    void followCursor();
     void refreshRows();
 
     QPointer<RowModel> m_rows;
@@ -75,12 +83,14 @@ private:
     int m_count = 0;
     bool m_multiple = false;
     bool m_keyedByPath = false;
+    bool m_holding = false;
     QStringList m_chosen;
     QSet<QString> m_chosenSet;
     QHash<QString, QVariantMap> m_outside;
     QVariantList m_chosenRows;
     int m_cursor = -1;
-    int m_anchor = -1;
+    QString m_cursorPath;
+    QString m_anchorPath;
     QString m_typedText;
     QTimer m_typed;
 };

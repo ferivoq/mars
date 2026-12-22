@@ -30,6 +30,16 @@ Checks and measurements.
   least and most:
   `c++ -O2 -std=c++20 -Isrc tests/columncheck.cpp src/design/columnmath.cpp -o CC && ./CC`.
 
+## Choosing rows
+
+- `rowchoicecheck.cpp`: `RowChoice` over a `RowModel`: where Shift ranges start (no click yet, a row
+  chosen by path), the cursor when rows arrive, and what stays chosen while a folder is read again:
+  `mkdir -p RC && for f in core/rowmodel design/rowchoice; do /usr/lib/qt6/moc -include
+  QtQml/qqmlregistration.h -p $PWD/src/${f%/*} src/$f.h -o RC/${f#*/}.cpp; done && c++ -std=c++20 -fPIC -Isrc
+  -Isrc/core $(pkg-config --cflags Qt6Qml Qt6Network) tests/rowchoicecheck.cpp
+  src/design/rowchoice.cpp src/core/rowmodel.cpp src/core/patch.cpp RC/*.cpp $(pkg-config --libs
+  Qt6Qml Qt6Network) -o RC/check && RC/check`.
+
 ## Corners (must stay exact)
 
 - `cornercheck.py`: the blur region's corner rows (src/design/cornermath.cpp) against the

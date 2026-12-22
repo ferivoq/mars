@@ -25,9 +25,12 @@ QtObject {
     }
 
     function anywhere(event: KeyEvent): bool {
-        if (event.key !== Qt.Key_L || event.modifiers !== Qt.ControlModifier)
+        if (event.key === Qt.Key_L && event.modifiers === Qt.ControlModifier)
+            browser.jumpFromHere()
+        else if (event.key === Qt.Key_F2 && event.modifiers === Qt.NoModifier)
+            browser.startRename()
+        else
             return false
-        browser.jumpFromHere()
         return true
     }
 
@@ -60,8 +63,6 @@ QtObject {
             browser.step(moves[event.key], event.modifiers)
         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
             browser.open(browser.cursor)
-        else if (event.key === Qt.Key_F2)
-            browser.startRename()
         else if (event.key === Qt.Key_Delete)
             event.modifiers & Qt.ShiftModifier ? browser.askedToDelete(browser.chosen) : browser.trashChosen()
         else if (event.key === Qt.Key_Space)

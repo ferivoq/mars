@@ -57,32 +57,47 @@ Contract: `core/INTERFACE.md` section 3.1l `files`. The picker window itself is 
   the view.
 - Core always sends Pinned, even empty (its pin hint needs it); save and folder modes start
   with a Recent section, the folders picks were last answered in. The ui adds no sections.
-- The columns view follows one `files.folder` topic per crumb. The current folder's column
-  uses the same topic name as the list view, so the hub shares it and row indices match the
-  browser's `rows`. Columns are kept in a ListModel synced by common prefix, so opening a
-  folder adds or drops columns at the end and never rebuilds the ones before it. Every column
-  is full: one shared width (`FileBrowser.columnWidth`, per picker session) unless its
-  `ColumnGrip` gave it its own; Alt-drag sets the shared width, a double-click fits the longest
-  name through `ColumnFit` (C++, measures only then). The strip and the preview after the
-  deepest column scroll sideways in one Flickable: a new column or preview scrolls the end into
-  view, otherwise only a hidden focused column moves it. It glides (`GLIDE`) only while the
-  folder a click in a column opened is shown (`clickedInto`, cleared by a key or by any move
-  to another folder); keys, other navigation and a window resize jump.
-- One click picks in columns: a folder opens as the next column with focus held in the
-  clicked column (`held`), a file goes to its column and is chosen. Up/Down move in the
-  focused column (opening folders as they pass), Right enters the newest column, Left goes
-  back. Double-click opens files only. `FolderView.key()` is how a view takes keys first.
-- A right-click on a row of an earlier column picks it as a click on a file there does (its
-  column becomes the folder, the row is chosen, a folder shows as the preview) and opens its
-  menu once the folder's `files.place` state is in (`menuOnArrival`), so what the menu
-  enables (`canChange`) is that folder's. It opens only while that row is still the one chosen,
-  and after the columns are laid out and slid, since a menu keeps the point it opened at.
+- `folder` is where the choice lives, in every view: `rows`, `chosen`, the cursor and `canChange`
+  are its, so rename, Shift, Ctrl+A, Delete and drags need no word about the view. In columns one
+  chosen folder is also shown open as the next column: `opened` (derived from the choice, never
+  set). `target` is `opened` or else `folder`: what the breadcrumb, title, sidebar, search, paste,
+  New folder and a save act on (`targetState`, `targetCanChange`, `targetArchive`). The view once
+  moved `folder` into a clicked folder and kept the clicked column on the side: every key then
+  acted on the wrong column, and each click made the window forget and reload its place.
+- A move never empties what the window already knows: until core answers `files.place`,
+  `placeState` is `expectedPlace` (crumbs cut or grown by one, the same view and rights),
+  `crumbs` changes only when its content does, and `RowChoice.holding` keeps the chosen rows. An
+  empty state in between blinks the path bar, every column's marks and the preview.
+- The columns view follows one `files.folder` topic per `trail` entry (`crumbs` and `opened`), the
+  same topics the browser follows, so the hub shares them and row indices match. Columns are kept
+  in a ListModel synced by common prefix; the first that differs is given its new path in place,
+  so the ones before it are never rebuilt. `arrange` runs once per event loop turn (`arranging`),
+  since a move changes several properties on the way. Every column is full: one shared width
+  (`FileBrowser.columnWidth`, per picker session) unless its `ColumnGrip` gave it its own;
+  Alt-drag sets the shared width, a double-click fits the longest name through `ColumnFit` (C++,
+  measures only then).
+- Beside the active column the strip keeps one slot (`besideActive`), as wide for the preview as
+  for a column, so going between files and folders slides nothing. It scrolls only when that slot
+  or the active column is out of view: it glides (`GLIDE`) after a tap, keys and other moves jump.
+  Mouse drags never scroll the strip; they lift files.
+- One click opens a folder in columns; Up/Down step as in a list, Right enters the open column,
+  Left chooses the folder just left in its own column. Double-click opens files only. A click on an
+  earlier or open column's empty space goes to that folder. `FolderView.key()` is how a view
+  takes keys first.
+- A right-click in another column than the active one goes there first and opens its menu once the
+  folder's `files.place` state is in (`menuOnArrival`), so what the menu enables is that folder's.
+  It opens only while that choice still stands, and after the columns are laid out and slid, since
+  a menu keeps the point it opened at.
 - Rows in every column drag. One in an earlier column lifts alone and isn't chosen
   (`FileCarry.choosable`), so the columns stay as they are during the drag. A drop on an
   earlier column's empty space goes into that column's folder; the deepest column's falls
   through to the body's drop target, like the other views.
-- Rows are chosen by path (`chosen`), the keyboard cursor by index, both held by `RowChoice`
-  (C++). A row chosen from outside the shown folder (Just now) is kept by `chooseRow`, so the
+- Rows are chosen by path (`chosen`); the keyboard cursor and the start of a Shift range are paths
+  too, so rows arriving above or a new order don't move them. All are held by `RowChoice` (C++,
+  `tests/rowchoicecheck.cpp`); a choice from anywhere (a column, a reply, a drag) starts a range.
+  Escape in the list clears the choice where `escapeClearsChoice` (the explorer), before a search.
+  A tap gives the keyboard to the list, not the row, and so does a view switch.
+  A row chosen from outside the shown folder (Just now) is kept by `chooseRow`, so the
   preview and accept still see it. Delegates ask `isChosen(path)` (`RowChoice.has`, a hash;
   reading `chosen.length` makes the binding follow changes), never `chosen.indexOf` or a JS
   `Set`: both scan, and with thousands chosen a scan per visible row froze each change.

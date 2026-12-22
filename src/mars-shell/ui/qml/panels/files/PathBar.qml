@@ -7,8 +7,8 @@ Item {
     required property FileBrowser browser
     readonly property var crumbs: browser.elsewhere ? [{ name: browser.elsewhere.name, path: "", glyph: browser.elsewhere.glyph }]
                                   : browser.folder === "" ? [{ name: "Recents", path: "", glyph: "recent" }]
-                                  : (browser.placeState.crumbs ?? []).map(crumb => crumb.path === browser.home?.path ? { name: browser.home.name, path: crumb.path, glyph: "home", home: true }
-                                                                          : crumb.path === browser.archive?.path ? Object.assign({ glyph: "archive" }, crumb) : crumb)
+                                  : browser.trail.map(crumb => crumb.path === browser.home?.path ? { name: browser.home.name, path: crumb.path, glyph: "home", home: true }
+                                                                          : crumb.path === browser.targetArchive?.path ? Object.assign({ glyph: "archive" }, crumb) : crumb)
     readonly property var ellipsis: { "name": "…", "path": null }
     property int foldCount: 0
     readonly property var folded: crumbs.slice(1, 1 + foldCount)
@@ -209,7 +209,7 @@ Item {
                 glyph: Tokens.glyphNewFolder
                 tip: "New folder"
                 tipKeys: "Ctrl+Shift+N"
-                enabled: bar.browser.canChange
+                enabled: bar.browser.targetCanChange
                 onClicked: bar.browser.newFolder()
             }
         }

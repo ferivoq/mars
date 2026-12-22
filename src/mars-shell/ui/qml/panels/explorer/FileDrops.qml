@@ -5,7 +5,7 @@ QtObject {
     id: drops
 
     required property FileBrowser browser
-    property var drives: []
+    property list<var> drives: []
     property var trashes: []
     property string packedIn: ""
     property string checked: ""
@@ -40,7 +40,7 @@ QtObject {
     function forget(): void { checked = "" }
     function takesFiles(into: string): bool {
         if (Shell.pathWithin(into, packedIn))
-            return browser.archiveWritable
+            return browser.targetArchiveWritable
         if (into === browser.folder)
             return browser.canChange
         return into !== checked || checkedTakes
