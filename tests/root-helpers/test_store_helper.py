@@ -309,12 +309,13 @@ class Jobs(StoreCase):
         rig = self.rig()
         self.assertEqual(job(rig, "install", ["alice", "bob"]), 0)
         self.assertEqual(rig.pacman_calls(), [
+            ["pacman", "-Sy", "--noconfirm"],
             ["pacman", "-Sw", "--needed", "--noconfirm", "--", "alice", "bob"],
             ["pacman", "-S", "--needed", "--noconfirm", "--", "alice", "bob"]])
         self.assertEqual(rig.sub.runs, [
             ["pacman-conf", "CacheDir"],
             ["pacman", "-Qq"],
-            ["systemctl", "stop", "--quiet", "mars-store-download.service"],
+            ["systemctl", "stop", "--quiet", "mars-store-lists.service"],
             ["pacman", "-Qq"]])
         self.assertEqual(rig.said[-1], {"done": {"unchanged": True}})
         self.assertFalse(rig.helper.JOB.exists())
@@ -473,7 +474,49 @@ class Jobs(StoreCase):
         self.assertEqual(job(rig, "install", ["alice"]), 1)
         self.assertEqual(rig.said[-1]["failed"]["code"], "download_failed")
         self.assertTrue(rig.said[-1]["failed"]["unchanged"])
-        self.assertEqual(len(rig.pacman_calls()), 1)
+        self.assertEqual(len(rig.pacman_calls()), 2)
+
+    def test_an_install_whose_sync_fails_stops_there_and_says_why(self):
+        sync = ("pacman", "-Sy", "--noconfirm")
+        rig = self.rig(popen={sync: (["error: failed to synchronize all databases (download library error)"], 1)})
+        self.assertEqual(job(rig, "install", ["alice"]), 1)
+        self.assertEqual(rig.pacman_calls(), [list(sync)])
+        self.assertEqual(rig.said[-1]["failed"]["code"], "download_failed")
+        self.assertIn("connection", rig.said[-1]["failed"]["msg"])
+
+    def test_a_sync_that_fails_for_another_reason_says_that_one(self):
+        for said in ("invalid or corrupted database (PGP signature)", "unexpected error"):
+            with self.subTest(said=said):
+                error = f"failed to synchronize all databases ({said})"
+                rig = self.rig(popen={("pacman", "-Sy", "--noconfirm"): ([f"error: {error}"], 1)})
+                self.assertEqual(job(rig, "install", ["alice"]), 1)
+                self.assertEqual(rig.said[-1]["failed"]["code"], "pacman_failed")
+                self.assertIn(error, rig.said[-1]["failed"]["msg"])
+                self.assertNotIn("connection", rig.said[-1]["failed"]["msg"])
+
+    def test_the_cause_is_told_not_pacmans_summary_of_it(self):
+        argv = ("pacman", "-S", "--needed", "--noconfirm", "--", "alice")
+        cause = 'alice: signature from "Bob" is unknown trust'
+        summary = "failed to commit transaction (invalid or corrupted package (PGP signature))"
+        rig = self.rig(popen={argv: ([f"error: {cause}", f"error: {summary}"], 1)})
+        self.assertEqual(job(rig, "install", ["alice"]), 1)
+        self.assertIn(cause, rig.said[-1]["failed"]["msg"])
+        self.assertNotIn(summary, rig.said[-1]["failed"]["msg"])
+
+    def test_a_package_no_repository_has_is_named_as_that(self):
+        argv = ("pacman", "-Sw", "--needed", "--noconfirm", "--", "alice")
+        rig = self.rig(popen={argv: (["error: target not found: alice"], 1)})
+        self.assertEqual(job(rig, "install", ["alice"]), 1)
+        self.assertEqual(rig.said[-1]["failed"]["code"], "not_found")
+        self.assertIn("don't have this", rig.said[-1]["failed"]["msg"])
+
+    def test_a_failure_without_words_of_its_own_gives_pacmans_last_error(self):
+        argv = ("pacman", "-Sw", "--needed", "--noconfirm", "--", "alice")
+        rig = self.rig(popen={argv: (["error: first", "error: the disk is on fire", "a hook's line"], 1)})
+        self.assertEqual(job(rig, "install", ["alice"]), 1)
+        self.assertEqual(rig.said[-1]["failed"], {
+            "code": "pacman_failed", "unchanged": True,
+            "msg": "Something went wrong: the disk is on fire. Your system is unchanged."})
 
     def test_a_symlinked_changing_file_stops_the_transaction_before_pacman_and_is_not_truncated(self):
         rig = self.rig()
@@ -483,7 +526,9 @@ class Jobs(StoreCase):
         rig.helper.CHANGING.symlink_to(target)
         self.assertEqual(job(rig, "install", ["alice"]), 1)
         self.assertEqual(target.read_text(), "root:secret\n")
-        self.assertEqual(rig.pacman_calls(), [["pacman", "-Sw", "--needed", "--noconfirm", "--", "alice"]])
+        self.assertEqual(rig.pacman_calls(), [
+            ["pacman", "-Sy", "--noconfirm"],
+            ["pacman", "-Sw", "--needed", "--noconfirm", "--", "alice"]])
         self.assertEqual(rig.said[-1]["failed"]["code"], "pacman_failed")
         self.assertTrue(rig.said[-1]["failed"]["unchanged"])
 
@@ -1345,6 +1390,7 @@ class InstallBuilt(BuiltCase):
         self.assertEqual(job(rig, "install-built", args), 0)
         built = rig.helper.BUILDS
         self.assertEqual(self.pacman_argvs(world), [
+            ["pacman", "-Sy", "--noconfirm"],
             ["pacman", "-Sw", "--needed", "--noconfirm", "--", "gtk4"],
             ["pacman", "-S", "--needed", "--asdeps", "--noconfirm", "--", "gtk4"],
             ["pacman", "-U", "--noconfirm", "--asdeps", "--", str(built / "0/out/alice-lib-1-1-any.pkg.tar.zst")],
@@ -1446,6 +1492,7 @@ class InstallReason(BuiltCase):
         args = [build_arg("bob", TOOL, "bob"), "--repo", "alice", "gtk4", "--target", "alice", "bob"]
         self.assertEqual(job(rig, "install-built", args), 1)
         self.assertEqual([a[1:] for a in self.pacman_argvs(world)], [
+            ["-Sy", "--noconfirm"],
             ["-Sw", "--needed", "--noconfirm", "--", "alice", "gtk4"],
             ["-S", "--needed", "--asdeps", "--noconfirm", "--", "alice", "gtk4"],
             ["-D", "--asexplicit", "--", "alice"]])
@@ -1538,7 +1585,7 @@ class CancelBuilt(BuiltCase):
         self.cancel_at(world, "--wait")
         args = [build_arg("bob", TOOL, "bob"), "--repo", "cargo", "gtk4", "--target", "bob"]
         self.assertEqual(job(rig, "install-built", args), 1)
-        self.assertEqual(world.stopped, ["mars-store-download.service", rig.helper.build_unit(0)])
+        self.assertEqual(world.stopped, ["mars-store-lists.service", rig.helper.build_unit(0)])
         self.assertEqual(rig.kills, [])
         self.assertEqual(self.pacman_argvs(world)[-1], ["pacman", "-R", "--noconfirm", "--", "cargo", "gtk4"])
         self.assertEqual(world.installed, {})
@@ -1807,7 +1854,7 @@ class Replace(StoreCase):
         self.assertLess(calls.index(list(self.ASKING)), calls.index(["pacman", "-Sy", "--noconfirm"]))
 
     def test_an_upgrade_failing_after_the_replace_finished_carries_it_no_more(self):
-        rig = self.replace_rig(popen={("pacman", "-Sy", "--noconfirm"): (["error: failed to synchronize"], 1)})
+        rig = self.replace_rig(popen={("pacman", "-Sy", "--noconfirm"): (["error: failed to synchronize all databases (download library error)"], 1)})
         rig.helper.STATE.mkdir()
         carried = {"names": [DRIVER], "replacing": ["libfprint"]}
         rig.helper.JOB.write_text(json.dumps({"verb": "replace", "names": [DRIVER], "replace": carried}))

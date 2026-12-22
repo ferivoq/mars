@@ -10,6 +10,8 @@ use std::sync::mpsc::Receiver;
 use std::sync::mpsc::RecvTimeoutError;
 use std::sync::mpsc::Sender;
 use std::thread;
+use std::time::Duration;
+use std::time::Instant;
 
 use mars_core_proto::child::Down;
 use mars_core_proto::child::Up;
@@ -59,6 +61,7 @@ use crate::plan::Planner;
 use crate::search::Found;
 use crate::search::Query;
 use crate::search::Searcher;
+use crate::web_retry::WebRetry;
 
 const STATE: &str = "store";
 const CATEGORIES: &str = "store.categories";
@@ -108,7 +111,8 @@ struct Server {
     icons: CachedIcons,
     images: Images,
     live: Option<Arc<Live>>,
-    online: bool,
+    network: Network,
+    catalog_wanted: bool,
     follow: Option<u64>,
     families: BTreeMap<String, Vec<String>>,
     searcher: Option<Searcher>,
@@ -127,6 +131,22 @@ struct Server {
     firmware_watches_started: u64,
     firmware: Option<Firmware>,
     firmware_read_by_watch: u64,
+}
+
+struct Network {
+    online: bool,
+    catalog_retry: WebRetry,
+    aur_retry: WebRetry,
+}
+
+impl Network {
+    fn new(online: bool) -> Network {
+        Network {
+            online,
+            catalog_retry: WebRetry::default(),
+            aur_retry: WebRetry::default(),
+        }
+    }
 }
 
 struct RunningJob {
@@ -171,12 +191,12 @@ pub(crate) fn run() -> io::Result<()> {
 
 fn next_event(inbox: &Receiver<Event>, server: &mut Server) -> io::Result<Option<Event>> {
     loop {
-        let Some(wait) = server.images.republish_in() else {
+        let Some(wait) = server.wakes_in() else {
             return Ok(inbox.recv().ok());
         };
         match inbox.recv_timeout(wait) {
             Ok(event) => return Ok(Some(event)),
-            Err(RecvTimeoutError::Timeout) => server.republish_stale()?,
+            Err(RecvTimeoutError::Timeout) => server.woken()?,
             Err(RecvTimeoutError::Disconnected) => return Ok(None),
         }
     }
@@ -196,6 +216,10 @@ fn read_input(events: Sender<Event>) -> io::Result<()> {
             events.send(Event::InputEnded).ok();
         })
         .map(drop)
+}
+
+fn is_app_page(name: &str) -> bool {
+    topic::split(name).is_some_and(|(family, _)| family == APP_FAMILY)
 }
 
 impl Server {
@@ -219,7 +243,8 @@ impl Server {
             catalog,
             refresh: Refresh::Idle,
             live: None,
-            online: true,
+            network: Network::new(true),
+            catalog_wanted: false,
             follow: None,
             families: BTreeMap::new(),
             searcher: None,
@@ -241,6 +266,66 @@ impl Server {
         }
     }
 
+    fn network_now(&mut self, args: &Value) -> io::Result<()> {
+        let online = args.get("online").and_then(Value::as_bool).unwrap_or(true);
+        if self.network.online == online {
+            return Ok(());
+        }
+        self.network = Network::new(online);
+        if online {
+            self.look_up_failed_again();
+            if self.catalog_wanted {
+                self.refresh_if_stale()?;
+            }
+        }
+        self.publish_all()
+    }
+
+    fn look_up_failed_again(&mut self) {
+        let Some(aur) = &mut self.aur else {
+            return;
+        };
+        aur.forget_failed();
+        let open_apps: Vec<String> = self
+            .families
+            .iter()
+            .filter(|(name, _)| is_app_page(name))
+            .filter_map(|(_, args)| args.first().cloned())
+            .collect();
+        for id in open_apps {
+            self.want_aur(&id);
+        }
+    }
+
+    fn wakes_in(&self) -> Option<Duration> {
+        let now = Instant::now();
+        [
+            self.images.republish_in(),
+            self.network.catalog_retry.due_in(now),
+            self.network.aur_retry.due_in(now),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
+    }
+
+    fn woken(&mut self) -> io::Result<()> {
+        if self
+            .images
+            .republish_in()
+            .is_some_and(|wait| wait.is_zero())
+        {
+            self.republish_stale()?;
+        }
+        if self.network.catalog_retry.take_due(Instant::now()) {
+            self.refresh_if_stale()?;
+        }
+        if self.network.aur_retry.take_due(Instant::now()) {
+            self.look_up_failed_again();
+        }
+        Ok(())
+    }
+
     fn refresh_if_stale(&mut self) -> io::Result<()> {
         if self.refresh == Refresh::Downloading || (self.catalog.is_some() && !self.file.is_stale())
         {
@@ -260,20 +345,33 @@ impl Server {
     fn refreshed(&mut self, outcome: Result<(), RefreshError>) -> io::Result<()> {
         self.refresh = Refresh::Idle;
         match outcome {
-            Ok(()) => match self.file.opened() {
-                Ok(catalog) => {
-                    self.catalog = Some(Arc::new(catalog));
-                    self.online = true;
-                    return self.publish_all();
+            Ok(()) => {
+                self.network.catalog_retry.forget();
+                match self.file.opened() {
+                    Ok(catalog) => {
+                        self.catalog = Some(Arc::new(catalog));
+                        return self.publish_all();
+                    }
+                    Err(error) => log::warn!("opening the new catalog: {error}"),
                 }
-                Err(error) => log::warn!("opening the new catalog: {error}"),
-            },
+            }
             Err(error) => {
                 log::info!("keeping the old catalog: {error}");
-                self.online = !error.is_offline();
+                if self.network.online && error.is_unanswered() {
+                    self.network.catalog_retry.unreached(Instant::now());
+                } else {
+                    self.network.catalog_retry.forget();
+                }
             }
         }
         self.publish_state()
+    }
+
+    fn done(&mut self, id: u64) -> io::Result<()> {
+        self.send(&Up::Done {
+            id,
+            body: json!({}),
+        })
     }
 
     fn answer(&mut self, bytes: &[u8]) -> io::Result<()> {
@@ -287,10 +385,7 @@ impl Server {
             }
             "open" => {
                 let opened = self.opened_family(&args);
-                self.send(&Up::Done {
-                    id,
-                    body: json!({}),
-                })?;
+                self.done(id)?;
                 opened
             }
             "close" => {
@@ -298,31 +393,24 @@ impl Server {
                     self.families.remove(name);
                     self.cancel_shots_of(name)?;
                 }
-                self.send(&Up::Done {
-                    id,
-                    body: json!({}),
-                })
+                self.done(id)
+            }
+            "network" => {
+                self.network_now(&args)?;
+                self.done(id)
             }
             "catalog" => {
+                self.catalog_wanted = true;
                 self.refresh_if_stale()?;
-                self.send(&Up::Done {
-                    id,
-                    body: json!({}),
-                })
+                self.done(id)
             }
             "watch_firmware" => {
                 self.watch_firmware()?;
-                self.send(&Up::Done {
-                    id,
-                    body: json!({}),
-                })
+                self.done(id)
             }
             "query" => {
                 self.query(&args)?;
-                self.send(&Up::Done {
-                    id,
-                    body: json!({}),
-                })
+                self.done(id)
             }
             "shot" => self.shot(id, &args),
             "plan" => self.plan(id, &args),
@@ -392,7 +480,7 @@ impl Server {
             Ok(InstallPick::Unreachable) => {
                 self.aur_lookups().want(&package);
                 Picked::Refused {
-                    code: "unavailable",
+                    code: "unreachable",
                     msg: "Can't reach the AUR right now.",
                 }
             }
@@ -454,13 +542,16 @@ impl Server {
     fn aur_landed(&mut self, landed: Landed) -> io::Result<()> {
         match landed {
             Landed::Lookup { package, found } => {
+                if self.network.online && found.is_none() {
+                    self.network.aur_retry.unreached(Instant::now());
+                } else {
+                    self.network.aur_retry.forget();
+                }
                 self.aur_lookups().landed(package, found);
                 let open_pages: Vec<String> = self
                     .families
                     .keys()
-                    .filter(|name| {
-                        topic::split(name).is_some_and(|(family, _)| family == APP_FAMILY)
-                    })
+                    .filter(|name| is_app_page(name))
                     .cloned()
                     .collect();
                 for name in open_pages {
@@ -489,7 +580,7 @@ impl Server {
                 Err(error) => self.send(&Up::Failed {
                     id: call,
                     code: error.code().to_string(),
-                    msg: format!("Couldn't fetch the build script: {error}"),
+                    msg: error.message(),
                 }),
             },
         }
@@ -1005,19 +1096,21 @@ impl Server {
 
     fn publish_state(&mut self) -> io::Result<()> {
         let refreshing = self.refresh == Refresh::Downloading;
+        let unreached = self.network.catalog_retry.is_unreached();
         let catalog = self.catalog.as_ref().map_or_else(
-            || json!({"ready": false, "built": null, "refreshing": refreshing}),
+            || json!({"ready": false, "built": null, "refreshing": refreshing, "unreached": unreached}),
             |catalog| {
                 json!({
                     "ready": true,
                     "built": pages::unix_seconds(catalog.built()),
                     "refreshing": refreshing,
+                    "unreached": unreached,
                 })
             },
         );
         let state = json!({
             "backend": "ready",
-            "online": self.online,
+            "online": self.network.online,
             "catalog": catalog,
             "other_pm": false,
             "half_done": false,
@@ -1043,7 +1136,7 @@ impl Server {
             catalog: self.catalog.as_deref()?,
             live: self.live.as_deref()?,
             icons: &self.icons,
-            online: self.online,
+            online: self.network.online,
             aur: self.aur.as_ref(),
         })
     }
@@ -1101,7 +1194,7 @@ fn next_job_id(jobs_made: &mut u64) -> String {
 
 fn shot_failure_code(failure: Failure) -> &'static str {
     match failure {
-        Failure::Unreachable => "unavailable",
+        Failure::Unreachable => "unreachable",
         Failure::Refused => "failed",
     }
 }

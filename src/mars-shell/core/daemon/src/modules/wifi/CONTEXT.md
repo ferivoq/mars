@@ -6,6 +6,12 @@ hotspot's state as its root helper writes it. `view.rs` holds the formatters, th
 rows and lists, the details and saved pages, the hotspot summary and the bar's Network source.
 Golden-tested by `goldens/wifi.jsonl` (made-up iwd objects).
 
+`internet` (internet.rs) is a module of its own beside `wifi`, on a cable too: `util/online.rs`'s
+answer as a topic, watched only while someone follows it.
+That is systemd-networkd's `OnlineState`, which Mars's links all go through (iwd only joins
+Wi-Fi): a link has an address and a route, not that a given server answers. No networkd counts as
+online, so nothing locks for want of a signal. The Store, Drivers and Depth use the same helper.
+
 ## What it calls (a reader of iwd; the network settings below write through a root helper)
 
 - GetManagedObjects, with NO_AUTO_START: asking never starts iwd.

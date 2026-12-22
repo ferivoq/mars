@@ -53,6 +53,8 @@ pub(crate) struct ScriptFile {
 pub(crate) enum PinError {
     #[error("{0:?} is not an AUR package name")]
     BadName(String),
+    #[error("Apps from the AUR need git, and it isn't installed.")]
+    NoGit,
     #[error("running git: {0}")]
     Start(#[source] io::Error),
     #[error("git couldn't fetch {base} from the AUR: {said}")]
@@ -65,6 +67,14 @@ pub(crate) enum PinError {
         #[source]
         source: io::Error,
     },
+}
+
+fn not_started(error: io::Error) -> PinError {
+    if error.kind() == io::ErrorKind::NotFound {
+        PinError::NoGit
+    } else {
+        PinError::Start(error)
+    }
 }
 
 impl Pinned {
@@ -158,7 +168,7 @@ fn cloned_into(base: &str, folder: &Path) -> Result<(), PinError> {
         .env("LC_ALL", "C")
         .stdin(Stdio::null())
         .output()
-        .map_err(PinError::Start)?;
+        .map_err(not_started)?;
     if !output.status.success() {
         return Err(PinError::Clone {
             base: base.to_string(),
@@ -185,7 +195,7 @@ fn head_commit(folder: &Path) -> Result<String, PinError> {
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
-        .map_err(PinError::Start)?;
+        .map_err(not_started)?;
     let commit = String::from_utf8_lossy(&output.stdout).trim().to_string();
     let is_commit = output.status.success()
         && commit.len() == COMMIT_LENGTH

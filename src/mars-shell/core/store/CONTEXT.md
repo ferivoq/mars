@@ -90,6 +90,12 @@ core.
   Flathub id, or the AUR repo's own file), and many `-bin` packages take theirs from the vendor's
   archive instead. A package that installed none (a command-line tool) has no Open button. The
   list is read on first ask and kept until the live data is read again.
+- `online` (serve.rs) is core's word on the network (`network`) and nothing else: one server that
+  doesn't answer never disables Install for apps that come from others. A catalog download the
+  server didn't answer is `catalog.unreached`, tried again after 15 s, 1 min, then every 5 min
+  (`WebRetry`). An AUR lookup that failed under an open page is asked again on the same waits,
+  which also covers one still in flight when the network came back. The network coming back starts those waits over, refreshes a stale catalog if
+  one is wanted, asks the AUR again for the open pages whose lookup failed, and publishes them.
 - The catalog is refreshed (downloaded when stale) only after core's `catalog` call, which core
   sends while the Store window runs. A backend core keeps for Settings > Drivers alone (no
   window) plans and runs jobs from live data and never downloads the catalog.

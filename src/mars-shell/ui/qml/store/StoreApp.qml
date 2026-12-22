@@ -14,6 +14,8 @@ AppWindow {
     readonly property string query: side.query
     readonly property var categories: categoriesTopic.data.items ?? []
     readonly property var shownCategory: categories.find(category => `category:${category.id}` === place) ?? null
+    readonly property bool online: storeTopic.data.online !== false
+    readonly property bool serverUnreached: storeTopic.data.catalog?.unreached === true
     property string openedId
     property url openedIcon
     property string openedGlyph
@@ -112,6 +114,13 @@ AppWindow {
         return todayPage
     }
 
+    onOnlineChanged: if (online) StoreShots.fetchUnreached()
+    Timer {
+        running: app.online && StoreShots.unreached
+        repeat: true
+        interval: 60000
+        onTriggered: StoreShots.fetchUnreached()
+    }
     Topic { id: storeTopic; name: "store" }
     Topic { id: categoriesTopic; name: "store.categories" }
     Topic {
@@ -253,9 +262,9 @@ AppWindow {
                 x: Tokens.storePageX
                 above: Tokens.storePageTop
                 width: parent.width - 2 * Tokens.storePageX
-                shown: storeTopic.ready && storeTopic.data.online === false
+                shown: storeTopic.ready && (!app.online || app.serverUnreached)
                 glyph: Tokens.glyphOffline
-                text: "Offline · showing what was saved earlier"
+                text: app.online ? "Couldn’t reach the Store’s server · trying again" : "Offline · showing what was saved earlier"
             }
             Loader {
                 id: pages

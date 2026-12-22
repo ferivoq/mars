@@ -29,6 +29,9 @@ pub(crate) struct AurRecord {
     pub(crate) build_tools: Vec<String>,
 }
 
+pub(crate) const UNREACHED: &str =
+    "Couldn't reach the AUR. Check your internet connection, then try again.";
+
 #[derive(Debug, Error)]
 pub(crate) enum RpcError {
     #[error("the AUR can't be reached: {0}")]

@@ -171,7 +171,7 @@ class Wire:
             return self.write({"id": id, "done": {"commit": "0123abc", "files": [{"name": "PKGBUILD", "text": "pkgname=demo\n"}]}})
         elif op == "shot":
             return self.write({"id": id, "failed": {"code": "not_found", "msg": "The stand-in keeps no pictures."}})
-        elif op not in ("close", "news_read", "catalog", "watch_firmware"):
+        elif op not in ("close", "news_read", "catalog", "network", "watch_firmware"):
             return self.write({"id": id, "failed": {"code": "bad_request", "msg": f"no op {op}"}})
         self.write({"id": id, "done": {}})
 

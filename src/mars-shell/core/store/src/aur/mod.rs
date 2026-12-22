@@ -20,4 +20,5 @@ pub(crate) use offer::offered;
 pub(crate) use pinned::PinError;
 pub(crate) use rpc::AurRecord;
 pub(crate) use rpc::RpcError;
+pub(crate) use rpc::UNREACHED;
 pub(crate) use rpc::info;

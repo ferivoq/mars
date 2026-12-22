@@ -140,6 +140,8 @@ wireguard-tools nftables systemd-resolvconf
 ufw
 # building: base-devel stays on every machine, since the Store builds AUR packages with makepkg
 base-devel wayland
+# the Store fetches an AUR package's recipe with git, and mars-first-login Oh My Zsh and its plugins
+git
 # building src/* (mars-press, mars-caret) from a checkout
 dev: pkgconf wayland-protocols cmake ninja ccache hyprwayland-scanner
 # Rust builds (uwsm/env turns them on where they are installed): sccache shares compiled
@@ -226,6 +228,9 @@ optional: aur: zen-browser-bin
 # beside it (the logo is fastfetch's, so without fastfetch fetch shows its own Gentoo one)
 optional: fastfetch
 optional: aur: fetch-git
+# the AUR from the terminal (the Store builds AUR packages without it); mars-update uses it where
+# it is installed
+optional: aur: yay
 # what is running, in the terminal (the bar's CPU icon opens Activity instead)
 optional: btop
 # GitHub's command line: the Welcome's GitHub row signs in through it, so git push over

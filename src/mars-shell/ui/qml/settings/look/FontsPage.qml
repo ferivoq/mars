@@ -9,6 +9,14 @@ SettingsPage {
     readonly property var textSize: fonts.size ?? ({})
     readonly property var sizeSteps: textSize.steps ?? []
 
+    readonly property var remoteRows: [...textGroup.listedRows, ...codeGroup.listedRows]
+
+    unreached: remoteRows.some(row => row.unreached)
+    onAskedAgain: {
+        for (const row of remoteRows)
+            row.loadAgain()
+    }
+
     function sizeStepAt(factor: real): int {
         const at = sizeSteps.findIndex(step => step.factor === factor)
         return at < 0 ? sizeSteps.findIndex(step => step.factor === 1) : at
@@ -24,6 +32,7 @@ SettingsPage {
         required property string paragraph
         required property string letters
         property bool asksWords: false
+        property list<FontRow> listedRows
         readonly property string words: asksWords ? ownWords.text.trim() : ""
         readonly property var entries: page.catalog[kind] ?? []
         readonly property var yours: page.fonts.yours?.[kind] ?? []
@@ -63,6 +72,8 @@ SettingsPage {
         }
         Repeater {
             model: group.entries
+            onItemAdded: (index, item) => group.listedRows = [...group.listedRows, item as FontRow]
+            onItemRemoved: (index, item) => group.listedRows = group.listedRows.filter(row => row !== item)
             FontRow {
                 id: listed
                 required property var modelData

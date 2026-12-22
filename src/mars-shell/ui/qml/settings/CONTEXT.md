@@ -11,6 +11,13 @@ Facts the code can't show:
   isn't dropped by another's call. Calls left elsewhere: the wallpaper catalogs are a
   `CoreReplies` (their failure shows in the grid, not the banner), Commands' copy (logged) and
   Fingerprint's `enrol` (a failed start shows in the adding view, devices/CONTEXT.md).
+- What a page couldn't download is the page's `unreached`: one line (the Store's `QuietLine`)
+  under the banner, never one per row. The page then follows `internet`, which alone decides
+  whether the line says Offline. `askedAgain` is where a page asks again: when the network comes
+  back, and while it is up and the page shows, after 5 s and then twice as long each time, up to
+  5 min (it may have come back before the failure was told, or the server itself is down).
+- `FontRow` asks again with a new `#N` on the address: Qt keeps a font per URL for the life of the
+  process, a failed one too, and never requests the same URL twice.
 - A Switch or PillRow that sends a command does it in `act`, with `done` as `run()`'s reply, so a
   refused change shows the saved value again; a question before it is the Switch's `asks`.
   Any other pick that shows as chosen until the topic has it is a `HeldPick`; a call with no

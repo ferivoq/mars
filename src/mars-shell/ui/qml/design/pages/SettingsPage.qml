@@ -11,6 +11,11 @@ FocusScope {
     property bool titled: true
     property bool listShown: true
     property bool saveBarShown: false
+    property bool unreached: false
+    readonly property bool online: internetTopic.data.online !== false
+    property int retries: 0
+    readonly property int firstRetryMs: 5000
+    readonly property int longestRetryMs: 300000
     property real reach: 0
     property var lastSent: ({})
     readonly property int revealWaitMs: 1500
@@ -26,6 +31,7 @@ FocusScope {
     readonly property real contentWidth: Math.min(width - 2 * Tokens.settingsPaneX, Tokens.settingsContentMax)
     readonly property real inset: Math.round((width - contentWidth) / 2)
     signal endReached()
+    signal askedAgain()
 
     function run(verb: string, args: var, then: var): void {
         runFor(verb, verb, args, then)
@@ -171,6 +177,23 @@ FocusScope {
             lookForRow()
     }
 
+    onUnreachedChanged: if (!unreached) retries = 0
+    onOnlineChanged: {
+        retries = 0
+        if (online && unreached)
+            askedAgain()
+    }
+    Topic { id: internetTopic; name: page.unreached ? "internet" : "" }
+    Timer {
+        running: page.unreached && internetTopic.ready && page.online && page.visible
+        repeat: true
+        interval: Math.min(page.longestRetryMs, page.firstRetryMs * Math.pow(2, page.retries))
+        onTriggered: {
+            page.retries += 1
+            page.askedAgain()
+        }
+    }
+
     QtObject {
         id: revealState
         property string title
@@ -242,9 +265,19 @@ FocusScope {
                 wrapMode: Text.Wrap
                 text: page.error
             }
+            QuietLine {
+                id: unreachedLine
+                x: page.inset + Tokens.pad
+                y: banner.y + (banner.visible ? banner.implicitHeight : 0)
+                width: banner.width
+                above: Tokens.pad
+                shown: page.unreached && internetTopic.ready
+                glyph: Tokens.glyphOffline
+                text: page.online ? "Couldn’t load everything · trying again" : "Offline · connect to the internet to see the rest"
+            }
             FadeEdges {
                 id: edges
-                y: banner.y + (banner.visible ? banner.implicitHeight : 0)
+                y: unreachedLine.y + unreachedLine.height
                 width: page.width
                 height: page.height - y
                 fade: Tokens.groupGap

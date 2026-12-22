@@ -14,7 +14,6 @@ mod microcode;
 mod notice;
 mod nvidia;
 mod offer_notes;
-mod online;
 mod out_of_tree;
 mod page;
 mod pci_function;
@@ -31,13 +30,12 @@ use std::future;
 
 use mars_core_proto::Kind;
 use serde_json::{Value, json};
-use tokio::sync::mpsc;
 use tokio::task::{JoinError, JoinHandle};
 
 use crate::args;
 use crate::mailbox::{Cmd, CmdError};
 use crate::module::{BoxFuture, Ctx, Module};
-use crate::util::jobs::StopOnDrop;
+use crate::util::online::OnlineWatch;
 use facts::{Facts, Kept};
 use offer_notes::OfferNotes;
 use places::Places;
@@ -90,7 +88,7 @@ impl Module for Drivers {
                         page_state.read_again();
                         offer_notes.want_after(watched);
                     }
-                    Some(online) = page_state.online_reports.recv() => {
+                    online = page_state.online_watch.changed() => {
                         page_state.online_now(online);
                     }
                     () = future::ready(()), if page_state.due && page_state.reading.is_none() => {
@@ -116,9 +114,7 @@ struct Page {
     followed: bool,
     kept: Kept,
     online: bool,
-    online_task: Option<StopOnDrop>,
-    online_sender: mpsc::UnboundedSender<bool>,
-    online_reports: mpsc::UnboundedReceiver<bool>,
+    online_watch: OnlineWatch,
     missing_firmware: Option<HashSet<String>>,
     reading: Option<JoinHandle<Facts>>,
     due: bool,
@@ -126,14 +122,11 @@ struct Page {
 
 impl Default for Page {
     fn default() -> Page {
-        let (online_sender, online_reports) = mpsc::unbounded_channel();
         Page {
             followed: false,
             kept: Kept::default(),
             online: true,
-            online_task: None,
-            online_sender,
-            online_reports,
+            online_watch: OnlineWatch::default(),
             missing_firmware: None,
             reading: None,
             due: false,
@@ -144,16 +137,13 @@ impl Default for Page {
 impl Page {
     fn follow(&mut self, followed: bool) {
         self.followed = followed;
-        self.online_task = None;
         self.missing_firmware = None;
         self.due = followed;
-        if !followed {
-            return;
+        if followed {
+            self.online_watch.start();
+        } else {
+            self.online_watch.stop();
         }
-        let mut online_task = StopOnDrop::default();
-        let reporting = tokio::spawn(online::report_online(self.online_sender.clone()));
-        online_task.owns(reporting.abort_handle());
-        self.online_task = Some(online_task);
     }
 
     fn read_again(&mut self) {

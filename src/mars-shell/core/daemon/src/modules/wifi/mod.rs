@@ -5,6 +5,7 @@ mod doorbell;
 mod goldens;
 mod host_addresses;
 mod hotspot;
+mod internet;
 mod join_code;
 mod link_watch;
 mod panel;
@@ -16,6 +17,8 @@ mod signal;
 pub mod uplink;
 pub mod view;
 mod watcher;
+
+pub use internet::Internet;
 
 use std::env;
 use std::path::{Path, PathBuf};
