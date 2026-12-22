@@ -42,6 +42,8 @@ PipeWire can and cannot say is here; the guarantee and its limits are in
     app scope, so a recording
     outlives a core restart; then its parent is gone and it shows as an app, never the other
     way round. mars-toggle-screen-record waits on wf-recorder so the recorder stays its child.
+    It asks `video_encoder.pick` for its video encoder itself, while slurp runs: handed over by
+    `capture.record`, the first trial would hold up the pick.
   - mars-ui: the pid is `mars-ui.service`'s MainPID (the user manager's word, not a name).
   Anything that asks core for a screenshot is seen anyway: the frozen screen, the "Screenshot
   saved" notice and its sound, or the recording pill. Lens shows nothing to a caller that isn't
