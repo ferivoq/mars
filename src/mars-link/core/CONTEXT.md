@@ -8,7 +8,7 @@ hear back through `Notice`s.
 
 ## Shape
 
-- `Node::start(NodeConfig { state_dir, name, direct_group })` (inside a tokio runtime) opens the
+- `Node::start(NodeConfig { state_dir, name, direct_group, longest_between_rounds })` (inside a tokio runtime) opens the
   store, binds the link listener and the beacon sender, and returns the node, a cloneable
   `NodeHandle` and the `Notices` receiver (`recv().await`). `Node::run` is the hub loop; dropping it stops
   everything. `direct_group` is the laptop's Wi-Fi Direct group (name, passphrase), put into
@@ -90,17 +90,29 @@ hear back through `Notice`s.
   apps can't bind netlink, naming the Wi-Fi network it is on: see "Other subnets").
 - Joining a network restarts announcing: a beacon per pair without a network link to each
   network's broadcast address and the pair's last address, at that pair's beacon port, every 2 s
-  doubling to 5 min, stopping once every pair has one (a cabled device still gets a network link,
-  so pulling the cable loses nothing). A lost link restarts it too.
-- `look_now` (a person pressed "look again" on either end) reads the networks again and restarts
+  doubling to the caller's `longest_between_rounds`, stopping once every pair has one (a cabled device still gets a network link,
+  so pulling the cable loses nothing). A lost link restarts it too, and so does an interface
+  running again with the address it had (`Interfaces::running`, host-only bridges left out, since
+  a container starting is no network joined): the network list never
+  changed then, and links through it are left to live or die by themselves.
+- The laptop's rounds stay 30 s apart because a device that rejoins behind a one-way router can't
+  say so, and the datagram to its last address is what finds it. So an address inside the direct
+  group is never kept as the last one: broadcast already reaches the group. (Only the laptop
+  knows which interface the group is on; a device keeps the laptop's group address.) The app's slow to
+  5 min: a device knows when it joins and looks then. Only the sweep of other subnets, hundreds of
+  datagrams, slows to 5 min (`Announcing`: `rounds` and `sweeps` each have their own pace).
+- A device without a network link telling other networks than it last told (it joined one while
+  linked over Bluetooth) restarts announcing too, also when the laptop knew them all. Leaving a
+  network tells an empty list, so coming back to the same one is a change.
+- `look_now` (a person pressed "look again" on either end, or the app joined a network) reads the networks again and restarts
   announcing at once, whatever changed: the next round goes out now, then 2 s doubling as above.
 - `nearby(peer)` (the caller saw a Bluetooth connection to that paired device: the daemon when
   one comes up, the app each time `Nearby` tries): with no network link to it, one round goes
   out now and the pace stays as it was, at most once per 2 minutes per device (`NearbyLooks`),
   since a sleeping device's Bluetooth link can come and go every few seconds. A phone on Wi-Fi
   was seen to answer a round only while awake (six rounds 5 minutes apart unanswered, the next
-  answered in a second once it was in hand; why is not known), so a round every 5 minutes
-  rarely lands; a Bluetooth connection coming up is when it is likely awake.
+  answered in a second once it was in hand; why is not known); a Bluetooth connection coming up
+  is when it is likely awake.
 - A dead network link is noticed three ways. The stream ends or fails (the other side closed it,
   or its interface went away). A local network disappearing ends every network link to a peer
   inside it at once: the laptop's direct group restarting takes `ap0`'s address away, and
@@ -151,11 +163,11 @@ main one. Each side remembers that a subnet exists, never an address (DHCP moves
   gateway's address isn't resolved. No SSID: the core can't read it, and the gateway's hardware
   address with the subnet already tells networks apart. No default route: no place, nothing
   kept or reached.
-- Reaching: each announce round, with any pair unlinked, every host of the place's kept subnets
+- Reaching: each sweep, with any pair unlinked, every host of the place's kept subnets
   (skipping any overlapping a local network) gets each unlinked pair's sealed announce at that
   pair's beacon port, from the sending socket, paced over about a second (`BeaconSockets::sweep`;
-  a new round cancels one still going). A /24 is 254 datagrams of ~100 bytes per pair. Same
-  schedule as broadcasts: 2 s doubling to 5 min, restarted on joining a network, a new place or
+  a new sweep cancels one still going). A /24 is 254 datagrams of ~100 bytes per pair. The pace
+  starts as the rounds' does but slows further: 2 s doubling to 5 min, restarted on joining a network, a new place or
   a lost link, stopped when all are linked.
 - Across a router that passes main to guest only: the laptop's announce reaches the device, the
   device answers back from its listening socket (rule 2 above), the reply passes as return

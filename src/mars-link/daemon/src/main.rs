@@ -49,6 +49,7 @@ mod universal;
 use std::env;
 use std::path::Path;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use anyhow::Context;
 use mars_link_core::Node;
@@ -86,6 +87,7 @@ use crate::sound::Sound;
 use crate::systemd::Systemd;
 
 const FALLBACK_LAPTOP_NAME: &str = "Laptop";
+const LONGEST_BETWEEN_ROUNDS: Duration = Duration::from_secs(30);
 const PLUGGED_QUEUE: usize = 4;
 const STATE_DIR: &str = ".local/state/mars-link";
 
@@ -164,6 +166,7 @@ async fn run(options: Options) -> anyhow::Result<()> {
         state_dir: state_dir.clone(),
         name: name.clone(),
         direct_group: own_direct_group(radios, &state_dir, &name),
+        longest_between_rounds: LONGEST_BETWEEN_ROUNDS,
     })?;
     let system = system_bus(radios).await;
     let (reach, setup, following) =

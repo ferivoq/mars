@@ -29,6 +29,7 @@ use tokio::task::JoinHandle;
 use tokio::time;
 
 const WAIT: Duration = Duration::from_secs(10);
+const LONGEST_BETWEEN_ROUNDS: Duration = Duration::from_secs(30);
 const CABLE_BUFFER: usize = 64 * 1024;
 
 struct Side {
@@ -58,6 +59,7 @@ fn start_in(state: PathBuf, name: &str, direct_group: Option<DirectGroup>) -> Si
         state_dir: state.clone(),
         name: name.to_owned(),
         direct_group,
+        longest_between_rounds: LONGEST_BETWEEN_ROUNDS,
     };
     let (node, handle, notices) = Node::start(config).unwrap();
     let running = tokio::spawn(node.run());

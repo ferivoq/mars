@@ -1,5 +1,6 @@
 use std::io;
 use std::path::PathBuf;
+use std::time::Duration;
 use std::time::SystemTime;
 
 use mars_link_proto::DirectGroup;
@@ -53,6 +54,7 @@ pub struct NodeConfig {
     pub state_dir: PathBuf,
     pub name: String,
     pub direct_group: Option<DirectGroup>,
+    pub longest_between_rounds: Duration,
 }
 
 pub struct Node {
@@ -93,6 +95,7 @@ impl Node {
             beacon_sockets,
             known_subnets,
             direct_group: config.direct_group,
+            longest_between_rounds: config.longest_between_rounds,
             notices,
             events: events.clone(),
         });
@@ -111,6 +114,11 @@ impl Node {
     #[cfg(test)]
     pub(crate) fn rig(&mut self, rig: crate::hub::Rig) {
         self.hub.rig(rig);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn into_hub(self) -> Hub {
+        self.hub
     }
 }
 

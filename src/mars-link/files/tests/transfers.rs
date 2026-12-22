@@ -52,6 +52,7 @@ use tokio::time;
 
 const WAIT: Duration = Duration::from_secs(10);
 const TRANSFER_WAIT: Duration = Duration::from_mins(2);
+const LONGEST_BETWEEN_ROUNDS: Duration = Duration::from_secs(30);
 const CABLE_BUFFER: usize = 256 * 1024;
 const MIB: u64 = 1024 * 1024;
 const BIG_FILE_BYTES: u64 = 300 * MIB;
@@ -105,6 +106,7 @@ fn start(test: &str, name: &str) -> Side {
         state_dir: folder.join("state"),
         name: name.to_owned(),
         direct_group: None,
+        longest_between_rounds: LONGEST_BETWEEN_ROUNDS,
     };
     let (node, handle, notices) = Node::start(config).unwrap();
     tokio::spawn(node.run());

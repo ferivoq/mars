@@ -178,7 +178,7 @@ impl Hub {
                 reply_to.shutdown().await.ok();
             }
         });
-        self.add_pair(paired, from.peer_ip(), None);
+        self.add_pair(paired, self.address_to_remember(from), None);
     }
 
     pub(super) fn add_pair(
@@ -227,6 +227,7 @@ impl Hub {
         }
         self.unlink(key);
         self.nearby.forget(key);
+        self.last_told.remove(&key);
         self.save_pairs();
         self.refresh_beacon_ports();
         self.notify(Notice::DevicesChanged);

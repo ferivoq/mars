@@ -15,6 +15,7 @@ use crate::carrier::LinkKind;
 use crate::hub::DeviceView;
 use crate::hub::Notice;
 use crate::hub::Rig;
+use crate::networks::Interfaces;
 use crate::networks::LocalNetwork;
 use crate::node::Node;
 use crate::node::NodeConfig;
@@ -26,6 +27,7 @@ use crate::store::Store;
 use crate::subnets::KnownSubnets;
 
 const WAIT: Duration = Duration::from_secs(10);
+const LONGEST_BETWEEN_ROUNDS: Duration = Duration::from_secs(30);
 const BLUETOOTH_BUFFER: usize = 4096;
 const MAIN_PLACE: &str = "main network";
 
@@ -83,6 +85,7 @@ fn start(state: PathBuf, rig: Rig) -> Side {
         state_dir: state.clone(),
         name: "test".to_owned(),
         direct_group: None,
+        longest_between_rounds: LONGEST_BETWEEN_ROUNDS,
     };
     let (mut node, handle, notices) = Node::start(config).unwrap();
     node.rig(rig);
@@ -91,6 +94,13 @@ fn start(state: PathBuf, rig: Rig) -> Side {
         notices,
         running: tokio::spawn(node.run()),
         state,
+    }
+}
+
+fn only(network: LocalNetwork) -> Interfaces {
+    Interfaces {
+        networks: vec![network],
+        ..Interfaces::default()
     }
 }
 
@@ -115,7 +125,7 @@ fn start_main(state: PathBuf) -> Side {
     start(
         state,
         Rig {
-            networks: Some(Vec::new()),
+            interfaces: Some(Interfaces::default()),
             place: Some(MAIN_PLACE.to_owned()),
             deaf: true,
         },
@@ -137,7 +147,7 @@ fn start_guest_on(state: PathBuf, guest_network: LocalNetwork) -> Side {
     start(
         state,
         Rig {
-            networks: Some(vec![guest_network]),
+            interfaces: Some(only(guest_network)),
             place: Some("guest network".to_owned()),
             deaf: false,
         },
@@ -257,7 +267,7 @@ fn start_unreachable_main(state: PathBuf, deaf: bool) -> Side {
     start(
         state,
         Rig {
-            networks: Some(vec![unreachable]),
+            interfaces: Some(only(unreachable)),
             place: Some(MAIN_PLACE.to_owned()),
             deaf,
         },

@@ -1,3 +1,4 @@
+use std::net::IpAddr;
 use std::net::SocketAddr;
 use std::time::Duration;
 use std::time::Instant;
@@ -116,11 +117,10 @@ impl Hub {
                 return;
             }
         };
+        let address = self.address_to_remember(route);
         if let Some(pair) = self.pairs.iter_mut().find(|pair| pair.key == answered.peer) {
             pair.last_accepted = Some(answered.sent_at);
-            if let Route::Network { peer, .. } = route {
-                pair.last_address = Some(peer.ip());
-            }
+            pair.last_address = address.or(pair.last_address);
         }
         self.save_pairs();
         self.install_link(NewLink {
@@ -152,15 +152,16 @@ impl Hub {
             }
             return;
         }
+        let address = self.address_to_remember(route);
         let Some(pair) = self.pairs.iter_mut().find(|pair| pair.key == peer) else {
             if let Some(reply) = reply {
                 reply.send(Err(LinkFailed::NotPaired)).ok();
             }
             return;
         };
-        if let Route::Network { peer: address, .. } = route {
+        if route.via() == Via::Network {
             self.dialing.remove(&peer);
-            pair.last_address = Some(address.ip());
+            pair.last_address = address.or(pair.last_address);
             self.save_pairs();
         }
         self.install_link(NewLink {
@@ -175,6 +176,15 @@ impl Hub {
         if let Some(reply) = reply {
             reply.send(Ok(peer)).ok();
         }
+    }
+
+    pub(super) fn address_to_remember(&self, route: Route) -> Option<IpAddr> {
+        let Route::Network { peer, local } = route else {
+            return None;
+        };
+        let through_direct_group =
+            matches!(local, IpAddr::V4(local) if self.is_direct_group_address(local));
+        (!through_direct_group).then_some(peer.ip())
     }
 
     fn install_link(&mut self, link: NewLink) {
