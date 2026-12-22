@@ -61,16 +61,52 @@ is shown and the adapter is on, and stops when the panel goes.
 - The front door's `send bluetooth connect|disconnect|pair|forget NAME` finds the device by name or
   address (case-insensitive) and does what a click does.
 
+## Connected (bearers.rs)
+
+`Device1.Connected` is true while any link to the device stands. Once the LE side of a dual-mode
+speaker is bonded as well as its classic side, BlueZ reconnects the LE link whenever the speaker
+advertises: measured on a Marshall Emberton II, `Device1.Connected` was true again 0.5 s after a
+disconnect, with no audio link. (`Device1.PreferredBearer = "bredr"` stops that reconnect; nothing
+here sets it or counts on it.)
+
+BlueZ also exports each link on the device's path (seen in 5.88), `org.bluez.Bearer.BREDR1` and
+`org.bluez.Bearer.LE1`, with their own `Paired`, `Bonded` and `Connected`, signalled like any
+other property; the object mirror keeps every interface, so they need nothing more.
+`bearers::connected` is the one answer to "is it connected", for the rows, `bluetooth.paired`,
+the bar, the sounds and all that reads `Dev::connected` (the nearby card, the `forgot` mark, the
+front door), and through those topics for the extensions' wake and the launcher:
+
+- A device that plays over classic audio is connected while its classic bearer is. That is one
+  that lists Audio Sink (110b) or Handsfree (111e), has a `Bearer.BREDR1` that is `Paired`, and
+  lists no LE Audio service (Audio Stream Control 184e, Broadcast Audio Scan 184f, Published
+  Audio Capabilities 1850). Audio Source (110a) is not one of them: it is what a phone lists,
+  and a phone held over LE alone is connected.
+- Every other device goes by `Device1.Connected`: one with LE Audio plays over its LE link, one
+  whose classic side isn't paired has no classic link to wait for, and a bluetoothd without
+  bearer objects is read as before.
+
+The commands call `Device1.Connect` and `Device1.Disconnect` whatever `connected` says.
+Disconnect ends both links. Connect on a dual-mode device with one link up connects the other
+(org.bluez.Device(5): "Connect the disconnected bearer if already connected"), so a click on a
+speaker whose LE link alone is up brings its audio up. Only the front door looks first
+(`connect` when not connected, `disconnect` when connected), by the same answer as the row.
+
 ## Sounds
 
-`device-added` / `device-removed` when any device's Connected turns true / false, on any
-adapter; the first mirror after the module starts (or after bluetoothd went away) is only the
-baseline.
+`device-added` / `device-removed` when any device turns connected / not connected (Connected
+above), on any adapter; the first mirror after the module starts (or after bluetoothd went away)
+is only the baseline. A reconnecting LE link of a classic speaker is therefore silent.
 
 ## Naming and order
 
 - A device's name is its Alias, else Name, else Address, else "?" (the bar
   says "a device", `bluetooth.paired` says "Device").
+- A dual-mode device can name its LE side apart: an Emberton II reads "EMBERTON II [LE]" over
+  LE, and BlueZ then shows that as both Name and Alias, so the name would change with the link
+  last used. A trailing " [LE]" is dropped from the name the device sent, wherever a name is
+  read (rows, bar, `bluetooth.paired`, prompts, the front door, the product name match, the
+  twin's name). BlueZ's Alias equals Name until the person sets one, so an Alias that differs
+  from Name is theirs and is kept whole, " [LE]" included.
 - The panel reads the first powered adapter (else the first); its devices are those on that
   adapter. The bar's devices are every connected one, on any adapter.
 - The other devices keep their order until the set of them changes; then they are put in path
@@ -80,3 +116,129 @@ baseline.
   and the percent.
 - The details pages walk every paired device in path order; the rows put the connected ones
   first, so the goldens compare the pages by path.
+
+## Products (products/, dressing.rs)
+
+`share/mars/data/devices/` is a copy of the public mars-devices repo's `index.json` and
+`art/generic/`, with `source.json` naming the commit it came from (refresh all three together).
+A device's product, first match wins:
+
+- **Advert**: one decoder per scheme reads the device's advert into the scheme's key (index.json
+  `keys.<scheme>`) and whether the device is in pairing mode. A device can send more than one
+  scheme; the first (Fast Pair, Samsung, Apple) whose key the catalogue lists wins, so an unlisted
+  Fast Pair model never hides a listed Samsung one. See Decoders below.
+- **Remembered**: `$XDG_STATE_HOME/mars/bluetooth-products.json`, address → product id, for paired
+  devices recognised by their advert (a paired device stops sending the pairing advert). Entries go
+  when the address is no longer paired on any adapter.
+- **Name**: the longest product name (6+ letters and digits, case and punctuation ignored) inside
+  the device's name; a tie between products is no match. For display only: nothing that decides
+  who is paired with ever goes by name (see Pair Again above).
+
+Apart from the product, a paired device's `Device1.UUIDs` can name its extension: index.json
+`services` lists `[uuid, brand, extension, categories]`, where `uuid` is a whole UUID or the
+start of one (Soundcore ends its control service in the model), matched case-insensitively and
+longest first, and `categories` are the kinds the brand's extension covers. A brand's
+control protocol sits behind its own RFCOMM service, which BlueZ lists only once paired, so this
+reaches models the list has no ID for. build.py writes the services of every built extension
+except one marked `listed_only` (Galaxy Buds today), which is offered by product alone, so a
+model it doesn't support never gets it through its service. Every other extension takes any
+model of its service and shows what that model reports, or says it is unsupported. The product's
+own extension wins; a product without one takes the service's only when both name the same brand.
+A device with no product gets a `Shown` with no id, the service's brand and the device's own name;
+its kind, icon and generic picture come from the one category its BlueZ icon fits, and with none
+or several (the icon tells audio from input, not earbuds from headphones) it has no kind of its
+own and an empty `picture`, which the pages leave out (INTERFACE 3.8). The row never claims a
+model.
+
+A pairing advert from an LE random address doesn't carry the public address audio pairs at over
+BR/EDR. Its **twin** is the unpaired, named, public-address device whose name gives the same
+product (or equals the advert's own name), nearest first; it takes the product, the advert's row
+is hidden, and Connect on the advert's card pairs the twin. A pairing advert from a public address is the device to pair and looks for no twin
+(Galaxy Buds). A device rotating its address can show two adverts at once: the strongest takes the
+twin, and every advert of a product whose twin is taken, or that is paired here, is hidden. That
+last rule is the only tie between paired AirPods and their status advert: they bond over BR/EDR
+only, so BlueZ never resolves their LE private address and the advert stays a second device. An
+unnamed advert in pairing mode with no twin is listed under the product's name; one that isn't in
+pairing mode can't be paired, so it dresses a device only when that device sent a name. A name the
+person gave (an Alias that isn't the address) is never replaced.
+
+### Decoders (products/fast_pair.rs, samsung.rs, apple.rs)
+
+Neither Samsung nor Apple documents its advert. The layouts come from open-source clients that
+read their own devices, and from one capture of Galaxy Buds4 Pro in pairing mode; each rule below
+says how sure it is.
+
+The mirror shows `ManufacturerData` keyed by the company id in decimal, one entry per company:
+BlueZ replaces the bytes when one report carries the id twice. Set-up Galaxy Buds send 0x0075 in
+the advert and again in the scan response, so while the panel discovers (active scan) only the
+scan response's 13-byte battery block is there, which has no model, and under the monitor's passive
+scan only the advert. So the Samsung decoder reads the model from whichever part arrived.
+
+- **Fast Pair**: ServiceData `0000fe2c-…` of exactly 3 bytes is the model ID, sent only in
+  pairing mode. The longer form (account key filter, battery) can't be read without the owner's
+  account key and is ignored. Fast Pair's own key-based pairing needs Google's anti-spoofing keys,
+  so pairing is the ordinary Pair → Trust → Connect.
+- **Samsung** (company 0x0075, Galaxy Buds): the key is a 16-bit id of model and colour (0x0167 =
+  Buds4 Pro black), big-endian, in ServiceData `a7a473e9-…` bytes 0-1 and in a `42 09` status frame
+  at bytes 12-13 (several clients agree), and in a `02 09` frame at bytes 28-29 (our capture only).
+  Pairing mode is a `02 09` frame from a public address: one capture is all the evidence. Set-up
+  buds send `42 09` from an address that changes every few minutes, and the service data in both
+  modes. Paired buds name the same id at the end of a service UUID, `d908aab5-…-86a553dbXXXX`
+  (seen on a Buds4 Pro and a Buds3 Pro here), so buds paired before, or renamed, are still known.
+- **Apple** (company 0x004C, AirPods and Beats): the value is a run of `[type][length][payload]`
+  records; type 0x07 with length 0x19 is proximity pairing (clones send other lengths and are
+  left unread), wherever it sits in the run, but only one that starts the value counts as pairing
+mode: that is all the monitor's pattern can watch. Payload byte 0 is 0x01 in a status frame, which every
+  pair nearby sends while its lid is open or it is in use, whoever owns it: it names the model and
+  never means pairing mode. 0x00 is read as pairing mode. That traces to one project and no
+  published frame, and another reader says status frames cover pairing mode too, so it stands
+  unconfirmed until AirPods are captured with the case button held. Any other first byte (0x07,
+  seen from AirPods 4 on connect) isn't plaintext and is left unread. Bytes 1-2 are the model,
+  little-endian, the same number as the Bluetooth product id.
+
+Galaxy Buds send one advert per bud, each from its own address. ServiceData bytes 2-3 are the
+**pair tag**: the last, then the second-last octet of the pair's Bluetooth address (one client and
+our capture, where one bud's address ends with it). Unpaired devices with the same key and tag are
+one product: the bud whose address the tag ends is kept, else one in pairing mode, else the
+strongest. Every other is hidden, so there is one row, and a card that came for any of them pairs
+the kept one.
+
+Pictures: a product with `picture` 1 has `art/<id>/still.webp` in mars-devices, fetched once from
+raw.githubusercontent.com at `source.json`'s commit into `~/.cache/mars/devices/<commit>/`
+(mars-cleanup's `device-pictures` job keeps it small). Until it arrives, offline, or with the
+`bluetooth-pictures` feature off, the category's generic SVG is drawn.
+
+## Nearby card (nearby/)
+
+The `bluetooth-nearby` module (feature `bluetooth-nearby`) registers a BlueZ
+AdvertisementMonitor1 when the core may act, so BlueZ watches for pairing adverts with the panel
+closed: offloaded to the controller where it supports it (MSFT/AOSP extensions), else BlueZ's own
+passive scan. Its `or_patterns` are service data with the 16-bit UUID 0xFE2C, and manufacturer
+data that starts the way a pairing-mode frame does: `75 00 02 09` (Samsung) and `4C 00 07 19 00`
+(Apple). The company id alone would match every Samsung television and phone and every pair of
+AirPods in use nearby: BlueZ keeps a device for each advert a monitor matches and signals its
+changes, which would wake the core for adverts that can't bring a card. An Apple proximity record
+that sits behind another record is therefore not watched; it is still decoded once the panel
+discovers. BlueZ offers the monitor
+manager only with `--experimental` (`root/etc/systemd/system/bluetooth.service.d/mars-nearby.conf`;
+it takes effect when bluetoothd restarts). Without it the module says so once and shows nothing.
+BlueZ's D-Bus policy lets any local user reach all of org.bluez already, so the flag opens no new
+route.
+
+DeviceFound (RSSI above -60 dBm for 1 s) makes a device close; DeviceLost (below -85 for 6 s) takes
+it away, and an untouched card with it. While the monitor is registered, an unpaired pairing advert
+the mirror shows at -60 dBm or above is close too: after a controller hardware error bluetoothd can
+stop calling DeviceFound for every monitor while its device tree still shows the advert with a live
+RSSI. It counts once, when the mirror first shows it so, and until DeviceLost or the object leaves:
+BlueZ keeps the last RSSI on the object after the adverts stop, so the value alone must not bring a
+lost device back. The mirror is usually ahead of DeviceFound (the RSSI is there from the first
+advert), so only a DeviceFound still missing 5 s on is warned about, once per advert. A card comes
+for a close, unpaired device whose advert is in pairing mode and names a product nobody has paired
+here, unless Not Now or Close declined that product this session; a connect that fails and is left
+to time out, or one that finishes, leaves it free to come again. An offered card leaves when its
+advert does. Connect waits up to 20 s for the twin (a classic inquiry and the name read that follows it take longer than 8 s; a dual-mode speaker paired through its LE advert address fails with Page Timeout) (the card on screen counts as the Bluetooth
+surface being shown, so the bluetooth module discovers while it shows, and its pairing prompts are
+answered from the card), then asks `bluetooth.pair` for the twin, else the advert itself; an advert
+from a public address with no twin is paired at once. Stopping it (Not Now,
+or 90 s without an answer) sends `bluetooth.cancel_pair` naming that device, so a pairing started
+elsewhere goes on.

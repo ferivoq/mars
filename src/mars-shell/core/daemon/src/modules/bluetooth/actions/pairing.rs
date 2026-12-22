@@ -86,6 +86,12 @@ impl Watcher {
         });
     }
 
+    pub(crate) fn cancel_pairing_of(&mut self, device: String) {
+        if self.acting.pairing == Some(device) {
+            self.cancel_pairing();
+        }
+    }
+
     pub(crate) fn cancel_pairing(&mut self) {
         self.drop_prompt();
         let Some(device) = self.acting.pairing.clone() else {

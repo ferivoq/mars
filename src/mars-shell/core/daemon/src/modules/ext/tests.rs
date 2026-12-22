@@ -1,18 +1,34 @@
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use mars_core_proto::Kind;
-use serde_json::json;
+use mars_core_proto::{Kind, Role};
+use mars_ext::wire::{FromExtension, ToExtension};
+use serde_json::{Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
+use tokio::net::{UnixListener, UnixStream};
+use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
+use tokio::time;
+use tokio::time::Instant;
 
 use super::installs::{ids_missing_from, restart_reason, store_busy};
-use super::link::{self, retry_pause};
-use super::manifest::{self, Layer, ManifestError, Wake};
+use super::link::{self, Link, retry_pause};
+use super::manifest::{self, Layer, Manifest, ManifestError, Wake};
 use super::off_list::OffList;
+use super::offers::{self, Offers};
+use super::own_devices::{self, DEVICE_GONE_GRACE, OwnDevices};
 use super::topic;
+use crate::hooks::Hooks;
+use crate::hub::{Hub, write_loop};
+use crate::mailbox::{Caller, Cmd, CmdError, Mailbox, Reply};
+use crate::module::{BoxFuture, Ctx, Host, Module};
 use crate::modules::bar::{At, Run, Spot};
+use crate::options::{Options, Profile};
+use crate::util::offered_record::OfferedRecord;
 
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("mars-core-ext-{}-{name}", std::process::id()));
@@ -368,10 +384,7 @@ file = "Notes.qml"
 layer = "panel"
 "#,
     );
-    let installed: Vec<Arc<manifest::Manifest>> = manifest::read_installed(&folder)
-        .into_iter()
-        .map(Arc::new)
-        .collect();
+    let installed = installed_in(&folder);
     let mut off = OffList::default();
     off.set("notes", false);
     let shown = topic::shown(&installed, &off);
@@ -490,4 +503,583 @@ fn an_extension_may_not_switch_features_or_extensions() {
 fn a_name_that_isnt_text_is_refused() {
     let why = refusal("name = 3\nwake = \"while-on\"\n");
     assert!(why.contains("name"), "{why}");
+}
+
+const BUDS: &str = r#"
+name = "Galaxy Buds"
+wake = "devices"
+commands = ["set", "ring", "retry"]
+
+[topics]
+buds = "state"
+
+[uses]
+topics = ["bluetooth.devices"]
+
+[[ui]]
+name = "page"
+file = "BudsPage.qml"
+layer = "device"
+"#;
+const FIRST_BUDS: &str = "AA:00:00:00:00:01";
+const SECOND_BUDS: &str = "AA:00:00:00:00:02";
+const SPEAKER: &str = "BB:00:00:00:00:01";
+const HEADPHONES: &str = "CC:00:00:00:00:01";
+const MOUSE: &str = "DD:00:00:00:00:01";
+const PROMPT: Duration = Duration::from_secs(5);
+const BRIEFLY: Duration = Duration::from_millis(200);
+const RECORD_CHECK: Duration = Duration::from_millis(10);
+
+fn installed_in(folder: &Path) -> Vec<Arc<Manifest>> {
+    manifest::read_installed(folder)
+        .into_iter()
+        .map(Arc::new)
+        .collect()
+}
+
+#[test]
+fn an_extension_waking_on_devices_may_bring_a_device_page_and_a_dashed_id() {
+    let folder = scratch("devices");
+    install(&folder, "galaxy-buds", BUDS);
+    let installed = installed_in(&folder);
+    let [buds] = installed.as_slice() else {
+        panic!("one extension: {installed:?}");
+    };
+    assert_eq!(buds.wake, Wake::Devices);
+    assert_eq!(buds.topic("buds"), "ext.galaxy-buds.buds");
+    assert_eq!(buds.parts[0].layer, Layer::Device);
+    assert_eq!(buds.bar(), None);
+    let shown = topic::shown(&installed, &OffList::default());
+    assert_eq!(
+        shown["installed"][0]["parts"],
+        json!([{
+            "name": "page",
+            "surface": "ext.galaxy-buds.page",
+            "file": folder.join("galaxy-buds/BudsPage.qml"),
+            "layer": "device",
+        }])
+    );
+    assert_eq!(
+        shown["installed"][0]["unit"],
+        "mars-ext@galaxy\\x2dbuds.service"
+    );
+}
+
+#[test]
+fn waking_on_devices_needs_the_devices_topic_followed_and_no_hooks() {
+    for uses in ["", "[uses]\ntopics = [\"bluetooth\"]\n"] {
+        let why = refusal(&format!("wake = \"devices\"\n{uses}"));
+        assert!(why.contains("bluetooth.devices"), "{uses}: {why}");
+    }
+    let hooked = refusal(
+        "wake = \"devices\"\n[uses]\ntopics = [\"bluetooth.devices\"]\n[hooks]\n\"notify.incoming\" = { apps = [\"code\"] }\n",
+    );
+    assert!(hooked.contains("while-on"), "{hooked}");
+}
+
+#[test]
+fn a_device_page_is_refused_unless_the_extension_wakes_on_devices() {
+    let page = "[[ui]]\nname = \"page\"\nfile = \"Page.qml\"\nlayer = \"device\"\n";
+    for wake in [
+        "wake = \"while-on\"\n",
+        "wake = \"triggers\"\n[[trigger]]\npath = \"/tmp/notes\"\n",
+    ] {
+        let why = refusal(&format!("{wake}{page}"));
+        assert!(why.contains("device page"), "{wake}: {why}");
+    }
+}
+
+struct Declared {
+    id: &'static str,
+    topics: Vec<(String, Kind)>,
+}
+
+impl Module for Declared {
+    fn id(&self) -> &'static str {
+        self.id
+    }
+
+    fn topics(&self) -> Vec<(String, Kind)> {
+        self.topics.clone()
+    }
+
+    fn run(&self, _ctx: Ctx) -> BoxFuture {
+        Box::pin(std::future::pending())
+    }
+}
+
+fn options() -> Options {
+    Options {
+        profile: Profile::Test,
+        dir: PathBuf::new(),
+        socket: PathBuf::new(),
+        front: PathBuf::new(),
+        pidfile: PathBuf::new(),
+        observe: false,
+        allow: BTreeSet::new(),
+        modules: None,
+        die_with_parent: false,
+        stall_check: Duration::from_secs(1),
+    }
+}
+
+fn declared(hub: &Hub, id: &'static str, topics: Vec<(String, Kind)>) -> Arc<Mailbox> {
+    let module: Arc<dyn Module> = Arc::new(Declared { id, topics });
+    hub.declare_module(&module);
+    let mailbox = hub.mailbox(id).unwrap();
+    mailbox.set_running(true);
+    mailbox
+}
+
+fn hub_with_devices() -> Hub {
+    let hub = Hub::new(&options());
+    declared(
+        &hub,
+        "bluetooth",
+        vec![(own_devices::TOPIC.to_string(), Kind::List)],
+    );
+    hub
+}
+
+fn answering(hub: &Hub, id: &'static str) -> mpsc::UnboundedReceiver<(String, Value)> {
+    let mailbox = declared(hub, id, Vec::new());
+    let (heard, asked) = mpsc::unbounded_channel();
+    tokio::spawn(async move {
+        loop {
+            let cmd = mailbox.recv().await;
+            heard.send((cmd.verb.clone(), cmd.args.clone())).ok();
+            cmd.reply.ok(json!({}));
+        }
+    });
+    asked
+}
+
+async fn next_asked(asked: &mut mpsc::UnboundedReceiver<(String, Value)>) -> (String, Value) {
+    time::timeout(PROMPT, asked.recv()).await.unwrap().unwrap()
+}
+
+fn device_row(address: &str, connected: bool, product: &str, extension: Option<&str>) -> Value {
+    json!({
+        "id": format!("/org/bluez/hci0/dev_{}", address.replace(':', "_")),
+        "name": "Alice's Buds",
+        "connected": connected,
+        "paired": true,
+        "address": address,
+        "product": {"id": product, "name": product, "extension": extension},
+    })
+}
+
+fn buds_row(address: &str, connected: bool) -> Value {
+    device_row(address, connected, "Galaxy Buds3 Pro", Some("galaxy-buds"))
+}
+
+fn among_others(own: Vec<Value>) -> Vec<Value> {
+    let mut rows = vec![
+        device_row(SPEAKER, true, "Emberton II", Some("marshall")),
+        device_row(MOUSE, true, "MX Master 3S", None),
+        json!({"id": "/org/bluez/hci0/dev_EE", "connected": true, "address": "EE:00:00:00:00:01"}),
+    ];
+    rows.extend(own);
+    rows
+}
+
+struct Linked {
+    listener: UnixListener,
+    commands: mpsc::Sender<Cmd>,
+    link: JoinHandle<()>,
+}
+
+fn linked(hub: &Hub, folder: &Path, topics: Vec<(String, Kind)>) -> Linked {
+    let host = Host {
+        hub: hub.clone(),
+        opts: Arc::new(options()),
+    };
+    let socket = folder.join("link.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    let (sender, commands) = mpsc::channel(1);
+    let link = Link {
+        ctx: Ctx::new("ext", &host, declared(hub, "ext", topics)),
+        hooks: Hooks::default(),
+        manifest: installed_in(folder).remove(0),
+        socket,
+        commands,
+    };
+    Linked {
+        listener,
+        commands: sender,
+        link: tokio::spawn(link.run()),
+    }
+}
+
+impl Linked {
+    async fn accepted(&self) -> UnixStream {
+        let (stream, _) = time::timeout(PROMPT, self.listener.accept())
+            .await
+            .unwrap()
+            .unwrap();
+        stream
+    }
+
+    async fn refusal(&self, verb: &str) -> CmdError {
+        let (reply, answer) = Reply::local();
+        let cmd = Cmd {
+            verb: verb.into(),
+            args: json!({}),
+            from: Caller::CORE,
+            reply,
+        };
+        self.commands.send(cmd).await.ok().unwrap();
+        time::timeout(PROMPT, answer)
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap_err()
+    }
+
+    async fn ended(self) {
+        drop(self.commands);
+        time::timeout(PROMPT, self.link).await.unwrap().unwrap();
+    }
+}
+
+async fn devices_told(lines: &mut Lines<BufReader<UnixStream>>) -> Vec<Value> {
+    loop {
+        let line = time::timeout(PROMPT, lines.next_line())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        if let Some(ToExtension::Topic { topic, value }) = ToExtension::decode(line.as_bytes())
+            && topic == own_devices::TOPIC
+        {
+            return value.as_array().unwrap().clone();
+        }
+    }
+}
+
+async fn hung_up_within(lines: &mut Lines<BufReader<UnixStream>>, limit: Duration) -> bool {
+    let read_to_the_end = async { while let Ok(Some(_)) = lines.next_line().await {} };
+    time::timeout(limit, read_to_the_end).await.is_ok()
+}
+
+async fn published_as(hub: &Hub, topic: &str, wanted: &Value) -> bool {
+    let mut changes = hub.follow(&[topic]);
+    let seen = async {
+        while hub.published(topic).as_ref() != Some(wanted) {
+            changes.changed_topics().await;
+        }
+    };
+    time::timeout(PROMPT, seen).await.is_ok()
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_devices_extension_is_linked_while_a_device_of_its_own_is_connected() {
+    let folder = scratch("device-link");
+    install(&folder, "galaxy-buds", BUDS);
+    let hub = hub_with_devices();
+    let linked = linked(&hub, &folder, Vec::new());
+
+    hub.set_list(own_devices::TOPIC, vec![buds_row(FIRST_BUDS, false)]);
+    assert!(
+        time::timeout(BRIEFLY, linked.listener.accept())
+            .await
+            .is_err()
+    );
+    let refused = linked.refusal("ext.galaxy-buds.set").await;
+    assert_eq!(refused.code, "unavailable");
+
+    let both = vec![buds_row(FIRST_BUDS, true), buds_row(SECOND_BUDS, true)];
+    hub.set_list(own_devices::TOPIC, both.clone());
+    let mut lines = BufReader::new(linked.accepted().await).lines();
+    assert_eq!(devices_told(&mut lines).await, both);
+
+    let one = vec![buds_row(FIRST_BUDS, false), buds_row(SECOND_BUDS, true)];
+    hub.set_list(own_devices::TOPIC, one.clone());
+    assert_eq!(devices_told(&mut lines).await, one);
+    assert!(time::timeout(BRIEFLY, lines.next_line()).await.is_err());
+
+    let none = vec![buds_row(FIRST_BUDS, false), buds_row(SECOND_BUDS, false)];
+    hub.set_list(own_devices::TOPIC, none.clone());
+    assert_eq!(devices_told(&mut lines).await, none);
+    assert!(!hung_up_within(&mut lines, DEVICE_GONE_GRACE / 2).await);
+    hub.set_list(own_devices::TOPIC, one.clone());
+    assert_eq!(devices_told(&mut lines).await, one);
+    assert!(!hung_up_within(&mut lines, DEVICE_GONE_GRACE * 2).await);
+
+    hub.set_list(own_devices::TOPIC, none);
+    assert!(hung_up_within(&mut lines, DEVICE_GONE_GRACE + PROMPT).await);
+
+    hub.set_list(own_devices::TOPIC, vec![buds_row(FIRST_BUDS, true)]);
+    let mut lines = BufReader::new(linked.accepted().await).lines();
+    linked.ended().await;
+    assert!(hung_up_within(&mut lines, PROMPT).await);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_last_device_is_gone_once_it_has_stayed_away_for_the_grace() {
+    let hub = hub_with_devices();
+    hub.set_list(own_devices::TOPIC, vec![buds_row(FIRST_BUDS, true)]);
+    let mut devices = OwnDevices::following(&hub, "galaxy-buds");
+    let shortly_before = DEVICE_GONE_GRACE.saturating_sub(Duration::from_secs(1));
+    let shortly_after = DEVICE_GONE_GRACE + Duration::from_secs(1);
+
+    hub.set_list(own_devices::TOPIC, vec![buds_row(FIRST_BUDS, false)]);
+    assert!(time::timeout(shortly_before, devices.gone()).await.is_err());
+    hub.set_list(own_devices::TOPIC, vec![buds_row(FIRST_BUDS, true)]);
+    assert!(
+        time::timeout(DEVICE_GONE_GRACE * 2, devices.gone())
+            .await
+            .is_err()
+    );
+
+    hub.set_list(own_devices::TOPIC, vec![buds_row(FIRST_BUDS, false)]);
+    let left = Instant::now();
+    devices.gone().await;
+    assert!((DEVICE_GONE_GRACE..shortly_after).contains(&left.elapsed()));
+}
+
+const BUDS_WHILE_ON: &str = r#"
+name = "Galaxy Buds"
+wake = "while-on"
+
+[uses]
+topics = ["bluetooth.devices"]
+"#;
+
+#[tokio::test]
+async fn an_extension_is_told_only_the_devices_of_its_own_however_it_wakes() {
+    for (name, manifest) in [
+        ("device-own-rows", BUDS),
+        ("while-on-own-rows", BUDS_WHILE_ON),
+    ] {
+        let folder = scratch(name);
+        install(&folder, "galaxy-buds", manifest);
+        let hub = hub_with_devices();
+        let linked = linked(&hub, &folder, Vec::new());
+
+        let own = vec![buds_row(FIRST_BUDS, true), buds_row(SECOND_BUDS, false)];
+        hub.set_list(own_devices::TOPIC, among_others(own.clone()));
+        let mut lines = BufReader::new(linked.accepted().await).lines();
+        assert_eq!(devices_told(&mut lines).await, own, "{name}");
+
+        let mut with_one_more = among_others(own);
+        with_one_more.push(device_row(
+            HEADPHONES,
+            true,
+            "WH-1000XM5",
+            Some("sony-headphones"),
+        ));
+        hub.set_list(own_devices::TOPIC, with_one_more);
+        let told_more = time::timeout(BRIEFLY, lines.next_line()).await;
+        assert!(told_more.is_err(), "{name}");
+
+        let both = vec![buds_row(FIRST_BUDS, true), buds_row(SECOND_BUDS, true)];
+        hub.set_list(own_devices::TOPIC, among_others(both.clone()));
+        assert_eq!(devices_told(&mut lines).await, both, "{name}");
+        linked.ended().await;
+    }
+}
+
+const BUDS_STATE: &str = "ext.galaxy-buds.buds";
+
+async fn publish(program: &mut UnixStream, topic: &str, value: Value) {
+    let published = FromExtension::Publish {
+        topic: topic.into(),
+        value,
+    };
+    program.write_all(&published.encode()).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_program_that_stops_with_its_device_gone_has_not_failed() {
+    let folder = scratch("device-stop");
+    install(&folder, "galaxy-buds", BUDS);
+    let hub = hub_with_devices();
+    let linked = linked(&hub, &folder, vec![(BUDS_STATE.to_string(), Kind::State)]);
+
+    hub.set_list(own_devices::TOPIC, vec![buds_row(FIRST_BUDS, true)]);
+    let mut program = linked.accepted().await;
+    publish(&mut program, "buds", json!({"link": "ready"})).await;
+    assert!(published_as(&hub, BUDS_STATE, &json!({"link": "ready"})).await);
+    hub.set_list(own_devices::TOPIC, vec![buds_row(FIRST_BUDS, false)]);
+    drop(program);
+    assert!(published_as(&hub, BUDS_STATE, &json!({})).await);
+
+    hub.set_list(own_devices::TOPIC, vec![buds_row(FIRST_BUDS, true)]);
+    let started_again = time::timeout(BRIEFLY, linked.listener.accept()).await;
+    assert!(started_again.is_ok());
+    linked.ended().await;
+}
+
+const NOTES: &str = r#"
+name = "Notes"
+wake = "while-on"
+
+[topics]
+draft = "state"
+pages = "list"
+summary = "state"
+"#;
+const NOTES_DRAFT: &str = "ext.notes.draft";
+const NOTES_PAGES: &str = "ext.notes.pages";
+const NOTES_SUMMARY: &str = "ext.notes.summary";
+
+#[tokio::test]
+async fn what_an_extension_published_is_emptied_when_its_session_ends() {
+    let folder = scratch("emptied");
+    install(&folder, "notes", NOTES);
+    let hub = Hub::new(&options());
+    let topics = vec![
+        (NOTES_DRAFT.to_string(), Kind::State),
+        (NOTES_PAGES.to_string(), Kind::List),
+        (NOTES_SUMMARY.to_string(), Kind::State),
+    ];
+    let linked = linked(&hub, &folder, topics);
+
+    let mut program = linked.accepted().await;
+    publish(&mut program, "pages", json!([{"id": "groceries"}])).await;
+    publish(&mut program, "summary", json!({"count": 1})).await;
+    assert!(published_as(&hub, NOTES_PAGES, &json!([{"id": "groceries"}])).await);
+    assert!(published_as(&hub, NOTES_SUMMARY, &json!({"count": 1})).await);
+    drop(program);
+    assert!(published_as(&hub, NOTES_SUMMARY, &json!({})).await);
+    assert!(published_as(&hub, NOTES_PAGES, &json!([])).await);
+    assert_eq!(hub.published(NOTES_DRAFT), None);
+    linked.ended().await;
+}
+
+async fn recorded(record: &Path, addresses: &[&str]) -> bool {
+    let mut wanted = addresses.join("\n");
+    wanted.push('\n');
+    let written = async {
+        while fs::read_to_string(record).unwrap_or_default() != wanted {
+            time::sleep(RECORD_CHECK).await;
+        }
+    };
+    time::timeout(PROMPT, written).await.is_ok()
+}
+
+#[tokio::test]
+async fn a_connected_device_whose_extension_isnt_installed_is_offered_it_once_ever() {
+    let record = scratch("offer-once").join("mars/bluetooth-extension-offered");
+    let hub = hub_with_devices();
+    let mut notes = answering(&hub, "notify");
+    let offered = OfferedRecord::at(record.clone());
+    let offering = tokio::spawn(Offers::new(&hub, &[], offered.clone()).run());
+
+    hub.set_list(own_devices::TOPIC, vec![buds_row(FIRST_BUDS, true)]);
+    let (verb, note) = next_asked(&mut notes).await;
+    assert_eq!(verb, "notify.post");
+    assert_eq!(
+        note,
+        json!({
+            "app": "Bluetooth",
+            "summary": "Controls for Galaxy Buds3 Pro",
+            "body": "Get its extension to change its settings here.",
+            "icon": "bluetooth-symbolic",
+            "key": "mars-bluetooth-extension-galaxy-buds",
+            "actions": [["default", "Get"], ["get", "Get"]],
+            "answer_to": "ext.offer_answered",
+        })
+    );
+    assert!(recorded(&record, &[FIRST_BUDS]).await);
+
+    hub.set_list(own_devices::TOPIC, vec![buds_row(FIRST_BUDS, false)]);
+    let speaker = device_row(SPEAKER, true, "Emberton II", Some("marshall"));
+    let back_with_a_speaker = vec![buds_row(FIRST_BUDS, true), speaker.clone()];
+    hub.set_list(own_devices::TOPIC, back_with_a_speaker);
+    let (_, note) = next_asked(&mut notes).await;
+    assert_eq!(note["summary"], "Controls for Emberton II");
+    assert!(recorded(&record, &[FIRST_BUDS, SPEAKER]).await);
+    offering.abort();
+
+    let after_a_restart = tokio::spawn(Offers::new(&hub, &[], offered).run());
+    let headphones = device_row(HEADPHONES, true, "WH-1000XM5", Some("sony-headphones"));
+    let all = vec![buds_row(FIRST_BUDS, true), speaker, headphones];
+    hub.set_list(own_devices::TOPIC, all);
+    let (_, note) = next_asked(&mut notes).await;
+    assert_eq!(note["summary"], "Controls for WH-1000XM5");
+    assert!(time::timeout(BRIEFLY, notes.recv()).await.is_err());
+    after_a_restart.abort();
+}
+
+#[tokio::test]
+async fn only_a_connected_device_of_an_extension_that_isnt_installed_is_offered_it() {
+    let folder = scratch("offer-installed");
+    install(&folder, "galaxy-buds", BUDS);
+    let record = folder.join("offered");
+    let hub = hub_with_devices();
+    let mut notes = answering(&hub, "notify");
+    let offered = OfferedRecord::at(record.clone());
+    let offering = tokio::spawn(Offers::new(&hub, &installed_in(&folder), offered).run());
+
+    let rows = vec![
+        buds_row(FIRST_BUDS, true),
+        device_row(HEADPHONES, false, "WH-1000XM5", Some("sony-headphones")),
+        device_row(MOUSE, true, "MX Master 3S", None),
+        json!({"id": "/org/bluez/hci0/dev_EE", "connected": true, "address": "EE:00:00:00:00:01"}),
+        device_row(SPEAKER, true, "Emberton II", Some("marshall")),
+    ];
+    hub.set_list(own_devices::TOPIC, rows);
+    let (_, note) = next_asked(&mut notes).await;
+    assert_eq!(note["summary"], "Controls for Emberton II");
+    assert!(recorded(&record, &[SPEAKER]).await);
+    assert!(time::timeout(BRIEFLY, notes.recv()).await.is_err());
+    offering.abort();
+}
+
+fn ui_events(hub: &Hub) -> Lines<BufReader<UnixStream>> {
+    hub.declare_core_topics();
+    let (ui, outbox) = hub.add_client(Role::Ui);
+    hub.subscribe(ui, None, &["ui".to_string()]);
+    let (core_end, ui_end) = UnixStream::pair().unwrap();
+    let (_, writer) = core_end.into_split();
+    tokio::spawn(write_loop(outbox, hub.clone(), writer));
+    BufReader::new(ui_end).lines()
+}
+
+async fn next_ui_event(lines: &mut Lines<BufReader<UnixStream>>) -> (String, Value) {
+    loop {
+        let line = time::timeout(PROMPT, lines.next_line())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        let message: Value = serde_json::from_str(&line).unwrap();
+        if message["t"] == "ev" {
+            let event = message["ev"].as_str().unwrap().to_string();
+            return (event, message["data"].clone());
+        }
+    }
+}
+
+async fn offer_answered(hub: &Hub, key: &str) -> Result<Value, CmdError> {
+    let (reply, answer) = Reply::local();
+    let answered = Cmd {
+        verb: offers::ANSWERED.into(),
+        args: json!({"id": 1, "key": key}),
+        from: Caller::CORE,
+        reply,
+    };
+    offers::answered(hub, answered);
+    answer.await.unwrap()
+}
+
+#[tokio::test]
+async fn getting_an_offered_extension_opens_the_bluetooth_panel() {
+    let hub = hub_with_devices();
+    let mut events = ui_events(&hub);
+    for key in ["get", "default"] {
+        assert_eq!(offer_answered(&hub, key).await.unwrap(), json!({}));
+        assert_eq!(
+            next_ui_event(&mut events).await,
+            (
+                "ui.open".to_string(),
+                json!({"panel": "bluetooth", "args": []})
+            )
+        );
+    }
+    let refused = offer_answered(&hub, "later").await.unwrap_err();
+    assert_eq!(refused.code, "bad_request");
+    assert!(time::timeout(BRIEFLY, events.next_line()).await.is_err());
 }

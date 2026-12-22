@@ -1,0 +1,15 @@
+name = "Nothing Audio"
+summary = "Controls for Nothing and CMF earbuds and headphones in the Bluetooth panel: noise control, low lag mode, equalizer, and find my earbuds"
+wake = "devices"
+commands = ["set", "ring", "retry"]
+
+[topics]
+earphones = "state"
+
+[uses]
+topics = ["bluetooth.devices"]
+
+[[ui]]
+name = "page"
+file = "NothingPage.qml"
+layer = "device"

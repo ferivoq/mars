@@ -121,7 +121,8 @@ whatever became of the note; an observing core posts nothing and records nothing
 notify refused (restarting, queue full) or never answered is not recorded, and its device
 counts as unseen, so the next look reads everything again; the posts that did go through are
 recorded all the same. A record that exists but can't be read (anything but missing) means
-no posts and no write, logged once until a look reads it again.
+no posts and no write, logged once until a look reads it again. The record file and the post
+are `util::offered_record`, which ext's offer of a device's extension uses too.
 - Looked at once when core starts, when the fetched catalog changes, when pacman's `db.lck`
   is deleted (every transaction ends so, a sync db refresh included: a driver removed, or its
   package newly in a repo), and when device changes settle (the page's uevents and settling). Each look reads only the catalog and the attached

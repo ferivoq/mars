@@ -16,6 +16,7 @@ Popover {
     readonly property var mine: devices.list.filter(d => d.group === "mine")
     readonly property var others: devices.list.filter(d => d.group === "others")
     readonly property var selected: detail !== "" ? (mine.find(d => d.id === detail) ?? null) : null
+    readonly property bool selectedGone: detail !== "" && info.ready && devices.ready && (selected === null || !on)
 
     readonly property var ask: prompts.list.find(p => p.kind.startsWith("bt.")) ?? null
     readonly property bool pairing: devices.list.some(d => d.busy === "pairing")
@@ -69,6 +70,10 @@ Popover {
         detail = d.id
         pages.enter("details")
     }
+    function openControls(d: var): void {
+        detail = d.id
+        pages.enter("controls")
+    }
 
     onClosing: cancelPairing()
     onOpening: {
@@ -87,7 +92,7 @@ Popover {
         } else
             event.accepted = pages.stepBack()
     }
-    onSelectedChanged: if (detail !== "" && (selected === null || !on)) pages.stepBack()
+    onSelectedGoneChanged: if (selectedGone) pages.home()
 
     Topic { id: info; name: "bluetooth" }
     Topic { id: devices; name: bt.inUse ? "bluetooth.devices" : "" }
@@ -142,10 +147,21 @@ Popover {
                 Txt { role: "meta"; num: true; text: dr.device.battery + "%" }
             }
         }
-        trail: device.info ? infoButton : null
+        trail: device.info ? pageButtons : null
         Component {
-            id: infoButton
-            Button { objectName: "bluetooth.info." + dr.device.name; kind: "icon"; glyph: Tokens.glyphInfo; onClicked: bt.openDetails(dr.device) }
+            id: pageButtons
+            Row {
+                spacing: Tokens.controlGap
+                Button {
+                    objectName: "bluetooth.gear." + dr.device.name
+                    visible: !!dr.device.connected && !!dr.device.product?.extension
+                    kind: "icon"
+                    glyph: Tokens.glyphSettings
+                    tip: "Controls"
+                    onClicked: bt.openControls(dr.device)
+                }
+                Button { objectName: "bluetooth.info." + dr.device.name; kind: "icon"; glyph: Tokens.glyphInfo; onClicked: bt.openDetails(dr.device) }
+            }
         }
     }
 
@@ -244,8 +260,16 @@ Popover {
             Page {
                 name: "details"
                 title: bt.selected ? bt.selected.name : ""
+                backName: "Details"
                 Column {
                     width: parent.width
+                    DevicePicture {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        visible: !!bt.selected && !!bt.selected.product && !!bt.selected.product.picture
+                        width: Tokens.devicePicture
+                        height: visible ? Tokens.devicePicture : 0
+                        picture: bt.selected && bt.selected.product ? bt.selected.product.picture : ""
+                    }
                     Group {
                         width: parent.width
                         SettingsRow {
@@ -255,11 +279,20 @@ Popover {
                             clickable: true
                             onClicked: if (bt.selected) Core.call(bt.selected.connected ? "bluetooth.disconnect" : "bluetooth.connect", { device: bt.selected.id }, bt.reply("connect"))
                         }
+                        SettingsRow {
+                            objectName: "bluetooth.detail.controls"
+                            visible: !!bt.selected?.product?.extension
+                            title: "Controls"
+                            chevron: true
+                            clickable: true
+                            onClicked: pages.enter("controls")
+                        }
                     }
                     Item { width: 1; height: 14 }
                     Group {
                         width: parent.width
                         SettingsRow { title: "Type"; value: bt.selected ? bt.selected.kind : ""; valueNum: true }
+                        SettingsRow { title: "Model"; visible: !!bt.selected && !!bt.selected.product && !!bt.selected.product.id; value: bt.selected && bt.selected.product ? bt.selected.product.name : "" }
                         SettingsRow { title: "Battery"; visible: !!bt.selected && bt.selected.battery != null; value: bt.selected && bt.selected.battery != null ? bt.selected.battery + "%" : ""; valueNum: true }
                         SettingsRow { title: "Address"; value: bt.selected ? bt.selected.address : ""; valueNum: true }
                     }
@@ -279,6 +312,20 @@ Popover {
                             })
                         }
                     }
+                }
+            }
+
+            Page {
+                name: "controls"
+                title: controls.device?.name ?? ""
+                backName: "Controls"
+                holdsNested: true
+                DeviceControls {
+                    id: controls
+                    objectName: "bluetooth.controls"
+                    width: parent.width
+                    row: bt.selected
+                    maxHeight: bt.listMax
                 }
             }
         }

@@ -3,6 +3,7 @@ use serde_json::{Map, Value};
 use super::super::pw::Dict;
 use super::route::info_of;
 use super::{Kind, prop};
+use crate::util::le_name::without_le_ending;
 
 pub(super) fn first_non_empty<'a>(items: &[&'a str]) -> &'a str {
     items.iter().find(|s| !s.is_empty()).copied().unwrap_or("")
@@ -75,12 +76,12 @@ pub(super) fn label_of(
             "App",
         ]),
         _ if prop(dp, "device.api") == "bluez5" || prop(p, "device.api") == "bluez5" => {
-            first_non_empty(&[
+            without_le_ending(first_non_empty(&[
                 prop(dp, "device.alias"),
                 prop(p, "node.description"),
                 prop(dp, "device.description"),
                 "Bluetooth",
-            ])
+            ]))
         }
         _ if prop(dp, "device.bus") == "pci" || prop(p, "device.bus") == "pci" => {
             let desc = route

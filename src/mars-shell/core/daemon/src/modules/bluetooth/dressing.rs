@@ -1,0 +1,147 @@
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
+use serde_json::Value;
+use tokio::task::JoinSet;
+
+use super::products::{
+    self, Catalogue, Category, NameMatches, Pictures, Recogniser, Remembered, Service, Twins,
+};
+use super::view::{DEVICE, Dev, Read, Shown};
+use crate::util::objmgr::Objects;
+use crate::util::py;
+
+pub(super) struct Dressing {
+    catalogue: &'static Catalogue,
+    remembered: Remembered,
+    remembered_file: PathBuf,
+    names: NameMatches,
+    twins: Twins,
+    pictures: Pictures,
+    saving: JoinSet<()>,
+}
+
+impl Dressing {
+    pub(super) async fn shipped() -> anyhow::Result<Dressing> {
+        let catalogue = products::shipped_catalogue().await;
+        let remembered_file = products::remembered_file();
+        let file = remembered_file.clone();
+        let (remembered, pictures) = tokio::task::spawn_blocking(move || {
+            (Remembered::read(&file), Pictures::shipped_with_mars())
+        })
+        .await?;
+        Ok(Dressing {
+            catalogue,
+            remembered,
+            remembered_file,
+            names: NameMatches::default(),
+            twins: Twins::default(),
+            pictures,
+            saving: JoinSet::new(),
+        })
+    }
+
+    pub(super) async fn next_picture(&mut self) -> Option<()> {
+        self.pictures.next_fetched().await
+    }
+
+    pub(super) fn dress(&mut self, read: &mut Read, objs: Option<&Objects>, panel_shown: bool) {
+        Recogniser {
+            catalogue: self.catalogue,
+            remembered: &self.remembered,
+            names: &mut self.names,
+            twins: &mut self.twins,
+        }
+        .recognise(&mut read.devices);
+        for device in &mut read.devices {
+            if let Some(recognised) = device.product
+                && (device.paired || (panel_shown && device.listed_when_found()))
+            {
+                self.pictures
+                    .want(self.catalogue.product(recognised.product));
+            }
+            device.shown = shown(self.catalogue, &self.pictures, device);
+        }
+        self.remember_paired(&read.devices, objs);
+    }
+
+    fn remember_paired(&mut self, devices: &[Dev], objs: Option<&Objects>) {
+        let Some(objs) = objs else {
+            return;
+        };
+        let mut changed = self.remembered.keep_only(&paired_addresses(objs));
+        for device in devices.iter().filter(|device| device.paired) {
+            let Some(recognised) = device
+                .product
+                .filter(|known| known.source.worth_remembering())
+            else {
+                continue;
+            };
+            let id = &self.catalogue.product(recognised.product).id;
+            changed |= self.remembered.remember(&device.address, id);
+        }
+        if changed {
+            self.save();
+        }
+    }
+
+    fn save(&mut self) {
+        while self.saving.try_join_next().is_some() {}
+        let remembered = self.remembered.clone();
+        let file = self.remembered_file.clone();
+        self.saving.spawn_blocking(move || {
+            if let Err(error) = remembered.write(&file) {
+                log::warn!("bluetooth: saving {}: {error}", file.display());
+            }
+        });
+    }
+}
+
+#[must_use]
+pub(super) fn shown(catalogue: &Catalogue, pictures: &Pictures, device: &Dev) -> Option<Shown> {
+    let service = device.service.map(|at| catalogue.service(at));
+    let Some(recognised) = device.product else {
+        return service.map(|service| shown_by_service(service, pictures, device));
+    };
+    let product = catalogue.product(recognised.product);
+    let same_brand = service.filter(|service| {
+        service.brand == product.brand && service.categories.contains(&product.category)
+    });
+    let extension = product
+        .extension
+        .clone()
+        .or_else(|| same_brand.map(|service| service.extension.clone()));
+    Some(Shown {
+        id: Some(product.id.clone()),
+        brand: product.brand.clone(),
+        full_name: product.full_name(),
+        kind: Some(product.category.kind()),
+        icon: product.category.bluez_icon(),
+        picture: pictures.path_for(product).display().to_string(),
+        extension,
+    })
+}
+
+fn shown_by_service(service: &Service, pictures: &Pictures, device: &Dev) -> Shown {
+    let category = service.category_of(device.icon.as_deref());
+    let picture = category.map(|shape| pictures.generic(shape).display().to_string());
+    Shown {
+        id: None,
+        brand: service.brand.clone(),
+        full_name: device.name.clone(),
+        kind: category.map(Category::kind),
+        icon: category.and_then(Category::bluez_icon),
+        picture: picture.unwrap_or_default(),
+        extension: Some(service.extension.clone()),
+    }
+}
+
+fn paired_addresses(objs: &Objects) -> BTreeSet<&str> {
+    objs.values()
+        .filter_map(|ifaces| ifaces.get(DEVICE))
+        .filter(|device| {
+            py::truthy_opt(device.get("Paired")) || py::truthy_opt(device.get("Bonded"))
+        })
+        .filter_map(|device| device.get("Address").and_then(Value::as_str))
+        .collect()
+}

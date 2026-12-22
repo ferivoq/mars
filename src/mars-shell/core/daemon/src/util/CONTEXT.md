@@ -258,6 +258,11 @@ percent-encoder. `remove_if_present` removes a file that may already be gone;
 `first_this_login` makes a mark in core's folder (emptied at logout) and is true only for the
 call that made it. `atomic_file` is the one file replacer (fsynced, old mode's 0777 bits kept
 past the umask; `Link`: target or link).
+`offered_record` is the file behind "offered once, ever" (drivers by device id, ext by
+Bluetooth address): one id per line, a missing file reads as empty, and one that is there but
+can't be read is an error, so its module offers nothing rather than everything again;
+`remember` writes only when an id is new. `note_posted` is the `notify.post` of such an offer:
+true only once notify answered without an error, the reason logged otherwise.
 
 ## Colours (colour.rs)
 

@@ -35,7 +35,8 @@ hooks). The wire: INTERFACE 3.25i; an extension's program links `core/mars-ext` 
 `[extensions] off` in settings.toml lists the ids switched off (`ext.switch`; Activity's
 `activity.feature` for an extension's surface hands over to it, which is why an extension may
 not use `activity.feature`, nor any `ext.*`). An off extension gets no connection, so it is
-never started, hooked or told anything; its topics keep their last value. Switching off writes
+never started, hooked or told anything; its topics were emptied when its link closed (Waking).
+Switching off writes
 the list first (a failed write changes nothing), then closes the link: its sender goes, so the
 commands already queued are passed on and the session ends as `Removed`; a link still running
 after 2 s is cut. Only then are `mars-ext@ID.service` and its socket stopped, by a live core
@@ -47,7 +48,8 @@ stays down from the next login on. Each extension runs in `app-mars\x2dextension
 
 ## Waking
 
-- Both kinds are connected once when core starts, so each can publish what it has.
+- `while-on` and `triggers` are connected once when core starts, so each can publish what it
+  has. `devices` is connected only while a device of its own is.
 - `while-on`: connected again whenever its connection ends: at once after a run of 30 s or more,
   otherwise after 1 s, 5 s, 30 s, 2 min, then every 5 min (also when it didn't start), or at
   once for a command. systemd's own start limits still apply under that.
@@ -58,9 +60,30 @@ stays down from the next login on. Each extension runs in `app-mars\x2dextension
   runs that keep ending in such a re-run wait the same 1 s, 5 s, 30 s... between them, and a run
   with no change during it resets that. A folder that can't be watched is logged and the rest
   still wake it.
-- A pause before a retry ends early only for a command, never for a trigger.
-- An extension decides by itself when it is idle and exits; core keeps the values it last
-  published, so it publishes its empty state before it goes.
+- `devices`: connected while any row of `bluetooth.devices` has `connected: true` and a
+  `product.extension` equal to its id (the mars-devices list names an extension per product, so
+  such an extension takes one of those ids); several such devices share the one connection.
+  When the last goes core waits 30 s (`DEVICE_GONE_GRACE`, `own_devices.rs`) and closes the
+  connection only if none came back by then: earbuds going in and out of their case would
+  otherwise start the program each time, and `mars-ext@.service` allows 5 starts in 60 s
+  (`StartLimitBurst`). The program exits on reading the connection's end; core stops no unit
+  for that. During those 30 s the connection is as before, commands included. While a device is
+  connected it is kept up as `while-on` is (the same waits). A program that stops while none
+  is (the topic is read again at that moment, the 30 s aside) has not failed: nothing is
+  counted, nothing is waited for, and the next start is the next device. With none and no
+  connection a command wakes nothing and is refused (`unavailable`, "NAME has no device
+  connected"). Its manifest must name `bluetooth.devices` in `[uses] topics`, which is how the
+  program learns which devices are its own, and may have no hooks. The link follows the topic
+  with `Hub::follow` (`own_devices.rs`): no client, nothing held open, a read only when the
+  topic changes. Without the bluetooth module the topic never comes and it never wakes.
+- A pause before a retry ends early only for a command, never for a trigger; a `devices`
+  extension's also ends once its last device has been gone for the 30 s, and the next start
+  waits for a device.
+- When a connection ends, whatever ended it (the program exiting, a crash, the last device
+  gone, switched off, a link cut), core empties every topic the extension had published: `{}`
+  for a state, `[]` for a list (`Session`'s drop). No value outlasts the run that published it,
+  so a reconnect never shows the last run's. A topic never published stays unpublished
+  (`ready: false`).
 
 ## What core checks
 
@@ -87,15 +110,18 @@ stays down from the next login on. Each extension runs in `app-mars\x2dextension
 
 ## Its UI parts
 
-`[[ui]] name, file, layer` (`layer` `bar` with `run = "start" | "end"` (start when left out) and `at = "first" | "last"` (last), `panel` or `card`) name
+`[[ui]] name, file, layer` (`layer` `bar` with `run = "start" | "end"` (start when left out) and `at = "first" | "last"` (last), `panel`, `card` or `device`) name
 QML files beside the manifest (a bare name, `[A-Za-z][A-Za-z0-9_-]*.qml`, so nothing outside its
 folder); at most one is on the bar. The `ext` topic lists every installed extension's parts with
 those files' whole paths; the ui loads them. The bar part's surface is `ext.ID`, the extension's
 id in the bar's default order (bar/CONTEXT.md, "Item runs"); a panel's or card's is
 `ext.ID.NAME` (PanelSlot gives it that `name`, whatever the file says; a card is kept warm), so
 `toggle ext.ID.panel` opens it and `ui.shown` tells the extension. No built-in id has a dot, so
-none can clash. Settings > Bar draws an extension's item as its stand-in. The topic is published
-on dev cores too: it starts nothing.
+none can clash. A `device` part is the page of one Bluetooth device whose product names this
+extension: the Bluetooth panel loads it for that device, it is no panel of its own, and core only
+lists it (its surface is `ext.ID.NAME` too, so the ui can tell the extension when it is shown);
+only a `wake = "devices"` manifest may have one. Settings > Bar draws an extension's item as its
+stand-in. The topic is published on dev cores too: it starts nothing.
 
 ## Hooks and followed topics
 
@@ -110,6 +136,29 @@ on dev cores too: it starts nothing.
   change. The session's own client watches them (`Hub::watch`), which counts as following: a topic
   made only while followed is made, and one with arguments is opened. A name core lacks is left out,
   with a warning.
+- An extension that names `bluetooth.devices`, whatever its `wake`, is told it under that name
+  with only the rows whose `product.extension` is its id (`own_devices::rows_of`), connected or
+  not, and only when those rows changed: the names and addresses of every other device nearby
+  stay in core. The manifest names the whole topic all the same, and so does the `ext` topic's
+  `uses`.
+
+## The offer of a device's extension
+
+A connected `bluetooth.devices` row whose `product.extension` names no installed extension gets
+one notification, once ever per device address (`offers.rs`): "Controls for PRODUCT", whose Get
+button and body click (`ext.offer_answered`, key `get` or `default`; any other is `bad_request`)
+open the Bluetooth panel (the ui event `ui.open {panel: "bluetooth"}`), where the device's gear
+leads to the install; the answer doesn't say which device, so no page is opened in it. Core
+doesn't know what an extension adds, so the words name only the product. One switched off is
+installed and is not offered; one whose manifest doesn't read is not installed here. The
+addresses notify took a note for are kept in `$XDG_STATE_HOME/mars/bluetooth-extension-offered`,
+one per line, read once per core start (`util::offered_record`, the record drivers' offers use
+too); when that file can't be read nothing is offered until the next start, so nobody is asked
+twice. A note notify didn't take is tried again at the topic's next change. An offered device's
+address goes into that file and nowhere else: logs name the product, and the note's key is the
+extension's id (the command log prints a post's args at debug), so the note for a second device
+of one extension replaces the first's. It follows the topic as the `devices` links do and runs
+inside the module's own task, on an acting core only.
 
 ## Shown
 

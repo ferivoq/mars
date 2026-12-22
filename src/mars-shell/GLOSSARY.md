@@ -43,7 +43,8 @@ _Avoid_: plugin.json, descriptor
 
 **Trigger**:
 Something core watches on an extension's behalf (for now, a path changing) that starts the
-extension when it happens. An extension either wakes on triggers or runs while it is on.
+extension when it happens. An extension wakes on triggers, runs while it is on, or runs while a
+Bluetooth device of its own is connected.
 _Avoid_: activation event, hook
 
 **Hook**:
@@ -1496,3 +1497,35 @@ _Avoid_: fullscreen app (a video is one too), game mode
 An account that may change the system, adding and removing people included. For anyone else
 those controls are off, with a line saying an administrator can.
 _Avoid_: admin (in UI text), root, sudo user
+
+## Bluetooth devices
+
+**Product**:
+The model a Bluetooth device is (Pixel Buds Pro 2, Emberton II), from the mars-devices list: its
+name, maker, kind and picture. Kept apart from the device's own name, which the person may have
+changed.
+_Avoid_: model (in code), SKU
+
+**Decoder**:
+The code that reads one scheme's advert (Fast Pair, Samsung, Apple) into that scheme's product key
+and whether the device is in pairing mode.
+_Avoid_: parser, handler
+
+**Twin**:
+The classic-Bluetooth device behind a pairing advert sent from another address: the one that is
+paired and plays the audio.
+_Avoid_: alias, companion
+
+**Pair tag**:
+The two bytes both Galaxy Buds of one pair send in their adverts: the end of the pair's Bluetooth
+address. The bud whose address it ends is the one paired.
+_Avoid_: set id, group id
+
+**Nearby card**:
+The card under the Bluetooth item that offers to connect a device in pairing mode close by.
+_Avoid_: popup, half sheet, Fast Pair card
+
+**Generic picture**:
+The drawing of a category (earbuds, speaker...) shown when a product has no picture of its own
+or it hasn't arrived.
+_Avoid_: placeholder, fallback image

@@ -9,6 +9,7 @@ Item {
     property int asked: 0
     property var plan: null
     property list<string> jobTitles
+    property bool ownsEveryJob: jobTitles.length === 0
     property string changedWords
     property string handledJob
     property string startedJob
@@ -23,7 +24,6 @@ Item {
                                                && (job.outcome?.pacnew ?? 0) === 0
                                                && (job.outcome?.joined ?? []).length === 0
                                                && (job.outcome?.not_started ?? []).length === 0)
-    readonly property bool ownsEveryJob: jobTitles.length === 0
     readonly property bool dismissNow: jobEnded && endSaysNothing && seeing && ownsEveryJob
     readonly property bool jobIsStarted: startedJob !== "" && job.id === startedJob
     readonly property bool jobIsOurs: !ownsEveryJob && (jobIsStarted || (jobTitles.includes(job.title ?? "") && (job.apps ?? []).length === 0))

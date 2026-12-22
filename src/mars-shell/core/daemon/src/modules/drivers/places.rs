@@ -6,6 +6,7 @@ use mars_driver_catalog::Copies;
 use super::configured_repos::ConfiguredRepos;
 use crate::util;
 use crate::util::installed_package;
+use crate::util::offered_record::OfferedRecord;
 use crate::util::xdg;
 
 const STATE_FOLDER: &str = "var/lib/mars-drivers";
@@ -31,7 +32,7 @@ pub(super) struct Places {
     repos: RepoList,
     fetched_catalog: Option<PathBuf>,
     shipped_catalog: PathBuf,
-    offered_record: PathBuf,
+    offered_record: OfferedRecord,
 }
 
 impl Places {
@@ -45,7 +46,7 @@ impl Places {
             repos: RepoList::Configured,
             fetched_catalog: mars_driver_catalog::fetched_file(),
             shipped_catalog: mars_driver_catalog::shipped_file(),
-            offered_record: xdg::state().join(OFFERED_RECORD),
+            offered_record: OfferedRecord::at(xdg::state().join(OFFERED_RECORD)),
         }
     }
 
@@ -58,7 +59,7 @@ impl Places {
                 &root.join(TEST_STATE_HOME),
             )),
             shipped_catalog: mars_driver_catalog::shipped_file_in(&root.join(TEST_SHARE)),
-            offered_record: root.join(TEST_STATE_HOME).join(OFFERED_RECORD),
+            offered_record: OfferedRecord::at(root.join(TEST_STATE_HOME).join(OFFERED_RECORD)),
             repos: RepoList::Named(TEST_REPOS.map(String::from).to_vec()),
             root,
             pacman_db,
@@ -108,7 +109,7 @@ impl Places {
     }
 
     #[must_use]
-    pub(super) fn offered_record(&self) -> &Path {
+    pub(super) fn offered_record(&self) -> &OfferedRecord {
         &self.offered_record
     }
 

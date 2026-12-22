@@ -339,6 +339,7 @@ QtObject {
     readonly property int qrAbove: 12
     readonly property int placesSearchFrom: 8
     readonly property int popupWidth: 320
+    readonly property int devicePicture: 128
     readonly property int noSeq: -1
     readonly property int overlaysBar: -1
     readonly property int subLeadGap: 4
@@ -469,6 +470,9 @@ QtObject {
     readonly property int roundControlCompact: 36
     readonly property int roundControlGlyph: 20
     readonly property int roundControlCaptionGap: 4
+    readonly property int roundChoice: 52
+    readonly property int roundChoiceGlyph: 24
+    readonly property int roundChoiceNameGap: 6
     readonly property int shutter: 60
     readonly property int shutterRing: 3
     readonly property int shutterGap: 4
@@ -1136,6 +1140,14 @@ QtObject {
     readonly property string glyphRecord: "\u{F044A}"
     readonly property string glyphInfo: "\u{F02FD}"
     readonly property string glyphBluetoothOff: "\u{F00B2}"
+    readonly property string glyphEarbuds: "\u{F1852}"
+    readonly property string glyphHearingOff: "\u{F0A45}"
+    readonly property string glyphHearing: "\u{F07C5}"
+    readonly property string glyphAutoFix: "\u{F0068}"
+    readonly property string glyphSpeaking: "\u{F05CB}"
+    readonly property string glyphEqualizer: "\u{F0EA3}"
+    readonly property string glyphTapHold: "\u{F0D77}"
+    readonly property string glyphBellRingOutline: "\u{F009F}"
     readonly property string glyphBlock: "\u{F073A}"
     readonly property string glyphLeave: "\u{F0206}"
     readonly property string glyphDisappearing: "\u{F13AB}"

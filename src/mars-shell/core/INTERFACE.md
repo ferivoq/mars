@@ -2776,9 +2776,19 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 - State `bluetooth {state: "loading"|"nobluez"|"on"|"off"|"blocked"|"turning-on"|"turning-off"|
   "unavailable", reason: s?, discovering: b, subtitle: s, error: s?, note: s?, looking_again: b?, bar: {glyph, tooltip}}`.
   List `bluetooth.devices {id: path, group: "mine"|"other", name, address, icon: s, glyph: s,
-  kind: s, connected: b, battery: i?, charging: b, low: b, critical: b, seconds: i?, busy: "connecting"|"disconnecting"|"pairing"|"forgetting"?, error: s?, forgot: b?}`
+  kind: s, connected: b, battery: i?, charging: b, low: b, critical: b, seconds: i?, busy: "connecting"|"disconnecting"|"pairing"|"forgetting"?, error: s?, forgot: b?, product: {id: s?, brand, name, kind: s?, picture: path|"", extension: s?}?}`
   ordered (mine: connected then name; others: RSSI, re-sorted only when the set changes;
-  unnamed and blocked hidden). Errors shown 8 s.
+  unnamed and blocked hidden, except an unnamed advert in pairing mode (Fast Pair, Samsung, Apple), listed by its product's name;
+  an advert whose classic twin is listed is hidden, and of two Galaxy Buds of one pair one is listed). A recognised device's `kind` and glyph are
+  its product's; an unpaired one's `sub` is its brand when the name doesn't say it. A paired device
+  whose `UUIDs` hold a control service the index lists (mars-devices `services`) takes that
+  service's extension when its product has none; with no product it gets `product {id: null,
+  brand: the service's, name: the row's name, kind: the row's kind, picture: the generic shape of
+  the service's one category, else "other", extension}`, so no model is made up and the row keeps
+  BlueZ's `kind` and glyph unless the service names one category. Errors shown 8 s.
+  `connected` (here, in `bluetooth.bar` and in `bluetooth.paired`) is the classic link's for a device that plays over classic
+  audio and has no LE Audio, so its LE link alone doesn't count; any other device's is `Device1.Connected`. `name` leaves out a
+  trailing " [LE]" of the name the device sent (bluetooth/CONTEXT.md).
 - Commands: `bluetooth.power {on}`, `.connect|.disconnect|.pair|.pair_again|.forget {device}`,
   `.cancel_pair`, and the front door's by-name form. Prompts `bt.*`.
 - The sleep hook's power-off stays root's.
@@ -2794,9 +2804,19 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   computer") while it stays paired and not connected; `.pair_again` forgets it (row `busy:
   "forgetting"`), says `note` ("Put “NAME” in pairing mode to pair it again.", with `looking_again: true`) and pairs it once
   discovery finds it at its path with the panel shown, within 2 min (else `error`); `.cancel_pair`
-  stops it; replies `{}` or `failed`. Prompts `bt.confirm|pin|passkey` {device, name, code,
+  stops it (`.cancel_pair {device}` stops only a pairing of that device); replies `{}` or `failed`. Prompts `bt.confirm|pin|passkey` {device, name, code,
   again}, `bt.passkey_shown|pin_shown` {device, name, code, entered, again}; `again` when the
-  device is still paired here. Discovery while `bluetooth` shows.
+  device is still paired here. Discovery while `bluetooth` or `bluetooth-nearby` shows.
+
+### 3.8.1 `bluetooth-nearby`
+- Owns: a BlueZ AdvertisementMonitor1 for pairing-mode adverts (Fast Pair, Samsung, Apple) at
+  `/com/marslinux/shell/bluetooth_nearby` (registered only in a core that may act, only when
+  bluetoothd runs with `--experimental`). Feature `bluetooth-nearby` switches it off.
+- State `bluetooth-nearby {on: b, step: "offered"|"connecting"|"connected"|"failed", device: path,
+  name, full_name, brand, kind, picture: path, error: s?}`: one card, for a close unpaired device in
+  pairing mode, unless `.dismiss` declined that product this session.
+- Commands: `bluetooth-nearby.connect` (pairs the classic twin found within 8 s, else the advert, at once when the advert comes from a public address,
+  through `bluetooth.pair`), `.dismiss`.
 
 ### 3.9 `audio`
 - Owns: one PipeWire client over PipeWire's native protocol in pure Rust (`audio/pw.rs`, no
@@ -4393,24 +4413,50 @@ program (modules/ext/CONTEXT.md). Its manifest names them; nothing else of its i
   `slice` (`app-mars\x2dextensions-ID.slice`) carry the id with its dashes escaped as `systemd-escape` does
   (`my-notes` is `my\x2dnotes`); `package` is `mars-ext-ID`. `on: false` for one switched off: its program doesn't
   run and the ui loads none of its parts, which are listed all the same. `layer` is `bar`,
-  `panel` or `card`. `surface` (`ext.ID`) is the bar item's id in the `bar` topic's `items`
-  (3.1y) and a bar part's surface; a panel's or card's is `ext.ID.NAME`. `uses` is what the
+  `panel`, `card` or `device` (the page of one Bluetooth device whose `product.extension`, 3.8,
+  is this id, loaded by the Bluetooth panel and not as a panel of its own; only a `wake =
+  "devices"` manifest may have one). `surface` (`ext.ID`)
+  is the bar item's id in the `bar` topic's `items`
+  (3.1y) and a bar part's surface; a panel's, card's or device page's is `ext.ID.NAME`. `uses` is what the
   manifest's `[uses]` and `[hooks]` name; a hook carries its point and its narrowing keys as
   written (`{point: "notify.incoming", apps: [...]}`). A manifest may not use `ext.*` or
   `activity.feature`. A live core restarts itself when an extension is installed, removed or
   its manifest changes (after a running Store job ends).
 - `ext.switch {id, on: b}` → `{on}`: switches an installed extension (acting). Both ways first
   write `[extensions] off` in settings.toml (`failed`, nothing changed, when that fails); off
-  then ends its connection and stops its `unit` and socket, on connects as at core start. Settings and topics are kept.
+  then ends its connection and stops its `unit` and socket, on connects as at core start. Its
+  settings are kept; its topics are emptied as at any connection's end.
   `bad_request` for an id that isn't installed.
 - Topics `ext.ID.NAME`, state or list as the manifest's `[topics]` says, published by the
-  extension (`ready: false` until it first does). They keep their value while the extension
-  isn't running.
+  extension (`ready: false` until it first does). When its connection ends, whatever ended it,
+  core publishes each one it had published as empty (`{}` for a state, `[]` for a list), so no
+  value outlasts the run that published it; one never published stays `ready: false`.
 - `ext.ID.VERB {...}` for each VERB in the manifest's `commands`: passed to the extension, whose
   answer is the reply. `unknown` for an extension that isn't installed or a verb its manifest
   doesn't name, `unavailable` when it is off ("NAME is off"), didn't start or stopped before
-  answering. No timeout of
+  answering, or wakes on devices and has none connected ("NAME has no device connected"). No timeout of
   core's; `denied` on an observing core.
+- The manifest's `wake` says when core connects, and so starts, the program: `"while-on"` all
+  along (again whenever it ends), `"triggers"` at a change under a `[[trigger]] path` or a
+  command, `"devices"` while any `bluetooth.devices` row (3.8) is `connected` with
+  `product.extension` equal to the extension's id. Several such devices share the one
+  connection; when the last has been gone for 30 s core closes it, which is the program's sign
+  to exit, and a command then wakes nothing; one back within the 30 s keeps the connection, so
+  earbuds going in and out of their case don't restart the program. A program that stops while
+  no device of its own is connected is not started again until one is, and that stop counts as
+  no failure. A `devices` manifest must name `bluetooth.devices` in `[uses] topics` and may have
+  no `[hooks]` (nor may `triggers`); what it, as any extension, is told of that topic is only its
+  own devices (the wire, below).
+- The offer of a device's extension: a connected `bluetooth.devices` row whose
+  `product.extension` names no installed extension gets one `notify.post`, once ever per device
+  address (app "Bluetooth", "Controls for PRODUCT NAME", "Get its extension to change its
+  settings here.", key `mars-bluetooth-extension-EXTENSION`, the extension's id, so no address
+  is in the note; actions `default` and `get` "Get"). `ext.offer_answered {id, key}` → `{}` is
+  its `answer_to` and, for `key` `default` or `get`, opens the Bluetooth panel (the ui event
+  `ui.open {panel: "bluetooth", args: []}`), where the device's gear leads to the install;
+  `bad_request` for any other key. The addresses notify took a note for are kept in
+  `$XDG_STATE_HOME/mars/bluetooth-extension-offered`, one per line, and are logged nowhere;
+  acting cores only.
 
 The extension's wire, one JSON object per line on `%t/mars-ext/ID.sock` (core connects; the
 child wire's shapes, 3.1w, in both directions):
@@ -4420,7 +4466,9 @@ child wire's shapes, 3.1w, in both directions):
   surfaces named `ext.ID` or `ext.ID.*` (on connecting and on every change), `{topic, value}` a
   core topic its `[uses] topics` names (on connecting and on every change; `null` while
   unpublished; followed as any client following it would be, so a topic made only while followed
-  is made), `{id, done}` / `{id, failed: {code, msg}}` the answer to its call.
+  is made; of `bluetooth.devices` an extension, whatever its `wake`, gets only the rows whose
+  `product.extension` is its id, connected or not, on connecting and when those rows change, and
+  never another device's), `{id, done}` / `{id, failed: {code, msg}}` the answer to its call.
 - extension → core: `{id, done}` / `{id, failed: {code, msg}}` its answer (`note`s are dropped);
   to a hook `done` is `"pass"`, `"cancel"` or `"wait"`, and anything else, a failure, or no
   answer within 200 ms is `pass`;

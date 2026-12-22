@@ -1,8 +1,17 @@
 mod actions;
 mod agent;
+mod bearers;
+mod bluetoothd;
+mod dressing;
+#[cfg(test)]
+mod dual_mode_tests;
 #[cfg(test)]
 mod goldens;
+mod nearby;
+pub(crate) mod products;
 pub mod view;
+
+pub use nearby::Nearby;
 
 use std::collections::BTreeSet;
 use std::mem;
@@ -21,6 +30,7 @@ use crate::util::objmgr::{self, Objects};
 use crate::util::sleep_until;
 use actions::{Acting, Finished};
 use agent::{AGENT_PATH, Agent, AgentRequest};
+use dressing::Dressing;
 
 pub struct Bluetooth;
 
@@ -44,6 +54,7 @@ impl Module for Bluetooth {
 }
 
 const SURFACE: &str = "bluetooth";
+const NEARBY_SURFACE: &str = "bluetooth-nearby";
 const CONNECTED_SOUND: &str = "device-added";
 const DISCONNECTED_SOUND: &str = "device-removed";
 
@@ -58,6 +69,7 @@ struct Watcher {
     acting: Acting,
     finished: UnboundedReceiver<Finished>,
     agent_requests: UnboundedReceiver<AgentRequest>,
+    dressing: Dressing,
 }
 
 impl Watcher {
@@ -83,13 +95,14 @@ impl Watcher {
             acting: Acting::new(finished_tx),
             finished,
             agent_requests,
+            dressing: Dressing::shipped().await?,
         })
     }
 
     async fn run(mut self) -> anyhow::Result<()> {
         let mut updates = objmgr::mirror(self.conn.clone(), view::BLUEZ).await?;
         let mut shown_rx = self.ctx.shown();
-        self.shown = shown_rx.borrow().contains(SURFACE);
+        self.shown = on_screen(&shown_rx.borrow());
         let mut warn_level = idle::ChosenLevel::follow(&self.ctx, idle::warn_at).await;
         self.warn_at = warn_level.now();
         loop {
@@ -106,13 +119,14 @@ impl Watcher {
                 }
                 changed = shown_rx.changed() => {
                     changed?;
-                    let shown = shown_rx.borrow().contains(SURFACE);
+                    let shown = on_screen(&shown_rx.borrow());
                     self.shown_changed(shown);
                 }
                 Some(warn_at) = warn_level.changed() => self.warn_level_changed(warn_at),
                 cmd = self.ctx.cmd() => self.answer(cmd),
                 Some(done) = self.finished.recv() => self.finished(done),
                 Some(request) = self.agent_requests.recv() => self.agent_asks(request),
+                Some(()) = self.dressing.next_picture() => self.publish(),
                 () = sleep_until(self.acting.next_expiry()) => {
                     self.acting.expire(Instant::now());
                     self.publish();
@@ -181,7 +195,8 @@ impl Watcher {
     }
 
     fn publish(&mut self) {
-        let s = view::read(self.objs.as_ref());
+        let mut s = view::read(self.objs.as_ref());
+        self.dressing.dress(&mut s, self.objs.as_ref(), self.shown);
         self.follow_discovery(&s);
         self.pair_again_once_back(&s);
         self.acting.drop_stale_forgot_marks(&s);
@@ -194,6 +209,10 @@ impl Watcher {
         self.ctx
             .state("bluetooth.paired", view::paired(self.objs.as_ref()));
     }
+}
+
+fn on_screen(surfaces: &BTreeSet<String>) -> bool {
+    surfaces.contains(SURFACE) || surfaces.contains(NEARBY_SURFACE)
 }
 
 fn front_words(args: &Value) -> Vec<String> {

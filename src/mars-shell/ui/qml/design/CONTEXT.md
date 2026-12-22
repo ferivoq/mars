@@ -26,6 +26,8 @@ never changes how it is used. New parts go in the folder whose first line fits t
 - `pictures/`: avatars, rounded and recoloured pictures, wallpapers, QR codes.
 - `calls/`: no pixels; what a control or page asked core, what is out and what came back
   (`HeldPick`, `NewestCall`, `InFlight`, `CoreReplies`): `calls/CONTEXT.md`.
+- `parts/accessory/`: the Controls page's brand-free parts, which every Bluetooth accessory extension builds
+  from (`parts/accessory/CONTEXT.md`).
 - `parts/<surface>/`: the parts only one big surface draws (media, chat, call, voice, lock,
   lens, overview, devices, settings, demo, store, welcome); PARTS.md has their notes, `parts/fingerprint/`
   (Settings, lock, administrator prompt) its own CONTEXT.md. `parts/dictation/` is shared by
@@ -207,6 +209,12 @@ the keys, under the row's middle.
   `unchosenShowsNone`: then a null `chosen` lights none (a preset or warmth the values match no
   longer). Disabled (its own `enabled` or a row's) it fades as one picture, as
   Slider and Switch do.
+- Segmented takes `act` the same way (a HeldPick on `chosen`; without `act` it follows `chosen`
+  alone). A `chosen` not among `choices` shows no thumb. Disabled, it fades to `disabledAlpha`.
+- RoundChoices is a mode picked from discs with a glyph each (`RoundChoice`: accent with bg ink
+  when chosen, else a quiet fill), `act` and `chosen` as Segmented's. The discs share the row's
+  width and a name wraps to two lines under its disc. Keys are strings: the discs follow them
+  through a `KeyOrder`, so a new `choices` array remakes none. No glyph draws a bare disc.
 - SettingsPage: the skeleton of a Settings page. SettingsApp sets its `title` and `glyph` from the section list and the page draws the one `PageTitle` above `head` (`titled: false` for Theme, whose preview carries it). It owns `contentWidth`/`inset`, `error` with the
   one red banner (under `head`, above the list), `run(verb, args, then)`, `runFor(thing, verb,
   args, then)` for rows that share a verb, and `launch(...)` (the same through `Launch.call`):
@@ -374,6 +382,18 @@ the keys, under the row's middle.
   query) and then returns `pages.stepBack()`. State a page shows is cleared on `pageLeft(name)`, once
   that page is off screen, not when the move starts. A `Page.trail` is the one control at the nav
   bar's right end; the title stays centred and gives way to the wider of Back and the trail.
+- A titled `Page` with `holdsNested` (Bluetooth's Controls, for an extension's device page) folds
+  the one `Pages` inside it into its own nav bar, which sits above the scroll: the inner `Pages`
+  draws no bar, the host's bar shows the inner page's title, trail and Back, crossfading with the
+  slide, and the host's `stepBack()` steps the inner `Pages` first. It is opt-in because a `Pages`
+  can sit under a titled `Page` that isn't its frame (the Wi-Fi card in Settings' Wallpaper effects
+  preview), and one host folds one `Pages`: two would each claim its bar. The inner main is shown
+  as the host, so a subpage's Back to it says the host's `backName`, never the inner `mainName`.
+  The inner pages share the one `ScrollBox` between them and the host: going deeper notes the
+  offset on the page left (`keptScroll`) and starts at the top, Back restores it
+  (`ScrollBox.toOffset`, which lays out first, as the content has just changed height), and the
+  leaving page is drawn lifted by the difference so it stays put while it fades. The inner `Pages`
+  is at main again once its host has left the screen (`pageLeft`) or is started at.
 - A Settings page's subpages (`SettingsPage.subpages`, each a `SettingsSubpage`) are the same
   `Pages`: the page's own content is its main `Page`, so a subpage slides as a panel's does, with
   the nav bar at the title's height and the content's inset. `reveal(title)` first shows the page

@@ -273,6 +273,8 @@ Pure functions over the reader's model, so the goldens can feed them recorded in
   `mars.system-sound` (`sounds::SYSTEM_SOUND_PROPERTY`: the shell's alerts, previews, keys and
   clicks) isn't an app either: the Sound panel's System sounds rows set its level. Two outputs or inputs of
   one label get numbered.
+- A Bluetooth device's label loses a trailing " [LE]", as its name does in the Bluetooth panel
+  (`util/le_name.rs`): a dual-mode speaker can send that name once its LE side is up.
 
 ## The views (view.rs, mod.rs)
 
