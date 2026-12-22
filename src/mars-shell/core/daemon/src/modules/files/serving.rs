@@ -21,7 +21,7 @@ use super::commands;
 use super::details;
 use super::filter::FilterName;
 use super::folders::{FolderPart, FolderView, Folders, Publishing};
-use super::memory::Memory;
+use super::memory::{CHOICES_TOPIC, Memory, SortedIn};
 use super::mime::MimeDb;
 use super::pages;
 use super::picks::Picks;
@@ -155,7 +155,8 @@ impl Serving {
     }
 
     fn settle_idle(&mut self) {
-        let holds_tables = self.mime.is_some() || self.memory.is_some();
+        let droppable_memory = self.memory.is_some() && !self.memory_writes.only_in_memory();
+        let holds_tables = self.mime.is_some() || droppable_memory;
         if self.in_use() || !holds_tables {
             self.drop_tables_at = None;
         } else {
@@ -270,7 +271,9 @@ impl Serving {
             "prompt.cancel" if self.asks_for_password(&cmd) => self.cancel_password(cmd),
             "prompt.answer" => self.answer_pick(cmd).await,
             "prompt.cancel" => self.end_pick_unanswered(cmd).await,
-            "files.view" | "files.order" | "files.hidden" => self.remember_choice(cmd).await,
+            "files.view" | "files.order" | "files.hidden" | "files.preview" => {
+                self.remember_choice(cmd).await;
+            }
             "files.check_name" => self.answer_blocking(cmd, commands::check_name),
             "files.resolve" => self.answer_blocking(cmd, commands::resolve),
             "files.details" => self.answer_about(cmd, details::details).await,
@@ -368,34 +371,24 @@ impl Serving {
                 }
                 _ => Err("path and view: list, grid or columns"),
             },
-            "order" => match args["order"]
-                .as_str()
-                .filter(|order| order.parse::<super::order::Order>().is_ok())
-            {
-                Some(order) => {
-                    memory.set_order(order);
-                    Ok(())
-                }
-                None => Err("order: name, modified, size or kind, -desc for descending"),
-            },
-            _ => match args["shown"].as_bool() {
-                Some(shown) => {
-                    memory.set_hidden_shown(shown);
-                    Ok(())
-                }
-                None => Err("shown: a bool"),
-            },
+            "order" => chosen_order(args).map(|(by, order)| memory.set_order(by, order)),
+            "preview" => chosen_shown(args).map(|shown| memory.set_preview_shown(shown)),
+            _ => chosen_shown(args).map(|shown| memory.set_hidden_shown(shown)),
         };
         if let Err(why) = chosen {
             return cmd.reply.err(CmdError::bad_request(why.into()));
         }
         self.save_memory();
         self.publish_places();
+        self.publish_choices().await;
         cmd.reply.ok(json!({}));
     }
 
     async fn open_topic(&mut self, args: &Value) {
         let topic = args["topic"].as_str().unwrap_or_default().to_string();
+        if topic == CHOICES_TOPIC {
+            return self.publish_choices().await;
+        }
         let family = topic
             .split_once('/')
             .map_or(topic.as_str(), |(family, _)| family)
@@ -444,12 +437,19 @@ impl Serving {
             self.publish_folder(&path_from_text(path));
         }
         if opened.is_err() {
-            log::info!("files: {topic} names nothing to show");
-            if family == "files.places" || family == "files.place" || family == templates::FAMILY {
-                self.ctx.state(&topic, json!({"error": "failed"}));
-            } else {
-                self.ctx.list(&topic, Vec::new());
-            }
+            self.publish_nothing_to_show(&topic, &family);
+        }
+    }
+
+    fn publish_nothing_to_show(&self, topic: &str, family: &str) {
+        log::info!("files: {topic} names nothing to show");
+        if matches!(
+            family,
+            "files.places" | "files.place" | "files.choices" | templates::FAMILY
+        ) {
+            self.ctx.state(topic, json!({"error": "failed"}));
+        } else {
+            self.ctx.list(topic, Vec::new());
         }
     }
 
@@ -495,6 +495,22 @@ impl Serving {
         self.folders.close(topic);
         self.drop_closed_archives();
     }
+}
+
+fn chosen_order(args: &Value) -> Result<(SortedIn, &str), &'static str> {
+    let by = args["by"]
+        .as_str()
+        .and_then(|by| by.parse::<SortedIn>().ok())
+        .ok_or("by: picker or explorer")?;
+    let order = args["order"]
+        .as_str()
+        .filter(|order| order.parse::<super::order::Order>().is_ok())
+        .ok_or("order: name, modified, size or kind, -desc for descending")?;
+    Ok((by, order))
+}
+
+fn chosen_shown(args: &Value) -> Result<bool, &'static str> {
+    args["shown"].as_bool().ok_or("shown: a bool")
 }
 
 fn folder_view(order: &str, hidden: &str, filter: &str, path: &str) -> Result<FolderView, ()> {

@@ -1308,6 +1308,9 @@ names compare case-insensitively with digit runs as numbers ("IMG_2" before "IMG
   order. Watched while followed, waited for while missing; on a mount that can stall it is read
   once per follow through a helper and not watched. A new file from one takes its name,
   contents and permissions.
+- `files.choices/all` *(state)*: `{order, hidden: bool, preview: bool}`, the choices a new explorer
+  window starts with. The explorer opens no window before it has them, so its first
+  `files.folder` topic already names the remembered order; open windows don't follow it.
 - State family `files.place/PATH`: `{path, name, crumbs: [{name, path}], exists, readable,
   writable, trash: "home"|"drive"|"none", free: int|null, total: int|null, live: bool, view: "list"|"grid"|"columns", loading, count,
   truncated: bool, error: null|"missing"|"denied"|"failed", archive}`. `crumbs` start at `~`
@@ -1514,14 +1517,17 @@ names compare case-insensitively with digit runs as numbers ("IMG_2" before "IMG
   only with `hidden`).
 - Trash, delete, new folder and undo are `fileops` verbs (3.1s) for the picker too.
 - `files.pin {path, label?}` / `files.unpin {path}` *acts* → `{}`.
-- `files.view {path, view}` (fire-and-forget, latest per path), `files.order {order}`,
-  `files.hidden {shown: bool}`: remembered choices.
+- `files.view {path, view}` (fire-and-forget, latest per path), `files.order {by: "picker"|"explorer",
+  order}` (latest per `by`; each keeps its own order), `files.hidden {shown: bool}` (one switch for
+  both), `files.preview {shown: bool}` (the explorer's preview pane): remembered choices, in
+  `$XDG_STATE_HOME/mars/picker.json`. A file that doesn't parse becomes `picker.json.broken`; one
+  that can't be read is never written over, and choices then last until core ends.
 
 **Prompt rows** (2.9): kind `files.pick`, fields: `mode, app: {name, icon}, title, accept,
 multiple, filters: [{name}], filter, choices: [{id, label, options: [{id, label}], value}],
 folder, name, names, order, hidden, width, height`. `choices` is `[]` when the caller gave none;
 `value` is the initial value (above), `options` empty for a check.
-`order` and `hidden` are the remembered choices, so the ui can name its first `files.folder`
+`order` (the picker's own) and `hidden` are the remembered choices, so the ui can name its first `files.folder`
 topic. Answered with `prompt.answer {id, paths, filter?, choices?, folder, width, height,
 replace?, name?}` (`paths` absolute; save: the folder, with `name` the typed name as plain
 text, never %-decoded, that core joins to it; folder modes: the folder) or

@@ -324,7 +324,10 @@ puts them first only for the default order (`name`, ascending), in name order am
 
 ## Test traps
 
-- Only `files.view`/`order`/`hidden` are latest-wins (`latest_key`); acting and pick verbs
+- `picker.json` holds the picker's `order`, the explorer's `explorer_order` and `preview`, and the
+  shared `hidden`. One that doesn't parse becomes `picker.json.broken`; one that can't be read is
+  never written over, and the choices then stay in memory, past the 30 s, until core ends.
+- Only `files.view`/`order` (per `by`)/`hidden`/`preview` are latest-wins (`latest_key`); acting and pick verbs
   sent without an id must never replace a queued one.
 - The test Mirror caches: wait for `prompts` to empty before reading the next pick's row.
 - Test outputs under `daemon/tests/common/files.rs`; the dev profile answers every acting verb
