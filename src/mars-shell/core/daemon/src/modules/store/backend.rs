@@ -27,6 +27,7 @@ const CATALOG: &str = "catalog";
 const NETWORK: &str = "network";
 const FIRMWARE: &str = "firmware";
 const WATCH_FIRMWARE: &str = "watch_firmware";
+const WATCH_AUR: &str = "watch_aur";
 const KNOWN_CODES: [&str; 20] = [
     "auth_refused",
     "stale",
@@ -113,6 +114,7 @@ impl Backend {
         self.catalog_shown = true;
         self.sent(ctx, CATALOG, json!({}));
         self.sent(ctx, WATCH_FIRMWARE, json!({}));
+        self.sent(ctx, WATCH_AUR, json!({}));
     }
 
     pub(super) fn network(&self, ctx: &Ctx, online: bool) {

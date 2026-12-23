@@ -9,10 +9,16 @@ use std::io;
 use std::path::PathBuf;
 
 pub(crate) use news::mark_read;
+pub(crate) use planner::AurChoice;
+pub(crate) use planner::AurOffer;
 pub(crate) use planner::Change;
+pub(crate) use planner::ChoiceError;
+pub(crate) use planner::KeptPlan;
 pub(crate) use planner::KeptPlans;
 pub(crate) use planner::Planned;
 pub(crate) use planner::Planner;
+pub(crate) use planner::is_update_all;
+pub(crate) use planner::kept_update_all;
 pub(crate) use private_sync::PrivateSync;
 pub(crate) use private_sync::SyncError;
 

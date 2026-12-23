@@ -209,6 +209,7 @@ mod tests {
             maintainer: Some("someone".to_string()),
             out_of_date: false,
             votes: 10,
+            first_submitted: None,
             last_modified: None,
             provides: provides.iter().map(|entry| (*entry).to_string()).collect(),
             build_tools: Vec::new(),

@@ -1,5 +1,7 @@
 use std::collections::HashSet;
+use std::collections::VecDeque;
 use std::path::Path;
+use std::sync::Arc;
 use std::sync::mpsc;
 use std::sync::mpsc::Receiver;
 use std::sync::mpsc::Sender;
@@ -35,6 +37,7 @@ use rows::aur_rows;
 use rows::package_row;
 use services::Services;
 
+mod aur_offer;
 mod change;
 mod companions;
 mod errors;
@@ -45,7 +48,13 @@ mod services;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use aur_offer::AurChoice;
+pub(crate) use aur_offer::AurOffer;
+pub(crate) use aur_offer::is_update_all;
+pub(crate) use aur_offer::kept_update_all;
 pub(crate) use change::Change;
+pub(crate) use errors::ChoiceError;
+pub(crate) use kept_plans::KeptPlan;
 pub(crate) use kept_plans::KeptPlans;
 
 const PACNEW_NOT_COUNTED_YET: u32 = 0;
@@ -53,6 +62,7 @@ const PACNEW_NOT_COUNTED_YET: u32 = 0;
 pub(crate) struct Planned {
     pub(crate) call: u64,
     pub(crate) plan: Result<Value, PlanError>,
+    pub(crate) offer: Option<Arc<AurOffer>>,
 }
 
 pub(crate) struct Planner {
@@ -61,14 +71,18 @@ pub(crate) struct Planner {
 
 struct Ask {
     call: u64,
-    change: Change,
+    question: Question,
+}
+
+enum Question {
+    Plan(Box<Change>),
+    ChooseAur(AurChoice),
 }
 
 struct Planning {
     sync: PrivateSync,
     news: ArchNews,
     restart: RestartRule,
-    made: u64,
 }
 
 #[derive(Default)]
@@ -95,9 +109,17 @@ impl Planner {
         Planner { asks }
     }
 
-    pub(crate) fn ask(&self, call: u64, change: Change) {
+    pub(crate) fn plan(&self, call: u64, change: Change) {
+        self.ask(call, Question::Plan(Box::new(change)));
+    }
+
+    pub(crate) fn choose_aur(&self, call: u64, choice: AurChoice) {
+        self.ask(call, Question::ChooseAur(choice));
+    }
+
+    fn ask(&self, call: u64, question: Question) {
         self.asks
-            .send(Ask { call, change })
+            .send(Ask { call, question })
             .expect("the plan thread runs until its Planner drops");
     }
 }
@@ -107,14 +129,31 @@ fn plan_until_dropped(asked: &Receiver<Ask>, planned: &impl Fn(Planned)) {
         sync: PrivateSync::in_cache(),
         news: ArchNews::default(),
         restart: RestartRule::of_running_kernel(),
-        made: 0,
     };
-    while let Ok(ask) = asked.recv() {
-        let plan = planning.plan(&ask.change);
-        planned(Planned {
-            call: ask.call,
-            plan,
-        });
+    let mut waiting = VecDeque::new();
+    while let Some(Ask { call, question }) = next_ask(asked, &mut waiting) {
+        let (plan, offer) = match question {
+            Question::Plan(change) => (planning.plan(&change), None),
+            Question::ChooseAur(_) if waiting.iter().any(Ask::is_choice) => {
+                (Err(ChoiceError::Superseded.into()), None)
+            }
+            Question::ChooseAur(choice) => (planning.plan_with_aur(&choice), Some(choice.offer)),
+        };
+        planned(Planned { call, plan, offer });
+    }
+}
+
+fn next_ask(asked: &Receiver<Ask>, waiting: &mut VecDeque<Ask>) -> Option<Ask> {
+    if waiting.is_empty() {
+        waiting.push_back(asked.recv().ok()?);
+    }
+    waiting.extend(asked.try_iter());
+    waiting.pop_front()
+}
+
+impl Ask {
+    fn is_choice(&self) -> bool {
+        matches!(self.question, Question::ChooseAur(_))
     }
 }
 
@@ -127,13 +166,30 @@ impl Planning {
         }
         let dbs = PackageDbs::read(self.sync.db_path())?;
         let changes = self.repo_changes(change, &dbs)?;
+        self.described(change, &changes, &dbs)
+    }
+
+    fn plan_with_aur(&mut self, choice: &AurChoice) -> Result<Value, PlanError> {
+        let dbs = PackageDbs::read(self.sync.db_path())?;
+        let changes = self.update_all_building(choice.builds.clone())?;
+        let mut plan = self.described(&Change::UpdateAll, &changes, &dbs)?;
+        choice.put_into(&mut plan);
+        Ok(plan)
+    }
+
+    fn described(
+        &mut self,
+        change: &Change,
+        changes: &RepoChanges,
+        dbs: &PackageDbs,
+    ) -> Result<Value, PlanError> {
         let mut rows: Vec<PackageRow> = changes
             .printed
             .iter()
-            .map(|printed| package_row(printed, change, &changes, &dbs))
+            .map(|printed| package_row(printed, change, changes, dbs))
             .collect();
-        rows.extend(aur_rows(&changes.aur, change, &dbs));
-        let replaced = Replaced::by(change, &changes.printed, &dbs);
+        rows.extend(aur_rows(&changes.aur, change, dbs));
+        let replaced = Replaced::by(change, &changes.printed, dbs);
         replaced.runs_with(change, changes.builds())?;
         let download: u64 = rows.iter().map(|row| row.download).sum();
         let installed_delta = replaced.taken_from(rows.iter().map(|row| row.installed_delta).sum());
@@ -142,7 +198,7 @@ impl Planning {
         let restart = !change.removes() && self.any_needs_restart(rows.iter());
         let system_first = changes.behind.then(|| self.system_first(&rows));
         let news = if changes.behind || matches!(change, Change::UpdateAll | Change::Repair) {
-            self.news_check(&dbs)
+            self.news_check(dbs)
         } else {
             NewsCheck {
                 notes: Vec::new(),
@@ -151,9 +207,7 @@ impl Planning {
         };
         let aur = AurParts::of(&changes.aur);
         let services = Services::planned(change, &rows);
-        self.made += 1;
         Ok(json!({
-            "id": format!("plan-{}", self.made),
             "kind": change.kind_name(),
             "ends_holds": change.ends_holds(),
             "held": changes.holds_ended(change),
@@ -170,6 +224,11 @@ impl Planning {
             "system_first": system_first,
             "aur": aur.builds,
             "first_aur": aur.first_time,
+            "aur_updates": [],
+            "aur_unread": [],
+            "aur_checked": true,
+            "aur_checking": false,
+            "aur_chosen": [],
             "news": news.notes,
             "news_checked": news.checked,
             "pacnew": PACNEW_NOT_COUNTED_YET,
@@ -297,19 +356,11 @@ impl Planning {
         let mut everything = needed.clone();
         everything.extend(plan.repo_build_tools.iter().cloned());
         let printed = printed_unless_empty(db_path, &everything)?;
-        let needed_after_build: HashSet<String> = if plan.repo_build_tools.is_empty() {
+        let build_tools = if plan.repo_build_tools.is_empty() {
             HashSet::new()
         } else {
-            printed_unless_empty(db_path, &needed)?
-                .into_iter()
-                .map(|package| package.name)
-                .collect()
+            names_only_in(&printed, &printed_unless_empty(db_path, &needed)?)
         };
-        let build_tools = printed
-            .iter()
-            .map(|package| package.name.clone())
-            .filter(|name| !plan.repo_build_tools.is_empty() && !needed_after_build.contains(name))
-            .collect();
         let behind = is_behind(&printed, |name| dbs.installed(name).is_some());
         let printed = if behind {
             pacman_print::printed(db_path, Transaction::UpdateAll { also: &everything })?
@@ -322,6 +373,26 @@ impl Planning {
             build_tools,
             aur: plan,
             named_past_holds: Vec::new(),
+        })
+    }
+
+    fn update_all_building(&self, aur: AurPlan) -> Result<RepoChanges, PlanError> {
+        let updated_with = |also: &[String]| {
+            pacman_print::printed(self.sync.db_path(), Transaction::UpdateAll { also })
+        };
+        let mut everything = aur.repo_depends.clone();
+        everything.extend(aur.repo_build_tools.iter().cloned());
+        let printed = updated_with(&everything)?;
+        let build_tools = if aur.repo_build_tools.is_empty() {
+            HashSet::new()
+        } else {
+            names_only_in(&printed, &updated_with(&aur.repo_depends)?)
+        };
+        Ok(RepoChanges {
+            printed,
+            build_tools,
+            aur,
+            ..RepoChanges::default()
         })
     }
 
@@ -419,6 +490,16 @@ impl RepoChanges {
 
 fn is_behind(printed: &[Printed], is_installed: impl Fn(&str) -> bool) -> bool {
     printed.iter().any(|package| is_installed(&package.name))
+}
+
+fn names_only_in(printed: &[Printed], others: &[Printed]) -> HashSet<String> {
+    let others: HashSet<&str> = others.iter().map(|package| package.name.as_str()).collect();
+    printed
+        .iter()
+        .map(|package| package.name.as_str())
+        .filter(|name| !others.contains(name))
+        .map(String::from)
+        .collect()
 }
 
 fn printed_unless_empty(db_path: &Path, packages: &[String]) -> Result<Vec<Printed>, PlanError> {

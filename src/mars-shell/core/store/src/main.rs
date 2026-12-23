@@ -17,10 +17,13 @@ mod plan;
 mod restart_rule;
 mod search;
 mod serve;
+mod terminal_updates;
 mod update_notice;
 mod web_retry;
 
 use std::env;
+use std::io;
+use std::io::IsTerminal;
 use std::process::ExitCode;
 
 use crate::check_exit::CheckExit;
@@ -29,15 +32,20 @@ use crate::update_notice::UpdateNotice;
 
 const SERVE: &str = "serve";
 const CHECK: &str = "check";
+const UPDATE_AUR: &str = "update-aur";
 const USAGE_EXIT: u8 = 2;
 
 fn main() -> ExitCode {
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
-    match env::args().nth(1).as_deref() {
+    let verb = env::args().nth(1);
+    let shares_the_terminal = verb.as_deref() == Some(UPDATE_AUR) && io::stderr().is_terminal();
+    let logged = if shares_the_terminal { "off" } else { "info" };
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(logged)).init();
+    match verb.as_deref() {
         Some(SERVE) => served(),
         Some(CHECK) => checked(),
+        Some(UPDATE_AUR) => terminal_updates::run(),
         _ => {
-            log::error!("usage: mars-store serve | mars-store check");
+            log::error!("usage: mars-store serve | mars-store check | mars-store update-aur");
             ExitCode::from(USAGE_EXIT)
         }
     }

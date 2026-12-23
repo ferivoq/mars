@@ -18,7 +18,7 @@ impl ServiceOutcome {
     }
 }
 
-fn names(done: &Value, field: &str) -> Vec<String> {
+pub(super) fn names(done: &Value, field: &str) -> Vec<String> {
     done.get(field)
         .and_then(Value::as_array)
         .into_iter()

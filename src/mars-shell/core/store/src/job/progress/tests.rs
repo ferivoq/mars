@@ -207,3 +207,109 @@ fn a_package_job_that_stops_unexpectedly_ends_as_a_pacman_failure() {
     assert_eq!(shown["error"]["code"], "pacman_failed");
     assert_eq!(shown["outcome"]["unchanged"], false);
 }
+
+fn built_update_plan() -> Value {
+    json!({
+        "id": "plan-4",
+        "kind": "update_all",
+        "title": "Update all",
+        "apps": [],
+        "aur": [
+            {"package": "libtide", "base": "libtide"},
+            {"package": "tidechart", "base": "tidechart-src"},
+        ],
+        "aur_updates": [
+            {"base": "tidechart-src", "name": "Tidechart"},
+            {"base": "notekeep-bin", "name": "Notekeep"},
+        ],
+    })
+}
+
+fn built_update_after(lines: &[&str]) -> Progress {
+    let mut progress = Progress::for_plan("job-1".to_string(), &built_update_plan());
+    for line in lines {
+        progress.heard(HelperLine::parsed(line).unwrap());
+    }
+    progress
+}
+
+#[test]
+fn updates_that_were_not_built_are_named_as_people_see_them() {
+    let shown = built_update_after(&[
+        r#"{"started": true}"#,
+        r#"{"done": {"unchanged": false, "not_built": ["tidechart-src", "libtide"]}}"#,
+    ])
+    .to_json();
+    assert_eq!(shown["stage"], "done");
+    assert_eq!(
+        shown["outcome"]["not_built"],
+        json!(["Tidechart", "libtide"])
+    );
+}
+
+#[test]
+fn each_build_of_update_all_is_a_step_that_can_be_canceled() {
+    let mut progress = built_update_after(&[
+        r#"{"started": true}"#,
+        r#"{"stage": "install"}"#,
+        r#"{"changing": true}"#,
+    ]);
+    assert_eq!(progress.to_json()["cancellable"], false);
+    for line in [
+        r#"{"changing": false}"#,
+        r#"{"building": "libtide"}"#,
+        r#"{"stage": "build"}"#,
+    ] {
+        progress.heard(HelperLine::parsed(line).unwrap());
+    }
+    let shown = progress.to_json();
+    assert_eq!(shown["cancellable"], true);
+    assert_eq!(
+        shown["step"],
+        json!({"n": 1, "of": 2, "package": "libtide"})
+    );
+    assert_eq!(shown["fraction"], 0.0);
+    progress.heard(HelperLine::parsed(r#"{"building": "tidechart-src"}"#).unwrap());
+    let shown = progress.to_json();
+    assert_eq!(shown["step"]["package"], "Tidechart");
+    assert_eq!(shown["fraction"], 0.5);
+    assert!(progress.changed_system());
+    progress.helper_exited(Some(1));
+    assert_eq!(progress.to_json()["outcome"]["unchanged"], false);
+}
+
+#[test]
+fn only_a_job_that_builds_updates_says_which_were_not_built() {
+    let built = progress_after(LIBREOFFICE_INSTALL).to_json();
+    assert!(built["outcome"].get("not_built").is_none());
+    let mut plan = built_update_plan();
+    plan["aur"] = json!([]);
+    let mut progress = Progress::for_plan("job-1".to_string(), &plan);
+    progress.heard(HelperLine::parsed(r#"{"done": {"unchanged": false}}"#).unwrap());
+    assert!(progress.to_json()["outcome"].get("not_built").is_none());
+}
+
+#[test]
+fn a_cancel_between_builds_ends_canceled_and_keeps_what_was_updated() {
+    let mut plan = built_update_plan();
+    plan["restart"] = json!(true);
+    let mut progress = Progress::for_plan("job-1".to_string(), &plan);
+    for line in [
+        r#"{"started": true}"#,
+        r#"{"changing": true}"#,
+        r#"{"changing": false}"#,
+        r#"{"building": "libtide"}"#,
+        r#"{"failed": {"code": "canceled", "msg": "Canceled. What was updated before that stays updated.", "unchanged": false}}"#,
+    ] {
+        progress.heard(HelperLine::parsed(line).unwrap());
+    }
+    let shown = progress.to_json();
+    assert_eq!(shown["stage"], "canceled");
+    assert_eq!(
+        shown["error"]["msg"],
+        "Canceled. What was updated before that stays updated."
+    );
+    assert_eq!(shown["outcome"]["unchanged"], false);
+    assert_eq!(shown["outcome"]["restart"], true);
+    assert!(progress.changed_system());
+}

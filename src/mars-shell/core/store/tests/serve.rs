@@ -486,7 +486,7 @@ fn installed_lists_app_updates_as_rows_and_folds_system_packages() {
     let installed = store.pushed("store.installed", |_| true);
     assert_eq!(
         installed["updates"],
-        json!({"count": 3, "apps": 1, "system": 2, "bytes": 110_150_000, "restart": true})
+        json!({"count": 3, "apps": 1, "aur": 0, "system": 2, "bytes": 110_150_000, "restart": true})
     );
     assert_eq!(installed["count"], 2);
     assert_eq!(installed["summary"], "3 updates · 111 MB · restart needed");

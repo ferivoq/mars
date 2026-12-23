@@ -3,6 +3,9 @@ use std::iter;
 use serde_json::Value;
 use thiserror::Error;
 
+use crate::aur;
+use crate::aur::AskedBuild;
+
 const TARGET: &str = "target";
 const DEPENDENCY: &str = "dependency";
 const BUILD_TOOL: &str = "build_tool";
@@ -23,6 +26,7 @@ pub(crate) enum Verb {
     Update,
     InstallBuilt,
     InstallStarting,
+    UpdateBuilt,
     Replace,
     Repair,
 }
@@ -53,16 +57,11 @@ pub(crate) enum CallError {
 
 struct PlanRows<'plan> {
     packages: &'plan [Value],
-    builds: Vec<String>,
+    builds: Vec<AskedBuild<'plan>>,
     replaces: Vec<String>,
     start: Vec<String>,
     join: Vec<String>,
     behind: bool,
-}
-
-struct BuildGroup<'plan> {
-    source: String,
-    packages: Vec<&'plan str>,
 }
 
 impl Verb {
@@ -74,6 +73,7 @@ impl Verb {
             Verb::Update => "update",
             Verb::InstallBuilt => "install-built",
             Verb::InstallStarting => "install-starting",
+            Verb::UpdateBuilt => "update-built",
             Verb::Replace => "replace",
             Verb::Repair => "repair",
         }
@@ -87,6 +87,7 @@ impl Verb {
             | Verb::Update
             | Verb::InstallBuilt
             | Verb::InstallStarting
+            | Verb::UpdateBuilt
             | Verb::Replace => true,
             Verb::Repair => false,
         }
@@ -110,6 +111,7 @@ impl HelperCall {
                 verb: Verb::Remove,
                 arguments: rows.targets()?,
             }),
+            Some("update_all") if !rows.builds.is_empty() => Ok(rows.update_built()),
             Some("update_all") => Ok(HelperCall {
                 verb: Verb::Update,
                 arguments: Vec::new(),
@@ -150,7 +152,7 @@ impl<'plan> PlanRows<'plan> {
         let services = plan.get("services").unwrap_or(&Value::Null);
         Ok(PlanRows {
             packages: listed("packages"),
-            builds: built_arguments(listed("aur"))?,
+            builds: asked_builds(listed("aur"))?,
             replaces: listed("replaces")
                 .iter()
                 .filter_map(Value::as_str)
@@ -226,7 +228,7 @@ impl<'plan> PlanRows<'plan> {
     fn install_built(self, repo: Vec<String>) -> HelperCall {
         let mut targets = self.names_from(REPO_SOURCE, &[TARGET]);
         targets.extend(self.names_from(AUR_SOURCE, &[TARGET]));
-        let mut arguments = self.builds;
+        let mut arguments = aur::build_arguments(&self.builds);
         push_flagged(&mut arguments, REPO_FLAG, repo);
         push_flagged(&mut arguments, TARGET_FLAG, targets);
         push_flagged(&mut arguments, START_FLAG, self.start);
@@ -237,6 +239,14 @@ impl<'plan> PlanRows<'plan> {
         HelperCall {
             verb: Verb::InstallBuilt,
             arguments,
+        }
+    }
+
+    fn update_built(&self) -> HelperCall {
+        let repo = self.names_from(REPO_SOURCE, &[DEPENDENCY, BUILD_TOOL]);
+        HelperCall {
+            verb: Verb::UpdateBuilt,
+            arguments: aur::update_built_arguments(&self.builds, repo, true),
         }
     }
 
@@ -271,28 +281,21 @@ fn push_flagged(arguments: &mut Vec<String>, flag: &str, names: Vec<String>) {
     arguments.extend(names);
 }
 
-fn built_arguments(aur: &[Value]) -> Result<Vec<String>, CallError> {
-    let mut groups: Vec<BuildGroup<'_>> = Vec::new();
-    for build in aur {
-        let text = |field: &str| build.get(field).and_then(Value::as_str);
-        let package = text("package").unwrap_or_default();
-        let (Some(base), Some(commit)) = (text("base"), text("commit")) else {
-            return Err(CallError::UnreadableBuild(package.to_string()));
-        };
-        let source = format!("{base}@{commit}");
-        if let Some(group) = groups.last_mut().filter(|group| group.source == source) {
-            group.packages.push(package);
-            continue;
-        }
-        groups.push(BuildGroup {
-            source,
-            packages: vec![package],
-        });
-    }
-    Ok(groups
-        .into_iter()
-        .map(|group| format!("{}/{}", group.source, group.packages.join(",")))
-        .collect())
+fn asked_builds(aur: &[Value]) -> Result<Vec<AskedBuild<'_>>, CallError> {
+    aur.iter()
+        .map(|build| {
+            let text = |field: &str| build.get(field).and_then(Value::as_str);
+            let package = text("package").unwrap_or_default();
+            let (Some(base), Some(commit)) = (text("base"), text("commit")) else {
+                return Err(CallError::UnreadableBuild(package.to_string()));
+            };
+            Ok(AskedBuild {
+                base,
+                commit,
+                package,
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]

@@ -39,6 +39,9 @@ use crate::image_queue::Waiter;
 use crate::images::Fetched;
 use crate::images::Images;
 use crate::images::ShotAnswer;
+use crate::installed::AurNews;
+use crate::installed::AurWatch;
+use crate::installed::WaitingAurApp;
 use crate::job;
 use crate::job::After;
 use crate::job::CancelSwitch;
@@ -54,7 +57,11 @@ use crate::pages::InstallPick;
 use crate::pages::PACKAGE_ID_PREFIX;
 use crate::pages::Pages;
 use crate::plan;
+use crate::plan::AurChoice;
+use crate::plan::AurOffer;
 use crate::plan::Change;
+use crate::plan::ChoiceError;
+use crate::plan::KeptPlan;
 use crate::plan::KeptPlans;
 use crate::plan::Planned;
 use crate::plan::Planner;
@@ -86,6 +93,7 @@ enum Event {
     LiveRead(Result<Live, PackageDbsError>),
     Planned(Planned),
     Aur(Landed),
+    AurUpdates(AurNews),
     Job(Report),
     Firmware { watch: u64, news: FirmwareNews },
 }
@@ -121,7 +129,10 @@ struct Server {
     last_found: Option<Found>,
     planner: Option<Planner>,
     plans: KeptPlans,
+    plans_made: u64,
+    aur_check: Option<AurCheck>,
     aur: Option<AurLookups>,
+    aur_rows: AurRows,
     waiting_plans: Vec<(u64, Value)>,
     job: Option<RunningJob>,
     jobs_made: u64,
@@ -147,6 +158,17 @@ impl Network {
             aur_retry: WebRetry::default(),
         }
     }
+}
+
+#[derive(Default)]
+struct AurRows {
+    watch: Option<AurWatch>,
+    followed: bool,
+}
+
+struct AurCheck {
+    call: u64,
+    plan: String,
 }
 
 struct RunningJob {
@@ -178,6 +200,7 @@ pub(crate) fn run() -> io::Result<()> {
             Event::LiveRead(read) => server.live_read(read)?,
             Event::Planned(planned) => server.planned(planned)?,
             Event::Aur(landed) => server.aur_landed(landed)?,
+            Event::AurUpdates(news) => server.aur_updates_heard(news)?,
             Event::Job(report) => server.job_reported(report)?,
             Event::Firmware { watch, news } => server.firmware_news(watch, news)?,
             Event::InputEnded => server.core_gone(),
@@ -253,7 +276,10 @@ impl Server {
             last_found: None,
             planner: None,
             plans: KeptPlans::default(),
+            plans_made: 0,
+            aur_check: None,
             aur: None,
+            aur_rows: AurRows::default(),
             waiting_plans: Vec::new(),
             job: None,
             jobs_made: 0,
@@ -273,6 +299,7 @@ impl Server {
         }
         self.network = Network::new(online);
         if online {
+            self.look_for_aur_updates();
             self.look_up_failed_again();
             if self.catalog_wanted {
                 self.refresh_if_stale()?;
@@ -303,6 +330,7 @@ impl Server {
             self.images.republish_in(),
             self.network.catalog_retry.due_in(now),
             self.network.aur_retry.due_in(now),
+            self.aur_updates_due_in(now),
         ]
         .into_iter()
         .flatten()
@@ -323,7 +351,108 @@ impl Server {
         if self.network.aur_retry.take_due(Instant::now()) {
             self.look_up_failed_again();
         }
+        let aur_updates_due = self.network.online
+            && self.aur_rows.followed
+            && self
+                .aur_rows
+                .watch
+                .as_mut()
+                .is_some_and(|watch| watch.take_due(Instant::now()));
+        if aur_updates_due {
+            self.look_for_aur_updates();
+        }
         Ok(())
+    }
+
+    fn aur_updates_due_in(&self, now: Instant) -> Option<Duration> {
+        let looks_again = self.network.online && self.aur_rows.followed;
+        let watch = self.aur_rows.watch.as_ref().filter(|_| looks_again)?;
+        watch.due_in(now)
+    }
+
+    fn want_current_aur_updates(&mut self) {
+        let events = self.events.clone();
+        let watch = self.aur_rows.watch.get_or_insert_with(|| {
+            AurWatch::started(move |news| {
+                events.send(Event::AurUpdates(news)).ok();
+            })
+        });
+        if let Some(live) = &self.live {
+            watch.look_unless_current(live, Instant::now());
+        }
+    }
+
+    fn look_for_aur_updates(&mut self) {
+        if let (Some(watch), Some(live)) = (&mut self.aur_rows.watch, &self.live) {
+            watch.look(live);
+        }
+    }
+
+    fn aur_updates_heard(&mut self, news: AurNews) -> io::Result<()> {
+        let (Some(watch), Some(live)) = (&mut self.aur_rows.watch, &self.live) else {
+            return Ok(());
+        };
+        let before = watch.apps().to_vec();
+        watch.heard(news, live);
+        if watch.apps() != before {
+            self.publish_topic(INSTALLED)?;
+            self.publish_topic(INSTALLED_ROWS)?;
+        }
+        self.answer_aur_check()
+    }
+
+    fn aur_offer(&self) -> Option<Arc<AurOffer>> {
+        let answer = self.aur_rows.watch.as_ref()?.answer()?;
+        let live = self.live.as_deref()?;
+        let offer = AurOffer::made(&answer, &live.packages, self.pages().as_ref());
+        Some(Arc::new(offer))
+    }
+
+    fn check_aur(&mut self, id: u64, args: &Value) -> io::Result<()> {
+        let kept = match plan::kept_update_all(args, &self.plans) {
+            Ok(kept) => kept,
+            Err(error) => return self.choice_refused(id, &error),
+        };
+        if kept.offer.is_some() {
+            let body = json!({"plan": &kept.plan});
+            return self.send(&Up::Done { id, body });
+        }
+        let plan = args["plan"].as_str().unwrap_or_default().to_string();
+        let newest = AurCheck { call: id, plan };
+        if let Some(older) = self.aur_check.replace(newest) {
+            self.choice_refused(older.call, &ChoiceError::Superseded)?;
+        }
+        self.answer_aur_check()
+    }
+
+    fn answer_aur_check(&mut self) -> io::Result<()> {
+        if self.aur_check.is_none() {
+            return Ok(());
+        }
+        let Some(offer) = self.aur_offer() else {
+            return Ok(());
+        };
+        let Some(AurCheck { call, plan }) = self.aur_check.take() else {
+            return Ok(());
+        };
+        let Some(kept) = self.plans.kept(&plan) else {
+            return self.choice_refused(call, &ChoiceError::PlanGone);
+        };
+        let mut plan = kept.plan.clone();
+        offer.put_into(&mut plan);
+        self.plan_answered(call, plan, Some(offer))
+    }
+
+    fn choice_refused(&mut self, id: u64, error: &ChoiceError) -> io::Result<()> {
+        self.send(&Up::Failed {
+            id,
+            code: error.code().to_string(),
+            msg: error.to_string(),
+        })
+    }
+
+    fn waiting_aur_apps(&self) -> &[WaitingAurApp] {
+        self.aur_rows.watch.as_ref().map_or(&[], AurWatch::apps)
     }
 
     fn refresh_if_stale(&mut self) -> io::Result<()> {
@@ -408,12 +537,19 @@ impl Server {
                 self.watch_firmware()?;
                 self.done(id)
             }
+            "watch_aur" => {
+                self.aur_rows.followed = true;
+                self.want_current_aur_updates();
+                self.done(id)
+            }
             "query" => {
                 self.query(&args)?;
                 self.done(id)
             }
             "shot" => self.shot(id, &args),
             "plan" => self.plan(id, &args),
+            "check_aur" => self.check_aur(id, &args),
+            "choose_aur" => self.choose_aur(id, &args),
             "script" => self.script(id, &args),
             "news_read" => self.news_read(id, &args),
             "run" => self.run_plan(id, &args),
@@ -452,15 +588,33 @@ impl Server {
                 });
             }
         };
-        let events = self.events.clone();
-        self.planner
-            .get_or_insert_with(|| {
-                Planner::started(move |planned| {
-                    events.send(Event::Planned(planned)).ok();
-                })
-            })
-            .ask(id, change);
+        if matches!(change, Change::UpdateAll) {
+            self.want_current_aur_updates();
+        }
+        self.planner().plan(id, change);
         Ok(())
+    }
+
+    fn choose_aur(&mut self, id: u64, args: &Value) -> io::Result<()> {
+        self.plans
+            .mark_used(args["plan"].as_str().unwrap_or_default());
+        let asked = AurChoice::asked(args, &self.plans);
+        match asked {
+            Ok(choice) => {
+                self.planner().choose_aur(id, choice);
+                Ok(())
+            }
+            Err(error) => self.choice_refused(id, &error),
+        }
+    }
+
+    fn planner(&mut self) -> &mut Planner {
+        let events = self.events.clone();
+        self.planner.get_or_insert_with(|| {
+            Planner::started(move |planned| {
+                events.send(Event::Planned(planned)).ok();
+            })
+        })
     }
 
     fn install_pick(&mut self, change: Change) -> Picked {
@@ -587,7 +741,7 @@ impl Server {
     }
 
     fn planned(&mut self, planned: Planned) -> io::Result<()> {
-        let plan = match planned.plan {
+        let mut plan = match planned.plan {
             Ok(plan) => plan,
             Err(error) => {
                 log::warn!("planning: {error}");
@@ -598,11 +752,30 @@ impl Server {
                 });
             }
         };
+        let mut offer = planned.offer;
+        if offer.is_none() && plan::is_update_all(&plan) {
+            offer = self.aur_offer();
+            match &offer {
+                Some(offer) => offer.put_into(&mut plan),
+                None => plan["aur_checking"] = json!(true),
+            }
+        }
+        self.plan_answered(planned.call, plan, offer)
+    }
+
+    fn plan_answered(
+        &mut self,
+        call: u64,
+        mut plan: Value,
+        offer: Option<Arc<AurOffer>>,
+    ) -> io::Result<()> {
+        self.plans_made += 1;
+        plan["id"] = json!(format!("plan-{}", self.plans_made));
         self.send(&Up::Done {
-            id: planned.call,
+            id: call,
             body: json!({"plan": &plan}),
         })?;
-        self.plans.keep(plan);
+        self.plans.keep(KeptPlan { plan, offer });
         Ok(())
     }
 
@@ -619,7 +792,7 @@ impl Server {
             return self.run_firmware(id, args);
         }
         let plan_id = args.get("plan").and_then(Value::as_str).unwrap_or_default();
-        let Some(plan) = self.plans.plan(plan_id) else {
+        let Some(KeptPlan { plan, .. }) = self.plans.kept(plan_id) else {
             return self.send(&Up::Failed {
                 id,
                 code: "not_found".to_string(),
@@ -748,7 +921,10 @@ impl Server {
             Report::Ended { job, after } => {
                 self.runner_running = false;
                 match after {
-                    After::RereadPackages(read) => self.live_read(*read)?,
+                    After::RereadPackages(read) => {
+                        self.live_read(*read)?;
+                        self.look_for_aur_updates();
+                    }
                     After::RereadFirmware => self.read_firmware_again()?,
                     After::Nothing => {}
                 }
@@ -770,6 +946,7 @@ impl Server {
         self.core_listening = false;
         self.follow = None;
         self.firmware_watch = None;
+        self.aur_rows.watch = None;
     }
 
     fn watch_firmware(&mut self) -> io::Result<()> {
@@ -990,6 +1167,7 @@ impl Server {
     }
 
     fn live_read(&mut self, read: Result<Live, PackageDbsError>) -> io::Result<()> {
+        let is_first = self.live.is_none();
         match read {
             Ok(live) => self.live = Some(Arc::new(live)),
             Err(error) => {
@@ -999,6 +1177,9 @@ impl Server {
                 }
                 self.live = Some(Arc::new(Live::default()));
             }
+        }
+        if is_first {
+            self.look_for_aur_updates();
         }
         self.publish_pages()?;
         self.search_latest()
@@ -1055,17 +1236,17 @@ impl Server {
             EXTENSIONS => Some(pages.extensions().map(Push::List)),
             INSTALLED => Some(
                 pages
-                    .installed(&self.firmware_waiting())
+                    .installed(&self.firmware_waiting(), self.waiting_aur_apps())
                     .map(|page| Push::Snap(self.with_firmware_summary(page.state))),
             ),
             INSTALLED_ROWS => Some(
                 pages
-                    .installed(&self.firmware_waiting())
+                    .installed(&self.firmware_waiting(), self.waiting_aur_apps())
                     .map(|page| Push::List(page.rows)),
             ),
             INSTALLED_SYSTEM => Some(
                 pages
-                    .installed(&self.firmware_waiting())
+                    .installed(&self.firmware_waiting(), self.waiting_aur_apps())
                     .map(|page| Push::List(page.system)),
             ),
             RESULTS => self

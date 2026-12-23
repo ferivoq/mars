@@ -39,6 +39,26 @@ pub(crate) enum PlanError {
     Aur(#[from] AurPlanError),
     #[error(transparent)]
     Replace(#[from] ReplaceError),
+    #[error(transparent)]
+    Choice(#[from] ChoiceError),
+}
+
+#[derive(Debug, Error, PartialEq, Eq)]
+pub(crate) enum ChoiceError {
+    #[error("The Store couldn't read that choice. Try again.")]
+    Unreadable,
+    #[error("This list of updates is too old. Close it, then choose Update all again.")]
+    PlanGone,
+    #[error("Only Update all can take updates from the AUR.")]
+    NotUpdateAll,
+    #[error("The AUR is still being checked. Try again in a moment.")]
+    StillChecking,
+    #[error("{0} isn't in this list of updates. Close it, then choose Update all again.")]
+    UnknownUpdate(String),
+    #[error("{update} can't be updated without {needs}. Select them together, or leave both out.")]
+    NeedsAnother { update: String, needs: String },
+    #[error("Another choice came after this one.")]
+    Superseded,
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -60,6 +80,21 @@ impl AskError {
     }
 }
 
+impl ChoiceError {
+    #[must_use]
+    pub(crate) fn code(&self) -> &'static str {
+        match self {
+            ChoiceError::PlanGone => "not_found",
+            ChoiceError::Superseded => "canceled",
+            ChoiceError::Unreadable
+            | ChoiceError::NotUpdateAll
+            | ChoiceError::StillChecking
+            | ChoiceError::UnknownUpdate(_)
+            | ChoiceError::NeedsAnother { .. } => "bad_request",
+        }
+    }
+}
+
 impl PlanError {
     #[must_use]
     pub(crate) fn code(&self) -> &'static str {
@@ -74,6 +109,7 @@ impl PlanError {
                 "not_found"
             }
             PlanError::Replace(_) => "cant_replace",
+            PlanError::Choice(error) => error.code(),
             PlanError::Pacman(_) | PlanError::Dbs(_) | PlanError::Space(_) | PlanError::Aur(_) => {
                 "failed"
             }
@@ -92,6 +128,7 @@ impl PlanError {
             PlanError::Pacman(PrintError::Refused(said)) => {
                 format!("Couldn't work out the changes: {said}")
             }
+            PlanError::Choice(error) => error.to_string(),
             other => format!("Couldn't work out the changes: {other}"),
         }
     }

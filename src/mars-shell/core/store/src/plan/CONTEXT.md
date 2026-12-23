@@ -67,6 +67,21 @@ worked out before the password prompt (STORE-BUILD.plan.md contract §4).
   another AUR package, resolved the same way (deps first in `aur`, at most 12). Repo rows are
   printed twice (runtime deps alone, then with build tools): a row only the second run has is
   `build_tool`, so tools pulled in by tools count too. AUR rows carry `source: aur`, no sizes.
+- Update all offers the AUR's updates and builds none by itself: `aur_updates` (named by the app,
+  `selected` only for a routine change) with `aur` empty. The updates are `installed/aur_watch.rs`'s
+  last look, the one Installed lists, so the page and the sheet can't differ. serve puts them into
+  the plan (`planner/aur_offer.rs`): the plan thread never waits for the AUR, or one slow answer
+  would hold up every other plan. A look still running gives `aur_checking`, and `store.check_aur`
+  answers when it ends.
+- The offer is kept beside its plan (`KeptPlans`), so what `store.choose_aur` builds is the commit
+  whose changes were shown, even after a newer look. Every choice is a new plan with a new id: a
+  plan that was shown never changes under its id. A choice that leaves out an update another one
+  needs is refused, never widened: nobody gets something built that they didn't choose. Choices
+  come one for each click, so a choice with a newer one behind it is dropped (`Superseded`). Repo
+  needs are told from the system's updates by printing twice, as for an AUR install.
+- Diffs are strangers' text of any size, and core drops a backend that sends a line over 16 MiB:
+  `aur_offer/sent_files.rs` bounds a line, a file, an update and the plan, and says what is missing.
+- `local` in the private folder follows `MARS_STORE_PACMAN_DB`, so a test's plans read its packages.
 - An app may come with packages (`[[with]]` in any of `mars/.local/share/mars/store/curated/*.toml`,
   read at each plan): an install of a repo app also installs its repo companions as targets,
   and when it has an AUR companion that isn't installed yet (Steam's GE-Proton) it plans as that

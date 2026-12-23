@@ -3037,13 +3037,38 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   from the packages asked for and their new dependencies, else `[]`); its job may remove exactly
   those that root also finds in conflict, and fails on any other conflict. A plan that would
   replace beside AUR builds or ended holds fails `cant_replace`.
-- State `store.installed {count, updates: {count, apps, system, bytes, restart}, held: {apps,
+  Every plan also carries `aur_updates: [{base, id, name, packages, from, to, maintainer: s|null,
+  commit, mark: s|null, selected: b, builds: b, minutes: n|null, files: [{name, state:
+  added|changed|removed|whole, lines: [s], cut: n}], needs: [base], also_builds: [{base, packages,
+  to, maintainer: s|null, commit, update: b, files}]}]` by name, `aur_unread: [name]` (an update that
+  couldn't be read), `aur_checked: b` (false: the AUR couldn't be reached; what an earlier look
+  found is still listed), `aur_checking: b` and `aur_chosen: [base]`; `[]`, `[]`, `true`, `false`,
+  `[]` for any kind but `update_all`. `id` is the app's row id, `mark` says why it isn't `selected`
+  ("New install script") and is the worst of its own and of all it `also_builds`, `builds` false is
+  ready-made. `also_builds` are the other AUR packages its build builds: `update` true is one that
+  is listed itself (also in `needs`: the one can't go without the other), false one that comes in
+  with it. `lines` are diff lines and `cut` how many were left out; a line too long says itself how
+  much is missing. None is built until chosen: `aur` starts empty.
+- `aur_checking: true`: the plan came before the AUR was checked, `aur_updates` is `[]` for now and
+  the plan can run without them. `store.check_aur {plan}` → `{plan}` (not acting) answers once the
+  check ended: the same plan under a new id, with its AUR fields filled in (a plan checked already
+  comes back as it is). Only the newest check is kept: an older one still waiting fails `canceled`.
+- `store.choose_aur {plan, bases: [s]}` → `{plan}` (not acting): the same `update_all` plan under a
+  new id, now with exactly those updates: `aur_chosen` names them, their builds are in `aur`, their
+  rows and what they need in `packages`, the sizes, `restart` and `first_aur` worked out again. The
+  plan it was made from stays as it was shown. `bases: []` takes them all out. A base the plan
+  doesn't offer, one without a base it `needs`, a plan still `aur_checking` or of another kind →
+  `bad_request`; a plan no longer kept → `not_found`; overtaken by a newer choice → `canceled`.
+- State `store.installed {count, updates: {count, apps, aur, system, bytes, restart}, held: {apps,
   system}, summary}` (`updates`, the badge and Update all count only real updates; `held` counts
   the packages an undone update brought that a repo offers only at or below the undone version
   and the ones pacman's settings ignore that a repo has newer,
   shown as skipped; `summary` covers both: "1 update · 84 MB · no restart needed · Firefox
   146.0 is skipped", "1 system package is skipped. Everything else is up to date."); list
-  `store.installed.rows` (the `updates.apps` waiting app updates first with `to`, then the
+  `store.installed.rows` (the `updates.apps` waiting app updates first with `to`: the repos' by
+  name, then the `updates.aur` ones from the AUR by name, one row for each base, with `aur: true` and
+  `mark: s|null`, null until compared or when only the version changed; they come a moment later,
+  only while the Store window runs, and count in `updates.count` but not in `bytes`; then the
   `held.apps` held apps with `held: {undone: s|null, offered, installed}` (`undone` null: pacman's
   settings ignore it, so there is no Install Anyway), then all apps by name with
   `size`); list `store.installed.system` (the `updates.system` other waiting packages `{id, name,
@@ -3118,6 +3143,10 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   kind; a firmware job's `done` adds `outcome.restart_when: "to_finish"|"shutdown"` when the
   device finishes while the computer starts (`restart` then `true`; absent otherwise and for
   package jobs). The firmware rows are read again after the job.
+  `outcome.not_built: [name]` is there only for an `update_all` with AUR builds: the ones that
+  couldn't be built and stay at their version, though the job is `done`. Its `cancellable` comes
+  back between builds, and one canceled there has `outcome.unchanged` false: `error.msg` says what
+  was updated stays updated.
   State `store.job` (`{}` when none): `{id, kind, title, apps, stage:
   waiting_lock|waiting_other|auth|plan|download|build|install|remove|done|failed|canceled|elsewhere,
   step: {n, of, package}|null, fraction|null, bytes_done, bytes_total, cancellable, outcome,

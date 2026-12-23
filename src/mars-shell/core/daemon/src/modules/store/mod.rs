@@ -9,13 +9,14 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::os::fd::AsFd;
 use std::path::Path;
+use std::time::Duration;
 
 use mars_core_proto::Kind;
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
 use crate::mailbox::{Cmd, CmdError};
-use crate::module::{BoxFuture, Ctx, Module};
+use crate::module::{BoxFuture, Ctx, DEFAULT_COMMAND_TIMEOUT, Module};
 use crate::modules::settings::watched::{self, Watched};
 use crate::util::online::OnlineWatch;
 use crate::util::peer_pidfd::{self, KernelSupport};
@@ -35,14 +36,17 @@ const PAGE: &str = "store.page";
 const RAISE: &str = "store.raise";
 const CLOSE: &str = "store.close";
 const JOB: &str = "store.job";
+const CHECK_AUR_TIMEOUT: Duration = Duration::from_mins(5);
 const RUN: &str = "run";
 const CANCEL: &str = "cancel";
 const ACTING_VERBS: [&str; 2] = [RUN, CANCEL];
-const CLIENT_OPS: [&str; 9] = [
+const CLIENT_OPS: [&str; 11] = [
     "catalog",
     "query",
     "shot",
     "plan",
+    "check_aur",
+    "choose_aur",
     "script",
     "news_read",
     RUN,
@@ -79,6 +83,13 @@ impl Module for Store {
         .into_iter()
         .map(|(name, kind)| (name.to_string(), kind))
         .collect()
+    }
+
+    fn timeout(&self, verb: &str) -> Option<Duration> {
+        Some(match verb {
+            "store.check_aur" => CHECK_AUR_TIMEOUT,
+            _ => DEFAULT_COMMAND_TIMEOUT,
+        })
     }
 
     fn run(&self, ctx: Ctx) -> BoxFuture {

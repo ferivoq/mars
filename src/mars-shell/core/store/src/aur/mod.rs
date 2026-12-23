@@ -1,13 +1,18 @@
 mod builds;
+mod built_records;
 mod lookups;
 mod offer;
 mod pinned;
+mod repository;
 mod rpc;
 mod srcinfo;
+mod updates;
 
 pub(crate) use builds::AurPlan;
 pub(crate) use builds::AurPlanError;
 pub(crate) use builds::BuildTime;
+#[cfg(test)]
+pub(crate) use builds::PlannedBuild;
 pub(crate) use builds::build_time;
 pub(crate) use builds::planned;
 pub(crate) use lookups::AurLookups;
@@ -22,3 +27,22 @@ pub(crate) use rpc::AurRecord;
 pub(crate) use rpc::RpcError;
 pub(crate) use rpc::UNREACHED;
 pub(crate) use rpc::info;
+pub(crate) use updates::AlsoBuilt;
+pub(crate) use updates::AskedBuild;
+pub(crate) use updates::AurUpdate;
+pub(crate) use updates::AurWaiting;
+pub(crate) use updates::FileChange;
+pub(crate) use updates::FileState;
+pub(crate) use updates::LeftOutToo;
+pub(crate) use updates::Newer;
+#[cfg(test)]
+pub(crate) use updates::ScriptChange;
+pub(crate) use updates::build_arguments;
+pub(crate) use updates::choice;
+pub(crate) use updates::compared;
+pub(crate) use updates::helper_arguments;
+pub(crate) use updates::merged;
+pub(crate) use updates::newer;
+pub(crate) use updates::shown;
+pub(crate) use updates::update_built_arguments;
+pub(crate) use updates::waiting;

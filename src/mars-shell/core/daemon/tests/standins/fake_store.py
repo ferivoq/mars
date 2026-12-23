@@ -73,8 +73,93 @@ SYSTEM_UPDATES = [
 
 def installed_rows():
     rows = [dict(app, to="31.1.0") for app in APPS if app["state"] == "update"]
+    rows += [aur_app(update, state="update", to=update["to"], aur=True, mark=update["mark"]) for update in AUR_UPDATES]
     rows += [dict(app, size=120_000_000) for app in APPS if app["state"] in ("installed", "update")]
+    rows += [aur_app(update, state="update", size=40_000_000) for update in AUR_UPDATES]
     return rows
+
+
+def pkgbuild(name, old, new, *more, cut=0):
+    return {"name": "PKGBUILD", "state": "changed", "cut": cut,
+            "lines": ["@@ -1,3 +1,3 @@", f" pkgname={name}", f"-pkgver={old}", f"+pkgver={new}", " pkgrel=1", *more]}
+
+
+LIBTIDE_FILES = [pkgbuild("libtide", "3.1", "3.2")]
+AUR_UPDATES = [
+    {"base": "libtide", "id": "pkg:libtide", "name": "libtide", "packages": ["libtide"],
+     "from": "3.1-1", "to": "3.2-1", "maintainer": "Charlie", "commit": "4" * 40, "mark": None,
+     "selected": True, "builds": True, "minutes": 2, "files": LIBTIDE_FILES, "needs": [], "also_builds": []},
+    {"base": "notekeep-bin", "id": "pkg:notekeep-bin", "name": "Notekeep", "packages": ["notekeep-bin"],
+     "from": "2.4.0-1", "to": "2.4.1-1", "maintainer": "Alice", "commit": "1" * 40, "mark": None,
+     "selected": True, "builds": False, "minutes": None,
+     "files": [pkgbuild("notekeep-bin", "2.4.0", "2.4.1")], "needs": [], "also_builds": []},
+    {"base": "papercrane", "id": "pkg:papercrane", "name": "Papercrane", "packages": ["papercrane"],
+     "from": "1.8.0-1", "to": "1.9.0-1", "maintainer": "Bob", "commit": "2" * 40, "mark": "Build script changed",
+     "selected": False, "builds": True, "minutes": 8, "needs": [], "also_builds": [],
+     "files": [pkgbuild("papercrane", "1.8.0", "1.9.0", "@@ -14,3 +14,4 @@", " build() {", "-  make",
+                        "+  ./configure --with-ink", "+  make all", " }", cut=120)]},
+    {"base": "tidechart", "id": "pkg:tidechart", "name": "Tidechart", "packages": ["tidechart"],
+     "from": "0.9.2-1", "to": "0.9.3-1", "maintainer": None, "commit": "3" * 40, "mark": "New install script",
+     "selected": False, "builds": True, "minutes": 5,
+     "files": [pkgbuild("tidechart", "0.9.2", "0.9.3", "+install=tidechart.install"),
+               {"name": "tidechart.install", "state": "added", "cut": 0,
+                "lines": ["+post_install() {", "+  systemctl enable tidechart.service", "+}"]}],
+     "needs": ["libtide"],
+     "also_builds": [
+         {"base": "libtide", "packages": ["libtide"], "to": "3.2-1", "maintainer": "Charlie", "commit": "4" * 40,
+          "update": True, "files": LIBTIDE_FILES},
+         {"base": "libmoon", "packages": ["libmoon"], "to": "1.0-1", "maintainer": "Alice", "commit": "5" * 40,
+          "update": False, "files": [{"name": "PKGBUILD", "state": "whole", "cut": 0,
+                                      "lines": ["+pkgname=libmoon", "+pkgver=1.0", "+pkgrel=1"]}]}]},
+]
+
+
+def aur_app(update, **more):
+    return dict(row(update["id"], update["name"], "Made up, from the AUR", update["base"], source="aur",
+                    version=update["from"]), **more)
+
+
+def built(update, package):
+    return {"package": package["base"], "base": package["base"], "maintainer": package["maintainer"],
+            "commit": package["commit"], "builds": update["builds"], "minutes": update["minutes"]}
+
+
+def update_all(id, bases=None):
+    """The plan before the AUR was checked, or (with bases, even none) after it with those chosen."""
+    chosen = [update for update in AUR_UPDATES if update["base"] in (bases or [])]
+    new = [(update, also) for update in chosen for also in update["also_builds"] if not also["update"]]
+    repo = {"name": "obs-studio", "from": "31.0.2", "to": "31.1.0", "source": "repo", "reason": "update",
+            "download": 96_000_000, "installed_delta": 1_000_000}
+    tools = [{"name": "cmake", "from": None, "to": "4.0-1", "source": "repo", "reason": "build_tool",
+              "download": 12_000_000, "installed_delta": 60_000_000}] if any(update["builds"] for update in chosen) else []
+    rows = [repo] + tools
+    rows += [{"name": also["base"], "from": None, "to": also["to"], "source": "aur", "reason": "dependency",
+              "download": 0, "installed_delta": 0} for _, also in new]
+    rows += [{"name": update["base"], "from": update["from"], "to": update["to"], "source": "aur",
+              "reason": "update", "download": 0, "installed_delta": 0} for update in chosen]
+    checking = bases is None
+    return {"id": id, "kind": "update_all", "title": "Update all", "apps": [], "packages": rows,
+            "ends_holds": False, "held": None, "replaces": [], "services": {"start": [], "join": []},
+            "download": sum(row["download"] for row in rows),
+            "installed_delta": sum(row["installed_delta"] for row in rows),
+            "free": 50_000_000_000, "enough_space": True, "restart": False, "system_first": None,
+            "aur": [built(update, also) for update, also in new] + [built(update, update) for update in chosen],
+            "first_aur": [{"package": also["base"], "maintainer": also["maintainer"]} for _, also in new],
+            "aur_updates": [] if checking else AUR_UPDATES, "aur_unread": [] if checking else ["quillpad"],
+            "aur_checked": True, "aur_checking": checking, "aur_chosen": [update["base"] for update in chosen],
+            "news": [], "news_checked": True, "pacnew": 0}
+
+
+def choice_problem(bases):
+    offered = {update["base"]: update for update in AUR_UPDATES}
+    if not isinstance(bases, list) or not set(bases) <= set(offered):
+        return "That isn't in this list of updates. Close it, then choose Update all again."
+    for base in bases:
+        missing = [needed for needed in offered[base]["needs"] if needed not in bases]
+        if missing:
+            return (f"{offered[base]['name']} can't be updated without {', '.join(missing)}. "
+                    "Select them together, or leave both out.")
+    return None
 
 
 def page(id):
@@ -100,10 +185,21 @@ def page(id):
 class Wire:
     def __init__(self):
         self.follow = None
+        self.plans_made = 0
+        self.update_plans = set()
 
     def write(self, message):
         sys.stdout.write(json.dumps(message) + "\n")
         sys.stdout.flush()
+
+    def next_plan(self):
+        self.plans_made += 1
+        return f"plan-{self.plans_made}"
+
+    def next_update_plan(self):
+        id = self.next_plan()
+        self.update_plans.add(id)
+        return id
 
     def note(self, topic, **value):
         if self.follow is not None:
@@ -117,10 +213,10 @@ class Wire:
         self.note("store.today", snap=today())
         self.note("store.recent", list=[dict(app, version="1.0") for app in APPS])
         self.note("store.extensions", list=[app for app in APPS if app["extension"]])
-        self.note("store.installed", snap={"count": 3,
-                                           "updates": {"count": 1 + len(SYSTEM_UPDATES), "apps": 1, "system": len(SYSTEM_UPDATES),
+        self.note("store.installed", snap={"count": 7,
+                                           "updates": {"count": 5 + len(SYSTEM_UPDATES), "apps": 5, "aur": 4, "system": len(SYSTEM_UPDATES),
                                                        "bytes": 96_000_000, "restart": False},
-                                           "summary": f"{1 + len(SYSTEM_UPDATES)} updates · 96 MB · no restart needed",
+                                           "summary": f"{5 + len(SYSTEM_UPDATES)} updates · 96 MB · no restart needed",
                                            "firmware": {"state": "ready", "count": 0, "checked": None,
                                                         "last_result": None, "maker_note": None}})
         self.note("store.installed.rows", list=installed_rows())
@@ -150,18 +246,33 @@ class Wire:
             self.opened(args.get("topic", ""))
         elif op == "query":
             self.queried(args)
+        elif op == "plan" and args.get("kind") == "update_all":
+            return self.write({"id": id, "done": {"plan": update_all(self.next_update_plan())}})
+        elif op == "check_aur":
+            return self.write({"id": id, "done": {"plan": update_all(self.next_update_plan(), [])}})
+        elif op == "choose_aur":
+            bases = args.get("bases")
+            problem = choice_problem(bases)
+            if problem is not None:
+                return self.write({"id": id, "failed": {"code": "bad_request", "msg": problem}})
+            return self.write({"id": id, "done": {"plan": update_all(self.next_update_plan(), bases)}})
         elif op == "plan":
             app = BY_ID.get(args.get("id"), APPS[0])
-            return self.write({"id": id, "done": {"plan": {"id": "plan-1", "kind": args.get("kind", "install"),
+            return self.write({"id": id, "done": {"plan": {"id": self.next_plan(), "kind": args.get("kind", "install"),
                                                            "title": f"Install {app['name']}",
                                                            "packages": [{"name": app["package"], "to": "1.0", "source": app["source"],
                                                                          "reason": "target", "download": 30_000_000, "installed_delta": 90_000_000}],
                                                            "download": 30_000_000, "installed_delta": 90_000_000, "free": 50_000_000_000,
                                                            "enough_space": True, "restart": False, "system_first": None,
-                                                           "aur": [], "first_aur": [], "news": [], "pacnew": 0}}})
+                                                           "aur": [], "first_aur": [], "aur_updates": [], "aur_unread": [],
+                                                           "aur_checked": True, "aur_checking": False, "aur_chosen": [],
+                                                           "news": [], "pacnew": 0}}})
         elif op == "run":
-            self.note("store.job", snap={"id": "job-1", "kind": "install", "title": "Installing", "apps": [],
-                                         "stage": "download", "step": None, "fraction": 0.4, "bytes_done": 12_000_000,
+            shown = {"kind": "install", "title": "Installing", "stage": "download", "step": None, "fraction": 0.4}
+            if args.get("plan") in self.update_plans:
+                shown = {"kind": "update_all", "title": "Update all", "stage": "build", "fraction": 0.5,
+                         "step": {"n": 2, "of": 3, "package": "Tidechart"}}
+            self.note("store.job", snap={"id": "job-1", **shown, "apps": [], "bytes_done": 12_000_000,
                                          "bytes_total": 30_000_000, "cancellable": True, "outcome": None, "error": None,
                                          "started": int(time.time()), "ended": None})
             return self.write({"id": id, "done": {"job": "job-1"}})
@@ -171,7 +282,7 @@ class Wire:
             return self.write({"id": id, "done": {"commit": "0123abc", "files": [{"name": "PKGBUILD", "text": "pkgname=demo\n"}]}})
         elif op == "shot":
             return self.write({"id": id, "failed": {"code": "not_found", "msg": "The stand-in keeps no pictures."}})
-        elif op not in ("close", "news_read", "catalog", "network", "watch_firmware"):
+        elif op not in ("close", "news_read", "catalog", "network", "watch_firmware", "watch_aur"):
             return self.write({"id": id, "failed": {"code": "bad_request", "msg": f"no op {op}"}})
         self.write({"id": id, "done": {}})
 
