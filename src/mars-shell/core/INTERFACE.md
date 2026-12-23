@@ -4289,51 +4289,52 @@ Settings > Users through accounts-daemon (modules/users/CONTEXT.md). Nothing run
 - The passwords never reach a topic, a reply, an error or the log (cmdlog redacts them).
 
 ### 3.25d `firewall` (Settings > Firewall)
-ufw, through the root helper `/usr/lib/mars/root/firewall` (modules/firewall/CONTEXT.md). Nothing runs
-while `firewall` isn't followed; following it reads the state at once and again within about
-150 ms of any change to ufw's settings, whoever made it.
+ufw and Mars's table of what is closed on public networks, through the root helper
+`/usr/lib/mars/root/firewall` (modules/firewall/CONTEXT.md). Following `firewall` reads the state
+at once and again within about 150 ms of any change to ufw's settings, the choices or the
+networks, whoever made it; what is running is looked at every 2 s meanwhile.
 
-`allowance = {id: s, name: s|null, about: s, ports: [s], from: [s], place: s}`: what is let
-in, one row per app profile, rule comment or port. `id` is stable: `"app:Mars Link"`,
-`"comment:COMMENT"`, `"port:8088"`. `name` is the profile's title ("Mars Link", "Hotspot",
-"LocalSend") or the comment; null for a rule with neither: show its `ports` then ("53317/tcp,
-53317/udp"), or "All ports" when `ports` is empty. `about` is the profile's one-line
-description ("" without one). `ports` like "41000:41255/tcp", "53" (TCP and UDP), "67/udp".
-`from` the sources, empty for anywhere ("10.0.0.0/8", "fc00::/7", "192.168.1.0/24").
-`place` says where the row's rules apply, in words for its sub line ("On the hotspot" for ap0, "On wg0"), "" when
-every rule is on every network, and every place when they differ ("On the hotspot and every
-network"). In ufw's order, IPv4 and IPv6 together. Mars's own rows: `app:Mars Link`
-(always, from private addresses), `app:Mars Hotspot` (always, on ap0; it only matters while a
-hotspot or phone network runs), `app:LocalSend` (while installed, from private addresses),
-`app:SSH` (ufw's own profile, "SSH server", from anywhere while openssh is installed). Any
-other row is the person's own rule: shown, never changed here.
+`row = {id: s, title: s, about: s, ports: s, removable: b, trusted: b, public: b}`: an app, a port
+allowed in Settings or a rule added in a terminal, and whether other devices reach it on trusted
+networks and on public ones. `ports` is for people ("Port 8088 (TCP)", "Ports 41000 to 41255",
+"All ports"). A rule's `about` says what limits it ("From 10.0.0.0/24 · On wg0"). The SSH row is
+there only while its server runs; the hotspot's rule never is.
 
-- State `firewall {read: b, on: b, blocked: b, allowed: [allowance], unavailable: s|null,
-  changing: [s]}`. `read` false until the first answer (show the controls without values).
-  `on` ufw is running. `blocked`: "Block all incoming connections" is on (Mars's deny from
-  anywhere on every interface, `in on +`, is ufw's first rule, IPv4 and IPv6; first in IPv4
-  alone, set while IPv6 was off, is false, though unblocking still deletes it and setup.sh adds
-  the IPv6 one; a deny from
-  anywhere the person wrote is theirs, never Block all and never removed here); every row of `allowed` is then shut out though
-  still listed (show them as off). `unavailable` a sentence
-  when the state can't be read ("Firewall control isn't set up yet: run setup.sh.", "The
-  firewall (ufw) isn't installed yet: run setup.sh.", "The firewall's helper didn't answer.");
-  `on`, `blocked` false and `allowed` empty then. `changing` the keys a running
-  `firewall.set` changes, in the order it changes them (`["blocked", "on"]`, `["on"]`), `[]`
-  when none runs (it may be waiting on a password): both switches wait, the named ones spin.
-- Command `firewall.set {on?: b, blocked?: b}` *acts* → `{}` once the state shows the result.
-  Turning on and blocking need only the seat (no password); turning off and unblocking are
+`network = {id: s, wired: b, title: s, about: s, reach: s, current: b, trusted: b,
+always_public: b}`: one joined now (`current`, first), a saved Wi-Fi network, or a trusted one that
+is neither. `reach` is the sentence saying what other devices reach on it. `always_public`: it
+can't be trusted (no password, no router to know it by, mobile data), and `about` says why.
+
+- State `firewall {read: b, on: b, blocked: b, rows: [row], networks: [network], changed: b,
+  shut_out: [{id: s, program: s, port: s}], unavailable: s|null, changing: [s]}`. `read` false until the
+  first answer (show the controls without values). `on` ufw is running. `blocked`: an older
+  "Block all incoming connections" is on (Mars's deny from anywhere on every interface, `in on +`,
+  is ufw's first rule in every family it uses), so no row is reachable whatever its switches say.
+  `changed`: some row isn't how it started. `shut_out`: this person's programs that wait for
+  connections on a TCP port no row covers. `unavailable` a sentence when the state can't be read
+  ("Firewall control isn't set up yet: run setup.sh.", "The firewall (ufw) isn't installed yet:
+  run setup.sh.", "The firewall's helper didn't answer."); the rest is empty then. `changing`
+  names what the running and waiting changes are about: "on", "blocked", "allow", "defaults", or
+  the row's or network's id.
+- Commands, all *act* → `{}` once the state shows the result, one at a time in the order they came:
+  - `firewall.set {on?: b, blocked?: b}`; with both, `blocked` goes first, and a second step that
+    fails leaves the first one done.
+  - `firewall.reach {id: s, place: "trusted"|"public", on: b}` a row's switch.
+  - `firewall.trust|untrust {id: s}` a network's.
+  - `firewall.allow {name: s, ports: s, protocol: "tcp"|"udp"|"both"}` a port, or a range like
+    "27015-27030", open on trusted networks; `name` may be "".
+  - `firewall.remove {id: s}` a `removable` row; a rule added in a terminal is deleted from ufw.
+  - `firewall.defaults {}` every row's switches back to how they started. Ports stay in the list.
+  What closes needs only the seat (no password). What opens (turning off, unblocking, trusting) is
   admin-only: wheel at the seat without a password, anyone else gets an admin's password ask
   (mars-core's polkit sheet). A refused or dismissed ask is `denied` (nothing changed); the
-  helper's socket missing or ufw not installed is `unavailable`; the helper not answering
-  (its service didn't start, or the socket was busy) is `failed` ("The firewall's helper
-  didn't answer."), ufw's own error `failed` with its text. The first `on` (before apply ever turned ufw on) puts
-  Mars's allowances in place first and is `failed` ("not turned on, an allowance failed: ...")
-  while one fails. A value
-  already in effect changes nothing and asks nothing. With both keys, `blocked` goes first; a
-  `denied` or `failed` second step leaves the first one done (the state shows it). A second
-  `firewall.set` while one runs is `busy`. No timeout (a password ask can wait); `denied` on a
-  dev core.
+  helper's socket missing or ufw not installed is `unavailable`; anything else is `failed` with a
+  sentence ("That port is already in the list."). The first `on` (before apply ever turned ufw on)
+  puts Mars's allowances in place first and is `failed` while one fails. A value already in effect
+  changes nothing and asks nothing. No timeout (a password ask can wait); `denied` on a dev core.
+- The first time a network is joined on which something running is closed, core posts a notice
+  (only a core that may act): Trust This Network, and Always Allow NAME when one app is closed.
+  Its answer comes back as `firewall.note_answered {key: s}`.
 
 ### 3.25e `welcome`
 The Welcome window's state (modules/welcome/CONTEXT.md). Its file is
@@ -4405,7 +4406,7 @@ the Welcome's row (modules/github/CONTEXT.md). No Settings page.
   then reads the account: a login gh saved just before (approved as it was stopped) counts,
   and gets `setup-git` as an approved one does.
 
-### 3.25g `secureboot` (the Welcome's row, Settings > Firewall)
+### 3.25g `secureboot` (the Welcome's row, Settings > Secure Boot)
 Turning Secure Boot on for the installer's layout: systemd-boot, the boot image
 `/efi/EFI/mars/mars.efi`, re-signed by sbctl's hook after updates; the machine's own keys,
 made by the installer or else by the helper when it enrols, kept with sbctl's list of files to
@@ -4419,10 +4420,12 @@ whether Windows shares the ESP come from the root helper `/usr/lib/mars/root/sec
 (`status`, over `/run/mars/secureboot.sock`, which answers with or without sbctl), asked only where the firmware has a `SecureBoot`
 variable, and only when a client starts following the topic or `secureboot.read` asks (the
 Welcome's module, while its stage isn't `finished`). Nothing polls.
-- State `secureboot {read: b, applies: b, state: "off"|"setup_mode"|"pending"|"switch_off"|"on",
+- State `secureboot {read: b, listed: b, applies: b, state: "off"|"setup_mode"|"pending"|"switch_off"|"on",
   enrolling: b, message: s|null, unfinished: b, fwupd_unsigned: b, fwupd_message: s|null, sbctl: b,
   unavailable: s|null, firmware_setup: b, other_os: b}`. `read` once a read
   finished, or at start where the firmware has no `SecureBoot` variable or couldn't be read.
+  `listed`: Settings and its search show the page: the firmware has a `SecureBoot` variable and no
+  read has said it doesn't apply here, or a read failed.
   `firmware_setup`, from the last firmware read, is bit 0 of the firmware's `OsIndicationsSupported` (it can be asked to open its
   settings at the next start): while false, offer no restart into the firmware settings and say to
   open them with the key the firmware names while it starts. `other_os`: Windows is on the ESP; a new
