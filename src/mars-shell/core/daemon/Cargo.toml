@@ -33,6 +33,7 @@ mars-ext.workspace = true
 mars-core-files.workspace = true
 mars-core-fingerprint.workspace = true
 mars-core-firewall.workspace = true
+mars-core-printers.workspace = true
 mars-core-focus.workspace = true
 mars-core-fonts.workspace = true
 mars-core-gamemode.workspace = true

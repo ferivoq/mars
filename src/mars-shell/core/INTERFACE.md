@@ -4551,6 +4551,30 @@ child wire's shapes, 3.1w, in both directions):
   `ctl` caller (`failed` `denied` otherwise, `bad_request` when args isn't an object), `{publish: NAME, value}` a whole new value of `ext.ID.NAME` (dropped
   unless the manifest names it with that kind).
 
+### 3.25j `printers` (Settings > Printers)
+CUPS through its own tools (modules/printers/CONTEXT.md). Nothing runs while `printers` isn't
+followed, apart from the live core's D-Bus match for new jobs; following it reads at once, again
+after 3 s (network printers are still answering), then every 15 s, or 3 s while a job is
+unfinished. Printers are told as they answer.
+
+`choice = null | {chosen: s, offered: [[label, value]]}`: null when there is nothing to choose.
+
+`printer = {id: s, name: s, way: "usb"|"network"|"added", status: s, attention: b,
+look: "laser"|"inkjet"|"printer", supply: "toner"|"ink", supplies: [{name: s, colour: s,
+percent: n, low: b}], picture: s|null, paper: choice, sides: choice, colour: choice}`. `id` is
+the CUPS queue. `status` is words for a person ("Ready", "Out of paper", "Not answering"; empty until it is read),
+`attention` whether nothing prints until someone does something (low toner isn't that). `picture` is the path of the printer's own PNG.
+
+- State `printers {read: b, unavailable: s|null, printers: [printer], jobs: [{id: n, printer: s,
+  title: s, printing: b, pages_done: n}], active: s|null, why: "printing"|"last"|"found"}`.
+  `jobs` are this user's unfinished ones. `active` is the printer printing, else the one last
+  printed to, else the first found.
+- `printers.set {printer, setting: "paper"|"sides"|"colour", value}`: the user's own default for
+  that printer. `value` is one of the choice's offered values.
+- `printers.test {printer}`, `printers.cancel {job}`.
+- `printers.add {address}`, `printers.remove {printer}` (only `way: "added"`): an admin's
+  password each time; `canceled` when the person doesn't give it, `failed` with a sentence.
+
 ### 3.26 Command lines (ctl)
 `mars-core-ctl` (Rust, std only, fast start): `sub TOPIC…` (prints JSON lines), `call CMD [k=v…|JSON]`,
 `snap TOPIC`, `topics`, plus the old command lines as subcommands so the shims become one line each:

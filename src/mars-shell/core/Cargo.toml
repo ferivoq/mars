@@ -30,6 +30,7 @@ members = [
     "modules/files",
     "modules/fingerprint",
     "modules/firewall",
+    "modules/printers",
     "modules/focus",
     "modules/fonts",
     "modules/gamemode",
@@ -137,6 +138,7 @@ mars-core-ext = { path = "modules/ext" }
 mars-core-files = { path = "modules/files" }
 mars-core-fingerprint = { path = "modules/fingerprint" }
 mars-core-firewall = { path = "modules/firewall" }
+mars-core-printers = { path = "modules/printers" }
 mars-core-focus = { path = "modules/focus" }
 mars-core-fonts = { path = "modules/fonts" }
 mars-core-gamemode = { path = "modules/gamemode" }

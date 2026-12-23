@@ -51,6 +51,7 @@ use mars_core_pointer::modules::pointer;
 use mars_core_polkit::modules::polkit;
 use mars_core_portal::modules::portal;
 use mars_core_power::modules::power;
+use mars_core_printers::modules::printers;
 use mars_core_record::modules::record;
 use mars_core_region::modules::region;
 use mars_core_secureboot::modules::secureboot;
@@ -179,6 +180,7 @@ fn machine_modules() -> Vec<Arc<dyn Module>> {
         Arc::new(users::Users),
         Arc::new(region::Region),
         Arc::new(firewall::Firewall),
+        Arc::new(printers::Printers),
         Arc::new(secureboot::SecureBoot),
         Arc::new(history::History),
         Arc::new(about::About),

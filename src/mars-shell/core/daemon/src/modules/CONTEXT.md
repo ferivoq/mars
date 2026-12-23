@@ -467,6 +467,11 @@ the locale, settings.toml's `[clock]` for 24-hour.
 
 Settings > Firewall: ufw through a root helper's socket, read only while the topic is followed.
 
+## printers (printers/, its own CONTEXT.md, INTERFACE 3.25j)
+
+Settings > Printers: CUPS through its own tools, read only while the topic is followed; a D-Bus
+signal match keeps the default on the printer last used.
+
 ## users (users/, its own CONTEXT.md, INTERFACE 3.25c)
 
 Settings > Users: accounts-daemon for the accounts, `passwd` for your own password. Nothing

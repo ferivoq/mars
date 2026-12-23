@@ -1163,6 +1163,7 @@ dependencies = [
  "mars-core-polkit",
  "mars-core-portal",
  "mars-core-power",
+ "mars-core-printers",
  "mars-core-proto",
  "mars-core-record",
  "mars-core-region",
@@ -2103,6 +2104,21 @@ dependencies = [
  "rustix",
  "serde_json",
  "thiserror",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
+name = "mars-core-printers"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "futures-util",
+ "log",
+ "mars-core-kit",
+ "mars-core-proto",
+ "serde",
+ "serde_json",
  "tokio",
  "zbus",
 ]
