@@ -25,7 +25,7 @@ builds() {
           continue
         fi
         case $word in
-          build | b | test | t | clippy | bench | doc | install | rustc) return 0 ;;
+          build | b | check | c | test | t | clippy | bench | doc | install | rustc) return 0 ;;
           -C | -Z | --config | --color) skip=1 ;;
           +* | -*) ;;
           *) return 1 ;;
