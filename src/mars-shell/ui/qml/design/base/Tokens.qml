@@ -1018,7 +1018,8 @@ QtObject {
     readonly property string glyphKey: "\u{F0306}"
     readonly property string glyphAdmin: "\u{F099D}"
     readonly property string glyphSchedule: "\u{F0150}"
-    readonly property string glyphTopic: "\u{F03EB}"
+    readonly property string glyphPencil: "\u{F03EB}"
+    readonly property string glyphTopic: glyphPencil
     readonly property string glyphInThread: "↳"
     readonly property int scheduleMorningHour: 9
     readonly property int scheduleStepMinutes: 15
@@ -1062,6 +1063,7 @@ QtObject {
     readonly property real tileDim: 0.4
     readonly property real deviceCornerShare: 0.1
     readonly property int deviceEdge: 1
+    readonly property real deviceEdgeLight: 0.2
     readonly property int deviceHoleLeast: 3
     readonly property real deviceHoleAlpha: 0.85
     readonly property real foldBentAlpha: 0.32
