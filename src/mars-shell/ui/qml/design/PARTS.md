@@ -107,7 +107,9 @@ caption never moves the row.
   blurred texture through it with lens, white, sheen, rims (stencil minus a shifted copy) and a
   shadow; a minute melts (`MELT`). It draws all five cells into one fixed texture and slides it by
   the lead (a 12-hour time's missing first digit), fading cell 0 with it. `Lift`: a blurred black copy under white words. Field: shown
-  once typed in, refusals `WOBBLE`, dots a ListModel (a count Repeater rebuilds all per key).
+  once typed in, refusals `WOBBLE`, dots `TypedDots` (a ListModel: a count Repeater rebuilds all per key) of `TypedDot`, which
+  pops in. Every password `Field` draws the same dots (`FieldDots`) over its own mask, which stays
+  as unseen text so the caret, selection and scrolling are the input's.
 
 ## Settings parts
 

@@ -23,6 +23,8 @@ FocusScope {
     property bool error: false
     property real radius: Tokens.controlCorner(height)
     readonly property bool focused: textInput.activeFocus
+    readonly property bool masked: password && !revealed
+    readonly property bool dotted: masked && textInput.preeditText === ""
     readonly property bool hero: kind === "hero"
     readonly property bool bare: kind === "bare"
     readonly property bool big: hero || bare
@@ -108,15 +110,15 @@ FocusScope {
             focus: true
             verticalAlignment: TextInput.AlignVCenter
             horizontalAlignment: field.textAlign > 0.5 ? TextInput.AlignRight : field.textAlign === 0.5 ? TextInput.AlignHCenter : TextInput.AlignLeft
-            color: Theme.fg
+            color: Theme.alpha(Theme.fg, field.dotted ? 0 : 1)
             selectionColor: Tokens.selection
-            selectedTextColor: Theme.fg
+            selectedTextColor: color
             font.family: field.mono ? Tokens.fontMono : Tokens.fontText
             font.pixelSize: Tokens.zoomedText(field.textSize, TextZoom.factor)
             font.weight: Tokens.weight
             renderType: Text.NativeRendering
             Accessible.name: field.accessibleName
-            echoMode: field.password && !field.revealed ? TextInput.Password : TextInput.Normal
+            echoMode: field.masked ? TextInput.Password : TextInput.Normal
             passwordCharacter: "●"
             passwordMaskDelay: 0
             selectByMouse: true
@@ -132,6 +134,14 @@ FocusScope {
                 id: caret
                 rect: textInput.cursorRectangle
                 on: textInput.activeFocus && textInput.selectedText === "" && !textInput.readOnly
+            }
+            Loader {
+                active: field.password
+                visible: field.dotted
+                sourceComponent: FieldDots {
+                    input: textInput
+                    mark: textInput.passwordCharacter
+                }
             }
             HoverHandler { cursorShape: Qt.IBeamCursor }
         }
