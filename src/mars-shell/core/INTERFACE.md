@@ -716,9 +716,10 @@ Glyphs are sent as Nerd Font code points.
   and renders every app's font configuration.
 - Command `fonts.set {kind, id}` → `{}`, acting, timeout 5 min. Every file of the font is
   fetched into a hidden `.NAME.incoming` beside its place and checked (an sfnt header and a
-  family from `fc-scan`), then settings.toml is written, then the files are moved in and every
-  other file in that kind's folder is deleted (the default: all of them, and its table's keys
-  removed), then `fc-cache --force` runs on `~/.local/share/fonts/mars`, then a theme apply runs
+  family from `fc-scan`), then settings.toml is written, then the files are moved in (one
+  already there with the same content stays; the default: no files, and its table's keys
+  removed). The replaced font's files stay until the next login, for the programs that still use
+  them; other files of the new font's family are deleted. Then `fc-cache --force` runs on `~/.local/share/fonts/mars`, then a theme apply runs
   (theme/CONTEXT.md); the state changes, then the answer comes. A failed fetch or check, or a
   settings.toml that can't be written, changes nothing. Changes run one at a time, in order.
   An id from `yours` installs that kept file as `fonts.choose` does.

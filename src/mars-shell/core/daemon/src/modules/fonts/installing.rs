@@ -8,6 +8,7 @@ use tokio::task::JoinSet;
 use super::catalog::RemoteFile;
 use super::font_kind::FontKind;
 use super::install_error::InstallError;
+use super::replaced;
 use super::yours;
 use crate::modules::theme::settings_file::{Entry, FONT_FAMILY, FONT_ID, FontChoice};
 use crate::modules::theme::trial::{Mode, SettingsFiles};
@@ -15,7 +16,7 @@ use crate::util::fontconfig;
 use crate::util::xdg;
 use mars_fetch::download::{self, DownloadError};
 
-const INCOMING: &str = "incoming";
+pub(super) const INCOMING: &str = "incoming";
 const MAX_FONT_BYTES: u64 = 16 * 1024 * 1024;
 
 #[must_use]
@@ -94,8 +95,11 @@ pub(super) async fn installed(job: Job) -> Result<Installed, InstallError> {
         removed_all(&staged).await;
         return Err(error);
     }
-    let folder = job.folder;
+    let in_use: BTreeSet<String> = staged.iter().map(|file| file.name.clone()).collect();
+    let folder = job.folder.clone();
     let upright = tokio::task::spawn_blocking(move || placed(&folder, &staged)).await??;
+    let family = choice.as_ref().map(|choice| choice.family.as_str());
+    replaced::unfinished_and_namesakes_removed(&job.folder, &in_use, family).await;
     Ok(Installed { choice, upright })
 }
 
@@ -181,21 +185,20 @@ async fn removed_all(staged: &[Staged]) {
     }
 }
 
+fn has_same_content(one: &Path, other: &Path) -> io::Result<bool> {
+    if fs::metadata(one)?.len() != fs::metadata(other)?.len() {
+        return Ok(false);
+    }
+    Ok(fs::read(one)? == fs::read(other)?)
+}
+
 fn placed(folder: &Path, staged: &[Staged]) -> Result<Option<PathBuf>, InstallError> {
     for file in staged {
         let into = folder.join(&file.name);
-        fs::rename(&file.incoming, &into).map_err(InstallError::io(&into))?;
-    }
-    let kept: BTreeSet<&str> = staged.iter().map(|file| file.name.as_str()).collect();
-    let entries = fs::read_dir(folder).map_err(InstallError::io(folder))?;
-    for entry in entries.filter_map(Result::ok) {
-        let name = entry.file_name();
-        if name.to_str().is_some_and(|name| kept.contains(name)) {
-            continue;
-        }
-        let path = entry.path();
-        if let Err(error) = fs::remove_file(&path) {
-            log::warn!("{}: {error}", path.display());
+        if has_same_content(&file.incoming, &into).unwrap_or(false) {
+            fs::remove_file(&file.incoming).map_err(InstallError::io(&file.incoming))?;
+        } else {
+            fs::rename(&file.incoming, &into).map_err(InstallError::io(&into))?;
         }
     }
     Ok(staged.first().map(|upright| folder.join(&upright.name)))
@@ -212,11 +215,7 @@ pub(super) fn placed_upright(
         return entries
             .filter_map(Result::ok)
             .map(|entry| entry.path())
-            .find(|path| {
-                path.file_name()
-                    .and_then(|name| name.to_str())
-                    .is_some_and(|name| !name.starts_with('.'))
-            });
+            .find(|path| yours::is_font_of(path, &choice.id));
     }
     let upright = folder.join(catalog_upright?);
     upright.exists().then_some(upright)
