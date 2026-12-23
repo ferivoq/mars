@@ -19,7 +19,8 @@ AppWindow {
     property string driveNote: ""
     property string shownStatus: ""
     readonly property string statusNow: fileBrowser.rowsReady ? status() : ""
-    readonly property bool keysTaken: confirmDialog.isOpen || clashQuestion.isOpen || passwordQuestion.isOpen || renameMany.isOpen
+    readonly property bool keysElsewhere: Shell.inBrowser && !active
+    readonly property bool keysTaken: keysElsewhere || confirmDialog.isOpen || clashQuestion.isOpen || passwordQuestion.isOpen || renameMany.isOpen
                                       || serverConnect.isOpen
                                       || fileBrowser.menu.open || fileBrowser.drawing
     readonly property bool typing: fileBrowser.Window.activeFocusItem instanceof TextInput
@@ -228,7 +229,7 @@ AppWindow {
         function onPeekingChanged(): void { Qt.callLater(fileBrowser.went) }
     }
 
-    TextZoomKeys {}
+    TextZoomKeys { active: !explorerWindow.keysElsewhere }
 
     ConfirmDialog { id: confirmDialog }
 

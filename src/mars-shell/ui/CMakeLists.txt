@@ -91,6 +91,8 @@ file(GLOB MARS_QML RELATIVE ${CMAKE_SOURCE_DIR} CONFIGURE_DEPENDS
 if(EMSCRIPTEN)
     file(GLOB MARS_BROWSER_QML RELATIVE ${CMAKE_SOURCE_DIR} CONFIGURE_DEPENDS qml/browser/*.qml)
     list(APPEND MARS_QML ${MARS_BROWSER_QML})
+    list(REMOVE_ITEM MARS_QML qml/panels/files/FilePdf.qml qml/viewer/ViewerPdf.qml
+         qml/viewer/ViewerSize.qml)
     if(MARS_UI_BROWSER_LEFT_OUT)
         file(STRINGS ${MARS_UI_BROWSER_LEFT_OUT} MARS_LEFT_OUT_QML)
         list(REMOVE_ITEM MARS_QML ${MARS_LEFT_OUT_QML})

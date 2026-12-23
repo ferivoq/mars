@@ -72,9 +72,19 @@ QString rootOf(const QString &app)
         return u"SettingsApp"_s;
     if (app == u"store")
         return u"StoreApp"_s;
+    if (app == u"files")
+        return u"ExplorerApp"_s;
+    if (app == u"viewer")
+        return u"ViewerApp"_s;
     if (app == u"terminal")
         return u"WebTerminal"_s;
     return {};
+}
+
+void showFolder(QObject *explorer, const QString &folder)
+{
+    const QVariantMap request{{u"folders"_s, QStringList{folder.isEmpty() ? u"/home/visitor"_s : folder}}};
+    QMetaObject::invokeMethod(explorer, "show", Q_ARG(QVariant, QVariant(request)));
 }
 
 void openNow(const QString &app, const QString &page)
@@ -100,9 +110,18 @@ void openNow(const QString &app, const QString &page)
             Shell::instance()->log(component.errorString());
             return;
         }
-    } else {
+    } else if (app != u"files" && app != u"viewer") {
         open->setProperty("shown", true);
         QMetaObject::invokeMethod(open, "raise", Q_ARG(QString, QString()));
+    }
+    if (app == u"files") {
+        showFolder(open, page);
+        return;
+    }
+    if (app == u"viewer") {
+        const QVariantMap request{{u"paths"_s, QStringList{page}}};
+        QMetaObject::invokeMethod(open, "show", Q_ARG(QVariant, QVariant(request)));
+        return;
     }
     if (page.isEmpty())
         return;

@@ -105,7 +105,7 @@ Item {
         if (index < 0)
             return
         model.remove(index)
-        if (windows.count + inspected.count === 0)
+        if (windows.count + inspected.count === 0 && !Shell.inBrowser)
             leave()
     }
     function forgetSoon(model: ListModel, requests: var, key: int): void {

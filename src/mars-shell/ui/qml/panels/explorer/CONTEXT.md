@@ -13,6 +13,9 @@ Contract: `core/INTERFACE.md` 3.1q `explorer`; core half: `core/daemon/src/modul
   starts a new process once this one exits. Each close queues its own closure (`forgetSoon`):
   `Qt.callLater` folds calls to one function and would keep only the last of two windows
   closed together.
+- In the browser demo the explorer lives in the shell's own process and window: it never
+  leaves or quits when its last window closes, and a window's shortcuts work only while its
+  frame is the active one, since every frame shares one window.
 - Window tokens are `files-PID-KEY` (`ExplorerApp.tokenOf`): core keys undo stacks and asks by
   token, so a new process must never reuse an old one's. `explorer.ready {windows}` hands core
   the prefix.

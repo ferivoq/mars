@@ -820,6 +820,8 @@ QString WebDesktop::windowsJson() const
         {QStringLiteral("terminal"), QStringLiteral("zsh")},
         {QStringLiteral("settings"), QStringLiteral("Settings")},
         {QStringLiteral("store"), QStringLiteral("Store")},
+        {QStringLiteral("files"), QStringLiteral("Files")},
+        {QStringLiteral("properties"), QStringLiteral("Properties")},
     };
     QJsonArray windows;
     for (int rank = m_apps.size() - 1; rank >= 0; --rank) {
@@ -827,7 +829,7 @@ QString WebDesktop::windowsJson() const
         if (!frame)
             continue;
         const QString id = QString::number(frame->property("_webId").toInt());
-        const QString name = frame->property("_webName").toString();
+        const QString name = frame->property("_webName").toString().section(u'-', 0, 0);
         const QVariant target = frame->property("_webTarget");
         const QRectF box = target.isValid() && frame != m_dragging
                                ? target.toRectF()
