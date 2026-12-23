@@ -93,7 +93,19 @@ fn a_name_that_goes_on_to_another_model_is_no_match() {
         id("Bob's Magic Mouse 2 A1B2").as_deref(),
         Some("apple-magic-mouse-2")
     );
-    assert_eq!(id("Magic Mouse 2 Pro"), None);
+    for other in [
+        "Magic Mouse 2 Pro",
+        "Magic Mouse 2 Pro2",
+        "Magic Mouse 2 FE",
+        "Magic Mouse 2X",
+        "Magic Mouse 25",
+    ] {
+        assert_eq!(id(other), None, "{other}");
+    }
+    assert_eq!(
+        id("Magic Mouse 2 FE12").as_deref(),
+        Some("apple-magic-mouse-2")
+    );
 }
 
 #[test]

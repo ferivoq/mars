@@ -5,8 +5,8 @@ use super::catalogue::{Catalogue, ProductIndex};
 const SHORTEST_KEY: usize = 6;
 const SHORTEST_WHOLE_NAME: usize = 4;
 const MOST_NAMES_KEPT: usize = 256;
-const OTHER_MODEL_WORDS: [&str; 8] = [
-    "pro", "max", "plus", "ultra", "lite", "mini", "active", "classic",
+const OTHER_MODEL_WORDS: [&str; 11] = [
+    "pro", "max", "plus", "ultra", "lite", "mini", "active", "classic", "fe", "se", "neo",
 ];
 
 #[must_use]
@@ -32,18 +32,19 @@ impl NameMatches {
         *self
             .0
             .entry(device_name.to_string())
-            .or_insert_with(|| longest_named(catalogue, &normalised(device_name)))
+            .or_insert_with(|| longest_named(catalogue, device_name))
     }
 }
 
-fn longest_named(catalogue: &Catalogue, device_name: &str) -> Option<ProductIndex> {
+fn longest_named(catalogue: &Catalogue, sent_name: &str) -> Option<ProductIndex> {
+    let device_name = normalised(sent_name);
     let mut longest: Option<(usize, &[ProductIndex], &str)> = None;
     let mut tied = false;
     for (key, products) in catalogue.name_keys() {
         let Some(at) = device_name.find(key) else {
             continue;
         };
-        let shortest = if key == device_name {
+        let shortest = if key == device_name.as_str() {
             SHORTEST_WHOLE_NAME
         } else {
             SHORTEST_KEY
@@ -55,7 +56,11 @@ fn longest_named(catalogue: &Catalogue, device_name: &str) -> Option<ProductInde
             Some((length, ..)) if key.len() < length => {}
             Some((length, held, _)) if key.len() == length => tied |= held != products,
             _ => {
-                longest = Some((key.len(), products, &device_name[at + key.len()..]));
+                longest = Some((
+                    key.len(),
+                    products,
+                    after_letters(sent_name, at + key.len()),
+                ));
                 tied = false;
             }
         }
@@ -66,6 +71,26 @@ fn longest_named(catalogue: &Catalogue, device_name: &str) -> Option<ProductInde
     }
 }
 
+fn after_letters(sent_name: &str, count: usize) -> &str {
+    sent_name
+        .char_indices()
+        .filter(|(_, c)| c.is_ascii_alphanumeric())
+        .nth(count - 1)
+        .map_or("", |(at, _)| &sent_name[at + 1..])
+}
+
 fn names_another_model(rest: &str) -> bool {
-    OTHER_MODEL_WORDS.iter().any(|word| rest.starts_with(word))
+    if rest.starts_with(|c: char| c.is_ascii_alphanumeric()) {
+        return true;
+    }
+    let next_word = rest
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .find(|word| !word.is_empty())
+        .unwrap_or_default();
+    let next_word = next_word
+        .strip_suffix(|c: char| c.is_ascii_digit())
+        .unwrap_or(next_word);
+    OTHER_MODEL_WORDS
+        .iter()
+        .any(|word| next_word.eq_ignore_ascii_case(word))
 }
