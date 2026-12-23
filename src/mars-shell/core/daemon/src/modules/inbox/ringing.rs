@@ -42,16 +42,8 @@ impl Reader {
         let Some(rings) = self.ringer.due(self.pauses.dnd) else {
             return;
         };
-        let event = if rings {
-            json!(RING_SOUND)
-        } else {
-            Value::Null
-        };
-        if self
-            .ctx
-            .hub
-            .tell("sounds", "sounds.ring", json!({"event": event}))
-        {
+        let ring = json!({"event": RING_SOUND, "stop": !rings});
+        if self.ctx.hub.tell("sounds", "sounds.ring", ring) {
             self.ringer.told(rings);
         } else {
             log::debug!("inbox: no sounds module to ring with");

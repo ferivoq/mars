@@ -591,7 +591,8 @@ Glyphs are sent as Nerd Font code points.
   (acting; latest wins per group),
   `sounds.preview {event, id: s|"none"|null}` (plays; null is the effective choice),
   `sounds.play {event}` or `{file: path}` (other modules' `hub.tell`; no answer needed),
-  `sounds.ring {event}` (that sound over and over, one copy at a time, until `sounds.ring {}`).
+  `sounds.ring {event}` (that sound over and over, one copy at a time, until
+  `sounds.ring {event, stop: true}`; each event rings on its own).
 - Tells `clicks.set {key: Cuts|null, click: Cuts|null, volume}`, Cuts = `{press: [path], release:
   [path], space|enter|backspace|right: path}` (clicks/CONTEXT.md). Applied files in
   `~/.local/share/sounds/mars/` (a freedesktop sound theme for GTK). sounds/CONTEXT.md has the rest.

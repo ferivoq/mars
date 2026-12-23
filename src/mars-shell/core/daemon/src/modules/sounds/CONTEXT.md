@@ -123,8 +123,9 @@ of the Sound panel's Apps: they belong to the two volumes. Children are reaped b
 module's tasks; at most four play at once. The same event within 150 ms is dropped (a held
 volume key). A new preview stops the one playing.
 
-A ring (`sounds.ring {event}`, the Inbox's incoming call) is one copy of the event's sound played
-over and over until `sounds.ring {}` stops it, which kills the copy playing. The next copy starts
+A ring (`sounds.ring {event}`: the Inbox's incoming call, the launcher's timers and alarms) is
+one copy of the event's sound played over and over until `sounds.ring {event, stop: true}` stops
+it, which kills the copy playing; rings of different events don't stop each other. The next copy starts
 when the last one ended, and no sooner than 4 s after it started: a theme's ring may be a short
 chirp or a whole cadence with its own silence at the end (Mars · Belén's is 8 s), and a caller
 that replays it on a timer of its own overlaps the long ones. Asking again for the event that

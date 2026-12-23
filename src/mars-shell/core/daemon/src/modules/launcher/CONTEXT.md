@@ -114,12 +114,14 @@ doesn't.
   beside core's own binary: a dev core's timers ring into that dev core. One whose core isn't
   running is lost to that core until a core re-arms it.
 - The length counts from Enter, not from typing (`set_timer`'s due is used only without one).
-- `launcher.ring` takes the entry off, plays `alarm-clock-elapsed` through `sounds.play` (the
-  chosen sound theme's) and shows a critical
-  notification (`suppress-sound`, so it doesn't ring twice) through `notify-send --wait` in a
-  shell: Snooze
-  runs `mars-core-ctl … launcher.snooze`, which sets a new one 5 minutes on. An id already gone
-  (cancelled as it came due) does nothing.
+- `launcher.ring` takes the entry off, sounds `alarm-clock-elapsed` (the chosen sound theme's)
+  and shows a critical notification (`suppress-sound`, so it doesn't ring twice) through
+  `notify-send --wait` in a shell. A timer or alarm rings over and over (`sounds.ring`, which
+  ends by itself after 2 minutes) and has a Stop button; a reminder plays once.
+- Once the notification is closed (Stop, Snooze or dismissed) the shell calls `launcher.quiet
+  {id}`, which stops the sound when no other one is still ringing. Snooze then runs
+  `launcher.snooze`, which sets a new one 5 minutes on. An id already gone (cancelled as it came
+  due) does nothing.
 - At the module's start a core that may act sets again every pending timer systemd doesn't list
   (a reboot); one past due rings a second later.
 - A timer systemd-run refuses is posted as "Couldn't set NAME" and answered `failed`; it stays

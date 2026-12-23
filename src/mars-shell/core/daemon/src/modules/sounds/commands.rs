@@ -108,10 +108,8 @@ impl Runner {
     }
 
     fn asked_to_ring(&mut self, args: &Value) {
-        if args.get("event").is_none_or(Value::is_null) {
-            return self.player.ring_stopped();
-        }
         match event_arg(args) {
+            Ok(event) if args["stop"] == true => self.player.ring_stopped(event),
             Ok(event) => self.ring(event),
             Err(error) => log::info!("sounds.ring: {}", error.msg),
         }

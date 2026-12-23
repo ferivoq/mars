@@ -24,7 +24,6 @@ pub(super) enum Heard {
 }
 
 struct Ring {
-    event: EventId,
     rings: JoinHandle<()>,
 }
 
@@ -38,7 +37,7 @@ impl Drop for Ring {
 pub(super) struct Player {
     pub playing: JoinSet<()>,
     preview: Option<AbortHandle>,
-    ring: Option<Ring>,
+    rings: HashMap<EventId, Ring>,
     last_heard: HashMap<Heard, Instant>,
 }
 
@@ -66,8 +65,11 @@ impl Player {
     }
 
     pub(super) fn ring(&mut self, event: EventId, file: &Path, volume: f64) {
-        let rings_it = |ring: &Ring| ring.event == event && !ring.rings.is_finished();
-        if self.ring.as_ref().is_some_and(rings_it) {
+        if self
+            .rings
+            .get(&event)
+            .is_some_and(|ring| !ring.rings.is_finished())
+        {
             return;
         }
         let file = file.to_path_buf();
@@ -77,11 +79,11 @@ impl Player {
                 log::info!("a ring nobody stopped ended after {RING_ENDS_AFTER:?}");
             }
         });
-        self.ring = Some(Ring { event, rings });
+        self.rings.insert(event, Ring { rings });
     }
 
-    pub(super) fn ring_stopped(&mut self) {
-        self.ring = None;
+    pub(super) fn ring_stopped(&mut self, event: EventId) {
+        self.rings.remove(&event);
     }
 
     fn started(&mut self, file: &Path, volume: f64) -> Option<AbortHandle> {
