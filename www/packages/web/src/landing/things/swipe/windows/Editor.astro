@@ -1,0 +1,75 @@
+---
+const code: { indent: number; parts: [string, string][] }[] = [
+	{
+		indent: 0,
+		parts: [
+			["text-sky", "fn "],
+			["text-dust", "settle"],
+			["text-dust-3", "(page: f32) {"],
+		],
+	},
+	{
+		indent: 1,
+		parts: [
+			["text-sky", "let "],
+			["text-dust", "speed"],
+			["text-dust-3", " = finger.speed();"],
+		],
+	},
+	{
+		indent: 1,
+		parts: [
+			["text-sky", "spring"],
+			["text-dust-3", ".to(page).seed(speed);"],
+		],
+	},
+	{ indent: 0, parts: [["text-dust-3", "}"]] },
+	{ indent: 0, parts: [] },
+	{ indent: 0, parts: [["text-dust-3", "// near moves, far rests"]] },
+	{
+		indent: 0,
+		parts: [
+			["text-sky", "fn "],
+			["text-dust", "depth"],
+			["text-dust-3", "(shift: f32) -> f32 {"],
+		],
+	},
+	{
+		indent: 1,
+		parts: [
+			["text-dust-3", "shift * (near - "],
+			["text-sky-light", "0.5"],
+			["text-dust-3", ")"],
+		],
+	},
+	{ indent: 0, parts: [["text-dust-3", "}"]] },
+];
+---
+
+<div class="flex h-full">
+	<div class="w-[18%] border-r border-dust/8 p-[1.4cqw] text-[1cqw] leading-[1.9] text-dust-3">
+		<p class="text-dust">src</p>
+		<p class="pl-[1cqw]">swipe.rs</p>
+		<p class="rounded-[0.4cqw] bg-dust/8 pl-[1cqw] text-dust">
+			depth.rs
+		</p>
+		<p class="pl-[1cqw]">bar.rs</p>
+	</div>
+	<div class="flex-1 p-[1.6cqw] font-mono text-[1.15cqw] leading-[1.75]">
+		{code.map((line, index) => (
+			<p
+				class="truncate"
+				style={`padding-left: ${line.indent * 2}cqw`}
+			>
+				<span class="mr-[1.6cqw] inline-block w-[1.6cqw] text-right text-dust-3/50">
+					{index + 1}
+				</span>
+				{line.parts.map(([tone, text]) => (
+					<span class={tone}>
+						{text}
+					</span>
+				))}
+			</p>
+		))}
+	</div>
+</div>

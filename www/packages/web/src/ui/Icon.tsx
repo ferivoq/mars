@@ -11,7 +11,7 @@ import {
 	IconPlayerPlayFilled,
 	IconSearch,
 	IconStarFilled,
-} from "@tabler/icons-react";
+} from "@tabler/icons-preact";
 
 const icons = {
 	alarm: IconAlarm,
@@ -33,12 +33,12 @@ export type IconName = keyof typeof icons;
 export function Icon({
 	name,
 	size = 18,
-	className,
+	class: className,
 }: {
 	name: IconName;
 	size?: number;
-	className?: string;
+	class?: string;
 }) {
 	const Glyph = icons[name];
-	return <Glyph size={size} stroke={1.75} className={className} aria-hidden />;
+	return <Glyph size={size} stroke={1.75} class={className} aria-hidden />;
 }

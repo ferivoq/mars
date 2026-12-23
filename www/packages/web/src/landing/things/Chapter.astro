@@ -1,0 +1,36 @@
+---
+type Props = {
+	id?: string;
+	verb: string;
+	title: string;
+	body: string;
+	note?: string;
+};
+
+const { id, verb, title, body, note } = Astro.props;
+---
+
+<article
+	id={id}
+	class="grid scroll-mt-24 gap-10 border-t border-hairline py-16 sm:py-24 lg:grid-cols-12 lg:gap-12"
+>
+	<div class="flex flex-col gap-5 lg:col-span-4 lg:pt-2">
+		<p class="font-mono text-[0.75rem] tracking-[0.08em] text-dust-3 uppercase">
+			{verb}
+		</p>
+		<h3 class="font-display text-[clamp(1.875rem,3vw,2.625rem)] leading-[1.04] font-[640] tracking-[-0.032em] text-balance text-dust">
+			{title}
+		</h3>
+		<p class="max-w-[30rem] text-[1.0625rem] leading-7 text-pretty text-dust-2">
+			{body}
+		</p>
+		{
+			note ? (
+				<p class="font-mono text-[0.8125rem] leading-6 text-dust-3">
+					<slot name="note">{note}</slot>
+				</p>
+			) : null
+		}
+	</div>
+	<div class="lg:col-span-8"><slot /></div>
+</article>

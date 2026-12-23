@@ -1,0 +1,11 @@
+---
+import { cn } from "./cn";
+
+type Props = { class?: string };
+---
+
+<p
+	class={cn("font-mono text-[0.75rem] tracking-[0.08em] text-sky uppercase", Astro.props.class)}
+>
+	<slot />
+</p>

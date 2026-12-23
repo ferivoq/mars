@@ -1,0 +1,41 @@
+---
+import { schemes, siteScheme } from "~/theme/schemes";
+import Stage from "../Stage.astro";
+import SchemePreview from "./SchemePreview.astro";
+---
+
+<Stage class="aspect-auto p-3 sm:p-5">
+	<fieldset data-schemes class="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+		<legend class="sr-only">Colour scheme for this page</legend>
+		{
+			schemes.map((scheme) => (
+				<button
+					type="button"
+					value={scheme.id}
+					aria-pressed={scheme.id === siteScheme.id ? "true" : "false"}
+					class="squircle flex flex-col gap-2 rounded-[14px] p-1.5 pb-2 text-left text-dust-2 ring-1 ring-transparent ring-inset hover:bg-dust/[0.05] aria-pressed:bg-dust/[0.06] aria-pressed:text-dust aria-pressed:ring-2 aria-pressed:ring-sky"
+				>
+					<SchemePreview scheme={scheme} />
+					<span class="truncate px-1 text-[0.8125rem]">{scheme.name}</span>
+				</button>
+			))
+		}
+	</fieldset>
+</Stage>
+
+<script>
+	import { applyScheme, onSchemeChange } from "~/browser/scheme";
+
+	const buttons = Array.from(
+		document.querySelectorAll<HTMLButtonElement>("[data-schemes] button"),
+	);
+	for (const button of buttons) {
+		button.addEventListener("click", () => applyScheme(button.value));
+	}
+	onSchemeChange(() => {
+		const chosen = document.documentElement.dataset.scheme;
+		for (const button of buttons) {
+			button.ariaPressed = String(button.value === chosen);
+		}
+	});
+</script>
