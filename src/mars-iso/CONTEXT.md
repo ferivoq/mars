@@ -38,7 +38,9 @@ No checkout, no setup.sh: every machine installs from this ISO, and updates thro
   their work there (unit presets, sysusers and tmpfiles, the boot image, and the `repos` step that
   gives the root's pacman.conf [mars], the snapshot and Mars's `NoExtract`). build-root checks
   the results it can see (the root's [mars], its mars-snapshot being the one it read, Plymouth
-  choosing the mars splash, the mars splash theme).
+  choosing the mars splash, the mars splash theme). It also checks the Inbox's, the phone
+  link's and dictation's files are there: as optdepends of `mars` they were once left out of
+  published ISOs.
 - Per-account files come from the user unit mars-first-login.service at each session start
   (seeded where missing), so the live user `mars` is a plain `useradd -m`.
 - What isn't packaged comes from the bundle's commit: the live layer, the installer's programs
