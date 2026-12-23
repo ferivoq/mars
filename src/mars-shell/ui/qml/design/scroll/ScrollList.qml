@@ -27,6 +27,11 @@ CellsView {
 
     function reveal(index: int): void { list.positionViewAtIndex(index, ListView.Contain) }
 
+    function scrollBy(travel: real): void {
+        const last = list.originY + Math.max(0, list.contentHeight - list.height)
+        list.contentY = Math.max(list.originY, Math.min(list.contentY + travel, last))
+    }
+
     function cellsAt(x: real, y: real): var {
         const at = list.indexAt(list.width / 2, y)
         if (at < 0) {
