@@ -109,3 +109,17 @@ description = [
 developer = "Mars"
 homepage = "https://getmars.dev"
 keywords = ["marshall", "emberton", "speaker", "headphones", "bluetooth", "extension"]
+
+[[app]]
+app = "mars-ext-playstation"
+package = "mars-ext-playstation"
+name = "PlayStation"
+summary = "Light, vibration and power settings for PlayStation controllers"
+description = [
+    "Adds a page for your PlayStation controller to the Bluetooth panel. Your settings return each time it connects.",
+    "• Light bar colour and brightness, or the colour of your theme\n• Player lights\n• Vibration strength\n• Turning off when nobody is using it",
+    "Made for the DualSense and DualSense Edge, over Bluetooth or a cable once paired.",
+]
+developer = "Mars"
+homepage = "https://getmars.dev"
+keywords = ["playstation", "dualsense", "ps5", "controller", "gamepad", "bluetooth", "extension"]

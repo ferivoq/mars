@@ -1,0 +1,15 @@
+name = "PlayStation"
+summary = "Controls for PlayStation controllers in the Bluetooth panel: light, player lights, vibration and turning off when idle"
+wake = "devices"
+commands = ["set", "retry"]
+
+[topics]
+controllers = "state"
+
+[uses]
+topics = ["bluetooth.devices", "theme"]
+
+[[ui]]
+name = "page"
+file = "PlayStationPage.qml"
+layer = "device"
