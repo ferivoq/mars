@@ -7,6 +7,7 @@ import os
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -30,6 +31,8 @@ class StoreRig:
         helper.STATE = base / "state"
         helper.JOB = helper.STATE / "job"
         helper.REMOVED = helper.STATE / "removed"
+        helper.BUILT = helper.STATE / "built"
+        helper.LOCAL_DB = base / "local"
         helper.HOOKS = (base / "packaged.hook", base / "checkout.hook")
         helper.CONFLICT_HOOKS = (base / "packaged-conflicts.hook", base / "checkout-conflicts.hook")
         helper.DB_LOCK = base / "db.lck"
@@ -44,8 +47,11 @@ class StoreRig:
         self.execs = []
         self.kills = []
         self.euid = 0
+        self.handlers = {}
+        self.sessions = 0
         helper.os = os_proxy(geteuid=lambda: self.euid, write=self.write, execv=self.execv,
-                             killpg=self.killpg)
+                             killpg=self.killpg, setsid=self.setsid)
+        helper.signal = Proxy(signal, signal=self.handlers.__setitem__)
         helper.sys = Proxy(helper.sys, stdin=io.StringIO(""), stderr=io.StringIO())
 
     def write(self, fd, data):
@@ -59,6 +65,9 @@ class StoreRig:
 
     def killpg(self, pid, sig):
         self.kills.append((pid, sig))
+
+    def setsid(self):
+        self.sessions += 1
 
     def pacman_calls(self):
         return self.sub.popens
@@ -235,6 +244,54 @@ class Main(StoreCase):
         rig.helper.in_scope = lambda: False
         rig.helper.main(["update"])
         self.assertEqual(rig.helper.os.environ, {"PATH": "/usr/bin", "LC_ALL": "C"})
+
+
+SHIELDED = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT)
+SHIELD_CHECK = """
+import json, os, subprocess, sys
+sys.path.insert(0, sys.argv[1])
+import support
+helper = support.load("store-helper")
+def ignored():
+    status = subprocess.run(["cat", "/proc/self/status"], capture_output=True, text=True).stdout
+    return int(next(l for l in status.splitlines() if l.startswith("SigIgn:")).split()[1], 16)
+helper.ignore_terminal()
+before = ignored()
+helper.leave_terminal()
+for number in helper.TERMINAL_SIGNALS:
+    os.kill(os.getpid(), number)
+print(json.dumps([before, ignored(), os.getsid(0) == os.getpid()]))
+"""
+
+
+class TerminalSignals(StoreCase):
+    def test_what_starts_the_job_ignores_them_in_the_terminals_session(self):
+        rig = self.rig()
+        rig.helper.in_scope = lambda: False
+        rig.helper.main(["update"])
+        self.assertEqual(rig.handlers, dict.fromkeys(SHIELDED, signal.SIG_IGN))
+        self.assertEqual(rig.sessions, 0)
+
+    def test_the_job_of_every_verb_takes_them_with_handlers_that_do_nothing_in_a_session_of_its_own(self):
+        for args in (["update"], ["install", "alice"], ["update-built", build_arg("bob", TOOL, "bob")]):
+            rig = self.rig()
+            rig.helper.in_scope = lambda: True
+            ready = []
+            rig.helper.run_job = lambda call: ready.append((set(rig.handlers), rig.sessions)) or 0
+            rig.helper.main(args)
+            self.assertEqual(ready, [(set(SHIELDED), 1)], args)
+            for handler in rig.handlers.values():
+                self.assertNotIn(handler, (signal.SIG_IGN, signal.SIG_DFL))
+                self.assertIsNone(handler(signal.SIGINT, None))
+
+    def test_real_signals_leave_the_job_running_and_its_programs_open_to_them(self):
+        ran = subprocess.run([sys.executable, "-I", "-B", "-c", SHIELD_CHECK, str(Path(__file__).parent)],
+                             capture_output=True, text=True, timeout=30,
+                             env={**os.environ, "MARS_HELPERS_DIR": str(support.HELPERS)})
+        self.assertEqual((ran.returncode, ran.stderr), (0, ""))
+        before, after, own_session = json.loads(ran.stdout)
+        mask = sum(1 << (number - 1) for number in SHIELDED)
+        self.assertEqual((before & mask, after & mask, own_session), (mask, 0, True))
 
 
 class Scope(StoreCase):
@@ -1029,6 +1086,8 @@ class World(FakeSubprocess):
         self.on_start = lambda argv: None
         self.stopped = []
         self.build_output = ["working"]
+        self.versions = {}
+        self.built_at = 1700000000
 
     def run(self, argv, **kwargs):
         self.runs.append(list(argv))
@@ -1041,6 +1100,8 @@ class World(FakeSubprocess):
     def query(self, args):
         if args == ["-Qq"]:
             return "".join(f"{n}\n" for n in sorted(self.installed))
+        if args[:2] == ["-Q", "--"]:
+            return "".join(f"{n} {self.versions[n]}\n" for n in args[2:])
         if args == ["-Qdtq"]:
             needed = set().union(*(self.depends.get(n, set()) for n in self.installed))
             return "".join(f"{n}\n" for n, why in sorted(self.installed.items())
@@ -1083,6 +1144,11 @@ class World(FakeSubprocess):
         elif argv[1] == "-U":
             for name in (Path(f).read_text() for f in names):
                 self.installed[name] = why if why == "dep" else self.installed.get(name, why)
+                self.versions[name] = "2-1"
+                self.built_at += 1
+                entry = self.helper.LOCAL_DB / f"{name}-2-1"
+                entry.mkdir(parents=True, exist_ok=True)
+                (entry / "desc").write_text(f"%NAME%\n{name}\n\n%BUILDDATE%\n{self.built_at}\n\n")
         elif argv[1] == "-D":
             self.installed.update(dict.fromkeys(names, why))
         elif argv[1] in ("-R", "-Rs"):
@@ -1640,6 +1706,273 @@ class CancelBuilt(BuiltCase):
         self.assertFalse(self.jobs[-1].canceled)
         self.assertEqual(world.installed, {"bob": "explicit"})
         self.assertEqual(rig.said[-1], {"done": {"unchanged": False}})
+
+
+class UpdateBuilt(BuiltCase):
+    LIB_FILE, TOOL_FILE, APP_FILE = ({f"{n}-2-1-any.pkg.tar.zst": n} for n in ("alice-lib", "bob", "charlie"))
+    BUILDS = [build_arg("alice-lib", LIB, "alice-lib"), build_arg("bob", TOOL, "bob"),
+              build_arg("charlie", APP, "charlie")]
+
+    def three(self, **kwargs):
+        rig, world = self.world(installed={"alice-lib": "dep", "bob": "explicit", "charlie": "explicit"},
+                                **kwargs)
+        rig.helper.HOOKS[0].write_text("")
+        world.depends = {"bob": {"alice-lib"}, **world.depends}
+        world.builds = {0: self.LIB_FILE, 1: self.TOOL_FILE, 2: self.APP_FILE}
+        return rig, world
+
+    def installs(self, world):
+        return [[Path(a).name for a in argv[argv.index("--") + 1:]] for argv in world.popens if argv[1] == "-U"]
+
+    def test_it_takes_builds_then_repo_names_then_system_first(self):
+        helper = self.rig().helper
+        call = helper.parse(["update-built", *self.BUILDS[:2], "--repo", "gtk4", "a@b", "--system-first"])
+        self.assertEqual(call, ("update-built", ["gtk4", "a@b"],
+                                [("alice-lib", LIB, ["alice-lib"]), ("bob", TOOL, ["bob"])], [], True, False, [], []))
+        call = helper.parse(["update-built", self.BUILDS[0]])
+        self.assertEqual((call.names, call.system_first), ([], False))
+
+    def test_hostile_and_misplaced_arguments_are_refused(self):
+        helper = self.rig().helper
+        tool = self.BUILDS[1]
+        for args in ([], ["bob"], ["--system-first"], ["--repo", "gtk4"], [tool, "--repo"],
+                     [tool, "--repo", "--system-first"], [tool, "--system-first", "--repo", "gtk4"],
+                     [tool, "--repo", "a", "--repo", "b"], [tool, "gtk4"], [tool, "--target", "bob"],
+                     [tool, "--repo", "gtk4", "--target", "bob"], [tool, "--start", "bob.service"],
+                     [tool, "--join", "bob"], [tool, "--anyway"], ["--anyway", tool], ["--", tool],
+                     [tool, "--system-first", "--system-first"], [tool, build_arg("bob", LIB, "bob-cli")],
+                     [tool, "--repo", tool], ["../bob@" + TOOL + "/bob"], ["bob@HEAD/bob"],
+                     ["bob@" + TOOL + "/bob\n"], ["bob@" + TOOL + "/--root=x"], ["-bob@" + TOOL + "/bob"],
+                     [build_arg("bob", TOOL, *(f"pkg{i}" for i in range(500)))]):
+            self.assertIsNone(helper.parse(["update-built", *args]), args)
+        for name in BAD_NAMES:
+            self.assertIsNone(helper.parse(["update-built", tool, "--repo", name]), name)
+            self.assertIsNone(helper.parse(["update-built", build_arg("bob", TOOL, name)]), name)
+
+    def test_each_build_in_order_every_package_keeping_its_reason(self):
+        rig, world = self.three()
+        self.assertEqual(job(rig, "update-built", [*self.BUILDS, "--repo", "cargo"]), 0)
+        built = rig.helper.BUILDS
+        self.assertEqual(self.pacman_argvs(world), [
+            ["pacman", "-Sy", "--noconfirm"],
+            ["pacman", "-Sw", "--needed", "--noconfirm", "--", "cargo"],
+            ["pacman", "-S", "--needed", "--asdeps", "--noconfirm", "--", "cargo"],
+            ["pacman", "-U", "--noconfirm", "--", str(built / "0/out/alice-lib-2-1-any.pkg.tar.zst")],
+            ["pacman", "-U", "--noconfirm", "--", str(built / "1/out/bob-2-1-any.pkg.tar.zst")],
+            ["pacman", "-U", "--noconfirm", "--", str(built / "2/out/charlie-2-1-any.pkg.tar.zst")],
+            ["pacman", "-R", "--noconfirm", "--", "cargo"]])
+        self.assertEqual(world.installed, {"alice-lib": "dep", "bob": "explicit", "charlie": "explicit"})
+        self.assertEqual([said["building"] for said in rig.said if "building" in said],
+                         ["alice-lib", "bob", "charlie"])
+        self.assertEqual(rig.said[-1], {"done": {"unchanged": False, "not_built": []}})
+        self.assertFalse(built.exists())
+        self.assertFalse(rig.helper.JOB.exists())
+
+    def test_a_new_dependency_goes_in_as_one_and_so_does_a_new_split_sibling(self):
+        rig, world = self.world(installed={"bob": "explicit"}, depends={"bob": {"alice-lib", "bob-libs"}})
+        world.builds = {0: self.LIB_FILE, 1: {**self.TOOL_FILE, "bob-libs-2-1-any.pkg.tar.zst": "bob-libs"}}
+        self.assertEqual(job(rig, "update-built", [self.BUILDS[0], build_arg("bob", TOOL, "bob", "bob-libs")]), 0)
+        first = next(a for a in self.pacman_argvs(world) if a[1] == "-U")
+        self.assertIn("--asdeps", first)
+        self.assertIn(["pacman", "-D", "--asdeps", "--", "bob-libs"], self.pacman_argvs(world))
+        self.assertEqual(world.installed, {"bob": "explicit", "alice-lib": "dep", "bob-libs": "dep"})
+
+    def test_a_package_that_was_not_there_and_nothing_needs_does_not_stay(self):
+        rig, world = self.world(installed={"bob": "explicit"})
+        world.builds = {0: self.LIB_FILE}
+        self.assertEqual(job(rig, "update-built", [self.BUILDS[0]]), 0)
+        self.assertEqual(world.installed, {"bob": "explicit"})
+
+    def test_a_failed_build_is_named_and_the_later_ones_go_on(self):
+        rig, world = self.three()
+        world.codes = {"build 1": 1}
+        self.assertEqual(job(rig, "update-built", self.BUILDS), 0)
+        self.assertEqual(self.installs(world), [["alice-lib-2-1-any.pkg.tar.zst"], ["charlie-2-1-any.pkg.tar.zst"]])
+        self.assertEqual(rig.said[-1], {"done": {"unchanged": False, "not_built": ["bob"]}})
+
+    def test_a_build_that_fails_for_want_of_space_or_makes_another_package_is_not_built_either(self):
+        rig, world = self.three()
+        world.codes = {"build 0": 1}
+        world.build_output = ["error: no space left on device"]
+        world.builds[1] = {"bob-2-1-any.pkg.tar.zst": "glibc"}
+        self.assertEqual(job(rig, "update-built", self.BUILDS), 0)
+        self.assertEqual(self.installs(world), [["charlie-2-1-any.pkg.tar.zst"]])
+        self.assertEqual(rig.said[-1]["done"]["not_built"], ["alice-lib", "bob"])
+
+    def test_every_build_failing_still_ends_done_and_unchanged(self):
+        rig, world = self.three()
+        world.codes = {f"build {n}": 1 for n in range(3)}
+        self.assertEqual(job(rig, "update-built", [*self.BUILDS, "--repo", "cargo"]), 0)
+        self.assertEqual(rig.said[-1], {"done": {"unchanged": True, "not_built": ["alice-lib", "bob", "charlie"]}})
+        self.assertNotIn("cargo", world.installed)
+        self.assertFalse(rig.helper.JOB.exists())
+
+    def test_an_install_pacman_refuses_counts_as_not_built(self):
+        rig, world = self.three()
+        world.codes = {"-U": 1}
+        self.assertEqual(job(rig, "update-built", self.BUILDS), 0)
+        self.assertEqual(len(self.built_argvs(world)), 3)
+        self.assertEqual(rig.said[-1]["done"]["not_built"], ["alice-lib", "bob", "charlie"])
+
+    def test_a_pacman_killed_partway_fails_the_job_and_leaves_it_for_repair(self):
+        rig, world = self.three()
+        world.codes = {"-U": -signal.SIGTERM}
+        self.assertEqual(job(rig, "update-built", self.BUILDS), 1)
+        self.assertEqual(len(self.built_argvs(world)), 1)
+        failed = rig.said[-1]["failed"]
+        self.assertEqual((failed["code"], failed["unchanged"]), ("pacman_failed", False))
+        self.assertTrue(failed["msg"].endswith("Repair finishes the job."))
+        self.assertTrue(rig.helper.JOB.exists())
+
+    def test_system_first_does_what_update_does_before_the_first_build(self):
+        hw = "/usr/lib/mars/root/hw"
+        rig, world = self.three()
+        world.installed["mars-system"] = "explicit"
+        world.outputs[(hw, "plan")] = "install mars-hw-alice\n"
+        for version in (1, 2, 3):
+            (rig.cache / f"gone-{version}-1-any.pkg.tar.zst").write_bytes(b"g" * 10)
+        world.on_start = lambda argv: argv[0] == "systemd-run" and self.assertEqual(list(rig.cache.iterdir()), [])
+        self.assertEqual(job(rig, "update-built", [*self.BUILDS, "--repo", "cargo", "--system-first"]), 0)
+        self.assertEqual([a[1:] for a in self.pacman_argvs(world)][:6], [
+            ["-Sy", "--noconfirm"], ["-Swu", "--noconfirm"], ["-Su", "--needed", "--noconfirm"],
+            ["-S", "--needed", "--noconfirm", "--", "mars-hw-alice"],
+            ["-Sw", "--needed", "--noconfirm", "--", "cargo"],
+            ["-S", "--needed", "--asdeps", "--noconfirm", "--", "cargo"]])
+        self.assertEqual(rig.said[-1], {"done": {"unchanged": False, "freed": 30, "not_built": []}})
+        self.assertIn("mars-hw-alice", world.installed)
+
+    def test_a_failed_upgrade_builds_nothing_and_fails(self):
+        rig, world = self.three()
+        world.codes = {"-Su": 1}
+        self.assertEqual(job(rig, "update-built", [*self.BUILDS, "--system-first"]), 1)
+        self.assertEqual(self.built_argvs(world), [])
+        self.assertEqual(rig.said[-1]["failed"]["code"], "pacman_failed")
+
+    def cancel_at(self, world, wanted):
+        world.on_start = lambda argv: wanted(argv) and self.jobs[-1].cancel()
+
+    def test_a_cancel_in_the_first_build_stops_everything_unchanged(self):
+        rig, world = self.three()
+        self.cancel_at(world, lambda argv: argv[0] == "systemd-run")
+        self.assertEqual(job(rig, "update-built", [*self.BUILDS, "--repo", "cargo"]), 1)
+        self.assertEqual(world.stopped[-1], rig.helper.build_unit(0))
+        self.assertEqual((len(self.built_argvs(world)), self.installs(world)), (1, []))
+        self.assertNotIn("cargo", world.installed)
+        self.assertEqual(rig.said[-1]["failed"], {"code": "canceled", "unchanged": True,
+                                                  "msg": "Canceled. Your system is unchanged."})
+
+    def test_sigterm_to_the_job_cancels_it_so_no_other_build_starts(self):
+        rig, world = self.three()
+
+        def terminated(argv):
+            if argv[0] == "systemd-run":
+                before = set(threading.enumerate())
+                rig.handlers[signal.SIGTERM](signal.SIGTERM, None)
+                for thread in set(threading.enumerate()) - before:
+                    thread.join(10)
+        world.on_start = terminated
+        self.assertEqual(job(rig, "update-built", self.BUILDS), 1)
+        self.assertEqual((len(self.built_argvs(world)), self.installs(world)), (1, []))
+        self.assertEqual(rig.said[-1]["failed"]["code"], "canceled")
+
+    def assert_stopped_after_updates(self, rig):
+        self.assertEqual(rig.said[-1]["failed"], {"code": "canceled", "unchanged": False,
+                                                  "msg": rig.helper.CANCELED_AFTER_UPDATES})
+        self.assertFalse(rig.helper.JOB.exists())
+        self.assertFalse(rig.helper.BUILDS.exists())
+
+    def test_a_cancel_in_a_later_build_stops_it_and_keeps_what_was_updated(self):
+        rig, world = self.three()
+        self.cancel_at(world, lambda argv: argv[0] == "systemd-run" and "mars-store-build/1" in " ".join(argv))
+        self.assertEqual(job(rig, "update-built", self.BUILDS), 1)
+        self.assertEqual(world.stopped[-1], rig.helper.build_unit(1))
+        self.assertEqual((len(self.built_argvs(world)), self.installs(world)), (2, [["alice-lib-2-1-any.pkg.tar.zst"]]))
+        self.assertLess(rig.said.index({"changing": True}), rig.said.index({"changing": False}))
+        self.assert_stopped_after_updates(rig)
+
+    def test_a_cancel_while_pacman_changes_the_system_waits_for_it_then_stops(self):
+        for wanted, args, builds in ((lambda argv: argv[1] == "-U", self.BUILDS, 1),
+                                     (lambda argv: argv[1] == "-Su", [*self.BUILDS, "--system-first"], 0)):
+            rig, world = self.three()
+            self.cancel_at(world, wanted)
+            self.assertEqual(job(rig, "update-built", args), 1)
+            self.assertEqual(rig.kills, [])
+            self.assertEqual(len(self.built_argvs(world)), builds)
+            self.assert_stopped_after_updates(rig)
+
+    def test_a_cancel_in_the_last_install_changes_nothing_about_it(self):
+        rig, world = self.three()
+        self.cancel_at(world, lambda argv: argv[1] == "-U" and "charlie" in argv[-1])
+        self.assertEqual(job(rig, "update-built", self.BUILDS), 0)
+        self.assertEqual(rig.said[-1], {"done": {"unchanged": False, "not_built": []}})
+
+
+class NoteBuilt(BuiltCase):
+    ALICE, BOB = f"alice-lib 2-1 1700000001 alice-lib {LIB}\n", f"bob 2-1 1700000002 bob {TOOL}\n"
+
+    def two(self):
+        rig, world = self.world(installed={"alice-lib": "explicit", "bob": "explicit"})
+        world.builds = {0: UpdateBuilt.LIB_FILE, 1: UpdateBuilt.TOOL_FILE}
+        return rig, world
+
+    def test_an_update_notes_the_base_commit_version_and_build_date_of_each_package(self):
+        rig, world = self.two()
+        self.assertEqual(job(rig, "update-built", UpdateBuilt.BUILDS[:2]), 0)
+        self.assertEqual(rig.helper.BUILT.read_text(), self.ALICE + self.BOB)
+        self.assertEqual(rig.helper.BUILT.stat().st_mode & 0o777, 0o644)
+
+    def test_an_install_notes_its_dependencies_and_every_package_of_a_split_base(self):
+        rig, world = self.world(depends={"bob": {"alice-lib"}})
+        world.builds = {0: UpdateBuilt.LIB_FILE, 1: {**UpdateBuilt.TOOL_FILE, "bob-cli-2-1-any.pkg.tar.zst": "bob-cli"}}
+        args = [build_arg("alice-lib", LIB, "alice-lib"), build_arg("bob", TOOL, "bob", "bob-cli"), "--target", "bob"]
+        self.assertEqual(job(rig, "install-built", args), 0)
+        self.assertEqual(rig.helper.BUILT.read_text(),
+                         self.ALICE + self.BOB + f"bob-cli 2-1 1700000003 bob {TOOL}\n")
+
+    def test_a_new_build_takes_the_place_of_the_old_line_and_gone_packages_and_damage_go(self):
+        rig, world = self.two()
+        world.installed["dave"] = "explicit"
+        kept = f"dave 1-1 1600000000 dave {APP}\n"
+        rig.helper.BUILT.write_text(f"bob 1-1 1600000000 bob {APP}\ncharlie 1-1 1600000000 charlie {APP}\n"
+                                    f"{kept}dave\n../x 1 1 x {APP}\n\0\xff\n", encoding="latin-1")
+        self.assertEqual(job(rig, "update-built", UpdateBuilt.BUILDS[:2]), 0)
+        self.assertEqual(rig.helper.BUILT.read_text(), kept + self.ALICE + self.BOB)
+
+    def test_a_build_that_was_not_installed_keeps_the_line_of_the_one_that_is(self):
+        rig, world = self.two()
+        old = f"bob 1-1 1600000000 bob {APP}\n"
+        rig.helper.BUILT.write_text(old)
+        world.codes = {"build 1": 1}
+        self.assertEqual(job(rig, "update-built", UpdateBuilt.BUILDS[:2]), 0)
+        self.assertEqual(rig.helper.BUILT.read_text(), old + self.ALICE)
+
+    def test_a_link_in_its_place_is_neither_read_nor_written_through(self):
+        rig, world = self.two()
+        outside = rig.root.path / "outside"
+        outside.write_text(f"bob 1-1 1600000000 bob {APP}\n")
+        rig.helper.BUILT.symlink_to(outside)
+        self.assertEqual(job(rig, "update-built", UpdateBuilt.BUILDS[:1]), 0)
+        self.assertEqual(outside.read_text(), f"bob 1-1 1600000000 bob {APP}\n")
+        self.assertFalse(rig.helper.BUILT.is_symlink())
+        self.assertEqual(rig.helper.BUILT.read_text(), self.ALICE)
+
+    def test_a_line_that_cannot_be_written_leaves_the_update_done(self):
+        def full(path, text):
+            if path == rig.helper.BUILT:
+                raise OSError("No space left on device")
+            write_file(path, text)
+        rig, world = self.two()
+        write_file = rig.helper.write_file
+        rig.helper.write_file = full
+        self.assertEqual(job(rig, "update-built", UpdateBuilt.BUILDS[:2]), 0)
+        self.assertEqual(rig.said[-1], {"done": {"unchanged": False, "not_built": []}})
+        self.assertTrue(any("couldn't note what bob was built from" in said.get("log", "") for said in rig.said))
+
+    def test_the_newest_lines_stay_when_there_are_too_many(self):
+        rig, world = self.two()
+        rig.helper.MOST_BUILT = 1
+        self.assertEqual(job(rig, "update-built", UpdateBuilt.BUILDS[:2]), 0)
+        self.assertEqual(rig.helper.BUILT.read_text(), self.BOB)
 
 
 DRIVER = "libfprint-egismoc-sdcp"

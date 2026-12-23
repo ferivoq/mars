@@ -29,11 +29,17 @@
                                 what the job added that nothing needs, whatever the end. A repo PKG
                                 that is also a --target (an app installed with an AUR one it comes
                                 with) is made explicit before the builds, so it stays if one fails
+  store-helper update-built BASE@COMMIT/PKG[,PKG]... [--repo PKG...] [--system-first]
+                                what update does if --system-first, then the repo PKGs as
+                                dependencies and each AUR build in order: a PKG already installed
+                                keeps its reason, a new one is a dependency. A build that fails is
+                                left as it was and named, and the others go on; what the job added
+                                that nothing needs is removed, whatever the end
 
 replace's --replacing is required, comes once and names at least one OLD, none of them a PKG;
 --system-first, if given, comes last.
 Flags come in that order, once each; --target is required and names built PKGs, and may also name
---repo PKGs. update never builds, as its password is kept. Names are package names, commits 40 hex digits, at most 500 names and bases in
+--repo PKGs. update-built takes no --target and each BASE once. update never builds, as its password is kept. Names are package names, commits 40 hex digits, at most 500 names and bases in
 all. UNITs are plain system unit names (.service, .socket, .timer or .path, no template), GROUPs
 group names, each once; install-starting names at least one of them. Anything else exits 2 before
 acting.
@@ -59,12 +65,38 @@ folder (under /var/cache/private, root's alone once the unit has ended), and rem
 folders when the job ends.
 
 Output is JSON lines: {"started": true} first, then {"stage"}, {"bytes_done"}, {"step"},
-{"changing": true}, {"log"} (a build's own output as "build: LINE"), and last {"done": {...}} or
-{"failed": {"code", "msg", "unchanged"}}.
+{"changing": true}, {"building": BASE} before each build, {"log"} (a build's own output as
+"build: LINE"), and last {"done": {...}} or {"failed": {"code", "msg", "unchanged"}}.
 The job runs in a scope of its own (SCOPE-PID, so nothing in the session can end it) with sleep
 and shutdown held off, and holds a flock on JOB_LOCK until it ends: a second job is refused, and
 the pacman hook stops any other pacman while it is held. "cancel" on stdin stops it while nothing
 has changed yet; after that it's ignored, and stdin closing never cancels.
+
+UPDATE-BUILT: done says {"not_built": [BASE...]} ([] when none), for a build that failed and for one
+pacman wouldn't install; when every build failed it still ends done. Only a pacman killed partway
+(a signal) fails the job, for repair to finish. Every update before the one at work is complete, so
+{"changing": false} follows each and a cancel counts again: it stops the build and those after it,
+and one sent while pacman was changing the system takes effect once pacman is done. What was
+updated by then stays, failed says so with code canceled, and nothing is left for repair.
+
+BUILT: once pacman has installed a build, each package it made gets a line in BUILT: "PKG VERSION
+BUILDDATE BASE COMMIT", the last two as asked for, the others from pacman's database. mars-store
+compares the next update with the scripts at COMMIT, so nobody else's word is taken for what is
+installed; a line counts only while VERSION and BUILDDATE are the installed package's (the same
+version built again by something else has another BUILDDATE). Lines of packages no longer
+installed are dropped at each write. A line that can't be written is logged: the install stands.
+
+SIGNALS: from a terminal (sudo store-helper VERB) Ctrl+C, Ctrl+\\ and a closed window reach no
+part of a job: only "cancel" stops it. Without use_pty the terminal signals sudo's whole process
+group, with it sudo's monitor passes the signal to the command's, and both hold what this script
+becomes: systemd-run, then systemd-inhibit. Those two ignore the signals (SIG_IGN outlives exec).
+systemd-inhibit resets them for its child, the job, and has SIGTERM sent to it should it die
+itself, so the job takes them with a handler that does nothing: one exec sets back to the default, so
+pacman still answers cancel's SIGINT and a scriptlet's programs end as they expect. The job also
+has a session of its own, with no terminal: the pacman -Q and systemctl it runs in its own group
+are out of the terminal's reach too, and a scriptlet that opens /dev/tty is refused, as under
+pkexec, not stopped for reading it in the background. SIGTERM to the running job itself (a forced
+shutdown, its scope stopped) cancels it, so it starts nothing more.
 
 replace runs pacman with --ask=4 (ALPM_QUESTION_CONFLICT_PKG: "X and Y are in conflict. Remove
 Y?" answered yes) and writes the OLDs it may take out to REPLACING for that transaction alone.
@@ -158,7 +190,7 @@ import time
 from pathlib import Path
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-from mars_files import written  # noqa: E402
+from mars_files import Untrusted, read, written  # noqa: E402
 
 SELF = "/usr/lib/mars/root/store-helper"
 SCOPE = "mars-store-job"
@@ -170,6 +202,8 @@ REPLACING = RUN / "replacing"
 STATE = Path("/var/lib/mars-store")
 JOB = STATE / "job"
 REMOVED = STATE / "removed"
+BUILT = STATE / "built"
+LOCAL_DB = Path("/var/lib/pacman/local")
 BUILDS = Path("/var/cache/private/mars-store-build")
 BUILD_LINKS = Path("/var/cache/mars-store-build")
 BUILD_UNIT = "mars-store-build"
@@ -202,6 +236,8 @@ MARKER = "mars-store: changing"
 NAME = re.compile(r"[a-z0-9@._+][a-z0-9@._+-]{0,127}")
 MAX_NAMES = 500
 BUILD = re.compile(rf"({NAME.pattern})@([0-9a-f]{{40}})/({NAME.pattern}(?:,{NAME.pattern})*)")
+BUILT_LINE = re.compile(rf"({NAME.pattern}) \S+ [0-9]{{1,20}} {NAME.pattern} [0-9a-f]{{40}}")
+MOST_BUILT = 2000
 Call = collections.namedtuple("Call", "verb names builds targets system_first anyway start join")
 UNIT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,200}\.(?:service|socket|timer|path)")
 GROUP = re.compile(r"[a-z_][a-z0-9_-]{0,31}")
@@ -220,7 +256,7 @@ REASON_LIMIT = 200
 SUMMARY = re.compile(r"failed to (?:prepare|commit) transaction ")
 WHY = {"install": "Installing apps", "install-starting": "Installing apps", "remove": "Removing apps", "update": "Updating the system",
        "repair": "Repairing the system", "install-built": "Installing apps",
-       "replace": "Replacing software"}
+       "update-built": "Updating apps", "replace": "Replacing software"}
 FAILURES = [
     ("busy", ("unable to lock database", "another package manager is running")),
     ("no_space", ("not enough free disk space", "no space left on device", "too full")),
@@ -239,6 +275,7 @@ MESSAGES = {
     "not_found": "The package repositories don't have this any more.",
     "pacman_failed": "Something went wrong.",
 }
+CANCELED_AFTER_UPDATES = "Canceled. What was updated before that stays updated."
 REPLACE_CUT_OFF = "A replace was cut off before it finished. Repair the system first, then try again."
 BUILD_SCRIPT = """set -e
 cd "$CACHE_DIRECTORY"
@@ -262,6 +299,7 @@ SANDBOX = ["DynamicUser=yes", "ProtectHome=yes", "PrivateTmp=yes", "NoNewPrivile
            "IPAddressDeny=127.0.0.0/8 ::1/128 169.254.0.0/16 fe80::/10 224.0.0.0/4 ff00::/8"
            " 10.0.0.0/8 100.64.0.0/10 172.16.0.0/12 192.168.0.0/16 fc00::/7",
            "CPUWeight=idle", "Nice=10", "MemoryHigh=50%", "MemoryMax=80%", "RuntimeMaxSec=3h"]
+TERMINAL_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT)
 RESOLV = Path("/etc/resolv.conf")
 
 out_lock = threading.Lock()
@@ -311,8 +349,11 @@ class Job:
         self.transaction = False
         self.quiet = False
         self.changing = False
+        self.changed = False
         self.canceled = False
+        self.canceled_late = False
         self.began = False
+        self.cut_off = False
         self.carried = None
         self.call = None
         self.stage = None
@@ -320,7 +361,16 @@ class Job:
         self.before = installed()
 
     def unchanged(self) -> bool:
-        return not self.changing and installed() == self.before
+        return not (self.changing or self.changed) and installed() == self.before
+
+    def settle(self) -> None:
+        """What changed so far is complete: a cancel counts again, one that came too late included."""
+        with self.lock:
+            if self.changing:
+                self.changing = False
+                self.changed = True
+                say(changing=False)
+            self.canceled = self.canceled or self.canceled_late
 
     def listen(self) -> None:
         if sys.stdin is None:
@@ -331,12 +381,16 @@ class Job:
 
     def cancel(self) -> None:
         with self.lock:
-            if self.changing or self.canceled:
+            if self.canceled:
+                return
+            if self.changing:
+                self.canceled_late = True
                 return
             proc = self.proc
             if proc is not None and proc.poll() is None:
                 if self.transaction:
                     if not self.stop_before_change(proc):
+                        self.canceled_late = True
                         return
                 elif self.unit:
                     stop_unit(self.unit)
@@ -414,6 +468,7 @@ class Job:
         stop.set()
         with self.lock:
             PACMAN_PID.unlink(missing_ok=True)
+            self.cut_off = transaction and code < 0
             self.began = transaction and (marked or self.changed_by(self.proc.pid))
             if transaction and not self.changing and not quiet and self.changed_by(self.proc.pid):
                 self.changing = True
@@ -504,6 +559,36 @@ def read_removed() -> set[str]:
 def note_removed(names: list[str], removed: bool) -> None:
     now = read_removed() | set(names) if removed else read_removed() - set(names)
     write_file(REMOVED, "".join(f"{n}\n" for n in sorted(now)))
+
+
+def read_built() -> dict[str, str]:
+    """Each package's line in BUILT."""
+    try:
+        text = read(BUILT, os.getuid()).decode(errors="replace")
+    except FileNotFoundError:
+        return {}
+    except (OSError, Untrusted) as e:
+        say(log=f"store-helper: {BUILT} starts again empty: {e}")
+        return {}
+    return {m[1]: line for line in text.splitlines() if (m := BUILT_LINE.fullmatch(line))}
+
+
+def build_date(package: str, version: str) -> int:
+    lines = (LOCAL_DB / f"{package}-{version}" / "desc").read_text(errors="replace").splitlines()
+    return int(lines[lines.index("%BUILDDATE%") + 1])
+
+
+def note_built(base: str, commit: str, packages: list[str]) -> None:
+    try:
+        there = installed()
+        versions = dict(line.split()[:2] for line in query(["-Q", "--", *packages]).splitlines())
+        lines = {name: line for name, line in read_built().items()
+                 if name in there and name not in packages}
+        for name in packages:
+            lines[name] = f"{name} {versions[name]} {build_date(name, versions[name])} {base} {commit}"
+        write_file(BUILT, "".join(f"{line}\n" for line in list(lines.values())[-MOST_BUILT:]))
+    except Exception as e:
+        say(log=f"store-helper: couldn't note what {base} was built from: {e!r}")
 
 
 def vercmp(a: str, b: str) -> int:
@@ -939,40 +1024,88 @@ def not_replaced(missing: list[str], gone: list[str]) -> str:
 def install_built(job: Job, call: Call) -> dict:
     if call.system_first:
         upgrade(job, [])
-    clear_builds()
-    try:
-        if call.names:
-            if not call.system_first:
-                sync(job)
-            job.run(["pacman", "-Sw", "--needed", "--noconfirm", "--", *call.names], "download")
-            job.run(["pacman", "-S", "--needed", "--asdeps", "--noconfirm", "--", *call.names], "install",
-                    True, quiet=True)
-            if apps := [n for n in call.names if n in call.targets]:
-                job.run(["pacman", "-D", "--asexplicit", "--", *apps], "install")
+    with building(job):
+        install_needs(job, call)
         for n, (base, commit, packages) in enumerate(call.builds):
-            files = build(job, n, base, commit, packages)
-            there = installed() & set(packages)
-            new_deps = [p for p in packages if p not in there and p not in call.targets]
-            dep = len(new_deps) == len(packages)
-            job.run(["pacman", "-U", "--noconfirm", *(["--asdeps"] if dep else []), "--", *files], "install",
-                    True, quiet=dep)
-            if dep:
-                continue
-            with contextlib.suppress(Failed):
-                if new_deps:
-                    job.run(["pacman", "-D", "--asdeps", "--", *new_deps], "install")
-                if was_dep := sorted(there & set(call.targets)):
-                    job.run(["pacman", "-D", "--asexplicit", "--", *was_dep], "install")
-    finally:
-        clear_builds()
-        with contextlib.suppress(Failed):
-            remove_unneeded(job, installed() - job.before)
+            install_build(job, n, base, commit, packages, call.targets)
     note_removed(call.targets, False)
     freed = {"freed": sweep_cache(job)} if call.system_first else {}
     return {**freed, **start_services(job, call, call.targets)}
 
 
+def update_built(job: Job, call: Call) -> dict:
+    freed = {}
+    if call.system_first:
+        upgrade(job, [])
+        hardware_fixes(job)
+        freed = {"freed": sweep_cache(job)}
+    not_built = []
+    job.settle()
+    try:
+        with building(job):
+            install_needs(job, call)
+            for n, (base, commit, packages) in enumerate(call.builds):
+                job.settle()
+                try:
+                    install_build(job, n, base, commit, packages, [])
+                except Failed as e:
+                    if e.code == "canceled" or job.cut_off:
+                        raise
+                    say(log=f"store-helper: {base} wasn't updated ({e.code})")
+                    not_built.append(base)
+    except Failed as e:
+        if e.code != "canceled" or not job.changed:
+            raise
+        JOB.unlink(missing_ok=True)
+        raise Failed("canceled", CANCELED_AFTER_UPDATES, whole=True)
+    return {**freed, "not_built": not_built}
+
+
+@contextlib.contextmanager
+def building(job: Job):
+    """Whatever the end, no build folder stays, nor anything the job added that nothing needs."""
+    clear_builds()
+    try:
+        yield
+    finally:
+        clear_builds()
+        with contextlib.suppress(Failed):
+            remove_unneeded(job, installed() - job.before)
+
+
+def install_needs(job: Job, call: Call) -> None:
+    if not call.names:
+        return
+    if not call.system_first:
+        sync(job)
+    job.run(["pacman", "-Sw", "--needed", "--noconfirm", "--", *call.names], "download")
+    job.run(["pacman", "-S", "--needed", "--asdeps", "--noconfirm", "--", *call.names], "install",
+            True, quiet=True)
+    if apps := [n for n in call.names if n in call.targets]:
+        job.run(["pacman", "-D", "--asexplicit", "--", *apps], "install")
+
+
+def install_build(job: Job, n: int, base: str, commit: str, packages: list[str],
+                  targets: list[str]) -> None:
+    """One already installed keeps its reason; a new one is explicit only among TARGETS."""
+    files = build(job, n, base, commit, packages)
+    there = installed() & set(packages)
+    new_deps = [p for p in packages if p not in there and p not in targets]
+    dep = len(new_deps) == len(packages)
+    job.run(["pacman", "-U", "--noconfirm", *(["--asdeps"] if dep else []), "--", *files], "install",
+            True, quiet=dep)
+    note_built(base, commit, packages)
+    if dep:
+        return
+    with contextlib.suppress(Failed):
+        if new_deps:
+            job.run(["pacman", "-D", "--asdeps", "--", *new_deps], "install")
+        if was_dep := sorted(there & set(targets)):
+            job.run(["pacman", "-D", "--asexplicit", "--", *was_dep], "install")
+
+
 def build(job: Job, n: int, base: str, commit: str, packages: list[str]) -> list[str]:
+    say(building=base)
     try:
         job.run(build_command(n, base, commit), "build", unit=build_unit(n))
         return built_files(n, packages)
@@ -1101,7 +1234,7 @@ def repair(job: Job, call: Call) -> dict:
 
 
 VERBS = {"install": (install, 1), "install-starting": (install_starting, 1), "remove": (remove, 1), "update": (update, 0), "repair": (repair, 0),
-         "install-built": (install_built, 0), "replace": (replace, 1)}
+         "install-built": (install_built, 0), "update-built": (update_built, 0), "replace": (replace, 1)}
 
 
 def parse(args: list[str]) -> Call | None:
@@ -1122,9 +1255,10 @@ def parse(args: list[str]) -> Call | None:
         names, targets = names[:at], names[at + 1:]
         if not targets or not all(NAME.fullmatch(n) for n in targets) or set(names) & set(targets):
             return None
-    if verb in ("install-built", "install-starting"):
+    if verb in ("install-built", "install-starting", "update-built"):
         if names and names[-1] == "--system-first":
             system_first, names = True, names[:-1]
+    if verb in ("install-built", "install-starting"):
         joining = flagged(names, "--join", GROUP)
         starting = joining and flagged(joining[0], "--start", UNIT)
         if starting is None:
@@ -1137,20 +1271,15 @@ def parse(args: list[str]) -> Call | None:
             return None
         at = names.index("--target")
         names, targets = names[:at], names[at + 1:]
-        built = names
-        if "--repo" in names:
-            at = names.index("--repo")
-            built, names = names[:at], names[at + 1:]
-            if not names:
-                return None
-        else:
-            names = []
-        found = [BUILD.fullmatch(b) for b in built]
-        if not found or not all(found):
+    if verb in ("install-built", "update-built"):
+        found = builds_and_repo(names)
+        if found is None:
             return None
-        builds = [(m[1], m[2], m[3].split(",")) for m in found]
+        builds, names = found
         made = {p for _, _, packages in builds for p in packages}
-        if not set(targets) & made or not set(targets) <= made | set(names):
+        if verb == "install-built" and (not set(targets) & made or not set(targets) <= made | set(names)):
+            return None
+        if verb == "update-built" and len({base for base, _, _ in builds}) != len(builds):
             return None
     total = len(names) + len(targets) + len(start) + len(join) + sum(
         1 + len(packages) for _, _, packages in builds)
@@ -1159,6 +1288,20 @@ def parse(args: list[str]) -> Call | None:
     if len(names) < VERBS[verb][1] or total > MAX_NAMES or not all(NAME.fullmatch(n) for n in names):
         return None
     return Call(verb, names, builds, targets, system_first, anyway, start, join)
+
+
+def builds_and_repo(names: list[str]) -> tuple | None:
+    """(the builds, the packages after --repo), or None when they don't fit."""
+    built, repo = names, []
+    if "--repo" in names:
+        at = names.index("--repo")
+        built, repo = names[:at], names[at + 1:]
+        if not repo:
+            return None
+    found = [BUILD.fullmatch(b) for b in built]
+    if not found or not all(found):
+        return None
+    return [(m[1], m[2], m[3].split(",")) for m in found], repo
 
 
 def flagged(names: list[str], flag: str, pattern: re.Pattern) -> tuple | None:
@@ -1170,6 +1313,19 @@ def flagged(names: list[str], flag: str, pattern: re.Pattern) -> tuple | None:
     if not values or not all(pattern.fullmatch(v) for v in values) or len(set(values)) != len(values):
         return None
     return names[:at], values
+
+
+def ignore_terminal() -> None:
+    for number in TERMINAL_SIGNALS:
+        signal.signal(number, signal.SIG_IGN)
+
+
+def leave_terminal() -> None:
+    """Handlers that do nothing, not SIG_IGN, which the job's own programs would inherit."""
+    for number in TERMINAL_SIGNALS:
+        signal.signal(number, lambda *_: None)
+    with contextlib.suppress(OSError):
+        os.setsid()
 
 
 def in_scope() -> bool:
@@ -1232,6 +1388,7 @@ def run_job(call: Call) -> int:
                     "unchanged": True})
         return 1
     job = Job()
+    signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=job.cancel, daemon=True).start())
     job.call = call
     job.carried = carried
     threading.Thread(target=job.listen, daemon=True).start()
@@ -1266,7 +1423,9 @@ def main(args: list[str]) -> int:
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
     if in_scope():
+        leave_terminal()
         return run_job(parsed)
+    ignore_terminal()
     why = WHY[parsed.verb]
     say(started=True)
     try:

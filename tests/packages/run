@@ -285,7 +285,7 @@ if [ -n "$update" ]; then
   # The Store downloads and installs in one go, from the archive when the day of Arch moves, so a
   # stall there is waited out
   on "printf '[options]\nDisableDownloadTimeout\n' | sudo -n tee -a /etc/pacman.d/local.conf >/dev/null"
-  logged "$out/update.log" "the Store's update" on "sudo -n timeout 90m /usr/lib/mars/root/store-helper update"
+  logged "$out/update.log" "the Store's update" on "sudo -n timeout -k 1m 90m /usr/lib/mars/root/store-helper update"
   on "sudo -n cp -p /usr/local/lib/mars-test/mirrorlist /etc/pacman.d/mars-mirrorlist"
   wanted=$(find "$repo_dir" -maxdepth 1 -name 'mars-[0-9]*.pkg.tar.zst' -printf '%f\n' |
     sed -E 's/^mars-(.*)-[^-]+\.pkg\.tar\.zst$/\1/' | sort -V | tail -1)
