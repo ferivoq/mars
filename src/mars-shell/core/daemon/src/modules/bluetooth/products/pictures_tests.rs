@@ -7,7 +7,10 @@ use tokio::time::Instant;
 
 use super::catalogue::Catalogue;
 use super::pictures::{Pictures, Wanted};
-use super::tests::{catalogue, scratch};
+use super::tests::{catalogue, device, objects, scratch};
+use crate::modules::bluetooth::dressing::shown;
+use crate::modules::bluetooth::products::{NameMatches, Recogniser, Remembered, Twins};
+use crate::modules::bluetooth::view;
 
 const COMMIT: &str = "4072bd37e41106a90cbfc3e80ab670bb9e219aab";
 const WITH_INTRO: &str = "marshall-emberton-iii";
@@ -157,4 +160,37 @@ async fn a_still_is_shown_when_its_intro_is_missing() {
         pictures.changed().await;
     }
     assert_eq!(pictures.intro_for(speaker), Some(intro));
+}
+
+#[tokio::test]
+async fn only_a_paired_devices_row_carries_its_intro() {
+    let folders = Folders::without_a_source("row-intro");
+    folders.keep("", WITH_INTRO, "still.webp");
+    let intro = folders.keep("", WITH_INTRO, "intro.avif");
+    let catalogue = catalogue();
+    let speaker = product(&catalogue, WITH_INTRO);
+    let mut pictures = folders.pictures();
+    pictures.want(speaker, Wanted::StillAndIntro, Instant::now());
+    while pictures.arriving(speaker) {
+        pictures.changed().await;
+    }
+    let row_intro = |paired: bool| {
+        let address = "AA:00:00:00:00:31";
+        let fields = json!({"Name": "Speaker", "Paired": paired});
+        let mut remembered = Remembered::default();
+        remembered.remember(address, WITH_INTRO);
+        let mut read = view::read(Some(&objects(&[("dev_A", device(address, &fields))])));
+        Recogniser {
+            catalogue: &catalogue,
+            remembered: &remembered,
+            names: &mut NameMatches::default(),
+            twins: &mut Twins::default(),
+        }
+        .recognise(&mut read.devices);
+        let row = shown(&catalogue, &pictures, &read.devices[0]);
+        assert_eq!(row.id.as_deref(), Some(WITH_INTRO));
+        row.intro
+    };
+    assert_eq!(row_intro(true), Some(intro.display().to_string()));
+    assert_eq!(row_intro(false), None);
 }

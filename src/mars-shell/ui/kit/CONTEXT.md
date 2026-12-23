@@ -54,7 +54,8 @@ QML module of its own, compiled into `mars-ui` as a static plugin (`Q_IMPORT_QML
   `cancellable`, `clicked`, `cancelled`). It keeps the room of its widest state with the pill at
   the trailing end, so it belongs at the end of a row.
 - `DevicePicture` is a Bluetooth product's picture at the size the Bluetooth panel shows it;
-  `picture` is the `product.picture` path of the device row a device page is handed. It loads
+  `picture` is the `product.picture` path of the device row a device page is handed, `intro` its
+  `product.intro` ("" when the page shouldn't play it) and `replays` plays it each time it is shown. It loads
   the path it is given, as `Image` does, so it opens nothing QtQuick didn't.
 - A bar item may set `roomBefore` (on `Reveal`) for room before it, which the bar drops when it
   is first in its group, and gets `slideRight` when it has the property (true unless it is at

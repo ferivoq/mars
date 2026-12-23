@@ -226,8 +226,8 @@ the kept one.
 Pictures: a product with `picture` 1 has `art/<id>/still.webp` in mars-devices, with 2 also
 `intro.avif` (played once, ending on the still's frame). Each is fetched from
 raw.githubusercontent.com at `source.json`'s commit into `~/.cache/mars/devices/<commit>/`
-(mars-cleanup's `device-pictures` job keeps it small). The panel wants the still only, the nearby
-card both; a still waits up to a second for its intro before it counts as arrived, so the card
+(mars-cleanup's `device-pictures` job keeps it small). The panel wants both for a paired device, whose
+pages play the intro, and the still only for one that isn't; the nearby card wants both; a still waits up to a second for its intro before it counts as arrived, so the card
 seldom swaps twice and a slow intro never keeps the still away. Until then, offline,
 or with the `bluetooth-pictures` feature off, the category's generic picture is drawn. A failed
 fetch is tried again when the device next changes, no sooner than 30 s after, twice as long each

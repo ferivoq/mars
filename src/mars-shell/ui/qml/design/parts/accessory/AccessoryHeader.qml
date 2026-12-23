@@ -16,6 +16,8 @@ Column {
         height: Tokens.devicePicture
         visible: header.accessory.picture !== ""
         picture: header.accessory.picture
+        intro: header.accessory.intro
+        replays: true
     }
 
     AccessoryBattery {

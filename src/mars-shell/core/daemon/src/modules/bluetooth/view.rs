@@ -135,6 +135,7 @@ pub(crate) struct Shown {
     pub icon: Option<&'static str>,
     pub picture: String,
     pub extension: Option<String>,
+    pub intro: Option<String>,
 }
 
 impl Dev {
@@ -477,6 +478,7 @@ fn maker_line(d: &Dev) -> Option<String> {
 fn product_fields(shown: &Shown, kind: &str) -> Value {
     json!({
         "id": shown.id, "brand": shown.brand, "name": shown.full_name,
-        "kind": kind, "picture": shown.picture, "extension": shown.extension,
+        "kind": kind, "picture": shown.picture, "intro": shown.intro,
+        "extension": shown.extension,
     })
 }

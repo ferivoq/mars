@@ -60,7 +60,8 @@ choice, `{chosen: KEY | null, options: [{key, name}]}`, in every brand's entry.
   each folding in or out on its own `Grow` with its key in `switches`, so a publish never makes
   the rows anew. The sentence is a note under the row, not its sub line.
 - `AccessorySection` is a heading over a card; its children are the card's rows.
-- `AccessoryHeader` is the top of every main page: the product's picture, `AccessoryBattery`,
+- `AccessoryHeader` is the top of every main page: the product's picture (its intro plays when the page is
+  opened from the device list), `AccessoryBattery`,
   and the link's notice with Try Again when the device couldn't be reached. Each is left out
   when it has nothing to show, and the header with them.
 - `AccessoryBattery` is the line of `single` (headphones and speakers: one battery, named

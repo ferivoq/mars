@@ -12,6 +12,7 @@ Popover {
     readonly property var adapter: info.data
     readonly property bool on: !!adapter.on
     property string detail: ""
+    property string introducing: ""
 
     readonly property var mine: devices.list.filter(d => d.group === "mine")
     readonly property var others: devices.list.filter(d => d.group === "others")
@@ -68,10 +69,16 @@ Popover {
     }
     function openDetails(d: var): void {
         detail = d.id
+        introducing = "details"
         pages.enter("details")
     }
     function openControls(d: var): void {
         detail = d.id
+        introducing = "controls"
+        pages.enter("controls")
+    }
+    function openControlsFromDetails(): void {
+        introducing = ""
         pages.enter("controls")
     }
 
@@ -79,6 +86,7 @@ Popover {
     onOpening: {
         pages.startAt("main")
         detail = ""
+        introducing = ""
     }
     onKeyPressed: event => {
         if (event.key !== Qt.Key_Escape)
@@ -269,7 +277,9 @@ Popover {
                         width: Tokens.devicePicture
                         height: visible ? Tokens.devicePicture : 0
                         picture: bt.selected && bt.selected.product ? bt.selected.product.picture : ""
+                        intro: bt.introducing === "details" ? bt.selected?.product?.intro ?? "" : ""
                         subject: bt.selected?.id ?? ""
+                        replays: true
                     }
                     Group {
                         width: parent.width
@@ -286,7 +296,7 @@ Popover {
                             title: "Controls"
                             chevron: true
                             clickable: true
-                            onClicked: pages.enter("controls")
+                            onClicked: bt.openControlsFromDetails()
                         }
                     }
                     Item { width: 1; height: 14 }
@@ -326,6 +336,7 @@ Popover {
                     objectName: "bluetooth.controls"
                     width: parent.width
                     row: bt.selected
+                    introduces: bt.introducing === "controls"
                     maxHeight: bt.listMax
                 }
             }

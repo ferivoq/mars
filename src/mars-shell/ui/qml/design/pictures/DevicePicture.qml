@@ -7,6 +7,7 @@ Item {
     required property string picture
     property string intro: ""
     property string subject: ""
+    property bool replays: false
     property bool drawn: false
     property string drawnSubject: ""
     property DevicePictureFace front: one
@@ -19,19 +20,25 @@ Item {
         }
         const sameSubject = drawn && subject === drawnSubject
         const latest = coming ?? front
-        if (sameSubject && picture === latest.picture && (intro === "" || latest.introduced))
+        if (sameSubject && picture === latest.picture && (intro === "" || latest.introduced || replays))
             return
-        drawn = true
-        drawnSubject = subject
         if (!sameSubject) {
-            coming?.clear()
-            coming = null
-            front.show(picture, intro)
+            showAtOnce()
             return
         }
         coming = front === one ? two : one
-        coming.show(picture, intro)
+        coming.show(picture, playableIntro())
         bringForward()
+    }
+    function showAtOnce(): void {
+        drawn = true
+        drawnSubject = subject
+        coming?.clear()
+        coming = null
+        front.show(picture, playableIntro())
+    }
+    function playableIntro(): string {
+        return replays && !OnScreen.shown ? "" : intro
     }
     function bringForward(): void {
         if (!coming || !coming.ready)
@@ -45,6 +52,10 @@ Item {
     onSubjectChanged: Qt.callLater(follow)
     Component.onCompleted: follow()
     OnScreen.onShownChanged: {
+        if (replays && picture !== "") {
+            showAtOnce()
+            return
+        }
         if (OnScreen.shown || drawn)
             return
         one.clear()

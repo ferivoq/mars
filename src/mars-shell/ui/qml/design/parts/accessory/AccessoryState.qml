@@ -28,6 +28,7 @@ QtObject {
                                    : needsSetUp ? `Setting up the ${noun}…`
                                    : ready ? "" : `Connecting to the ${noun}…`
     readonly property string picture: device.product?.picture ?? ""
+    readonly property string intro: device.product?.intro ?? ""
 
     readonly property var battery: held ? held.battery : ({})
     readonly property var charging: held ? held.charging : ({})

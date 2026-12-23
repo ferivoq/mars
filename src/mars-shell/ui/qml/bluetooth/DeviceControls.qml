@@ -6,6 +6,7 @@ Column {
 
     required property var row
     required property real maxHeight
+    property bool introduces: false
     property var device: null
     property string asked
     property bool fetched: false
@@ -15,6 +16,8 @@ Column {
 
     readonly property bool seen: OnScreen.shown
     readonly property var product: device?.product ?? null
+    readonly property string intro: introduces ? product?.intro ?? "" : ""
+    readonly property var handedDevice: product ? Object.assign({}, device, { product: Object.assign({}, product, { intro: intro }) }) : device
     readonly property string productName: product?.name ?? ""
     readonly property string extensionId: product?.extension ?? ""
     readonly property string pkg: extensionId !== "" ? `pkg:mars-ext-${extensionId}` : ""
@@ -112,7 +115,7 @@ Column {
                 if (file.toString() === "")
                     source = ""
                 else
-                    setSource(file, { device: Qt.binding(() => controls.device) })
+                    setSource(file, { device: Qt.binding(() => controls.handedDevice) })
             }
             onStatusChanged: {
                 if (status === Loader.Error)
@@ -155,6 +158,8 @@ Column {
             width: Tokens.devicePicture
             height: Tokens.devicePicture
             picture: controls.product?.picture ?? ""
+            intro: controls.intro
+            replays: true
             subject: controls.product?.id ?? ""
         }
     }

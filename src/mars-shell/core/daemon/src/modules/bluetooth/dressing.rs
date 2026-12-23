@@ -64,7 +64,12 @@ impl Dressing {
                 && (device.paired || (panel_shown && device.listed_when_found()))
             {
                 let product = self.catalogue.product(recognised.product);
-                self.pictures.want(product, Wanted::Still, Instant::now());
+                let wanted = if device.paired {
+                    Wanted::StillAndIntro
+                } else {
+                    Wanted::Still
+                };
+                self.pictures.want(product, wanted, Instant::now());
             }
             device.shown = Some(shown(self.catalogue, &self.pictures, device));
         }
@@ -124,6 +129,10 @@ pub(super) fn shown(catalogue: &Catalogue, pictures: &Pictures, device: &Dev) ->
         kind: Some(product.category.kind()),
         icon: product.category.bluez_icon(),
         picture: pictures.path_for(product).display().to_string(),
+        intro: pictures
+            .intro_for(product)
+            .filter(|_| device.paired)
+            .map(|intro| intro.display().to_string()),
         extension,
     }
 }
@@ -145,6 +154,7 @@ fn shown_by_kind(service: Option<&Service>, pictures: &Pictures, device: &Dev) -
             .generic(category.unwrap_or(Category::Other))
             .display()
             .to_string(),
+        intro: None,
         extension: service.map(|service| service.extension.clone()),
     }
 }
