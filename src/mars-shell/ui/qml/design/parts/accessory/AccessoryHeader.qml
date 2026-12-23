@@ -5,10 +5,19 @@ Column {
     id: header
 
     required property AccessoryState accessory
+    property bool introduced: false
 
     width: parent ? parent.width : implicitWidth
     visible: accessory.picture !== "" || battery.known || accessory.notice !== ""
     spacing: Tokens.groupGap
+
+    OnScreen.onShownChanged: if (!OnScreen.shown && accessory.intro !== "") introduced = true
+    Connections {
+        target: header.accessory
+        function onIntroChanged(): void {
+            header.introduced = false
+        }
+    }
 
     DevicePicture {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -16,7 +25,7 @@ Column {
         height: Tokens.devicePicture
         visible: header.accessory.picture !== ""
         picture: header.accessory.picture
-        intro: header.accessory.intro
+        intro: header.introduced ? "" : header.accessory.intro
         replays: true
     }
 

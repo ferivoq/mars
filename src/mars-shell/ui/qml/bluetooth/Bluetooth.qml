@@ -182,6 +182,10 @@ Popover {
             id: pages
             width: card.contentWidth
             mainName: "Bluetooth"
+            onPageLeft: name => {
+                if (name === bt.introducing)
+                    bt.introducing = ""
+            }
 
             Page {
                 name: "main"

@@ -53,7 +53,8 @@ Item {
     Component.onCompleted: follow()
     OnScreen.onShownChanged: {
         if (replays && picture !== "") {
-            showAtOnce()
+            if (!drawn || coming || front.picture !== picture || front.intro !== "" || playableIntro() !== "")
+                showAtOnce()
             return
         }
         if (OnScreen.shown || drawn)
