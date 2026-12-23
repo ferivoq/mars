@@ -54,6 +54,8 @@ struct Kept {
     last_linked: Option<u64>,
     #[serde(default)]
     asks_before_links: bool,
+    #[serde(default)]
+    keeps_notifications: bool,
 }
 
 #[derive(Default)]
@@ -125,6 +127,7 @@ pub(crate) struct Devices {
     file: PathBuf,
     book: Arc<Mutex<Book>>,
     hooks: Arc<Mutex<Vec<Hook>>>,
+    notifications_switched: Arc<Mutex<Vec<Hook>>>,
 }
 
 impl Devices {
@@ -158,6 +161,7 @@ impl Devices {
                 ..Book::default()
             })),
             hooks: Arc::default(),
+            notifications_switched: Arc::default(),
         };
         if migrating {
             devices.save(&lock(&devices.book));
@@ -168,6 +172,10 @@ impl Devices {
 
     pub(crate) fn on_forget(&self, hook: impl Fn(&str) + Send + Sync + 'static) {
         lock(&self.hooks).push(Arc::new(hook));
+    }
+
+    pub(crate) fn on_notifications_switched(&self, hook: impl Fn(&str) + Send + Sync + 'static) {
+        lock(&self.notifications_switched).push(Arc::new(hook));
     }
 
     pub(crate) fn sync(&self, views: &[DeviceView]) -> Synced {
@@ -322,6 +330,10 @@ impl Devices {
         true
     }
 
+    pub(crate) fn last_linked(&self, device: &str) -> Option<u64> {
+        lock(&self.book).records.get(device)?.kept.last_linked
+    }
+
     pub(crate) fn opens_links(&self, device: &str) -> bool {
         !lock(&self.book)
             .records
@@ -337,6 +349,29 @@ impl Devices {
             .kept
             .asks_before_links = !on;
         self.save(&book);
+    }
+
+    pub(crate) fn shows_notifications(&self, device: &str) -> bool {
+        !lock(&self.book)
+            .records
+            .get(device)
+            .is_some_and(|record| record.kept.keeps_notifications)
+    }
+
+    pub(crate) fn set_shows_notifications(&self, device: &str, on: bool) {
+        {
+            let mut book = lock(&self.book);
+            book.records
+                .entry(device.to_owned())
+                .or_default()
+                .kept
+                .keeps_notifications = !on;
+            self.save(&book);
+        }
+        let hooks: Vec<Hook> = lock(&self.notifications_switched).clone();
+        for hook in hooks {
+            hook(device);
+        }
     }
 
     pub(crate) fn info(&self, paired: &[String]) -> Vec<DeviceInfoRow> {

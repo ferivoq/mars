@@ -55,14 +55,24 @@ impl Arrival {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub(crate) enum Audience {
+    #[default]
+    Devices,
+    ThisLaptop,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Saved {
     changed_at_ms: u64,
+    #[serde(default)]
+    audience: Audience,
     fingerprint: Option<Fingerprint>,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 struct Unread {
     offer: Offer,
+    audience: Audience,
     since_ms: u64,
     starting: bool,
 }
@@ -77,19 +87,19 @@ pub(crate) enum Resolved {
 #[derive(Default)]
 pub(crate) struct Known {
     copied: Option<Copied>,
+    audience: Audience,
     fingerprint: Option<Fingerprint>,
     changed_at_ms: u64,
     seen_at_ms: u64,
-    change_time_sure: bool,
     unread: Option<Unread>,
 }
 
 impl Known {
     pub(crate) fn restored(saved: Saved) -> Self {
         Self {
+            audience: saved.audience,
             fingerprint: saved.fingerprint,
             changed_at_ms: saved.changed_at_ms,
-            change_time_sure: saved.changed_at_ms != UNKNOWN_TIME,
             ..Self::default()
         }
     }
@@ -97,16 +107,24 @@ impl Known {
     pub(crate) fn saved(&self) -> Saved {
         Saved {
             changed_at_ms: self.changed_at_ms,
+            audience: self.audience,
             fingerprint: self.fingerprint,
         }
     }
 
-    pub(crate) fn noticed(&mut self, offer: Offer, now_ms: u64, starting: bool) {
+    pub(crate) fn noticed(
+        &mut self,
+        offer: Offer,
+        audience: Audience,
+        now_ms: u64,
+        starting: bool,
+    ) {
         if starting && offer == Offer::Nothing {
             return;
         }
         self.unread = Some(Unread {
             offer,
+            audience,
             since_ms: now_ms,
             starting,
         });
@@ -126,10 +144,14 @@ impl Known {
         if same {
             return Resolved::Same;
         }
+        self.audience = if unread.starting {
+            Audience::ThisLaptop
+        } else {
+            unread.audience
+        };
         self.fingerprint = fingerprint;
         self.changed_at_ms = unread.since_ms;
         self.seen_at_ms = unread.since_ms;
-        self.change_time_sure = !unread.starting;
         if unread.starting {
             Resolved::Started
         } else {
@@ -145,17 +167,17 @@ impl Known {
             || (arrival.timestamp != UNKNOWN_TIME && arrival.timestamp > self.last_change_ms())
     }
 
-    pub(crate) fn arrived(&mut self, copied: Copied, arrival: Arrival) -> bool {
+    pub(crate) fn arrived(&mut self, copied: Copied, audience: Audience, arrival: Arrival) -> bool {
         if !self.wants(arrival) {
             return false;
         }
         let fingerprint = copied.fingerprint();
         let new = self.unread.is_some() || self.fingerprint != Some(fingerprint);
         self.copied = Some(copied);
+        self.audience = audience;
         self.fingerprint = Some(fingerprint);
         self.changed_at_ms = arrival.copied_at_ms();
         self.seen_at_ms = arrival.offered_at_ms;
-        self.change_time_sure = true;
         self.unread = None;
         new
     }
@@ -165,7 +187,7 @@ impl Known {
     }
 
     pub(crate) fn latest(&self) -> Option<(&Copied, u64)> {
-        if !self.change_time_sure || self.unread.is_some() {
+        if self.unread.is_some() || self.audience == Audience::ThisLaptop {
             return None;
         }
         self.copied
@@ -195,7 +217,8 @@ mod tests {
     }
 
     fn noticed(known: &mut Known, now_ms: u64, starting: bool) {
-        known.noticed(Offer::Text("text/plain".to_owned()), now_ms, starting);
+        let offer = Offer::Text("text/plain".to_owned());
+        known.noticed(offer, Audience::Devices, now_ms, starting);
     }
 
     fn copied_here(known: &mut Known, copied: Copied, now_ms: u64) -> Resolved {
@@ -255,7 +278,7 @@ mod tests {
     #[test]
     fn an_empty_clipboard_at_the_start_is_no_change() {
         let mut known = Known::default();
-        known.noticed(Offer::Nothing, 2_000, true);
+        known.noticed(Offer::Nothing, Audience::Devices, 2_000, true);
         assert!(known.wants(link_open(1_000)));
     }
 
@@ -289,18 +312,22 @@ mod tests {
             hash: picture_hash(b"pixels"),
         };
         let mut known = Known::default();
-        assert!(known.arrived(text("from the same phone, later"), live(20)));
-        assert!(!known.arrived(picture.clone(), live(10)));
+        assert!(known.arrived(
+            text("from the same phone, later"),
+            Audience::Devices,
+            live(20)
+        ));
+        assert!(!known.arrived(picture.clone(), Audience::Devices, live(10)));
         copied_here(&mut known, text("from here"), 30);
-        assert!(!known.arrived(picture.clone(), live(25)));
-        assert!(known.arrived(picture, live(40)));
+        assert!(!known.arrived(picture.clone(), Audience::Devices, live(25)));
+        assert!(known.arrived(picture, Audience::Devices, live(40)));
     }
 
     #[test]
     fn copies_waiting_in_line_are_taken_in_order() {
         let mut known = Known::default();
-        assert!(known.arrived(text("first"), live(10)));
-        assert!(known.arrived(text("second"), live(11)));
+        assert!(known.arrived(text("first"), Audience::Devices, live(10)));
+        assert!(known.arrived(text("second"), Audience::Devices, live(11)));
     }
 
     #[test]
@@ -310,10 +337,10 @@ mod tests {
             timestamp: 900,
             ..live(1_000)
         };
-        assert!(known.arrived(text("from the phone"), arrival));
+        assert!(known.arrived(text("from the phone"), Audience::Devices, arrival));
         assert_eq!(known.latest(), Some((&text("from the phone"), 900)));
         assert!(!known.wants(link_open(900)));
-        assert!(!known.arrived(text("from the phone"), link_open(950)));
+        assert!(!known.arrived(text("from the phone"), Audience::Devices, link_open(950)));
         assert_eq!(known.latest(), Some((&text("from the phone"), 950)));
     }
 
@@ -321,9 +348,44 @@ mod tests {
     fn on_a_link_only_the_newer_side_wins() {
         let mut known = Known::default();
         copied_here(&mut known, text("here"), 1_000);
-        assert!(!known.arrived(text("there"), link_open(900)));
-        assert!(!known.arrived(text("there"), link_open(UNKNOWN_TIME)));
-        assert!(known.arrived(text("there"), link_open(1_100)));
+        assert!(!known.arrived(text("there"), Audience::Devices, link_open(900)));
+        assert!(!known.arrived(text("there"), Audience::Devices, link_open(UNKNOWN_TIME)));
+        assert!(known.arrived(text("there"), Audience::Devices, link_open(1_100)));
         assert_eq!(known.latest(), Some((&text("there"), 1_100)));
+    }
+
+    #[test]
+    fn a_copy_kept_on_this_laptop_is_never_sent_not_even_after_a_restart() {
+        let offer = || Offer::Text("text/plain".to_owned());
+        let mut known = Known::default();
+        known.noticed(offer(), Audience::ThisLaptop, 100, false);
+        known.resolve(Some(text("a password")));
+        assert_eq!(known.latest(), None);
+
+        let mut again = Known::restored(known.saved());
+        again.noticed(offer(), Audience::Devices, 2_000, true);
+        assert_eq!(again.resolve(Some(text("a password"))), Resolved::Same);
+        assert_eq!(again.latest(), None);
+
+        copied_here(&mut again, text("a recipe"), 3_000);
+        assert_eq!(again.latest(), Some((&text("a recipe"), 3_000)));
+    }
+
+    #[test]
+    fn a_copy_never_read_before_a_restart_is_not_sent_after_the_next_one() {
+        let mut known = Known::default();
+        copied_here(&mut known, text("shared"), 100);
+        let offer = Offer::Text("text/plain".to_owned());
+        known.noticed(offer, Audience::ThisLaptop, 200, false);
+
+        let mut again = Known::restored(known.saved());
+        noticed(&mut again, 1_000, true);
+        assert_eq!(again.resolve(Some(text("a password"))), Resolved::Started);
+        assert_eq!(again.latest(), None);
+
+        let mut once_more = Known::restored(again.saved());
+        noticed(&mut once_more, 2_000, true);
+        assert_eq!(once_more.resolve(Some(text("a password"))), Resolved::Same);
+        assert_eq!(once_more.latest(), None);
     }
 }

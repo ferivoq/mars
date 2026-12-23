@@ -11,6 +11,11 @@ sends is only a label.
 _Avoid_: client, peer, node (the core's word for one running end of the link), phone (when
 tablets count too)
 
+**Given name**:
+What a person renamed a device to in Settings. The laptop shows it everywhere instead of the name
+the device sends, and keeps it when the device is paired again; the device never learns it.
+_Avoid_: nickname, alias (BlueZ's word)
+
 **Key**:
 A device's public key (base64url, 43 characters): its identity in the daemon, the shell's
 topics and every command. Never shown to a person.
@@ -100,10 +105,11 @@ recognise as this laptop.
 _Avoid_: laptop key (never sent in the clear)
 
 **Look again**:
-Asking the laptop to search for one out-of-reach device at once, past its waiting between
+Asking the laptop to search for out-of-reach devices at once, past its waiting between
 tries. Settles as found or "not found" within 20 seconds. The panel marks it with a refresh
-badge on the picture.
-_Avoid_: reconnect, rescan, retry
+badge on the picture and shows it for that device; Settings has one button for all of them,
+"Rescan nearby devices".
+_Avoid_: reconnect, retry
 
 **Setup network**:
 A short-lived Wi-Fi network (named "mars-link setup XXXXX") the laptop opens so a phone

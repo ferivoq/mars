@@ -192,6 +192,19 @@ impl NodeHandle {
         self.ask(|reply| Command::Forget { key, reply }).await
     }
 
+    pub async fn rename(
+        &self,
+        key: PublicKey,
+        given_name: Option<String>,
+    ) -> Result<bool, Stopped> {
+        self.ask(|reply| Command::Rename {
+            key,
+            given_name,
+            reply,
+        })
+        .await
+    }
+
     pub async fn send(&self, key: PublicKey, message: Vec<u8>) -> Result<bool, Stopped> {
         self.ask(|reply| Command::Send {
             key,

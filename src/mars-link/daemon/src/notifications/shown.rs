@@ -155,6 +155,21 @@ impl Book {
         })
     }
 
+    pub(crate) fn devices(&self) -> HashSet<String> {
+        self.devices
+            .keys()
+            .chain(self.dismissed.keys())
+            .cloned()
+            .collect()
+    }
+
+    pub(crate) fn take_all(&mut self, device: &str) -> Vec<Shown> {
+        self.devices
+            .remove(device)
+            .map(|notes| notes.into_values().collect())
+            .unwrap_or_default()
+    }
+
     pub(crate) fn keep_only(&mut self, device: &str, active: &HashSet<String>) -> Vec<Shown> {
         if let Some(dismissed) = self.dismissed.get_mut(device) {
             dismissed.retain(|note| active.contains(&note.key));
@@ -176,10 +191,7 @@ impl Book {
 
     pub(crate) fn forget(&mut self, device: &str) -> Vec<Shown> {
         self.dismissed.remove(device);
-        self.devices
-            .remove(device)
-            .map(|notes| notes.into_values().collect())
-            .unwrap_or_default()
+        self.take_all(device)
     }
 
     pub(crate) fn dismissed(&mut self, device: &str, key: &str, shown: &Shown) {

@@ -185,14 +185,15 @@ fn read(
         .try_into()
         .expect("the payload was cut to exactly one contribution");
     let name = String::from_utf8(name).map_err(|_| PairingError::Malformed)?;
-    let name = cleaned(&name).ok_or(PairingError::Malformed)?;
+    let name = cleaned_name(&name).ok_or(PairingError::Malformed)?;
     Ok((contribution, name, description))
 }
 
 /// A received name is shown in the pairing prompt and kept as the device's label, so a peer
 /// mustn't be able to forge invisible, formatting or bidirectional characters into it, spoof a
 /// blank name, or make it unbounded: the sender's `shortened` only runs on well-behaved peers.
-fn cleaned(name: &str) -> Option<String> {
+#[must_use]
+pub fn cleaned_name(name: &str) -> Option<String> {
     let visible: String = name
         .chars()
         .filter(|character| !is_hidden(*character))

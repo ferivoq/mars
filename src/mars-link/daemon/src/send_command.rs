@@ -24,7 +24,7 @@ const EXIT_USAGE: i32 = 2;
 const EXIT_INTERRUPTED: i32 = 130;
 const PERCENT: u64 = 100;
 
-pub(crate) type DeviceRow = (String, String, String, String, bool);
+pub(crate) type DeviceRow = (String, String, String, String, bool, bool, u64);
 
 struct Request {
     to: Option<String>,
@@ -226,6 +226,8 @@ mod tests {
             link.to_owned(),
             String::new(),
             true,
+            true,
+            0,
         )
     }
 

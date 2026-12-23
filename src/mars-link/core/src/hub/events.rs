@@ -79,6 +79,11 @@ pub(crate) enum Command {
         key: PublicKey,
         reply: oneshot::Sender<bool>,
     },
+    Rename {
+        key: PublicKey,
+        given_name: Option<String>,
+        reply: oneshot::Sender<bool>,
+    },
     Send {
         key: PublicKey,
         message: Vec<u8>,

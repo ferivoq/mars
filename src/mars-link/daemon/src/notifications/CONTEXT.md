@@ -4,6 +4,11 @@ Device → laptop only. The app (`../../../app/CONTEXT.md`, "Notifications on th
 which notifications travel; the laptop shows what it is told through
 `org.freedesktop.Notifications` (mars-shell's notify module) and routes the answers back.
 
+A device whose `shows_notifications` is off (`SetShowsNotifications`) has its notes closed and
+later ones dropped here; the device isn't told and keeps sending, so turning it on again asks for
+the current ones with `mars.notification.resend` (an app without it shows only new ones).
+What the full queue had no room for is made up once it is empty (`catch_up`).
+
 ## Packets
 
 Device → laptop:

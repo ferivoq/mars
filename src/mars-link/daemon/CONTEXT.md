@@ -220,6 +220,11 @@ handshake authenticates both ends. Each accepted channel goes to `NodeHandle::ac
 Text and pictures, both ways, between the laptop and every linked device whose capabilities
 list `mars.clipboard` (an older app gets none until the laptop updates it).
 
+- With `shares_copies` off nothing copied here leaves, neither on a change nor when a link opens;
+  copies from a device still arrive, since sending one is the device's choice. Turning it off calls
+  off pictures on their way. Turning it on sends nothing copied before: the `Audience` of a copy is
+  set when it is made and kept in `clipboard.json`; a copy a restart finds and can't recognise
+  stays here.
 - Text: `mars.clipboard {text, timestamp}` (ms) on every change, and `mars.clipboard.connect
   {text, timestamp}` when a link opens, which the other side applies only if newer than its own
   change (0 means unknown and is ignored). A copy keeps the time it was made, wherever it was
@@ -305,10 +310,14 @@ display is on is unplaced for pointer sharing (`Pointers::set_output`, with its 
 ## D-Bus
 
 `org.mars.Link` on the session bus, object `/org/mars/Link`, interface `org.mars.Link1`:
-`Devices() -> a(ssssb)` (key, name, link: "" (not linked), "cable", "wifi_direct" (the network
+`Devices() -> a(ssssbbt)` (key, name, link: "" (not linked), "cable", "wifi_direct" (the network
 link runs through the laptop's direct group), "bluetooth" or "wifi" (any other network), last
-address, opens links), `SetOpensLinks(sb) -> b` (false for a device not paired; emits
-`DevicesChanged`),
+address, opens links, shows notifications, unix seconds last linked or 0), `SetOpensLinks(sb) -> b`
+and `SetShowsNotifications(sb) -> b` (false for a device not paired; emit `DevicesChanged`),
+`Rename(ss) -> b` (the name shown for a device, kept over a new pairing; "" is its own name again),
+`Preferences() -> (bbss)` (`preferences.json`: shares copies, direct Wi-Fi, the folder chosen for
+received files or "", Downloads/mars-link's own path) with `SetSharesCopies(b)`, `SetDirectWifi(b)`, `SetReceivedFolder(s)` ("" for
+Downloads/mars-link) and the signal `PreferencesChanged`,
 `StartPairing() -> s` (the pairing code text), `PairingClosesAt() -> t` (unix seconds the open
 window ends; 0 when none), `AnswerPairing(b) -> b` (false when no request is waiting),
 `CancelPairing()`, `Forget(s) -> b`, `Ping(s) -> b`, `LookNow()`; signals `DevicesChanged`,

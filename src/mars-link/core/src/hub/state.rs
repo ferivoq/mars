@@ -127,7 +127,7 @@ impl Hub {
     pub(super) fn view(&self, pair: &Pair) -> DeviceView {
         DeviceView {
             key: pair.key.to_string(),
-            name: pair.name.clone(),
+            name: pair.given_name.as_ref().unwrap_or(&pair.name).clone(),
             link: self.link_kind(pair.key),
             address: pair
                 .last_address

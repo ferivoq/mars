@@ -34,6 +34,7 @@ pub use pairing::JoinRequest;
 pub use pairing::Joining;
 pub use pairing::Paired;
 pub use pairing::PairingError;
+pub use pairing::cleaned_name;
 pub use pairing_code::DirectGroup;
 pub use pairing_code::PairingCode;
 pub use pairing_code::PairingCodeError;

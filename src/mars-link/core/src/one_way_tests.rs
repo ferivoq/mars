@@ -71,6 +71,7 @@ fn seeded(name: &str, me: &Identity, peer: &Identity, secret: [u8; 32]) -> (Path
     let pair = Pair {
         key: peer.public(),
         name: name.to_owned(),
+        given_name: None,
         secret: PairSecret::from_bytes(secret),
         last_accepted: None,
         last_address: None,

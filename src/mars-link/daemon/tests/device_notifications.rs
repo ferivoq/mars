@@ -5,8 +5,10 @@
 )]
 
 use std::collections::HashMap;
+use std::time::Duration;
 
 use mars_link_proto::PairingCode;
+use mars_link_proto::RecordReader;
 use mars_link_proto::Session;
 use serde_json::Value;
 use serde_json::json;
@@ -14,6 +16,7 @@ use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio::time;
 use zbus::Connection;
+use zbus::Proxy;
 use zbus::interface;
 use zbus::zvariant;
 use zbus::zvariant::OwnedValue;
@@ -26,12 +29,15 @@ use common::announce_and_be_dialled;
 use common::identity_dialled_by;
 use common::link_proxy;
 use common::pair;
+use common::read_record;
 use common::send_packet;
 use common::wait_until_linked;
 
 const NOTE: &str = "mars.notification";
+const RESEND: &str = "mars.notification.resend";
 const MOST_SHOWN: u64 = 40;
 const POSTED_MS: u64 = 1_797_859_827_040;
+const QUIET_FOR: Duration = Duration::from_secs(1);
 const PNG: &str = "iVBORw0KGgo=";
 const PNG_HASH: &str = "4c4b6a3be1314ab8";
 
@@ -96,7 +102,10 @@ struct Desk {
     _running: Running,
     _server: Connection,
     heard: mpsc::UnboundedReceiver<Heard>,
+    proxy: Proxy<'static>,
+    device: String,
     stream: TcpStream,
+    records: RecordReader,
     session: Session,
 }
 
@@ -126,19 +135,45 @@ impl Desk {
         let _: () = proxy.call("CancelPairing", &()).await.unwrap();
         let device = identity_dialled_by(&laptop);
         let (code, paired) = pair(&proxy, &device).await;
-        let (stream, _records, session) = announce_and_be_dialled(&device, &code, &paired).await;
+        let (stream, records, session) = announce_and_be_dialled(&device, &code, &paired).await;
         wait_until_linked(&proxy).await;
         Self {
             _running: running,
             _server: server,
             heard,
+            proxy,
+            device: device.public().to_string(),
             stream,
+            records,
             session,
         }
     }
 
     async fn send(&mut self, kind: &str, body: Value) {
         send_packet(&mut self.stream, &mut self.session.sealer, kind, body).await;
+    }
+
+    async fn asked_to(&mut self, kind: &str) {
+        let asked = async {
+            loop {
+                let record = read_record(&mut self.stream, &mut self.records).await;
+                let message = self.session.opener.open(&record).unwrap();
+                let packet = message.and_then(|m| serde_json::from_slice::<Value>(&m).ok());
+                if packet.is_some_and(|packet| packet["type"] == kind) {
+                    return;
+                }
+            }
+        };
+        time::timeout(WAIT, asked).await.unwrap();
+    }
+
+    async fn shows_notifications(&self, on: bool) {
+        let paired: bool = self
+            .proxy
+            .call("SetShowsNotifications", &(&self.device, on))
+            .await
+            .unwrap();
+        assert!(paired);
     }
 
     async fn next(&mut self) -> Heard {
@@ -214,6 +249,28 @@ async fn an_old_note_asks_for_no_toast_and_a_resent_one_is_not_shown_again() {
     desk.send("mars.notification.active", json!({ "keys": ["new"] }))
         .await;
     assert_eq!(desk.next_closed().await, old.id);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_device_whose_notifications_are_hidden_shows_none_until_shown_again() {
+    let mut desk = Desk::with_a_linked_device("hidden-notes").await;
+    let able = json!({ "incomingCapabilities": [RESEND], "outgoingCapabilities": [NOTE] });
+    desk.send("mars.capabilities", able).await;
+    desk.send(NOTE, note("first", "hi", POSTED_MS, false)).await;
+    let first = desk.next_shown().await;
+
+    desk.shows_notifications(false).await;
+    assert_eq!(desk.next_closed().await, first.id);
+    desk.send(NOTE, note("hidden", "unseen", POSTED_MS + 1, false))
+        .await;
+    time::sleep(QUIET_FOR).await;
+    assert!(desk.heard.is_empty(), "nothing shows while hidden");
+
+    desk.shows_notifications(true).await;
+    desk.asked_to(RESEND).await;
+    desk.send(NOTE, note("later", "seen", POSTED_MS + 2, false))
+        .await;
+    assert_eq!(desk.next_shown().await.body, "seen");
 }
 
 #[tokio::test(flavor = "current_thread")]

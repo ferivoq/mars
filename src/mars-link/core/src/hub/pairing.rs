@@ -188,10 +188,14 @@ impl Hub {
         direct_group: Option<Group>,
     ) {
         log::info!("paired with {} ({})", paired.peer_name, paired.peer);
+        let given_name = self
+            .pair(paired.peer)
+            .and_then(|pair| pair.given_name.clone());
         self.pairs.retain(|pair| pair.key != paired.peer);
         self.pairs.push(Pair {
             key: paired.peer,
             name: paired.peer_name,
+            given_name,
             secret: paired.secret,
             last_accepted: None,
             last_address: address,
@@ -217,6 +221,16 @@ impl Hub {
         if self.pairing.take().is_some() {
             self.notify(Notice::PairingEnded);
         }
+    }
+
+    pub(super) fn rename(&mut self, key: PublicKey, given_name: Option<String>) -> bool {
+        let Some(pair) = self.pairs.iter_mut().find(|pair| pair.key == key) else {
+            return false;
+        };
+        pair.given_name = given_name.filter(|given| *given != pair.name);
+        self.save_pairs();
+        self.notify(Notice::DevicesChanged);
+        true
     }
 
     pub(super) fn forget(&mut self, key: PublicKey) -> bool {

@@ -32,6 +32,7 @@ mod path_watch;
 mod phone_book;
 mod phone_numbers;
 mod pointers;
+mod preferences;
 mod presses;
 mod reach;
 mod readable_fd;
@@ -80,6 +81,7 @@ use crate::network_events::NetworkEvents;
 use crate::notifications::Notifications;
 use crate::phone_book::PhoneBook;
 use crate::pointers::Pointers;
+use crate::preferences::Preferences;
 use crate::reach::Reach;
 use crate::setup::Setup;
 use crate::setup::SetupParts;
@@ -169,15 +171,22 @@ async fn run(options: Options) -> anyhow::Result<()> {
         longest_between_rounds: LONGEST_BETWEEN_ROUNDS,
     })?;
     let system = system_bus(radios).await;
-    let (reach, setup, following) =
-        reach_and_setup(system.clone(), &handle, name, &state_dir).await;
+    let preferences = Preferences::load(&state_dir);
+    let (reach, setup, following) = reach_and_setup(
+        system.clone(),
+        &handle,
+        name,
+        &state_dir,
+        preferences.clone(),
+    )
+    .await;
     let universal = radios.on().then(|| universal::start(&state_dir)).flatten();
     let shared = universal.as_ref().map(|running| running.universal.clone());
     let bluetooth = bluetooth::start(shared.is_some(), system.as_ref(), &handle, &state_dir).await;
     let devices = Devices::load(&state_dir);
     let pointers = Pointers::new(shared.clone(), bluetooth.clone(), &devices);
-    let (files, file_events) = FileTransfers::new(handle.clone(), &devices);
-    let clipboard = watched_clipboard(radios, &handle, &devices, &files);
+    let (files, file_events) = FileTransfers::new(handle.clone(), &devices, preferences.clone());
+    let clipboard = watched_clipboard(radios, &handle, &devices, &files, preferences.clone());
     let (displays, displaying) =
         Displays::start(handle.clone(), pointers.clone(), radios, &devices);
     let (sound, sounding) = Sound::start(handle.clone(), radios, &state_dir, &devices);
@@ -192,6 +201,7 @@ async fn run(options: Options) -> anyhow::Result<()> {
         sound: sound.clone(),
         cameras: cameras.clone(),
         devices: devices.clone(),
+        preferences,
     })
     .await?;
     let _displays = displaying.run(bus.clone());
@@ -294,10 +304,11 @@ async fn reach_and_setup(
     node: &NodeHandle,
     laptop: String,
     state_dir: &Path,
+    preferences: Preferences,
 ) -> (Reach, Setup, Option<Following>) {
     let user = user_name();
     let group = system.clone().map(|system| GroupUnit::new(system, &user));
-    let (reach, woken) = Reach::new(group, &user);
+    let (reach, woken) = Reach::new(group, &user, preferences);
     let following = match &system {
         Some(system) => Some(Following {
             woken,
@@ -329,10 +340,16 @@ fn watched_clipboard(
     node: &NodeHandle,
     devices: &Devices,
     files: &FileTransfers,
+    preferences: Preferences,
 ) -> Option<Clipboard> {
-    radios
-        .on()
-        .then(|| Clipboard::start(node.clone(), devices.clone(), files.transfers()))
+    radios.on().then(|| {
+        Clipboard::start(
+            node.clone(),
+            devices.clone(),
+            files.transfers(),
+            preferences,
+        )
+    })
 }
 
 async fn claim_bus(service: LinkService) -> anyhow::Result<zbus::Connection> {

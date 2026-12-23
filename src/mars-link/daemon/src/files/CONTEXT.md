@@ -5,9 +5,11 @@ The daemon's side of `../../../files` (see its CONTEXT.md for the wire and flow 
 - Every link message goes through `FileTransfers::on_message` first (features.rs). Offers are
   accepted at once from any paired device, unless the download folder's filesystem lacks the
   total plus 64 MiB: refused with the free bytes, and a notification says so.
-- Received files land in `$XDG_DOWNLOAD_DIR`, else `XDG_DOWNLOAD_DIR` from `user-dirs.dirs`,
-  else `~/Downloads`, in `mars-link/`. Each is written as `.mars-link-<transfer>-<index>.part`
-  and renamed with `RENAME_NOREPLACE` to its name, or "name (2).ext", "(3)" ...: never over
+- Received files land in the folder chosen in Settings while it is there (`preferences.rs`: with
+  its drive unplugged a file still has somewhere to go), else in `mars-link/` in
+  `$XDG_DOWNLOAD_DIR`, else in `XDG_DOWNLOAD_DIR` from `user-dirs.dirs`, else in `~/Downloads`.
+  Each is written as `.mars-link-<transfer>-<index>.part` and renamed with `RENAME_NOREPLACE` to
+  its name, or "name (2).ext", "(3)" ...: never over
   another file. Unfinished parts are deleted.
 - Notifications (the daemon's one `Notifier`, `../desktop_notice.rs`): a progress one (suppress-sound, `value` hint)
   once a transfer has run 2 s, every 2 s, replaced by the end: "Sent 2 photos to Tab", "Saved

@@ -94,6 +94,13 @@ impl Hub {
             Command::Forget { key, reply } => {
                 reply.send(self.forget(key)).ok();
             }
+            Command::Rename {
+                key,
+                given_name,
+                reply,
+            } => {
+                reply.send(self.rename(key, given_name)).ok();
+            }
             Command::Send {
                 key,
                 message,
