@@ -17,7 +17,7 @@ const builtIn = [
 	},
 	{
 		label: "Dictation.",
-		text: "Hold a key and talk. It types, and the audio never leaves the laptop.",
+		text: "Turn it on once, then hold a key and talk. It types, and the audio never leaves the laptop.",
 	},
 	{
 		label: "Store.",
