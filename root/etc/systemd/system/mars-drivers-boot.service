@@ -1,7 +1,8 @@
 # A driver trial counts its boots and the mask is written again (/usr/lib/mars/root/drivers boot): the
 # restart after the install is the trial, and the next boot without Keep goes back, so the
 # built-in driver drives the card on that same boot. The modprobe files live in /run, so each
-# boot writes them from /var/lib/mars-drivers before udev or modules-load loads any driver;
+# boot writes them from /var/lib/mars-drivers before udev or modules-load loads any driver (the
+# udev daemon keeps the rules it read at its start for a few seconds, so before that too);
 # only after the root (and the folder it reads) is writable, not after every local mount,
 # which may wait for udev. Runs when there is a trial, a mask, or nvidia-utils' nouveau
 # blacklist to take the place of.
@@ -11,7 +12,7 @@ DefaultDependencies=no
 Conflicts=shutdown.target
 After=systemd-remount-fs.service
 RequiresMountsFor=/var/lib/mars-drivers
-Before=systemd-udev-trigger.service systemd-modules-load.service shutdown.target
+Before=systemd-udevd.service systemd-udev-trigger.service systemd-modules-load.service shutdown.target
 ConditionPathExists=|/var/lib/mars-drivers/trial
 ConditionPathExists=|/var/lib/mars-drivers/off
 ConditionPathExists=|/usr/lib/modprobe.d/nvidia-utils.conf

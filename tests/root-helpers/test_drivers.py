@@ -348,6 +348,12 @@ class Drivers(unittest.TestCase):
         self.assertFalse((self.state / "trial").is_symlink())
         self.assertEqual(self.read("trial")["to"], "nvidia")
 
+    def test_boot_unit_writes_the_modprobe_files_before_anything_reads_them(self):
+        unit = Path(__file__).parents[2] / "root/etc/systemd/system/mars-drivers-boot.service"
+        before = next(line for line in unit.read_text().splitlines() if line.startswith("Before="))
+        for reader in ("systemd-udevd", "systemd-udev-trigger", "systemd-modules-load"):
+            self.assertIn(f"{reader}.service", before)
+
 
 if __name__ == "__main__":
     unittest.main()
