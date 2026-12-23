@@ -302,7 +302,9 @@ impl Sources for Topics {
     }
 
     fn hotspot(&self) -> Option<bool> {
-        Some(text_of(self.get("wifi.hotspot")?, "state") == "on")
+        let hotspot = self.get("wifi.hotspot")?;
+        let on = text_of(hotspot, "state") == "on";
+        (on || flag_of(hotspot, "can_host")).then_some(on)
     }
 
     fn dnd(&self) -> Option<bool> {
@@ -433,7 +435,7 @@ mod tests {
         let hotspot_on = st["hotspot"] == true;
         t.insert(
             "wifi.hotspot".into(),
-            json!({"state": if hotspot_on { "on" } else { "off" }}),
+            json!({"state": if hotspot_on { "on" } else { "off" }, "can_host": true}),
         );
         if let Some(w) = st.get("wifi").filter(|w| !w.is_null()) {
             let mut o = Objects::new();

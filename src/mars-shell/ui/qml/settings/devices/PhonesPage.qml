@@ -55,6 +55,7 @@ SettingsPage {
 
     Topic { id: linkTopic; name: "link" }
     Topic { id: arrangementTopic; name: "arrangement" }
+    Topic { id: wifiTopic; name: "wifi" }
 
     titleTrail: Button {
         objectName: "link.rescan"
@@ -96,5 +97,6 @@ SettingsPage {
         visible: page.present && page.preferences !== null
         preferences: page.preferences ?? ({})
         group: page.link.group ?? ({})
+        canHost: !!wifiTopic.data.can_host
     }
 }

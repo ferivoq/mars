@@ -37,7 +37,9 @@ online, so nothing locks for want of a signal. The Store, Drivers and Depth use 
   core knows as `$USER`) is another user's run, read as `"off"` with no reason, since that run
   owns the folder and a refused run of this user leaves nothing there. The name from
   `~/.config/mars/hotspot.json` (never its password); `iw dev ap0 station dump` for who is on
-  it, while it's on and the panel shows.
+  it, while it's on and the panel shows. Whether the card can host at all is iwd's
+  `Adapter.SupportedModes` holding "ap", read for the shown device's card; mars-link's Direct Wi-Fi
+  link is the same kind of access point, so Settings hides its row by the same field.
 
 ## iwd facts
 

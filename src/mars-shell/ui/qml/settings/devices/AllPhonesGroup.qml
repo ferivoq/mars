@@ -7,6 +7,7 @@ Column {
     required property PhonesPage page
     required property var preferences
     required property var group
+    required property bool canHost
     readonly property string usualFolder: Shell.shownPath(preferences.usual_folder ?? "")
     readonly property string chosenFolder: Shell.shownPath(preferences.chosen_folder ?? "")
     readonly property bool directFailed: !!preferences.direct_wifi && group.state === "error"
@@ -30,6 +31,7 @@ Column {
         }
         SettingsRow {
             objectName: "link.group"
+            visible: all.canHost
             lead: Tokens.glyphDirectLink
             title: "Direct Wi-Fi link"
             sub: all.directFailed ? `Not working: ${all.group.detail}`

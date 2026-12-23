@@ -130,6 +130,7 @@ Page {
                 width: parent.width
                 SettingsRow {
                     objectName: "wifi.row.hotspot"
+                    visible: !!page.panel.s.can_host
                     title: "Personal Hotspot"
                     value: page.panel.s.hotspot ?? ""
                     valueNum: true

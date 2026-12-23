@@ -2716,7 +2716,7 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   `resolvectl dns` (3 s each; netlink later if wanted); the captive portal probe
   `http://nmcheck.gnome.org/check_network_status.txt` (5 s, re-checked after 300 s).
 - State `wifi {state: "loading"|"noiwd"|"nodevice"|"off"|"connecting"|"disconnecting"|
-  "disconnected"|"connected"|"roaming"|"ap", powered: b, scanning: b, network: {id, name, bars: i,
+  "disconnected"|"connected"|"roaming"|"ap", powered: b, can_host: b, scanning: b, network: {id, name, bars: i,
   dbm: i?}?, joining: s?, portal: b?, subtitle: s, error: s?, bar: {glyph, tooltip}}`.
   List `wifi.networks` (subscribed while the panel shows) `{id: path, name, security: s,
   known: b, open: b, enterprise: b, bars: i, dbm: i?, joining: b, asking: b, error: s?, sub: s?,
@@ -2790,7 +2790,9 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   `hotspot.pass_new` -> `{id}`, `hotspot.pass_remove {id}`, `hotspot.random_password`,
   `util.qr {text}` -> `{rows: [s]}`.
 - Root: unchanged (`/usr/lib/mars/root/hotspot`, its unit, the polkit rule).
-- **As built:** the `wifi` module owns it; the hub routes `hotspot.*` there. `wifi.hotspot` is the
+- **As built:** the `wifi` module owns it; the hub routes `hotspot.*` there. `can_host` (in `wifi` and
+  `wifi.hotspot`): the Wi-Fi card can be an access point (iwd's `SupportedModes`), which the hotspot and
+  mars-link's Direct Wi-Fi link both need; the ui and the launcher offer neither without it. `wifi.hotspot` is the
   short form (no password) for the main page and the launcher. **As built (acting):** topic `hotspot {state, running, subtitle, summary, error?, pending, clients,
   blocked, name?, password?, vpn?, approve?, passes?}` (the last five once the settings file
   exists; `error` is also, while off, why a run since the last start gave up, whoever started

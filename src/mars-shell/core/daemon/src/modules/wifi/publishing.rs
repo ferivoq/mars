@@ -54,16 +54,18 @@ impl Watcher {
                 self.uplink,
             ),
         );
-        self.publish_hotspot(on, running, asked, summary).await;
+        self.publish_hotspot(s.can_host, running, asked, summary)
+            .await;
     }
 
     pub(super) async fn publish_hotspot(
         &self,
-        on: bool,
+        can_host: bool,
         running: bool,
         asked: Option<hotspot::Power>,
         summary: String,
     ) {
+        let on = self.hotspot_on();
         let settings = hotspot::settings().await;
         let pending = if on {
             self.hotspot
@@ -77,7 +79,7 @@ impl Watcher {
         let name = settings.as_ref().and_then(|s| s.get("name")).cloned();
         self.ctx.state(
             "wifi.hotspot",
-            json!({"state": self.hotspot.shown.get("state"), "running": running,
+            json!({"state": self.hotspot.shown.get("state"), "running": running, "can_host": can_host,
                    "summary": summary, "name": name, "pending": pending, "clients": self.stations.len()}),
         );
         let shown = hotspot::Shown {

@@ -142,7 +142,8 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
   what says the row scrolls. The scroll bar is always shown then, and thick enough to drag, since
   a mouse has no sideways scroll; the mouse wheel moves one device per notch.
 - "Rescan nearby devices" (`link.look` without a key) shows only while some device is out of reach.
-- "Direct Wi-Fi link" words `link.group`'s "error" with the helper's reason. "starting" and
+- "Direct Wi-Fi link" shows only while `wifi.can_host` (the card can be an access point). It words
+  `link.group`'s "error" with the helper's reason. "starting" and
   "waiting" (Wi-Fi not connected yet) say nothing.
 - The pairing card: left a stage (`pairStage`) with three faces that blur into each other
   (`BlurFade`): the pairing code, the setup network's Wi-Fi code, and the asking device
