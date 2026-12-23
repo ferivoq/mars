@@ -60,7 +60,7 @@ lines "packaged layout" "$(
   share/mars/store/curated/browsers.toml share/mars/welcome/curiosity.webp \
   share/mars/dbus/org.freedesktop.FileManager1.service share/mars/dbus/org.freedesktop.Notifications.service \
   lib/mars/bin/mars-theme lib/mars/bin/mars-shell lib/mars/libexec/mars-first-login lib/mars/libexec/mars-refresh \
-  lib/mars/libexec/mars-desktop-recover lib/mars/libexec/mars-hyprland lib/mars/libexec/mars-powered-by \
+  lib/mars/libexec/mars-desktop-recover lib/mars/libexec/mars-powered-by \
   lib/mars/shims/xdg-open \
   lib/systemd/user/mars-core.service lib/systemd/user/mars-first-login.service \
   'lib/systemd/user/app-mars\x2dclipboard.slice' lib/systemd/user/hypridle.service.d/settings.conf \

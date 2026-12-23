@@ -199,7 +199,7 @@ refused. The partition is only sure to hold two images: the main one and one und
     outside the snapshot. Not while a process holds the lock. Noted by `mark`, the check and the
     next `prepare`;
   - a watched unit is `failed` or has restarted 3 times this boot (`NRestarts`). Hyprland's
-    crashes count too: start-hyprland restarts it inside the same unit, and `mars-hyprland`
+    crashes count too: start-hyprland restarts it inside the same unit, and `session-hyprland`
     notes each in `/run/user/UID/mars/desktop-crashes` (the third in 5 minutes starts safe
     mode); a new one starts its stay-up count again. A system unit leaves the session able to
     show the notice, so the check waits. A user unit is the session itself (mars-ui draws the

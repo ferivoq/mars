@@ -15,7 +15,7 @@
 #   image rebuilt (linux reinstalled): each boot restarts by itself after the third crash, and
 #   the fourth starts the undo entry, bringing 2 back with the image it ran on
 # - a desktop whose crashes start it again inside its own unit (start-hyprland), noted only by
-#   mars-hyprland: the boot after three restarts by itself
+#   session-hyprland: the boot after three restarts by itself
 # - a kernel panic restarts in 10 s and uses one try
 # - a system unit that gives up: the boot waits, no restart, the notice is noted
 # - a mount that fails: the emergency shell restarts instead, three times, then the undo
@@ -640,7 +640,7 @@ section_desktop() {
   echo "== a desktop that crashed three times inside its own unit"
   local log
   # Hyprland's stand-in, kept up by start-hyprland through its crashes: one run of the unit, the
-  # crashes only in mars-hyprland's note. The boot after the flag is set takes the flag away and
+  # crashes only in session-hyprland's note. The boot after the flag is set takes the flag away and
   # notes a crash every 15 s once the check is looking, three in all: each comes before the unit
   # has been up 20 s since the last, and the third (safe mode) only after 20 s in all
   vm 'mkdir -p ~/.config/systemd/user && cat >~/.config/systemd/user/wayland-wm@.service' <<'EOF'

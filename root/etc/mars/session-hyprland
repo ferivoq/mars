@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hyprland, as start-hyprland runs it (--path, from the session entry setup.sh writes).
+# Hyprland, as start-hyprland runs it (--path, from mars-session@.service).
 # start-hyprland adds --safe-mode after a crash, which starts without the config: here a crash
 # restarts the whole desktop instead, and only the third within 5 minutes gets safe mode.
 # --locked (the screen was locked when it crashed) leaves a note, and mars-desktop-recover

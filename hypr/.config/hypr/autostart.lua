@@ -13,7 +13,7 @@ local function feature_off(id)
 end
 
 hl.on("hyprland.start", function()
-    -- After a crash (mars-hyprland restarted this Hyprland): the services get the new instance
+    -- After a crash (session-hyprland restarted this Hyprland): the services get the new instance
     hl.exec_cmd(mars_libexec_dir .. "mars-desktop-recover")
 
     -- Dev mode: plugins built for an older Hyprland (updated without setup.sh) are rebuilt and

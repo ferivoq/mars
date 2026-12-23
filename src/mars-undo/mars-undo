@@ -1123,7 +1123,7 @@ check() {
 }
 
 # Hyprland that crashed is started again by start-hyprland inside the same unit, which systemd
-# never counts as a restart: mars-hyprland notes each crash in the session's runtime folder (the
+# never counts as a restart: session-hyprland notes each crash in the session's runtime folder (the
 # last 5 minutes of them; the third there starts it in safe mode), read as that user. "MOST NOTES":
 # the most any user has, then every user's notes, which change with each crash however many
 # notes it leaves (a crash drops those older than 5 minutes) and whichever user's it was.
