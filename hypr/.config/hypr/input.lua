@@ -1,6 +1,6 @@
 -- The keymap: [input] in ~/.config/mars/settings.toml (kb_layout, kb_variant, kb_model,
--- kb_options), written by Settings > Keyboard & Mouse. mars-core runs this file again (hyprctl
--- eval dofile) after a keymap change, so a choice applies at once; running it resets the active
+-- kb_options, num_lock, swap_alt_super), written by Settings > Keyboard & Mouse. mars-core runs
+-- this file again (hyprctl eval dofile) after a keymap change, so a choice applies at once; running it resets the active
 -- layout, so it holds the keymap only. Without them the keyboard is the system's. Key repeat and
 -- the pointer are input-feel.lua's.
 local chosen = dofile(mars_hypr_dir .. "mars-settings.lua")("input")
@@ -76,12 +76,37 @@ end
 local system = system_keyboard()
 local keyboard = text(chosen.kb_layout) and {} or system
 
+local options = text(chosen.kb_options) or without_terminate(system.options)
+
 hl.config({
     input = {
         kb_layout = text(chosen.kb_layout) or keyboard.layout or "us",
         kb_variant = text(chosen.kb_variant) or keyboard.variant or "",
         kb_model = text(chosen.kb_model) or keyboard.model or "",
-        kb_options = text(chosen.kb_options) or without_terminate(system.options),
+        kb_options = options,
         kb_rules = "",
+        -- setting it sets the keymap again, so it is here and not in input-feel.lua
+        numlock_by_default = chosen.num_lock == true,
     },
 })
+
+-- Keyboards made for a Mac have Alt and Super the other way round: the ones named in swap_alt_super
+-- (Hyprland's names, a comma between) get them swapped. Only the left ones, so the right Alt stays
+-- AltGr. Hyprland numbers devices with one name in the order they arrive ("NAME-1"). What hl.device
+-- set stays until a reload, so one swapped before gets the plain options back.
+local SWAP = "altwin:swap_lalt_lwin"
+local SAME_NAME_MOST = 2
+local swapped = {}
+for name in (text(chosen.swap_alt_super) or ""):gmatch("[^,]+") do
+    swapped[name] = true
+end
+mars_keyboards_set = mars_keyboards_set or {}
+for name in pairs(swapped) do
+    mars_keyboards_set[name] = true
+end
+for name in pairs(mars_keyboards_set) do
+    local own = swapped[name] and (options ~= "" and options .. "," or "") .. SWAP or options
+    for again = 0, SAME_NAME_MOST do
+        hl.device({ name = again == 0 and name or name .. "-" .. again, kb_options = own })
+    end
+end
