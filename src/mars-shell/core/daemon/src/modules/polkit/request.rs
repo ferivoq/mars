@@ -2,6 +2,7 @@ use serde_json::json;
 use tokio::process::Command;
 
 use super::agent::{AgentError, Begin, Verdict};
+use super::naming::naming_its_target;
 use crate::hub::Hub;
 use crate::util::requester::Requester;
 
@@ -45,10 +46,14 @@ impl Request {
         let program = ["command_line", "program"]
             .iter()
             .find_map(|key| begin.details.get(*key).filter(|value| !value.is_empty()));
-        let message = if begin.message.is_empty() {
-            NO_MESSAGE
-        } else {
-            &begin.message
+        let named = begin
+            .details
+            .get("command_line")
+            .and_then(|command| naming_its_target(&begin.action_id, command));
+        let message = match named.as_deref() {
+            Some(named) => named,
+            None if begin.message.is_empty() => NO_MESSAGE,
+            None => &begin.message,
         };
         let requester = match begin
             .details
