@@ -17,7 +17,8 @@ use super::out_of_tree::any_alias_matches;
 use super::page;
 use super::places::Places;
 use super::settling::Settling;
-use super::trial_file::{OffReason, Trial, TrialState};
+use super::trial_file::{OffReason, Trial, TrialStage, TrialState};
+use super::{NoticeChange, TrialNotice, can_be_kept, notice, trial_with_stage};
 use crate::util::fingerprint_readers::KNOWN_READERS;
 
 mod offer_notes;
@@ -330,23 +331,32 @@ fn a_driver_still_loaded_after_its_removal_waits_for_a_restart_to_finish() {
     assert_eq!(machine.page()["restart"], json!("to_finish"));
 }
 
-#[test]
-fn the_trial_says_whether_the_tried_driver_drives_the_card() {
-    let machine = Machine::new("trial");
-    machine.pci(LAPTOP_NVIDIA, DISPLAY, ("10de", "2684"), Some("nvidia"));
+fn trying_nvidia(name: &str, bound_to: &str, boots: u32) -> Machine {
+    let machine = Machine::new(name);
+    machine.pci(LAPTOP_NVIDIA, DISPLAY, ("10de", "2684"), Some(bound_to));
     machine.kernel("7.3.6-arch1-1", "linux");
     machine.running("7.3.6-arch1-1", "");
     machine.package("nvidia-open", BOOTED_AT - 60);
-    machine.loaded("nvidia");
+    machine.loaded(bound_to);
     machine.file(
         "var/lib/mars-drivers/trial",
         &format!(
             "device={LAPTOP_NVIDIA}\nto=nvidia\nfrom=nouveau\npackages=nvidia-open\n\
-             started=1765000000\nboots=1\n"
+             started=1765000000\nboots={boots}\n"
         ),
     );
+    machine
+}
+
+fn trial_stage(machine: &Machine) -> Option<TrialStage> {
+    trial_with_stage(&Places::under(machine.root.clone())).1
+}
+
+#[test]
+fn a_tried_driver_that_drives_the_card_after_the_restart_can_be_kept() {
+    let machine = trying_nvidia("trial", "nvidia", 1);
     let page = machine.page();
-    assert_eq!(page["trial"]["bound"], json!(true));
+    assert_eq!(page["trial"]["stage"], json!("running"));
     assert_eq!(page["trial"]["device"], json!(nvidia_id()));
     assert_eq!(page["off"], Value::Null);
     assert_eq!(
@@ -354,6 +364,65 @@ fn the_trial_says_whether_the_tried_driver_drives_the_card() {
         json!("NVIDIA driver 620.73.04")
     );
     assert_eq!(choice(&page, &nvidia_id(), "nvidia")["in_use"], json!(true));
+    let stage = trial_stage(&machine);
+    assert_eq!(stage, Some(TrialStage::Running));
+    let note = notice::trial_note(TrialStage::Running).unwrap();
+    assert_eq!(
+        note["actions"],
+        json!([["keep", "Keep"], ["back", "Go back"]])
+    );
+    assert!(can_be_kept(stage).is_ok());
+}
+
+#[test]
+fn a_driver_installed_and_not_restarted_into_asks_nothing_yet() {
+    for bound_to in ["nouveau", "nvidia"] {
+        let machine = trying_nvidia("trial-to-restart", bound_to, 0);
+        assert_eq!(machine.page()["trial"]["stage"], json!("to_restart"));
+        let stage = trial_stage(&machine);
+        assert_eq!(stage, Some(TrialStage::ToRestart));
+        assert_eq!(stage.and_then(notice::trial_note), None);
+        assert_eq!(can_be_kept(stage).unwrap_err().code, "refused");
+    }
+}
+
+#[test]
+fn a_tried_driver_that_does_not_drive_the_card_after_the_restart_did_not_start() {
+    let machine = trying_nvidia("trial-not-running", "nouveau", 1);
+    assert_eq!(machine.page()["trial"]["stage"], json!("not_running"));
+    let stage = trial_stage(&machine);
+    assert_eq!(stage, Some(TrialStage::NotRunning));
+    let note = notice::trial_note(TrialStage::NotRunning).unwrap();
+    assert_eq!(note["actions"], json!([["back", "Go back"]]));
+    assert_eq!(can_be_kept(stage).unwrap_err().code, "refused");
+}
+
+#[test]
+fn the_trial_notice_waits_for_the_restart_and_leaves_when_a_new_trial_begins() {
+    let trial_started_at = |started: i64| Trial {
+        address: LAPTOP_NVIDIA.to_string(),
+        to: "nvidia".to_string(),
+        from: "nouveau".to_string(),
+        boots: 0,
+        started,
+    };
+    let (first, second) = (trial_started_at(1), trial_started_at(2));
+    let mut notice = TrialNotice::default();
+    assert_eq!(
+        notice.change(Some(&first), Some(TrialStage::ToRestart)),
+        None
+    );
+    let posted = notice.change(Some(&first), Some(TrialStage::NotRunning));
+    assert!(matches!(posted, Some(NoticeChange::Post(_))));
+    assert_eq!(
+        notice.change(Some(&first), Some(TrialStage::NotRunning)),
+        None
+    );
+    assert_eq!(
+        notice.change(Some(&second), Some(TrialStage::ToRestart)),
+        Some(NoticeChange::Withdraw)
+    );
+    assert_eq!(notice.change(None, None), None);
 }
 
 #[test]

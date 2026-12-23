@@ -39,7 +39,7 @@ use crate::util::online::OnlineWatch;
 use facts::{Facts, Kept};
 use offer_notes::OfferNotes;
 use places::Places;
-use trial_file::TrialState;
+use trial_file::{Trial, TrialStage, TrialState};
 use watches::{Watched, Watches};
 
 const PAGE: &str = "drivers";
@@ -184,6 +184,12 @@ impl Page {
     }
 }
 
+#[derive(Debug, PartialEq)]
+enum NoticeChange {
+    Post(Value),
+    Withdraw,
+}
+
 #[derive(Default)]
 struct TrialNotice {
     posted_for: Option<i64>,
@@ -192,35 +198,42 @@ struct TrialNotice {
 impl TrialNotice {
     async fn publish(&mut self, ctx: &Ctx, places: &Places) {
         let places = places.clone();
-        let read = tokio::task::spawn_blocking(move || trial_with_binding(&places)).await;
-        let (state, bound) = match read {
+        let read = tokio::task::spawn_blocking(move || trial_with_stage(&places)).await;
+        let (state, stage) = match read {
             Ok(read) => read,
             Err(error) => return log::warn!("drivers: reading the trial: {error}"),
         };
-        ctx.state(TRIAL_TOPIC, state.to_json(bound));
-        match &state.trial {
-            Some(trial) if self.posted_for != Some(trial.started) => {
-                self.posted_for = Some(trial.started);
-                if !ctx
-                    .hub
-                    .tell("notify", "notify.post", notice::trial_note(bound))
-                {
+        ctx.state(TRIAL_TOPIC, state.to_json(stage));
+        match self.change(state.trial.as_ref(), stage) {
+            Some(NoticeChange::Post(note)) => {
+                if !ctx.hub.tell("notify", "notify.post", note) {
                     log::warn!("drivers: a driver trial waits, and notify isn't running");
                 }
             }
-            None if self.posted_for.take().is_some() => {
+            Some(NoticeChange::Withdraw) => {
                 ctx.hub
                     .tell("notify", "notify.withdraw", json!({"key": notice::KEY}));
             }
-            Some(_) | None => {}
+            None => {}
         }
+    }
+
+    fn change(&mut self, trial: Option<&Trial>, stage: Option<TrialStage>) -> Option<NoticeChange> {
+        let Some((trial, note)) = trial.zip(stage.and_then(notice::trial_note)) else {
+            return self.posted_for.take().map(|_| NoticeChange::Withdraw);
+        };
+        if self.posted_for == Some(trial.started) {
+            return None;
+        }
+        self.posted_for = Some(trial.started);
+        Some(NoticeChange::Post(note))
     }
 }
 
-fn trial_with_binding(places: &Places) -> (TrialState, bool) {
+fn trial_with_stage(places: &Places) -> (TrialState, Option<TrialStage>) {
     let state = TrialState::read(&places.state_folder());
-    let bound = state.bound(|address| pci_function::driver_of(&places.system("/"), address));
-    (state, bound)
+    let stage = state.stage(|address| pci_function::driver_of(&places.system("/"), address));
+    (state, stage)
 }
 
 fn answer(ctx: &Ctx, places: &Places, cmd: Cmd) {
@@ -305,18 +318,10 @@ fn keep(ctx: &Ctx, places: &Places, cmd: Cmd) {
 }
 
 async fn kept(places: Places) -> Result<Value, CmdError> {
-    let (state, bound) = tokio::task::spawn_blocking(move || trial_with_binding(&places))
+    let (_, stage) = tokio::task::spawn_blocking(move || trial_with_stage(&places))
         .await
         .map_err(|error| CmdError::new("failed", error.to_string()))?;
-    if state.trial.is_none() {
-        return Err(CmdError::not_found("no driver is being tried".to_string()));
-    }
-    if !bound {
-        return Err(CmdError::new(
-            "refused",
-            "the driver being tried didn't start".to_string(),
-        ));
-    }
+    can_be_kept(stage)?;
     let out = tokio::process::Command::new("systemctl")
         .args(["start", "--no-ask-password", KEEP_UNIT])
         .output()
@@ -327,6 +332,16 @@ async fn kept(places: Places) -> Result<Value, CmdError> {
     }
     let said = String::from_utf8_lossy(&out.stderr);
     Err(CmdError::new("failed", said.trim().to_string()))
+}
+
+fn can_be_kept(stage: Option<TrialStage>) -> Result<(), CmdError> {
+    let refused = |why: &str| Err(CmdError::new("refused", why.to_string()));
+    match stage {
+        None => Err(CmdError::not_found("no driver is being tried".to_string())),
+        Some(TrialStage::ToRestart) => refused("restart to try the driver first"),
+        Some(TrialStage::NotRunning) => refused("the driver being tried didn't start"),
+        Some(TrialStage::Running) => Ok(()),
+    }
 }
 
 fn note_answered(ctx: &Ctx, places: &Places, cmd: Cmd) {

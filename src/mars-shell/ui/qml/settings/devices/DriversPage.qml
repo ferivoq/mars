@@ -13,6 +13,11 @@ SettingsPage {
     readonly property string darkScreenNote: "After the restart you'll be asked to keep it. If the screen stays dark, restart once more and Mars goes back to the built-in driver."
     readonly property bool busy: driverChanges.busy
     property bool keeping: false
+    readonly property var trialWords: ({
+        to_restart: { title: "NVIDIA's driver is ready. Restart to try it.", sub: darkScreenNote },
+        running: { title: "Trying NVIDIA's driver. Keep it?", sub: "Go back returns to the built-in driver." },
+        not_running: { title: "NVIDIA's driver didn't start.", sub: "Go back returns to the built-in driver. Nothing else changes." }
+    })
     readonly property int firmwareWaiting: firmwareTopic.data.count ?? 0
 
     function goBack(): void {
@@ -32,11 +37,19 @@ SettingsPage {
         return ""
     }
 
-    aside: DriverChanges {
-        id: driverChanges
-        shown: page.seen
-        onAsked: page.showFailure("", "")
-        onFailed: problem => page.showFailure("drivers.job", problem)
+    aside: [
+        Menu { id: restartMenu },
+        DriverChanges {
+            id: driverChanges
+            shown: page.seen
+            onAsked: page.showFailure("", "")
+            onFailed: problem => page.showFailure("drivers.job", problem)
+        }
+    ]
+    RestartAsk {
+        id: restart
+        menu: restartMenu
+        onFailed: problem => page.showFailure("session.reboot", problem)
     }
 
     listShown: driverChanges.ready
@@ -58,27 +71,36 @@ SettingsPage {
     SettingsGroup {
         visible: page.trial !== null
         SettingsRow {
-            readonly property bool started: page.trial?.bound === true
-            title: started ? "Trying NVIDIA's driver. Keep it?" : "NVIDIA's driver didn't start."
-            sub: started ? "Go back returns to the built-in driver." : "Go back returns to the built-in driver. Nothing else changes."
+            readonly property var words: page.trialWords[page.trial?.stage ?? ""] ?? ({})
+            title: words.title ?? ""
+            sub: words.sub ?? ""
             titleLines: 2
             trail: Component {
                 Row {
                     spacing: Tokens.controlGap
                     Button {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Go back"
+                        text: page.trial?.stage === "to_restart" ? "Remove" : "Go back"
                         filled: true
                         enabled: !page.busy && !page.keeping
                         onClicked: page.goBack()
                     }
                     Button {
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: page.trial?.bound === true
+                        visible: page.trial?.stage === "running"
                         kind: "primary"
                         text: "Keep"
                         enabled: !page.busy && !page.keeping
                         onClicked: page.keep()
+                    }
+                    Button {
+                        id: restartButton
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: page.trial?.stage === "to_restart"
+                        kind: "primary"
+                        text: "Restart Now"
+                        enabled: !page.busy
+                        onClicked: restart.ask(restartButton)
                     }
                 }
             }

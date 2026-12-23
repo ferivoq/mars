@@ -286,6 +286,9 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
   this page started is also known by its id (`PlanFlow.startedJob`): with its device unplugged
   mid-job its label leaves the topic, and the end is still handled, so `changing` ends and the
   other buttons free up.
+- The "Trying a driver" row's words and buttons follow `trial.stage`: Remove and Restart
+  Now (`RestartAsk`) before the restart, then Go back, with Keep once the driver runs. Remove and
+  Go back are the same plan.
 - A choice's `link` (a catalog entry's page) is a "Project page" link under it, opened with
   `spawn.open`.
 - Use, Install and Remove go through the Store's own flow (`PlanFlow` in design/parts/store, `askWith` on

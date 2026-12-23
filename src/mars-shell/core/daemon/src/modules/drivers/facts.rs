@@ -12,7 +12,7 @@ use super::nvidia;
 use super::out_of_tree;
 use super::places::Places;
 use super::repo_packages::RepoPackages;
-use super::trial_file::TrialState;
+use super::trial_file::{TrialStage, TrialState};
 use crate::modules::about::hardware;
 use crate::util::fingerprint_readers::KnownReaders;
 use crate::util::pci;
@@ -114,8 +114,8 @@ impl Facts {
     }
 
     #[must_use]
-    pub(super) fn trial_bound(&self) -> bool {
-        self.trial.bound(|address| {
+    pub(super) fn trial_stage(&self) -> Option<TrialStage> {
+        self.trial.stage(|address| {
             self.machine
                 .functions
                 .iter()

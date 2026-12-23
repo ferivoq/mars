@@ -26,7 +26,7 @@ pub(super) fn page(facts: &Facts) -> Value {
     });
     if let (Some(page), Value::Object(trial)) = (
         value.as_object_mut(),
-        facts.trial.to_json(facts.trial_bound()),
+        facts.trial.to_json(facts.trial_stage()),
     ) {
         page.extend(trial);
     }

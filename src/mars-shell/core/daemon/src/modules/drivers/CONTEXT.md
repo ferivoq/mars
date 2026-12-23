@@ -19,10 +19,13 @@ choice = {id: "builtin"|"nvidia"|"wl"|"microcode"|ENTRY_ID, label: s, why: s,
           restart: "none"|"to_use"|"to_finish",
           action: "use"|"install"|"remove"|null, unavailable: s|null}
 trial = {device: "pci:…", to: s (module), from: s (module), boots: n, started: n (unix s),
-         bound: b (to is bound to the device now)}
+         stage: "to_restart"|"running"|"not_running"}
 off   = {why: "unkept"|"session_failed"|"no_module"|"by_hand", kernel: s|null, at: n}
 ```
 
+- `stage`: `to_restart` while `boots` is 0, whatever drives the card: the trial is the restart, and
+  until then the old driver still being bound says nothing about the new one. After it,
+  `running` when `to` is bound to the device, else `not_running`.
 - `summary`: "Everything here works with the drivers built into Mars." / "One driver is
   recommended for this computer." / "Restart to finish changing drivers." (restart wins).
 - `online` false: every `action` is still listed; the page disables it with "Connect to the
@@ -135,10 +138,11 @@ are `util::offered_record`, which ext's offer of a device's extension uses too.
 ## Topic `drivers.trial` (state, always)
 
 `{trial: trial|null, off: off|null}`: the same two values, from an inotify on
-`/var/lib/mars-drivers`, so the notice needs no page. While `trial` is set, core posts a
+`/var/lib/mars-drivers`, so the notice needs no page. Once the
+trial's restart has happened (`stage` isn't `to_restart`), core posts a
 critical notice once per trial per core run (key `mars-drivers-trial`, so it stays until
-answered) and withdraws it when `trial` goes: "Trying NVIDIA's driver. Keep it?" with Keep and Go back, or, while the driver is
-not bound, "NVIDIA's driver didn't start." with Go back only. Answers come back as
+answered) and withdraws it when `trial` goes: "Trying NVIDIA's driver. Keep it?" with Keep and Go back,
+or, when `not_running`, "NVIDIA's driver didn't start" with Go back only. Answers come back as
 `drivers.note_answered {id, key}`: Keep runs `drivers.keep`, Go back (and a driver offer's
 `default` or `open`) opens Settings > Drivers.
 
@@ -152,7 +156,8 @@ not bound, "NVIDIA's driver didn't start." with Go back only. Answers come back 
   Errors: `not_found` (no such device or choice), `refused` (the choice can't be used: its
   `unavailable`), the Store's codes.
 - `drivers.keep {}` *acts* → `{}`: `systemctl start --no-ask-password mars-drivers-keep.service`;
-  `refused` while the trial's driver isn't bound (Keep would keep a driver that didn't start).
+  `refused` unless the trial is `running` (Keep would keep a driver nobody has tried, or one that
+  didn't start).
 - Go back is `drivers.plan {device, choice: "builtin"}`: the remove of the trial's packages,
   which reads only pacman's local db, so it works offline.
 
