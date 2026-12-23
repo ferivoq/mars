@@ -119,6 +119,12 @@ cmp -s "$snapshot" "$root/etc/pacman.d/mars-snapshot" ||
 grep -qs '^[[:space:]]*Theme[[:space:]]*=[[:space:]]*mars[[:space:]]*$' "$root/etc/plymouth/plymouthd.conf" ||
   die "the root's plymouthd.conf doesn't choose the mars splash"
 [ -f "$root/usr/share/plymouth/themes/mars/mars.plymouth" ] || die "the root has no mars splash theme: mars-plymouth is missing"
+# The Inbox, the phone link and dictation: ISOs once shipped without them, as mars only listed
+# them as optdepends, which pacstrap never installs
+for file in usr/bin/mars-inbox usr/lib/mars/libexec/mars-link usr/share/mars/link/mars-link.apk \
+  usr/lib/mars/dictate/install.sh; do
+  [ -f "$root/$file" ] || die "the root has no /$file"
+done
 # The firewall on from the first boot: mars-system's install script turns it on, which needs ufw
 # installed before it (mars-system depends on it)
 grep -qx 'ENABLED=yes' "$root/etc/ufw/ufw.conf" && [ -L "$root/etc/systemd/system/multi-user.target.wants/ufw.service" ] ||
