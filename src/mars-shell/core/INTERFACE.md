@@ -1048,24 +1048,37 @@ Glyphs are sent as Nerd Font code points.
 ### 3.1i2 `input` (Settings > Keyboard & Mouse)
 - Kept in settings.toml's `[input]`: `kb_layout`, `kb_variant`, `kb_options` (xkb lists, comma
   separated), `kb_model` (never written here), `repeat_rate` (keys a second), `repeat_delay` (ms),
-  `sensitivity` (-1..1, every pointer), `natural_scroll_mouse`, `natural_scroll_touchpad`,
-  `tap_to_click`, `scroll_speed` (the touchpad's `scroll_factor`), `copilot_key` ("dictation",
-  "right_ctrl" or "super_shift"). `hypr/.config/hypr/input.lua` (keymap), `input-feel.lua`
+  `num_lock` (on at login), `swap_alt_super` (keyboards by Hyprland's names, comma separated),
+  `sensitivity` (-1..1, the mouse; the touchpad too without its own `touchpad_sensitivity`),
+  `mouse_acceleration`, `left_handed`, `middle_click_paste`, `natural_scroll_mouse`,
+  `natural_scroll_touchpad`, `tap_to_click`, `right_click_corner`, `scroll_speed` (the touchpad's
+  `scroll_factor`), `mouse_scroll_speed`, `copilot_key` ("dictation", "right_ctrl" or
+  "super_shift"), `number_pad` (a built-in number pad was pressed once; written by core). `hypr/.config/hypr/input.lua` (keymap), `input-feel.lua`
   (repeat, pointer) and `copilot-key.lua` (the Copilot key) read them; a key missing is that
-  file's default (repeat 40/600, touchpad natural scrolling and tap on, factor 0.4, the system's
+  file's default (repeat 40/600, touchpad natural scrolling and tap on, acceleration and middle-click paste on,
+  Num Lock off, factor 0.4 and the mouse's 1, the system's
   keyboard from vconsole.conf / the X11 file, the key record's `default` for the Copilot key).
 - State `input {layouts: [{layout, variant, name}], options: [s], switch_with: s?, caps: s,
   repeat_rate: i?, repeat_delay: i?, sensitivity: f?, natural_scroll_mouse: b?,
   natural_scroll_touchpad: b?, tap_to_click: b?, scroll_speed: f?, sensitivity_default: f?,
-  scroll_speed_default: f?, has_touchpad: b?, copilot_key: {choice, default, wanted, holds: b,
+  scroll_speed_default: f?, touchpad_sensitivity: f?, mouse_acceleration: b?, left_handed: b?,
+  middle_click_paste: b?, mouse_scroll_speed: f?, mouse_scroll_speed_default: f?,
+  right_click_corner: b?, accent_key: s?, accent_keys: [s], num_lock: b?, number_pad: b,
+  keyboards: [{key, name, built_in: b, swapped: b}], has_touchpad: b?, clickpad: b?, has_mouse: b?,
+  copilot_key: {choice, default, wanted, holds: b,
   installed: b, rewrites: b}?}`: what Hyprland
-  has (`getoption`, asked while followed: at follow, after each `input.set` and after each config
-  load), so null when it can't be asked. `layouts` in Hyprland's order (the first is the one in use at login),
+  has (`getoption`, asked while followed: at follow, after each `input.set`, after each config
+  load and about a second after a device comes or goes), so null when it can't be asked. `layouts` in Hyprland's order (the first is the one in use at login),
   named from `/usr/share/X11/xkb/rules/base.lst` (a variant missing there takes its layout's name,
   an unknown layout its code in capitals). `switch_with` is "alt_space", "alt_shift", "ctrl_shift"
   or "caps" (`grp:*_toggle`), null for none or another `grp:` option; `caps` is "caps", "ctrl",
-  "escape" or "off" (`ctrl:nocaps`, `caps:escape`, `caps:none`). `has_touchpad`: a pointer in
-  `hyprctl devices` whose name has "touchpad". `copilot_key` is copilot-key.lua's
+  "escape" or "off" (`ctrl:nocaps`, `caps:escape`, `caps:none`). `has_touchpad`, `clickpad`
+  (its surface is the button) and `has_mouse` are the kernel's (`/proc/bus/input/devices`), null
+  when it can't be read. `accent_key` is "off", "right_alt" or "right_ctrl" (`compose:*`), null for
+  another `compose:` option; `accent_keys` are the ones to offer (no "right_alt" while a layout
+  types letters with it). `number_pad`: a connected keyboard claims one, a built-in one was
+  pressed, or `num_lock` is set. `keyboards`: the ones Alt and Super can be swapped on, the
+  connected ones and an Apple laptop's own. `copilot_key` is copilot-key.lua's
   `mars_copilot_key`, null while it has no key record (`$XDG_STATE_HOME/mars/copilot-key.json
   {version: 1, device, press: [code], holds: b, burst_ms, default?: "dictation"|"right_ctrl"}`):
   `choice` what the key does now, `wanted` the stored choice or else the record's `default`
@@ -1074,15 +1087,21 @@ Glyphs are sent as Nerd Font code points.
   stays on dictation's binds meanwhile. `rewrites`: mars-copilot's `status().rewriting`.
 - Command `input.set {layouts?: [{layout, variant?}], switch_with?: s, caps?: s, repeat_rate?: i,
   repeat_delay?: i, sensitivity?: f, natural_scroll_mouse?: b, natural_scroll_touchpad?: b,
-  tap_to_click?: b, scroll_speed?: f, copilot_key?: s}` → `{}` once settings.toml has them and
+  tap_to_click?: b, scroll_speed?: f, copilot_key?: s, accent_key?: s, num_lock?: b,
+  swap_alt_super?: {keyboard: key, on: b}, touchpad_sensitivity?: f, mouse_acceleration?: b,
+  left_handed?: b, middle_click_paste?: b, mouse_scroll_speed?: f, right_click_corner?: b}` → `{}` once settings.toml has them and
   Hyprland has run again the part they touch (`eval dofile`): input.lua for keymap keys (layouts,
-  switch_with, caps), copilot-key.lua for `copilot_key`, input-feel.lua for the rest; each runs
+  switch_with, caps, accent_key, num_lock, swap_alt_super), copilot-key.lua for `copilot_key`, input-feel.lua for the rest; each runs
   even if one before it fails. `copilot_key` is "dictation", "right_ctrl" or "super_shift", and
   `bad_request` on a machine with no key record (core reads it as leniently as the Lua: any
   number from 1 up to 2 is version 1, an unknown `default` is dictation); the record's
   default removes the key from settings.toml instead of writing it, so a later default applies. At least one key; anything else is
   `bad_request`. `layouts`: 1 to 4 different pairs, each listed in base.lst. `repeat_rate` 10..80, `repeat_delay` 150..1000
-  (whole numbers), `sensitivity` -1..1, `scroll_speed` 0.1..2 (kept to hundredths). Any keyboard
+  (whole numbers), `sensitivity` and `touchpad_sensitivity` -1..1, `scroll_speed` 0.1..2,
+  `mouse_scroll_speed` 0.25..5 (kept to hundredths). The first `sensitivity` on a machine with a
+  touchpad also writes `touchpad_sensitivity`, the speed until then. `swap_alt_super` for a
+  keyboard not in `keyboards` is `not_found`; `accent_key` "right_alt" is `bad_request` while a
+  layout types letters with it, and new layouts that do drop it. Any keyboard
   key writes `kb_options`: Hyprland's options with the switch and Caps Lock ones replaced; two or
   more layouts keep the `grp:` option in effect or get Alt+Space (Super+Space opens the
   launcher), one layout drops it, and Caps Lock switching layouts drops its other use. `layouts`
@@ -1090,6 +1109,14 @@ Glyphs are sent as Nerd Font code points.
   the file already written. Acting.
 - Command `input.layouts {}` → `{layouts: [{layout, variant, name}]}`: every layout and variant in
   base.lst (variant "" for the layout itself), sorted by name. Read on each ask, never kept.
+- Command `input.letters {layout, variant?}` → `{rows: [[s]]}`: what the four letter rows of a US
+  keyboard type in it, capitals where there are any, a dead key as its mark, "" for nothing.
+  `not_found` for no such layout.
+- While the topic is followed, a number pad key let go on a built-in keyboard is remembered and a
+  Copilot key pressed for the first time gets its key record; the topic then has their rows' fields.
+- Followed or not: switching the layout on one keyboard switches the others with the same keymap
+  (layouts and `kb_options`, so not one with Alt and Super swapped) once their Caps Lock and Num
+  Lock match, and one just connected takes the layout in use. `input.set` keeps the layout in use.
 
 ### 3.1j `link`
 - Every topic that shows a device (`link`, `link.devices`, the pairing's `asking`) uses snake_case

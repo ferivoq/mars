@@ -1837,6 +1837,7 @@ dependencies = [
 name = "mars-core-input"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "log",
  "mars-core-hypr-socket",
  "mars-core-kit",
@@ -1845,6 +1846,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "xkbcommon",
 ]
 
 [[package]]
