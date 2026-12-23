@@ -43,6 +43,10 @@ const poster = await getImage({
 				label="English"
 			/>
 		</video>
+		<p class="mx-auto mt-3 max-w-[80rem] text-right text-[0.75rem] text-dust-3">
+			Music: <a href={film.music.track} class="hover:underline">“{film.music.title}” by {film.music.artist}</a>,{" "}
+			<a href={film.music.licenseUrl} class="hover:underline">{film.music.license}</a>, edited
+		</p>
 	</Container>
 </section>
 

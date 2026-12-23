@@ -10,6 +10,13 @@ export const film = {
 	height: 1200,
 	poster,
 	captions: "/mars-film.vtt",
+	music: {
+		title: "Miss You",
+		artist: "Punch Deck",
+		track: "https://punchdeck.bandcamp.com/track/miss-you",
+		license: "CC BY 4.0",
+		licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+	},
 	mp4: "/mars-film.mp4",
 	sources: [
 		{
