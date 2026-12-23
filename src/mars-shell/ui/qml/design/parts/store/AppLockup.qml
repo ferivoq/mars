@@ -16,6 +16,7 @@ Item {
     property bool summaryError: false
     property color errorInk: Tokens.tone("danger", ink)
     property alias summaryTrail: trail.data
+    readonly property real wordsWidth: words.width
     readonly property Item iconItem: picture
     readonly property Item nameItem: title
     readonly property Item summaryItem: line

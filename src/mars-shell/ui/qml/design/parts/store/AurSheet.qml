@@ -15,6 +15,7 @@ WindowDialog {
     signal continued()
 
     readonly property list<var> packages: plan?.firstAur ?? []
+    readonly property bool updatesAll: plan?.kind === "update_all"
 
     function show(given: var): void {
         plan = given
@@ -51,12 +52,12 @@ WindowDialog {
         scriptFiles = reply.files ?? []
     }
     function packageWords(piece: var): string {
-        const named = packages.length > 1 ? `${piece.package}: ` : ""
+        const named = packages.length > 1 || updatesAll ? `${piece.package}: ` : ""
         const by = (piece.maintainer ?? "") !== "" ? `Community package by ${piece.maintainer}.` : "Community package with no maintainer."
         return `${named}${by} Runs a build script on this computer.`
     }
 
-    title: `Install ${plan?.title ?? ""}`.trim()
+    title: updatesAll ? `Update all adds ${Format.count(packages.length, "new package", "new packages")}` : `Install ${plan?.title ?? ""}`.trim()
     cardWidth: scriptFor !== "" ? Tokens.storeScriptWidth : Tokens.windowDialogWidth
     firstFocus: installButton
 
@@ -116,7 +117,7 @@ WindowDialog {
             id: installButton
             enabled: !sheet.running
             kind: "primary"
-            text: "Install"
+            text: sheet.updatesAll ? "Continue" : "Install"
             onClicked: sheet.continued()
         }
     ]

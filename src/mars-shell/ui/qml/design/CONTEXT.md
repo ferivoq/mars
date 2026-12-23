@@ -430,7 +430,7 @@ the keys, under the row's middle.
   rounds a Text's height up (14.28 → 15 at 11 px), so centring lands on a half pixel and the
   glyph sits about 1 px high. The glyph turns about its centre while `turning`.
 - `StatusPill`: a word saying a state, drawn quiet as a chip and taking no press (the Store row's
-  "Skipped", where a button would be). Anything that acts is a button, never this.
+  "Skipped", where a button would be). `tone` ("attention") colours it and its word at full strength. Anything that acts is a button, never this.
 - `DropCover` turns any area into a drop target while `live`: an accent tint and edge, a pill
   naming the target, and "Drop to send to NAME" (or its `offer`) while the drag is over it.
   `shownOnlyUnderDrag` keeps it unseen until then, for a target that is always live.

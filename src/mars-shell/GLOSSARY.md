@@ -367,9 +367,15 @@ or both. It has no release notes.
 _Avoid_: custom app, manual entry
 
 **Update all**:
-The Store's only way to update packages: every repo package together (`pacman -Syu`), then AUR
-packages. Arch can't update one app safely on its own. Firmware updates are never part of it.
+The Store's only way to update packages: every repo package together (`pacman -Syu`), then the
+AUR updates selected in its sheet. Arch can't update one app safely on its own. Firmware updates are never part of it.
 _Avoid_: upgrade, per-app update
+
+**Marked update**:
+An AUR update whose package scripts changed in more than version numbers and checksums, or can't
+be compared with the installed version. Its mark says how ("New install script"), and it isn't
+selected until the person selects it. Code calls the others routine.
+_Avoid_: suspicious, unsafe, risky (nothing was judged, only compared)
 
 **Firmware update**:
 A newer version of a device's own firmware (system firmware, embedded controller, SSD, dock,

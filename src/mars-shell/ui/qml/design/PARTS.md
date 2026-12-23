@@ -266,12 +266,17 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   Menu opens over it, gives the keyboard back to what had it when it closes, and closes on a press
   outside after the press. `leading` holds what sits apart at the left of the button line (the
   clash question's "Compare…", the rename's summary), in a row as wide as the buttons leave.
+  The card grows with its content and never scrolls by itself: content that can get long goes in a
+  `ScrollBox` with `maxHeight: bodyMost`, the height left in the window beside the title and the
+  buttons (`cardMost` is the same for the width). Both read the window's size, not the dialog's,
+  which is 0 until the first open moves it into the window.
 - `InfoMark` is the ⓘ beside a row's title (`titleTrail`): after `explainerHoverMs` of hover or
   on keyboard focus it opens the explainer under it, a `TipWindow` (input passes through, so
   nothing in it can be pressed) with `heading`, `text` and an optional `demo`, loaded only while
   open. Escape or leaving the ⓘ closes it.
 - `RadioDot`: a pick-one mark, a ring whose accent centre springs in while `chosen`; `RoundCheck`
-  is its many-at-once counterpart.
+  is its many-at-once counterpart. `RoundCheck.partly` (some of what it stands for is chosen) draws a
+  dash in place of the tick, whatever `chosen` says; the mark bends from one to the other on `SNAP`.
 - `CheckTile`: a tickable card (RoundCheck at the left, any content beside it), filled while
   chosen; the clash compare list's two sides. `CheckLine` is its one-line form.
 
@@ -359,6 +364,15 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   a settings row's `subTrail`): a sheet with the step's last lines (`error.lines`), at their end.
 - `ScriptFiles`: an AUR package's build files read-only (`ReadText` in the code font), in a
   capped scroll box, with the pinned commit under them.
+- `AurUpdates` is the plan sheet's "From the AUR" part: `AurCheck` (a round check with a name, versions
+  and a mark; also the line over them all, `partly` when some are chosen) and one `AurUpdateLine`
+  per update, whose "What changed" holds `ScriptChanges`, made only while open. It is controlled:
+  `picked(bases)` asks, the sheet's `chosen` stays the truth. `ScriptChanges` lists the diff's lines
+  as plain text, one delegate a line, in a capped list that takes Tab and the arrow and Page keys
+  only when it scrolls, and is disabled when it doesn't, so a wheel over it reaches the sheet.
+  `AurRevision` (in `PlanFlow`) asks for the plan of a changed choice. `UpdateProgress` is a running
+  Update all on Installed. `AurPills` are the same marks on an Installed row, through `AppRow.trail` (after the version line,
+  hidden while the button has something to say there).
 - The Store's icons are the shell's `AppIcon` by `source`, a missing one showing the row's glyph.
 - Words over art take the theme's ink that stands out on the brand colour (`bgAlt` when the
   card has none). Screenshots come through `store.shot`. `ShotPicture` is the one shot picture
