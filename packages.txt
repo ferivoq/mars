@@ -234,8 +234,8 @@ optional: aur: zen-browser-bin
 # beside it (the logo is fastfetch's, so without fastfetch fetch shows its own Gentoo one)
 optional: fastfetch
 optional: aur: fetch-git
-# the AUR from the terminal (the Store builds AUR packages without it); mars-update uses it where
-# it is installed
+# the AUR from the terminal, for people who want it: the Store and mars-update build AUR packages
+# without it
 optional: aur: yay
 # what is running, in the terminal (the bar's CPU icon opens Activity instead)
 optional: btop
