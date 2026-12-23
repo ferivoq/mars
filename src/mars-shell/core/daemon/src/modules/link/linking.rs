@@ -3,15 +3,16 @@ use tokio::sync::mpsc::UnboundedSender;
 use tokio::task::JoinHandle;
 use tokio::time;
 
+use super::device_settings::{self, DeviceSetting};
 use super::devices::{self, Device};
 use super::group::GroupState;
 use super::look::{LOOK_LIMIT, LookNumber, Looks};
 use super::pairing::{Asking, Ending, Pairing};
+use super::preferences::{self, Change, Preferences};
 use super::reach::{self, Reach};
 use super::service::{Heard, Said, Service};
 use super::setup::{Setup, SetupStatus};
 use super::sound::{self, Sound};
-use super::switches::on;
 use crate::mailbox::{Cmd, CmdError, Reply};
 use crate::module::Ctx;
 use crate::util::bus_call::CallError;
@@ -23,7 +24,7 @@ pub(super) const NOT_RUNNING: &str = "mars-link isn't running";
 const NO_ANSWER: &str = "mars-link didn't answer";
 const NO_QR: &str = "Couldn't make the QR code";
 const NOTHING_WAITS: &str = "No device is waiting to pair";
-const UNKNOWN_DEVICE: &str = "No paired device has that key";
+pub(super) const UNKNOWN_DEVICE: &str = "No paired device has that key";
 
 pub(super) enum Came {
     Devices {
@@ -55,6 +56,15 @@ pub(super) enum Came {
     },
     SetupRead(Result<SetupStatus, CallError>),
     Group(Result<GroupState, CallError>),
+    Preferences {
+        asked: u64,
+        row: Result<preferences::Row, CallError>,
+        reply: Reply,
+    },
+    PreferencesWritten {
+        answer: Result<(), CmdError>,
+        reply: Reply,
+    },
     Sound {
         asked: u64,
         sound: Result<Sound, CallError>,
@@ -75,8 +85,7 @@ pub(super) enum Came {
 }
 
 pub(super) struct LookAnswer {
-    key: String,
-    number: LookNumber,
+    looks: Vec<(String, LookNumber)>,
     answer: Result<(), CallError>,
     reply: Reply,
 }
@@ -92,12 +101,16 @@ pub(super) struct Linking {
     came: UnboundedSender<Came>,
     owner: Option<String>,
     devices: Vec<Device>,
+    devices_read: bool,
     looks: Looks,
     pairing: Pairing,
     closing_after_pairing: Option<JoinHandle<()>>,
     setup: Option<Setup>,
     setup_owned: bool,
     group: GroupState,
+    preferences: Option<Preferences>,
+    preferences_asked: u64,
+    preferences_shown: u64,
     generation: u64,
     devices_asked: u64,
     devices_shown: u64,
@@ -123,12 +136,16 @@ impl Linking {
             reach,
             owner: None,
             devices: Vec::new(),
+            devices_read: false,
             looks: Looks::default(),
             pairing: Pairing::Closed,
             closing_after_pairing: None,
             setup: None,
             setup_owned: false,
             group: GroupState::default(),
+            preferences: None,
+            preferences_asked: 0,
+            preferences_shown: 0,
             generation: 0,
             devices_asked: 0,
             devices_shown: 0,
@@ -142,14 +159,16 @@ impl Linking {
 
     fn publish(&self) {
         let devices: Vec<Value> = self.devices.iter().map(Device::json).collect();
+        let unread = self.owner.is_some() && !self.devices_read;
         self.ctx.state(
             TOPIC,
             json!({
                 "present": self.owner.is_some(),
-                "devices": devices,
+                "devices": if unread { Value::Null } else { devices.into() },
                 "pairing": self.pairing.json(),
                 "setup": self.setup.as_ref().map(Setup::json),
                 "group": self.group.json(),
+                "preferences": self.preferences.as_ref().map(Preferences::json),
             }),
         );
     }
@@ -191,12 +210,15 @@ impl Linking {
     fn owner_changed(&mut self, owner: Option<String>) {
         self.close_pairing();
         self.devices.clear();
+        self.devices_read = false;
         self.looks.clear();
         self.sound = Sound::default();
         self.sound_shown = self.sound_asked;
         self.setup = None;
         self.setup_owned = false;
         self.group = GroupState::default();
+        self.preferences = None;
+        self.preferences_shown = self.preferences_asked;
         self.owner = owner;
         self.reach.owner_changed(self.owner.is_some());
         self.reach.devices_changed(&self.devices);
@@ -204,6 +226,7 @@ impl Linking {
             self.ask_devices();
             self.ask_setup();
             self.ask_group();
+            self.ask_preferences(Reply::none());
             self.ask_sound();
         }
         self.publish();
@@ -236,6 +259,7 @@ impl Linking {
             Said::PairingCodeChanged { code } => self.recode(code),
             Said::SetupChanged(status) => self.setup_changed(status),
             Said::GroupStateChanged => self.ask_group(),
+            Said::PreferencesChanged => self.ask_preferences(Reply::none()),
             Said::PointersChanged | Said::DisplaysChanged | Said::FacesChanged | Said::Other => {}
         }
     }
@@ -255,6 +279,18 @@ impl Linking {
         }
         if self.owner.is_none() {
             return cmd.reply.err(CmdError::unavailable(NOT_RUNNING.into()));
+        }
+        if let Some(change) = preferences::change_for(&cmd.verb, &cmd.args) {
+            return match change {
+                Ok(change) => self.change_preferences(change, cmd.reply),
+                Err(error) => cmd.reply.err(error),
+            };
+        }
+        if let Some(setting) = device_settings::setting_for(&cmd.verb, &cmd.args) {
+            return match (self.device_named_in(&cmd.args), setting) {
+                (Ok(device), Ok(setting)) => self.set_on_device(device.key, setting, cmd.reply),
+                (Err(error), _) | (_, Err(error)) => cmd.reply.err(error),
+            };
         }
         match cmd.verb.as_str() {
             "link.pair" => self.pair(cmd.reply),
@@ -276,16 +312,12 @@ impl Linking {
                 Ok(device) => self.forget(device.key, cmd.reply),
                 Err(error) => cmd.reply.err(error),
             },
-            "link.open_links" => match (self.device_named_in(&cmd.args), on(&cmd.args)) {
-                (Ok(device), Ok(opens)) => self.set_opens_links(device.key, opens, cmd.reply),
-                (Err(error), _) | (_, Err(error)) => cmd.reply.err(error),
-            },
             "link.ping" => match self.device_named_in(&cmd.args) {
                 Ok(device) => self.ping(device, cmd.reply),
                 Err(error) => cmd.reply.err(error),
             },
-            "link.look" => match self.device_named_in(&cmd.args) {
-                Ok(device) => self.look(device.key, cmd.reply),
+            "link.look" => match self.looked_for(&cmd.args) {
+                Ok(keys) => self.look(keys, cmd.reply),
                 Err(error) => cmd.reply.err(error),
             },
             verb => cmd
@@ -312,6 +344,14 @@ impl Linking {
             .find(|device| device.key == key)
             .cloned()
             .ok_or_else(|| CmdError::not_found(UNKNOWN_DEVICE.into()))
+    }
+
+    fn looked_for(&self, args: &Value) -> Result<Vec<String>, CmdError> {
+        if args.get("key").is_some() {
+            return Ok(vec![self.device_named_in(args)?.key]);
+        }
+        let away = self.devices.iter().filter(|device| !device.is_linked());
+        Ok(away.map(|device| device.key.clone()).collect())
     }
 
     fn someone_asks(&self) -> bool {
@@ -408,11 +448,25 @@ impl Linking {
         });
     }
 
-    fn set_opens_links(&self, key: String, on: bool, reply: Reply) {
+    fn set_on_device(&self, key: String, setting: DeviceSetting, reply: Reply) {
         let (service, came) = (self.service.clone(), self.came.clone());
         self.ctx.spawn(async move {
-            let answer = opens_links_set(&service, &key, on).await;
+            let answer = device_settings::set(&service, &key, setting).await;
             send_if_listening(&came, Came::DevicesAnswered { answer, reply });
+        });
+    }
+
+    fn change_preferences(&self, change: Change, reply: Reply) {
+        let (service, came) = (self.service.clone(), self.came.clone());
+        let hub = self.ctx.hub.clone();
+        let folder_now = self
+            .preferences
+            .as_ref()
+            .map(|preferences| preferences.folder().to_path_buf())
+            .unwrap_or_default();
+        self.ctx.spawn(async move {
+            let answer = preferences::change(&service, &hub, change, &folder_now).await;
+            send_if_listening(&came, Came::PreferencesWritten { answer, reply });
         });
     }
 
@@ -441,15 +495,20 @@ impl Linking {
         });
     }
 
-    fn look(&mut self, key: String, reply: Reply) {
-        let number = self.looks.start(&key);
+    fn look(&mut self, keys: Vec<String>, reply: Reply) {
+        let looks = keys
+            .into_iter()
+            .map(|key| {
+                let number = self.looks.start(&key);
+                (key, number)
+            })
+            .collect();
         self.show_looks();
         let (service, came) = (self.service.clone(), self.came.clone());
         self.ctx.spawn(async move {
             let answer = service.look_now().await;
             let looked = LookAnswer {
-                key,
-                number,
+                looks,
                 answer,
                 reply,
             };
@@ -459,21 +518,23 @@ impl Linking {
 
     fn looked(&mut self, looked: LookAnswer) {
         let LookAnswer {
-            key,
-            number,
+            looks,
             answer,
             reply,
         } = looked;
         if let Err(error) = answer {
-            if self.looks.failed(&key, number) {
-                self.show_looks();
+            for (key, number) in &looks {
+                self.looks.failed(key, *number);
             }
+            self.show_looks();
             return reply.err(refused(&error));
         }
         let came = self.came.clone();
         self.ctx.spawn(async move {
             time::sleep(LOOK_LIMIT).await;
-            send_if_listening(&came, Came::LookRanOut { key, number });
+            for (key, number) in looks {
+                send_if_listening(&came, Came::LookRanOut { key, number });
+            }
         });
         reply.send(Ok(json!({})));
     }
@@ -507,13 +568,11 @@ impl Linking {
                 Ok(status) => self.setup_changed(status),
                 Err(error) => log::info!("link: reading the setup network: {error}"),
             },
-            Came::Group(group) => match group {
-                Ok(group) if group != self.group => {
-                    self.group = group;
-                    self.publish();
-                }
-                Ok(_) => {}
-                Err(error) => log::info!("link: reading the direct group's state: {error}"),
+            Came::Group(group) => self.group_came(group),
+            Came::Preferences { asked, row, reply } => self.preferences_came(asked, row, reply),
+            Came::PreferencesWritten { answer, reply } => match answer {
+                Ok(()) => self.ask_preferences(reply),
+                Err(error) => reply.err(error),
             },
             Came::SetupQr { text, rows } => {
                 if let (Some(setup), Some(rows)) = (&mut self.setup, rows) {
@@ -557,6 +616,38 @@ impl Linking {
         }
     }
 
+    fn group_came(&mut self, group: Result<GroupState, CallError>) {
+        match group {
+            Ok(group) if group != self.group => {
+                self.group = group;
+                self.publish();
+            }
+            Ok(_) => {}
+            Err(error) => log::info!("link: reading the direct group's state: {error}"),
+        }
+    }
+
+    fn preferences_came(
+        &mut self,
+        asked: u64,
+        row: Result<preferences::Row, CallError>,
+        reply: Reply,
+    ) {
+        let row = match row {
+            Ok(row) => row,
+            Err(error) => {
+                log::info!("link: reading the preferences: {error}");
+                return reply.err(refused(&error));
+            }
+        };
+        if asked > self.preferences_shown && self.owner.is_some() {
+            self.preferences_shown = asked;
+            self.preferences = Some(row.into());
+            self.publish();
+        }
+        reply.send(Ok(json!({})));
+    }
+
     fn sound_came(&mut self, asked: u64, sound: Result<Sound, CallError>) {
         if asked <= self.sound_shown || self.owner.is_none() {
             return;
@@ -573,6 +664,7 @@ impl Linking {
 
     fn show_devices(&mut self, rows: Vec<devices::Row>) {
         self.devices = devices::listed(rows);
+        self.devices_read = true;
         self.show_looks();
     }
 
@@ -651,6 +743,16 @@ impl Linking {
         let (service, came) = (self.service.clone(), self.came.clone());
         self.ctx.spawn(async move {
             send_if_listening(&came, Came::Group(service.group_state().await));
+        });
+    }
+
+    fn ask_preferences(&mut self, reply: Reply) {
+        self.preferences_asked += 1;
+        let (service, came) = (self.service.clone(), self.came.clone());
+        let asked = self.preferences_asked;
+        self.ctx.spawn(async move {
+            let row = service.preferences().await;
+            send_if_listening(&came, Came::Preferences { asked, row, reply });
         });
     }
 
@@ -846,21 +948,6 @@ async fn pairing_cancelled(service: &Service, what: &str) {
 
 async fn forgotten(service: &Service, key: &str) -> Result<Vec<devices::Row>, CmdError> {
     if !service.forget(key).await.map_err(|e| refused(&e))? {
-        return Err(CmdError::not_found(UNKNOWN_DEVICE.into()));
-    }
-    service.devices().await.map_err(|e| refused(&e))
-}
-
-async fn opens_links_set(
-    service: &Service,
-    key: &str,
-    on: bool,
-) -> Result<Vec<devices::Row>, CmdError> {
-    if !service
-        .set_opens_links(key, on)
-        .await
-        .map_err(|e| refused(&e))?
-    {
         return Err(CmdError::not_found(UNKNOWN_DEVICE.into()));
     }
     service.devices().await.map_err(|e| refused(&e))

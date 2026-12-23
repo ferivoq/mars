@@ -10,14 +10,18 @@ commands.
   by the user unit `mars-link.service` (Type=dbus, not bus-activated). Every call carries
   NO_AUTO_START. It may not be installed at all (a fresh machine before setup.sh built it):
   `present` is false and the acting commands answer `unavailable`.
-- `Devices()` rows are `(key, name, link, last address)`. The key is the device's public key
+- `Devices()` rows are `(key, name, link, last address, opens links, shows notifications, last
+  linked)`; the last is unix seconds, 0 for never. The key is the device's public key
   (base64url, 43 characters), never shown. `link` is "" (not linked), "cable", "wifi" or
   "wifi_direct"; a word this module doesn't know yet counts as "wifi". `Pointers()` rows use the
   same `link` words, and `devices::Link` is the one type for both.
 - One client of the service: `service.rs` (`Service` for the calls, `Signals` for the owner and
   every signal) serves this module and `arrangement`, which reads `Pointers`, `Displays` and
   `Faces` and calls `PlacePointers`, `PairBluetooth` and `SetDisplay` through it.
-- Every topic that shows a device builds it from `Device::json`: `{key, name, link, look}`;
+- `Preferences() -> (bbss)` (shares copies, direct Wi-Fi, the chosen folder or "", the usual one)
+  is read at start and on `PreferencesChanged`. The folder picker is core's own (`files.pick`), so
+  `link.choose_folder` waits on a person and has no time limit.
+- Every topic that shows a device builds it from `Device::json`: `{key, name, link, look, ...}`;
   `link.devices` adds the per-device fields. Field names are snake_case, `key` is the device's
   key everywhere (commands take `key` too), and the wording of a link ("Wi-Fi Direct") is the
   UI's (`Format.linkName`).
@@ -34,7 +38,8 @@ commands.
   comes as `PairingCodeChanged`, not `PairingEnded`.
 - `group` in the `link` state is `GroupState() -> (ss)` (state, detail) of the direct Wi-Fi group,
   read at start, on every `GroupStateChanged` and on a new owner (which empties it); null while
-  state is "" (no group running). The Settings page shows it only for "error". If the service
+  state is "" (no group running). The Settings page shows only "error", under
+  "Direct Wi-Fi link". If the service
   has no such method, the read fails, is logged and `group` stays null.
 - After the code is scanned the service sends `PairingRequest(name, key, model, screen)` and
   waits for `AnswerPairing(b)`; `PairingEnded` follows any end (paired, declined, timed out,

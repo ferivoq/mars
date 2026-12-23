@@ -1097,19 +1097,28 @@ Glyphs are sent as Nerd Font code points.
 - Phones and tablets paired with mars-link (`src/mars-link`, session bus `org.mars.Link`): the
   core of Settings > Phones & Tablets. link/CONTEXT.md has the service's facts.
 - State `link {present: b, devices: [{key, name, link: ""|"cable"|"wifi"|"wifi_direct"|"bluetooth", look:
-  ""|"looking"|"not_found", opens_links: b}], pairing:
+  ""|"looking"|"not_found", opens_links: b, notifications: b, seen: unix s?}]?, preferences:
+  {share_copies: b, direct_wifi: b, chosen_folder: s, usual_folder: s}?, pairing:
   {rows: [s], closes_at, asking: {name, model, screen: Screen?, answered: b}?, ended:
   ""|"paired"|"declined"|"expired"|"failed"}?, setup: {state, closed, detail, ssid, password,
   rows: [s], phones, sent, total, downloads, closes_at}?}`. `present`: the service has an owner
   on the bus; while false `devices` is empty and `pairing` and `setup` null. `key` is the device's key (never
   shown); `name` is "Unnamed device" when the device gave none; `link` is how it is linked now
-  ("" when not nearby; the UI words it, `Format.linkName`). Devices come newest pair first (the
-  service lists them in the order they were paired). `look` is a look asked for with
+  ("" when not nearby; the UI words it, `Format.linkName`). Linked devices come first, and
+  the newest pair first among them and among the rest (the service lists them in the order they
+  were paired). `look` is a look asked for with
   `link.look`: "looking" from the command until the device is linked or `LOOK_LIMIT` (20 s)
   after mars-link took the call, then "not_found" until the device is linked or another look
   for it starts; "" otherwise, and always "" on a linked device. Kept in core's memory only.
   `opens_links`: a link the device shares opens here at once (the default); false, it waits in
-  a notification with Open (kept by mars-link, the device's `SetOpensLinks`).
+  a notification with Open (kept by mars-link, the device's `SetOpensLinks`). `notifications`:
+  the device's notifications show here (the default; `SetShowsNotifications`). `seen`: when it
+  was last linked or unlinked (null when never).
+  `devices` is null while a mars-link that just started hasn't told them yet.
+  `preferences` is what mars-link keeps for every device (its `Preferences()`), null until read:
+  `share_copies`: a copy made here goes to the linked devices; `direct_wifi`: mars-link may
+  raise its direct Wi-Fi group; `chosen_folder`: where received files go, "" for `usual_folder`
+  (`mars-link` in Downloads), which also takes them while the chosen one can't be written to.
   `pairing` is null unless
   this core opened one: `rows` is the QR code's modules (`#` dark, one string per row, no
   margin), empty while the service is still making the code; `closes_at` is when the code
@@ -1162,11 +1171,21 @@ Glyphs are sent as Nerd Font code points.
     in `devices`.
   - `link.open_links {key, on: b}`: whether links from the device open at once; the reply
     follows the re-read list. `not_found` for a key not in `devices`.
+  - `link.notifications {key, on: b}`: whether the device's notifications show here; off also
+    takes down the ones shown. Replies as `link.open_links`.
+  - `link.rename {key, name: s}`: the name the laptop shows for the device, kept over a new
+    pairing; "" goes back to the device's own. Trimmed, at most 64 characters (`failed` over
+    that). Replies as `link.open_links`.
+  - `link.share_copies {on: b}`, `link.direct_wifi {on: b}`, `link.default_folder {}`: change
+    `preferences`; the reply follows the re-read ones.
+  - `link.choose_folder {}`: opens the file picker for a folder (no time limit) and keeps the one
+    chosen; `{}` with nothing changed when the picker is closed. `failed` with mars-link's words
+    for a folder it can't write to.
   - `link.ping {key}`: sends the device a ping (it shows a notification); `failed` "NAME isn't
     connected" when it can't be reached.
-  - `link.look {key}`: looks for the paired devices out of reach now (the service's
+  - `link.look {key?}`: looks for the paired devices out of reach now (the service's
     `LookNow()`, which skips the announce and direct-group backoffs for every unlinked device),
-    and shows `look` "looking" on the device named. `{}` once the service took the call;
+    and shows `look` "looking" on the device named, or on every unlinked one without `key`. `{}` once the service took the call;
     `failed` with its words (the look is dropped again), `not_found` for a key not in
     `devices`.
 

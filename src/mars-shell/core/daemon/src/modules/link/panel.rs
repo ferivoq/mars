@@ -159,6 +159,8 @@ mod tests {
                 "wifi".into(),
                 String::new(),
                 true,
+                true,
+                0,
             ),
             (
                 "phone".into(),
@@ -166,6 +168,8 @@ mod tests {
                 "cable".into(),
                 String::new(),
                 true,
+                true,
+                0,
             ),
             (
                 "away".into(),
@@ -173,6 +177,8 @@ mod tests {
                 String::new(),
                 String::new(),
                 true,
+                true,
+                0,
             ),
         ])
     }
