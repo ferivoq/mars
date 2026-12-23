@@ -136,6 +136,7 @@ set(MARS_UI_SHARED_SOURCES
     src/motion/frameticker.cpp
     src/motion/feels.cpp
     src/motion/springmath.h src/motion/springmath.cpp
+    src/motion/liquidmath.h src/motion/liquidmath.cpp
     src/motion/throw.h src/motion/throw.cpp
     src/design/theme.h src/design/theme.cpp
     src/design/savedlook.h src/design/savedlook.cpp

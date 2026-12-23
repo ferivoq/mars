@@ -54,6 +54,20 @@ reference stepper, curve by curve.
 - The macros are the one exception to "no macros of our own": the alternative is three
   hand-written lines per feel that must match feels.json's names.
 
+## Liquid
+
+`liquidmath` moves a flat sheet of thick liquid under a hand and gives back how far each point was
+carried; `Liquid` (src/design) shows it to a shader. It has no Qt, so `tests/liquidcheck` builds
+it alone.
+
+- It runs on the CPU, on 53 x 28 cells: about 0.04 ms a step (Core Ultra 7 258V). The brush is
+  wide and the motion dies fast, so a finer grid looks the same; 35 x 18 moved visibly
+  differently. On the GPU it took 25 passes and 1.8 MB of textures, and couldn't tell when to stop.
+- Two pressure sweeps are part of the feel, not a shortcut: solved fully, the liquid can't give
+  under the hand and folds another way.
+- Everything is in rates per second, so 60 Hz and 120 Hz feel alike. A long frame is cut into
+  steps of 1/60 s at most.
+
 ## Throw
 
 `Throw` compiles in mars-fling2snap's throw maths (`src/hypr/plugins/shared/mars_hypr`: release

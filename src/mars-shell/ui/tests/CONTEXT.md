@@ -15,6 +15,13 @@ Checks and measurements.
 - `themecheck.py REPO_ROOT`: mars-theme's `spring_easing` (loaded from the repo's mars-theme)
   against the same reference stepper: the same CSS `linear()` easing for every spring.
 
+## Liquid
+
+- `liquidcheck.cpp`: the liquid's maths (src/motion/liquidmath.cpp, no Qt): untouched it stays
+  exactly in place, it goes with the hand, a stroke the other way is its mirror, 60 Hz and 120 Hz
+  carry about as far, a press moves outward, and it comes to rest:
+  `c++ -O2 -std=c++20 -Isrc tests/liquidcheck.cpp src/motion/liquidmath.cpp -o LQ && ./LQ`.
+
 ## Arrangement snap (must stay exact)
 
 - `snapcheck.cpp` + `snapcheck.py`: `Snap`'s maths (src/arrangement/snapmath.cpp, no Qt) against
