@@ -21,6 +21,11 @@ dotfiles); its line protocol is the contract this folder follows.
   reason `target` (repo ones first, also under `--repo`: an app installed with an AUR companion), `--system-first` when behind the mirrors. A build never runs under `update`:
   its polkit action keeps the password for minutes, while `install-built` asks every time, and
   a PKGBUILD runs as root.
+- Update all with `removes` (plan/CONTEXT.md) is `update-removing NAME...`, an action that asks
+  every time, as `update`'s kept password must not take software out. The names are only what the
+  person agreed to: root asks pacman again what blocks the upgrade, and stops before removing
+  anything when that isn't on the list or a repo has it. With AUR
+  builds beside it the plan is refused (`CallError`).
 - Update all with AUR updates chosen in it (`store.choose_aur`) is `update-built BASE@COMMIT/PKG[,PKG]...
   [--repo DEPS...] --system-first`, an action that asks every time; with none chosen it is plain
   `update`. A base goes once, with all its packages: the helper refuses a repeated one, and

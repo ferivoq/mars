@@ -15,6 +15,7 @@ use serde_json::json;
 use super::news;
 use super::news::ArchNews;
 use super::pacman_print;
+use super::pacman_print::PrintError;
 use super::pacman_print::Printed;
 use super::pacman_print::Transaction;
 use super::private_sync::PrivateSync;
@@ -26,6 +27,7 @@ use crate::pacman::PackageDbs;
 use crate::pacman::last_full_upgrade;
 use crate::pacman::shown_version;
 use crate::restart_rule::RestartRule;
+use blockers::Blockers;
 use errors::PlanError;
 use errors::SYSTEM_ROOT;
 use replaced::Builds;
@@ -38,6 +40,7 @@ use rows::package_row;
 use services::Services;
 
 mod aur_offer;
+mod blockers;
 mod change;
 mod companions;
 mod errors;
@@ -52,6 +55,7 @@ pub(crate) use aur_offer::AurChoice;
 pub(crate) use aur_offer::AurOffer;
 pub(crate) use aur_offer::is_update_all;
 pub(crate) use aur_offer::kept_update_all;
+pub(crate) use aur_offer::removes_blockers;
 pub(crate) use change::Change;
 pub(crate) use errors::ChoiceError;
 pub(crate) use kept_plans::KeptPlan;
@@ -92,6 +96,7 @@ struct RepoChanges {
     build_tools: HashSet<String>,
     aur: AurPlan,
     named_past_holds: Vec<String>,
+    blockers: Blockers,
 }
 
 struct NewsCheck {
@@ -165,13 +170,17 @@ impl Planning {
             self.sync.refreshed()?;
         }
         let dbs = PackageDbs::read(self.sync.db_path())?;
-        let changes = self.repo_changes(change, &dbs)?;
+        let changes = self
+            .repo_changes(change, &dbs)
+            .map_err(|error| error.explained(change, &dbs))?;
         self.described(change, &changes, &dbs)
     }
 
     fn plan_with_aur(&mut self, choice: &AurChoice) -> Result<Value, PlanError> {
         let dbs = PackageDbs::read(self.sync.db_path())?;
-        let changes = self.update_all_building(choice.builds.clone())?;
+        let changes = self
+            .update_all_building(choice.builds.clone())
+            .map_err(|error| error.explained(&Change::UpdateAll, &dbs))?;
         let mut plan = self.described(&Change::UpdateAll, &changes, &dbs)?;
         choice.put_into(&mut plan);
         Ok(plan)
@@ -192,7 +201,9 @@ impl Planning {
         let replaced = Replaced::by(change, &changes.printed, dbs);
         replaced.runs_with(change, changes.builds())?;
         let download: u64 = rows.iter().map(|row| row.download).sum();
-        let installed_delta = replaced.taken_from(rows.iter().map(|row| row.installed_delta).sum());
+        let installed_delta = replaced
+            .taken_from(rows.iter().map(|row| row.installed_delta).sum())
+            .saturating_sub_unsigned(changes.blockers.installed_size(dbs));
         let free = free_bytes()?;
         let needed = download.saturating_add(installed_delta.max(0).unsigned_abs());
         let restart = !change.removes() && self.any_needs_restart(rows.iter());
@@ -215,6 +226,8 @@ impl Planning {
             "apps": change.apps(),
             "packages": rows.iter().map(PackageRow::to_json).collect::<Vec<Value>>(),
             "replaces": replaced.names,
+            "removes": changes.blockers.to_json(dbs),
+            "aur_waits": false,
             "services": services.to_json(),
             "download": download,
             "installed_delta": installed_delta,
@@ -265,15 +278,21 @@ impl Planning {
                 });
             }
             Change::Remove(_) | Change::RemovePackages(_) => Transaction::Remove(change.targets()),
-            Change::UpdateAll | Change::Repair => Transaction::UpdateAll { also: &[] },
+            Change::UpdateAll => return self.update_all_changes(dbs),
+            Change::Repair => Transaction::UpdateAll { also: &[] },
         };
-        let printed = pacman_print::printed(db_path, transaction)?;
         let installing = matches!(change, Change::Install(_));
-        if !installing || !is_behind(&printed, |name| dbs.installed(name).is_some()) {
-            return Ok(RepoChanges {
-                printed,
-                ..RepoChanges::default()
-            });
+        match pacman_print::printed(db_path, transaction) {
+            Err(PrintError::Breaks(_)) if installing => {}
+            Err(error) => return Err(error.into()),
+            Ok(printed)
+                if installing && is_behind(&printed, |name| dbs.installed(name).is_some()) => {}
+            Ok(printed) => {
+                return Ok(RepoChanges {
+                    printed,
+                    ..RepoChanges::default()
+                });
+            }
         }
         Ok(RepoChanges {
             printed: pacman_print::printed(
@@ -283,6 +302,23 @@ impl Planning {
                 },
             )?,
             behind: true,
+            ..RepoChanges::default()
+        })
+    }
+
+    fn update_all_changes(&self, dbs: &PackageDbs) -> Result<RepoChanges, PlanError> {
+        let db_path = self.sync.db_path();
+        let (printed, blockers) =
+            match pacman_print::printed(db_path, Transaction::UpdateAll { also: &[] }) {
+                Ok(printed) => (printed, Blockers::default()),
+                Err(PrintError::Breaks(needs)) => {
+                    Blockers::update_all_without(needs, dbs, db_path)?
+                }
+                Err(error) => return Err(error.into()),
+            };
+        Ok(RepoChanges {
+            printed,
+            blockers,
             ..RepoChanges::default()
         })
     }
@@ -372,7 +408,7 @@ impl Planning {
             behind,
             build_tools,
             aur: plan,
-            named_past_holds: Vec::new(),
+            ..RepoChanges::default()
         })
     }
 

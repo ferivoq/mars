@@ -18,7 +18,7 @@ use crate::pacman::SyncDb;
 use crate::pacman::SyncDbError;
 
 const DB_FOLDER: &str = "mars/store";
-const LOCAL_FOLDER: &str = "local";
+pub(super) const LOCAL_FOLDER: &str = "local";
 const DB_SUFFIX: &str = ".db";
 const PART_EXTENSION: &str = "db.part";
 const AGENT: &str = "mars-store/1.0";

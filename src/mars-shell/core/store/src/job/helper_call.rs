@@ -24,6 +24,7 @@ pub(crate) enum Verb {
     Install,
     Remove,
     Update,
+    UpdateRemoving,
     InstallBuilt,
     InstallStarting,
     UpdateBuilt,
@@ -53,12 +54,15 @@ pub(crate) enum CallError {
     ServicesWithReplace,
     #[error("a plan that starts services can't also end holds")]
     ServicesEndingHolds,
+    #[error("an update that removes what blocks it can't also build from the AUR")]
+    RemovingWithBuilds,
 }
 
 struct PlanRows<'plan> {
     packages: &'plan [Value],
     builds: Vec<AskedBuild<'plan>>,
     replaces: Vec<String>,
+    removes: Vec<String>,
     start: Vec<String>,
     join: Vec<String>,
     behind: bool,
@@ -71,6 +75,7 @@ impl Verb {
             Verb::Install => "install",
             Verb::Remove => "remove",
             Verb::Update => "update",
+            Verb::UpdateRemoving => "update-removing",
             Verb::InstallBuilt => "install-built",
             Verb::InstallStarting => "install-starting",
             Verb::UpdateBuilt => "update-built",
@@ -85,6 +90,7 @@ impl Verb {
             Verb::Install
             | Verb::Remove
             | Verb::Update
+            | Verb::UpdateRemoving
             | Verb::InstallBuilt
             | Verb::InstallStarting
             | Verb::UpdateBuilt
@@ -111,6 +117,15 @@ impl HelperCall {
                 verb: Verb::Remove,
                 arguments: rows.targets()?,
             }),
+            Some("update_all") if !rows.removes.is_empty() => {
+                if !rows.builds.is_empty() {
+                    return Err(CallError::RemovingWithBuilds);
+                }
+                Ok(HelperCall {
+                    verb: Verb::UpdateRemoving,
+                    arguments: rows.removes,
+                })
+            }
             Some("update_all") if !rows.builds.is_empty() => Ok(rows.update_built()),
             Some("update_all") => Ok(HelperCall {
                 verb: Verb::Update,
@@ -156,6 +171,11 @@ impl<'plan> PlanRows<'plan> {
             replaces: listed("replaces")
                 .iter()
                 .filter_map(Value::as_str)
+                .map(String::from)
+                .collect(),
+            removes: listed("removes")
+                .iter()
+                .filter_map(|blocker| blocker.get("name").and_then(Value::as_str))
                 .map(String::from)
                 .collect(),
             start: names(services, "start"),

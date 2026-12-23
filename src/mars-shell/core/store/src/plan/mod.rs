@@ -1,3 +1,5 @@
+mod broken_need;
+mod db_without;
 mod news;
 mod pacman_print;
 mod planner;
@@ -19,6 +21,7 @@ pub(crate) use planner::Planned;
 pub(crate) use planner::Planner;
 pub(crate) use planner::is_update_all;
 pub(crate) use planner::kept_update_all;
+pub(crate) use planner::removes_blockers;
 pub(crate) use private_sync::PrivateSync;
 pub(crate) use private_sync::SyncError;
 

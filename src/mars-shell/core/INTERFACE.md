@@ -3065,6 +3065,10 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   from the packages asked for and their new dependencies, else `[]`); its job may remove exactly
   those that root also finds in conflict, and fails on any other conflict. A plan that would
   replace beside AUR builds or ended holds fails `cant_replace`.
+  Every plan carries `removes: [{name, version, blocks, goes: b, app: b}]`: installed packages in no
+  repo that `update_all` takes out because they need `blocks` as it is now (`goes`: the update
+  removes `blocks`, else updates it; `app`: it has a launcher), else `[]`. Its job removes
+  only those that still block it. `aur_waits: b`: AUR updates exist but such a plan can't take them.
   Every plan also carries `aur_updates: [{base, id, name, packages, from, to, maintainer: s|null,
   commit, mark: s|null, selected: b, builds: b, minutes: n|null, files: [{name, state:
   added|changed|removed|whole, lines: [s], cut: n}], needs: [base], also_builds: [{base, packages,

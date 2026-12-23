@@ -95,6 +95,13 @@ pub(crate) fn kept_update_all<'plans>(
 }
 
 #[must_use]
+pub(crate) fn removes_blockers(plan: &Value) -> bool {
+    plan["removes"]
+        .as_array()
+        .is_some_and(|blockers| !blockers.is_empty())
+}
+
+#[must_use]
 pub(crate) fn is_update_all(plan: &Value) -> bool {
     plan["kind"] == Change::UpdateAll.kind_name()
 }
@@ -153,6 +160,10 @@ impl AurOffer {
         plan["aur_unread"] = json!(self.unread);
         plan["aur_checked"] = json!(self.reached);
         plan["aur_checking"] = json!(false);
+    }
+
+    pub(crate) fn has_updates(&self) -> bool {
+        !self.updates.is_empty()
     }
 
     fn builds_of(&self, bases: &[String]) -> Result<AurPlan, ChoiceError> {

@@ -9,6 +9,20 @@ worked out before the password prompt (STORE-BUILD.plan.md contract §4).
   root. Lines starting `::` are pacman's notices on stdout, never packages. `%s` is the
   download pacman would still do (0 for a file already in its cache), so it is the plan's
   download; the installed delta comes from the sync DB's `%ISIZE%` minus the local size.
+- When pacman can't satisfy a dependency, stderr only says so in general; which package needs
+  what is in `::` lines on stdout. `broken_need.rs` reads them. The usual cause is an AUR package or a leftover that needs the old
+  version of a library.
+- Blocked Update all (`planner/blockers.rs`): when every blocker, and all that needs one
+  (`pacman -Rp`, asked again until nothing more does), is in no repo and isn't Mars's own
+  (`PartOfMars`), the plan takes them out. The rest is
+  planned by pacman against `db_without.rs`, a folder of links to the local database without them,
+  so it is a whole plan pacman has worked out, not the first one with lines dropped. The plan's
+  `removes` is `[{name, version, blocks, goes, app}]` (`goes`: `blocks` is removed by the update,
+  not updated; `app`: it has a launcher), `[]` otherwise. Any other blocked plan fails with who
+  needs what, and with advice that fits: wait for a blocker a repo has, remove one none has, or
+  choose Update all when that wasn't what was asked. Only Update all removes blockers.
+- A plan with `removes` offers no AUR updates (a chosen build could be of the package going);
+  `aur_waits` says that some are there, for the sheet.
 - Planning never touches pacman's real sync DBs: `--dbpath $XDG_CACHE_HOME/mars/store` holds
   `sync/*.db` downloaded by mars-store and `local` → `/var/lib/pacman/local`. Each `.db` comes
   from its repo's own servers, the first of three that answers (`pacman-conf --repo REPO Server`: on an installed machine
@@ -19,8 +33,8 @@ worked out before the password prompt (STORE-BUILD.plan.md contract §4).
   304. One refresh serves every plan for 5 minutes, and a lock on `sync/`
   keeps `mars-store check` and an open Store from downloading into it at once. A remove reads only
   `local`, so it never downloads.
-- Behind: an install whose `-Sp` list holds a package that is already installed is a partial
-  upgrade (the new app needs newer versions of installed packages). The plan becomes
+- Behind: an install whose `-Sp` list holds a package that is already installed, or that would
+  break one, is a partial upgrade (the new app needs newer versions of installed packages). The plan becomes
   `-Sup --needed -- APP` and `system_first` counts the updates in it.
 - `kind: packages` (Settings > Drivers, through core) names the packages itself (`install` or
   `remove`, never both) under its own `title`; its plan says `install` or `remove` like an

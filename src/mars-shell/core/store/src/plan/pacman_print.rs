@@ -7,9 +7,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use thiserror::Error;
 
+use super::broken_need::BrokenNeeds;
+
 const PACMAN: &str = "pacman";
 const PRINT_FORMAT: &str = "%n %v %r %s";
-const PACMAN_NOTICE: &str = "::";
+pub(super) const PACMAN_NOTICE: &str = "::";
 const PACMAN_ERROR: &str = "error: ";
 const SYSTEM_CONFIG: &str = "/etc/pacman.conf";
 const HELD_CONFIG: &str = "/etc/pacman.d/mars-undo-held.conf";
@@ -29,6 +31,7 @@ pub(super) enum Transaction<'a> {
     Install(&'a [String]),
     UpdateAll { also: &'a [String] },
     Remove(&'a [String]),
+    RemoveOnly(&'a [String]),
 }
 
 #[derive(Debug, Error)]
@@ -39,6 +42,8 @@ pub(crate) enum PrintError {
     Config(io::Error),
     #[error("{0}")]
     Refused(String),
+    #[error("{0}")]
+    Breaks(BrokenNeeds),
     #[error("pacman printed a line that isn't a package: {0:?}")]
     Unreadable(String),
 }
@@ -49,6 +54,7 @@ impl<'a> Transaction<'a> {
             Transaction::Install(_) => &["-Sp", "--needed"],
             Transaction::UpdateAll { .. } => &["-Sup", "--needed"],
             Transaction::Remove(_) => &["-Rsp"],
+            Transaction::RemoveOnly(_) => &["-Rp"],
         }
     }
 
@@ -56,7 +62,8 @@ impl<'a> Transaction<'a> {
         match self {
             Transaction::Install(packages)
             | Transaction::UpdateAll { also: packages }
-            | Transaction::Remove(packages) => packages.iter().map(String::as_str).collect(),
+            | Transaction::Remove(packages)
+            | Transaction::RemoveOnly(packages) => packages.iter().map(String::as_str).collect(),
         }
     }
 }
@@ -118,6 +125,9 @@ fn print(
     }
     let output = command.env("LC_ALL", "C").stdin(Stdio::null()).output()?;
     if !output.status.success() {
+        if let Some(needs) = BrokenNeeds::told_in(&String::from_utf8_lossy(&output.stdout)) {
+            return Err(PrintError::Breaks(needs));
+        }
         return Err(PrintError::Refused(refusal(&String::from_utf8_lossy(
             &output.stderr,
         ))));

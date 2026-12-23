@@ -427,6 +427,98 @@ fn update_all_builds_only_the_aur_updates_that_were_chosen() {
     store.finished();
 }
 
+fn tidechart_blocks_the_update(pacman: &Path, removal: &str) {
+    let program = pacman.parent().unwrap().join("bin/pacman");
+    let script = format!(
+        "#!/bin/sh\ncase \" $* \" in\n\
+         *\" -T \"*) exit 0 ;;\n\
+         *\" -Rp \"*) {removal} ;;\n\
+         *\" -Sup \"*) for path; do :; done\n\
+         if [ -e \"$path/local/tidechart-0.9.2-1\" ]; then\n\
+         echo \":: installing libtide (2.0-1) breaks dependency 'libtide.so=1-64' required by tidechart\"\n\
+         echo 'error: failed to prepare transaction (could not satisfy dependencies)' >&2; exit 1\n\
+         fi\n\
+         echo 'firefox 146.0-1 extra 80000000' ;;\n\
+         *) exit 1 ;;\nesac\n"
+    );
+    fs::write(program, script).unwrap();
+}
+
+#[test]
+fn update_all_takes_out_what_blocks_it_and_leaves_aur_updates_for_later() {
+    let mut store = Store::started_with("blocked", |_, pacman| {
+        tidechart_blocks_the_update(pacman, "echo 'tidechart 0.9.2-1 local 0'");
+    });
+    let plan = store.plan(1, "plan", &json!({"kind": "update_all"}));
+    assert_eq!(
+        plan["removes"],
+        json!([{"name": "tidechart", "version": "0.9.2-1", "blocks": "libtide", "goes": false,
+                "app": false}])
+    );
+    assert_eq!(texts(&plan["packages"], "name"), ["firefox"]);
+    assert_eq!(plan["aur_updates"], json!([]));
+    assert_eq!(plan["aur_checking"], false);
+    let cache = store.fixtures.parent().unwrap().join("cache/mars/store");
+    let left = fs::read_dir(cache).unwrap().any(|entry| {
+        let name = entry.unwrap().file_name();
+        name.to_string_lossy().starts_with("without-")
+    });
+    assert!(!left);
+    store.finished();
+}
+
+#[test]
+fn an_app_in_no_repo_that_needs_the_blocker_goes_with_it() {
+    let mut store = Store::started_with("blocked-chain", |_, pacman| {
+        tidechart_blocks_the_update(
+            pacman,
+            "case \"$*\" in *notekeep-bin*) exit 0 ;; esac; \
+             echo \":: removing tidechart breaks dependency 'tidechart' required by notekeep-bin\"; exit 1",
+        );
+    });
+    let plan = store.plan(1, "plan", &json!({"kind": "update_all"}));
+    let removes = &plan["removes"];
+    assert_eq!(texts(removes, "name"), ["tidechart", "notekeep-bin"]);
+    assert_eq!(removes[1]["blocks"], "tidechart");
+    assert_eq!(removes[1]["goes"], true);
+    store.finished();
+}
+
+#[test]
+fn an_install_a_library_update_blocks_updates_the_system_first() {
+    let mut store = Store::started_with("install-behind", |_, pacman| {
+        let program = pacman.parent().unwrap().join("bin/pacman");
+        let script = "#!/bin/sh\ncase \" $* \" in\n\
+            *\" -Sp \"*) echo \":: installing libtide (2.0-1) breaks dependency 'libtide=1' required by firefox\"; exit 1 ;;\n\
+            *\" -Sup \"*) echo 'firefox 146.0-1 extra 80000000'; echo 'cmake 4.0-1 extra 1000000' ;;\n\
+            *) exit 1 ;;\nesac\n";
+        fs::write(program, script).unwrap();
+    });
+    let plan = store.plan(1, "plan", &json!({"kind": "install", "id": "pkg:cmake"}));
+    assert_eq!(plan["system_first"]["count"], 1);
+    assert_eq!(plan["removes"], json!([]));
+    store.finished();
+}
+
+#[test]
+fn a_blocker_something_else_needs_is_not_offered_for_removal() {
+    let mut store = Store::started_with("blocked-needed", |_, pacman| {
+        tidechart_blocks_the_update(
+            pacman,
+            "echo \":: removing tidechart breaks dependency 'tidechart' required by firefox\"; exit 1",
+        );
+    });
+    let failed = store.failure(1, "plan", &json!({"kind": "update_all"}));
+    assert_eq!(failed["code"], "pacman_failed");
+    assert!(
+        failed["msg"]
+            .as_str()
+            .unwrap()
+            .starts_with("Can't update libtide: tidechart needs the version you have now.")
+    );
+    store.finished();
+}
+
 #[test]
 fn a_plan_keeps_what_was_shown_under_its_id_after_a_choice() {
     let mut store = Store::started("kept");

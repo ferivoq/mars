@@ -181,6 +181,22 @@ fn update_all_and_repair_take_no_names() {
 }
 
 #[test]
+fn update_all_names_what_it_removes_and_never_builds_beside_it() {
+    let mut plan = json!({
+        "kind": "update_all",
+        "packages": [row("glibc", "repo", "update")],
+        "removes": [{"name": "oldtide", "blocks": "libtide"}, {"name": "relic", "blocks": "libtide"}],
+    });
+    assert_eq!(argv_of(&plan), ["update-removing", "oldtide", "relic"]);
+    assert!(Verb::UpdateRemoving.waits_for_pacman());
+    plan["aur"] = json!([{"package": "tool", "base": "tool", "commit": TOOL_COMMIT}]);
+    assert_eq!(
+        HelperCall::for_plan(&plan),
+        Err(CallError::RemovingWithBuilds)
+    );
+}
+
+#[test]
 fn update_all_with_chosen_aur_updates_builds_them_after_the_system() {
     let plan = json!({
         "kind": "update_all",

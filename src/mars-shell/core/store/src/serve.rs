@@ -753,7 +753,10 @@ impl Server {
             }
         };
         let mut offer = planned.offer;
-        if offer.is_none() && plan::is_update_all(&plan) {
+        if plan::removes_blockers(&plan) {
+            let waits = self.aur_offer().is_some_and(|offer| offer.has_updates());
+            plan["aur_waits"] = json!(waits);
+        } else if offer.is_none() && plan::is_update_all(&plan) {
             offer = self.aur_offer();
             match &offer {
                 Some(offer) => offer.put_into(&mut plan),
