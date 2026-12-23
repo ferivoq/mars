@@ -174,8 +174,14 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
 - Layouts send the whole list each time (add, remove, make first); core works out the switch key
   and the options. The first layout is the one in use at login.
 - "Add layout…" opens `AddLayoutDialog`, which asks `input.layouts` the first time it opens and
-  keeps the catalog until Settings closes; the search filters it by name or exact code, Enter
-  takes the first match. Layouts already in use are not offered.
+  keeps the catalog until Settings closes; the search filters it by name or exact code. The first
+  match is chosen, a click or ↑ ↓ in the search picks another, and `KeyLetters`
+  (design/parts/settings) shows what its keys type (`input.letters`); Enter or Add adds it.
+  Layouts already in use are not offered.
+- What few people need is on "More keyboard settings" (`MoreKeyboardPage`); its row's sub line names
+  only what is there on this machine.
+- "Num Lock on at login" shows while the topic has `number_pad`, and a "Swap Alt and Super" group
+  per keyboard in `keyboards`: for a connected one its own name, "Built-in keyboard" for a Mac's.
 - Caps Lock's row hides while Caps Lock switches layouts (core drops its other use then).
 - "Copilot key acts as" shows only while the topic has `copilot_key` (a key record, read by
   Hyprland). It shows `wanted`, what was asked, not `choice`, what the key does now: when they
@@ -185,11 +191,12 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
   of the choices while `dictate.setup` is `unsupported`, unless it is the one asked (then its
   `message` is the sub line): pick menus have no disabled choice with a reason. `dictate.setup` is followed only while the
   row can show.
-- Touchpad's rows show only while the topic's `has_touchpad`; Pointer speed is Hyprland's one
-  speed for every pointer, the touchpad's too.
-- Speeds read from the default the topic publishes (`sensitivity_default`, `scroll_speed_default`,
-  input-feel.lua's): Pointer speed shows "Default" there and a signed percent either way; Scroll
-  speed shows the factor over its default, so 100% is the default.
+- `TouchpadRows` shows only while the topic's `has_touchpad`, `MouseRows` only while a mouse is
+  connected (`has_mouse`); "Right-click by pressing" only for a `clickpad`, a touchpad with real
+  buttons has a right one.
+- Speeds read from the default the topic publishes (`sensitivity_default` and the two
+  `*scroll_speed_default`, input-feel.lua's): Speed shows "Default" there and a signed percent
+  either way; Scroll speed shows the factor over its default, so 100% is the default.
 
 ## Fingerprint
 
