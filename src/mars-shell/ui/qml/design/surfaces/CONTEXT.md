@@ -28,6 +28,8 @@
   content until the first frame of its fade, so such an item would lay out at 0 and pop in.
 - Popover `placing`: a panel that must ask where it opens (the emoji picker) calls `placed()`
   in `opening`; the window shows then, or after `appearWaitMs`.
+- Popover placing follows the screen: on a new size a hung card hangs again and any other takes
+  `resized` to place itself. A card placed only in `opening` stayed where the old screen had it.
 - Popover: a left press on another bar icon closes this panel and opens that one; on its own icon
   it only closes. One hung panel shows at a time: opening one (`HungPanels.opened`) closes the
   others whatever asked for it, since the press only reaches a panel whose surface is already

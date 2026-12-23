@@ -34,6 +34,8 @@ LayerSurface {
             setInputItems([presence])
     }
 
+    onSizeChanged: if (up) Qt.callLater(barCard.place)
+
     onUpChanged: {
         if (up) {
             shown = true

@@ -236,11 +236,16 @@ Popover {
         search.focusField()
     }
 
+    function keepOnScreen(x: real, y: real): void {
+        presence.x = Math.max(screenEdge, Math.min(x, width - cardWidth - screenEdge))
+        presence.y = Math.max(screenEdge, Math.min(y, height - cardHeight - screenEdge))
+    }
+    onResized: keepOnScreen(presence.x, presence.y)
+
     function placeAt(r: var): void {
         if (placing && Shell.pinnedOutput === "" && r.monitor)
             output = r.monitor
-        presence.x = Math.max(screenEdge, Math.min(r.x, width - cardWidth - screenEdge))
-        presence.y = Math.max(screenEdge, Math.min(r.y, height - cardHeight - screenEdge))
+        keepOnScreen(r.x, r.y)
         if (r.origin)
             presence.originPx = Qt.point(r.origin[0], r.origin[1])
     }
