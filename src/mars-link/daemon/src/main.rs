@@ -165,7 +165,7 @@ async fn run(options: Options) -> anyhow::Result<()> {
     let (node, handle, notices) = Node::start(NodeConfig {
         state_dir: state_dir.clone(),
         name: name.clone(),
-        direct_group: own_direct_group(radios, &state_dir, &name),
+        direct_group: own_direct_group(radios, &state_dir),
         longest_between_rounds: LONGEST_BETWEEN_ROUNDS,
     })?;
     let system = system_bus(radios).await;
@@ -270,11 +270,11 @@ async fn run(options: Options) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn own_direct_group(radios: Radios, state_dir: &Path, name: &str) -> Option<DirectGroup> {
+fn own_direct_group(radios: Radios, state_dir: &Path) -> Option<DirectGroup> {
     if !radios.on() {
         return None;
     }
-    direct_group::load_or_create(state_dir, name)
+    direct_group::load_or_create(state_dir)
         .inspect_err(|error| log::error!("no direct Wi-Fi group: {error}"))
         .ok()
 }

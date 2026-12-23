@@ -96,8 +96,11 @@ which laptop it is on and dials it (`open_cable`); the daemon answers (`accept_c
 
 ## The direct group and the marker (`reach.rs`, `group_unit.rs`, `direct_group.rs`, `marker.rs`)
 
-- `direct_group.rs`: the group's name (`DIRECT-ml-<hostname>`, Android only joins `DIRECT-xy`
-  names) and a random passphrase, made once in `group.json`. They go in every pairing code.
+- `direct_group.rs`: the group's name (`DIRECT-` and 16 random hex digits: Android only joins
+  `DIRECT-xy` names, and anyone in range reads it, so it says nothing of the laptop) and a random
+  passphrase, made once in `group.json`. They go in every pairing code. A name kept from when it
+  held the hostname (`DIRECT-ml-...`) is replaced at start, with the passphrase kept; paired
+  devices are told the new one on their next link, over any way.
 - `group_unit.rs`: `mars-link-group@USER.service` on the system bus (polkit lets the user at
   the seat start and stop their own). It runs `/usr/lib/mars/root/hotspot link USER`: the hotspot's access point
   on `ap0` with the group's name and a Wi-Fi Direct element, no NAT, nothing forwarded. Never

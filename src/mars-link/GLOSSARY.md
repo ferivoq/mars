@@ -77,7 +77,7 @@ Whether the laptop can talk to a paired device now. An out-of-reach device shows
 _Avoid_: offline, disconnected, away (used loosely in arrangement code)
 
 **Direct group**:
-The Wi-Fi Direct network the laptop raises (`DIRECT-ml-<hostname>`, on `ap0`) so a device can
+The Wi-Fi Direct network the laptop raises (`DIRECT-<random digits>`, on `ap0`) so a device can
 join it when no shared network exists. Its name and passphrase go in every pairing code. Shown
 as "Direct Wi-Fi link" in the UI.
 _Avoid_: hotspot (the user's own shared Wi-Fi, a different feature that takes the same
