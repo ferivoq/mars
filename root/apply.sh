@@ -340,6 +340,11 @@ tidy_path=mars-wifi-network-tidy.path
 # there and asks nothing
 tripwire_units=(mars-tripwire.socket mars-tripwire-scan.path)
 tripwire_known=/var/lib/mars-tripwire/known.json
+# /usr/lib/mars/root/firewall: what each app may be reached on. The boot service makes every network
+# public before one is up, the path unit starts the other when a network is joined or left, which
+# also runs once at boot
+firewall_path=mars-firewall-networks.path
+firewall_services=(mars-firewall-boot.service mars-firewall-networks.service)
 networkd_is_ours() {
   systemctl is-enabled -q systemd-networkd 2>/dev/null || return 1
   local f
@@ -699,6 +704,10 @@ if [ "$mode" = check ]; then
   networkd_marked || pending+=("$networkd_mark (whether Settings > Wi-Fi may set a network's addresses and DNS)")
   systemctl is-enabled -q $tidy_path 2>/dev/null || pending+=("enable $tidy_path (a forgotten Wi-Fi network's addresses and DNS go with it)")
   systemctl is-active -q $tidy_path 2>/dev/null || pending+=("start $tidy_path")
+  for unit in $firewall_path "${firewall_services[@]}"; do
+    systemctl is-enabled -q $unit 2>/dev/null || pending+=("enable $unit (apps are closed on public networks)")
+  done
+  systemctl is-active -q $firewall_path 2>/dev/null || pending+=("start $firewall_path")
   for unit in "${tripwire_units[@]}" mars-tripwire-scan.service; do
     systemctl is-enabled -q $unit 2>/dev/null || pending+=("enable $unit (you are asked about groups your account gains)")
   done
@@ -1061,7 +1070,7 @@ changed_sockets=" "
 for f in "${old_oomd_files[@]}"; do
   [ -e "$f" ] && rm -f "$f" && units=1
 done
-for socket in mars-energy.socket mars-power.socket mars-locale.socket mars-firewall.socket mars-fingerprint.socket mars-secureboot.socket mars-wifi-network.socket $tidy_path "${tripwire_units[@]}"; do
+for socket in mars-energy.socket mars-power.socket mars-locale.socket mars-firewall.socket mars-fingerprint.socket mars-secureboot.socket mars-wifi-network.socket $tidy_path $firewall_path "${tripwire_units[@]}"; do
   changed root/etc/systemd/system/$socket && changed_sockets+="$socket "
 done
 camera_restart=0
@@ -1121,20 +1130,23 @@ fi
 # allows the caller (/usr/lib/mars/root/firewall), for Settings > Firewall. mars-wifi-network.socket: a
 # saved Wi-Fi network's settings for the active session, and its address, IP, DNS and
 # password as polkit allows the caller (/usr/lib/mars/root/wifi-network), for the Wi-Fi panel;
-# $tidy_path, which runs the same helper as root when iwd's saved networks change, is kept
-# running the same way. mars-fingerprint.socket: fingerprint for administrator prompts on (an
+# $tidy_path, which runs the same helper as root when iwd's saved networks change, and
+# $firewall_path are kept running the same way. mars-fingerprint.socket: fingerprint for administrator prompts on (an
 # admin's password) and off (the seat), and the one-shot offer of the fingerprint step
 # (/usr/lib/mars/root/fingerprint), for Settings > Fingerprint and the administrator prompts.
 # mars-secureboot.socket: Secure Boot's state for anyone, and enrolling sbctl's keys for an
-# admin's password (/usr/lib/mars/root/secureboot), for the Welcome and Settings > Firewall. A changed
+# admin's password (/usr/lib/mars/root/secureboot), for the Welcome and Settings > Secure Boot. A changed
 # socket file takes effect once the socket restarts. The tripwire units: see tripwire_units.
-for socket in mars-energy.socket mars-power.socket mars-locale.socket mars-firewall.socket mars-fingerprint.socket mars-secureboot.socket mars-wifi-network.socket $tidy_path "${tripwire_units[@]}"; do
+for socket in mars-energy.socket mars-power.socket mars-locale.socket mars-firewall.socket mars-fingerprint.socket mars-secureboot.socket mars-wifi-network.socket $tidy_path $firewall_path "${tripwire_units[@]}"; do
   systemctl is-enabled -q $socket || systemctl enable -q $socket
   if [[ $changed_sockets == *" $socket "* ]] || ! systemctl is-active -q $socket; then
     systemctl restart $socket || pkg_failed=1
   fi
 done
 systemctl is-enabled -q mars-tripwire-scan.service || systemctl enable -q mars-tripwire-scan.service
+for unit in "${firewall_services[@]}"; do
+  systemctl is-enabled -q $unit || systemctl enable -q $unit
+done
 # Printing: CUPS's and Avahi's sockets on, their settings (/usr/lib/mars/root/printing, which looks
 # whether Avahi's socket is on), then the sockets listening
 for socket in "${print_sockets[@]}"; do

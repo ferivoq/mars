@@ -95,6 +95,10 @@ class FirewallCase(unittest.TestCase):
             patcher = mock.patch.object(firewall, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
+        self.choices = root / "state/firewall-choices.json"
+        patcher = mock.patch.object(firewall.reach, "CHOICES", str(self.choices))
+        patcher.start()
+        self.addCleanup(patcher.stop)
         which = mock.patch.object(shutil, "which", lambda name: f"/usr/bin/{name}")
         which.start()
         self.addCleanup(which.stop)
@@ -130,19 +134,15 @@ class FirewallCase(unittest.TestCase):
 
 
 class Reading(FirewallCase):
-    def test_rules_group_by_profile_then_comment_then_port_with_ipv6_folded_in(self):
+    def persons(self):
+        return firewall.allowances(firewall.user_rules(), firewall.profiles())
+
+    def test_persons_rules_group_by_comment_then_port_with_ipv6_folded_in_and_mars_s_left_out(self):
         self.keep(LINK + HOTSPOT + OWN, OWN6)
-        state = firewall.state()
+        state = firewall.state(False)
         self.assertEqual(state["on"], True)
         self.assertEqual(state["blocked"], False)
-        self.assertEqual(state["allowed"], [
-            {"id": "app:Mars Link", "name": "Mars Link",
-             "about": "Phones and tablets you paired find and reach this computer",
-             "ports": ["41000:41255/tcp", "41000:41255/udp"], "from": list(firewall.PRIVATE4),
-             "place": ""},
-            {"id": "app:Mars Hotspot", "name": "Hotspot",
-             "about": "Devices on this computer's hotspot get an address and look up names",
-             "ports": ["53", "67/udp"], "from": [], "place": "On the hotspot"},
+        self.assertEqual(self.persons(), [
             {"id": "port:8088", "name": None, "about": "", "ports": ["8088/tcp", "8088/udp"],
              "from": [], "place": ""},
             {"id": "comment:ssh", "name": "ssh", "about": "", "ports": ["22/tcp"],
@@ -151,60 +151,58 @@ class Reading(FirewallCase):
 
     def test_block_all_is_found_by_its_shape_and_left_out_of_the_allowances(self):
         self.keep(BLOCK + OWN)
-        state = firewall.state()
+        state = firewall.state(False)
         self.assertTrue(state["blocked"])
-        self.assertEqual([row["id"] for row in state["allowed"]], ["port:8088", "comment:ssh"])
+        self.assertEqual([row["id"] for row in self.persons()], ["port:8088", "comment:ssh"])
 
     def test_a_deny_on_one_port_is_no_block_all(self):
         self.keep(tuple_line("deny tcp 25 0.0.0.0/0 any 0.0.0.0/0 in"))
-        self.assertFalse(firewall.state()["blocked"])
+        self.assertFalse(firewall.state(False)["blocked"])
 
     def test_a_deny_from_anywhere_of_the_persons_own_is_no_block_all(self):
         self.keep(OWN_DENY + OWN)
-        self.assertFalse(firewall.state()["blocked"])
+        self.assertFalse(firewall.state(False)["blocked"])
 
     def test_a_deny_on_every_interface_to_one_address_is_no_block_all(self):
         self.keep(OWN_DENY_TO_ONE + OWN)
-        self.assertFalse(firewall.state()["blocked"])
+        self.assertFalse(firewall.state(False)["blocked"])
         self.assertEqual(self.asked("unblock\n"), "ok")
         self.assertEqual(self.asked("block\n"), "ok")
         self.assertEqual(self.ufw_runs(), [PREPEND4])
 
     def test_a_deny_from_anywhere_below_another_rule_is_no_block_all(self):
         self.keep(OWN + BLOCK)
-        self.assertFalse(firewall.state()["blocked"])
+        self.assertFalse(firewall.state(False)["blocked"])
 
     def test_with_ipv6_block_all_is_first_in_both_files(self):
         self.ipv6(True)
         self.keep(BLOCK + OWN, OWN6)
-        self.assertFalse(firewall.state()["blocked"])
+        self.assertFalse(firewall.state(False)["blocked"])
         self.keep(BLOCK + OWN, BLOCK6 + OWN6)
-        self.assertTrue(firewall.state()["blocked"])
+        self.assertTrue(firewall.state(False)["blocked"])
 
     def test_a_rule_on_another_interface_says_which(self):
         self.keep(tuple_line("allow tcp 8088 0.0.0.0/0 any 0.0.0.0/0 in_wg0"))
-        self.assertEqual(firewall.state()["allowed"][0]["place"], "On wg0")
+        self.assertEqual(self.persons()[0]["place"], "On wg0")
 
     def test_a_row_on_the_hotspot_and_everywhere_says_both(self):
         self.keep(tuple_line("allow tcp 8088 0.0.0.0/0 any 0.0.0.0/0 in_ap0")
                   + tuple_line("allow udp 8088 0.0.0.0/0 any 0.0.0.0/0 in"))
-        self.assertEqual(firewall.state()["allowed"][0]["place"], "On the hotspot and every network")
-
-    def test_ipv6_private_sources_read_as_written(self):
-        self.ipv6(True)
-        self.keep(LINK, LINK6)
-        self.assertEqual(firewall.state()["allowed"][0]["from"],
-                         [*firewall.PRIVATE4, *firewall.PRIVATE6])
+        self.assertEqual(self.persons()[0]["place"], "On the hotspot and every network")
 
     def test_missing_rules_files_read_as_none(self):
         self.running = False
-        self.assertEqual(firewall.state(), {"on": False, "blocked": False, "allowed": []})
+        state = firewall.state(False)
+        self.assertEqual((state["on"], state["blocked"], self.persons()), (False, False, []))
 
-    def test_status_answers_anyone_without_asking_polkit(self):
+    def test_status_answers_anyone_and_never_with_a_prompt(self):
         self.keep(OWN)
+        self.authorized = False
         answer = self.asked("status\n")
-        self.assertTrue(answer.startswith('ok {"on":true,"blocked":false,"allowed":[{"id":"port:8088"'))
-        self.assertEqual(self.commands.given("pkcheck"), [])
+        self.assertTrue(answer.startswith('ok {"on":true,"blocked":false,"decided":false,"rows":['))
+        self.assertTrue(answer.endswith('"networks":[]}'))
+        self.assertTrue(all("--allow-user-interaction" not in argv
+                            for argv in self.commands.argvs if argv[0] == "pkcheck"))
 
     def test_status_waits_for_a_change_to_finish_writing_the_rules(self):
         self.keep(OWN)
@@ -251,7 +249,7 @@ class Changing(FirewallCase):
     def test_block_all_first_in_one_family_only_reads_off_and_unblocking_deletes_it(self):
         self.ipv6(True)
         self.keep(BLOCK + OWN, OWN6)
-        self.assertFalse(firewall.state()["blocked"])
+        self.assertFalse(firewall.state(False)["blocked"])
         self.assertEqual(self.asked("unblock\n"), "ok")
         self.assertEqual(self.ufw_runs(), [firewall.UNBLOCK])
 

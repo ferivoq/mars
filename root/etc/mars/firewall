@@ -9,9 +9,31 @@
                      off | unblock   ufw off / the allowances back: com.marslinux.firewall.open
                                      decides (wheel at the seat: yes; anyone else: an admin's
                                      password, root/etc/polkit-1/rules.d/50-mars-firewall.rules)
+                   or a verb and its JSON object. What opens asks ...open, what closes ...protect:
+                     reach {"id", "place", "on"}   a row of the list, on "trusted" or "public"
+                                     networks
+                     trust | untrust {"id"}        a network (mars_networks.py's id)
+                     trust-wifi | untrust-wifi {"name"}   every saved Wi-Fi network of that name
+                     allow {"name", "ports", "protocol"}   a port of the person's, "protocol"
+                                     tcp, udp or both; open on trusted networks
+                     remove {"id"}   a port "allow" added, or a rule added in a terminal
+                     defaults {}     every row back to how it started
+                     seed {"wifi": [name], "current": b}   the first choices, once, never with an
+                                     ask: these Wi-Fi networks, and the ones joined now, trusted.
+                                     Any other change makes them too, if none were made yet, and
+                                     then asks ...open
+                     trusted {}      "ok " and {"decided", "wifi": [name]}, for the seat
                    A change answers "ok", "denied" (polkit said no, the ask was dismissed, or
                    the caller couldn't be named for certain) or why not. One already in effect
                    is "ok" at once, with no ask.
+  firewall boot    as root, by mars-firewall-boot.service, before any network is up: that table
+                   with every network public, asking nothing of services not started yet, and
+                   without the lock: nothing else changes the firewall that early
+  firewall networks
+                   as root, by mars-firewall-networks.service: at boot, and whenever networkd
+                   changes what an interface is doing or ufw's settings change
+                   (mars-firewall-networks.path): the table of what is closed on the networks
+                   joined now (mars_reach.py) made again
   firewall check   as any user (root/apply.sh check): one line for each change apply would make
   firewall apply   as root (root/apply.sh): Mars's allowances in place, then what is still to
                    do: ufw turned on the first time (TURNED_ON notes it, so turning it off in
@@ -25,8 +47,14 @@
                    denied, ufw.service, Block all's other family) waits for a plain apply, so
                    installing a package never turns the firewall on.
 
-The state: {"on": ufw is running, "blocked": Block all is on, "allowed": [allowance]},
-allowance {"id": "app:PROFILE", "comment:COMMENT" or "port:PORT", "name": the app profile's
+The state: {"on": ufw is running, "blocked": Block all is on, "decided": the choices were made,
+"rows": [row], "networks": [network]}. row {"id", "kind", "name", "about", "ports", "from",
+"place", "trusted", "public", "default_public"}: kind "app" (one of Mars's, id its profile),
+"port" (added by "allow", id "PORTS/PROTOCOL") or "rule" (added in a terminal, an allowance as
+below: for every network until someone says not). network {"id", "kind", "name", "router", "current", "trusted",
+"locked"} (mars_networks.py), the joined ones first, [] for anyone but the seat
+(com.marslinux.firewall.networks: which networks are saved is no other account's business).
+The hotspot's rule is no row: there is nothing to choose. An allowance is {"id": "app:PROFILE", "comment:COMMENT", "port:PORT" or "port:any SOURCE[ INTERFACE]", "name": the app profile's
 title or the rule's comment, null for neither, "about": the profile's description or "",
 "ports": ["41000:41255/tcp", "53", ...], "from": its sources but anywhere, "place": the one
 interface all its rules are on in words ("On the hotspot" for ap0, "On wg0"), "" for every
@@ -65,6 +93,11 @@ before routed was denied (TURNED_ON there, ROUTED_DENIED not, routed ACCEPT in /
 get routed denied by apply once, after the hotspot's route rules are held, so the hotspot never
 loses its forwarding; a later allow of the person's own stays.
 
+Which apps and ports are reachable is chosen per kind of network (mars_reach.py): ufw holds every
+one that is on for either kind, so one off for both is not allowed at all, and the table closes
+the rest. A rule a person adds in a terminal is for every network, as ufw means it, until they
+close it on one kind; ufw keeps it as they wrote it either way.
+
 Mars's allowances use the app profiles in /etc/ufw/applications.d/mars (root/apply.sh):
   Mars Link     from private addresses (PRIVATE: IPv4's, and IPv6's unique local and link
                 local ones while ufw does IPv6) on every network: paired phones and tablets.
@@ -74,8 +107,9 @@ Mars's allowances use the app profiles in /etc/ufw/applications.d/mars (root/app
                 Mars Hotspot) that forward what comes in or goes out on ap0.
   LocalSend     from private addresses, while one of its packages (PRIVATE_APPS) is installed.
   SSH           ufw's own profile, from anywhere while openssh is installed: sshd answers only
-                if it was turned on, and authenticates every caller itself, and a machine
-                reached over IPv6, a VPN's addresses or a public one keeps being reachable.
+                if it was turned on, and authenticates every caller itself. The table closes it
+                on public networks, but for a machine that was reached over one when its networks
+                were first told apart (first_choices).
 An allowance is in place once it is held in each family ufw uses that its source belongs to
 (IPv6 only while /etc/default/ufw turns it on), so turning IPv6 on later adds its IPv6 rules at
 the next apply. Rules on ap0 or on private sources match nothing while nothing uses them.
@@ -95,12 +129,15 @@ import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from functools import partial
 from pathlib import Path
 from typing import NamedTuple
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import mars_networks as networks  # noqa: E402
+import mars_reach as reach  # noqa: E402
+from mars_reach import PLACES, PUBLIC, TRUSTED  # noqa: E402
 from mars_socket import Caller, authorized, peer, serve  # noqa: E402
 
 UFW_DIR = "/etc/ufw"
@@ -122,8 +159,14 @@ AP = "ap0"                      # /usr/lib/mars/root/hotspot's access point
 LINK, HOTSPOT, SSH = "Mars Link", "Mars Hotspot", "SSH"
 PRIVATE_APPS = {"LocalSend": ("localsend", "localsend-bin", "localsend-git")}  # the hook's targets
 SSH_PACKAGES = ("openssh",)                                                     # and this one
+SSH_UNITS = ("sshd.service", "sshd.socket")
 OLD_LINK_COMMENT = "mars-link"
+APPS = (LINK, *PRIVATE_APPS, SSH)               # what the list of apps holds, in its order
+PUBLIC_APPS = (LINK,)                           # open on public networks until someone says not
+PORT_COMMENT = "Mars: allowed port"
+EVERYWHERE = {TRUSTED: True, PUBLIC: True}
 PROTECT, OPEN = "com.marslinux.firewall.protect", "com.marslinux.firewall.open"
+SEE_NETWORKS = "com.marslinux.firewall.networks"
 BLOCK_COMMENT = "Mars: block all incoming"
 EVERY_INTERFACE = "+"
 BLOCK_ALL_FROM = ["deny", "in", "on", EVERY_INTERFACE, "from"]
@@ -133,8 +176,10 @@ TURN_ON_DEFAULTS = (["default", "deny", "incoming"], ["default", "allow", "outgo
 ENABLE = ["--force", "enable"]
 SETTINGS = f"{UFW_DIR}/ufw.conf"
 DENIED = "denied"
+NOT_JOINED = "not on a network yet"
 NOT_INSTALLED = "ufw is not installed"
-REQUEST_BYTES = 64
+NOT_A_REQUEST = "refused: not a firewall request"
+REQUEST_BYTES = 16384           # seed names every Wi-Fi network trusted so far
 os.environ.update(PATH="/usr/bin", LC_ALL="C")
 
 
@@ -145,12 +190,23 @@ class Rule(NamedTuple):
     protocol: str               # tcp, udp, any
     port: str                   # 53, 41000:41255, any
     destination: str
+    source_port: str
     source: str
     app: str
     interface: str              # the one it comes in on, or ""
     incoming: bool
     comment: str
     family: str                 # IPV4 or IPV6: the rules file it is kept in
+    source_app: str
+    placed: str                 # the direction and interfaces as ufw words them: "in_wlan0"
+
+    def app_tuple(self) -> tuple[str, ...]:
+        """What ufw counts an app profile's rules by (its get_app_tuple): one number for those
+        that share it, whatever their action or route. () for a rule that names no profile."""
+        if not (self.app or self.source_app):
+            return ()
+        return (self.app or self.port, self.destination, self.source_app or self.source_port,
+                self.source, self.placed)
 
 
 class Wanted(NamedTuple):
@@ -214,16 +270,17 @@ def parsed(line: str, family: str) -> Rule | None:
     fields = body.split()
     if len(fields) not in (7, 9):
         return None
-    action, protocol, port, destination, _, source = fields[:6]
-    app = fields[6].replace("%20", " ") if len(fields) == 9 and fields[6] != "-" else ""
+    action, protocol, port, destination, source_port, source = fields[:6]
+    app, source_app = (name.replace("%20", " ") if name != "-" else ""
+                       for name in (fields[6:8] if len(fields) == 9 else ("-", "-")))
     direction, _, interface = fields[-1].partition("_")
     try:
         comment = bytes.fromhex(comment.strip()).decode()
     except ValueError:
         comment = ""
     return Rule(action.removeprefix("route:").partition("_")[0], action.startswith("route:"),
-                protocol, port, destination, source, app, interface.partition("!")[0],
-                direction == "in", comment, family)
+                protocol, port, destination, source_port, source, app, interface.partition("!")[0],
+                direction == "in", comment, family, source_app, fields[-1])
 
 
 def rules_of(family: str) -> list[Rule]:
@@ -286,8 +343,13 @@ def blocking_any() -> bool:
     return bool(set(families()) & blocking_families(user_rules()))
 
 
-def profiles() -> dict[str, tuple[str, str]]:
-    """Each app profile's (title, description)."""
+class Profile(NamedTuple):
+    title: str
+    about: str
+    ports: str                  # as ufw lists them: "41000:41255/tcp|41000:41255/udp"
+
+
+def profiles() -> dict[str, Profile]:
     found = {}
     for path in sorted(Path(PROFILES).glob("*")):
         listed = configparser.RawConfigParser(strict=False)
@@ -296,7 +358,8 @@ def profiles() -> dict[str, tuple[str, str]]:
         except (configparser.Error, UnicodeDecodeError):
             continue
         for name in listed.sections():
-            found[name] = (listed[name].get("title", name), listed[name].get("description", ""))
+            found[name] = Profile(listed[name].get("title", name),
+                                  listed[name].get("description", ""), listed[name].get("ports", ""))
     return found
 
 
@@ -309,16 +372,37 @@ def place(interfaces: list[str]) -> str:
     return f"On {', '.join(named[:-1])} and {named[-1]}" if len(named) > 1 else f"On {named[0]}"
 
 
-def allowances(rules: list[Rule], named: dict[str, tuple[str, str]]) -> list[dict]:
+def lets_in(rule: Rule) -> bool:
+    return rule.action in ("allow", "limit") and rule.incoming and not rule.route
+
+
+def is_persons(rule: Rule) -> bool:
+    """Let in by a rule someone added in a terminal: not Mars's app's, hotspot's or port's."""
+    return (lets_in(rule) and rule.app not in (*APPS, HOTSPOT)
+            and (bool(rule.app) or rule.comment != PORT_COMMENT))
+
+
+def group_of(rule: Rule) -> str:
+    """The row a rule is in. One for every port is its source's and its interface's alone."""
+    if rule.app or rule.comment:
+        return f"app:{rule.app}" if rule.app else f"comment:{rule.comment}"
+    if rule.port != "any":
+        return f"port:{rule.port}"
+    source = "anywhere" if rule.source in ANYWHERE else rule.source
+    return " ".join(["port:any", source, *([rule.interface] if rule.interface else [])])
+
+
+def allowances(rules: list[Rule], named: dict[str, Profile]) -> list[dict]:
+    """The rows of the rules added in a terminal."""
     groups: dict[str, dict] = {}
     for rule in rules:
-        if rule.action not in ("allow", "limit") or not rule.incoming or rule.route:
+        if not is_persons(rule):
             continue
-        key = (f"app:{rule.app}" if rule.app else f"comment:{rule.comment}" if rule.comment
-               else f"port:{rule.port}")
-        title, about = named.get(rule.app, (rule.app, "")) if rule.app else (rule.comment or None, "")
-        group = groups.setdefault(key, {"id": key, "name": title, "about": about, "ports": [],
-                                        "from": [], "interfaces": []})
+        key = group_of(rule)
+        profile = named.get(rule.app, Profile(rule.app, "", ""))
+        group = groups.setdefault(key, {"id": key, "name": profile.title or rule.comment or None,
+                                        "about": profile.about, "ports": [], "from": [],
+                                        "interfaces": []})
         port = rule.port if rule.protocol == "any" else f"{rule.port}/{rule.protocol}"
         for field, value, kept in (("ports", port, rule.port != "any"),
                                    ("from", rule.source, rule.source not in ANYWHERE),
@@ -335,8 +419,80 @@ def running() -> bool:
     return status.stdout.startswith("Status: active")
 
 
-def state() -> dict:
-    return {"on": running(), "blocked": blocked(), "allowed": allowances(user_rules(), profiles())}
+def choices() -> reach.Choices | None:
+    """The choices kept; ones that can't be read count as none trusted and Mars's defaults, so
+    a damaged file closes what it might have opened."""
+    try:
+        return reach.read()
+    except (OSError, ValueError) as error:
+        print(f"firewall: {error}", file=sys.stderr)
+        return reach.empty()
+
+
+def choices_are_hidden() -> bool:
+    """`check` runs as any user, and the choices are root's to read: what depends on them is
+    apply's to know."""
+    return os.path.exists(reach.CHOICES) and not os.access(reach.CHOICES, os.R_OK)
+
+
+def default_reach(app: str) -> dict[str, bool]:
+    return {TRUSTED: True, PUBLIC: app in PUBLIC_APPS}
+
+
+def app_reach(app: str, chosen: reach.Choices | None) -> dict[str, bool]:
+    """Where app is open: everywhere until someone chose, since there is no table yet."""
+    return chosen.apps.get(app, default_reach(app)) if chosen else EVERYWHERE
+
+
+def installed_apps() -> list[str]:
+    packages = {**PRIVATE_APPS, SSH: SSH_PACKAGES}
+    return [app for app in APPS if app not in packages or installed(packages[app])]
+
+
+def rule_reach(key: str, chosen: reach.Choices | None) -> dict[str, bool]:
+    return chosen.rules.get(key, EVERYWHERE) if chosen else EVERYWHERE
+
+
+def rows_of(chosen: reach.Choices | None, named: dict[str, Profile], rules: list[Rule]) -> list[dict]:
+    """The list: Mars's apps while installed, the ports added here, the rules added elsewhere."""
+    rows = []
+    for app in installed_apps():
+        profile = named.get(app, Profile(app, "", ""))
+        rows.append({"id": app, "kind": "app", "name": profile.title, "about": profile.about,
+                     "ports": [part.strip() for part in profile.ports.split("|") if part],
+                     "from": [], "place": "", **app_reach(app, chosen),
+                     "default_public": app in PUBLIC_APPS})
+    for port in chosen.ports if chosen else []:
+        protocols = reach.PROTOCOLS if port["protocol"] == reach.BOTH else (port["protocol"],)
+        rows.append({"id": port["id"], "kind": "port", "name": port["name"] or None, "about": "",
+                     "ports": [f"{port['ports']}/{protocol}" for protocol in protocols],
+                     "from": [], "place": "", **reach.switches(port), "default_public": False})
+    return rows + [{**allowance, "kind": "rule", **rule_reach(allowance["id"], chosen),
+                    "default_public": True} for allowance in allowances(rules, named)]
+
+
+def listed_networks(chosen: reach.Choices | None) -> list[dict]:
+    """The networks joined now, then the saved Wi-Fi ones, then those trusted that are neither."""
+    objects = networks.iwd_objects()
+    joined = networks.here(objects).networks
+    trusted = chosen.trusted if chosen else {}
+    ids = {network.id for network in joined if network.id}
+    saved = [network for network in networks.saved_wifi(objects) if network.id not in ids]
+    ids |= {network.id for network in saved}
+    absent = [networks.Network(key, key.partition(":")[0], name if key.startswith("wifi:") else "",
+                               "" if key.startswith("wifi:") else name)
+              for key, name in trusted.items() if key not in ids]
+    return [{"id": network.id, "kind": network.kind, "name": network.name, "router": network.router,
+             "current": bool(network.interface), "locked": network.locked,
+             "trusted": network.id in trusted and not network.locked}
+            for network in [*joined, *saved, *absent]]
+
+
+def state(sees_networks: bool) -> dict:
+    named, chosen = profiles(), choices()
+    return {"on": running(), "blocked": blocked(), "decided": chosen is not None,
+            "rows": rows_of(chosen, named, user_rules()),
+            "networks": listed_networks(chosen) if sees_networks else []}
 
 
 def installed(packages: tuple[str, ...]) -> bool:
@@ -345,14 +501,20 @@ def installed(packages: tuple[str, ...]) -> bool:
 
 
 def wanted(used: tuple[str, ...]) -> tuple[list[Wanted], list[Wanted]]:
-    """Mars's allowances: those to keep, and those of apps that aren't installed."""
+    """Mars's allowances: those to keep, and those of apps that aren't installed or are off on
+    every network."""
     sources = private(used)
-    keep = [*(Wanted(LINK, source) for source in sources), Wanted(HOTSPOT, interface=AP),
-            *HOTSPOT_ROUTES]
-    drop = []
-    for app, packages in PRIVATE_APPS.items():
-        (keep if installed(packages) else drop).extend(Wanted(app, source) for source in sources)
-    (keep if installed(SSH_PACKAGES) else drop).append(Wanted(SSH))
+    keep, drop = [], []
+    here, hidden = installed_apps(), choices_are_hidden()
+    chosen = None if hidden else choices()
+    for app in APPS:
+        rules = [Wanted(app)] if app == SSH else [Wanted(app, source) for source in sources]
+        if app not in here:
+            drop += rules
+        elif not hidden:
+            (keep if any(app_reach(app, chosen).values()) else drop).extend(rules)
+        if app == LINK:
+            keep += [Wanted(HOTSPOT, interface=AP), *HOTSPOT_ROUTES]
     return keep, drop
 
 
@@ -396,10 +558,35 @@ def changes(rules: list[Rule]) -> list[Step]:
     steps = replaced(rules)
     steps += [Step(f"firewall: allow {allowance.text()}", partial(ufw, allowance.ufw()))
               for allowance in keep if not allowance.held(rules, used)]
-    steps += [Step(f"firewall: stop allowing {allowance.text()} (not installed)",
+    steps += [Step(f"firewall: stop allowing {allowance.text()} (not installed, or turned off)",
                    partial(ufw, ["delete", *allowance.ufw()]))
               for allowance in drop if allowance.held_in_any(rules, used)]
-    return steps
+    return steps + port_changes(rules, used)
+
+
+def port_changes(rules: list[Rule], used: tuple[str, ...]) -> list[Step]:
+    """The person's ports: a rule from anywhere for each protocol of one that is on somewhere."""
+    if choices_are_hidden():
+        return []
+    chosen = choices()
+    keep = {(port["ports"], protocol) for port in (chosen.ports if chosen else [])
+            if any(port[place] for place in PLACES)
+            for protocol in reach.PROTOCOLS if port["protocol"] in (protocol, reach.BOTH)}
+    ours = [rule for rule in rules if rule.comment == PORT_COMMENT and not rule.app]
+    held = {(rule.port, rule.protocol) for rule in ours
+            if all(any(other.port == rule.port and other.protocol == rule.protocol
+                       and other.family == family for other in ours) for family in used)}
+    there = {(rule.port, rule.protocol) for rule in ours if rule.family in used}
+    return ([Step(f"firewall: allow port {ports}/{protocol}",
+                  partial(ufw, [*port_rule(ports, protocol), "comment", PORT_COMMENT]))
+             for ports, protocol in sorted(keep - held)]
+            + [Step(f"firewall: stop allowing port {ports}/{protocol}",
+                    partial(ufw, ["delete", *port_rule(ports, protocol)]))
+               for ports, protocol in sorted(there - keep)])
+
+
+def port_rule(ports: str, protocol: str) -> list[str]:
+    return ["allow", "proto", protocol, "from", "any", "to", "any", "port", ports]
 
 
 def own_kernel() -> bool:
@@ -424,10 +611,14 @@ def on_from_boot() -> str:
 
 
 def turn_on() -> str:
-    """The first turning on, once Mars's allowances are in place: Mars's defaults, ufw on
-    (from the next boot in a container), ufw.service enabled, then ROUTED_DENIED and
-    TURNED_ON."""
-    said = ufw_until_one_fails(list(TURN_ON_DEFAULTS))
+    """The first turning on, once Mars's allowances are in place: no network trusted yet, Mars's
+    defaults, ufw on (from the next boot in a container), ufw.service enabled, then
+    ROUTED_DENIED and TURNED_ON."""
+    said = "ok"
+    if choices() is None:
+        said = written(reach.CHOICES, partial(reach.write, reach.empty()))
+    if said == "ok":
+        said = ufw_until_one_fails(list(TURN_ON_DEFAULTS))
     if said == "ok":
         said = ufw(ENABLE) if own_kernel() else on_from_boot()
     if said == "ok" and not service_enabled():
@@ -596,29 +787,396 @@ CHANGES = {
 }
 
 
+def may(action: str, caller: Callable[[], Caller], interactive: bool = True) -> bool:
+    try:
+        return authorized(action, caller(), interactive=interactive)
+    except OSError:
+        return False
+
+
+def told(answered: object) -> str:
+    return "ok " + json.dumps(answered, separators=(",", ":"), ensure_ascii=True)
+
+
 def answer(request: str, caller: Callable[[], Caller]) -> str:
     if not shutil.which("ufw"):
         return NOT_INSTALLED
-    verb = request.strip()
-    if verb == "status":
+    verb, _, argument = request.strip().partition(" ")
+    if verb == "status" and not argument:
+        sees_networks = may(SEE_NETWORKS, caller, interactive=False)
         with locked(fcntl.LOCK_SH):
-            read = state()
-        return "ok " + json.dumps(read, separators=(",", ":"))
-    change = CHANGES.get(verb)
+            return told(state(sees_networks))
+    if verb in EDITS:
+        return edited(verb, argument, caller)
+    if verb == "trusted":
+        return trusted_wifi() if may(SEE_NETWORKS, caller, interactive=False) else DENIED
+    change = None if argument else CHANGES.get(verb)
     if change is None:
-        return "refused: not a firewall request"
+        return NOT_A_REQUEST
     if change.reads() == change.value:
         return "ok"
-    try:
-        allowed = authorized(change.action, caller())
-    except OSError:
-        allowed = False
-    if not allowed:
+    if not may(change.action, caller):
         return DENIED
     with locked():
         if change.reads() == change.value:
             return "ok"
-        return change.run()
+        said = change.run()
+        return said if said != "ok" else synced()
+
+
+def trusted_wifi() -> str:
+    with locked(fcntl.LOCK_SH):
+        chosen = choices()
+    names = {name for key, name in (chosen.trusted if chosen else {}).items()
+             if key.startswith(f"{networks.WIFI}:")}
+    return told({"decided": chosen is not None, "wifi": sorted(names)})
+
+
+class Refused(Exception):
+    """A request that asks for something that isn't there, in words the page shows."""
+
+
+class Edit(NamedTuple):
+    """The choices a request leads to, and what it takes to get there."""
+    choices: reach.Choices
+    opens: bool                             # something gets reachable: the open action decides
+    ufw: tuple[list[str], ...] = ()         # rules of the person's to delete first
+    ufw_first: bool = False                 # something leaves the list, so ufw closes it first
+
+
+def text_of(given: dict, key: str, longest: int = 255) -> str:
+    value = given.get(key)
+    if not isinstance(value, str) or len(value) > longest:
+        raise Refused(NOT_A_REQUEST)
+    return value
+
+
+def reach_edit(chosen: reach.Choices, given: dict) -> Edit:
+    key, place, on = text_of(given, "id"), given.get("place"), given.get("on")
+    if place not in PLACES or not isinstance(on, bool):
+        raise Refused(NOT_A_REQUEST)
+    if key in APPS:
+        apps = {**chosen.apps, key: {**app_reach(key, chosen), place: on}}
+        if apps[key] == default_reach(key):
+            del apps[key]
+        return Edit(chosen._replace(apps=apps), on)
+    if any(port["id"] == key for port in chosen.ports):
+        ports = [{**port, place: on} if port["id"] == key else port for port in chosen.ports]
+        return Edit(chosen._replace(ports=ports), on)
+    persons = [rule for rule in user_rules() if is_persons(rule) and group_of(rule) == key]
+    if not persons:
+        raise Refused("That isn't in the list any more.")
+    if not all(closable(rule) for rule in persons):
+        raise Refused("This rule can't be closed on one kind of network. Remove it instead.")
+    rules = {**chosen.rules, key: {**rule_reach(key, chosen), place: on}}
+    if rules[key] == EVERYWHERE:
+        del rules[key]
+    return Edit(chosen._replace(rules=rules), on)
+
+
+def known_networks() -> list[networks.Network]:
+    objects = networks.iwd_objects()
+    return [*networks.here(objects).networks, *networks.saved_wifi(objects)]
+
+
+def trust_edit(chosen: reach.Choices, given: dict) -> Edit:
+    key = text_of(given, "id")
+    found = next((network for network in known_networks() if key and network.id == key), None)
+    if found is None:
+        raise Refused("That network isn't saved here any more.")
+    if found.locked:
+        raise Refused("Wi-Fi without a password always counts as public.")
+    return Edit(chosen._replace(trusted={**chosen.trusted, key: found.name or found.router}), True)
+
+
+def untrust_edit(chosen: reach.Choices, given: dict) -> Edit:
+    key = text_of(given, "id")
+    return Edit(chosen._replace(trusted={other: name for other, name in chosen.trusted.items()
+                                         if other != key}), False)
+
+
+def of_name(name: str) -> dict[str, str]:
+    """The Wi-Fi networks of that name, open ones too: the VPN trusts those by name."""
+    return {network.id: network.name for network in known_networks()
+            if network.kind == networks.WIFI and network.id and network.name == name}
+
+
+def trust_wifi_edit(chosen: reach.Choices, given: dict) -> Edit:
+    name = text_of(given, "name")
+    found = of_name(name)
+    if not found:
+        raise Refused(f"{name} isn't a saved Wi-Fi network.")
+    return Edit(chosen._replace(trusted={**chosen.trusted, **found}), True)
+
+
+def untrust_wifi_edit(chosen: reach.Choices, given: dict) -> Edit:
+    name = text_of(given, "name")
+    return Edit(chosen._replace(trusted={
+        key: held for key, held in chosen.trusted.items()
+        if not (key.startswith(f"{networks.WIFI}:") and held == name)}), False)
+
+
+def allow_edit(chosen: reach.Choices, given: dict) -> Edit:
+    ports, protocol = text_of(given, "ports"), given.get("protocol")
+    name = text_of(given, "name", reach.NAME_LENGTH).strip()
+    if not name.isprintable():
+        raise Refused(NOT_A_REQUEST)
+    span = reach.port_range(ports)
+    if span is None:
+        raise Refused("Use a port from 1 to 65535, or a range like 27015-27030.")
+    if protocol not in (*reach.PROTOCOLS, reach.BOTH):
+        raise Refused(NOT_A_REQUEST)
+    ports = f"{span[0]}:{span[1]}" if span[0] != span[1] else str(span[0])
+    asked = reach.PROTOCOLS if protocol == reach.BOTH else (protocol,)
+    if any(port["ports"] == ports and port["protocol"] in (*asked, reach.BOTH)
+           or port["ports"] == ports and protocol == reach.BOTH for port in chosen.ports):
+        raise Refused("That port is already in the list.")
+    if any(is_persons(rule) and rule.port == ports and rule.protocol in (*asked, "any")
+           for rule in user_rules()):
+        raise Refused("That port is already in the list.")
+    added = {"id": f"{ports}/{protocol}", "name": name, "ports": ports, "protocol": protocol,
+             TRUSTED: True, PUBLIC: False}
+    return Edit(chosen._replace(ports=[*chosen.ports, added]), True)
+
+
+def numbered() -> list[tuple[int, Rule]]:
+    """The rules as `ufw status numbered` counts them: IPv4's, then IPv6's; an app profile's
+    rules that differ only in port and protocol count once."""
+    found, counted, number = [], set(), 0
+    for family in families():
+        try:
+            lines = Path(RULES[family]).read_text(encoding="utf-8").splitlines()
+        except FileNotFoundError:
+            continue
+        for line in lines:
+            if not line.startswith(TUPLE):
+                continue
+            rule = parsed(line, family)
+            same = rule.app_tuple() if rule else ()
+            if same in counted:
+                continue
+            if same:
+                counted.add(same)
+            number += 1
+            if rule:
+                found.append((number, rule))
+    return found
+
+
+def remove_edit(chosen: reach.Choices, given: dict) -> Edit:
+    key = text_of(given, "id")
+    if any(port["id"] == key for port in chosen.ports):
+        return Edit(chosen._replace(ports=[port for port in chosen.ports if port["id"] != key]),
+                    False, ufw_first=True)
+    doomed = [number for number, rule in numbered() if is_persons(rule) and group_of(rule) == key]
+    if not doomed:
+        raise Refused("That isn't in the list any more.")
+    return Edit(chosen, False, tuple(["--force", "delete", str(number)] for number in reversed(doomed)))
+
+
+def defaults_edit(chosen: reach.Choices, given: dict) -> Edit:
+    del given
+    ports = [{**port, TRUSTED: True, PUBLIC: False} for port in chosen.ports]
+    opens = (any(default_reach(app)[place] and not app_reach(app, chosen)[place]
+                 for app in APPS for place in PLACES)
+             or any(not port[TRUSTED] for port in chosen.ports)
+             or any(reached != EVERYWHERE for reached in chosen.rules.values()))
+    return Edit(chosen._replace(apps={}, ports=ports, rules={}), opens)
+
+
+EDITS = {"reach": reach_edit, "trust": trust_edit, "untrust": untrust_edit,
+         "trust-wifi": trust_wifi_edit, "untrust-wifi": untrust_wifi_edit, "allow": allow_edit,
+         "remove": remove_edit, "defaults": defaults_edit, "seed": None}
+
+
+def object_of(argument: str) -> dict:
+    try:
+        given = json.loads(argument)
+    except ValueError:
+        given = None
+    if not isinstance(given, dict):
+        raise Refused(NOT_A_REQUEST)
+    return given
+
+
+def edited(verb: str, argument: str, caller: Callable[[], Caller]) -> str:
+    """The choices changed as verb asks: worked out once to know whom to ask, and again under
+    the lock, since another change may have come first."""
+    try:
+        given = object_of(argument)
+        if verb == "seed":
+            return seeded(given, caller)
+        make = EDITS[verb]
+        chosen = choices()
+        planned = make(chosen or first_choices(), given)
+        if planned.choices == chosen and not planned.ufw:
+            return "ok"
+        if not may(OPEN if planned.opens or chosen is None else PROTECT, caller):
+            return DENIED
+        with locked():
+            now = make(choices() or first_choices(), given)
+            if now.opens and not planned.opens:
+                return DENIED
+            return kept(now)
+    except Refused as refusal:
+        return str(refusal)
+
+
+def kept(edit: Edit) -> str:
+    """edit made, with nothing open meanwhile that the choices before and after both close: the
+    table closes what is closed on this network before ufw allows it, and ufw stops allowing
+    what leaves the list before the table forgets it."""
+    said = ufw_until_one_fails(list(edit.ufw))
+    if said == "ok":
+        there = {group_of(rule) for rule in user_rules() if is_persons(rule)}
+        rules = {key: reached for key, reached in edit.choices.rules.items() if key in there}
+        said = written(reach.CHOICES, partial(reach.write, edit.choices._replace(rules=rules)))
+    if said != "ok":
+        return said
+    first, then = (allowances_said, synced) if edit.ufw_first else (synced, allowances_said)
+    said = first()
+    return said if said != "ok" else then()
+
+
+def allowances_said() -> str:
+    failed = allowances_put_in_place()
+    return failed[0].removeprefix("firewall: ") if failed else "ok"
+
+
+def ssh_answers() -> bool:
+    return subprocess.run(["systemctl", "is-active", "-q", *SSH_UNITS],
+                          check=False).returncode == 0
+
+
+def first_choices(names: Iterable[str] = (), current: bool = True) -> reach.Choices:
+    """What a machine starts from: the saved Wi-Fi networks of names trusted, and the ones joined
+    now if current. SSH stays open everywhere, as it was, when its server runs on a network that
+    ends up public: someone may be signed in over it, with no other way back in."""
+    objects = networks.iwd_objects()
+    joined = networks.here(objects).networks
+    trusted = {network.id: network.name or network.router
+               for network in [*networks.saved_wifi(objects), *joined]
+               if network.id and (network.name in names and network.kind == networks.WIFI
+                                  or current and network.interface and not network.locked)}
+    on_public = any(network.locked or network.id not in trusted for network in joined)
+    apps = {SSH: dict(EVERYWHERE)} if on_public and ssh_answers() else {}
+    return reach.empty()._replace(trusted=trusted, apps=apps)
+
+
+def seeded(given: dict, caller: Callable[[], Caller]) -> str:
+    """The first choices, by the first person to sign in after networks were told apart."""
+    names, current = given.get("wifi"), given.get("current")
+    if not isinstance(names, list) or not all(isinstance(name, str) for name in names) \
+            or not isinstance(current, bool):
+        raise Refused(NOT_A_REQUEST)
+    if choices() is not None:
+        return "ok"
+    if not may(OPEN, caller, interactive=False):
+        return DENIED
+    if current and not any(network.id for network in joined_now().networks):
+        return NOT_JOINED
+    first = first_choices(names, current)
+    with locked():
+        if choices() is not None:
+            return "ok"
+        return kept(Edit(first, True))
+
+
+def opening_of(rule: Rule) -> reach.Opening | None:
+    """A rule added in a terminal as the table words it, None for one it can't word: ufw still
+    allows that one, but an app closed here on the same port stays closed."""
+    source, destination = reach.address(rule.source), reach.address(rule.destination)
+    if (not source and rule.source not in ANYWHERE) \
+            or (not destination and rule.destination not in ANYWHERE) or rule.source_port != "any":
+        return None
+    ports = "" if rule.port == "any" else rule.port
+    if ports and not all(reach.port_range(one) for one in ports.split(",")):
+        return None
+    protocol = "" if rule.protocol == "any" else rule.protocol
+    if protocol not in ("", *reach.PROTOCOLS, *reach.OTHER_PROTOCOLS):
+        return None
+    interface = rule.interface.removesuffix(EVERY_INTERFACE)
+    if interface and not reach.INTERFACE.fullmatch(interface):
+        return None
+    if interface != rule.interface and interface:
+        interface += "*"
+    return reach.Opening(ports.replace(":", "-").replace(",", ", "), protocol, source, destination,
+                         interface, rule.family)
+
+
+def closable(rule: Rule) -> bool:
+    """One for every port of every protocol isn't: closing it would drop what a network needs to
+    work at all (IPv6's neighbours, the hotspot's DHCP), which it never let in."""
+    opening = opening_of(rule)
+    return opening is not None and bool(opening.ports or opening.protocol)
+
+
+def left_over_ports(rules: list[Rule], chosen: reach.Choices) -> list[tuple[reach.Opening, dict[str, bool]]]:
+    """Ports added here that ufw still allows and the choices don't list, as when they can't be
+    read: for trusted networks, as every port starts."""
+    listed = {(port["ports"], protocol) for port in chosen.ports
+              for protocol in reach.PROTOCOLS if port["protocol"] in (protocol, reach.BOTH)}
+    return [(opening, {TRUSTED: True, PUBLIC: False}) for rule in rules
+            if rule.comment == PORT_COMMENT and not rule.app and (rule.port, rule.protocol) not in listed
+            for opening in [opening_of(rule)] if opening]
+
+
+def openings(rules: list[Rule], chosen: reach.Choices) -> list[tuple[reach.Opening, dict[str, bool]]]:
+    """The rules added in a terminal, each with where it is open."""
+    return [(opening, rule_reach(group_of(rule), chosen)) for rule in rules if is_persons(rule)
+            for opening in [opening_of(rule)] if opening]
+
+
+def turned_on_in_settings() -> bool:
+    """ufw is on, now or from ufw.service's start at this boot."""
+    try:
+        return "ENABLED=yes" in Path(SETTINGS).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+
+
+def table_for(chosen: reach.Choices, now: networks.Here) -> str:
+    trusted = [network.interface for network in now.networks
+               if network.id in chosen.trusted and not network.locked]
+    named = profiles()
+    rules = user_rules()
+    entries = openings(rules, chosen) + left_over_ports(rules, chosen)
+    entries += [(one, app_reach(app, chosen)) for app in APPS if app in named
+                for one in reach.of_profile(named[app].ports)]
+    entries += [(one, port) for port in chosen.ports
+                for protocol in reach.PROTOCOLS if port["protocol"] in (protocol, reach.BOTH)
+                for one in reach.of_profile(f"{port['ports']}/{protocol}")]
+    return reach.table([*now.own, *trusted], entries)
+
+
+def joined_now() -> networks.Here:
+    return networks.here(networks.iwd_objects())
+
+
+def synced(now: Callable[[], networks.Here] = joined_now) -> str:
+    """The table made again for the networks joined now; gone while ufw is off, while nobody
+    chose yet, and where networkd doesn't run the networks."""
+    if not own_kernel():
+        return "ok"
+    chosen = choices()
+    if chosen is None or not turned_on_in_settings() or not networks.networkd_runs_here():
+        return reach.loaded(reach.removal())
+    return reach.loaded(table_for(chosen, now()))
+
+
+def follow_networks() -> int:
+    """synced, and again while networkd changed an interface meanwhile: a change made while the
+    service runs doesn't start it once more."""
+    with locked():
+        while True:
+            seen = networks.links_changed_at()
+            said = synced()
+            if networks.links_changed_at() == seen:
+                break
+    if said != "ok":
+        print(f"firewall: networks: {said}", file=sys.stderr)
+        return 1
+    return 0
 
 
 @contextlib.contextmanager
@@ -655,14 +1213,23 @@ def apply(then: Callable[[], list[Step]]) -> int:
                        for step in later if step.needs_allowances]
             later = [step for step in later if not step.needs_allowances]
         failed += failures_running_all(later)
+        said = synced()
+        if said != "ok":
+            failed.append(f"firewall: the table of what is closed on public networks: {said}")
     print("".join(f"{line}\n" for line in failed), end="", file=sys.stderr)
     return 1 if failed else 0
 
 
 def main(args: list[str]) -> int:
     if args == ["serve"]:
-        serve(lambda line: answer(line, peer), REQUEST_BYTES)
+        serve(lambda line: answer(line, peer), REQUEST_BYTES, whole_line=True, encoding="utf-8")
         return 0
+    if args == ["networks"]:
+        return follow_networks()
+    if args == ["boot"]:
+        said = synced(lambda: networks.Here([], []))
+        print("" if said == "ok" else f"firewall: boot: {said}\n", end="", file=sys.stderr)
+        return 0 if said == "ok" else 1
     if args == ["check"]:
         try:
             rules = user_rules()

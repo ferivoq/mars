@@ -9,7 +9,8 @@ import support
 POLICIES = (*sorted((support.REPO / "root/usr/share/polkit-1/actions").glob("*.policy")),
             support.REPO / "src/mars-undo/com.marslinux.undo.policy")
 # only adds protection, or only reads settings with no secret in them
-YES = {"com.marslinux.firewall.protect", "com.marslinux.wifi-network.status"}
+YES = {"com.marslinux.firewall.protect", "com.marslinux.firewall.networks",
+       "com.marslinux.wifi-network.status"}
 # takes no path or command and can't weaken the machine
 KEEP = {"com.marslinux.store.install", "com.marslinux.store.update", "com.marslinux.store.repair",
         "com.marslinux.fingerprint.admin-prompts-off"}

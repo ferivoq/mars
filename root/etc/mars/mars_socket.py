@@ -56,8 +56,9 @@ def request(limit: int, whole_line: bool = False, within: int = REQUEST_WITHIN_S
     return line.decode(encoding, "replace")
 
 
-def serve(answer: Callable[[str], str], limit: int, whole_line: bool = False) -> None:
-    print(answer(request(limit, whole_line)))
+def serve(answer: Callable[[str], str], limit: int, whole_line: bool = False,
+          encoding: str = "ascii") -> None:
+    print(answer(request(limit, whole_line, encoding=encoding)))
 
 
 def start_time(pid: int) -> str:
