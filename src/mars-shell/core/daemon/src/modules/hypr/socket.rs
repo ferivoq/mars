@@ -9,6 +9,7 @@ use serde_json::Value;
 use tokio::io::AsyncReadExt;
 use tokio::io::AsyncWriteExt;
 use tokio::net::UnixStream;
+use tokio::sync::Semaphore;
 
 const QUERY_TIMEOUT: Duration = Duration::from_millis(500);
 const SET_CURSOR_TIMEOUT: Duration = Duration::from_secs(3);
@@ -18,8 +19,11 @@ const RELOAD: &str = "reload";
 const RUN_AGAIN_FUNCTION: &str = "mars_run_again";
 const QUERY_SOCKET: &str = ".socket.sock";
 const EVENT_SOCKET: &str = ".socket2.sock";
+const CONNECTIONS_AT_ONCE: usize = 4;
 const BATCH: &str = "[[BATCH]]";
 const BATCH_ANSWERS_APART: &str = "\n\n\n";
+
+static CONNECTIONS: Semaphore = Semaphore::const_new(CONNECTIONS_AT_ONCE);
 
 pub fn instance_dir() -> io::Result<PathBuf> {
     let signature = std::env::var("HYPRLAND_INSTANCE_SIGNATURE")
@@ -47,6 +51,7 @@ async fn request(text: &str) -> io::Result<Vec<u8>> {
 async fn request_within(text: &str, limit: Duration) -> io::Result<Vec<u8>> {
     let socket = instance_dir()?.join(QUERY_SOCKET);
     let ask = async {
+        let _connection = CONNECTIONS.acquire().await.map_err(io::Error::other)?;
         let mut stream = UnixStream::connect(socket).await?;
         stream.write_all(text.as_bytes()).await?;
         let mut answer = Vec::new();

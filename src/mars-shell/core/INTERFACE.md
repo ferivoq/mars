@@ -1056,7 +1056,7 @@ Glyphs are sent as Nerd Font code points.
 - State `input {layouts: [{layout, variant, name}], options: [s], switch_with: s?, caps: s,
   repeat_rate: i?, repeat_delay: i?, sensitivity: f?, natural_scroll_mouse: b?,
   natural_scroll_touchpad: b?, tap_to_click: b?, scroll_speed: f?, sensitivity_default: f?,
-  scroll_speed_default: f?, has_touchpad: b, copilot_key: {choice, default, wanted, holds: b,
+  scroll_speed_default: f?, has_touchpad: b?, copilot_key: {choice, default, wanted, holds: b,
   installed: b, rewrites: b}?}`: what Hyprland
   has (`getoption`, asked while followed: at follow, after each `input.set` and after each config
   load), so null when it can't be asked. `layouts` in Hyprland's order (the first is the one in use at login),

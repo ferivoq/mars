@@ -1,3 +1,5 @@
+use std::io;
+
 use serde_json::{Value, json};
 
 use super::asked::in_hundredths;
@@ -39,7 +41,7 @@ impl Part {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct HyprOption {
+struct HyprOption {
     name: &'static str,
     kind: &'static str,
 }
@@ -56,50 +58,114 @@ const KB_OPTIONS_OPTION: HyprOption = HyprOption {
     name: "input:kb_options",
     kind: "str",
 };
-pub(super) const REPEAT_RATE_OPTION: HyprOption = HyprOption {
+const REPEAT_RATE_OPTION: HyprOption = HyprOption {
     name: "input:repeat_rate",
     kind: "int",
 };
-pub(super) const REPEAT_DELAY_OPTION: HyprOption = HyprOption {
+const REPEAT_DELAY_OPTION: HyprOption = HyprOption {
     name: "input:repeat_delay",
     kind: "int",
 };
-pub(super) const SENSITIVITY_OPTION: HyprOption = HyprOption {
+const SENSITIVITY_OPTION: HyprOption = HyprOption {
     name: "input:sensitivity",
     kind: "float",
 };
-pub(super) const NATURAL_SCROLL_OPTION: HyprOption = HyprOption {
+const NATURAL_SCROLL_OPTION: HyprOption = HyprOption {
     name: "input:natural_scroll",
     kind: "bool",
 };
-pub(super) const TOUCHPAD_NATURAL_SCROLL_OPTION: HyprOption = HyprOption {
+const TOUCHPAD_NATURAL_SCROLL_OPTION: HyprOption = HyprOption {
     name: "input:touchpad:natural_scroll",
     kind: "bool",
 };
-pub(super) const TAP_TO_CLICK_OPTION: HyprOption = HyprOption {
+const TAP_TO_CLICK_OPTION: HyprOption = HyprOption {
     name: "input:touchpad:tap-to-click",
     kind: "bool",
 };
-pub(super) const SCROLL_FACTOR_OPTION: HyprOption = HyprOption {
+const SCROLL_FACTOR_OPTION: HyprOption = HyprOption {
     name: "input:touchpad:scroll_factor",
     kind: "float",
 };
 
 impl HyprOption {
-    pub(super) async fn value(self) -> Value {
-        socket::query(&format!("getoption {}", self.name))
-            .await
-            .ok()
+    fn ask(self) -> String {
+        format!("getoption {}", self.name)
+    }
+
+    fn value(self, answer: Option<&Value>) -> Value {
+        answer
             .and_then(|answer| answer.get(self.kind).cloned())
             .unwrap_or(Value::Null)
     }
 
-    pub(super) async fn hundredths(self) -> Value {
-        self.value()
-            .await
+    fn hundredths(self, answer: Option<&Value>) -> Value {
+        self.value(answer)
             .as_f64()
             .map_or(Value::Null, |number| json!(in_hundredths(number)))
     }
+}
+
+#[derive(Default)]
+pub(super) struct InEffect {
+    pub(super) keyboard: Option<Keyboard>,
+    pub(super) repeat_rate: Value,
+    pub(super) repeat_delay: Value,
+    pub(super) sensitivity: Value,
+    pub(super) natural_scroll_mouse: Value,
+    pub(super) natural_scroll_touchpad: Value,
+    pub(super) tap_to_click: Value,
+    pub(super) scroll_speed: Value,
+    pub(super) has_touchpad: Option<bool>,
+}
+
+impl InEffect {
+    pub(super) async fn read() -> io::Result<Self> {
+        let [
+            layout,
+            variant,
+            options,
+            repeat_rate,
+            repeat_delay,
+            sensitivity,
+            natural_scroll_mouse,
+            natural_scroll_touchpad,
+            tap_to_click,
+            scroll_speed,
+            devices,
+        ] = answers([
+            KB_LAYOUT_OPTION.ask(),
+            KB_VARIANT_OPTION.ask(),
+            KB_OPTIONS_OPTION.ask(),
+            REPEAT_RATE_OPTION.ask(),
+            REPEAT_DELAY_OPTION.ask(),
+            SENSITIVITY_OPTION.ask(),
+            NATURAL_SCROLL_OPTION.ask(),
+            TOUCHPAD_NATURAL_SCROLL_OPTION.ask(),
+            TAP_TO_CLICK_OPTION.ask(),
+            SCROLL_FACTOR_OPTION.ask(),
+            DEVICES_QUERY.to_string(),
+        ])
+        .await?;
+        Ok(Self {
+            keyboard: keyboard_of(layout.as_ref(), variant.as_ref(), options.as_ref()),
+            repeat_rate: REPEAT_RATE_OPTION.value(repeat_rate.as_ref()),
+            repeat_delay: REPEAT_DELAY_OPTION.value(repeat_delay.as_ref()),
+            sensitivity: SENSITIVITY_OPTION.hundredths(sensitivity.as_ref()),
+            natural_scroll_mouse: NATURAL_SCROLL_OPTION.value(natural_scroll_mouse.as_ref()),
+            natural_scroll_touchpad: TOUCHPAD_NATURAL_SCROLL_OPTION
+                .value(natural_scroll_touchpad.as_ref()),
+            tap_to_click: TAP_TO_CLICK_OPTION.value(tap_to_click.as_ref()),
+            scroll_speed: SCROLL_FACTOR_OPTION.hundredths(scroll_speed.as_ref()),
+            has_touchpad: devices.as_ref().and_then(lists_touchpad),
+        })
+    }
+}
+
+async fn answers<const COUNT: usize>(asks: [String; COUNT]) -> io::Result<[Option<Value>; COUNT]> {
+    socket::query_each(&asks)
+        .await?
+        .try_into()
+        .map_err(|_| io::Error::from(io::ErrorKind::InvalidData))
 }
 
 async fn feel_default(code: &str) -> Value {
@@ -126,29 +192,35 @@ pub(super) async fn copilot_key_in_effect() -> Value {
 }
 
 pub(super) async fn keyboard_in_effect() -> Option<Keyboard> {
-    let (layout, variant, options) = tokio::join!(
-        KB_LAYOUT_OPTION.value(),
-        KB_VARIANT_OPTION.value(),
-        KB_OPTIONS_OPTION.value()
-    );
+    let [layout, variant, options] = answers([
+        KB_LAYOUT_OPTION.ask(),
+        KB_VARIANT_OPTION.ask(),
+        KB_OPTIONS_OPTION.ask(),
+    ])
+    .await
+    .ok()?;
+    keyboard_of(layout.as_ref(), variant.as_ref(), options.as_ref())
+}
+
+fn keyboard_of(
+    layout: Option<&Value>,
+    variant: Option<&Value>,
+    options: Option<&Value>,
+) -> Option<Keyboard> {
     Some(Keyboard::of(
-        layout.as_str()?,
-        variant.as_str()?,
-        options.as_str()?,
+        KB_LAYOUT_OPTION.value(layout).as_str()?,
+        KB_VARIANT_OPTION.value(variant).as_str()?,
+        KB_OPTIONS_OPTION.value(options).as_str()?,
     ))
 }
 
-pub(super) async fn has_touchpad() -> bool {
-    let Ok(devices) = socket::query(DEVICES_QUERY).await else {
-        return false;
-    };
-    devices["mice"].as_array().is_some_and(|mice| {
-        mice.iter().any(|mouse| {
-            mouse["name"]
-                .as_str()
-                .is_some_and(|name| name.contains(TOUCHPAD_WORD))
-        })
-    })
+fn lists_touchpad(devices: &Value) -> Option<bool> {
+    let mice = devices["mice"].as_array()?;
+    Some(mice.iter().any(|mouse| {
+        mouse["name"]
+            .as_str()
+            .is_some_and(|name| name.contains(TOUCHPAD_WORD))
+    }))
 }
 
 pub(super) async fn run_again(parts: &[Part]) -> Result<(), CmdError> {

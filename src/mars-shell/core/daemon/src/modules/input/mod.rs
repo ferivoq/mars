@@ -17,9 +17,8 @@ use asked::{Asked, COPILOT_KEY, KB_LAYOUT, KB_OPTIONS, KB_VARIANT};
 use catalog::{NamedLayout, RULES_LIST};
 use copilot_key::CopilotChoice;
 use hyprland::{
-    NATURAL_SCROLL_OPTION, REPEAT_DELAY_OPTION, REPEAT_RATE_OPTION, SCROLL_FACTOR_OPTION,
-    SENSITIVITY_OPTION, TAP_TO_CLICK_OPTION, TOUCHPAD_NATURAL_SCROLL_OPTION, copilot_key_in_effect,
-    has_touchpad, keyboard_in_effect, run_again, scroll_speed_default, sensitivity_default,
+    InEffect, copilot_key_in_effect, keyboard_in_effect, run_again, scroll_speed_default,
+    sensitivity_default,
 };
 use keyboard::{Keyboard, KeyboardAsk, SwitchKey};
 
@@ -97,34 +96,23 @@ impl Module for Input {
 }
 
 async fn publish(ctx: &Ctx) {
-    let (
-        keyboard,
-        repeat_rate,
-        repeat_delay,
-        sensitivity,
-        natural_scroll_mouse,
-        natural_scroll_touchpad,
-        tap_to_click,
-        scroll_speed,
-        sensitivity_from,
-        scroll_speed_from,
-        touchpad_found,
-        copilot_key,
-    ) = tokio::join!(
-        keyboard_in_effect(),
-        REPEAT_RATE_OPTION.value(),
-        REPEAT_DELAY_OPTION.value(),
-        SENSITIVITY_OPTION.hundredths(),
-        NATURAL_SCROLL_OPTION.value(),
-        TOUCHPAD_NATURAL_SCROLL_OPTION.value(),
-        TAP_TO_CLICK_OPTION.value(),
-        SCROLL_FACTOR_OPTION.hundredths(),
+    let (in_effect, sensitivity_from, scroll_speed_from, copilot_key) = tokio::join!(
+        InEffect::read(),
         sensitivity_default(),
         scroll_speed_default(),
-        has_touchpad(),
         copilot_key_in_effect()
     );
-    let keyboard = keyboard.unwrap_or_default();
+    let in_effect = match in_effect {
+        Ok(in_effect) => in_effect,
+        Err(error) => {
+            log::warn!("input: asking Hyprland: {error}");
+            if ctx.hub.published(TOPIC).is_some() {
+                return;
+            }
+            InEffect::default()
+        }
+    };
+    let keyboard = in_effect.keyboard.unwrap_or_default();
     let layouts = named_layouts(&keyboard).await;
     let switch_with = keyboard.switch_with().map(SwitchKey::key);
     let caps = keyboard.caps().key();
@@ -135,16 +123,16 @@ async fn publish(ctx: &Ctx) {
             "options": keyboard.options,
             "switch_with": switch_with,
             "caps": caps,
-            "repeat_rate": repeat_rate,
-            "repeat_delay": repeat_delay,
-            "sensitivity": sensitivity,
+            "repeat_rate": in_effect.repeat_rate,
+            "repeat_delay": in_effect.repeat_delay,
+            "sensitivity": in_effect.sensitivity,
             "sensitivity_default": sensitivity_from,
-            "natural_scroll_mouse": natural_scroll_mouse,
-            "natural_scroll_touchpad": natural_scroll_touchpad,
-            "tap_to_click": tap_to_click,
-            "scroll_speed": scroll_speed,
+            "natural_scroll_mouse": in_effect.natural_scroll_mouse,
+            "natural_scroll_touchpad": in_effect.natural_scroll_touchpad,
+            "tap_to_click": in_effect.tap_to_click,
+            "scroll_speed": in_effect.scroll_speed,
             "scroll_speed_default": scroll_speed_from,
-            "has_touchpad": touchpad_found,
+            "has_touchpad": in_effect.has_touchpad,
             "copilot_key": copilot_key,
         }),
     );

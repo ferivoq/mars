@@ -19,6 +19,9 @@ Settings > Keyboard & Mouse (core/INTERFACE.md 3.1i2). Facts the code can't show
   speed from the one place that sets it.
 - Hyprland is asked for the topic only while someone follows it (the page is open): at follow,
   after an `input.set` and after a config load. Unfollowed, a config load costs nothing here.
+- The options and the device list are asked in one batch (`socket::query_each`), so a page's state
+  is one reading. When the batch fails, the last published state stays: publishing nulls over it
+  would take the Touchpad rows off the page. Only a topic never read yet is published as nulls.
 - `kb_options` is written whole from Hyprland's current list: with no `kb_options` chosen,
   input.lua uses the system's options (minus `terminate:`), and those must survive a Caps Lock
   pick. A `grp:` option of the system's own (kbd-model-map gives two-layout rows one) is kept
