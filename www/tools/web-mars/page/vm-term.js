@@ -1,13 +1,15 @@
 (() => {
   const BASE = new URL('vm/', location.href);
-  const MEMORY = 128 << 20;
+  const MEMORY = 96 << 20;
   const CHUNK = 60000;
+  const WARM_SESSION = 63;
   const encoder = new TextEncoder();
 
   let host = null;
   let emulator = null;
   let booting = null;
   let live = false;
+  let warm = true;
   let inbox = new Uint8Array(0);
   const waiting = [];
   const sessions = new Map();
@@ -60,23 +62,26 @@
       const mux = joined[at + 1];
       const payload = joined.slice(at + 4, at + 4 + size);
       at += 4 + size;
-      if (type === 'H') goLive();
-      else if (type === 'D') byMux.get(mux)?.write(payload);
+      if (type === 'D') byMux.get(mux)?.write(payload);
       else if (type === 'X') byMux.get(mux)?.end();
     }
     inbox = joined.slice(at);
+  }
+
+  async function snapshot() {
+    const response = await fetch(new URL('state.bin.gz', BASE));
+    if (!response.ok) throw new Error(`state.bin.gz: ${response.status}`);
+    return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   }
 
   function boot() {
     if (booting) return booting;
     booting = (async () => {
       const { V86 } = await import(new URL('libv86.mjs', BASE).href);
+      const state = await snapshot();
       emulator = new V86({
         wasm_path: new URL('v86.wasm', BASE).href,
-        bios: { url: new URL('seabios.bin', BASE).href },
-        vga_bios: { url: new URL('vgabios.bin', BASE).href },
-        bzimage: { url: new URL('bzImage', BASE).href },
-        cmdline: 'console=ttyS0 quiet loglevel=3 tsc=reliable mitigations=off random.trust_cpu=on',
+        initial_state: { buffer: state },
         memory_size: MEMORY,
         vga_memory_size: 2 << 20,
         autostart: true,
@@ -86,6 +91,7 @@
         virtio_console: true,
       });
       emulator.add_listener('virtio-console0-output-bytes', received);
+      emulator.add_listener('emulator-started', goLive);
       const late = setTimeout(() => {
         if (!live) for (const session of sessions.values()) session.term.write("\r\n\x1b[31m Linux didn't start in time.\x1b[0m Reload the page to try again.\r\n");
       }, 45000);
@@ -110,7 +116,7 @@
     const method = split < 0 ? data : data.slice(0, split);
     let args = {};
     try { args = JSON.parse(split < 0 ? '{}' : data.slice(split + 1) || '{}'); } catch { args = {}; }
-    if (/^(settings|store)\.open$|^theme\.set$|^spawn\.open$/.test(method)) host?.call(method, args);
+    if (/^(settings|store)\.open$|^demo\.pacman$|^theme\.set$|^spawn\.open$/.test(method)) host?.call(method, args);
     return true;
   }
 
@@ -146,7 +152,9 @@
   class Session {
     constructor(id, cols, rows, Terminal) {
       this.id = id;
-      this.mux = freeMux();
+      this.warm = warm && !globalThis.marsVmBoot;
+      if (this.warm) warm = false;
+      this.mux = this.warm ? WARM_SESSION : freeMux();
       this.cache = [];
       this.queued = false;
       this.fresh = true;
@@ -189,7 +197,10 @@
       const schemes = host?.schemes?.() ?? { ids: [], current: '' };
       writeFile('/run/mars/schemes', schemes.ids.join('\n') + '\n');
       writeFile('/run/mars/scheme', schemes.current + '\n');
-      send('O', this.mux, `${this.term.cols} ${this.term.rows}`);
+      const size = `${this.term.cols} ${this.term.rows}`;
+      if (!this.warm) return send('O', this.mux, size);
+      send('R', this.mux, size);
+      send('D', this.mux, '\x0c');
     }
     write(bytes) {
       if (this.fresh) {

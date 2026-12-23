@@ -17,3 +17,14 @@ alias la='ls -A'
 alias grep='grep --color=auto'
 alias neofetch=fastfetch
 PROMPT='%(?:%{$fg_bold[green]%}➜ :%{$fg_bold[red]%}➜ ) %{$fg[cyan]%}%c%{$reset_color%} '
+sudo() { local -x MARS_ROOT=1; "$@" }
+pacman() { sh ~/.mars-pacman "$@" }
+yay() { MARS_AS=yay sh ~/.mars-pacman "$@" }
+command_not_found_handler() {
+  if grep -q "^$1"$'\t' ~/.mars-installed 2>/dev/null; then
+    print -u2 "$1 is installed, but apps don't open from this browser's terminal."
+  else
+    print -u2 "zsh: command not found: $1"
+  fi
+  return 127
+}

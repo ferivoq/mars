@@ -6,13 +6,15 @@ BUILD=${BUILD:-${XDG_CACHE_HOME:-$HOME/.cache}/mars/web-build}
 OUT=${OUT:-$W/../../packages/web/public/try}
 
 mkdir -p "$OUT/fonts" "$OUT/fs/demo"
-cp "$PAGE/index.html" "$PAGE/demo-core.js" "$PAGE/vm-term.js" "$PAGE/linux.js" "$PAGE/hypr-web.js" "$PAGE/fs-sw.js" "$PAGE/pictures-worker.js" "$PAGE/demo-data.json" "$PAGE/demo-store.json" "$PAGE/demo-walls.json" "$PAGE/preload.json" "$OUT/"
+cp "$PAGE/index.html" "$PAGE/demo-core.js" "$PAGE/demo-files.js" "$PAGE/demo-live.js" "$PAGE/vm-term.js" "$PAGE/linux.js" "$PAGE/hypr-web.js" "$PAGE/fs-sw.js" "$PAGE/pictures-worker.js" "$PAGE/demo-data.json" "$PAGE/demo-store.json" "$PAGE/demo-walls.json" "$PAGE/preload.json" "$OUT/"
 cp "$BUILD/mars-ui.js" "$BUILD/qtloader.js" "$OUT/"
 split -n 2 -d -a 1 --additional-suffix=.wasm "$BUILD/mars-ui.wasm" "$OUT/mars-ui."
 cp "$PAGE/fonts/"*.otf "$OUT/fonts/"
 rsync -a --delete --delete-excluded --exclude walls "$PAGE/fs/demo/" "$OUT/fs/demo/"
+node "$W/vm/snapshot.mjs" "$PAGE"
 mkdir -p "$OUT/vm"
-rsync -a --delete "$PAGE/vm/" "$OUT/vm/"
+rsync -a --delete --exclude bzImage --exclude seabios.bin --exclude vgabios.bin "$PAGE/vm/" "$OUT/vm/"
+rm -f "$OUT/vm/bzImage" "$OUT/vm/seabios.bin" "$OUT/vm/vgabios.bin"
 
 bytes=$(stat -c %s "$BUILD/mars-ui.wasm")
 sed -i "s/const WASM_BYTES = [0-9]*;/const WASM_BYTES = $bytes;/" "$OUT/index.html"

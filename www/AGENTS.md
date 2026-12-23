@@ -20,11 +20,17 @@ aren't yours.
     `src/mars-shell/ui/src/browser/CONTEXT.md`) with Qt 6.12.1 for wasm and emsdk into
     `~/.cache/mars/web-build` (`BUILD`). `TC` is the folder that holds `emsdk/` and `Qt/6.12.1`
     (default `~/.cache/mars/wasm-tc`). `reach.py` lists the QML files the demo leaves out;
-    `fonts/`, `icons/` and `qmlstubs/` are the browser's assets.
+    `fonts/`, `icons/` and `qmlstubs/` are the browser's assets. The Nerd Font in `fonts/` is
+    trimmed to the glyphs the shell and the demo use: run `fonts.py` after adding an icon, or it
+    shows blank. `.github/workflows/web-demo.yml` builds the demo when the shell UI changes.
   - `package.sh` writes the result to `packages/web/public/try` (gitignored).
   - `publish.sh` uploads that folder as `try.tar.zst` to the `web-demo` release, where the
     website's CI takes it from. Run it after every `package.sh` whose result should go live.
-  - `vm/` is the terminal's Buildroot machine (`BR`).
+  - `vm/` is the terminal's Buildroot machine (`BR`). `vm/snapshot.mjs` boots it once while
+    packaging and saves it with a shell at its prompt, so the page resumes it instead of booting.
+  - `page/` is the browser's side: `demo-core.js` answers as `mars-core`, with `demo-live.js`
+    (Wi-Fi, Bluetooth, calendar) and `demo-files.js` (Files, the image viewer). Its data must
+    keep the shapes the real modules publish: a stale shape shows as an empty or "off" panel.
   - `demo/` builds the demo's data files.
 - `tools/terrain`: turns MOLA elevation data into `public/terrain`. `tools/lettering`: the
   script lettering SVGs.
