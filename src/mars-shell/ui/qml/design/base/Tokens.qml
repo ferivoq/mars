@@ -186,6 +186,7 @@ QtObject {
     readonly property int sliderKnob: 16
     readonly property int sliderTrack: 4
     readonly property int switchKnob: 18
+    readonly property int switchColumn: textSized(76)
     readonly property int multilineLines: 6
     readonly property int caretBlinkMs: 1200
     readonly property int caretBlinkTimeoutMs: 10000
@@ -1237,6 +1238,7 @@ QtObject {
     readonly property string glyphMusicWallpaper: "\u{F0E09}"
     readonly property string glyphHotspot: "\u{F0003}"
     readonly property string glyphVpnOff: "\u{F0499}"
+    readonly property string glyphEthernet: "\u{F0200}"
     readonly property string glyphFirewall: "\u{F1A11}"
     readonly property string glyphSecureBoot: "\u{F0999}"
     readonly property string glyphWaiting: "\u{F0780}"

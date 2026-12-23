@@ -496,7 +496,7 @@ the state moves.
 
 ## Turning Secure Boot on (parts/secureboot)
 
-`SecureBootState` is what Settings > Firewall's Secure Boot row and the Welcome's row say and do
+`SecureBootState` is what Settings > Secure Boot's row and the Welcome's row say and do
 over `secureboot`: the words for each state (the only copy of them: core's welcome row has no
 `detail` for Secure Boot), the numbered steps under them while it is off (how to clear the keys
 in the firmware) or switched off (where to turn it on), the one button's text (Restart to

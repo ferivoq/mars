@@ -31,7 +31,7 @@ never changes how it is used. New parts go in the folder whose first line fits t
 - `parts/<surface>/`: the parts only one big surface draws (media, chat, call, voice, lock,
   lens, overview, devices, settings, demo, store, welcome); PARTS.md has their notes, `parts/fingerprint/`
   (Settings, lock, administrator prompt) its own CONTEXT.md. `parts/dictation/` is shared by
-  the Dictation window and the Welcome's row, `parts/secureboot/` by Settings > Firewall and
+  the Dictation window and the Welcome's row, `parts/secureboot/` by Settings > Secure Boot and
   the Welcome's row (PARTS.md). A part a second surface
   starts using moves up to the shared folder it fits.
 
@@ -243,6 +243,9 @@ the keys, under the row's middle.
 - SwitchRow: every keyed switch row; its Switch shows `values[key]`, sends `act({[key]: on},
   done)`, the change a `*.set` command takes as it is. `enabled` false is the one "can't switch
   now": the row's words fade and its Switch holds.
+- SwitchColumnsRow under a SwitchColumns heading: a row with one switch per column (`columns:
+  [{key, title, inUse}]`), sending `act(key, on, done)`. The heading leaves room for the row's
+  chevron, so its words stand over the switches only when the rows have a `detail`.
 - InlineEdit puts its one inline `Field` in `slot` (a SettingsRow's `editSlot`, or any Item;
   changing `slot` mid-edit moves it; a `row` destroyed mid-edit ends it) only while `editing`. `textAlign` 0/0.5/1: left/centre/right;
   `textSize` matches the words it replaces (Field's own `textSize`, default body).
