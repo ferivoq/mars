@@ -1223,16 +1223,27 @@
 
     Object.assign(handlers, files.handlers);
 
+    function publishScreen() {
+      if (!monitorId) return;
+      const w = Math.round(innerWidth), h = Math.round(innerHeight), scale = devicePixelRatio || 1;
+      const { things } = arrangementOf(w, h, scale);
+      publish('arrangement', topic('arrangement').ready ? { ...topic('arrangement').data, things } : arrangementOf(w, h, scale));
+      publish('hypr.monitors', [{ id: monitorId, focused: true, x: 0, y: 0, width: Math.round(w * scale), height: Math.round(h * scale),
+        transform: 0, scale, logical_width: w, logical_height: h, active_ws: activeWs }]);
+    }
+
+    let screenSettling = 0;
+    globalThis.addEventListener?.('resize', () => {
+      clearTimeout(screenSettling);
+      screenSettling = setTimeout(publishScreen, 250);
+    });
+
     function subscribe(name) {
       if (name.startsWith('hypr.bar/') && !monitorId) {
         monitorId = name.slice(9);
-        const w = Math.round(innerWidth), h = Math.round(innerHeight), scale = devicePixelRatio || 1;
-        topic('arrangement').data = arrangementOf(w, h, scale);
-        topic('arrangement').ready = true;
         topic('link').data = { present: false };
         topic('link').ready = true;
-        publish('hypr.monitors', [{ id: monitorId, focused: true, x: 0, y: 0, width: Math.round(w * scale), height: Math.round(h * scale),
-          transform: 0, scale, logical_width: w, logical_height: h, active_ws: activeWs }]);
+        publishScreen();
       }
       if (name.startsWith('store')) loadStore();
       if (name === 'vpn.places') topic('vpn.places').data = vpnPlaces();
