@@ -116,6 +116,8 @@ ui/              Qt Quick UI process (rules: ui/UI-RULES.md, ui/DESIGN-RULES.md)
   it. A window of its own is `tools/rig app settings`, driven with `send open apphands ...`; never
   start one by hand with `dbus-run-session`: what its bus starts outlives it, at a full core.
   There is no compositor behind the rig: no blur, no wallpaper, and frame pacing means nothing.
+  It runs at the builds' priority, so it starts slowly while they run (it waits up to 4 minutes):
+  start it in the background, and end it with `tools/rig down` as soon as you have what you need.
 - The rig and QML hot reload need a build made for them (`MARS_UI_RIG=on`, which
   `tools/slot env` exports). The installed build is configured with it off, and
   `tools/devonlycheck.py` fails when anything that reaches a machine names the rig.

@@ -22,9 +22,9 @@ run it in a slot: eval "$(tools/slot env N)" first"""
 
 SCREEN = "1800x1125"
 PROBE = "rig-probe"
-START_SECONDS = 90
+START_SECONDS = 240
 STOP_SECONDS = 5
-SHOT_SECONDS = 10
+SHOT_SECONDS = 30
 LEFT_OUT = ("WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "DBUS_SESSION_BUS_ADDRESS")
 OFFSCREEN = {"QSG_RENDER_LOOP": "basic", "QT_QUICK_BACKEND": "rhi", "QSG_RHI_BACKEND": "opengl"}
 
@@ -85,7 +85,7 @@ def up(args):
     env["MARS_RIG_CORE"] = core_binary()
     session = subprocess.Popen(
         [
-            "systemd-run", "--user", "--scope", "--collect", "--quiet", f"--unit={scope_name()}",
+            "systemd-run", "--user", "--scope", "--collect", "--quiet", "--slice=background.slice", f"--unit={scope_name()}",
             f"--property=TimeoutStopSec={STOP_SECONDS}", "--",
             "env", f"XDG_RUNTIME_DIR={rig}",
             "dbus-run-session", "--", sys.executable, "-I", str(Path(__file__).resolve()), "session",
@@ -137,7 +137,7 @@ def app(args):
     inside = {**offscreen(rig), "XDG_RUNTIME_DIR": str(rig), "DBUS_SESSION_BUS_ADDRESS": (rig / "bus").read_text()}
     window = subprocess.Popen(
         [
-            "systemd-run", "--user", "--scope", "--collect", "--quiet", f"--unit={scope}",
+            "systemd-run", "--user", "--scope", "--collect", "--quiet", "--slice=background.slice", f"--unit={scope}",
             f"--property=TimeoutStopSec={STOP_SECONDS}", "--",
             "env", *(f"{key}={value}" for key, value in inside.items()),
             str(ui_binary()), "--app", name, "--profile", "dev", "--socket", str(rig / "core" / "core.sock"),

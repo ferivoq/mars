@@ -107,6 +107,9 @@ it whenever they like.
   give a build command a timeout that allows for the wait, and never call the tools by full
   path to get around it. `cargo test` holds its turn only while it compiles, so a long test run
   blocks nobody. `setup.sh`'s builds don't wait.
+- A headless browser on this machine is started as `chromium --headless ...`, by name: a shim
+  gives it the builds' priority, and a full path gets around it. Close each page when you are
+  done with it and end the browser before you finish: an open page keeps a core busy unseen.
 - A build, a test run or `tools/check` is started in the background from its first call, its
   output going to a file, and the session goes on when it is told the run ended. A foreground
   call is cut off at the tool's time limit while the build carries on (waiting for a turn counts
