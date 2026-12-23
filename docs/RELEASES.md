@@ -40,6 +40,17 @@ same files are then published to `[mars]`, which every machine updates from. `[m
 a step of the release, not a channel people choose. The ISO is built from the packages in
 `[mars]` (`src/mars-iso/CONTEXT.md`).
 
+Before `main` moves, check on `dev` that Mars has the newest Bluetooth device list. The list and its
+pictures live in [mars-devices](https://github.com/marsian83/mars-devices), and Mars ships a copy of
+the list and its no-brand pictures with the commit they came from
+(`mars/.local/share/mars/data/devices`), so a device or colour added there reaches nobody until that
+copy is updated:
+
+```sh
+tools/device-list          # says whether they are in sync
+tools/device-list update   # takes the newest list; run the Bluetooth tests, then commit the folder
+```
+
 A release's packages, its ISO and its tag all name one commit. Shipping is one step by hand: move
 `main`, then tag that commit and push the tag:
 
