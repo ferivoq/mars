@@ -144,7 +144,8 @@ fi
 
 # 2. the system. Mars's own repo packages come first, in a transaction of their own: its keyring,
 # its mirror list and mars-snapshot, the Arch Archive day Mars's packages pin their versions to.
-# The upgrade then syncs again (-yy) to read Arch from the day a new mars-snapshot names. A machine
+# The upgrade then syncs again (-yy): a mars-snapshot from before 2026.12.24 names its own day of
+# Arch, so only the new one's file leads to the lists the new packages were built against. A machine
 # run from a checkout has none of them.
 t=$SECONDS
 pacman -Q >"$tmp/before"

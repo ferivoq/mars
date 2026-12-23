@@ -80,7 +80,8 @@ packages' signing key and is the only one that publishes. Each step stops the re
    machine all pass in VMs, the release moves Arch to that day too. If not, it tries again on the
    day machines have now, and the release leaves Arch as it is. If neither passes, nothing ships.
 2. **Packages, published** (`tools/publish-nightly`): checked against the tag, signed, and put in
-   `[mars-testing]` and then `[mars]`.
+   `[mars-testing]` and then `[mars]`, with Arch's package lists of the day beside them. Machines
+   read both from there, so a plain `pacman -Syu` updates everything in one go.
 3. **The ISO, built** (`tools/nightly-iso`, once `[mars]` serves the release): from a bundle of the
    tagged commit and the packages in `[mars]`, so it has the same day of Arch. Two installs must
    pass in VMs, one of them with Secure Boot from the firmware to the desktop.

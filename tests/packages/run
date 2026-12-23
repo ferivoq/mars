@@ -18,7 +18,8 @@
 # With --update the VM first gets what machines run today, Mars from the published [mars]
 # (MARS_KEYRING names the folder with mars.gpg and mars-trusted), then REPO_DIR through the
 # Store's own update (store-helper update), as an existing machine would; REPO_DIR is then a
-# signed repository named mars, with REPO_KEY. The same checks follow.
+# signed repository named mars, with REPO_KEY. A plain
+# `pacman -Syu` must first find everything it needs in one sync. The same checks follow.
 # A local VM is 4 cores, 4 GB, UEFI, its disk a throwaway overlay on IMAGE (needs /dev/kvm,
 # qemu-system-x86, edk2-ovmf and libisoburn).
 # Prints PASS/FAIL lines; everything lands in ~/.cache/mars/packages/<time>/. Exit 1 on any FAIL.
@@ -279,14 +280,29 @@ reboot_vm() {
 }
 reboot_vm
 if [ -n "$update" ]; then
-  say "updating to $repo_dir as the Store does"
+  # As if REPO_DIR were published: [mars] is read from it, and Arch's lists too (REPO_DIR/arch, from
+  # mars-packages' tools/arch-lists) where the machine reads those beside [mars]. A mars-snapshot from
+  # before that keeps its own dated address, so there only an update on the same day of Arch passes.
+  # NoUpgrade keeps the test's address when the update brings a new mars-snapshot
+  say "publishing $repo_dir to the VM"
   on "sudo -n cp -p /etc/pacman.d/mars-mirrorlist /usr/local/lib/mars-test/mirrorlist &&
-    echo 'Server = file:///srv/mars-test-repo' | sudo -n tee /etc/pacman.d/mars-mirrorlist >/dev/null"
+    echo 'Server = file:///srv/mars-test-repo' | sudo -n tee /etc/pacman.d/mars-mirrorlist >/dev/null &&
+    sudo -n cp -p /etc/pacman.d/mars-snapshot /usr/local/lib/mars-test/snapshot &&
+    sudo -n sed -i 's|^Server = https://github.com/.*|Server = file:///srv/mars-test-repo/arch|' /etc/pacman.d/mars-snapshot &&
+    printf '[options]\nNoUpgrade = etc/pacman.d/mars-snapshot\n' | sudo -n tee -a /etc/pacman.d/local.conf >/dev/null"
+  # on a copy of pacman's database, so the Store's update below starts from what the machine had
+  logged "$out/plain-syu.log" "a plain pacman -Syu finds everything in one sync" on "sudo -n rm -rf /var/tmp/mars-test-db &&
+    sudo -n cp -a /var/lib/pacman /var/tmp/mars-test-db && sudo -n pacman -Syup --noconfirm --dbpath /var/tmp/mars-test-db"
+  on "sudo -n rm -rf /var/tmp/mars-test-db"
+  say "updating to $repo_dir as the Store does"
   # The Store downloads and installs in one go, from the archive when the day of Arch moves, so a
   # stall there is waited out
   on "printf '[options]\nDisableDownloadTimeout\n' | sudo -n tee -a /etc/pacman.d/local.conf >/dev/null"
   logged "$out/update.log" "the Store's update" on "sudo -n timeout -k 1m 90m /usr/lib/mars/root/store-helper update"
-  on "sudo -n cp -p /usr/local/lib/mars-test/mirrorlist /etc/pacman.d/mars-mirrorlist"
+  on "sudo -n cp -p /usr/local/lib/mars-test/mirrorlist /etc/pacman.d/mars-mirrorlist
+    sudo -n sed -i '/^NoUpgrade = etc\/pacman.d\/mars-snapshot$/d' /etc/pacman.d/local.conf
+    if [ -e /etc/pacman.d/mars-snapshot.pacnew ]; then sudo -n mv /etc/pacman.d/mars-snapshot.pacnew /etc/pacman.d/mars-snapshot
+    else sudo -n cp -p /usr/local/lib/mars-test/snapshot /etc/pacman.d/mars-snapshot; fi"
   wanted=$(find "$repo_dir" -maxdepth 1 -name 'mars-[0-9]*.pkg.tar.zst' -printf '%f\n' |
     sed -E 's/^mars-(.*)-[^-]+\.pkg\.tar\.zst$/\1/' | sort -V | tail -1)
   found=$(on "pacman -Q mars" | cut -d' ' -f2)
