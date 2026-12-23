@@ -128,6 +128,7 @@ fn the_card_tells_the_product_and_its_picture() {
     cards.offer(&read(&advert_only()));
     let shipped = scratch("card");
     let pictures = Pictures::at(&shipped, &shipped);
+    cards.hold_for_picture(false, Instant::now());
     let state = cards.state(&catalogue(), &pictures);
     assert_eq!(state["on"], true);
     assert_eq!(state["step"], "offered");
@@ -138,6 +139,35 @@ fn the_card_tells_the_product_and_its_picture() {
             .as_str()
             .is_some_and(|p| p.ends_with("generic/earbuds.webp"))
     );
+}
+
+#[test]
+fn a_card_waits_a_second_for_its_picture_and_no_longer() {
+    let now = Instant::now();
+    let shipped = scratch("held-card");
+    let pictures = Pictures::at(&shipped, &shipped);
+    let on = |cards: &Cards| cards.state(&catalogue(), &pictures)["on"] == true;
+    let offered = || {
+        let mut cards = Cards::default();
+        cards.sighted(Sighting::Close(ADVERT.into()));
+        cards.offer(&read(&advert_only()));
+        cards.hold_for_picture(true, now);
+        cards
+    };
+    let mut cards = offered();
+    assert!(!on(&cards));
+    assert_eq!(cards.next_expiry(), Some(now + Duration::from_secs(1)));
+    cards.hold_for_picture(true, now + Duration::from_millis(900));
+    assert!(!on(&cards));
+    cards.hold_for_picture(true, now + Duration::from_secs(1));
+    assert!(on(&cards));
+    assert_eq!(cards.next_expiry(), None);
+    cards.hold_for_picture(true, now + Duration::from_secs(2));
+    assert!(on(&cards));
+
+    let mut quick = offered();
+    quick.hold_for_picture(false, now + Duration::from_millis(300));
+    assert!(on(&quick));
 }
 
 #[test]

@@ -12,6 +12,8 @@ mod likely;
 mod likely_tests;
 mod names;
 mod pictures;
+#[cfg(test)]
+mod pictures_tests;
 mod recognition;
 mod remembered;
 mod samsung;
@@ -26,7 +28,7 @@ pub(crate) use announced::announced;
 pub(crate) use catalogue::{Catalogue, Category, ProductIndex, Service, ServiceIndex, names_brand};
 pub(crate) use likely::likely;
 pub(crate) use names::NameMatches;
-pub(crate) use pictures::Pictures;
+pub(crate) use pictures::{Pictures, Wanted};
 pub(crate) use recognition::{Recognised, Recogniser, Source, Twins, owned};
 pub(crate) use remembered::{Remembered, default_file as remembered_file};
 

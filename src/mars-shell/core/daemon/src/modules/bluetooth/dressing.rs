@@ -3,9 +3,11 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 use tokio::task::JoinSet;
+use tokio::time::Instant;
 
 use super::products::{
     self, Catalogue, Category, NameMatches, Pictures, Recogniser, Remembered, Service, Twins,
+    Wanted,
 };
 use super::view::{DEVICE, Dev, Read, Shown};
 use crate::util::objmgr::Objects;
@@ -41,8 +43,12 @@ impl Dressing {
         })
     }
 
-    pub(super) async fn next_picture(&mut self) -> Option<()> {
-        self.pictures.next_fetched().await
+    pub(super) async fn pictures_changed(&mut self) -> Option<()> {
+        self.pictures.changed().await
+    }
+
+    pub(super) fn looked_at(&mut self) {
+        self.pictures.all_seen_again();
     }
 
     pub(super) fn dress(&mut self, read: &mut Read, objs: Option<&Objects>, panel_shown: bool) {
@@ -57,8 +63,8 @@ impl Dressing {
             if let Some(recognised) = device.product
                 && (device.paired || (panel_shown && device.listed_when_found()))
             {
-                self.pictures
-                    .want(self.catalogue.product(recognised.product));
+                let product = self.catalogue.product(recognised.product);
+                self.pictures.want(product, Wanted::Still, Instant::now());
             }
             device.shown = Some(shown(self.catalogue, &self.pictures, device));
         }

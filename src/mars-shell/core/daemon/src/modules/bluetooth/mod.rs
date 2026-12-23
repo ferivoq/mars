@@ -127,7 +127,7 @@ impl Watcher {
                 cmd = self.ctx.cmd() => self.answer(cmd),
                 Some(done) = self.finished.recv() => self.finished(done),
                 Some(request) = self.agent_requests.recv() => self.agent_asks(request),
-                Some(()) = self.dressing.next_picture() => self.publish(),
+                Some(()) = self.dressing.pictures_changed() => self.publish(),
                 () = sleep_until(self.acting.next_expiry()) => {
                     self.acting.expire(Instant::now());
                     self.publish();
@@ -170,7 +170,9 @@ impl Watcher {
             return;
         }
         self.shown = shown;
-        if !shown {
+        if shown {
+            self.dressing.looked_at();
+        } else {
             self.cancel_pairing();
             self.stop_discovery();
         }

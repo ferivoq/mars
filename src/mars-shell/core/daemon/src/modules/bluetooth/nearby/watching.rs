@@ -5,7 +5,7 @@ use tokio::time::Instant;
 use zbus::Connection;
 
 use super::super::products::{
-    self, Catalogue, NameMatches, Pictures, Recogniser, Remembered, Twins,
+    self, Catalogue, NameMatches, Pictures, Recogniser, Remembered, Twins, Wanted,
 };
 use super::super::view::{self, BLUEZ, Read};
 use super::card::{Cards, Then};
@@ -101,7 +101,7 @@ impl<'c> Watching<'c> {
                     }
                 }
                 reply = pairing_reply(&mut self.pairing) => self.paired(reply),
-                Some(()) = self.pictures.next_fetched() => self.publish(),
+                Some(()) = self.pictures.changed() => self.publish(),
                 () = sleep_until(self.cards.next_expiry()) => {
                     match self.cards.expire(Instant::now()) {
                         Some(Then::Pair(target)) => self.pair(&target),
@@ -130,7 +130,12 @@ impl<'c> Watching<'c> {
         let read = self.read();
         let now = Instant::now();
         self.count_close_from_the_mirror(&read, now);
+        let had_card = self.cards.current.is_some();
         self.cards.offer(&read);
+        if !had_card && let Some(card) = &self.cards.current {
+            self.pictures
+                .seen_again(self.catalogue.product(card.product));
+        }
         if let Some(target) = self.cards.follow(&read, now) {
             self.pair(&target);
         }
@@ -150,7 +155,11 @@ impl<'c> Watching<'c> {
 
     fn publish(&mut self) {
         if let Some(card) = &self.cards.current {
-            self.pictures.want(self.catalogue.product(card.product));
+            let product = self.catalogue.product(card.product);
+            let now = Instant::now();
+            self.pictures.want(product, Wanted::StillAndIntro, now);
+            let arriving = self.pictures.arriving(product);
+            self.cards.hold_for_picture(arriving, now);
         }
         let state = self.cards.state(self.catalogue, &self.pictures);
         self.ctx.state(TOPIC, state);

@@ -223,12 +223,21 @@ one product: the bud whose address the tag ends is kept, else one in pairing mod
 strongest. Every other is hidden, so there is one row, and a card that came for any of them pairs
 the kept one.
 
-Pictures: a product with `picture` 1 has `art/<id>/still.webp` in mars-devices, fetched once from
+Pictures: a product with `picture` 1 has `art/<id>/still.webp` in mars-devices, with 2 also
+`intro.avif` (played once, ending on the still's frame). Each is fetched from
 raw.githubusercontent.com at `source.json`'s commit into `~/.cache/mars/devices/<commit>/`
-(mars-cleanup's `device-pictures` job keeps it small). Until it arrives, offline, or with the
-`bluetooth-pictures` feature off, the category's generic SVG is drawn.
+(mars-cleanup's `device-pictures` job keeps it small). The panel wants the still only, the nearby
+card both; a still waits up to a second for its intro before it counts as arrived, so the card
+seldom swaps twice and a slow intro never keeps the still away. Until then, offline,
+or with the `bluetooth-pictures` feature off, the category's generic picture is drawn. A failed
+fetch is tried again when the device next changes, no sooner than 30 s after, twice as long each
+time up to an hour; the panel opening or a new card for the device brings that back to 30 s, and
+networkd reaching `online` clears it. No timer runs for it: nothing asks while no device changes.
 
 ## Nearby card (nearby/)
+
+A new card whose pictures are arriving is held back (`on` stays false) until they are here or a
+second has passed, so a kept or quickly fetched intro plays from the start instead of after a swap.
 
 The `bluetooth-nearby` module (feature `bluetooth-nearby`) registers a BlueZ
 AdvertisementMonitor1 when the core may act, so BlueZ watches for pairing adverts with the panel

@@ -2876,8 +2876,9 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   `/com/marslinux/shell/bluetooth_nearby` (registered only in a core that may act, only when
   bluetoothd runs with `--experimental`). Feature `bluetooth-nearby` switches it off.
 - State `bluetooth-nearby {on: b, step: "offered"|"connecting"|"connected"|"failed", device: path,
-  name, full_name, brand, kind, picture: path, error: s?}`: one card, for a close unpaired device in
-  pairing mode, unless `.dismiss` declined that product this session.
+  name, full_name, brand, kind, picture: path, intro: path?, error: s?}`: one card, for a close
+  unpaired device in pairing mode, unless `.dismiss` declined that product this session. It comes up
+  to a second late while its pictures are fetched.
 - Commands: `bluetooth-nearby.connect` (pairs the classic twin found within 8 s, else the advert, at once when the advert comes from a public address,
   through `bluetooth.pair`), `.dismiss`.
 

@@ -149,6 +149,23 @@ impl Category {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) struct ProductIndex(usize);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum OwnPictures {
+    None,
+    Still,
+    StillAndIntro,
+}
+
+impl OwnPictures {
+    fn listed_as(count: u8) -> OwnPictures {
+        match count {
+            0 => OwnPictures::None,
+            1 => OwnPictures::Still,
+            _ => OwnPictures::StillAndIntro,
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Product {
     pub id: String,
@@ -156,7 +173,7 @@ pub(crate) struct Product {
     pub name: String,
     pub category: Category,
     pub extension: Option<String>,
-    pub own_picture: bool,
+    pub own_pictures: OwnPictures,
 }
 
 impl Product {
@@ -325,7 +342,7 @@ impl Catalogue {
 }
 
 fn product_of(line: &ProductLine, index: &IndexFile) -> anyhow::Result<Product> {
-    let ProductLine(id, brand, name, category, _tier, extension, own_picture) = line;
+    let ProductLine(id, brand, name, category, _tier, extension, own_pictures) = line;
     let brand = index
         .brands
         .get(*brand)
@@ -350,7 +367,7 @@ fn product_of(line: &ProductLine, index: &IndexFile) -> anyhow::Result<Product> 
         name: name.clone(),
         category,
         extension,
-        own_picture: *own_picture == 1,
+        own_pictures: OwnPictures::listed_as(*own_pictures),
     })
 }
 

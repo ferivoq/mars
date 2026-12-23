@@ -1,11 +1,11 @@
 use std::env;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use serde_json::{Map, Value, json};
 
 use super::advert::Scheme;
-use super::catalogue::Category;
+use super::catalogue::{Category, OwnPictures};
 use super::*;
 use crate::modules::bluetooth::view::{self, AddressKind, DEVICE};
 use crate::util::objmgr::Objects;
@@ -18,8 +18,8 @@ pub(crate) const INDEX: &str = r#"{
   "fields": ["id", "brand", "name", "category", "tier", "extension", "picture"],
   "products": [
     ["google-pixel-buds-pro-2", 0, "Pixel Buds Pro 2", 0, 1, 0, 0],
-    ["marshall-emberton-ii", 1, "Emberton II", 1, 1, 0, 0],
-    ["marshall-emberton-iii", 1, "Emberton III", 1, 1, 0, 1],
+    ["marshall-emberton-ii", 1, "Emberton II", 1, 1, 0, 1],
+    ["marshall-emberton-iii", 1, "Emberton III", 1, 1, 0, 2],
     ["sony-wh-1000xm5", 2, "WH-1000XM5", 2, 1, 1, 0],
     ["sony-wh-1000xm5-anc", 2, "WH-1000XM5 ANC", 3, 0, 0, 0],
     ["samsung-galaxy-buds4-pro", 3, "Galaxy Buds4 Pro", 0, 1, 0, 0],
@@ -111,11 +111,17 @@ fn the_index_reads_every_field_and_unknown_categories_are_other() {
     assert_eq!(sony.full_name(), "Sony WH-1000XM5");
     let odd = catalogue.product(catalogue.by_id("sony-wh-1000xm5-anc").expect("listed"));
     assert_eq!(odd.category, Category::Other);
-    assert!(
+    let pictures_of = |id| {
         catalogue
-            .product(catalogue.by_id("marshall-emberton-iii").expect("listed"))
-            .own_picture
+            .product(catalogue.by_id(id).expect("listed"))
+            .own_pictures
+    };
+    assert_eq!(
+        pictures_of("marshall-emberton-iii"),
+        OwnPictures::StillAndIntro
     );
+    assert_eq!(pictures_of("marshall-emberton-ii"), OwnPictures::Still);
+    assert_eq!(pictures_of("google-pixel-buds-pro-2"), OwnPictures::None);
 }
 
 #[test]
@@ -256,38 +262,6 @@ fn remembered_products_survive_a_restart() {
         Remembered::read(&folder.join("none.json")),
         Remembered::default()
     );
-}
-
-#[test]
-fn a_product_without_its_own_picture_draws_its_category_shape() {
-    let shipped = scratch("generic-shipped");
-    let cache = scratch("generic-cache");
-    let pictures = Pictures::at(&shipped, &cache);
-    let catalogue = catalogue();
-    let buds = catalogue.product(catalogue.by_id("google-pixel-buds-pro-2").expect("listed"));
-    assert_eq!(
-        pictures.path_for(buds),
-        shipped.join("generic/earbuds.webp")
-    );
-}
-
-#[tokio::test]
-async fn a_kept_picture_is_used_without_fetching() {
-    let shipped = scratch("kept-shipped");
-    let cache = scratch("kept-cache");
-    let commit = "4072bd37e41106a90cbfc3e80ab670bb9e219aab";
-    let source = json!({"repo": "example/devices", "commit": commit}).to_string();
-    fs::write(shipped.join("source.json"), source).expect("written");
-    let still = cache.join(commit).join("marshall-emberton-iii/still.webp");
-    fs::create_dir_all(still.parent().unwrap_or(Path::new("/"))).expect("made");
-    fs::write(&still, b"webp").expect("written");
-    let mut pictures = Pictures::at(&shipped, &cache);
-    let catalogue = catalogue();
-    let speaker = catalogue.product(catalogue.by_id("marshall-emberton-iii").expect("listed"));
-    pictures.want(speaker);
-    assert_ne!(pictures.path_for(speaker), still);
-    assert_eq!(pictures.next_fetched().await, Some(()));
-    assert_eq!(pictures.path_for(speaker), still);
 }
 
 #[test]

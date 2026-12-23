@@ -43,11 +43,12 @@ fn both_buds_close() -> Objects {
 
 #[test]
 fn buds_in_pairing_mode_bring_the_card() {
-    let cards = cards_once_close(&heard_close(TAGGED_BUD, bud_in_pairing_mode()));
+    let mut cards = cards_once_close(&heard_close(TAGGED_BUD, bud_in_pairing_mode()));
     assert_eq!(
         cards.current.as_ref().map(|card| card.step.clone()),
         Some(Step::Offered)
     );
+    cards.hold_for_picture(false, Instant::now());
     let shipped = scratch("buds-card");
     let state = cards.state(&catalogue(), &Pictures::at(&shipped, &shipped));
     assert_eq!(state["full_name"], "Samsung Galaxy Buds4 Pro");

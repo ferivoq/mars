@@ -9,6 +9,7 @@ use super::super::products::{self, Catalogue, Pictures, ProductIndex, Source};
 use super::super::view::{Dev, Read};
 use super::monitor::{CLOSE_DBM, FOUND_DUE_WITHIN, Sighting};
 
+const PICTURE_WAIT: Duration = Duration::from_secs(1);
 const TWIN_WAIT: Duration = Duration::from_secs(20);
 const PAIRING_GIVES_UP: Duration = Duration::from_secs(90);
 const CONNECTED_SHOWN: Duration = Duration::from_secs(4);
@@ -34,6 +35,14 @@ pub(super) struct Card {
     pub advert: String,
     pub product: ProductIndex,
     pub step: Step,
+    pub reveal: Reveal,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Reveal {
+    Undecided,
+    Held { until: Instant },
+    Shown,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -125,7 +134,21 @@ impl Cards {
             advert: advert.path.clone(),
             product,
             step: Step::Offered,
+            reveal: Reveal::Undecided,
         });
+    }
+
+    pub(super) fn hold_for_picture(&mut self, arriving: bool, now: Instant) {
+        let Some(card) = self.current.as_mut() else {
+            return;
+        };
+        card.reveal = match card.reveal {
+            Reveal::Undecided if arriving => Reveal::Held {
+                until: now + PICTURE_WAIT,
+            },
+            Reveal::Held { until } if arriving && now < until => Reveal::Held { until },
+            Reveal::Undecided | Reveal::Held { .. } | Reveal::Shown => Reveal::Shown,
+        };
     }
 
     fn forget_vanished(&mut self, read: &Read) {
@@ -206,13 +229,19 @@ impl Cards {
 
     #[must_use]
     pub(super) fn next_expiry(&self) -> Option<Instant> {
-        match &self.current.as_ref()?.step {
+        let card = self.current.as_ref()?;
+        let revealed_at = match card.reveal {
+            Reveal::Held { until } => Some(until),
+            Reveal::Undecided | Reveal::Shown => None,
+        };
+        let step_ends = match &card.step {
             Step::Offered => None,
             Step::Looking { until }
             | Step::Pairing { until, .. }
             | Step::Connected { until }
             | Step::Failed { until, .. } => Some(*until),
-        }
+        };
+        revealed_at.into_iter().chain(step_ends).min()
     }
 
     pub(super) fn expire(&mut self, now: Instant) -> Option<Then> {
@@ -241,7 +270,11 @@ impl Cards {
 
     #[must_use]
     pub(super) fn state(&self, catalogue: &Catalogue, pictures: &Pictures) -> Value {
-        let Some(card) = &self.current else {
+        let Some(card) = self
+            .current
+            .as_ref()
+            .filter(|card| card.reveal == Reveal::Shown)
+        else {
             return json!({"on": false});
         };
         let product = catalogue.product(card.product);
@@ -257,6 +290,7 @@ impl Cards {
             "name": product.name, "full_name": product.full_name(), "brand": product.brand,
             "kind": product.category.kind(),
             "picture": pictures.path_for(product).display().to_string(),
+            "intro": pictures.intro_for(product).map(|intro| intro.display().to_string()),
         })
     }
 }
