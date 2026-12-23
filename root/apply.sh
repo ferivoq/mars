@@ -35,7 +35,10 @@ for p in $(root/packages gone); do
     pacman -Qq "$p" >/dev/null 2>&1 && gone+="$p "
   fi
 done
+# Printing's sockets are turned on once (listed in the file mars-system's install script keeps for
+# this), so one turned off later stays off
 print_sockets=(cups.socket avahi-daemon.socket)
+turned_on_once=/var/lib/mars/system-preset-done
 changed() { [ -f "$1" ] && ! cmp -s "$1" "/${1#root/}"; }  # files only: not a stray __pycache__
 # sbctl's keys, GUID and lists of files to sign (root/etc/sbctl/sbctl.conf) live on the
 # installer's @boot-state subvolume, which an undo never rolls back, so they keep matching the
@@ -708,7 +711,7 @@ if [ "$mode" = check ]; then
   mapfile -t -O ${#pending[@]} pending < <(root/etc/mars/browser-hook check)
   mapfile -t -O ${#pending[@]} pending < <(root/etc/mars/printing check)
   for socket in "${print_sockets[@]}"; do
-    systemctl is-enabled -q "$socket" 2>/dev/null || pending+=("enable $socket (printing: nothing runs until something asks for a printer)")
+    grep -qxF "$socket" $turned_on_once 2>/dev/null || pending+=("enable $socket (printing: nothing runs until something asks for a printer)")
   done
   mapfile -t -O ${#pending[@]} pending < <(root/etc/mars/repos check)
   lists_incomplete && pending+=("download a repository's package list and upgrade (pacman -Syu)")
@@ -1132,10 +1135,19 @@ for socket in mars-energy.socket mars-power.socket mars-locale.socket mars-firew
   fi
 done
 systemctl is-enabled -q mars-tripwire-scan.service || systemctl enable -q mars-tripwire-scan.service
-# Printing: CUPS's and Avahi's settings (/usr/lib/mars/root/printing), then their sockets
+# Printing: CUPS's and Avahi's sockets on, their settings (/usr/lib/mars/root/printing, which looks
+# whether Avahi's socket is on), then the sockets listening
+for socket in "${print_sockets[@]}"; do
+  grep -qxF $socket $turned_on_once 2>/dev/null && continue
+  if systemctl enable -q $socket; then
+    install -d /var/lib/mars && echo $socket >>$turned_on_once
+  else
+    pkg_failed=1
+  fi
+done
 $helpers/printing apply || pkg_failed=1
 for socket in "${print_sockets[@]}"; do
-  systemctl is-enabled -q $socket || systemctl enable -q $socket || pkg_failed=1
+  systemctl is-enabled -q $socket || continue
   systemctl is-active -q $socket || systemctl start $socket || pkg_failed=1
 done
 # a scan every run: the first look, and a group change made while the path unit restarted

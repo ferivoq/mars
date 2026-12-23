@@ -1,4 +1,4 @@
-# CUPS and Avahi installed or updated: Mars's two settings in their files
+# CUPS and Avahi installed or updated: Mars's settings in their files
 # (/usr/lib/mars/root/printing, installed by root/apply.sh)
 [Trigger]
 Type = Path
