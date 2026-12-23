@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -IB
-"""Secure Boot: the root half of the Welcome's and Settings > Firewall's Secure Boot row.
+"""Secure Boot: the root half of the Welcome's and Settings > Secure Boot.
 
   secureboot serve   mars-secureboot.socket runs this once per connection; anyone may connect.
                      It reads one line, a verb, and answers one line:

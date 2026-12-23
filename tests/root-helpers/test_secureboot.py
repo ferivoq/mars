@@ -1417,9 +1417,9 @@ class Served(SecureBootCase):
         self.firmware(True)
         real_request = secureboot.serve.__globals__["request"]
 
-        def slow_request(limit, whole_line=False):
+        def slow_request(limit, whole_line=False, encoding="ascii"):
             self.now += secureboot.SERVICE_WITHIN_SECONDS
-            return real_request(limit, whole_line)
+            return real_request(limit, whole_line, encoding=encoding)
         with mock.patch.dict(secureboot.serve.__globals__, request=slow_request):
             self.assertEqual(self.served(b"enroll\n"), secureboot.SBCTL_SLOW + "\n")
 
