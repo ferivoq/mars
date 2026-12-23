@@ -113,7 +113,9 @@ ui/              Qt Quick UI process (rules: ui/UI-RULES.md, ui/DESIGN-RULES.md)
   every save (no build for a QML edit). `tools/rig send WORD...` is its front door
   (`toggle calendar`, `open hands click NAME`: `ui/qml/dev/CONTEXT.md`), `tools/rig shot OBJ
   FILE.png` a still, `tools/rig clip OBJ FILE.mp4 MS [WORD...]` the motion, `tools/rig down` ends
-  it. There is no compositor behind it: no blur, no wallpaper, and frame pacing means nothing.
+  it. A window of its own is `tools/rig app settings`, driven with `send open apphands ...`; never
+  start one by hand with `dbus-run-session`: what its bus starts outlives it, at a full core.
+  There is no compositor behind the rig: no blur, no wallpaper, and frame pacing means nothing.
 - The rig and QML hot reload need a build made for them (`MARS_UI_RIG=on`, which
   `tools/slot env` exports). The installed build is configured with it off, and
   `tools/devonlycheck.py` fails when anything that reaches a machine names the rig.
