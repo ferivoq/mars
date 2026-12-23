@@ -272,28 +272,26 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
 
 - Everything comes from core's `drivers` topic (core/daemon/src/modules/drivers/CONTEXT.md, the
   contract), followed only while the page is on screen: core reads nothing while no one follows.
-  Groups, devices and choices are made by index, so a republish (pacman's lock going away, the
+  Cards, rows and buttons are made by index, so a republish (pacman's lock going away, the
   network coming back) never remakes a button mid-job.
-- A device row opens into its choices (`RowAccordion`, one open at a time) only when it has any.
-  Tags are `Chip`s beside the title, one style: In use, Recommended, Restart to use or to
-  finish, Part of Mars. Recommended is core's `waits_to_be_chosen` (recommended, not installed,
-  not unavailable), plus a recommended choice whose action is `use`: the standard driver once
-  stock supports a device a catalog driver was installed for (core's `PartOfMarsAgain`); a
-  closed row shows it or the restart its choices carry.
-- The topic, the change in flight and its `PlanFlow` are `DriverChanges`, and each choice's
-  button is `DriverButton`, so Fingerprint's driver offer runs the same flow. The topic stays
+- A device with a `card` is a `DriverCard` on top: its words and buttons are core's, and the page
+  only carries out each button's `do`. The rest is one plain list, with the driver's name at the
+  right: "In this computer" when nothing has a card, else "Also in this computer". Nothing here
+  says that a part works, only what drives it.
+- `again` asks to restart first, then `drivers.again`, then the restart, so a cancel changes
+  nothing.
+- While a device's change runs, its card shows the Store's stage words and only that button, with
+  its ring; every other card's buttons wait.
+- "Make a report…" (`DriverReport`) shows core's `drivers.report` before anything is copied.
+- The topic, the change in flight and its `PlanFlow` are `DriverChanges`, and the card's
+  buttons and Fingerprint's `DriverButton` start it, so Fingerprint's driver offer runs the same flow. The topic stays
   followed while a change runs, so a job's end is still matched to its choice by title. A job
   this page started is also known by its id (`PlanFlow.startedJob`): with its device unplugged
   mid-job its label leaves the topic, and the end is still handled, so `changing` ends and the
   other buttons free up.
-- The "Trying a driver" row's words and buttons follow `trial.stage`: Remove and Restart
-  Now (`RestartAsk`) before the restart, then Go back, with Keep once the driver runs. Remove and
-  Go back are the same plan.
-- A choice's `link` (a catalog entry's page) is a "Project page" link under it, opened with
-  `spawn.open`.
-- Use, Install and Remove go through the Store's own flow (`PlanFlow` in design/parts/store, `askWith` on
+- Installs, removes and going back go through the Store's own flow (`PlanFlow` in design/parts/store, `askWith` on
   `drivers.plan`): its plan sheet (always for an install, which is `system_first`), the password,
-  then `store.job` on the choice's `ProgressButton` with the Store's stage words
+  then `store.job` on the button's `ProgressButton` with the Store's stage words
   (`Format.storeStage`). `store.job` is followed while the page is on screen, from a click until
   its job ends, and until a `store.dismiss` is answered, and the ask waits until it is followed.
   Following it is what keeps the Store's backend running without its window, so the page costs a
@@ -301,20 +299,17 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
 - A driver job is a `store.job` with no `apps` whose `title` is a listed choice's `label` (core
   plans a change with the choice's title, which is the driver's label). That is how a job started
   before the page was made, or kept after its sheet was dismissed mid-`store.run`, still shows on
-  its row and blocks other changes. Use on the built-in driver plans the same remove as its
-  driver's Remove, so such a job shows on the driver's row.
+  its row and blocks other changes. Going back plans the same remove
+  as its driver's, so such a job shows on that driver's card.
 - The page hands every listed choice's label to `PlanFlow.jobTitles`; PlanFlow handles a driver
   job's end once (`ourJobEnded`): a failure, or a done job whose pacman hooks failed
   (`outcome.hook_errors`, a rebuilt initramfs or module: "The driver changed, but..." whether it
   installed or went back), shows in the page's banner; a restart or `.pacnew` files show in a
-  note under the summary until the next change; a cancel shows nothing; then it is dismissed.
+  note at the top until the next change; a cancel shows nothing; then it is dismissed.
   An ended job of the page's already there at a click is left to `askWith`'s own dismiss.
 - Offline, an install is blocked with core's reason; a remove still works (it reads only
   pacman's local db), so Go back works offline.
 - Firmware updates are the Store's alone (only the Store window may start one): the page shows
-  one link line under the summary, "Firmware updates are ready in the Store" ("A firmware update is ready in the Store" for one), while core's
+  one Firmware row while core's
   `store.firmware_waiting` has `count` above 0 (followed while the page is on screen), opening
   Store > Installed (`store.open {page: "installed"}`). No second list here.
-- The trial row (Keep, Go back) shows while `trial` is set; Keep only while the trial's driver is
-  bound (core refuses it otherwise). Both wait while a Keep is unanswered. Go back is the remove
-  of the trial's packages, the same plan as Use on the built-in driver. While the mask is on (`off`) a note says why.

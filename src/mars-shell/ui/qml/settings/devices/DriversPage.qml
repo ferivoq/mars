@@ -5,137 +5,125 @@ SettingsPage {
     id: page
 
     readonly property bool seen: OnScreen.shown
-    readonly property var drivers: driverChanges.drivers
-    readonly property var groups: driverChanges.groups
-    readonly property var trial: drivers.trial ?? null
-    readonly property var off: drivers.off ?? null
-    readonly property var groupNames: ({ graphics: "Graphics", network: "Wi-Fi & Bluetooth", sound: "Sound", fingerprint: "Fingerprint", camera: "Camera", processor: "Processor" })
-    readonly property string darkScreenNote: "After the restart you'll be asked to keep it. If the screen stays dark, restart once more and Mars goes back to the built-in driver."
-    readonly property bool busy: driverChanges.busy
-    property bool keeping: false
-    readonly property var trialWords: ({
-        to_restart: { title: "NVIDIA's driver is ready. Restart to try it.", sub: darkScreenNote },
-        running: { title: "Trying NVIDIA's driver. Keep it?", sub: "Go back returns to the built-in driver." },
-        not_running: { title: "NVIDIA's driver didn't start.", sub: "Go back returns to the built-in driver. Nothing else changes." }
-    })
+    readonly property var devices: driverChanges.devices
+    readonly property var needing: devices.filter(device => device.card !== null)
+    readonly property var others: devices.filter(device => device.card === null)
+    readonly property bool allBuiltIn: needing.length === 0
     readonly property int firmwareWaiting: firmwareTopic.data.count ?? 0
+    readonly property bool acting: acts.running
 
-    function goBack(): void {
-        driverChanges.change(trial.device, { id: "builtin", action: "remove" }, "")
-    }
-    function keep(): void {
-        keeping = true
-        run("drivers.keep", {}, () => page.keeping = false)
-    }
-    function offWords(): string {
-        switch (off?.why) {
-        case "unkept": return "Mars went back to the built-in driver because NVIDIA's driver wasn't kept after a restart."
-        case "session_failed": return "Mars went back to the built-in driver because the desktop couldn't start with NVIDIA's driver."
-        case "no_module": return `Mars went back to the built-in driver because NVIDIA's driver isn't built for ${off.kernel ?? "the new kernel"}.`
-        case "by_hand": return "It was turned off from a terminal. mars-drivers on turns it back on."
+    function act(device: var, action: var, from: Item): void {
+        switch (action.do) {
+        case "change":
+            driverChanges.change(device.id, (device.choices ?? []).find(choice => choice.id === action.choice))
+            break
+        case "keep":
+            acts.run("keep", done => page.run("drivers.keep", {}, done))
+            break
+        case "again":
+            pageMenu.confirm(from, "Restart", "Restart now to try NVIDIA’s driver again? Save your work first.", () => page.tryAgain())
+            break
+        case "restart":
+            restart.ask(from)
+            break
+        case "add_fingerprint":
+            run("settings.open", { page: "fingerprint" }, null)
+            break
+        case "store":
+            run("store.open", { page: "installed" }, null)
+            break
         }
-        return ""
+    }
+    function tryAgain(): void {
+        acts.run("again", done => page.run("drivers.again", {}, (ok, reply) => {
+            done(ok, reply)
+            if (ok)
+                restart.send("session.reboot")
+        }))
     }
 
     aside: [
-        Menu { id: restartMenu },
+        Menu { id: pageMenu },
         DriverChanges {
             id: driverChanges
             shown: page.seen
             onAsked: page.showFailure("", "")
             onFailed: problem => page.showFailure("drivers.job", problem)
-        }
+        },
+        DriverReport { id: report }
     ]
     RestartAsk {
         id: restart
-        menu: restartMenu
+        menu: pageMenu
         onFailed: problem => page.showFailure("session.reboot", problem)
     }
+    InFlight { id: acts }
 
     listShown: driverChanges.ready
 
     Topic { id: firmwareTopic; name: page.seen ? "store.firmware_waiting" : "" }
 
     Gap {}
-    PageNote { text: page.drivers.summary ?? "" }
-    Button {
-        x: Tokens.pad
-        visible: page.firmwareWaiting > 0
-        kind: "link"
-        text: page.firmwareWaiting === 1 ? "A firmware update is ready in the Store" : "Firmware updates are ready in the Store"
-        onClicked: page.run("store.open", { page: "installed" }, null)
-    }
     PageNote { visible: driverChanges.jobNotice !== ""; text: driverChanges.jobNotice }
 
-    Header { text: "Trying a driver"; above: Tokens.groupGap; visible: page.trial !== null }
-    SettingsGroup {
-        visible: page.trial !== null
-        SettingsRow {
-            readonly property var words: page.trialWords[page.trial?.stage ?? ""] ?? ({})
-            title: words.title ?? ""
-            sub: words.sub ?? ""
-            titleLines: 2
-            trail: Component {
-                Row {
-                    spacing: Tokens.controlGap
-                    Button {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: page.trial?.stage === "to_restart" ? "Remove" : "Go back"
-                        filled: true
-                        enabled: !page.busy && !page.keeping
-                        onClicked: page.goBack()
-                    }
-                    Button {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: page.trial?.stage === "running"
-                        kind: "primary"
-                        text: "Keep"
-                        enabled: !page.busy && !page.keeping
-                        onClicked: page.keep()
-                    }
-                    Button {
-                        id: restartButton
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: page.trial?.stage === "to_restart"
-                        kind: "primary"
-                        text: "Restart Now"
-                        enabled: !page.busy
-                        onClicked: restart.ask(restartButton)
-                    }
-                }
-            }
-        }
-    }
-
-    Header { text: "NVIDIA's driver is off"; above: Tokens.groupGap; visible: page.off !== null }
-    PageNote { visible: page.off !== null; text: page.offWords() }
-
     Repeater {
-        model: page.groups.length
-        Column {
-            id: section
+        model: page.needing.length
+        DriverCard {
             required property int index
-            readonly property var group: page.groups[index] ?? ({})
-            readonly property var devices: group.devices ?? []
             width: page.contentWidth
-            Header { text: page.groupNames[section.group.kind] ?? ""; above: Tokens.groupGap }
-            SettingsGroup {
-                Repeater {
-                    model: section.devices.length
-                    DriverRow {
-                        required property int index
-                        device: section.devices[index] ?? ({})
-                        accordion: rowAccordion
-                        changes: driverChanges
-                        installNote: section.group.kind === "graphics" ? page.darkScreenNote : ""
-                    }
+            device: page.needing[index] ?? ({})
+            changes: driverChanges
+            held: page.acting
+            onActed: (action, from) => page.act(device, action, from)
+        }
+    }
+
+    Header { text: "Firmware"; above: Tokens.groupGap; visible: page.firmwareWaiting > 0 }
+    SettingsGroup {
+        visible: page.firmwareWaiting > 0
+        SettingsRow {
+            title: page.firmwareWaiting === 1 ? "An update is ready" : `${page.firmwareWaiting} updates are ready`
+            sub: "Firmware is the software inside the hardware itself"
+            trail: Component {
+                Button {
+                    text: "Open the Store"
+                    filled: true
+                    onClicked: page.run("store.open", { page: "installed" }, null)
                 }
             }
         }
     }
 
-    RowAccordion {
-        id: rowAccordion
-        box: page.scroller
+    Header { text: page.allBuiltIn ? "In this computer" : "Also in this computer"; above: Tokens.groupGap; visible: page.others.length > 0 }
+    SettingsGroup {
+        visible: page.others.length > 0
+        Repeater {
+            model: page.others.length
+            SettingsRow {
+                required property int index
+                readonly property var device: page.others[index] ?? ({})
+                title: device.name ?? ""
+                titleLines: 2
+                sub: device.about ?? ""
+                value: device.module ?? (device.kind === "processor" ? "" : "No driver")
+            }
+        }
+    }
+    PageNote { visible: page.allBuiltIn; text: "Nothing to install. These drivers come with Mars." }
+
+    Gap {}
+    SettingsGroup {
+        SettingsRow {
+            title: "Something not working?"
+            sub: "Make a report to add to a bug report or forum post"
+            trail: Component {
+                Button {
+                    objectName: "drivers.makeReport"
+                    text: "Make a report…"
+                    filled: true
+                    onClicked: report.begin()
+                }
+            }
+        }
     }
 }

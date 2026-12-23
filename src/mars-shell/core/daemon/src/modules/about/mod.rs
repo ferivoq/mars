@@ -1,5 +1,5 @@
 pub mod hardware;
-mod software;
+pub mod software;
 
 use serde_json::Value;
 use serde_json::json;

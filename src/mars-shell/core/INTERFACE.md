@@ -1806,16 +1806,21 @@ would run.
 
 The full contract (topic shapes, commands, the trial-state files the root side writes) is
 modules/drivers/CONTEXT.md. In short: state `drivers` (read and watched only while followed:
-devices by group, their choices, `trial`, `off`, `online`, `restart`, `summary`; groups
-`fingerprint` and `camera` hold USB/PCI/ACPI devices a driver catalog entry matches, from the
+`devices`, each with what drives it, its `card` (the words and buttons of what it needs) and its
+choices, and `online`; kinds
+`fingerprint` and `camera` also hold USB/PCI/ACPI devices a driver catalog entry matches, from the
 Store's fetched copy or Mars's shipped one, whichever valid one has the higher `serial`; offered
 only when its packages are in a configured repo and stock (the installed libfprint's list, or
-the entry's stock module bound) doesn't cover the device, and nothing but a note while only a
+the entry's stock module bound) doesn't cover the device, and nothing but a card's words while only a
 system update brings stock's support; installed, retired only once the repo's stock package
-reaches `stock_from`; a choice's `link` is its entry's page; re-read on the fetched catalog
+reaches `stock_from`; re-read on the fetched catalog
 changing, on pacman's lock going and on usb/pci/acpi uevents and any bind/unbind); state `drivers.trial {trial, off}` (always, one inotify);
 `drivers.plan {device, choice}` → the Store's `{plan}` for the packages of that choice
-(`store.plan {kind: packages}`), run with `store.run`; `drivers.keep {}` *acts*; `drivers.note_answered {id, key}` answers the trial notice
+(`store.plan {kind: packages}`), run with `store.run`; `drivers.keep {}` *acts*; `drivers.again {}` *acts*:
+a new trial of an NVIDIA driver that went back or was turned off; `drivers.report {}` → `{text}`: the
+parts, their drivers and those drivers' kernel warnings, without the user's and the computer's
+name, addresses or serial numbers;
+`drivers.note_answered {id, key}` answers the trial notice
 and the driver offers. A driver offer: `notify.post` once ever per catalog device with an
 install offer ("A driver is available for your NAME", key `mars-drivers-offer-DEVICE_ID`, `default`
 and `open` open Settings > Drivers), looked for at start, on the fetched catalog changing, after

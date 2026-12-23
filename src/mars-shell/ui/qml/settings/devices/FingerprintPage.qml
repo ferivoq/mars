@@ -20,7 +20,7 @@ SettingsPage {
     readonly property Menu menu: pageMenu
     readonly property DriverChanges drivers: driverChanges
     readonly property string driverDevice: fingerprint.usb ? `usb:${fingerprint.usb}` : ""
-    readonly property var driverChoices: drivers.deviceOf("fingerprint", driverDevice)?.choices ?? []
+    readonly property var driverChoices: drivers.deviceOf(driverDevice)?.choices ?? []
     readonly property var driverOffer: driverChoices.find(choice => choice.action === "install") ?? null
     property bool removingAll: false
     property string renamingSlot: ""

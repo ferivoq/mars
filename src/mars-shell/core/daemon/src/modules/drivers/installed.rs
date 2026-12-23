@@ -31,6 +31,12 @@ impl Installed {
     pub(super) fn package(&self, name: &str) -> Option<&InstalledPackage> {
         self.read.get(name)
     }
+
+    pub(super) fn versions(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.read
+            .iter()
+            .map(|(name, package)| (name.as_str(), package.version.as_str()))
+    }
 }
 
 #[must_use]

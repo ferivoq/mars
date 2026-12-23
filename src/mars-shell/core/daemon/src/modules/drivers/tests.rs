@@ -18,10 +18,14 @@ use super::page;
 use super::places::Places;
 use super::settling::Settling;
 use super::trial_file::{OffReason, Trial, TrialStage, TrialState};
-use super::{NoticeChange, TrialNotice, can_be_kept, notice, trial_with_stage};
+use super::trial_units::can_be_kept;
+use super::{NoticeChange, TrialNotice, notice, trial_with_stage};
 use crate::util::fingerprint_readers::KNOWN_READERS;
 
+mod cards;
+mod listed;
 mod offer_notes;
+mod reports;
 
 const BOOTED_AT: i64 = 1_765_000_000;
 const DISPLAY: &str = "0x030000";
@@ -166,11 +170,10 @@ fn hybrid_laptop(name: &str, kernels: &[(&str, &str)]) -> Machine {
 }
 
 fn device<'page>(page: &'page Value, id: &str) -> &'page Value {
-    page["groups"]
+    page["devices"]
         .as_array()
         .unwrap()
         .iter()
-        .flat_map(|group| group["devices"].as_array().unwrap())
         .find(|device| device["id"] == json!(id))
         .unwrap_or_else(|| panic!("no device {id} in {page}"))
 }
@@ -182,6 +185,10 @@ fn choice<'page>(page: &'page Value, id: &str, choice: &str) -> &'page Value {
         .iter()
         .find(|found| found["id"] == json!(choice))
         .unwrap_or_else(|| panic!("no choice {choice} on {id}"))
+}
+
+fn words(device: &Value) -> &str {
+    device["card"]["text"].as_str().unwrap()
 }
 
 fn nvidia_id() -> String {
@@ -198,11 +205,6 @@ fn a_turing_card_on_a_zen_kernel_offers_the_dkms_driver_recommended_with_a_batte
     let nvidia = choice(&page, &nvidia_id(), "nvidia");
     assert_eq!(nvidia["action"], json!("install"));
     assert_eq!(nvidia["recommended"], json!(true));
-    assert!(nvidia["warn"].as_str().unwrap().contains("battery"));
-    assert_eq!(
-        page["summary"],
-        json!("One driver is recommended for this computer.")
-    );
     assert_eq!(
         machine.install(&nvidia_id(), "nvidia"),
         [
@@ -274,11 +276,7 @@ fn a_locked_down_system_can_not_take_unsigned_drivers() {
     let nvidia = choice(&page, &nvidia_id(), "nvidia");
     assert_eq!(
         nvidia["unavailable"],
-        json!("This system only loads signed drivers")
-    );
-    assert_eq!(
-        page["summary"],
-        json!("Everything here works with the drivers built into Mars.")
+        json!("This computer only starts signed drivers")
     );
     let refused = page::chosen(&machine.facts(), &nvidia_id(), "nvidia").unwrap();
     assert!(refused.unavailable.is_some());
@@ -293,8 +291,8 @@ fn a_card_older_than_turing_says_why_and_offers_nothing() {
     let page = machine.page();
     let card = device(&page, &nvidia_id());
     assert_eq!(card["choices"], json!([]));
-    assert!(card["note"].as_str().unwrap().contains("no longer"));
-    assert_eq!(card["driver"], json!("Built-in driver (nouveau, NVK)"));
+    assert!(words(card).contains("no longer"));
+    assert_eq!(card["module"], json!("nouveau"));
 }
 
 #[test]
@@ -303,11 +301,6 @@ fn a_driver_installed_since_boot_and_not_loaded_waits_for_a_restart() {
     machine.package("nvidia-open", BOOTED_AT + 60);
     machine.package("libva-nvidia-driver", BOOTED_AT + 60);
     let page = machine.page();
-    assert_eq!(page["restart"], json!("to_use"));
-    assert_eq!(
-        page["summary"],
-        json!("Restart to finish changing drivers.")
-    );
     let nvidia = choice(&page, &nvidia_id(), "nvidia");
     assert_eq!(nvidia["action"], json!("remove"));
     assert_eq!(
@@ -328,7 +321,11 @@ fn a_driver_installed_since_boot_and_not_loaded_waits_for_a_restart() {
 fn a_driver_still_loaded_after_its_removal_waits_for_a_restart_to_finish() {
     let machine = hybrid_laptop("finish", &[("7.3.6-arch1-1", "linux")]);
     machine.loaded("nvidia");
-    assert_eq!(machine.page()["restart"], json!("to_finish"));
+    let page = machine.page();
+    assert_eq!(
+        choice(&page, &nvidia_id(), "nvidia")["restart"],
+        json!("to_finish")
+    );
 }
 
 fn trying_nvidia(name: &str, bound_to: &str, boots: u32) -> Machine {
@@ -356,13 +353,6 @@ fn trial_stage(machine: &Machine) -> Option<TrialStage> {
 fn a_tried_driver_that_drives_the_card_after_the_restart_can_be_kept() {
     let machine = trying_nvidia("trial", "nvidia", 1);
     let page = machine.page();
-    assert_eq!(page["trial"]["stage"], json!("running"));
-    assert_eq!(page["trial"]["device"], json!(nvidia_id()));
-    assert_eq!(page["off"], Value::Null);
-    assert_eq!(
-        device(&page, &nvidia_id())["driver"],
-        json!("NVIDIA driver 620.73.04")
-    );
     assert_eq!(choice(&page, &nvidia_id(), "nvidia")["in_use"], json!(true));
     let stage = trial_stage(&machine);
     assert_eq!(stage, Some(TrialStage::Running));
@@ -378,7 +368,6 @@ fn a_tried_driver_that_drives_the_card_after_the_restart_can_be_kept() {
 fn a_driver_installed_and_not_restarted_into_asks_nothing_yet() {
     for bound_to in ["nouveau", "nvidia"] {
         let machine = trying_nvidia("trial-to-restart", bound_to, 0);
-        assert_eq!(machine.page()["trial"]["stage"], json!("to_restart"));
         let stage = trial_stage(&machine);
         assert_eq!(stage, Some(TrialStage::ToRestart));
         assert_eq!(stage.and_then(notice::trial_note), None);
@@ -389,7 +378,6 @@ fn a_driver_installed_and_not_restarted_into_asks_nothing_yet() {
 #[test]
 fn a_tried_driver_that_does_not_drive_the_card_after_the_restart_did_not_start() {
     let machine = trying_nvidia("trial-not-running", "nouveau", 1);
-    assert_eq!(machine.page()["trial"]["stage"], json!("not_running"));
     let stage = trial_stage(&machine);
     assert_eq!(stage, Some(TrialStage::NotRunning));
     let note = notice::trial_note(TrialStage::NotRunning).unwrap();
@@ -423,6 +411,22 @@ fn the_trial_notice_waits_for_the_restart_and_leaves_when_a_new_trial_begins() {
         Some(NoticeChange::Withdraw)
     );
     assert_eq!(notice.change(None, None), None);
+}
+
+#[test]
+fn a_driver_that_starts_late_replaces_the_notice_that_said_it_did_not() {
+    let trial = Trial {
+        address: LAPTOP_NVIDIA.to_string(),
+        to: "nvidia".to_string(),
+        from: "nouveau".to_string(),
+        boots: 1,
+        started: 1,
+    };
+    let mut notice = TrialNotice::default();
+    let first = notice.change(Some(&trial), Some(TrialStage::NotRunning));
+    let late = notice.change(Some(&trial), Some(TrialStage::Running));
+    assert!(matches!(late, Some(NoticeChange::Post(_))));
+    assert_ne!(first, late);
 }
 
 #[test]
@@ -460,10 +464,7 @@ fn a_broadcom_chip_no_kernel_driver_takes_is_offered_broadcoms_driver() {
     let page = machine.page();
     let wl = choice(&page, "pci:0000:02:00.0", "wl");
     assert_eq!(wl["action"], json!("install"));
-    assert_eq!(
-        device(&page, "pci:0000:02:00.0")["driver"],
-        json!("No driver")
-    );
+    assert_eq!(device(&page, "pci:0000:02:00.0")["module"], Value::Null);
     assert_eq!(
         machine.install("pci:0000:02:00.0", "wl"),
         ["broadcom-wl-dkms", "linux-zen-headers"]
@@ -506,26 +507,14 @@ fn an_intel_machine_has_nothing_to_offer_and_says_so() {
     machine.running("7.3.6-arch1-1", "");
     machine.package("intel-ucode", BOOTED_AT - 100);
     let page = machine.page();
+    assert_eq!(kinds(&page), ["graphics", "network", "processor"]);
+    let listed = page["devices"].as_array().unwrap();
+    assert!(listed.iter().all(|device| device["card"] == Value::Null));
     assert_eq!(
-        page["summary"],
-        json!("Everything here works with the drivers built into Mars.")
+        device(&page, "pci:0000:00:14.3")["module"],
+        json!("iwlwifi")
     );
-    assert_eq!(page["restart"], json!("none"));
-    let kinds: Vec<&Value> = page["groups"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|group| &group["kind"])
-        .collect();
-    assert_eq!(
-        kinds,
-        [&json!("graphics"), &json!("network"), &json!("processor")]
-    );
-    assert_eq!(
-        device(&page, "pci:0000:00:14.3")["driver"],
-        json!("Built-in driver (iwlwifi)")
-    );
-    assert_eq!(choice(&page, "cpu", "microcode")["in_use"], json!(true));
+    assert_eq!(device(&page, "cpu")["module"], json!("intel-ucode"));
 }
 
 #[test]
@@ -685,20 +674,21 @@ fn camera_machine(name: &str) -> Machine {
 }
 
 fn kinds(page: &Value) -> Vec<String> {
-    page["groups"]
+    let mut kinds: Vec<String> = page["devices"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|group| group["kind"].as_str().unwrap().to_string())
-        .collect()
+        .map(|device| device["kind"].as_str().unwrap().to_string())
+        .collect();
+    kinds.dedup();
+    kinds
 }
 
 fn ids_of(page: &Value, id: &str) -> usize {
-    page["groups"]
+    page["devices"]
         .as_array()
         .unwrap()
         .iter()
-        .flat_map(|group| group["devices"].as_array().unwrap())
         .filter(|device| device["id"] == json!(id))
         .count()
 }
@@ -710,17 +700,12 @@ fn a_reader_the_standard_driver_lacks_is_offered_the_catalogs_driver() {
     assert_eq!(kinds(&page), ["fingerprint", "processor"]);
     let reader = device(&page, EGIS);
     assert_eq!(reader["name"], json!("Egis fingerprint reader"));
-    assert_eq!(reader["driver"], json!("No driver"));
+    assert_eq!(reader["module"], Value::Null);
     let offered = choice(&page, EGIS, "egis-sdcp");
     assert_eq!(offered["action"], json!("install"));
     assert_eq!(offered["recommended"], json!(true));
     assert_eq!(offered["installed"], json!(false));
-    assert_eq!(offered["link"], json!("https://example.com/egis"));
     assert_eq!(choice(&page, EGIS, "builtin")["action"], Value::Null);
-    assert_eq!(
-        page["summary"],
-        json!("One driver is recommended for this computer.")
-    );
     assert_eq!(machine.install(EGIS, "egis-sdcp"), [EGIS_PACKAGE]);
 }
 
@@ -742,10 +727,7 @@ fn an_installed_driver_is_in_use_and_going_back_installs_the_standard_one() {
     let machine = reader_laptop("egis-in-use", false);
     machine.package(EGIS_PACKAGE, BOOTED_AT - 60);
     let page = machine.page();
-    assert_eq!(
-        device(&page, EGIS)["driver"],
-        json!("Egis fingerprint reader driver")
-    );
+    assert_eq!(device(&page, EGIS)["module"], json!(EGIS_PACKAGE));
     let ours = choice(&page, EGIS, "egis-sdcp");
     assert_eq!(ours["in_use"], json!(true));
     assert_eq!(ours["action"], json!("remove"));
@@ -783,20 +765,12 @@ fn an_installed_driver_is_retired_once_the_repos_stock_package_reaches_stock_fro
     let page = machine.page();
     let builtin = choice(&page, EGIS, "builtin");
     assert_eq!(builtin["recommended"], json!(true));
-    assert_eq!(builtin["part_of_mars"], json!(true));
     assert_eq!(builtin["action"], json!("use"));
-    assert_eq!(
-        builtin["why"],
-        json!("The standard driver supports this device now.")
-    );
+    assert!(words(device(&page, EGIS)).contains("supports this reader by itself now"));
     assert_eq!(builtin["installed"], json!(false));
     let ours = choice(&page, EGIS, "egis-sdcp");
     assert_eq!(ours["recommended"], json!(false));
     assert_eq!(ours["action"], json!("remove"));
-    assert_eq!(
-        page["summary"],
-        json!("One driver is recommended for this computer.")
-    );
 }
 
 #[test]
@@ -831,10 +805,7 @@ fn a_reader_the_next_update_of_the_standard_driver_supports_is_offered_nothing()
     machine.repo(&[(EGIS_PACKAGE, "1.94.100-1"), ("libfprint", "1.96.0-1")]);
     let page = machine.page();
     let reader = device(&page, EGIS);
-    assert_eq!(
-        reader["note"],
-        json!("A system update adds support for this device.")
-    );
+    assert!(words(reader).contains("next system update"));
     assert_eq!(reader["choices"], json!([]));
     assert!(page::chosen(&machine.facts(), EGIS, "egis-sdcp").is_none());
 
@@ -864,7 +835,7 @@ fn a_partly_installed_driver_offers_to_install_the_rest() {
     assert_eq!(offered["installed"], json!(false));
     assert_eq!(offered["in_use"], json!(false));
     assert_eq!(offered["action"], json!("install"));
-    assert_eq!(device(&page, EGIS)["driver"], json!("No driver"));
+    assert_eq!(device(&page, EGIS)["module"], Value::Null);
     assert_eq!(machine.install(EGIS, "egis-two"), ["egis-firmware"]);
 }
 
@@ -956,14 +927,12 @@ fn a_present_camera_sensor_without_a_driver_is_offered_one() {
     assert_eq!(kinds(&page), ["camera", "processor"]);
     let ipu = choice(&page, "acpi:OVTI08F4", "ipu7");
     assert_eq!(ipu["action"], json!("install"));
-    assert_eq!(ipu["link"], json!("https://example.com/ipu7"));
-    assert_eq!(ipu["why"], json!("A driver that makes this camera work."));
     assert_eq!(ipu["restart"], json!("none"));
     assert_eq!(
         choice(&page, "acpi:OVTI08F4", "builtin")["label"],
         json!("Built-in driver")
     );
-    assert_eq!(device(&page, "acpi:OVTI08F4")["driver"], json!("No driver"));
+    assert_eq!(device(&page, "acpi:OVTI08F4")["module"], Value::Null);
 }
 
 #[test]
@@ -997,10 +966,7 @@ fn a_pci_function_the_catalog_names_is_offered_its_driver_until_the_stock_module
     let page = machine.page();
     assert_eq!(kinds(&page), ["camera", "processor"]);
     assert_eq!(choice(&page, &id, "ipu7")["action"], json!("install"));
-    assert_eq!(
-        device(&page, &id)["driver"],
-        json!("Built-in driver (intel-ipu6)")
-    );
+    assert_eq!(device(&page, &id)["module"], json!("intel-ipu6"));
 
     let bound = camera_machine("camera-pci-stock");
     bound.pci(IPU, MULTIMEDIA, ("8086", "645d"), Some("intel_ipu7"));
@@ -1009,7 +975,9 @@ fn a_pci_function_the_catalog_names_is_offered_its_driver_until_the_stock_module
         100,
         &[camera_entry("ipu7", "pci = [\"8086:645d\"]", "intel-ipu7")],
     );
-    assert_eq!(kinds(&bound.page()), ["processor"]);
+    let page = bound.page();
+    assert_eq!(kinds(&page), ["camera", "processor"]);
+    assert_eq!(device(&page, &id)["card"], Value::Null);
 }
 
 #[test]
@@ -1044,7 +1012,7 @@ fn a_usb_camera_is_covered_only_when_the_stock_module_binds_one_of_its_interface
         choice(&page, "usb:04f2:b7b6", "usb-cam")["action"],
         json!("install")
     );
-    assert_eq!(device(&page, "usb:04f2:b7b6")["driver"], json!("No driver"));
+    assert_eq!(device(&page, "usb:04f2:b7b6")["module"], Value::Null);
 
     let stock = camera_machine("usb-cam-uvc");
     stock.usb("1-4", "04f2", "b7b6");
@@ -1067,7 +1035,6 @@ fn a_usb_camera_driver_is_in_use_once_the_module_it_brings_binds() {
     let ours = choice(&page, "usb:04f2:b7b6", "usb-cam");
     assert_eq!(ours["restart"], json!("to_use"));
     assert_eq!(ours["in_use"], json!(false));
-    assert_eq!(page["restart"], json!("to_use"));
 
     let bound = camera_machine("usb-cam-bound");
     bound.usb("1-4", "04f2", "b7b6");

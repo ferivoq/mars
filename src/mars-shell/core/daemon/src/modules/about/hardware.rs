@@ -73,6 +73,11 @@ impl Hardware {
     }
 }
 
+#[must_use]
+pub fn model(root: &Path) -> Option<String> {
+    device_name(&root.join(DMI.trim_start_matches('/')))
+}
+
 fn device_name(dmi: &Path) -> Option<String> {
     let field = |name: &str| sysfs::text(&dmi.join(name)).filter(|value| !is_placeholder(value));
     more_descriptive(field("product_family"), field("product_name")).or_else(|| field("board_name"))

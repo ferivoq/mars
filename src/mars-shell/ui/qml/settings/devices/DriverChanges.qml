@@ -16,39 +16,34 @@ Item {
 
     readonly property var drivers: driversTopic.data
     readonly property bool ready: driversTopic.ready
-    readonly property var groups: drivers.groups ?? []
+    readonly property var devices: drivers.devices ?? []
     readonly property string offline: drivers.online === false ? "Connect to the internet to change drivers" : ""
-    readonly property list<string> choiceLabels: labelsOf(groups)
+    readonly property list<string> choiceLabels: labelsOf(devices)
     readonly property var job: flow.job
     readonly property bool jobRuns: flow.ourJobRuns
-    readonly property var jobChoice: jobRuns ? choiceTitled(flow.job.title, groups) : null
+    readonly property var jobChoice: jobRuns ? choiceTitled(flow.job.title, devices) : null
     readonly property bool busy: changing || jobRuns
     readonly property string busyDevice: changing ? askedDevice : jobChoice?.device ?? ""
     readonly property string busyChoice: changing ? askedChoice : jobChoice?.choice ?? ""
 
     function labelsOf(listed: var): list<string> {
         const labels = []
-        for (const group of listed) {
-            for (const device of group.devices ?? []) {
-                for (const choice of device.choices ?? [])
-                    labels.push(choice.label)
-            }
+        for (const device of listed) {
+            for (const choice of device.choices ?? [])
+                labels.push(choice.label)
         }
         return labels
     }
     function choiceTitled(title: string, listed: var): var {
-        for (const group of listed) {
-            for (const device of group.devices ?? []) {
-                const choice = (device.choices ?? []).find(choice => choice.label === title)
-                if (choice)
-                    return { device: device.id, choice: choice.id }
-            }
+        for (const device of listed) {
+            const choice = (device.choices ?? []).find(choice => choice.label === title)
+            if (choice)
+                return { device: device.id, choice: choice.id }
         }
         return null
     }
-    function deviceOf(kind: string, id: string): var {
-        const group = groups.find(group => group.kind === kind)
-        return (group?.devices ?? []).find(device => device.id === id) ?? null
+    function deviceOf(id: string): var {
+        return devices.find(device => device.id === id) ?? null
     }
     function works(device: string, choice: string): bool {
         return busyDevice === device && busyChoice === choice
@@ -66,15 +61,14 @@ Item {
             return choice.unavailable
         return choice.action === "install" ? offline : ""
     }
-    function change(device: string, choice: var, installNote: string): void {
+    function change(device: string, choice: var): void {
         asked()
         jobNotice = ""
         changing = true
         askedDevice = device
         askedChoice = choice.id
         const installs = choice.action === "install"
-        waitingAsk = { args: { device: device, choice: choice.id }, kind: installs ? "install" : "remove",
-                       note: installs ? installNote : "" }
+        waitingAsk = { args: { device: device, choice: choice.id }, kind: installs ? "install" : "remove" }
         askWhenFollowed()
     }
     function cancel(): void {
@@ -85,7 +79,7 @@ Item {
             return
         const ask = waitingAsk
         waitingAsk = null
-        flow.askWith("drivers.plan", ask.args, ask.kind, ask.note)
+        flow.askWith("drivers.plan", ask.args, ask.kind, "")
     }
     function finish(): void {
         changing = false

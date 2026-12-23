@@ -26,7 +26,7 @@ pub(super) fn trial_note(stage: TrialStage) -> Option<Value> {
         ),
         TrialStage::NotRunning => (
             "NVIDIA's driver didn't start",
-            "The built-in driver is still in use. Go back to remove NVIDIA's driver.",
+            "Go back to remove it and use the built-in driver.",
             json!([[GO_BACK, "Go back"]]),
         ),
     };

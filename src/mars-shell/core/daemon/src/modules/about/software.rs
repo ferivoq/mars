@@ -36,11 +36,11 @@ fn os_release_field(release: &str, key: &str) -> Option<String> {
 }
 
 #[must_use]
-pub(super) fn kernel_release() -> Option<String> {
+pub fn kernel_release() -> Option<String> {
     Some(fs::read_to_string(KERNEL_RELEASE).ok()?.trim().to_string())
 }
 
-pub(super) async fn mars_json() -> Value {
+pub async fn mars_json() -> Value {
     deployed_from_checkout().await.unwrap_or_else(
         || json!({"version": option_env!("MARS_BUILD").unwrap_or(env!("CARGO_PKG_VERSION")), "changes": false, "deployed": Value::Null}),
     )

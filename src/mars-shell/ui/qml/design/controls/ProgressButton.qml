@@ -6,6 +6,7 @@ Item {
 
     required property string label
     property bool primary: false
+    property bool squared: false
     property bool busy: false
     property real progress: -1
     property bool cancellable: false
@@ -17,7 +18,7 @@ Item {
     readonly property bool moving: narrow.value !== narrow.target || shown.value !== shown.target
     readonly property bool ringed: busy && !moving
     readonly property bool mapped: OnScreen.shown
-    readonly property real pillWidth: caption.implicitWidth + 2 * (primary ? face.primaryPadX : face.roundedPadX)
+    readonly property real pillWidth: caption.implicitWidth + 2 * (primary ? face.primaryPadX : squared ? face.plainPadX : face.roundedPadX)
 
     function settle(): void {
         for (const spring of [narrow, shown, ringShown, measured, swept, offered])
@@ -38,7 +39,7 @@ Item {
         id: pill
 
         readonly property real ringHalf: height / 2
-        readonly property real restCorner: progressButton.primary ? Tokens.controlCorner(height) : Tokens.pillCorner(height)
+        readonly property real restCorner: progressButton.primary || progressButton.squared ? Tokens.controlCorner(height) : Tokens.pillCorner(height)
         readonly property real halfWidth: width / 2 + (ringHalf - width / 2) * narrow.value
 
         anchors.right: parent.right
@@ -63,7 +64,7 @@ Item {
             height: pill.height
             kind: progressButton.primary && !progressButton.busy ? "primary" : "plain"
             filled: true
-            rounded: !progressButton.primary || progressButton.ringed
+            rounded: !(progressButton.primary || progressButton.squared) || progressButton.ringed
             tip: progressButton.busy ? "" : progressButton.tip
             Accessible.name: progressButton.label
             onClicked: if (!progressButton.busy && progressButton.blocked === "") progressButton.clicked()

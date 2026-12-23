@@ -308,7 +308,8 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
 
 - `ProgressButton` is laid out at its widest state (the pill, or the ring with Cancel beside
   it), pill and ring at the trailing end, so neither Cancel arriving nor the pill narrowing moves
-  anything around it. Only the label changing (Install to Open) changes its width.
+  anything around it. Only the label changing (Install to Open) changes its width. `squared`
+  gives a plain one the corners of an ordinary button: Settings has no pills.
 - At rest while busy, the button itself is the ring's circle: the mask's layer is on only while
   the box moves or while `blocked` fades it as one picture.
 - The stage line under it (the header's subtitle, a row's summary) is the caller's: it swaps in

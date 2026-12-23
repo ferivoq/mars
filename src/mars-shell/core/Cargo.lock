@@ -1553,6 +1553,8 @@ dependencies = [
  "mars-driver-catalog",
  "mars-hardware-ids",
  "mars-pacman",
+ "mars-power-state",
+ "regex",
  "rustix",
  "serde_json",
  "thiserror",

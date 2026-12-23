@@ -5,8 +5,11 @@ use std::sync::Arc;
 use super::attached::{self, Attached};
 use super::catalog::Catalog;
 use super::configured_repos::ConfiguredRepos;
+use super::graphics::Graphics;
 use super::installed::{self, Installed};
+use super::listed_only::{self, ListedOnly};
 use super::machine::{self, Machine};
+use super::makers;
 use super::microcode;
 use super::nvidia;
 use super::out_of_tree;
@@ -20,6 +23,7 @@ use crate::util::pci;
 #[derive(Debug, Default)]
 pub(super) struct Loaded {
     pub(super) nvidia: bool,
+    pub(super) nvidia_from_elsewhere: bool,
     pub(super) nvidia_version: Option<String>,
     pub(super) wl: bool,
 }
@@ -44,6 +48,8 @@ pub(super) struct Facts {
     pub(super) catalog: Catalog,
     pub(super) attached: Vec<Attached>,
     pub(super) known_readers: Arc<KnownReaders>,
+    pub(super) graphics: Graphics,
+    pub(super) listed_only: Vec<ListedOnly>,
     pub(super) repo: Arc<RepoPackages>,
     repos: Option<Arc<ConfiguredRepos>>,
 }
@@ -78,21 +84,20 @@ impl Facts {
             catalog_packages,
             kept.repo,
         );
+        let loaded = loaded(places, &machine, &installed);
         Facts {
             known_readers: KnownReaders::read(&places.system("/"), kept.known_readers),
             repo,
             repos,
+            graphics: Graphics::read(places, &machine),
+            listed_only: listed_only::read(places),
             names: pci_names(places, &machine),
             wl_devices: wl_devices(places, &machine),
             catalog,
             attached,
             installed,
             trial: TrialState::read(&places.state_folder()),
-            loaded: Loaded {
-                nvidia: machine::module_loaded(places, nvidia::MODULE),
-                nvidia_version: machine::module_version(places, nvidia::MODULE),
-                wl: machine::module_loaded(places, out_of_tree::WL_MODULE),
-            },
+            loaded,
             missing_firmware,
             online,
             machine,
@@ -125,6 +130,21 @@ impl Facts {
     }
 }
 
+fn loaded(places: &Places, machine: &Machine, installed: &Installed) -> Loaded {
+    let nvidia = machine::module_loaded(places, nvidia::MODULE);
+    let by_mars = !nvidia::PACKAGES
+        .installed_module_packages(installed)
+        .is_empty();
+    Loaded {
+        nvidia,
+        nvidia_from_elsewhere: nvidia
+            && !by_mars
+            && machine::has_module_file(places, &machine.running_release, nvidia::MODULE),
+        nvidia_version: machine::module_version(places, nvidia::MODULE),
+        wl: machine::module_loaded(places, out_of_tree::WL_MODULE),
+    }
+}
+
 fn catalog_packages(catalog: &Catalog, attached: &[Attached]) -> BTreeSet<String> {
     attached
         .iter()
@@ -143,7 +163,7 @@ fn pci_names(places: &Places, machine: &Machine) -> HashMap<String, String> {
             let name = function.id.name_in(&pci_names)?;
             Some((
                 function.address.clone(),
-                hardware::marketing_name(&name).to_string(),
+                makers::with_maker(function.id.vendor, hardware::marketing_name(&name)),
             ))
         })
         .collect()
