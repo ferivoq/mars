@@ -80,17 +80,7 @@ pacstrap -K -c "$work/root" base linux btrfs-progs cryptsetup sbctl snapper open
 linux_version=$(pacman --root "$work/root" -Q linux | cut -d' ' -f2)
 cp "/var/cache/pacman/pkg/linux-$linux_version-x86_64.pkg.tar.zst" "$work/root/var/cache/pacman/pkg/"
 
-# snapper's root config, with its snapshots in @snapshots rather than nested in @
-umount "$work/root/.snapshots"
-rmdir "$work/root/.snapshots"
-arch-chroot "$work/root" snapper --no-dbus -c root create-config / >/dev/null
-btrfs -q subvolume delete "$work/root/.snapshots"
-mkdir "$work/root/.snapshots"
-mount -o "$options,subvol=@snapshots" /dev/mapper/mars-undo-root "$work/root/.snapshots"
-chmod 750 "$work/root/.snapshots"
-sed -i -e 's/^TIMELINE_CREATE=.*/TIMELINE_CREATE="no"/' -e 's/^NUMBER_LIMIT=.*/NUMBER_LIMIT="5"/' \
-  -e 's/^NUMBER_LIMIT_IMPORTANT=.*/NUMBER_LIMIT_IMPORTANT="5"/' "$work/root/etc/snapper/configs/root"
-
+# no snapper config: the first update's undo point makes it, as on an install that lacks one
 make -s -C "$undo_source" install DESTDIR="$work/root"
 
 fs_uuid=$(blkid -s UUID -o value /dev/mapper/mars-undo-root)

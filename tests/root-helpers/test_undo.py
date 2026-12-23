@@ -123,6 +123,75 @@ class Rules(unittest.TestCase):
         self.assertIsNone(self.answer("mars-undo-cancel.service", action_id=UNDO_TO))
 
 
+class SnapperConfig(unittest.TestCase):
+    """mars-undo's snapper_config: Mars's root config where snapper has none, on throwaway paths."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.snapshots = self.root / "snapshots"
+        self.snapshots.mkdir(mode=0o755)
+        self.conf = self.root / "etc/snapper/configs/root"
+        self.list = self.root / "etc/conf.d/snapper"
+        self.list.parent.mkdir(parents=True)
+        self.shipped = UNDO / "snapper-root"
+
+    def run_it(self):
+        lines = (UNDO / "mars-undo").read_text().splitlines()
+        code = []
+        for name in ("put", "snapper_config"):
+            start = lines.index(f"{name}() {{")
+            code += lines[start:function_end(lines, start) + 1]
+        paths = (f"snapshots={self.snapshots}\nsnapper_conf={self.conf}\n"
+                 f"snapper_list={self.list}\nsnapper_shipped={self.shipped}\n")
+        return subprocess.run(["bash", "-c", "set -euo pipefail\n" + paths + "\n".join(code)
+                               + "\nif snapper_config; then exit 0; else exit 7; fi"],
+                              capture_output=True, text=True, timeout=30).returncode
+
+    def mode(self, path):
+        return path.stat().st_mode & 0o777
+
+    def test_a_missing_config_is_mars_s_listed_and_the_snapshots_are_root_s(self):
+        self.list.write_text('## Path: System/Snapper\n\nSNAPPER_CONFIGS=""\n')
+        self.assertEqual(self.run_it(), 0)
+        self.assertEqual(self.conf.read_text(), self.shipped.read_text())
+        self.assertEqual((self.mode(self.conf), self.mode(self.snapshots)), (0o640, 0o750))
+        self.assertEqual(self.list.read_text(),
+                         '## Path: System/Snapper\n\nSNAPPER_CONFIGS="root"\n')
+        self.assertEqual([path.name for path in self.conf.parent.iterdir()], ["root"])
+
+    def test_the_machine_s_other_configs_stay_listed(self):
+        self.list.write_text('SNAPPER_CONFIGS="home"\n')
+        self.assertEqual(self.run_it(), 0)
+        self.assertEqual(self.list.read_text(), 'SNAPPER_CONFIGS="root home"\n')
+
+    def test_no_list_is_no_trouble(self):
+        self.assertEqual(self.run_it(), 0)
+        self.assertEqual(self.list.read_text(), 'SNAPPER_CONFIGS="root"\n')
+
+    def test_a_config_that_is_there_and_all_around_it_stay(self):
+        self.conf.parent.mkdir(parents=True)
+        self.conf.write_text("the machine's\n")
+        self.assertEqual(self.run_it(), 0)
+        self.assertEqual(self.conf.read_text(), "the machine's\n")
+        self.assertEqual(self.mode(self.snapshots), 0o755)
+        self.assertFalse(self.list.exists())
+
+    def test_a_config_that_can_t_be_written_is_a_failure_and_leaves_none(self):
+        self.shipped = self.root / "missing"
+        self.assertEqual(self.run_it(), 7)
+        self.assertFalse(self.conf.exists())
+
+    def test_the_shipped_limits_are_the_ones_apply_sh_sets(self):
+        shipped = self.shipped.read_text()
+        limits = re.search(r"^snapper_limits=\((.*)\)$", APPLY.read_text(), re.M).group(1)
+        for limit in limits.split():
+            name, value = limit.split("=")
+            self.assertIn(f'\n{name}="{value}"\n', shipped)
+        self.assertIn('\nTIMELINE_CREATE="no"\n', shipped)
+
+
 APPLY = support.REPO / "root/apply.sh"
 
 

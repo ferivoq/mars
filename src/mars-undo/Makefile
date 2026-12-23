@@ -2,6 +2,7 @@ DESTDIR ?=
 
 install:
 	install -Dm755 mars-undo $(DESTDIR)/usr/lib/mars-undo/mars-undo
+	install -Dm644 snapper-root $(DESTDIR)/usr/lib/mars-undo/snapper-root
 	install -Dm644 mars-undo-prepare.hook $(DESTDIR)/usr/share/libalpm/hooks/00-mars-undo-prepare.hook
 	install -Dm644 mars-undo-arm.hook $(DESTDIR)/usr/share/libalpm/hooks/zzz-mars-undo-arm.hook
 	install -Dm644 mars-undo-removals.hook $(DESTDIR)/usr/share/libalpm/hooks/00-mars-undo-note-removals.hook

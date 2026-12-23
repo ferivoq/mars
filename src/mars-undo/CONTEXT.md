@@ -431,7 +431,11 @@ but `notice` (the user's) runs with `PATH=/usr/bin`.
 ## Undo points and disk space
 
 Each kept point pins the old extents of the system it was taken of, plus one image in
-`@boot-state`. `root/apply.sh` (check and apply) sets three of snapper's root config values
+`@boot-state`. Snapper's root config is `snapper-root` here (installed in `/usr/lib/mars-undo`):
+the installer writes it, and `prepare` does (`snapper_config`) on Mars's layout where it is
+missing, as on installs up to v2026.12.22.1. That also closes `/.snapshots` to all but root (mode
+750: old systems hold old setuid programs) and lists `root` in `/etc/conf.d/snapper`. A config
+that is there is never changed by `prepare`. `root/apply.sh` (check and apply) sets three of snapper's root config values
 once, only where that config exists, with `snapper set-config`, so the rest of it stays the
 machine's. It goes through snapperd over D-Bus, so a running snapperd's copy of the config is the
 one changed; `--no-dbus` writes the file only where there is no system bus (a chroot) and no

@@ -49,6 +49,11 @@ prompts_given=loader/mars-undo-prompts
 initrd_esp=/run/mars-undo/esp
 top=/run/mars-undo/top
 trouble=/run/mars-undo/trouble
+# snapper's config for the undo points, as Mars ships it, where snapper reads it, and snapper's list
+snapper_shipped=/usr/lib/mars-undo/snapper-root
+snapper_conf=/etc/snapper/configs/root
+snapper_list=/etc/conf.d/snapper
+snapshots=/.snapshots
 finished=$state/finished
 # the identity of pacman's lock when prepare last ran, then the size of pacman's log then (its
 # transaction's lines come after), then the boot it ran in
@@ -421,6 +426,10 @@ undo_point() {
     no_undo_point "the disk isn't laid out for an undo (/ on @ of /dev/mapper/root, @snapshots, @boot-state): no undo point"
     return 0
   fi
+  if ! snapper_config; then
+    no_undo_point "couldn't write snapper's settings ($snapper_conf): no undo point"
+    return 0
+  fi
   if ! has_undo_unit "$image"; then
     no_undo_point "no undo point for this update"
     return 0
@@ -459,6 +468,21 @@ tidy_snapshots() {
 }
 
 snapper_root() { snapper --no-dbus -c root "$@"; }
+
+# Where snapper has no root config (installs from before the installer wrote it), Mars's; one that
+# is there stays as it is. The config goes in last: a run cut short does all of it again. Old
+# systems hold old setuid programs, so only root may look into the snapshots.
+snapper_config() {
+  local listed
+  if [ -e "$snapper_conf" ] || [ -L "$snapper_conf" ]; then return 0; fi
+  chmod 750 "$snapshots" || return 1
+  listed=$(sed -n 's/^SNAPPER_CONFIGS="\(.*\)"$/\1/p' "$snapper_list" 2>/dev/null) || listed=
+  if [[ " $listed " != *" root "* ]]; then
+    { grep -v '^SNAPPER_CONFIGS=' "$snapper_list" 2>/dev/null || true
+      printf 'SNAPPER_CONFIGS="%s"\n' "root${listed:+ $listed}"; } | put "$snapper_list" || return 1
+  fi
+  mkdir -p "${snapper_conf%/*}" && (umask 027 && put "$snapper_conf" <"$snapper_shipped")
+}
 
 # what the initrd's undo takes for granted: the root on @ of /dev/mapper/root, snapper's
 # snapshots in @snapshots and this state in @boot-state, each a subvolume at the top level
