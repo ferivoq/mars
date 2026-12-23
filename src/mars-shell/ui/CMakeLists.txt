@@ -270,6 +270,9 @@ qt_add_qml_module(mars-ui
     QML_FILES ${MARS_QML}
 )
 qt_add_resources(mars-ui "feels" PREFIX "/" FILES feels.json)
+qt_add_resources(mars-ui "printers" PREFIX "/printers" BASE qml/design/parts/printers FILES
+    qml/design/parts/printers/laser.png qml/design/parts/printers/inkjet.png
+    qml/design/parts/printers/printer.png)
 qt_add_resources(mars-ui "fonts" PREFIX "/" FILES fonts/NunitoBlack-Digits.ttf fonts/MarsIcons.ttf
     fonts/PromptSymbols-Regular.ttf fonts/PromptSymbols-Bold.ttf)
 

@@ -37,6 +37,7 @@ AppWindow {
         { key: "arrangement", name: "Arrangement", glyph: Tokens.glyphArrangement, heading: "Devices", page: arrangementPage },
         { key: "camera", name: "Camera", glyph: Tokens.glyphCamera, heading: "Devices", page: cameraPage },
         { key: "phones", name: "Phones & Tablets", glyph: Tokens.glyphPhones, heading: "Devices", page: phonesPage },
+        { key: "printers", name: "Printers", glyph: Tokens.glyphPrinter, heading: "Devices", page: printersPage },
         { key: "input", name: "Keyboard & Mouse", glyph: Tokens.glyphMouse, heading: "Devices", page: keyboardPage },
         { key: "fingerprint", name: "Fingerprint", glyph: Tokens.glyphFingerprint, heading: "Devices", needs: "fingerprint.reader", page: fingerprintPage },
         { key: "drivers", name: "Drivers", glyph: Tokens.glyphChip, heading: "Devices", page: driversPage },
@@ -179,6 +180,11 @@ AppWindow {
     Component {
         id: phonesPage
         PhonesPage {}
+    }
+
+    Component {
+        id: printersPage
+        PrintersPage {}
     }
 
     Component {

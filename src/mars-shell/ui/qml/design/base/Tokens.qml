@@ -1032,6 +1032,7 @@ QtObject {
     readonly property string glyphCog: "\u{F08BB}"
     readonly property string glyphChoices: "\u{F054F}"
     readonly property string glyphPhones: "\u{F09A7}"
+    readonly property string glyphPrinter: "\u{F042A}"
     readonly property string glyphPhone: "\u{F011C}"
     readonly property string glyphCheck: "\u{F012C}"
     readonly property string glyphExclamation: "\u{F0205}"
