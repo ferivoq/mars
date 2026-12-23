@@ -1,6 +1,6 @@
 # qml/settings
 
-The Settings app (`mars-ui --app settings`; core side: modules/theme/CONTEXT.md, INTERFACE.md 3.1a). Each page sits in the folder of its sidebar heading (`look/`, `devices/`, `system/`, `learn/`).
+The Settings app (`mars-ui --app settings`; core side: modules/theme/CONTEXT.md, INTERFACE.md 3.1a). Each page sits in the folder of its sidebar heading (`look/`, `devices/`, `security/`, `system/`, `learn/`).
 Facts the code can't show:
 
 - Every page is a `SettingsPage` (design/CONTEXT.md): width, the room at the bottom (and above
@@ -10,7 +10,7 @@ Facts the code can't show:
   Activity's `activity.feature`) name their own thing through `runFor`, so one row's failure
   isn't dropped by another's call. Calls left elsewhere: the wallpaper catalogs are a
   `CoreReplies` (their failure shows in the grid, not the banner), Commands' copy (logged) and
-  Fingerprint's `enrol` (a failed start shows in the adding view, devices/CONTEXT.md).
+  Fingerprint's `enrol` (a failed start shows in the adding view, security/CONTEXT.md).
 - What a page couldn't download is the page's `unreached`: one line (the Store's `QuietLine`)
   under the banner, never one per row. The page then follows `internet`, which alone decides
   whether the line says Offline. `askedAgain` is where a page asks again: when the network comes
@@ -231,19 +231,7 @@ dotfiles commit (os-release's version when there is no repo). Memory is shown in
 (installed memory is sold that way), storage in decimal GB as disks are. Copy puts every shown
 line, "Label: value", on the clipboard (`clipboard.copy`, logged as Commands' copy is).
 
-## Users
-
-- Everything is core's `users/all` (modules/users/CONTEXT.md) and applies at once; core refuses
-  removing yourself or the last administrator, and the banner shows why.
-- The two dialogs (Change password, Add someone) call core themselves and show a failure in
-  their own line, not the page banner: the banner sits behind the dialog's scrim, and a wrong
-  password clears and refocuses its field. The passwords live only in the fields until sent,
-  and are cleared when the dialog closes.
-- Your picture's file keeps its path when it changes (accounts-daemon's copy), so after a pick
-  the page adds a round number to the URL to load it again.
-- A suggested user name is the first word of the full name, until the user name is typed in.
-
-## Camera, Arrangement, Phones & Tablets, Fingerprint
+## Camera, Arrangement, Phones & Tablets, Keyboard & Mouse, Drivers
 
 Their notes are in `devices/CONTEXT.md` (Arrangement's also holds the Night Light group).
 
@@ -294,6 +282,10 @@ disabled. `savedScene` is the "Saved" side, clipped at the divider. `WallpaperPi
   moves on `THROW` seeded with the throw's speed (`DemoWindow.fling`) and grows by `demoLift`
   while held, as the plugin lifts it. Reduced motion takes the overshoot out of both.
 
-## Lock & Sleep, Date & Language, Firewall
+## Lock & Sleep, Fingerprint, Users, Firewall, Secure Boot
+
+Their notes are in `security/CONTEXT.md`.
+
+## Date & Language, Extensions, Update History
 
 Their notes are in `system/CONTEXT.md`.

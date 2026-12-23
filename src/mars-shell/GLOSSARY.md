@@ -665,7 +665,8 @@ scrolls the row into view and flashes it once.
 _Avoid_: deep link, anchor, URL
 
 **Page** (of Settings):
-One entry of Settings' sidebar, under one of five headings: Look & Feel, Desktop, Devices, System, Learn.
+One entry of Settings' sidebar, under one of six headings: Look & Feel, Desktop,
+Devices, Security, System, Learn.
 _Avoid_: tab, pane, section (a header inside a page)
 
 **Subpage**:
@@ -791,12 +792,22 @@ is allowed.
 _Avoid_: ufw (in UI text)
 
 **Allowance**:
-What the firewall lets in, by name: an app profile (Mars Link, Hotspot, LocalSend), a rule's
-comment, or its port. Mars keeps its own; any other is the person's rule, shown and not changed.
+A rule in ufw that lets something in, by name: an app profile (Mars Link, Hotspot, LocalSend), a
+rule's comment, or its port. A code word: the UI says an app or a port is allowed.
 _Avoid_: exception, hole, open port
 
+**Trusted network**, **public network**:
+The two kinds of network, chosen by the person. On a trusted one other devices reach more apps, and
+Auto-Connect VPN stays off. Every network is public until it is trusted; one without a password,
+or that Mars can't recognise again, always is. The firewall and the VPN share the one list.
+_Avoid_: home network, private network, safe network
+
+**Shut out**:
+Running and waiting for connections, with no row in the firewall's list to let any in.
+_Avoid_: blocked app
+
 **Block all**:
-"Block all incoming connections": one rule above every allowance that shuts them all out
+"Block all incoming connections", which Settings no longer turns on: one rule above every allowance that shuts them all out
 without removing them; turning it off brings them back as they were.
 _Avoid_: shields up, lockdown
 
@@ -804,7 +815,7 @@ _Avoid_: shields up, lockdown
 
 **Secure Boot**:
 The firmware starting only boot images signed with keys it trusts. Mars's keys are made by the
-installer and put into the firmware from the Welcome or Settings > Firewall; turning it on is
+installer and put into the firmware from the Welcome or Settings > Secure Boot; turning it on is
 `secureboot` in code.
 _Avoid_: UEFI security, verified boot
 

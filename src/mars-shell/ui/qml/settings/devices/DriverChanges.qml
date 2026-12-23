@@ -23,6 +23,8 @@ Item {
     readonly property bool jobRuns: flow.ourJobRuns
     readonly property var jobChoice: jobRuns ? choiceTitled(flow.job.title, devices) : null
     readonly property bool busy: changing || jobRuns
+    readonly property bool restartOffered: devices.some(device => (device.card?.actions ?? []).some(action => action.do === "restart"))
+    readonly property string pageNotice: restartOffered ? jobNotice.replace(flow.restartWords, "").trim() : jobNotice
     readonly property string busyDevice: changing ? askedDevice : jobChoice?.device ?? ""
     readonly property string busyChoice: changing ? askedChoice : jobChoice?.choice ?? ""
 

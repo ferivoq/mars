@@ -64,7 +64,7 @@ SettingsPage {
     Topic { id: firmwareTopic; name: page.seen ? "store.firmware_waiting" : "" }
 
     Gap {}
-    PageNote { visible: driverChanges.jobNotice !== ""; text: driverChanges.jobNotice }
+    PageNote { visible: driverChanges.pageNotice !== ""; text: driverChanges.pageNotice }
 
     Repeater {
         model: page.needing.length

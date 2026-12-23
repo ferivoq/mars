@@ -39,19 +39,23 @@ AppWindow {
         { key: "phones", name: "Phones & Tablets", glyph: Tokens.glyphPhones, heading: "Devices", page: phonesPage },
         { key: "printers", name: "Printers", glyph: Tokens.glyphPrinter, heading: "Devices", page: printersPage },
         { key: "input", name: "Keyboard & Mouse", glyph: Tokens.glyphMouse, heading: "Devices", page: keyboardPage },
-        { key: "fingerprint", name: "Fingerprint", glyph: Tokens.glyphFingerprint, heading: "Devices", needs: "fingerprint.reader", page: fingerprintPage },
         { key: "drivers", name: "Drivers", glyph: Tokens.glyphChip, heading: "Devices", page: driversPage },
+        { key: "lock", name: "Lock & Sleep", glyph: Tokens.glyphLocked, heading: "Security", page: lockPage },
+        { key: "fingerprint", name: "Fingerprint", glyph: Tokens.glyphFingerprint, heading: "Security", needs: "fingerprint.reader", page: fingerprintPage },
+        { key: "users", name: "Users", glyph: Tokens.glyphAccounts, heading: "Security", page: usersPage },
+        { key: "firewall", name: "Firewall", glyph: Tokens.glyphFirewall, heading: "Security", page: firewallPage },
+        { key: "secureboot", name: "Secure Boot", glyph: Tokens.glyphSecureBoot, heading: "Security", needs: "secureboot", page: secureBootPage },
         { key: "activity", name: "Activity", glyph: Tokens.glyphActivity, heading: "System", page: activityPage },
+        { key: "region", name: "Date & Language", glyph: Tokens.glyphEarth, heading: "System", page: regionPage },
         { key: "extensions", name: "Extensions", glyph: Tokens.glyphExtensions, heading: "System", page: extensionsPage },
         { key: "game", name: "Play", glyph: Tokens.glyphGame, heading: "System", page: gamePage },
-        { key: "lock", name: "Lock & Sleep", glyph: Tokens.glyphLocked, heading: "System", page: lockPage },
-        { key: "region", name: "Date & Language", glyph: Tokens.glyphEarth, heading: "System", page: regionPage },
-        { key: "users", name: "Users", glyph: Tokens.glyphAccounts, heading: "System", page: usersPage },
-        { key: "firewall", name: "Firewall", glyph: Tokens.glyphFirewall, heading: "System", page: firewallPage },
         { key: "about", name: "About", glyph: Tokens.glyphInfo, heading: "System", page: aboutPage },
         { key: "commands", name: "Commands", glyph: Tokens.glyphTerminal, heading: "Learn", page: commandsPage }
     ]
-    readonly property var needsMet: ({ [readerTopic.name]: readerTopic.data.listed === true })
+    readonly property var needsMet: ({
+        [readerTopic.name]: readerTopic.data.listed === true,
+        [secureBootTopic.name]: secureBootTopic.data.listed === true
+    })
     readonly property var listedKeys: sections.filter(section => !section.needs || app.needsMet[section.needs] || section.key === app.current).map(section => section.key)
     readonly property var schemes: schemesTopic.data.schemes ?? []
     readonly property string schemeId: themeTopic.data.scheme ?? ""
@@ -93,6 +97,7 @@ AppWindow {
     Topic { id: themeTopic; name: "theme" }
     Topic { id: schemesTopic; name: "theme.schemes" }
     Topic { id: readerTopic; name: "fingerprint.reader" }
+    Topic { id: secureBootTopic; name: "secureboot" }
     Topic {
         name: "settings.page"
         onChanged: {
@@ -239,6 +244,11 @@ AppWindow {
     Component {
         id: firewallPage
         FirewallPage {}
+    }
+
+    Component {
+        id: secureBootPage
+        SecureBootPage {}
     }
 
     Component {
