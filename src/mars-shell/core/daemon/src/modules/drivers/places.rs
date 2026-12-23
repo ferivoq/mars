@@ -11,6 +11,7 @@ use crate::util::xdg;
 
 const STATE_FOLDER: &str = "var/lib/mars-drivers";
 const OFFERED_RECORD: &str = "mars/drivers-offered";
+const BACK_RECORD: &str = "mars/drivers-went-back";
 #[cfg(test)]
 const TEST_STATE_HOME: &str = "home/.local/state";
 #[cfg(test)]
@@ -33,6 +34,7 @@ pub(super) struct Places {
     fetched_catalog: Option<PathBuf>,
     shipped_catalog: PathBuf,
     offered_record: OfferedRecord,
+    back_record: OfferedRecord,
 }
 
 impl Places {
@@ -47,6 +49,7 @@ impl Places {
             fetched_catalog: mars_driver_catalog::fetched_file(),
             shipped_catalog: mars_driver_catalog::shipped_file(),
             offered_record: OfferedRecord::at(xdg::state().join(OFFERED_RECORD)),
+            back_record: OfferedRecord::at(xdg::state().join(BACK_RECORD)),
         }
     }
 
@@ -60,6 +63,7 @@ impl Places {
             )),
             shipped_catalog: mars_driver_catalog::shipped_file_in(&root.join(TEST_SHARE)),
             offered_record: OfferedRecord::at(root.join(TEST_STATE_HOME).join(OFFERED_RECORD)),
+            back_record: OfferedRecord::at(root.join(TEST_STATE_HOME).join(BACK_RECORD)),
             repos: RepoList::Named(TEST_REPOS.map(String::from).to_vec()),
             root,
             pacman_db,
@@ -111,6 +115,11 @@ impl Places {
     #[must_use]
     pub(super) fn offered_record(&self) -> &OfferedRecord {
         &self.offered_record
+    }
+
+    #[must_use]
+    pub(super) fn back_record(&self) -> &OfferedRecord {
+        &self.back_record
     }
 
     #[must_use]

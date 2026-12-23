@@ -4,6 +4,7 @@ import QtQuick
 Item {
     id: flow
 
+    readonly property string restartWords: "Restart to finish."
     property bool seeing: false
     property bool follows: true
     property int asked: 0
@@ -245,7 +246,7 @@ Item {
             return ""
         const pacnew = ended.outcome?.pacnew ?? 0
         const kept = pacnew > 0 ? `${Format.count(pacnew, "new settings file", "new settings files")} saved as .pacnew.` : ""
-        const restart = ended.outcome?.restart === true ? "Restart to finish." : ""
+        const restart = ended.outcome?.restart === true ? restartWords : ""
         const joined = (ended.outcome?.joined ?? []).length > 0 ? `Log out and back in to finish setting up ${ended.title}.` : ""
         return [restart, joined, kept].filter(words => words !== "").join(" ")
     }

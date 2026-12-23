@@ -4,8 +4,10 @@ use std::sync::Arc;
 use rustix::net::{self, AddressFamily, SendFlags, SocketFlags, SocketType};
 use tokio::time;
 
+use super::super::back_notice::{self, BackChange, BackNotice};
 use super::super::notice;
 use super::super::offer_notes::{Look, LookFailed, fresh_look, look_and_offer};
+use super::super::trial_file::Off;
 use super::super::watches;
 use super::*;
 use crate::hub::Hub;
@@ -313,4 +315,38 @@ async fn a_pci_device_added_with_no_driver_to_bind_is_a_device_change() {
         .await
         .expect("a PCI device added is seen")
         .unwrap();
+}
+
+#[test]
+fn going_back_is_said_for_an_unkept_driver_and_taken_down_when_it_is_tried_again() {
+    let off = |why: &str| Off::parse(&format!("why={why}\nat=5\n")).unwrap();
+    let mut back = BackNotice::default();
+    assert_eq!(back.change(Some(&off("by_hand"))), None);
+    let Some(BackChange::Tell { at, note }) = back.change(Some(&off("unkept"))) else {
+        panic!("an unkept driver going back is said");
+    };
+    assert_eq!(at, 5);
+    assert_eq!(note["summary"], json!("Back on the built-in driver"));
+    assert_eq!(back.change(Some(&off("unkept"))), None);
+    assert_eq!(back.change(None), Some(BackChange::Withdraw));
+    assert_eq!(back.change(None), None);
+}
+
+#[tokio::test]
+async fn going_back_is_remembered_once_notify_took_the_note() {
+    let machine = Machine::new("back-told");
+    let record = || machine.places().back_record().read().unwrap();
+    let note = notice::back_note(OffReason::Unkept).unwrap();
+    assert_eq!(note["urgency"], json!(2));
+    let refusing = notify_refusing(false, None);
+    back_notice::tell_once(refusing, machine.places(), 5, note.clone()).await;
+    assert!(record().is_empty());
+
+    let taking = notify_refusing(true, None);
+    back_notice::tell_once(taking, machine.places(), 5, note.clone()).await;
+    assert_eq!(record(), BTreeSet::from(["5".to_string()]));
+
+    let refusing_it = notify_refusing(true, Some(notice::BACK_KEY.to_string()));
+    back_notice::tell_once(refusing_it, machine.places(), 5, note).await;
+    assert_eq!(record(), BTreeSet::from(["5".to_string()]));
 }

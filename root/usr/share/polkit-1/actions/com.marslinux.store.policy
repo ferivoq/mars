@@ -8,8 +8,8 @@
      remove, replace and update-removing, which take software out: they ask every time. -->
 <policyconfig>
   <action id="com.marslinux.store.install">
-    <description>Install apps</description>
-    <message>The Store needs your password to install apps.</message>
+    <description>Install software</description>
+    <message>The Store needs your password to install software.</message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>no</allow_inactive>
@@ -30,8 +30,8 @@
     <annotate key="org.freedesktop.policykit.exec.argv1">install-starting</annotate>
   </action>
   <action id="com.marslinux.store.remove">
-    <description>Remove apps</description>
-    <message>The Store needs your password to remove apps.</message>
+    <description>Remove software</description>
+    <message>The Store needs your password to remove software.</message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>no</allow_inactive>

@@ -1826,7 +1826,9 @@ and the driver offers. A driver offer: `notify.post` once ever per catalog devic
 install offer ("A driver is available for your NAME", key `mars-drivers-offer-DEVICE_ID`, `default`
 and `open` open Settings > Drivers), looked for at start, on the fetched catalog changing, after
 each pacman transaction and after device changes settle; ids of posts notify answered kept in
-`$XDG_STATE_HOME/mars/drivers-offered`.
+`$XDG_STATE_HOME/mars/drivers-offered`. When a driver went back (`off` is `unkept` or
+`session_failed`), core says so once per `off` (critical, key `mars-drivers-back`, a click opens
+Settings > Drivers; the `at`s said are kept in `$XDG_STATE_HOME/mars/drivers-went-back`).
 
 ### 3.1o4 `fingerprint` (Settings > Fingerprint, the lock screen's touch)
 

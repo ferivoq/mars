@@ -1,4 +1,5 @@
 mod attached;
+mod back_notice;
 mod card;
 mod catalog;
 mod catalog_devices;
@@ -46,6 +47,7 @@ use crate::args;
 use crate::mailbox::{Cmd, CmdError};
 use crate::module::{BoxFuture, Ctx, Module};
 use crate::util::online::OnlineWatch;
+use back_notice::{BackChange, BackNotice};
 use facts::{Facts, Kept};
 use graphics::Sleeper;
 use offer_notes::OfferNotes;
@@ -211,17 +213,36 @@ enum NoticeChange {
 #[derive(Default)]
 struct TrialNotice {
     posted_for: Option<(i64, TrialStage)>,
+    back: BackNotice,
 }
 
 impl TrialNotice {
     async fn publish(&mut self, ctx: &Ctx, places: &Places) {
-        let places = places.clone();
-        let read = tokio::task::spawn_blocking(move || trial_with_stage(&places)).await;
+        let reading = places.clone();
+        let read = tokio::task::spawn_blocking(move || trial_with_stage(&reading)).await;
         let (state, stage) = match read {
             Ok(read) => read,
             Err(error) => return log::warn!("drivers: reading the trial: {error}"),
         };
         ctx.state(TRIAL_TOPIC, state.to_json(stage));
+        match self.back.change(state.off.as_ref()) {
+            Some(BackChange::Tell { at, note }) if ctx.acting().is_ok() => {
+                ctx.spawn(back_notice::tell_once(
+                    ctx.hub.clone(),
+                    places.clone(),
+                    at,
+                    note,
+                ));
+            }
+            Some(BackChange::Withdraw) => {
+                ctx.hub.tell(
+                    "notify",
+                    "notify.withdraw",
+                    json!({"key": notice::BACK_KEY}),
+                );
+            }
+            Some(BackChange::Tell { .. }) | None => {}
+        }
         match self.change(state.trial.as_ref(), stage) {
             Some(NoticeChange::Post(note)) => {
                 if !ctx.hub.tell("notify", "notify.post", note) {

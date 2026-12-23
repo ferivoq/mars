@@ -166,6 +166,12 @@ or, when `not_running`, "NVIDIA's driver didn't start" with Go back only. Answer
 `drivers.note_answered {id, key}`: Keep runs `drivers.keep`, Go back (and a driver offer's
 `default` or `open`) opens Settings > Drivers.
 
+When `off` is `unkept` or `session_failed`, core also says "Back on the built-in driver" (key
+`mars-drivers-back`, click opens Settings > Drivers), critical so it outlasts the lock screen at login, and withdraws it
+when `off` goes. It is said
+once per `at`, kept in `$XDG_STATE_HOME/mars/drivers-went-back`, so later logins stay quiet; an
+observing core says nothing.
+
 ## Commands
 
 - `drivers.plan {device, choice}` → `{plan}`: works out the packages (below) and asks the Store
