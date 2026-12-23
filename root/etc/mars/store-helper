@@ -13,6 +13,9 @@
                                 trim pacman's package cache
   store-helper update --anyway PKG...
                                 the same, with the hold on each PKG ended first ("Install Anyway")
+  store-helper update-removing OLD...
+                                the same as update, with each OLD that blocks the upgrade taken out
+                                just before it (BLOCKED)
   store-helper replace PKG... --replacing OLD... [--system-first]
                                 the upgrade (and cache trim) if --system-first, then install PKG...
                                 in a transaction of its own where pacman may take out a package
@@ -124,6 +127,18 @@ against), or, when that can't work, says the replace didn't happen and what is n
 installed, and stops carrying it. Until repair has done that, every other verb is refused before
 acting, JOB left as it was: its own record would drop the replace.
 
+BLOCKED: an installed package that no repository has (built from the AUR, or dropped by Arch) can
+need the old version of a library, and pacman then upgrades nothing. update-removing takes such an
+OLD out, alone (-R: what only it needed stays). The caller's list only says what the person agreed
+to: once synced, pacman is asked what blocks the upgrade (-Sup) and what needs those (-Rp), and only
+that goes. One not on the list, one a repository has, and one in KEPT each stop the job before it
+removes anything; an OLD that no longer blocks stays. Before the removal everything is downloaded
+against ALONE, a copy of pacman's database (links) without the OLDs, checked to hold all the
+others: pacman has then resolved every dependency of the upgrade and has every file. It checks
+conflicts, files in the way and disk space only in the upgrade itself, so one of those can still
+fail with the OLDs gone; the failure says so, and Update all again finishes it. A cancel once the
+removal began is too late, and the upgrade follows. It takes software out, so its polkit action asks for the password every time.
+
 An install syncs first even without an upgrade: the plan was made from the Store's own fresh copy of
 the package lists, and pacman's can be older or, on a new machine, not there at all. The plan
 already asks for --system-first when the install itself would upgrade something installed; an
@@ -199,11 +214,13 @@ JOB_LOCK = RUN / "job.lock"
 PACMAN_PID = RUN / "pacman.pid"
 CHANGING = RUN / "changing"
 REPLACING = RUN / "replacing"
+ALONE = RUN / "without"
 STATE = Path("/var/lib/mars-store")
 JOB = STATE / "job"
 REMOVED = STATE / "removed"
 BUILT = STATE / "built"
 LOCAL_DB = Path("/var/lib/pacman/local")
+SYNC_DB = Path("/var/lib/pacman/sync")
 BUILDS = Path("/var/cache/private/mars-store-build")
 BUILD_LINKS = Path("/var/cache/mars-store-build")
 BUILD_UNIT = "mars-store-build"
@@ -239,6 +256,7 @@ BUILD = re.compile(rf"({NAME.pattern})@([0-9a-f]{{40}})/({NAME.pattern}(?:,{NAME
 BUILT_LINE = re.compile(rf"({NAME.pattern}) \S+ [0-9]{{1,20}} {NAME.pattern} [0-9a-f]{{40}}")
 MOST_BUILT = 2000
 Call = collections.namedtuple("Call", "verb names builds targets system_first anyway start join")
+BREAKS = re.compile(r":: (?:installing \S+ \(\S+\)|removing \S+) breaks dependency '[^']+' required by (\S+)")
 UNIT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,200}\.(?:service|socket|timer|path)")
 GROUP = re.compile(r"[a-z_][a-z0-9_-]{0,31}")
 UNITS = Path("/usr/lib/systemd/system")
@@ -255,6 +273,7 @@ LINE_LIMIT = 65536
 REASON_LIMIT = 200
 SUMMARY = re.compile(r"failed to (?:prepare|commit) transaction ")
 WHY = {"install": "Installing apps", "install-starting": "Installing apps", "remove": "Removing apps", "update": "Updating the system",
+       "update-removing": "Updating the system",
        "repair": "Repairing the system", "install-built": "Installing apps",
        "update-built": "Updating apps", "replace": "Replacing software"}
 FAILURES = [
@@ -679,7 +698,7 @@ def repo_packages() -> list[str]:
     return [n for n in query(["-Qq", *REPO_PACKAGES]).split() if n in REPO_PACKAGES]
 
 
-def upgrade(job: Job, names: list[str], anyway: bool = False) -> None:
+def upgrade(job: Job, names: list[str], anyway: bool = False, removing: list[str] | None = None) -> None:
     targets = ["--", *names] if names else []
     sync(job)
     end_holds(job)
@@ -691,10 +710,65 @@ def upgrade(job: Job, names: list[str], anyway: bool = False) -> None:
         end_holds(job)
     if query(["-Qu", "archlinux-keyring"]).strip():
         job.run(["pacman", "-S", "--needed", "--noconfirm", "--", "archlinux-keyring"], "install", True)
-    job.run(["pacman", "-Swu", "--noconfirm", *targets], "download")
-    job.run(["pacman", "-Su", "--needed", "--noconfirm", *targets], "install", True)
+    gone = blocking(removing) if removing else []
+    if gone:
+        with database_without(gone) as database:
+            job.run(["pacman", "-Swu", "--noconfirm", "--dbpath", str(database)], "download")
+        take_out(job, gone, "-R")
+        note_removed(gone, True)
+    else:
+        job.run(["pacman", "-Swu", "--noconfirm", *targets], "download")
+    try:
+        job.run(["pacman", "-Su", "--needed", "--noconfirm", *targets], "install", True)
+    except Failed as e:
+        if not gone:
+            raise
+        were = "was" if len(gone) == 1 else "were"
+        raise Failed(e.code, f"{e.msg or MESSAGES[e.code]} {listed(gone)} {were} already removed. "
+                             "Choose Update all again to finish.", whole=True)
     if anyway:
         drop_holds(job, names)
+
+
+def blocking(agreed: list[str]) -> list[str]:
+    """The installed packages pacman says the upgrade would break and those that need them, each of
+    them in AGREED."""
+    may_go = set(agreed) & set(query(["-Qqm"]).split()) - KEPT
+    found = set()
+    new = broken_by(["-Sup", "--needed"])
+    while new:
+        if refused := sorted(new - may_go):
+            raise Failed("conflict", f"{listed(refused)} can't go with this update. "
+                                     "Choose Update all again.", whole=True)
+        found |= new
+        new = broken_by(["-Rp"], sorted(found)) - found
+    return sorted(found)
+
+
+def broken_by(operation: list[str], names: list[str] | None = None) -> set[str]:
+    said = query([*operation, "--noconfirm", "--print-format", "%n", *(["--", *names] if names else [])])
+    return {m[1] for line in said.splitlines() if (m := BREAKS.fullmatch(line.strip()))}
+
+
+@contextlib.contextmanager
+def database_without(names: list[str]):
+    """ALONE: pacman's database, made of links, without NAMES."""
+    shutil.rmtree(ALONE, ignore_errors=True)
+    local = ALONE / "local"
+    versions = dict(line.split()[:2] for line in query(["-Q", "--", *names]).splitlines())
+    left_out = {f"{name}-{version}" for name, version in versions.items()}
+    try:
+        local.mkdir(parents=True, mode=0o755)
+        (ALONE / "sync").symlink_to(SYNC_DB)
+        for entry in os.scandir(LOCAL_DB):
+            if entry.name not in left_out:
+                (local / entry.name).symlink_to(entry.path)
+        if set(query(["-Qq", "--dbpath", str(ALONE)]).split()) != installed() - set(names):
+            say(log=f"store-helper: pacman doesn't read {ALONE} as its database without {listed(names)}")
+            raise Failed("pacman_failed")
+        yield ALONE
+    finally:
+        shutil.rmtree(ALONE, ignore_errors=True)
 
 
 def sync(job: Job) -> None:
@@ -715,19 +789,23 @@ def remove(job: Job, call: Call) -> dict:
     if kept:
         raise Failed("pacman_failed", f"Couldn't remove {listed(kept)}: Mars needs "
                                       f"{'it' if len(kept) == 1 else 'them'}.")
-    files = own_files(call.names)
+    take_out(job, call.names, "-Rs")
+    note_removed(call.names, True)
+    return {}
+
+
+def take_out(job: Job, names: list[str], how: str) -> None:
+    files = own_files(names)
     stopped = [u for u in units_in(files) if systemctl("is-enabled", "--quiet", u)]
     for unit in stopped:
         systemctl("disable", "--now", unit)
     try:
-        job.run(["pacman", "-Rs", "--noconfirm", "--", *call.names], "remove", True)
+        job.run(["pacman", how, "--noconfirm", "--", *names], "remove", True)
     except Failed:
         for unit in stopped:
             systemctl("enable", "--now", unit)
         raise
     leave_groups(groups_declared(files))
-    note_removed(call.names, True)
-    return {}
 
 
 def install_starting(job: Job, call: Call) -> dict:
@@ -868,6 +946,12 @@ def update(job: Job, call: Call) -> dict:
     upgrade(job, call.names, call.anyway)
     hardware_fixes(job)
     note_removed(call.names, False)
+    return {"freed": sweep_cache(job)}
+
+
+def update_removing(job: Job, call: Call) -> dict:
+    upgrade(job, [], removing=call.names)
+    hardware_fixes(job)
     return {"freed": sweep_cache(job)}
 
 
@@ -1233,7 +1317,8 @@ def repair(job: Job, call: Call) -> dict:
     return {}
 
 
-VERBS = {"install": (install, 1), "install-starting": (install_starting, 1), "remove": (remove, 1), "update": (update, 0), "repair": (repair, 0),
+VERBS = {"install": (install, 1), "install-starting": (install_starting, 1), "remove": (remove, 1), "update": (update, 0),
+         "update-removing": (update_removing, 1), "repair": (repair, 0),
          "install-built": (install_built, 0), "update-built": (update_built, 0), "replace": (replace, 1)}
 
 

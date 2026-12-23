@@ -28,6 +28,7 @@ class StoreRig:
         helper.PACMAN_PID = helper.RUN / "pacman.pid"
         helper.CHANGING = helper.RUN / "changing"
         helper.REPLACING = helper.RUN / "replacing"
+        helper.ALONE = helper.RUN / "without"
         helper.STATE = base / "state"
         helper.JOB = helper.STATE / "job"
         helper.REMOVED = helper.STATE / "removed"
@@ -595,6 +596,171 @@ class Jobs(StoreCase):
         self.assertEqual(job(rig, "install", ["alice"]), 1)
         self.assertIn({"changing": True}, rig.said)
         self.assertFalse(rig.said[-1]["failed"]["unchanged"])
+
+
+class UpdateRemoving(StoreCase):
+    ASKED = ("pacman", "-Sup", "--needed", "--noconfirm", "--print-format", "%n")
+    FOREIGN = ("pacman", "-Qqm")
+    BLOCKS = (":: installing libtide (2.0-1) breaks dependency 'libtide.so=1-64' required by oldtide\n"
+              ":: installing libtide (2.0-1) breaks dependency 'libtide' required by oldtide\n")
+    DOWNLOAD = ["pacman", "-Swu", "--noconfirm", "--dbpath"]
+    UPGRADE = ["pacman", "-Su", "--needed", "--noconfirm"]
+    REMOVE = ["pacman", "-R", "--noconfirm", "--", "oldtide"]
+
+    def blocked_rig(self, said=BLOCKS, foreign="oldtide\nother\n", popen=None, **outputs):
+        rig = self.rig(outputs={self.ASKED: said, self.FOREIGN: foreign,
+                                ("pacman", "-Q", "--", "oldtide"): "oldtide 1.0-1\n", **outputs},
+                       popen={tuple(argv): end for argv, end in popen or []})
+        for name in ("oldtide-1.0-1", "oldtide-extras-1.0-1", "libtide-1.0-1"):
+            (rig.helper.LOCAL_DB / name).mkdir(parents=True)
+        (rig.helper.LOCAL_DB / "ALPM_DB_VERSION").write_text("9\n")
+        rig.helper.SYNC_DB = rig.root.path / "sync"
+        rig.sub.outputs.setdefault(("pacman", "-Qq"), "libtide\noldtide\noldtide-extras\n")
+        rig.sub.outputs.setdefault(("pacman", "-Qq", "--dbpath", str(rig.helper.ALONE)),
+                                   "libtide\noldtide-extras\n")
+        self.databases = []
+        popen_now = rig.sub.Popen
+
+        def watched(argv, **kwargs):
+            if argv[:4] == self.DOWNLOAD:
+                alone = Path(argv[4])
+                self.databases.append((sorted(p.name for p in (alone / "local").iterdir()),
+                                       os.readlink(alone / "sync")))
+            return popen_now(argv, **kwargs)
+        rig.sub.Popen = watched
+        return rig
+
+    def assert_nothing_removed(self, rig):
+        self.assertEqual([c for c in rig.pacman_calls() if c[1].startswith("-R")], [])
+        self.assertNotIn(self.UPGRADE, rig.pacman_calls())
+        self.assertFalse(rig.helper.REMOVED.exists())
+        self.assertFalse(rig.helper.JOB.exists())
+        self.assertTrue(rig.said[-1]["failed"]["unchanged"])
+
+    def test_needs_a_name_and_takes_no_flag(self):
+        helper = self.rig().helper
+        self.assertEqual(helper.parse(["update-removing", "alice", "bob"]),
+                         ("update-removing", ["alice", "bob"], [], [], False, False, [], []))
+        for args in ([], ["--anyway", "alice"], ["alice", "--system-first"], ["alice", "--"], ["--repo", "alice"]):
+            self.assertIsNone(helper.parse(["update-removing", *args]), args)
+        for name in BAD_NAMES:
+            self.assertIsNone(helper.parse(["update-removing", "alice", name]), name)
+
+    def test_everything_is_downloaded_without_the_blocker_before_it_goes_and_the_upgrade_follows(self):
+        rig = self.blocked_rig()
+        self.assertEqual(job(rig, "update-removing", ["oldtide"]), 0)
+        self.assertEqual(rig.pacman_calls(), [
+            ["pacman", "-Sy", "--noconfirm"],
+            [*self.DOWNLOAD, str(rig.helper.ALONE)],
+            self.REMOVE,
+            self.UPGRADE])
+        self.assertEqual(self.databases, [(["ALPM_DB_VERSION", "libtide-1.0-1", "oldtide-extras-1.0-1"],
+                                           str(rig.helper.SYNC_DB))])
+        self.assertFalse(rig.helper.ALONE.exists())
+        self.assertTrue((rig.helper.LOCAL_DB / "oldtide-1.0-1").is_dir())
+        self.assertEqual(rig.helper.REMOVED.read_text(), "oldtide\n")
+
+    def test_what_no_longer_blocks_stays(self):
+        rig = self.blocked_rig(said="libtide\n")
+        self.assertEqual(job(rig, "update-removing", ["oldtide"]), 0)
+        self.assertEqual(rig.pacman_calls(), [["pacman", "-Sy", "--noconfirm"],
+                                              ["pacman", "-Swu", "--noconfirm"], self.UPGRADE])
+        self.assertFalse(rig.helper.REMOVED.exists())
+
+    def test_only_the_named_packages_that_block_go(self):
+        rig = self.blocked_rig()
+        self.assertEqual(job(rig, "update-removing", ["oldtide", "other"]), 0)
+        self.assertIn(self.REMOVE, rig.pacman_calls())
+        self.assertEqual(rig.helper.REMOVED.read_text(), "oldtide\n")
+
+    def test_a_blocker_nobody_agreed_to_remove_stops_before_anything_goes(self):
+        also = self.BLOCKS + ":: removing tideold breaks dependency 'tideold' required by other\n"
+        rig = self.blocked_rig(said=also)
+        self.assertEqual(job(rig, "update-removing", ["oldtide"]), 1)
+        self.assert_nothing_removed(rig)
+        self.assertIn("other can't go", rig.said[-1]["failed"]["msg"])
+
+    def test_a_blocker_a_repository_has_is_never_removed(self):
+        rig = self.blocked_rig(foreign="other\n")
+        self.assertEqual(job(rig, "update-removing", ["oldtide"]), 1)
+        self.assert_nothing_removed(rig)
+
+    def test_what_mars_needs_is_never_removed_even_where_no_repository_has_it(self):
+        said = ":: installing libtide (2.0-1) breaks dependency 'libtide' required by mars\n"
+        rig = self.blocked_rig(said=said, foreign="mars\n")
+        self.assertEqual(job(rig, "update-removing", ["mars"]), 1)
+        self.assert_nothing_removed(rig)
+
+    def test_a_failed_download_removes_nothing(self):
+        rig = self.blocked_rig()
+        fails = [*self.DOWNLOAD, str(rig.helper.ALONE)]
+        rig.sub.popen_script[tuple(fails)] = (["error: failed retrieving file 'libtide' from mirror"], 1)
+        self.assertEqual(job(rig, "update-removing", ["oldtide"]), 1)
+        self.assert_nothing_removed(rig)
+        self.assertEqual(rig.said[-1]["failed"]["code"], "download_failed")
+        self.assertFalse(rig.helper.ALONE.exists())
+
+    def test_a_refused_removal_stops_before_the_upgrade(self):
+        rig = self.blocked_rig(popen=[(self.REMOVE, (["error: failed to prepare transaction"], 1))])
+        self.assertEqual(job(rig, "update-removing", ["oldtide"]), 1)
+        self.assertNotIn(self.UPGRADE, rig.pacman_calls())
+        self.assertFalse(rig.helper.REMOVED.exists())
+
+    def test_an_upgrade_that_fails_after_the_removal_says_what_is_gone(self):
+        rig = self.blocked_rig(popen=[
+            (self.REMOVE, (["mars-store: changing"], 0)),
+            (self.UPGRADE, (["error: failed to commit transaction (conflicting files)"], 1))])
+        self.assertEqual(job(rig, "update-removing", ["oldtide"]), 1)
+        failed = rig.said[-1]["failed"]
+        self.assertFalse(failed["unchanged"])
+        self.assertTrue(failed["msg"].endswith("oldtide was already removed. Choose Update all again to finish."))
+        self.assertEqual(rig.helper.REMOVED.read_text(), "oldtide\n")
+
+    NEEDED = {("pacman", "-Rp", "--noconfirm", "--print-format", "%n", "--", "oldtide"):
+              ":: removing oldtide breaks dependency 'oldtide' required by tideapp\n",
+              ("pacman", "-Rp", "--noconfirm", "--print-format", "%n", "--", "oldtide", "tideapp"):
+              "oldtide\ntideapp\n"}
+
+    def test_what_needs_a_blocker_goes_with_it_when_agreed(self):
+        rig = self.blocked_rig(foreign="oldtide\ntideapp\n")
+        rig.sub.outputs.update(self.NEEDED)
+        rig.sub.outputs["pacman", "-Qq"] = "libtide\noldtide\noldtide-extras\ntideapp\n"
+        self.assertEqual(job(rig, "update-removing", ["oldtide", "tideapp"]), 0)
+        self.assertIn([*self.REMOVE, "tideapp"], rig.pacman_calls())
+        self.assertEqual(rig.helper.REMOVED.read_text(), "oldtide\ntideapp\n")
+
+    def test_what_needs_a_blocker_stops_the_job_when_nobody_agreed_or_a_repository_has_it(self):
+        for names, foreign in ((["oldtide"], "oldtide\ntideapp\n"), (["oldtide", "tideapp"], "oldtide\n")):
+            with self.subTest(names=names):
+                rig = self.blocked_rig(foreign=foreign)
+                rig.sub.outputs.update(self.NEEDED)
+                self.assertEqual(job(rig, "update-removing", names), 1)
+                self.assert_nothing_removed(rig)
+
+    def test_a_copy_pacman_does_not_read_whole_removes_nothing(self):
+        rig = self.blocked_rig()
+        rig.sub.outputs["pacman", "-Qq", "--dbpath", str(rig.helper.ALONE)] = ""
+        self.assertEqual(job(rig, "update-removing", ["oldtide"]), 1)
+        self.assert_nothing_removed(rig)
+        self.assertEqual(self.databases, [])
+
+    def test_a_cancel_once_the_removal_began_is_too_late_and_the_upgrade_follows(self):
+        rig = self.blocked_rig(popen=[(self.REMOVE, (["mars-store: changing"], 0))])
+        run = rig.helper.Job.run
+
+        def canceled_after_the_removal(this, argv, *args, **kwargs):
+            run(this, argv, *args, **kwargs)
+            if argv == self.REMOVE:
+                this.cancel()
+        rig.helper.Job.run = canceled_after_the_removal
+        self.assertEqual(job(rig, "update-removing", ["oldtide"]), 0)
+        self.assertEqual(rig.pacman_calls()[-1], self.UPGRADE)
+
+    def test_a_plain_update_asks_nothing_and_removes_nothing(self):
+        rig = self.blocked_rig()
+        self.assertEqual(job(rig, "update", []), 0)
+        self.assertNotIn(list(self.ASKED), rig.sub.runs)
+        self.assertNotIn(self.REMOVE, rig.pacman_calls())
 
 
 class Repair(StoreCase):
