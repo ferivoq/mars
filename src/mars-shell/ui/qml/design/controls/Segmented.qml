@@ -8,6 +8,7 @@ Item {
     property var chosen: null
     property var act: null
     property bool onStage: false
+    property Component face: null
     signal picked(var key)
 
     readonly property real inset: 2
@@ -107,17 +108,26 @@ Item {
                     required property var modelData
                     readonly property bool on: modelData.key === segmented.shown
                     objectName: "segment." + modelData.key
-                    width: label.implicitWidth + 2 * segmented.padX
+                    width: (drawing.active ? drawing.implicitWidth : label.implicitWidth) + 2 * segmented.padX
                     height: label.implicitHeight + 2 * segmented.padY
                     Txt {
                         id: label
                         anchors.centerIn: parent
+                        visible: !drawing.active
                         text: button.modelData.name
                         font.weight: Font.Medium
                         color: segmented.onStage ? Qt.rgba(1, 1, 1, button.on || hover.hovered ? 1 : segmented.stageQuietAlpha)
                              : button.on || hover.hovered ? Theme.fgBright : Theme.alpha(Theme.fg, Tokens.secondaryAlpha)
                         Behavior on color { ColorAnimation { duration: Tokens.stateMs } }
                     }
+                    Loader {
+                        id: drawing
+                        anchors.centerIn: parent
+                        active: segmented.face !== null && button.modelData.drawn === true
+                        sourceComponent: segmented.face
+                        onLoaded: item.choice = Qt.binding(() => button.modelData)
+                    }
+                    TipHover { text: drawing.active ? button.modelData.name : "" }
                     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                     TapHandler {
                         gesturePolicy: TapHandler.ReleaseWithinBounds

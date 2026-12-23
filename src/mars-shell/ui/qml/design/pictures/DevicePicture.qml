@@ -12,6 +12,7 @@ Item {
     property string drawnSubject: ""
     property DevicePictureFace front: one
     property DevicePictureFace coming: null
+    readonly property bool atRest: drawn && front.ready && (front.intro === "" || front.played)
 
     function follow(): void {
         if (picture === "") {

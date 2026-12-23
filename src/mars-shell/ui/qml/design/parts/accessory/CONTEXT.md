@@ -60,6 +60,10 @@ choice, `{chosen: KEY | null, options: [{key, name}]}`, in every brand's entry.
   each folding in or out on its own `Grow` with its key in `switches`, so a publish never makes
   the rows anew. The sentence is a note under the row, not its sub line.
 - `AccessorySection` is a heading over a card; its children are the card's rows.
+- An entry with no `battery` of its own shows the row's (`device.battery`, `device.charging`): a
+  controller's level comes from the kernel, not from its extension. A `wired` row counts as connected.
+- `AccessoryHeader` takes `pictureSize`, `pictureRoom` (the height it keeps, less than the size when
+  the picture has empty edges) and `over`, drawn on the picture once its intro has ended.
 - `AccessoryHeader` is the top of every main page: the product's picture (its intro plays when the page is
   opened from the device list), `AccessoryBattery`,
   and the link's notice with Try Again when the device couldn't be reached. Each is left out

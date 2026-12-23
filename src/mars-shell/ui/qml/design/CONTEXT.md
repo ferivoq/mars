@@ -209,6 +209,8 @@ the keys, under the row's middle.
   `unchosenShowsNone`: then a null `chosen` lights none (a preset or warmth the values match no
   longer). Disabled (its own `enabled` or a row's) it fades as one picture, as
   Slider and Switch do.
+- Segmented draws a choice with `drawn: true` as its `face`, a component given `choice`, with the
+  choice's name as the tip (a controller's player lights).
 - Segmented takes `act` the same way (a HeldPick on `chosen`; without `act` it follows `chosen`
   alone). A `chosen` not among `choices` shows no thumb. Disabled, it fades to `disabledAlpha`.
 - RoundChoices is a mode picked from discs with a glyph each (`RoundChoice`: accent with bg ink

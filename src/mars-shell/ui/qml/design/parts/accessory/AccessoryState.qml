@@ -15,7 +15,7 @@ QtObject {
     readonly property string thisOne: plural ? "these" : "this"
     readonly property string isNot: plural ? "aren't" : "isn't"
     readonly property string deviceId: device.id
-    readonly property bool connected: !!device.connected
+    readonly property bool connected: !!device.connected || !!device.wired
     readonly property var held: connected ? (topic.data[deviceId] ?? null) : null
     readonly property string link: held ? held.link : "connecting"
     readonly property bool ready: link === "ready"
@@ -30,8 +30,8 @@ QtObject {
     readonly property string picture: device.product?.picture ?? ""
     readonly property string intro: device.product?.intro ?? ""
 
-    readonly property var battery: held ? held.battery : ({})
-    readonly property var charging: held ? held.charging : ({})
+    readonly property var battery: held ? held.battery ?? ({ single: device.battery ?? null }) : ({})
+    readonly property var charging: held ? held.charging ?? ({ single: !!device.charging }) : ({})
     readonly property var switches: ready ? (held.switches ?? ({})) : ({})
     readonly property var about: ready ? (held.about ?? []) : []
     readonly property bool ringing: ready && !!held.ringing

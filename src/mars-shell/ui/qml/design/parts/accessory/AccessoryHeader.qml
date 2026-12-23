@@ -6,6 +6,9 @@ Column {
 
     required property AccessoryState accessory
     property bool introduced: false
+    property real pictureSize: Tokens.devicePicture
+    property real pictureRoom: pictureSize
+    property Component over: null
 
     width: parent ? parent.width : implicitWidth
     visible: accessory.picture !== "" || battery.known || accessory.notice !== ""
@@ -19,14 +22,25 @@ Column {
         }
     }
 
-    DevicePicture {
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: Tokens.devicePicture
-        height: Tokens.devicePicture
+    Item {
+        width: parent.width
+        height: header.pictureRoom
         visible: header.accessory.picture !== ""
-        picture: header.accessory.picture
-        intro: header.introduced ? "" : header.accessory.intro
-        replays: true
+        DevicePicture {
+            id: picture
+            anchors.centerIn: parent
+            width: header.pictureSize
+            height: header.pictureSize
+            picture: header.accessory.picture
+            intro: header.introduced ? "" : header.accessory.intro
+            replays: true
+        }
+        Loader {
+            anchors.fill: picture
+            sourceComponent: header.over
+            opacity: picture.atRest ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Tokens.stateMs } }
+        }
     }
 
     AccessoryBattery {
