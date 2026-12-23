@@ -40,6 +40,8 @@ pub trait Accessory: Sized + Send + 'static {
 
     fn services_read(&mut self, uuids: &[String]);
 
+    fn told(&mut self, _topic: &str, _value: &Value) {}
+
     fn link(&self) -> Link;
 
     fn set_link(&mut self, link: Link);

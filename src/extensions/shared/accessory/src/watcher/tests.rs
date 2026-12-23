@@ -181,6 +181,7 @@ fn every_connected_row_core_hands_over_is_an_accessory_to_link() {
             "product": {"id": "other-accessory", "extension": "test"},
         },
         {"id": "/org/bluez/hci0/dev_CC", "connected": true},
+        {"id": "/org/bluez/hci0/dev_DD", "connected": false, "wired": true},
         {"connected": true, "product": {"id": "no-id"}},
     ]);
     assert_eq!(
@@ -191,6 +192,7 @@ fn every_connected_row_core_hands_over_is_an_accessory_to_link() {
                 "test-accessory".to_string()
             ),
             ("/org/bluez/hci0/dev_CC".to_string(), String::new()),
+            ("/org/bluez/hci0/dev_DD".to_string(), String::new()),
         ])
     );
     assert!(connected_rows(&Value::Null).is_empty());
@@ -340,6 +342,22 @@ async fn a_followed_socket_is_sent_what_the_accessory_wants_asked_once() {
         .await;
     assert_eq!(view_of(&rig)["level"], 6);
     assert!(nothing_to_read(&mut peer));
+}
+
+#[tokio::test]
+async fn a_topic_reaches_the_accessories_there_and_those_that_come_after_it() {
+    let mut rig = rig();
+    let mut peer = rig.linked().await;
+    let told = |value: &str| Event::Topic {
+        topic: "mood".into(),
+        value: json!(value),
+    };
+    rig.watcher.took(told("calm")).await;
+    assert_eq!(view_of(&rig)["mood"], "calm");
+    assert_eq!(written_to(&mut peer), b"hello\n");
+    rig.watcher.rows_changed(&json!([])).await;
+    rig.watcher.rows_changed(&connected_accessory()).await;
+    assert_eq!(view_of(&rig)["mood"], "calm");
 }
 
 #[tokio::test]

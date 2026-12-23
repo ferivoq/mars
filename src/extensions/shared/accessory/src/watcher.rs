@@ -36,6 +36,7 @@ pub struct Watcher<A: Accessory, B: Boundary<A::Transport>> {
     link_events: UnboundedReceiver<LinkEvent<A::Transport>>,
     bluez_events: UnboundedReceiver<BluezEvent<Handle<A>>>,
     published: Option<Value>,
+    told: BTreeMap<String, Value>,
     shown: bool,
 }
 
@@ -67,6 +68,7 @@ impl<A: Accessory, B: Boundary<A::Transport>> Watcher<A, B> {
             link_events,
             bluez_events,
             published: None,
+            told: BTreeMap::new(),
             shown: false,
         }
     }
@@ -99,8 +101,20 @@ impl<A: Accessory, B: Boundary<A::Transport>> Watcher<A, B> {
                 self.rows_changed(&value).await;
             }
             Event::Shown(surfaces) => self.surfaces_shown(&surfaces).await,
-            Event::Topic { .. } | Event::Hook { .. } => {}
+            Event::Topic { topic, value } => self.told(topic, value).await,
+            Event::Hook { .. } => {}
         }
+    }
+
+    async fn told(&mut self, topic: String, value: Value) {
+        for (device, entry) in &mut self.devices {
+            entry.accessory.told(&topic, &value);
+            if entry.is_followed() {
+                ask(self.links.bluez(), device, entry).await;
+            }
+        }
+        self.told.insert(topic, value);
+        self.publish();
     }
 
     async fn surfaces_shown(&mut self, surfaces: &[String]) {
@@ -135,7 +149,10 @@ impl<A: Accessory, B: Boundary<A::Transport>> Watcher<A, B> {
             if self.devices.contains_key(&device) {
                 continue;
             }
-            let entry = self.links.connect(&device, &product);
+            let mut entry = self.links.connect::<A>(&device, &product);
+            for (topic, value) in &self.told {
+                entry.accessory.told(topic, value);
+            }
             self.devices.insert(device, entry);
         }
         self.publish();
@@ -208,11 +225,15 @@ where
     }
 }
 
+fn is_reachable(row: &Value) -> bool {
+    ["connected", "wired"]
+        .into_iter()
+        .any(|way| row[way].as_bool() == Some(true))
+}
+
 fn connected_rows(rows: &Value) -> BTreeMap<String, String> {
     let rows = rows.as_array().map(Vec::as_slice).unwrap_or_default();
-    let connected = rows
-        .iter()
-        .filter(|row| row["connected"].as_bool() == Some(true));
+    let connected = rows.iter().filter(|row| is_reachable(row));
     connected
         .filter_map(|row| {
             let product = row["product"]["id"].as_str().unwrap_or_default();

@@ -32,6 +32,7 @@ and the base drives it through `link`, `set_link` and `forget_the_link`. The pro
 | `LINKED_BY`, `TOPIC` | What the transport is told to use, and the state topic's name. A socket brand gives `Services::named(uuids, profile_path)`: the service UUIDs a device is linked through (lower case, at least one, checked when the constant is built; each is registered with BlueZ as a profile, except the serial port service 0x1101, which a brand names by the crate's `SERIAL_PORT_SERVICE`) and the base of the profiles' object paths (one per brand, so two brands never collide on the bus; profile N sits at `PROFILE_PATH/N`). A characteristics brand gives `Characteristics { uuids, is_advert_of }` | At start |
 | `of_product(product)` | A device in `Link::Trying { retries_made: 0 }`. `product` is core's `product.id` for the row, empty when core has none | A row turns connected |
 | `services_read(uuids)` | Tell the model from `Device1.UUIDs`. Set `Link::Unsupported` when this device cannot be driven | After each attempt's `UUIDs` read |
+| `told(topic, value)` | Take in a core topic the manifest follows besides `bluetooth.devices` (the theme's colours). Provided, does nothing | Each time the topic comes, before `to_ask`; for a device that comes later, the last value of each, before its link opens |
 | `link`, `set_link` | Read and write the brand's `Link`. `Link::NeedsSetup` is set only by the base (`needs_setup`), and left only by `begin_set_up` | By the base's provided methods |
 | `forget_the_link` | Drop everything heard or asked on the link that ended: readings, held values, "already asked" marks. Not the model | Every time a link ends, before the new `Link` is set |
 | `received(message)` | Take a message in. Set `Link::Ready` once enough has been heard for the entry to be worth showing, and not before | Each message heard on the current socket |
@@ -261,11 +262,14 @@ facts are in `src/gatt/CONTEXT.md`.
 - `BluezEvent<H>` carries the transport's handle in `Opened`; `H` defaults to a socket's fd.
   The characteristics transport only ever sends `Left`.
 
+A brand whose device is reached another way brings its own `Transport`: `../playstation` writes to
+the kernel's input device and lives whole in that crate.
+
 ## Which rows
 
 Core tells this program `bluetooth.devices` with only the rows whose `product.extension` is
-its id (`own_devices::rows_of` in core's `ext` module), connected or not. So every connected
-row is a device to link, and nothing here looks at `product.extension` again. A row's
+its id (`own_devices::rows_of` in core's `ext` module), connected or not. So every row that is
+`connected`, or `wired` (paired and on a USB cable), is a device to link, and nothing here looks at `product.extension` again. A row's
 `product.id` goes to `of_product`.
 
 ## Events

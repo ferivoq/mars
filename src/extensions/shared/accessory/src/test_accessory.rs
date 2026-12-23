@@ -90,6 +90,7 @@ pub(crate) struct TestAccessory {
     waking: Option<Instant>,
     sulking: bool,
     uuids_read: usize,
+    mood: Option<String>,
 }
 
 impl TestAccessory {
@@ -128,6 +129,7 @@ impl Accessory for TestAccessory {
             waking: None,
             sulking: false,
             uuids_read: 0,
+            mood: None,
         }
     }
 
@@ -135,6 +137,13 @@ impl Accessory for TestAccessory {
         self.uuids_read = uuids.len();
         if uuids.iter().any(|uuid| uuid == UNSUPPORTED_UUID) {
             self.link = Link::Unsupported;
+        }
+    }
+
+    fn told(&mut self, topic: &str, value: &Value) {
+        if topic == "mood" {
+            self.mood = value.as_str().map(str::to_string);
+            self.greeted = false;
         }
     }
 
@@ -276,6 +285,7 @@ impl Accessory for TestAccessory {
             "volume": self.volume,
             "ringing": self.ringing,
             "uuids_read": self.uuids_read,
+            "mood": self.mood,
         })
     }
 }
