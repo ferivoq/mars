@@ -30,9 +30,11 @@ BarCard {
         spacing: Tokens.fieldGap
         DevicePicture {
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Tokens.devicePicture
-            height: Tokens.devicePicture
+            width: Tokens.nearbyPicture
+            height: Tokens.nearbyPicture
             picture: nearbyCard.near.picture ?? ""
+            intro: nearbyCard.near.intro ?? ""
+            subject: nearbyCard.near.full_name ?? ""
         }
         Txt {
             width: parent.width

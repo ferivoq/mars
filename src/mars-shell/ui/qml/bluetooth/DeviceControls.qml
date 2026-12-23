@@ -155,6 +155,7 @@ Column {
             width: Tokens.devicePicture
             height: Tokens.devicePicture
             picture: controls.product?.picture ?? ""
+            subject: controls.product?.id ?? ""
         }
     }
 }

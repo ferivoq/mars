@@ -269,6 +269,7 @@ Popover {
                         width: Tokens.devicePicture
                         height: visible ? Tokens.devicePicture : 0
                         picture: bt.selected && bt.selected.product ? bt.selected.product.picture : ""
+                        subject: bt.selected?.id ?? ""
                     }
                     Group {
                         width: parent.width
