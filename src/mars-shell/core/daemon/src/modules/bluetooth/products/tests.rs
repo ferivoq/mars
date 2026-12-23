@@ -265,7 +265,10 @@ fn a_product_without_its_own_picture_draws_its_category_shape() {
     let pictures = Pictures::at(&shipped, &cache);
     let catalogue = catalogue();
     let buds = catalogue.product(catalogue.by_id("google-pixel-buds-pro-2").expect("listed"));
-    assert_eq!(pictures.path_for(buds), shipped.join("generic/earbuds.svg"));
+    assert_eq!(
+        pictures.path_for(buds),
+        shipped.join("generic/earbuds.webp")
+    );
 }
 
 #[tokio::test]

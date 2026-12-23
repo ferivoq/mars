@@ -23,6 +23,21 @@ pub(crate) enum Category {
     Controller,
     Keyboard,
     Mouse,
+    HearingAids,
+    Headset,
+    Audio,
+    Soundbar,
+    Speakerphone,
+    Car,
+    Ring,
+    Trackpad,
+    Stylus,
+    Phone,
+    Tablet,
+    Computer,
+    Display,
+    Printer,
+    Camera,
     #[serde(other)]
     Other,
 }
@@ -42,6 +57,21 @@ impl Category {
             Category::Controller => "Game Controller",
             Category::Keyboard => "Keyboard",
             Category::Mouse => "Mouse",
+            Category::HearingAids => "Hearing Aids",
+            Category::Headset => "Headset",
+            Category::Audio => "Audio Device",
+            Category::Soundbar => "Soundbar",
+            Category::Speakerphone => "Speakerphone",
+            Category::Car => "Car",
+            Category::Ring => "Smart Ring",
+            Category::Trackpad => "Trackpad",
+            Category::Stylus => "Stylus",
+            Category::Phone => "Phone",
+            Category::Tablet => "Tablet",
+            Category::Computer => "Computer",
+            Category::Display => "Display",
+            Category::Printer => "Printer",
+            Category::Camera => "Camera",
             Category::Other => "Bluetooth Device",
         }
     }
@@ -60,6 +90,21 @@ impl Category {
             Category::Controller => "controller",
             Category::Keyboard => "keyboard",
             Category::Mouse => "mouse",
+            Category::HearingAids => "hearing-aids",
+            Category::Headset => "headset",
+            Category::Audio => "audio",
+            Category::Soundbar => "soundbar",
+            Category::Speakerphone => "speakerphone",
+            Category::Car => "car",
+            Category::Ring => "ring",
+            Category::Trackpad => "trackpad",
+            Category::Stylus => "stylus",
+            Category::Phone => "phone",
+            Category::Tablet => "tablet",
+            Category::Computer => "computer",
+            Category::Display => "display",
+            Category::Printer => "printer",
+            Category::Camera => "camera",
             Category::Other => "other",
         }
     }
@@ -70,11 +115,24 @@ impl Category {
             Category::Earbuds | Category::Headphones | Category::Neckband | Category::OpenEar => {
                 Some("audio-headphones")
             }
-            Category::Speaker => Some("audio-card"),
+            Category::HearingAids | Category::Headset | Category::Audio => Some("audio-headset"),
+            Category::Speaker | Category::Soundbar | Category::Speakerphone | Category::Car => {
+                Some("audio-card")
+            }
             Category::Controller => Some("input-gaming"),
             Category::Keyboard => Some("input-keyboard"),
-            Category::Mouse => Some("input-mouse"),
-            Category::Watch | Category::Band | Category::Tracker | Category::Other => None,
+            Category::Mouse | Category::Trackpad => Some("input-mouse"),
+            Category::Stylus => Some("input-tablet"),
+            Category::Phone => Some("phone"),
+            Category::Tablet | Category::Computer => Some("computer"),
+            Category::Display => Some("video-display"),
+            Category::Printer => Some("printer"),
+            Category::Camera => Some("camera-photo"),
+            Category::Watch
+            | Category::Band
+            | Category::Ring
+            | Category::Tracker
+            | Category::Other => None,
         }
     }
 
@@ -222,6 +280,11 @@ impl Catalogue {
             by_id,
             names,
         })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn products(&self) -> &[Product] {
+        &self.products
     }
 
     #[must_use]

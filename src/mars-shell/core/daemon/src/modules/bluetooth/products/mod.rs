@@ -3,9 +3,13 @@ use std::sync::OnceLock;
 mod advert;
 #[cfg(test)]
 pub(crate) mod advert_tests;
+mod announced;
 mod apple;
 mod catalogue;
 mod fast_pair;
+mod likely;
+#[cfg(test)]
+mod likely_tests;
 mod names;
 mod pictures;
 mod recognition;
@@ -15,9 +19,12 @@ mod samsung;
 mod service_tests;
 #[cfg(test)]
 pub(crate) mod tests;
+mod worded;
 
 pub(crate) use advert::{Advert, PAIRING_FRAMES, adverts_of};
+pub(crate) use announced::announced;
 pub(crate) use catalogue::{Catalogue, Category, ProductIndex, Service, ServiceIndex, names_brand};
+pub(crate) use likely::likely;
 pub(crate) use names::NameMatches;
 pub(crate) use pictures::Pictures;
 pub(crate) use recognition::{Recognised, Recogniser, Source, Twins, owned};

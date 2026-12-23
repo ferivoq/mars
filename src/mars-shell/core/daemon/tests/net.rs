@@ -789,7 +789,7 @@ fn shows_the_headset_until_it_goes(core: &Core, fakes: &Fakes) {
             buds["sub"].as_str(),
             buds["kind"].as_str()
         ),
-        (Some(64), Some("Connected"), Some("Headset"))
+        (Some(64), Some("Connected"), Some("Earbuds"))
     );
     fakes.runtime.block_on(async {
         fakes

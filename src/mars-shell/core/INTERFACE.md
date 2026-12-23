@@ -2844,10 +2844,10 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   an advert whose classic twin is listed is hidden, and of two Galaxy Buds of one pair one is listed). A recognised device's `kind` and glyph are
   its product's; an unpaired one's `sub` is its brand when the name doesn't say it. A paired device
   whose `UUIDs` hold a control service the index lists (mars-devices `services`) takes that
-  service's extension when its product has none; with no product it gets `product {id: null,
-  brand: the service's, name: the row's name, kind: the row's kind, picture: the generic shape of
-  the service's one category, else "other", extension}`, so no model is made up and the row keeps
-  BlueZ's `kind` and glyph unless the service names one category. Errors shown 8 s.
+  service's extension when its product has none. Every device without a product gets `product {id: null,
+  brand: the service's or "", name: the row's name, kind: the row's kind, picture: the generic shape,
+  extension: the service's or null}`, so no model is made up; its kind is the service's one category, else
+  what its type code and name say (bluetooth/CONTEXT.md, "Likely kind"), else BlueZ's with the "other" picture. Errors shown 8 s.
   `connected` (here, in `bluetooth.bar` and in `bluetooth.paired`) is the classic link's for a device that plays over classic
   audio and has no LE Audio, so its LE link alone doesn't count; any other device's is `Device1.Connected`. `name` leaves out a
   trailing " [LE]" of the name the device sent (bluetooth/CONTEXT.md).

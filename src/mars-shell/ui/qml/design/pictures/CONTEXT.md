@@ -33,7 +33,7 @@
   (Quick Look): Ctrl with the wheel or two fingers zooms, two fingers alone pan once zoomed and
   otherwise pass on, so a plain scroll never zooms. `zoomedByKey` is the shared + / − / 0.
 
-- `DevicePicture`: a Bluetooth product's picture (an SVG or WebP path from core), fit inside
+- `DevicePicture`: a Bluetooth product's picture (a WebP path from core), fit inside
   its box at the box's pixel size; core gives the generic picture until the product's own arrives.
 
 ## Darken and Blur

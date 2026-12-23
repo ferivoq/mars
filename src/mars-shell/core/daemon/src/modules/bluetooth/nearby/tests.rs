@@ -136,7 +136,7 @@ fn the_card_tells_the_product_and_its_picture() {
     assert!(
         state["picture"]
             .as_str()
-            .is_some_and(|p| p.ends_with("generic/earbuds.svg"))
+            .is_some_and(|p| p.ends_with("generic/earbuds.webp"))
     );
 }
 

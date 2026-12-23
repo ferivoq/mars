@@ -97,6 +97,7 @@ pub(crate) struct Dev {
     pub address: String,
     pub address_kind: AddressKind,
     pub icon: Option<String>,
+    pub announced: Option<products::Category>,
     pub paired: bool,
     pub connected: bool,
     pub rssi: Option<f64>,
@@ -250,6 +251,7 @@ fn device_of(
     };
     let heard = products::adverts_of(d, address_kind);
     let advert = heard.first().copied();
+    let services = service_uuids(d);
     Dev {
         path: path.to_string(),
         name: alias_or_name(d)
@@ -258,6 +260,7 @@ fn device_of(
         address,
         address_kind,
         icon: s_of(d.get("Icon")),
+        announced: products::announced(d, &services),
         paired: py::truthy_opt(d.get("Paired")) || py::truthy_opt(d.get("Bonded")),
         connected: bearers::connected(ifaces),
         rssi: d.get("RSSI").and_then(Value::as_f64),
@@ -268,7 +271,7 @@ fn device_of(
         heard,
         advert,
         product: None,
-        services: service_uuids(d),
+        services,
         service: None,
         twin_of: None,
         pairs_through: None,

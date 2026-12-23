@@ -152,11 +152,23 @@ except one marked `listed_only` (Galaxy Buds today), which is offered by product
 model it doesn't support never gets it through its service. Every other extension takes any
 model of its service and shows what that model reports, or says it is unsupported. The product's
 own extension wins; a product without one takes the service's only when both name the same brand.
-A device with no product gets a `Shown` with no id, the service's brand and the device's own name;
-its kind, icon and generic picture come from the one category its BlueZ icon fits, and with none
-or several (the icon tells audio from input, not earbuds from headphones) it has no kind of its
-own and an empty `picture`, which the pages leave out (INTERFACE 3.8). The row never claims a
-model.
+A device with no product gets a `Shown` with no id, the service's brand (none without a service)
+and the device's own name. Its kind, icon and generic picture come from the service's one category
+that its BlueZ icon fits, else from its likely kind below; with neither it keeps BlueZ's kind and
+gets the "other" picture. The row never claims a model.
+
+### Likely kind (products/announced.rs, worded.rs, likely.rs)
+
+BlueZ's `Icon` loses most of what a device announces (a car and a hearing aid become
+"audio-card", a watch gets none), so the kind is read from the codes themselves, Bluetooth
+Assigned Numbers' Class of Device and Appearance Values. Appearance is read first: it has codes for
+earbuds, neckbands, soundbars and touchpads that the class lacks. Earbuds, neckbands and headphones
+all commonly announce the class "wearable headset" or "hands-free", so those (and Appearance's
+"headset") are only Audio, a kind with a neutral picture, until the name says more. The name's
+words refine a code of the same family and never overrule one of another: a phone called "Bob's Tag"
+stays a phone. A phone code with "watch" in the name is a watch, since some watches announce one.
+Words such as Pro, Wireless, Tune, Live, Fit and Clip are left out because brands use them across
+kinds; `likely_tests` measures the words against the listed products.
 
 A pairing advert from an LE random address doesn't carry the public address audio pairs at over
 BR/EDR. Its **twin** is the unpaired, named, public-address device whose name gives the same

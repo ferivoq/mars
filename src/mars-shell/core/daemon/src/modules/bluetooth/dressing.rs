@@ -60,7 +60,7 @@ impl Dressing {
                 self.pictures
                     .want(self.catalogue.product(recognised.product));
             }
-            device.shown = shown(self.catalogue, &self.pictures, device);
+            device.shown = Some(shown(self.catalogue, &self.pictures, device));
         }
         self.remember_paired(&read.devices, objs);
     }
@@ -98,10 +98,10 @@ impl Dressing {
 }
 
 #[must_use]
-pub(super) fn shown(catalogue: &Catalogue, pictures: &Pictures, device: &Dev) -> Option<Shown> {
+pub(super) fn shown(catalogue: &Catalogue, pictures: &Pictures, device: &Dev) -> Shown {
     let service = device.service.map(|at| catalogue.service(at));
     let Some(recognised) = device.product else {
-        return service.map(|service| shown_by_service(service, pictures, device));
+        return shown_by_kind(service, pictures, device);
     };
     let product = catalogue.product(recognised.product);
     let same_brand = service.filter(|service| {
@@ -111,7 +111,7 @@ pub(super) fn shown(catalogue: &Catalogue, pictures: &Pictures, device: &Dev) ->
         .extension
         .clone()
         .or_else(|| same_brand.map(|service| service.extension.clone()));
-    Some(Shown {
+    Shown {
         id: Some(product.id.clone()),
         brand: product.brand.clone(),
         full_name: product.full_name(),
@@ -119,20 +119,27 @@ pub(super) fn shown(catalogue: &Catalogue, pictures: &Pictures, device: &Dev) ->
         icon: product.category.bluez_icon(),
         picture: pictures.path_for(product).display().to_string(),
         extension,
-    })
+    }
 }
 
-fn shown_by_service(service: &Service, pictures: &Pictures, device: &Dev) -> Shown {
-    let category = service.category_of(device.icon.as_deref());
-    let picture = category.map(|shape| pictures.generic(shape).display().to_string());
+fn shown_by_kind(service: Option<&Service>, pictures: &Pictures, device: &Dev) -> Shown {
+    let name = device.named().then_some(device.name.as_str());
+    let category = service
+        .and_then(|service| service.category_of(device.icon.as_deref()))
+        .or_else(|| products::likely(name, device.announced));
     Shown {
         id: None,
-        brand: service.brand.clone(),
+        brand: service
+            .map(|service| service.brand.clone())
+            .unwrap_or_default(),
         full_name: device.name.clone(),
         kind: category.map(Category::kind),
         icon: category.and_then(Category::bluez_icon),
-        picture: picture.unwrap_or_default(),
-        extension: Some(service.extension.clone()),
+        picture: pictures
+            .generic(category.unwrap_or(Category::Other))
+            .display()
+            .to_string(),
+        extension: service.map(|service| service.extension.clone()),
     }
 }
 

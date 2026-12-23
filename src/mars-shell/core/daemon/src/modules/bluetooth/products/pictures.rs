@@ -116,7 +116,7 @@ impl Pictures {
     pub(crate) fn generic(&self, category: Category) -> PathBuf {
         self.shipped
             .join(GENERIC_FOLDER)
-            .join(format!("{}.svg", category.shape()))
+            .join(format!("{}.webp", category.shape()))
     }
 
     pub(crate) fn want(&mut self, product: &Product) {
