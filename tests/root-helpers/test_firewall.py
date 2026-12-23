@@ -46,7 +46,7 @@ BLOCK6 = tuple_line("deny any any ::/0 any ::/0 in_+", firewall.BLOCK_COMMENT)
 OWN_DENY = tuple_line("deny any any 0.0.0.0/0 any 0.0.0.0/0 in")
 OWN_DENY_TO_ONE = tuple_line("deny any any 10.0.0.5 any 0.0.0.0/0 in_+")
 OWN = (tuple_line("allow tcp 8088 0.0.0.0/0 any 0.0.0.0/0 in")
-       + tuple_line("allow_log tcp 22 0.0.0.0/0 any 192.168.40.0/24 in", "ssh"))
+       + tuple_line("allow_log tcp 22 0.0.0.0/0 any 192.168.1.0/24 in", "ssh"))
 OWN6 = tuple_line("allow tcp 8088 ::/0 any ::/0 in") + tuple_line("allow udp 8088 ::/0 any ::/0 in")
 PROFILE = """\
 # a comment ufw skips too
@@ -146,7 +146,7 @@ class Reading(FirewallCase):
             {"id": "port:8088", "name": None, "about": "", "ports": ["8088/tcp", "8088/udp"],
              "from": [], "place": ""},
             {"id": "comment:ssh", "name": "ssh", "about": "", "ports": ["22/tcp"],
-             "from": ["192.168.40.0/24"], "place": ""},
+             "from": ["192.168.1.0/24"], "place": ""},
         ])
 
     def test_block_all_is_found_by_its_shape_and_left_out_of_the_allowances(self):

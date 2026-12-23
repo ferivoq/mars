@@ -4209,7 +4209,7 @@ in, one row per app profile, rule comment or port. `id` is stable: `"app:Mars Li
 "LocalSend") or the comment; null for a rule with neither: show its `ports` then ("53317/tcp,
 53317/udp"), or "All ports" when `ports` is empty. `about` is the profile's one-line
 description ("" without one). `ports` like "41000:41255/tcp", "53" (TCP and UDP), "67/udp".
-`from` the sources, empty for anywhere ("10.0.0.0/8", "fc00::/7", "192.168.40.0/24").
+`from` the sources, empty for anywhere ("10.0.0.0/8", "fc00::/7", "192.168.1.0/24").
 `place` says where the row's rules apply, in words for its sub line ("On the hotspot" for ap0, "On wg0"), "" when
 every rule is on every network, and every place when they differ ("On the hotspot and every
 network"). In ufw's order, IPv4 and IPv6 together. Mars's own rows: `app:Mars Link`
