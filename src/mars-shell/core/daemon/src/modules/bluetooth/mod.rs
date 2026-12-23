@@ -9,6 +9,7 @@ mod dual_mode_tests;
 mod goldens;
 mod nearby;
 pub(crate) mod products;
+mod soft_block;
 pub mod view;
 
 pub use nearby::Nearby;

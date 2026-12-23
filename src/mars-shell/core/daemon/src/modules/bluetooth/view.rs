@@ -335,7 +335,6 @@ pub(super) fn main(s: &Read, order: &mut Order, warn_at: i64) -> (Value, Vec<Val
     let sub = match s.state.as_str() {
         "loading" => "",
         "on" => "On",
-        "blocked" => "Off · Airplane mode",
         "turning-on" => "Turning on…",
         "turning-off" => "Turning off…",
         _ if unavailable.is_some() => "Unavailable",

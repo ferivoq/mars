@@ -4,6 +4,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::super::Watcher;
+use super::super::soft_block;
 use super::super::view::{self, ADAPTER, BLUEZ, Read};
 use super::{
     Act, Busy, CALL_WITHIN, ERROR_LASTS, FORGOT_US, Finished, device_target, remove_device,
@@ -39,7 +40,7 @@ fn connect_failure(error: &CallError) -> Option<&'static str> {
 
 fn power_failure(error: &CallError) -> String {
     if error.short_name() == "Blocked" || error.to_string().to_lowercase().contains("rfkill") {
-        "Bluetooth is blocked (airplane mode?)".into()
+        "Bluetooth is held off, maybe by a switch on this computer".into()
     } else {
         format!("Couldn't switch Bluetooth: {error}")
     }
@@ -201,7 +202,11 @@ impl Watcher {
                 .err(CmdError::not_found("no Bluetooth adapter".into()));
         };
         let conn = self.conn.clone();
+        let lift_block = on && s.state == "blocked";
         self.spawn_call(Act::Power, cmd.reply, async move {
+            if lift_block && let Err(error) = soft_block::lift(&soft_block::device()).await {
+                log::warn!("bluetooth: lifting the radio's block: {error}");
+            }
             let target = Target {
                 service: BLUEZ,
                 path: &adapter,

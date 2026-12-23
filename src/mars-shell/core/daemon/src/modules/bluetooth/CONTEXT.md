@@ -10,6 +10,14 @@ details page and the bar's Bluetooth source. Golden-tested by `goldens/bluetooth
 
 GetManagedObjects with NO_AUTO_START (asking never starts bluetoothd) and BlueZ's signals.
 
+## The radio's soft block (soft_block.rs)
+
+BlueZ refuses Powered while the kernel holds the radio's rfkill soft block (`off-blocked`), and
+systemd-rfkill brings a block back on every start, so without help the switch could never turn
+Bluetooth on again. Turning it on lifts the block first: one `struct rfkill_event` (index, type,
+operation, soft, hard) written to `/dev/rfkill`, which the seated user may write. BlueZ refuses
+only when a hardware switch holds the radio.
+
 ## Acting (actions.rs, agent.rs)
 
 A core that may act exports `org.bluez.Agent1` at `/com/marslinux/shell/bluetooth_agent` once and

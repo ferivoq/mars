@@ -225,7 +225,7 @@ subscriber leaves.
   waits to be kept).
   `disconnected` is made up by the client for commands lost when the socket dropped.
 - `msg` is the exact string the panel shows for that error ("That password didn't work. Try
-  again.", "Bluetooth is blocked (airplane mode?)"). The mapping lives in core, once.
+  again.", "Bluetooth is held off, maybe by a switch on this computer"). The mapping lives in core, once.
 - Timeouts are per command, default 30 s; `wifi.join` 180 s,
   `wifi.wps` 130 s, `bluetooth.pair` 150 s, `bluetooth.connect` 60 s, `inbox.*` file sends 300 s,
   commands that wait for a password (VPN import) none.
@@ -2823,6 +2823,7 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   trailing " [LE]" of the name the device sent (bluetooth/CONTEXT.md).
 - Commands: `bluetooth.power {on}`, `.connect|.disconnect|.pair|.pair_again|.forget {device}`,
   `.cancel_pair`, and the front door's by-name form. Prompts `bt.*`.
+- `bluetooth.power {on: true}` in state `blocked` lifts the radio's soft block first.
 - The sleep hook's power-off stays root's.
 - **As built (read-only):** + state `bluetooth.bar {kind, devices: [s], glyph, tooltip}`; a core that only observes has
   no agent and no discovery (the "other devices" are BlueZ's memory).
