@@ -88,6 +88,12 @@ QtObject {
     function linkName(link: string): string {
         return ({ cable: "Cable", wifi: "Same Wi-Fi network", wifi_direct: "Direct link", bluetooth: "Bluetooth" })[link] ?? ""
     }
+    function linkWay(link: string): string {
+        return ({ cable: "Cable", wifi: "Wi-Fi", wifi_direct: "Direct Wi-Fi", bluetooth: "Bluetooth" })[link] ?? ""
+    }
+    function connectedBy(link: string): string {
+        return link === "cable" ? "Connected with a cable" : `Connected over ${linkWay(link)}`
+    }
     function deviceCalled(name: string): string {
         const owned = name.match(/^\S+['’]s\s+(.+)$/)
         return owned ? owned[1] : name

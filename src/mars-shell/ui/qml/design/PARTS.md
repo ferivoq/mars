@@ -183,7 +183,10 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
 - The `face` is the device's wallpaper colours (up to three, src/mars-link/app/CONTEXT.md), drawn
   as `aurora.frag`: the first as the ground, the others as soft pools of light on it, so a device
   reads as a lit screen without a picture of the wallpaper, and a label on it sits on a scrim.
-  No colours: a plain `bgAlt` body. `mark` draws only an ink stroke (no face, holes or folds).
+  Its edge is the screen's own light, not a line laid on it: `Tokens.deviceEdge` px showing the
+  colours from the point across the screen, lifted towards white by `deviceEdgeLight`, so it stands
+  out from whatever colour is beside it.
+  No colours: a plain `bgAlt` body with a hairline. `mark` draws only an ink stroke (no face, holes or folds).
 - `DevicePortrait` puts one in a filled tile with a status mark (spinner, check, red cross or
   exclamation, popping on POP).
 - `LookRings` (behind a device picture, sized to `DeviceOutline.drawn`, its `corners`): thin

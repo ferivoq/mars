@@ -127,39 +127,43 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
 - Everything follows core's `link` topic (core/INTERFACE.md 3.1j; mars-link is the service).
   Core publishes before it replies, so the page keeps no copy of its own. A refused call (a dev
   core's `denied`, mars-link not running) shows in the line under the title.
-- `link.group` (the direct Wi-Fi group's state from mars-link's `GroupState`) shows one quiet row
-  above "Pair a Phone or Tablet…", "Direct Wi-Fi link is off" with the helper's words under it,
-  only while `group.state` is "error". "starting" and "waiting" (Wi-Fi not connected yet) say
-  nothing, and the Devices panel never shows it.
-- Pairing is a card that grows open under "Pair a Phone or Tablet…" (the row's `detail`, no
-  chevron), once core's code is in; it stays made while it folds, drawing the last pairing it
-  showed. Left a stage (`pairStage`) with three faces that blur into each other (`BlurFade`):
-  the pairing code, the setup network's Wi-Fi code, and the asking device (`DevicePortrait`:
-  `DeviceOutline` from core's `asking.screen`, the fallback phone shape when the device told
-  none, with a spinner, a check or a red mark). Right its words and buttons. Codes are `QrTile`
-  on `paper` (black on white in both themes: phone cameras read light-on-dark codes badly) at
-  `qrScanTarget`; a stale code is covered by `QrTile.over` ("Expired", "A phone joined").
-  `QrTile` pads every code by at least `qrQuietModules` (4) modules.
+- The page is about what is set once: which devices are paired, what each may do unasked, and what
+  holds for all of them. Turning a device's camera, sound, microphone, screen or pointer on is the
+  Devices panel's (and Arrangement's), and is left out here on purpose.
+- Pictures (`screen`, `face`) come from the `arrangement` topic by device key: `paired` has the ones
+  out of reach, `devices` the linked ones. `link.devices` is not followed: it is built only while
+  the panel or shelf shows, and Settings, another process, has no say in `ui.shown`.
+- `PhonesStage` holds one of three things: the devices (`DeviceStage`), the pairing card, or, with
+  nothing paired, the invitation. The rows under it are the picked device's: the first one when the
+  page opens (core puts linked ones first), and a newly paired one at once. They are built anew for
+  each pick, so an answer still on its way never lands on another device's switch.
+- `DeviceStage` sizes its cells so that about half a device always lies under the right-hand fade
+  when they don't all fit, and comes to rest on whole cells so it stays that way: the cut device is
+  what says the row scrolls. The scroll bar is always shown then, and thick enough to drag, since
+  a mouse has no sideways scroll; the mouse wheel moves one device per notch.
+- "Rescan nearby devices" (`link.look` without a key) shows only while some device is out of reach.
+- "Direct Wi-Fi link" words `link.group`'s "error" with the helper's reason. "starting" and
+  "waiting" (Wi-Fi not connected yet) say nothing.
+- The pairing card: left a stage (`pairStage`) with three faces that blur into each other
+  (`BlurFade`): the pairing code, the setup network's Wi-Fi code, and the asking device
+  (`DevicePortrait`: `DeviceOutline` from core's `asking.screen`, the fallback phone shape when the
+  device told none, with a spinner, a check or a red mark). Right its words and buttons. Codes are
+  `QrTile` on `paper` (black on white in both themes: phone cameras read light-on-dark codes
+  badly); a stale code is covered by `QrTile.over` ("Expired", "A phone joined"). `QrTile` pads
+  every code by at least `qrQuietModules` (4) modules, and spins while the code is made, which can
+  take ~10 s (mars-link raises a Wi-Fi Direct group first).
 - What the card says is worked out from core alone: `pairing.ended`, `asking` (and `answered`),
   and `setup` (a network up with no finished download is step 1, "A phone joined" once one is
   on it, with the download's progress; after a download the pairing code is step 2). Only the
-  moment between pressing "The phone doesn't have mars-link yet" and core's answer is the
-  page's own (`setupAsk`, held until `setup` is up or the call fails). The countdown counts to
-  `closes_at` once a second while shown.
+  moment between pressing "Get the app first" and core's answer is the page's own (`setupAsk`, held
+  until `setup` is up or the call fails). The countdown counts to `closes_at` once a second while
+  shown.
 - A device that scanned the code is named with Decline and Pair; nothing takes focus then, so a
-  key pressed by habit never pairs a stranger. Core keeps a "paired" pairing published (it
-  stops only the pairing window and setup network); the page folds the card `pairedHoldMs`
-  after it reads "paired" (`pairedHold`, `livePairing` null from then) and sends nothing, so
-  the "Pair a Phone or Tablet…" row is free again; the device is already at the top of the list (core lists
-  the newest first). The row doesn't arrive with motion yet: `Arrive` around a `SettingsRow`
-  breaks its group corners and dividers (they read the Column's `Positioner`).
-- The row spins only after `pendingShownAfterMs`: making the code can take ~10 s (mars-link
-  raises a Wi-Fi Direct group first), often it is quick.
+  key pressed by habit never pairs a stranger. Core keeps a "paired" pairing published (it stops
+  only the pairing window and setup network); the stage goes back to the devices `pairedHoldMs`
+  after it reads "paired" and sends nothing.
 - Leaving the page (another section) sends `link.cancel`; closing Settings needs nothing: core's
   link module calls it off when `settings.window` turns closed.
-- Remove… asks in a Menu heading, as Camera's presets do. A row's dot is on while linked.
-- A device's row opens (one at a time, `RowAccordion` as on Sounds) into its own settings:
-  "Open shared links" (`link.open_links`, shows `opens_links`).
 
 ## Keyboard & Mouse
 
