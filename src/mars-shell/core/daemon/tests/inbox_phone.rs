@@ -2,6 +2,10 @@
     clippy::unwrap_used,
     reason = "a test stops at the first value it didn't expect, at the line that met it"
 )]
+#![expect(
+    clippy::used_underscore_binding,
+    reason = "zbus's interface macro passes on the arguments a fake ignores"
+)]
 
 pub mod common;
 
@@ -124,6 +128,7 @@ impl Phone {
 }
 
 #[zbus::interface(name = "org.mars.Inbox1")]
+#[expect(clippy::unused_self, reason = "zbus serves a fake through &self")]
 impl Phone {
     fn answer(&self) {
         self.log("Answer");

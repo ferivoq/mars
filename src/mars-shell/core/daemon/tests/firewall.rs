@@ -6,6 +6,7 @@
 pub mod common;
 
 use std::env;
+use std::fmt::Write as _;
 use std::fs;
 use std::io::BufRead;
 use std::io::BufReader;
@@ -139,9 +140,11 @@ impl Machine {
         fs::create_dir_all(&net).unwrap();
         let mut table = "  sl  local_address rem_address   st\n".to_string();
         for (port, owner) in sockets {
-            table += &format!(
-                "0: 00000000:{port:04X} 00000000:0000 0A 00000000:00000000 00:00000000 00000000 {owner} 0 {port}\n"
-            );
+            writeln!(
+                table,
+                "0: 00000000:{port:04X} 00000000:0000 0A 00000000:00000000 00:00000000 00000000 {owner} 0 {port}"
+            )
+            .unwrap();
         }
         fs::write(net.join("tcp"), table).unwrap();
     }
