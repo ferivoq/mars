@@ -7,9 +7,14 @@ aren't yours.
 
 ## Layout
 
-- `packages/`: a Bun workspace. `packages/web` is the site: Vite, React, Tailwind 4, motion.
-  Pages are in `src/pages` (`landing/` is the home page, `mockups/` holds hero trials), shared
-  pieces in `src/ui` and `src/components`, and the planet mark in `src/brand`.
+- `packages/`: a Bun workspace. `packages/web` is the site: Astro (static output), Tailwind 4,
+  and Preact for the two parts that hold state. In `packages/web/src`:
+  - `pages/`: one file per address, `llms.txt` and `sitemap.xml` included.
+  - `layouts/Page.astro`: everything in `<head>`.
+  - `landing/`: the home page, one folder or file per section.
+  - `ui/`: pieces sections share. `browser/`: code that runs in the visitor's browser and more
+    than one section uses. `theme/`: colour schemes and springs, worked out at build time.
+  - `data/`: every fact the page states. `seo/`: what crawlers read, built from `data/`.
 - `packages/web/wrangler.jsonc`: served as static assets from Cloudflare Workers on
   `getmars.dev` and `www.getmars.dev`. `packages/web/worker` answers what isn't a file:
   `/download` and `/download.sha256` redirect to the newest ISO, which `latest.json` in the ISO
@@ -38,39 +43,50 @@ aren't yours.
 ## Commands
 
 From `packages/`: `bun install`, `bun run web:dev`, `bun run typecheck`, `bun run fmt-lint`
-(Biome) and `bun run web:build`. A push to `main` that touches `packages/` deploys the site
-(`.github/workflows/website.yml`: lint, typecheck, build with the demo from the `web-demo`
-release, then `wrangler deploy`); pull requests get the checks only. To deploy by hand, only
-when asked, run `bunx wrangler deploy` in `packages/web` after a build. `fmt-lint` rewrites
-every file under `packages/`, the packaged demo in `public/try` included: to check your own
-work, run `bunx biome check --write PATH...` on your files.
+(Biome) and `bun run web:build`. Node 22.23 or newer is needed. A push to `main` that touches
+`packages/` or `theme/schemes/` deploys the site (`.github/workflows/website.yml`: lint,
+typecheck, build with the demo from the `web-demo` release, then `wrangler deploy`); pull
+requests get the checks only. To deploy by hand, only when asked, run `bunx wrangler deploy` in
+`packages/web` after a build. `fmt-lint` rewrites every file under `packages/`, the packaged
+demo in `public/try` included: to check your own work, run `bunx biome check --write PATH...`
+on your files.
+
+## Keeping it fast
+
+`web:build` ends with `tools/budget.ts`, which fails the build when the page, the scripts it
+starts with, all scripts together or the preloaded fonts outgrow their limit (compressed
+sizes). Raise a limit only for something the visitor gets for it.
+
+- A section is an `.astro` file and ships no script. One that reacts to the visitor adds a
+  `<script>` that imports a plain `.ts` module and finds its elements by `data-` attributes.
+- Preact is for a part whose markup follows its state (the headline words, the launcher box).
+  Give it `client:idle` or `client:visible`, never `client:load`.
+- Work below the fold waits for `browser/inView.ts`. Animation loops stop when their springs
+  rest or the element leaves the screen.
+- Motion is CSS or the Web Animations API, with curves from `theme/springCurve.ts`. No
+  animation library.
+- Images go through `astro:assets` (`ui/Screenshot.astro`), so they get AVIF, WebP and a
+  `srcset`. Fonts are the two preloaded Latin files named in `astro.config.ts`.
+- CSS is inlined into the page, and the schemes' colours are `data-scheme` rules written at
+  build time.
 
 ## What search engines and language models read
 
-Most crawlers don't run JavaScript, so the build writes the page out for them:
+Most crawlers don't run JavaScript. The build writes every page as HTML, and the home page's
+structured data, `llms.txt`, `llms-full.txt` and `sitemap.xml` (`src/seo`) come from the data
+the page itself draws: `data/about.ts`, `data/release.ts`, `data/facts.ts` and
+`data/everything.ts`. A fact the page states goes in one of those files, never only in a
+component, so the page and what crawlers read can't disagree.
 
-- `web:build` ends with `prerender.ts`: it renders the home page (`src/entry-server.tsx`) into
-  `dist/index.html`, and the browser takes that markup over (`hydrateRoot` in `main.tsx`)
-  instead of drawing it again. So every component must render without a browser, and its
-  first render there must match the one in the browser. A value only the browser knows (the
-  time, the time zone, anything random) goes through `utils/useBrowserValue`.
-- The same step writes the structured data in `<head>`, `llms.txt`, `llms-full.txt` and
-  `sitemap.xml` (`src/seo`) from the data the page itself draws: `lib/about.ts`,
-  `lib/release.ts`, `sections/facts/facts.ts` and `sections/index/everything.ts`. A fact the
-  page states goes in one of those files, never only in a component, so the page and what
-  crawlers read can't disagree.
-- The title, description and social card are in `index.html`; the demo's are in
+- The title, description and social card are in `pages/index.astro`; the demo's are in
   `tools/web-mars/page/index.html`.
-- An address that doesn't exist gets `public/404.html` with a real 404 (`wrangler.jsonc`), so
-  a new page needs its own prerendered file, not only a route.
+- An address that doesn't exist gets `pages/404.astro` with a real 404 (`wrangler.jsonc`).
 
 ## Taking from the repo
 
 The site describes this repo, so it takes its facts and look from here, not from copies:
 
 - Product words: `src/mars-shell/GLOSSARY.md` and the other glossaries in `GLOSSARY-MAP.md`.
-- Themes and colours: `theme/`.
+- Themes and colours: `theme/`. `theme/schemes.ts` reads `theme/schemes/*.toml` at build time;
+  only the site's own `mars` scheme is written there.
 - Icons, wallpapers and shell screens: the shell sources.
-
-A copied value, such as the colour ramp in `src/lib/palette.ts`, drifts away from the desktop.
-Read it from the repo at build time when you touch it.
