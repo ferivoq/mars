@@ -80,6 +80,7 @@ Item {
             aurChecked: given.aur_checked !== false, aurChecking: given.aur_checking === true,
             aurChosen: given.aur_chosen ?? [],
             endsHolds: given.ends_holds === true, held: given.held ?? null, replaces: given.replaces ?? [],
+            removes: given.removes ?? [], aurWaits: given.aur_waits === true,
             services: { start: given.services?.start ?? [], join: given.services?.join ?? [] }
         }
     }

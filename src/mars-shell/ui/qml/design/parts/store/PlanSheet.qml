@@ -19,6 +19,8 @@ WindowDialog {
     signal aurPicked(bases: list<string>)
 
     readonly property list<var> packages: plan?.packages ?? []
+    readonly property list<var> removes: plan?.removes ?? []
+    readonly property list<var> packageLines: removes.map(blocker => ({ name: blocker.name, to: blocker.version, reason: "blocks" })).concat(packages)
     readonly property bool newsBlocks: news.some(note => note.blocking === true && !handled.includes(note.id))
     readonly property bool aurSpoken: aurUpdates.length > 0 || (plan?.aurUnread ?? []).length > 0
                                       || plan?.aurChecked === false || plan?.aurChecking === true
@@ -120,6 +122,12 @@ WindowDialog {
         const replaced = plan?.replaces ?? []
         return replaced.length === 0 ? "" : `Replaces ${Format.names(replaced, replaced.length)}`
     }
+    function blockerWords(blocker: var): string {
+        const needs = blocker.goes ? `It needs ${blocker.blocks}, which this update removes.` : `It needs an older ${blocker.blocks}.`
+        const after = blocker.app ? "Your files stay, and you can try installing it again after the update."
+                                  : "None of your package sources has it, and nothing that stays needs it."
+        return `${needs} ${after}`
+    }
     function servicesWords(): string {
         const started = plan?.services?.start ?? []
         if (started.length === 0)
@@ -195,6 +203,16 @@ WindowDialog {
                 text: "Couldn't check Arch news"
             }
             Repeater {
+                model: sheet.removes
+                delegate: PlanRemoval {
+                    required property var modelData
+                    width: sheet.cardWidth
+                    name: modelData.name
+                    words: sheet.blockerWords(modelData)
+                }
+            }
+            Hairline { width: parent.width; visible: sheet.removes.length > 0 }
+            Repeater {
                 model: sheet.news
                 delegate: NewsNote {
                     id: note
@@ -207,13 +225,20 @@ WindowDialog {
                     onDismissed: sheet.markRead(note.modelData.id)
                 }
             }
+            Txt {
+                width: parent.width
+                visible: sheet.plan?.aurWaits === true
+                role: "caption"
+                wrapMode: Text.Wrap
+                text: "Updates from the AUR can go after this one"
+            }
             PackageFold {
                 id: packageFold
                 width: parent.width
                 visible: sheet.packages.length > 0
                 text: "Packages"
                 open: sheet.listOpen
-                model: sheet.packages
+                model: sheet.packageLines
                 onToggled: sheet.listOpen = !sheet.listOpen
                 delegate: PlanPackage {
                     required property var modelData
@@ -265,7 +290,7 @@ WindowDialog {
             visible: sheet.canContinue
             enabled: !sheet.newsBlocks && !sheet.running && !sheet.nothingToDo
             kind: "primary"
-            text: "Continue"
+            text: sheet.removes.length > 0 ? "Remove and Update" : "Continue"
             onClicked: sheet.continued()
         }
     ]
