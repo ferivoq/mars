@@ -107,7 +107,7 @@ WindowDialog {
         if (nothingPlanned)
             return aurSpoken ? "Everything else is up to date" : "Everything is up to date"
         const first = plan.systemFirst
-        if (first !== null)
+        if (first !== null && first.count > 0)
             return `Installing ${plan.title} updates your system first: ${Format.count(first.count, "package", "packages")}, ${Format.bytes(first.download)}, ${first.restart ? "restart needed" : "no restart needed"}`
         const parts = [Format.count(packages.length, "package", "packages")]
         if (plan.download > 0)
