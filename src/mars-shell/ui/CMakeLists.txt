@@ -178,6 +178,8 @@ set(MARS_UI_SHARED_SOURCES
     src/design/rowlines.h src/design/rowlines.cpp
     src/design/pixelsnap.h src/design/pixelsnap.cpp
     src/design/onscreen.h src/design/onscreen.cpp
+    src/design/liquid.h src/design/liquid.cpp
+    src/design/liquidtexture.h src/design/liquidtexture.cpp
     src/design/terminalpicture.h src/design/terminalpicture.cpp
     src/design/wholetextedit.h src/design/wholetextedit.cpp
     src/motion/zoom.h src/motion/zoom.cpp

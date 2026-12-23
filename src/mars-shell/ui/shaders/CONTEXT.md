@@ -129,6 +129,8 @@ batch's z order, so a material's vertex shader uses locations 0-6 only.
   dome a two-falloff halo on the lit side. The card's rounded corner cuts it (`radius`).
 - `flow.frag`: the Settings hero tile: two sine fields mixing bg, accent and green, and a white
   glow orbiting once per `time` cycle of 6 s; every term is periodic in it, so time can run on.
+  `carried` is a `Liquid`: how far, in px, the liquid has moved what is drawn at each point. All
+  zero, it is the plain animation.
 - `glassdigits.frag`: the lock clock's glass (`GlassClock`): `mask` is the digits' stencil,
   `wall` the backdrop's blurred texture and `wallRect` where the clock sits on it. `melt`
   thresholds the stencil's alpha (0.36-0.52) while two digits blur into each other; `solid`

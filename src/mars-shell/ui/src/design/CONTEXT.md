@@ -138,6 +138,15 @@ a transform (layout untouched), checked each drawn frame and after each swap, so
 moves of its parents and costs nothing while nothing draws. `layer.smooth` was the other
 answer and blurred the text. An item with its own `transform` list or a scale doesn't use it.
 
+## Liquid
+
+An item that draws nothing: it is a texture provider, set as a ShaderEffect's sampler, holding
+`liquidmath`'s carried distances in px (x, y in the first two channels of a 53 x 28 RGBA16F texture;
+QRhi has no two-channel half float). It is on the window's frame clock from the first move or press
+until everything is within a quarter pixel of its place, then clears to exactly zero and stops. The
+provider and its texture belong to the render thread, which is why they are let go through a render
+job.
+
 ## OnScreen
 
 `visible` and `Window.visible` stay true for a window on a Hyprland workspace that isn't shown,

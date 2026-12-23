@@ -250,8 +250,8 @@ Their notes are in `devices/CONTEXT.md` (Arrangement's also holds the Night Ligh
 ## Its parts in qml/design
 
 `FlowTile` (`flow.frag` on a render-thread UniformAnimator, only while its window is active;
-a moving pointer stirs the fluid: the colours near it are carried by its springs' speed and
-settle back when it stops, so hover costs uniforms only),
+the pointer moves its colours as a thick liquid, `Liquid` in src/design/CONTEXT.md, and they flow
+back to the plain animation in about 5 s),
 `Segmented` (thumb edges on LEAD and TRAIL), `Pending` (true after `pendingShownAfterMs`),
 `RecolourEffect` (an invisible Image is its own texture provider), `CompareDivider` +
 `PictureLabel` (shared by the picture compare and the screen preview) and `ScreenPreview`: a
