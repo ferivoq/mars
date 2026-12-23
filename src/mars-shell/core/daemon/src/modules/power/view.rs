@@ -84,7 +84,8 @@ pub(super) fn mode(
     let note = if ac {
         format!(
             "{} while plugged in",
-            info::mode(info::AC_PROFILE).map_or("", |m| m.label)
+            info::mode(info::kept_mode(state, choices, info::PoweredBy::Charger))
+                .map_or("", |m| m.label)
         )
     } else if state.get("saver").is_some_and(py::truthy) && current == "low-power" {
         "Battery saver".into()

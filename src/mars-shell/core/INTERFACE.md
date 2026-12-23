@@ -3473,7 +3473,8 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   lid shut. `send power back` (hypridle's resume) ends a due idle sleep, and `arrangement.lid`
   showing the lid open ends a due shut lid. Only core's modules may send `power.lid_shut_held`.
   Only a live, acting core starts `mars-sleep`.
-- Commands: `power.mode {name}`, `power.limit {value}` (50-100 step 5; ctl checks the range too),
+- Commands: `power.mode {name}` (kept for the power source it was picked on: power.json's `profile` on
+  battery, `charger_profile` on the charger), `power.limit {value}` (50-100 step 5; ctl checks the range too),
   `power.full_once {on}`, `power.firmware {id, on}`, `power.cpu_now` -> `{load, temp}` (bar tooltip),
   `power.awake {on, for_s?}` (acting only; `failed` when logind refuses the inhibitor).
 - Files: `power.json`, `power-history.jsonl`, `power-health.jsonl` in `~/.local/state/mars`. Writes to

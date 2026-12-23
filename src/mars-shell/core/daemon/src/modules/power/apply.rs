@@ -7,7 +7,7 @@ use serde_json::Value;
 use thiserror::Error;
 
 use super::info::{
-    self, CHARGE_TYPE_CUSTOM, CHARGE_TYPE_STANDARD, ChargeTypes, FULL, FirmwareSwitch, PoweredBy,
+    self, CHARGE_TYPE_CUSTOM, CHARGE_TYPE_STANDARD, ChargeTypes, FULL, FirmwareSwitch,
 };
 use super::sys::{self, CHARGE_START, CHARGE_TYPES, ModeSource, PROFILE, ROOT_SOCKET, Sys};
 use crate::util::root_socket::{self, RootFailure};
@@ -113,9 +113,7 @@ impl Sys {
         {
             self.set_energy_preference_where_allowed(preference);
         }
-        if powered_by == PoweredBy::Battery {
-            self.save_state(vec![("profile", profile.into())])?;
-        }
+        self.save_state(vec![(powered_by.kept_mode_key(), profile.into())])?;
         Ok(())
     }
 

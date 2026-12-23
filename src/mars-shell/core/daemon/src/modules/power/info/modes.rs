@@ -1,3 +1,5 @@
+use serde_json::{Map, Value};
+
 pub(crate) struct PowerMode {
     pub profile: &'static str,
     pub label: &'static str,
@@ -21,6 +23,21 @@ impl PoweredBy {
             PoweredBy::Charger
         } else {
             PoweredBy::Battery
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn kept_mode_key(self) -> &'static str {
+        match self {
+            PoweredBy::Battery => "profile",
+            PoweredBy::Charger => "charger_profile",
+        }
+    }
+
+    fn default_mode(self) -> &'static str {
+        match self {
+            PoweredBy::Battery => "balanced",
+            PoweredBy::Charger => "performance",
         }
     }
 }
@@ -67,6 +84,19 @@ const MODES: [PowerMode; 4] = [
 #[must_use]
 pub(crate) fn mode(profile: &str) -> Option<&'static PowerMode> {
     MODES.iter().find(|m| m.profile == profile)
+}
+
+#[must_use]
+pub(crate) fn kept_mode<'a>(
+    state: &'a Map<String, Value>,
+    offered: &[String],
+    powered_by: PoweredBy,
+) -> &'a str {
+    state
+        .get(powered_by.kept_mode_key())
+        .and_then(Value::as_str)
+        .filter(|kept| offered.iter().any(|choice| choice == kept))
+        .unwrap_or(powered_by.default_mode())
 }
 
 #[must_use]
