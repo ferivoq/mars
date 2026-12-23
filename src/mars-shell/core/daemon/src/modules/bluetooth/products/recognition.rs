@@ -3,6 +3,7 @@ use std::collections::HashMap;
 
 use super::advert::{Advert, ProductKey, Scheme};
 use super::catalogue::{Catalogue, ProductIndex, ServiceIndex};
+use super::colours::ColourIndex;
 use super::names::NameMatches;
 use super::remembered::Remembered;
 use super::samsung::PairTag;
@@ -30,23 +31,24 @@ impl Source {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Recognised {
     pub product: ProductIndex,
+    pub colour: Option<ColourIndex>,
     pub source: Source,
 }
 
 const MOST_TWINS_KEPT: usize = 64;
 
 #[derive(Default)]
-pub(crate) struct Twins(HashMap<String, ProductIndex>);
+pub(crate) struct Twins(HashMap<String, Recognised>);
 
 impl Twins {
-    fn keep(&mut self, path: &str, product: ProductIndex) {
+    fn keep(&mut self, path: &str, twin: Recognised) {
         if self.0.len() >= MOST_TWINS_KEPT && !self.0.contains_key(path) {
             self.0.clear();
         }
-        self.0.insert(path.to_string(), product);
+        self.0.insert(path.to_string(), twin);
     }
 
-    fn product_of(&self, path: &str) -> Option<ProductIndex> {
+    fn known_as(&self, path: &str) -> Option<Recognised> {
         self.0.get(path).copied()
     }
 }
@@ -90,38 +92,53 @@ impl Recogniser<'_> {
     }
 
     fn own_product(&mut self, device: &Dev) -> Option<Recognised> {
-        let found = |product, source| Some(Recognised { product, source });
+        let found = |product, colour, source| {
+            Some(Recognised {
+                product,
+                colour,
+                source,
+            })
+        };
         if let Some(advert) = device.advert
             && let Some(product) = self.catalogue.by_key(advert.key)
         {
-            return found(product, Source::Advert(advert.key.scheme));
+            let colour = self.colour_of(product, device);
+            return found(product, colour, Source::Advert(advert.key.scheme));
         }
-        if let Some(product) = self
+        if let Some((product, colour)) = self
             .remembered
-            .product_id(&device.address)
-            .and_then(|id| self.catalogue.by_id(id))
+            .art_folder(&device.address)
+            .and_then(|folder| self.catalogue.by_art_folder(folder))
         {
-            return found(product, Source::Remembered);
+            return found(product, colour, Source::Remembered);
         }
-        if let Some(product) = self
-            .twins
-            .product_of(&device.path)
-            .filter(|_| device.paired)
-        {
-            return found(product, Source::Twin);
+        if let Some(twin) = self.twins.known_as(&device.path).filter(|_| device.paired) {
+            return Some(twin);
         }
         if let Some(product) = device
             .model_number
             .and_then(|number| self.catalogue.by_model_number(number))
         {
-            return found(product, Source::ModelNumber);
+            return found(product, None, Source::ModelNumber);
         }
         if !device.named() {
             return None;
         }
         let product = self.names.product_named(self.catalogue, &device.name)?;
         self.fits(product, device).then_some(())?;
-        found(product, Source::Name)
+        found(product, None, Source::Name)
+    }
+
+    fn colour_of(&self, product: ProductIndex, device: &Dev) -> Option<ColourIndex> {
+        let heard = device
+            .heard
+            .iter()
+            .find_map(|advert| self.catalogue.colour_by_key(product, advert.key));
+        heard.or_else(|| {
+            let folder = self.remembered.art_folder(&device.address)?;
+            let (remembered, colour) = self.catalogue.by_art_folder(folder)?;
+            colour.filter(|_| remembered == product)
+        })
     }
 
     fn own_service(&self, device: &Dev) -> Option<ServiceIndex> {
@@ -139,17 +156,19 @@ impl Recogniser<'_> {
     }
 
     fn link_twins(&mut self, devices: &mut [Dev]) {
-        for (advert, product) in unpaired_adverts(devices) {
+        for (advert, recognised) in unpaired_adverts(devices) {
+            let product = recognised.product;
             if devices[advert].seeks_twin()
                 && let Some(twin) = self.twin_of(devices, advert, product)
             {
-                devices[twin].product = Some(Recognised {
-                    product,
+                let known_as = Recognised {
                     source: Source::Twin,
-                });
+                    ..recognised
+                };
+                devices[twin].product = Some(known_as);
                 devices[twin].twin_of = Some(devices[advert].path.clone());
                 devices[advert].pairs_through = Some(devices[twin].path.clone());
-                self.twins.keep(&devices[twin].path, product);
+                self.twins.keep(&devices[twin].path, known_as);
                 devices[advert].hidden = true;
                 continue;
             }
@@ -185,18 +204,13 @@ pub(crate) fn owned(devices: &[Dev], product: ProductIndex) -> bool {
         .any(|device| device.paired && device.is(product))
 }
 
-fn unpaired_adverts(devices: &[Dev]) -> Vec<(usize, ProductIndex)> {
-    let mut adverts: Vec<(usize, ProductIndex)> = devices
+fn unpaired_adverts(devices: &[Dev]) -> Vec<(usize, Recognised)> {
+    let mut adverts: Vec<(usize, Recognised)> = devices
         .iter()
         .enumerate()
         .filter(|(_, device)| !device.paired)
-        .filter_map(|(at, device)| match device.product {
-            Some(Recognised {
-                product,
-                source: Source::Advert(_),
-            }) => Some((at, product)),
-            _ => None,
-        })
+        .filter_map(|(at, device)| Some((at, device.product?)))
+        .filter(|(_, recognised)| matches!(recognised.source, Source::Advert(_)))
         .collect();
     adverts.sort_by(|(a, _), (b, _)| devices[*b].signal().total_cmp(&devices[*a].signal()));
     adverts

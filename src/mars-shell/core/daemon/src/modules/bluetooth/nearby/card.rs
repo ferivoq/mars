@@ -5,7 +5,9 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
-use super::super::products::{self, Catalogue, Pictures, ProductIndex, Source};
+use super::super::products::{
+    self, Catalogue, ColourIndex, Pictures, ProductIndex, Recognised, Source,
+};
 use super::super::view::{Dev, Read};
 use super::monitor::{CLOSE_DBM, FOUND_DUE_WITHIN, Sighting};
 
@@ -34,6 +36,7 @@ pub(super) enum Then {
 pub(super) struct Card {
     pub advert: String,
     pub product: ProductIndex,
+    pub colour: Option<ColourIndex>,
     pub step: Step,
     pub reveal: Reveal,
 }
@@ -118,12 +121,12 @@ impl Cards {
         if self.current.is_some() {
             return;
         }
-        let Some((advert, product)) = read
+        let Some((advert, recognised)) = read
             .devices
             .iter()
             .filter(|device| self.close.contains(&device.path) && !device.paired)
-            .filter_map(|device| product_in_pairing_mode(device).map(|product| (device, product)))
-            .filter(|(_, product)| {
+            .filter_map(|device| Some((device, known_in_pairing_mode(device)?)))
+            .filter(|(_, Recognised { product, .. })| {
                 !self.declined.contains(product) && !products::owned(&read.devices, *product)
             })
             .max_by(|(a, _), (b, _)| a.signal().total_cmp(&b.signal()))
@@ -132,7 +135,8 @@ impl Cards {
         };
         self.current = Some(Card {
             advert: advert.path.clone(),
-            product,
+            product: recognised.product,
+            colour: recognised.colour,
             step: Step::Offered,
             reveal: Reveal::Undecided,
         });
@@ -278,6 +282,7 @@ impl Cards {
             return json!({"on": false});
         };
         let product = catalogue.product(card.product);
+        let art = catalogue.art(card.product, card.colour);
         let (step, device, words) = match &card.step {
             Step::Offered => ("offered", card.advert.as_str(), None),
             Step::Looking { .. } => ("connecting", card.advert.as_str(), None),
@@ -289,8 +294,8 @@ impl Cards {
             "on": true, "step": step, "device": device, "error": words,
             "name": product.name, "full_name": product.full_name(), "brand": product.brand,
             "kind": product.category.kind(),
-            "picture": pictures.path_for(product).display().to_string(),
-            "intro": pictures.intro_for(product).map(|intro| intro.display().to_string()),
+            "picture": pictures.path_for(art).display().to_string(),
+            "intro": pictures.intro_for(art).map(|intro| intro.display().to_string()),
         })
     }
 }
@@ -310,10 +315,10 @@ fn close_in_the_mirror(device: &Dev) -> bool {
     !device.paired && device.in_pairing_mode() && device.signal() >= f64::from(CLOSE_DBM)
 }
 
-fn product_in_pairing_mode(device: &Dev) -> Option<ProductIndex> {
+fn known_in_pairing_mode(device: &Dev) -> Option<Recognised> {
     let recognised = device.product?;
     let by_its_advert = matches!(recognised.source, Source::Advert(_));
-    (by_its_advert && device.in_pairing_mode()).then_some(recognised.product)
+    (by_its_advert && device.in_pairing_mode()).then_some(recognised)
 }
 
 fn device_to_pair(read: &Read, advert: &str) -> Option<String> {

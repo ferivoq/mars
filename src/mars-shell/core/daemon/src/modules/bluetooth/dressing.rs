@@ -63,13 +63,13 @@ impl Dressing {
             if let Some(recognised) = device.product
                 && (device.paired || (panel_shown && device.listed_when_found()))
             {
-                let product = self.catalogue.product(recognised.product);
+                let art = self.catalogue.art(recognised.product, recognised.colour);
                 let wanted = if device.paired {
                     Wanted::StillAndIntro
                 } else {
                     Wanted::Still
                 };
-                self.pictures.want(product, wanted, Instant::now());
+                self.pictures.want(art, wanted, Instant::now());
             }
             device.shown = Some(shown(self.catalogue, &self.pictures, device));
         }
@@ -88,8 +88,8 @@ impl Dressing {
             else {
                 continue;
             };
-            let id = &self.catalogue.product(recognised.product).id;
-            changed |= self.remembered.remember(&device.address, id);
+            let art = self.catalogue.art(recognised.product, recognised.colour);
+            changed |= self.remembered.remember(&device.address, &art.folder());
         }
         if changed {
             self.save();
@@ -115,6 +115,7 @@ pub(super) fn shown(catalogue: &Catalogue, pictures: &Pictures, device: &Dev) ->
         return shown_by_kind(service, pictures, device);
     };
     let product = catalogue.product(recognised.product);
+    let art = catalogue.art(recognised.product, recognised.colour);
     let same_brand = service.filter(|service| {
         service.brand == product.brand && service.categories.contains(&product.category)
     });
@@ -128,9 +129,9 @@ pub(super) fn shown(catalogue: &Catalogue, pictures: &Pictures, device: &Dev) ->
         full_name: product.full_name(),
         kind: Some(product.category.kind()),
         icon: product.category.bluez_icon(),
-        picture: pictures.path_for(product).display().to_string(),
+        picture: pictures.path_for(art).display().to_string(),
         intro: pictures
-            .intro_for(product)
+            .intro_for(art)
             .filter(|_| device.paired)
             .map(|intro| intro.display().to_string()),
         extension,

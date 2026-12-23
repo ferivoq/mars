@@ -134,7 +134,7 @@ impl<'c> Watching<'c> {
         self.cards.offer(&read);
         if !had_card && let Some(card) = &self.cards.current {
             self.pictures
-                .seen_again(self.catalogue.product(card.product));
+                .seen_again(self.catalogue.art(card.product, card.colour));
         }
         if let Some(target) = self.cards.follow(&read, now) {
             self.pair(&target);
@@ -155,10 +155,10 @@ impl<'c> Watching<'c> {
 
     fn publish(&mut self) {
         if let Some(card) = &self.cards.current {
-            let product = self.catalogue.product(card.product);
+            let art = self.catalogue.art(card.product, card.colour);
             let now = Instant::now();
-            self.pictures.want(product, Wanted::StillAndIntro, now);
-            let arriving = self.pictures.arriving(product);
+            self.pictures.want(art, Wanted::StillAndIntro, now);
+            let arriving = self.pictures.arriving(art);
             self.cards.hold_for_picture(arriving, now);
         }
         let state = self.cards.state(self.catalogue, &self.pictures);

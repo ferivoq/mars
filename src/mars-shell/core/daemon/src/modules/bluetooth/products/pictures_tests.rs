@@ -6,6 +6,7 @@ use serde_json::json;
 use tokio::time::Instant;
 
 use super::catalogue::Catalogue;
+use super::colours::Art;
 use super::pictures::{Pictures, Wanted};
 use super::tests::{catalogue, device, objects, scratch};
 use crate::modules::bluetooth::dressing::shown;
@@ -51,8 +52,9 @@ impl Folders {
     }
 }
 
-fn product<'c>(catalogue: &'c Catalogue, id: &str) -> &'c super::catalogue::Product {
-    catalogue.product(catalogue.by_id(id).expect("listed"))
+fn product<'c>(catalogue: &'c Catalogue, folder: &str) -> Art<'c> {
+    let (product, colour) = catalogue.by_art_folder(folder).expect("listed");
+    catalogue.art(product, colour)
 }
 
 #[tokio::test]
@@ -193,4 +195,21 @@ async fn only_a_paired_devices_row_carries_its_intro() {
     };
     assert_eq!(row_intro(true), Some(intro.display().to_string()));
     assert_eq!(row_intro(false), None);
+}
+
+#[tokio::test]
+async fn a_colours_art_is_kept_apart_from_the_products_usual_one() {
+    let folders = Folders::new("colour");
+    folders.keep(COMMIT, "marshall-emberton-ii", "still.webp");
+    let cream = folders.keep(COMMIT, "marshall-emberton-ii/cream", "still.webp");
+    let catalogue = catalogue();
+    let in_cream = product(&catalogue, "marshall-emberton-ii/cream");
+    let mut pictures = folders.pictures();
+    pictures.want(in_cream, Wanted::Still, Instant::now());
+    while pictures.arriving(in_cream) {
+        pictures.changed().await;
+    }
+    assert_eq!(pictures.path_for(in_cream), cream);
+    let usual = product(&catalogue, "marshall-emberton-ii");
+    assert_eq!(pictures.path_for(usual), folders.generic("speaker"));
 }

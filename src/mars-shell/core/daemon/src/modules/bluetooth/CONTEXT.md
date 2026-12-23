@@ -236,6 +236,12 @@ one product: the bud whose address the tag ends is kept, else one in pairing mod
 strongest. Every other is hidden, so there is one row, and a card that came for any of them pairs
 the kept one.
 
+Colours (products/colours.rs): index.json `colours` lists `[product, colour, [scheme:key]]` for each
+colour with art of its own, in `art/<id>/<colour>/`. The colour comes only from the model number a
+device sends, never guessed: a key no colour lists, or a device known by name, has the product's usual
+picture, which is its most common colour. `Recognised.colour` carries it, a classic twin takes its
+advert's, and bluetooth-products.json remembers it as `<id>/<colour>`.
+
 Pictures: a product with `picture` 1 has `art/<id>/still.webp` in mars-devices, with 2 also
 `intro.avif` (played once, ending on the still's frame). Each is fetched from
 raw.githubusercontent.com at `source.json`'s commit into `~/.cache/mars/devices/<commit>/`

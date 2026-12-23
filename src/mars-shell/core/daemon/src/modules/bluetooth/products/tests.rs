@@ -30,7 +30,11 @@ pub(crate) const INDEX: &str = r#"{
     "samsung": {"0x0167": 5, "0x0168": 5, "0x011716": 1, "0x02": 1},
     "apple": {"0x200E": 6},
     "name": {"Pixel Buds": [0, 1]}
-  }
+  },
+  "colours": [
+    [5, "white", ["samsung:0x0168"]],
+    [1, "cream", ["fastpair:15AE46", "samsung:0x0167", "smoke:1"]]
+  ]
 }"#;
 
 pub(crate) fn scratch(name: &str) -> PathBuf {
@@ -247,7 +251,7 @@ fn a_paired_device_keeps_the_product_it_was_paired_as() {
         Some(Source::Remembered)
     );
     assert!(remembered.keep_only(&["AA:00:00:00:00:01"].into_iter().collect()));
-    assert_eq!(remembered.product_id("AA:00:00:00:00:09"), None);
+    assert_eq!(remembered.art_folder("AA:00:00:00:00:09"), None);
 }
 
 #[test]

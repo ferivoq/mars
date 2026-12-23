@@ -6,6 +6,9 @@ pub(crate) mod advert_tests;
 mod announced;
 mod apple;
 mod catalogue;
+mod colours;
+#[cfg(test)]
+mod colours_tests;
 mod fast_pair;
 mod likely;
 #[cfg(test)]
@@ -29,6 +32,7 @@ mod worded;
 pub(crate) use advert::{Advert, PAIRING_FRAMES, adverts_of};
 pub(crate) use announced::announced;
 pub(crate) use catalogue::{Catalogue, Category, ProductIndex, Service, ServiceIndex, names_brand};
+pub(crate) use colours::ColourIndex;
 pub(crate) use likely::likely;
 pub(crate) use model_number::ModelNumber;
 pub(crate) use names::NameMatches;

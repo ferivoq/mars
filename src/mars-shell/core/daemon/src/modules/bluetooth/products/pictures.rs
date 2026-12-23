@@ -11,6 +11,7 @@ use tokio::task::JoinSet;
 use tokio::time::{Instant, timeout};
 
 use super::catalogue::{Category, OwnPictures, Product};
+use super::colours::Art;
 use crate::modules::activity;
 use crate::util::online;
 use crate::util::recently_used;
@@ -64,9 +65,9 @@ impl Source {
         repo_named && commit_whole
     }
 
-    fn url(&self, product_id: &str, file: &str) -> String {
+    fn url(&self, folder: &str, file: &str) -> String {
         format!(
-            "https://raw.githubusercontent.com/{}/{}/art/{product_id}/{file}",
+            "https://raw.githubusercontent.com/{}/{}/art/{folder}/{file}",
             self.repo, self.commit
         )
     }
@@ -151,14 +152,14 @@ pub(crate) struct Pictures {
     shipped: PathBuf,
     source: Option<Source>,
     cache: PathBuf,
-    products: HashMap<String, Progress>,
+    folders: HashMap<String, Progress>,
     listening: bool,
     news: JoinSet<News>,
 }
 
 enum News {
     Fetched {
-        product_id: String,
+        folder: String,
         part: Parts,
         arrived: bool,
     },
@@ -185,30 +186,30 @@ impl Pictures {
             shipped: shipped.to_path_buf(),
             source,
             cache,
-            products: HashMap::new(),
+            folders: HashMap::new(),
             listening: false,
             news: JoinSet::new(),
         }
     }
 
     #[must_use]
-    pub(crate) fn path_for(&self, product: &Product) -> PathBuf {
-        if self.have(product).still {
-            return self.kept(&product.id, STILL);
+    pub(crate) fn path_for(&self, art: Art<'_>) -> PathBuf {
+        if self.have(art).still {
+            return self.kept(&art.folder(), STILL);
         }
-        self.generic(product.category)
+        self.generic(art.product.category)
     }
 
     #[must_use]
-    pub(crate) fn intro_for(&self, product: &Product) -> Option<PathBuf> {
-        let have = self.have(product);
-        (have.still && have.intro).then(|| self.kept(&product.id, INTRO))
+    pub(crate) fn intro_for(&self, art: Art<'_>) -> Option<PathBuf> {
+        let have = self.have(art);
+        (have.still && have.intro).then(|| self.kept(&art.folder(), INTRO))
     }
 
     #[must_use]
-    pub(crate) fn arriving(&self, product: &Product) -> bool {
-        self.products
-            .get(&product.id)
+    pub(crate) fn arriving(&self, art: Art<'_>) -> bool {
+        self.folders
+            .get(&art.folder())
             .is_some_and(|progress| progress.arriving.any())
     }
 
@@ -219,12 +220,13 @@ impl Pictures {
             .join(format!("{}.webp", category.shape()))
     }
 
-    pub(crate) fn want(&mut self, product: &Product, wanted: Wanted, now: Instant) {
-        let wanted = Parts::wanted_of(product, wanted);
+    pub(crate) fn want(&mut self, art: Art<'_>, wanted: Wanted, now: Instant) {
+        let wanted = Parts::wanted_of(art.product, wanted);
         if !wanted.any() {
             return;
         }
-        let progress = self.products.entry(product.id.clone()).or_default();
+        let folder = art.folder();
+        let progress = self.folders.entry(folder.clone()).or_default();
         let asked = wanted.without(progress.have.and(progress.arriving));
         if progress.failed.is_some_and(|failed| failed.holds_back(now)) {
             return;
@@ -232,16 +234,16 @@ impl Pictures {
         progress.arriving = progress.arriving.and(asked);
         let (intro_ended, intro_end) = oneshot::channel();
         if asked.intro {
-            let job = self.job(&product.id, INTRO);
-            self.fetch(&product.id, ONLY_INTRO, async move {
+            let job = self.job(&folder, INTRO);
+            self.fetch(&folder, ONLY_INTRO, async move {
                 let arrived = fetched(job).await;
                 intro_ended.send(()).ok();
                 arrived
             });
         }
         if asked.still {
-            let job = self.job(&product.id, STILL);
-            self.fetch(&product.id, ONLY_STILL, async move {
+            let job = self.job(&folder, STILL);
+            self.fetch(&folder, ONLY_STILL, async move {
                 let arrived = fetched(job).await;
                 timeout(STILL_WAITS_FOR_INTRO, intro_end).await.ok();
                 arrived
@@ -251,40 +253,40 @@ impl Pictures {
 
     fn fetch(
         &mut self,
-        product_id: &str,
+        folder: &str,
         part: Parts,
         arrival: impl Future<Output = bool> + Send + 'static,
     ) {
-        let product_id = product_id.to_string();
+        let folder = folder.to_string();
         self.news.spawn(async move {
             News::Fetched {
-                product_id,
+                folder,
                 part,
                 arrived: arrival.await,
             }
         });
     }
 
-    pub(crate) fn seen_again(&mut self, product: &Product) {
-        if let Some(progress) = self.products.get_mut(&product.id) {
+    pub(crate) fn seen_again(&mut self, art: Art<'_>) {
+        if let Some(progress) = self.folders.get_mut(&art.folder()) {
             progress.retry_soon();
         }
     }
 
     pub(crate) fn all_seen_again(&mut self) {
-        self.products.values_mut().for_each(Progress::retry_soon);
+        self.folders.values_mut().for_each(Progress::retry_soon);
     }
 
     pub(crate) async fn changed(&mut self) -> Option<()> {
         match self.news.join_next().await? {
             Ok(News::Fetched {
-                product_id,
+                folder,
                 part,
                 arrived,
-            }) => self.settle(product_id, part, arrived, Instant::now()),
+            }) => self.settle(folder, part, arrived, Instant::now()),
             Ok(News::CameOnline) => {
                 self.listening = false;
-                for progress in self.products.values_mut() {
+                for progress in self.folders.values_mut() {
                     progress.failed = None;
                 }
             }
@@ -293,8 +295,8 @@ impl Pictures {
         Some(())
     }
 
-    fn settle(&mut self, product_id: String, part: Parts, arrived: bool, now: Instant) {
-        let progress = self.products.entry(product_id).or_default();
+    fn settle(&mut self, folder: String, part: Parts, arrived: bool, now: Instant) {
+        let progress = self.folders.entry(folder).or_default();
         progress.arriving = progress.arriving.without(part);
         if arrived {
             progress.have = progress.have.and(part);
@@ -310,24 +312,21 @@ impl Pictures {
         }
     }
 
-    fn have(&self, product: &Product) -> Parts {
-        self.products
-            .get(&product.id)
+    fn have(&self, art: Art<'_>) -> Parts {
+        self.folders
+            .get(&art.folder())
             .map(|progress| progress.have)
             .unwrap_or_default()
     }
 
-    fn kept(&self, product_id: &str, file: &str) -> PathBuf {
-        self.cache.join(product_id).join(file)
+    fn kept(&self, folder: &str, file: &str) -> PathBuf {
+        self.cache.join(folder).join(file)
     }
 
-    fn job(&self, product_id: &str, file: &str) -> Job {
+    fn job(&self, folder: &str, file: &str) -> Job {
         Job {
-            url: self
-                .source
-                .as_ref()
-                .map(|source| source.url(product_id, file)),
-            into: self.kept(product_id, file),
+            url: self.source.as_ref().map(|source| source.url(folder, file)),
+            into: self.kept(folder, file),
         }
     }
 }
@@ -367,7 +366,7 @@ async fn fetched(Job { url, into }: Job) -> bool {
 }
 
 async fn downloaded_into(url: &str, into: &Path) -> bool {
-    let Some(folder) = into.parent() else {
+    let Some(parent) = into.parent() else {
         return false;
     };
     let download = DOWNLOADS.fetch_add(1, Ordering::Relaxed);
@@ -375,7 +374,7 @@ async fn downloaded_into(url: &str, into: &Path) -> bool {
         "{ARRIVING_SUFFIX}-{}-{download}",
         std::process::id()
     ));
-    let arrived = tokio::fs::create_dir_all(folder).await.is_ok()
+    let arrived = tokio::fs::create_dir_all(parent).await.is_ok()
         && download::downloaded(url, &arriving, MOST_PICTURE_BYTES)
             .await
             .is_ok()

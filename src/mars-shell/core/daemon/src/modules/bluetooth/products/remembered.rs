@@ -47,16 +47,16 @@ impl Remembered {
     }
 
     #[must_use]
-    pub(crate) fn product_id(&self, address: &str) -> Option<&str> {
+    pub(crate) fn art_folder(&self, address: &str) -> Option<&str> {
         self.by_address.get(address).map(String::as_str)
     }
 
-    pub(crate) fn remember(&mut self, address: &str, product_id: &str) -> bool {
-        if self.product_id(address) == Some(product_id) {
+    pub(crate) fn remember(&mut self, address: &str, art_folder: &str) -> bool {
+        if self.art_folder(address) == Some(art_folder) {
             return false;
         }
         self.by_address
-            .insert(address.to_string(), product_id.to_string());
+            .insert(address.to_string(), art_folder.to_string());
         true
     }
 

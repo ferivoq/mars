@@ -6,6 +6,7 @@ use anyhow::Context;
 use serde::Deserialize;
 
 use super::advert::{ProductKey, Scheme};
+use super::colours::{Art, ColourIndex, ColourLine, Colours, product_and_colour};
 use super::model_number::{ModelNumber, Registry};
 
 const NAME_SCHEME: &str = "name";
@@ -150,6 +151,12 @@ impl Category {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) struct ProductIndex(usize);
 
+impl ProductIndex {
+    pub(super) fn at(line: usize) -> ProductIndex {
+        ProductIndex(line)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum OwnPictures {
     None,
@@ -226,6 +233,7 @@ pub(crate) struct Catalogue {
     by_model_number: HashMap<ModelNumber, ProductIndex>,
     by_id: HashMap<String, ProductIndex>,
     names: Vec<(String, Vec<ProductIndex>)>,
+    colours: Colours,
 }
 
 #[derive(Deserialize)]
@@ -236,6 +244,8 @@ struct IndexFile {
     products: Vec<ProductLine>,
     #[serde(default)]
     services: Vec<ServiceLine>,
+    #[serde(default)]
+    colours: Vec<ColourLine>,
     keys: HashMap<String, HashMap<String, OneOrMore>>,
 }
 
@@ -290,6 +300,7 @@ impl Catalogue {
             .iter()
             .map(|line| service_of(line, &index))
             .collect::<anyhow::Result<Vec<Service>>>()?;
+        let colours = Colours::listed_as(&index.colours, &products)?;
         let by_key = advert_keys(&index.keys);
         let by_model_number = model_numbers(&index.keys);
         let names = name_keys(&products, index.keys.get(NAME_SCHEME));
@@ -300,6 +311,7 @@ impl Catalogue {
             by_model_number,
             by_id,
             names,
+            colours,
         })
     }
 
@@ -311,6 +323,34 @@ impl Catalogue {
     #[must_use]
     pub(crate) fn product(&self, at: ProductIndex) -> &Product {
         &self.products[at.0]
+    }
+
+    #[must_use]
+    pub(crate) fn art(&self, product: ProductIndex, colour: Option<ColourIndex>) -> Art<'_> {
+        Art {
+            product: self.product(product),
+            colour: colour.map(|at| self.colours.name(at)),
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn colour_by_key(
+        &self,
+        product: ProductIndex,
+        key: ProductKey,
+    ) -> Option<ColourIndex> {
+        self.colours.by_key(product, key)
+    }
+
+    #[must_use]
+    pub(crate) fn by_art_folder(
+        &self,
+        folder: &str,
+    ) -> Option<(ProductIndex, Option<ColourIndex>)> {
+        let (id, colour) = product_and_colour(folder);
+        let product = self.by_id(id)?;
+        let colour = colour.and_then(|name| self.colours.named(product, name));
+        Some((product, colour))
     }
 
     #[must_use]
@@ -485,7 +525,7 @@ fn name_keys(
     names
 }
 
-fn is_plain_id(id: &str) -> bool {
+pub(super) fn is_plain_id(id: &str) -> bool {
     !id.is_empty()
         && !id.starts_with('-')
         && id
