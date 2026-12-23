@@ -29,6 +29,8 @@ Popover {
             return
         if (!d.paired)
             Core.call("bluetooth.pair", { device: d.id }, reply("pair"))
+        else if (d.wired)
+            openDetails(d)
         else if (d.connected)
             Core.call("bluetooth.disconnect", { device: d.id }, reply("disconnect"))
         else
@@ -111,15 +113,16 @@ Popover {
     component DeviceRow: SettingsRow {
         id: dr
         required property var device
+        readonly property bool reachable: !!device.connected || !!device.wired
         objectName: "bluetooth.device." + device.name
         size: "tall"
         indent: true
         title: device.name
         lead: device.glyph
-        leadClass: device.connected ? "badge on" : "badge"
+        leadClass: reachable ? "badge on" : "badge"
         sub: device.sub ?? ""
-        tip: device.connected && device.battery != null ? `Battery ${device.battery}%` : ""
-        extra: device.connected && device.battery != null ? batteryExtra : null
+        tip: reachable && device.battery != null ? `Battery ${device.battery}%` : ""
+        extra: reachable && device.battery != null ? batteryExtra : null
         clickable: true
         readonly property bool asking: !!bt.ask && bt.ask.device === device.id
         pending: !!device.busy
@@ -163,7 +166,7 @@ Popover {
                 spacing: Tokens.controlGap
                 Button {
                     objectName: "bluetooth.gear." + dr.device.name
-                    visible: !!dr.device.connected && !!dr.device.product?.extension
+                    visible: dr.reachable && !!dr.device.product?.extension
                     kind: "icon"
                     glyph: Tokens.glyphSettings
                     tip: "Controls"
@@ -290,6 +293,7 @@ Popover {
                         width: parent.width
                         SettingsRow {
                             objectName: "bluetooth.detail.connect"
+                            visible: !bt.selected?.wired
                             title: bt.selected && bt.selected.connected ? "Disconnect" : "Connect"
                             titleColor: Theme.accent
                             clickable: true

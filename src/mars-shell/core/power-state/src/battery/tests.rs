@@ -230,7 +230,7 @@ fn give_hid_address(machine: &Machine, supply: &str, address: &str) {
 }
 
 #[test]
-fn a_controllers_charge_is_found_by_its_address() {
+fn a_controllers_charge_is_found_by_its_address_and_says_when_it_is_on_a_cable() {
     let machine = Machine::new("controller")
         .with("BAT1", "Battery", &WATT_HOUR_BATTERY)
         .with("ps-controller-battery-a", "Battery", &DUALSENSE)
@@ -241,13 +241,20 @@ fn a_controllers_charge_is_found_by_its_address() {
         );
     give_hid_address(&machine, "ps-controller-battery-a", "aa:00:00:00:00:0b");
     give_hid_address(&machine, "ps-controller-battery-b", "aa:00:00:00:00:0c");
+    let cabled = machine.0.join("ps-controller-battery-b/device/uevent");
+    let about = fs::read_to_string(&cabled).unwrap();
+    fs::write(&cabled, format!("HID_ID=0003:0000054C:00000CE6\n{about}")).unwrap();
+    let of = |percent, charging, by_cable| DeviceCharge {
+        percent,
+        charging,
+        by_cable,
+    };
     let charges = charges_by_address(&machine.0);
-    let of = |percent, charging| DeviceCharge { percent, charging };
     assert_eq!(
         charges,
         HashMap::from([
-            ("AA:00:00:00:00:0B".to_string(), of(15, false)),
-            ("AA:00:00:00:00:0C".to_string(), of(60, true)),
+            ("AA:00:00:00:00:0B".to_string(), of(15, false, false)),
+            ("AA:00:00:00:00:0C".to_string(), of(60, true, true)),
         ])
     );
 }

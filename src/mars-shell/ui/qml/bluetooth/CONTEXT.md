@@ -5,7 +5,7 @@ the extensions' is `ext` (INTERFACE 3.25i).
 
 ## A device's Controls page
 
-A paired row whose `product.extension` names an extension gets a gear while it is connected, and
+A paired row whose `product.extension` names an extension gets a gear while it is connected or on its cable (`wired`), and
 its details a Controls row. Both open the `controls` page (`DeviceControls`), which shows that extension's part with
 `layer = "device"` when the extension is installed and on, and otherwise offers to get it or turn
 it on.

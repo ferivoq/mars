@@ -846,6 +846,15 @@ wake = "while-on"
 topics = ["bluetooth.devices"]
 "#;
 
+#[test]
+fn a_device_on_a_cable_counts_as_connected() {
+    let hub = hub_with_devices();
+    let mut row = buds_row(FIRST_BUDS, false);
+    row["wired"] = json!(true);
+    hub.set_list(own_devices::TOPIC, vec![row]);
+    assert_eq!(own_devices::connected_devices(&hub).len(), 1);
+}
+
 #[tokio::test]
 async fn an_extension_is_told_only_the_devices_of_its_own_however_it_wakes() {
     for (name, manifest) in [

@@ -108,7 +108,8 @@ fn any_connected(hub: &Hub, extension: &str) -> bool {
 }
 
 fn connected_device(row: &Value) -> Option<ConnectedDevice> {
-    if row.get("connected").and_then(Value::as_bool) != Some(true) {
+    let is = |way: &str| row.get(way).and_then(Value::as_bool) == Some(true);
+    if !is("connected") && !is("wired") {
         return None;
     }
     Some(ConnectedDevice {

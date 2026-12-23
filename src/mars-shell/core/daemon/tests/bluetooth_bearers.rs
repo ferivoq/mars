@@ -261,7 +261,10 @@ struct KernelBattery {
 
 impl KernelBattery {
     fn of_the_speaker(percent: i64, status: &str) -> KernelBattery {
-        let root = env::temp_dir().join(format!("mars-kernel-battery-{}", process::id()));
+        let root = env::temp_dir().join(format!(
+            "mars-kernel-battery-{}-{percent}-{status}",
+            process::id()
+        ));
         remove_dir_if_present(&root);
         let battery = KernelBattery { root };
         let device = battery.supply().join("device");
@@ -278,6 +281,11 @@ impl KernelBattery {
     fn report(&self, percent: i64, status: &str) {
         let uevent = format!("POWER_SUPPLY_STATUS={status}\nPOWER_SUPPLY_CAPACITY={percent}\n");
         fs::write(self.supply().join("uevent"), uevent).unwrap();
+    }
+
+    fn put_on_a_cable(&self) {
+        let about = "HID_ID=0003:0000054C:00000CE6\nHID_UNIQ=aa:00:00:00:00:40\n";
+        fs::write(self.supply().join("device/uevent"), about).unwrap();
     }
 
     fn root(&self) -> &Path {
@@ -310,4 +318,28 @@ fn a_connected_device_shows_the_kernels_battery_and_reads_it_again_when_the_pane
         .unwrap()
         .unwrap();
     eventually(LONG_WAIT, || charge() == json!([20, true, false]));
+}
+
+#[test]
+fn a_paired_device_on_a_cable_is_shown_with_its_battery_until_it_connects() {
+    let bus = Bus::start(BusKind::System);
+    let bluez = Bluez::with_only_the_le_link_up(&bus);
+    let battery = KernelBattery::of_the_speaker(15, "Charging");
+    battery.put_on_a_cable();
+    let core = start_with(&bus, &[("MARS_SYSROOT", battery.root().to_str().unwrap())]);
+    let shown = || {
+        let row = speaker_row(&core);
+        json!([
+            row["sub"],
+            row["wired"],
+            row["connected"],
+            row["battery"],
+            row["charging"]
+        ])
+    };
+    let on_a_cable = json!(["Connected by cable", true, false, 15, true]);
+    eventually(LONG_WAIT, || shown() == on_a_cable);
+    bluez.set_classic_link(true);
+    let wireless = json!(["Connected", false, true, 15, true]);
+    eventually(LONG_WAIT, || shown() == wireless);
 }

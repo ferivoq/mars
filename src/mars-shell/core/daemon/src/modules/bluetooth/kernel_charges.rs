@@ -77,10 +77,11 @@ impl KernelCharges {
 
     pub(super) fn fill_in(&self, devices: &mut [Dev]) {
         for device in devices {
-            if !device.connected || device.battery.is_some() {
-                continue;
+            let charge = self.latest.get(&device.address.to_uppercase()).copied();
+            let by_cable = device.paired && charge.is_some_and(|charge| charge.by_cable);
+            if (device.connected || by_cable) && device.battery.is_none() {
+                device.battery = charge;
             }
-            device.battery = self.latest.get(&device.address.to_uppercase()).copied();
         }
     }
 }

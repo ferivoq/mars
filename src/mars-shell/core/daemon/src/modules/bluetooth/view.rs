@@ -148,6 +148,11 @@ impl Dev {
     }
 
     #[must_use]
+    pub(crate) fn wired(&self) -> bool {
+        !self.connected && self.battery.is_some_and(|battery| battery.by_cable)
+    }
+
+    #[must_use]
     pub(crate) fn in_pairing_mode(&self) -> bool {
         self.advert.is_some_and(|advert| advert.pairing_mode)
     }
@@ -278,6 +283,7 @@ fn device_of(
             .map(|percent| DeviceCharge {
                 percent,
                 charging: false,
+                by_cable: false,
             }),
         heard,
         advert,
@@ -334,7 +340,7 @@ impl Order {
 
 fn mine(s: &Read) -> Vec<&Dev> {
     let mut mine: Vec<&Dev> = s.devices.iter().filter(|d| d.paired).collect();
-    mine.sort_by_key(|d| (!d.connected, casefold(&d.name)));
+    mine.sort_by_key(|d| (!(d.connected || d.wired()), casefold(&d.name)));
     mine
 }
 
@@ -401,13 +407,15 @@ fn device_row(d: &Dev, group: &str, warn_at: i64) -> Value {
         .unwrap_or(bluez_kind);
     let sub = if d.connected {
         Value::from("Connected")
+    } else if d.wired() {
+        Value::from("Connected by cable")
     } else {
         maker_line(d).map_or(Value::Null, Value::from)
     };
     let mut row = json!({
         "id": d.path, "group": group, "name": d.name, "glyph": glyph,
         "sub": sub,
-        "connected": d.connected, "paired": d.paired, "info": d.paired,
+        "connected": d.connected, "wired": d.wired(), "paired": d.paired, "info": d.paired,
         "kind": kind, "address": d.address,
     });
     if let (Some(row), Some(shown)) = (row.as_object_mut(), d.shown.as_ref()) {

@@ -60,7 +60,8 @@ stays down from the next login on. Each extension runs in `app-mars\x2dextension
   runs that keep ending in such a re-run wait the same 1 s, 5 s, 30 s... between them, and a run
   with no change during it resets that. A folder that can't be watched is logged and the rest
   still wake it.
-- `devices`: connected while any row of `bluetooth.devices` has `connected: true` and a
+- `devices`: connected while any row of `bluetooth.devices` has `connected: true` (or `wired:
+  true`, a paired controller on its cable) and a
   `product.extension` equal to its id (the mars-devices list names an extension per product, so
   such an extension takes one of those ids); several such devices share the one connection.
   When the last goes core waits 30 s (`DEVICE_GONE_GRACE`, `own_devices.rs`) and closes the

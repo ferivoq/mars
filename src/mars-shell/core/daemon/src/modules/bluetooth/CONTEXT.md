@@ -129,6 +129,9 @@ is only the baseline. A reconnecting LE link of a classic speaker is therefore s
   hid-playstation announces no change on kernels up to at least 7.3. Reading some supplies asks the device
   over the air, so it is done off the module's loop. hid-nintendo gives a rough level and no
   percent, so its controllers show none.
+- The same reading says when a paired device is on a USB cable instead (`by_cable`: its `HID_ID` is
+  on bus 0003). BlueZ calls such a device disconnected, so its row says `wired` and "Connected by
+  cable". The bus is checked because a supply outlives a wireless disconnect for a moment.
 - The details pages walk every paired device in path order; the rows put the connected ones
   first, so the goldens compare the pages by path.
 
