@@ -138,8 +138,14 @@ A device's product, first match wins:
 - **Remembered**: `$XDG_STATE_HOME/mars/bluetooth-products.json`, address → product id, for paired
   devices recognised by their advert (a paired device stops sending the pairing advert). Entries go
   when the address is no longer paired on any adapter.
+- **Model number** (model_number.rs): vendor and product from `Device1.Modalias` in index.json
+  `keys.pid` (`usb:`) or `keys.btpid` (`bluetooth:`). BlueZ reads it from the device's own record, usually only once paired, so controllers,
+  keyboards and mice, which send no pairing advert, get their product then. The vendor is a USB id or
+  a Bluetooth company id, two registries whose numbers overlap, hence two lists. A number listed for several products is no match.
 - **Name**: the longest product name (6+ letters and digits, case and punctuation ignored) inside
-  the device's name; a tie between products is no match. For display only: nothing that decides
+  the device's name, or a shorter one (4+) that is the whole name; a tie between products is no match, nor
+  is a name that goes on to another model ("Smart Band 8 Pro" is not a Smart Band 8). Names a device
+  sends that differ from its product's are listed in mars-devices `sources/more-ids.csv`. For display only: nothing that decides
   who is paired with ever goes by name (see Pair Again above).
 
 Apart from the product, a paired device's `Device1.UUIDs` can name its extension: index.json

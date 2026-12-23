@@ -6,6 +6,7 @@ use anyhow::Context;
 use serde::Deserialize;
 
 use super::advert::{ProductKey, Scheme};
+use super::model_number::{ModelNumber, Registry};
 
 const NAME_SCHEME: &str = "name";
 
@@ -222,6 +223,7 @@ pub(crate) struct Catalogue {
     products: Vec<Product>,
     services: Vec<Service>,
     by_key: HashMap<ProductKey, ProductIndex>,
+    by_model_number: HashMap<ModelNumber, ProductIndex>,
     by_id: HashMap<String, ProductIndex>,
     names: Vec<(String, Vec<ProductIndex>)>,
 }
@@ -289,11 +291,13 @@ impl Catalogue {
             .map(|line| service_of(line, &index))
             .collect::<anyhow::Result<Vec<Service>>>()?;
         let by_key = advert_keys(&index.keys);
+        let by_model_number = model_numbers(&index.keys);
         let names = name_keys(&products, index.keys.get(NAME_SCHEME));
         Ok(Catalogue {
             products,
             services,
             by_key,
+            by_model_number,
             by_id,
             names,
         })
@@ -327,6 +331,11 @@ impl Catalogue {
     #[must_use]
     pub(crate) fn by_key(&self, key: ProductKey) -> Option<ProductIndex> {
         self.by_key.get(&key).copied()
+    }
+
+    #[must_use]
+    pub(crate) fn by_model_number(&self, number: ModelNumber) -> Option<ProductIndex> {
+        self.by_model_number.get(&number).copied()
     }
 
     #[must_use]
@@ -432,6 +441,22 @@ fn advert_keys(
         }
     }
     by_key
+}
+
+fn model_numbers(
+    listed: &HashMap<String, HashMap<String, OneOrMore>>,
+) -> HashMap<ModelNumber, ProductIndex> {
+    let mut by_number = HashMap::new();
+    for registry in Registry::ALL {
+        for (text, products) in listed.get(registry.index_name()).into_iter().flatten() {
+            if let (Some(number), OneOrMore::One(at)) =
+                (ModelNumber::listed_as(registry, text), products)
+            {
+                by_number.insert(number, ProductIndex(*at));
+            }
+        }
+    }
+    by_number
 }
 
 fn name_keys(

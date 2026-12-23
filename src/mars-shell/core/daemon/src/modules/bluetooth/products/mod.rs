@@ -10,6 +10,9 @@ mod fast_pair;
 mod likely;
 #[cfg(test)]
 mod likely_tests;
+mod model_number;
+#[cfg(test)]
+mod model_number_tests;
 mod names;
 mod pictures;
 #[cfg(test)]
@@ -27,6 +30,7 @@ pub(crate) use advert::{Advert, PAIRING_FRAMES, adverts_of};
 pub(crate) use announced::announced;
 pub(crate) use catalogue::{Catalogue, Category, ProductIndex, Service, ServiceIndex, names_brand};
 pub(crate) use likely::likely;
+pub(crate) use model_number::ModelNumber;
 pub(crate) use names::NameMatches;
 pub(crate) use pictures::{Pictures, Wanted};
 pub(crate) use recognition::{Recognised, Recogniser, Source, Twins, owned};

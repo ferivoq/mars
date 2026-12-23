@@ -98,6 +98,7 @@ pub(crate) struct Dev {
     pub address_kind: AddressKind,
     pub icon: Option<String>,
     pub announced: Option<products::Category>,
+    pub model_number: Option<products::ModelNumber>,
     pub paired: bool,
     pub connected: bool,
     pub rssi: Option<f64>,
@@ -134,8 +135,8 @@ pub(crate) struct Shown {
     pub kind: Option<&'static str>,
     pub icon: Option<&'static str>,
     pub picture: String,
-    pub extension: Option<String>,
     pub intro: Option<String>,
+    pub extension: Option<String>,
 }
 
 impl Dev {
@@ -262,6 +263,10 @@ fn device_of(
         address_kind,
         icon: s_of(d.get("Icon")),
         announced: products::announced(d, &services),
+        model_number: d
+            .get("Modalias")
+            .and_then(Value::as_str)
+            .and_then(products::ModelNumber::of_modalias),
         paired: py::truthy_opt(d.get("Paired")) || py::truthy_opt(d.get("Bonded")),
         connected: bearers::connected(ifaces),
         rssi: d.get("RSSI").and_then(Value::as_f64),

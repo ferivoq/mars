@@ -13,6 +13,7 @@ pub(crate) enum Source {
     Advert(Scheme),
     Twin,
     Remembered,
+    ModelNumber,
     Name,
 }
 
@@ -21,7 +22,7 @@ impl Source {
     pub(crate) fn worth_remembering(self) -> bool {
         match self {
             Source::Advert(_) | Source::Twin => true,
-            Source::Remembered | Source::Name => false,
+            Source::Remembered | Source::ModelNumber | Source::Name => false,
         }
     }
 }
@@ -108,6 +109,12 @@ impl Recogniser<'_> {
             .filter(|_| device.paired)
         {
             return found(product, Source::Twin);
+        }
+        if let Some(product) = device
+            .model_number
+            .and_then(|number| self.catalogue.by_model_number(number))
+        {
+            return found(product, Source::ModelNumber);
         }
         if !device.named() {
             return None;
