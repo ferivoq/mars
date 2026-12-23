@@ -106,6 +106,17 @@ pub async fn set_cursor(theme: &str, size: u32) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&answer).trim().to_string())
 }
 
+pub async fn switch_keyboard_layout(keyboard: &str, index: u64) -> io::Result<()> {
+    let answer = request(&format!("switchxkblayout {keyboard} {index}")).await?;
+    if answer.trim_ascii() == RAN.as_bytes() {
+        Ok(())
+    } else {
+        Err(io::Error::other(
+            String::from_utf8_lossy(&answer).trim().to_string(),
+        ))
+    }
+}
+
 pub async fn eval_within(code: &str, limit: Duration) -> io::Result<String> {
     let answer = request_within(&format!("{} {code}", LuaVerb::Eval.as_str()), limit).await?;
     Ok(String::from_utf8_lossy(&answer).trim().to_string())

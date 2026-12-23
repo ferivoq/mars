@@ -393,6 +393,14 @@ pub struct CornersSetting {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
+pub struct InputSetting {
+    pub num_lock: bool,
+    pub number_pad: bool,
+    pub swap_alt_super: Option<String>,
+    pub touchpad_sensitivity: Option<f64>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Settings {
     pub theme: ThemeChoice,
     pub wallpaper: WallpaperSetting,
@@ -413,4 +421,5 @@ pub struct Settings {
     pub battery: BatterySetting,
     pub nightlight: NightlightSetting,
     pub fingerprint: FingerprintSetting,
+    pub input: InputSetting,
 }

@@ -13,7 +13,8 @@ use super::keys::{
     FINGERPRINT_UNLOCK, FLOATING_SNAP, FOCUS_FOLLOWS_POINTER, FOLLOW_THEME, FONT_FAMILY, FONT_ID,
     FONT_SIZE, FONTS, GAME_MODE, GLASS, GLASS_BEND, GLASS_BLUR, GLASS_DARKEN, GLASS_FOCUSED,
     GLASS_OTHERS, GLASS_RIM, HOLD_NOTIFICATIONS, ICON_COLOR, IDLE, IDLE_BATTERY_TIMES,
-    IDLE_CHARGER_TIMES, IDLE_DIM, IDLE_LID, IDLE_LOCK, IDLE_SCREEN_OFF, IDLE_SLEEP, KEEP_AWAKE,
+    IDLE_CHARGER_TIMES, IDLE_DIM, IDLE_LID, IDLE_LOCK, IDLE_SCREEN_OFF, IDLE_SLEEP, INPUT,
+    INPUT_NUM_LOCK, INPUT_NUMBER_PAD, INPUT_SWAP_ALT_SUPER, INPUT_TOUCHPAD_SENSITIVITY, KEEP_AWAKE,
     LAYOUT, MUTE_CLICKS, NIGHTLIGHT, NIGHTLIGHT_FROM, NIGHTLIGHT_LATITUDE, NIGHTLIGHT_LONGITUDE,
     NIGHTLIGHT_SCHEDULE, NIGHTLIGHT_TO, NIGHTLIGHT_WARMTH, NOTIFICATIONS_VOLUME, OVERLAY,
     PANEL_BEND, PANEL_DARKEN, PANEL_EDGE, PANEL_GLASS, PANEL_GROUND, PANEL_RIM,
@@ -31,8 +32,8 @@ use super::types::{
     AppsSetting, BarSetting, BatterySetting, BrowserSetting, CameraChoice, CameraSetting,
     ClockSetting, CornersSetting, DEFAULT_NOTIFICATIONS_VOLUME, DEFAULT_SYSTEM_VOLUME,
     EFFECT_PERCENTS, FilesSetting, FingerprintSetting, FontChoice, FontsSetting, GameModeSetting,
-    IconColor, IdleSetting, IdleTimes, NightlightSetting, PointerSetting, Settings, SettingsError,
-    SoundsSetting, TerminalSetting, ThemeChoice, WallpaperEffects, WallpaperSetting,
+    IconColor, IdleSetting, IdleTimes, InputSetting, NightlightSetting, PointerSetting, Settings,
+    SettingsError, SoundsSetting, TerminalSetting, ThemeChoice, WallpaperEffects, WallpaperSetting,
     WindowsSetting,
 };
 
@@ -88,6 +89,16 @@ pub(super) fn settings_in(document: &DocumentMut) -> Settings {
         battery: battery_in(document.get(BATTERY).and_then(Item::as_table)),
         nightlight: nightlight_in(document.get(NIGHTLIGHT).and_then(Item::as_table)),
         fingerprint: fingerprint_in(document.get(FINGERPRINT).and_then(Item::as_table)),
+        input: input_in(document.get(INPUT).and_then(Item::as_table)),
+    }
+}
+
+fn input_in(table: Option<&Table>) -> InputSetting {
+    InputSetting {
+        num_lock: flag_in(table, INPUT_NUM_LOCK).unwrap_or_default(),
+        number_pad: flag_in(table, INPUT_NUMBER_PAD).unwrap_or_default(),
+        swap_alt_super: text_in(table, INPUT_SWAP_ALT_SUPER),
+        touchpad_sensitivity: number_in(table, INPUT_TOUCHPAD_SENSITIVITY),
     }
 }
 

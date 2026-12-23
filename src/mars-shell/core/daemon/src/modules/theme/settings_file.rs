@@ -24,7 +24,8 @@ pub use keys::{
     FONT_FAMILY, FONT_ID, FONT_SIZE, FONTS, GAME_MODE, GLASS, GLASS_BEND, GLASS_BLUR, GLASS_DARKEN,
     GLASS_FOCUSED, GLASS_OTHERS, GLASS_RIM, HOLD_NOTIFICATIONS, ICON_COLOR, IDLE,
     IDLE_BATTERY_TIMES, IDLE_CHARGER_TIMES, IDLE_DIM, IDLE_LID, IDLE_LOCK, IDLE_ON_BATTERY,
-    IDLE_ON_CHARGER, IDLE_SCREEN_OFF, IDLE_SLEEP, KEEP_AWAKE, LAYOUT, MUTE_CLICKS, NIGHTLIGHT,
+    IDLE_ON_CHARGER, IDLE_SCREEN_OFF, IDLE_SLEEP, INPUT, INPUT_NUM_LOCK, INPUT_NUMBER_PAD,
+    INPUT_SWAP_ALT_SUPER, INPUT_TOUCHPAD_SENSITIVITY, KEEP_AWAKE, LAYOUT, MUTE_CLICKS, NIGHTLIGHT,
     NIGHTLIGHT_FROM, NIGHTLIGHT_SCHEDULE, NIGHTLIGHT_TO, NIGHTLIGHT_WARMTH, NOTIFICATIONS_VOLUME,
     OVERLAY, PANEL_BEND, PANEL_DARKEN, PANEL_EDGE, PANEL_GLASS, PANEL_GROUND, PANEL_RIM,
     PERFORMANCE_ON_BATTERY, POINTER, POINTER_COLOUR, POINTER_FILL, POINTER_OUTLINE, POINTER_SIZE,
@@ -36,9 +37,9 @@ pub use reading::{read_settings, settings_or_default};
 pub use types::{
     BarSetting, BatterySetting, BrowserSetting, CameraChoice, CameraSetting, CornersSetting,
     DEFAULT_STRENGTH, EFFECT_PERCENTS, FingerprintSetting, FontChoice, FontsSetting,
-    GameModeSetting, IconColor, IdleSetting, IdleTimes, NightlightSetting, PointerSetting,
-    Settings, SettingsError, SoundsSetting, ThemeChoice, WallpaperEffects, WallpaperSetting,
-    WindowsSetting, YourPicture,
+    GameModeSetting, IconColor, IdleSetting, IdleTimes, InputSetting, NightlightSetting,
+    PointerSetting, Settings, SettingsError, SoundsSetting, ThemeChoice, WallpaperEffects,
+    WallpaperSetting, WindowsSetting, YourPicture,
 };
 
 #[cfg(test)]
