@@ -30,10 +30,10 @@ No checkout, no setup.sh: every machine installs from this ISO, and updates thro
   address is the builder's `/etc/pacman.d/mars-mirrorlist` (mars-mirrorlist), written nowhere in
   these scripts.
 - Mars's packages pin exact Arch versions, so Arch's packages come only from the Arch Archive day
-  in the current mars-snapshot package, never the live mirrors. build-root reads that file out of
-  the package (its own database, signature checked against the builder's keyring) and writes a
+  the current mars-snapshot package's version names, never the live mirrors. build-root reads it
+  from the package (its own database, signature checked against the builder's keyring) and writes a
   build pacman.conf (`WORK/pacman.conf`): [mars] first (`SigLevel = Required`), then core, extra
-  and multilib from the snapshot (`Required DatabaseOptional`: Arch's databases aren't signed).
+  and multilib from that day of the archive (`Required DatabaseOptional`: Arch's databases aren't signed).
 - A pacstrap's chroot is not a container, so mars-system's and mars-desktop's install scripts do
   their work there (unit presets, sysusers and tmpfiles, the boot image, and the `repos` step that
   gives the root's pacman.conf [mars], the snapshot and Mars's `NoExtract`). build-root checks

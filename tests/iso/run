@@ -47,8 +47,6 @@ check "the release's packages pass, rebuilds too" "$(other_releases 2026.12.16 <
 check "another release's packages are named" \
   "$(other_releases 2026.12.16 <<<"$listed"$'\nmars-link 2026.12.16.1-1')" "mars-link 2026.12.16.1-1"
 
-mkdir -p "$root/etc/pacman.d"
-echo 'Server = https://archive.archlinux.org/repos/2026/12/07/$repo/os/$arch' >"$root/etc/pacman.d/mars-snapshot"
 echo 2026.12.16 >"$work/release"
 commit=$(git -C "$src" rev-parse HEAD)
 pacman() { echo "$listed"; }
