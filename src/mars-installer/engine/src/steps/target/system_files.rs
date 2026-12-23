@@ -13,6 +13,11 @@ const IWD_STATE: &str = "/var/lib/iwd";
 const IWD_KINDS: [&str; 2] = ["psk", "open"];
 const SESSION_UNIT: &str = "/usr/lib/systemd/system/mars-session@.service";
 const SESSION_WANTS: &str = "/etc/systemd/system/graphical.target.wants";
+const SNAPSHOTS: &str = "/.snapshots";
+const SNAPSHOTS_MODE: u32 = 0o750;
+const SNAPPER_CONFIGS: &str = "/etc/snapper/configs";
+const SNAPPER_ROOT: &str = include_str!("../../../../../mars-undo/snapper-root");
+const SNAPPER_ROOT_MODE: u32 = 0o640;
 const MARS_STATE: &str = "/var/lib/mars";
 const SESSION_AT_BOOT_MARK: &str = "/var/lib/mars/session-at-boot";
 
@@ -115,6 +120,33 @@ pub fn session_at_boot(username: &str) -> Vec<TargetEntry> {
         },
         shared_folder(MARS_STATE),
         shared_file(SESSION_AT_BOOT_MARK, String::new()),
+    ]
+}
+
+#[must_use]
+pub fn undo_points() -> [TargetEntry; 5] {
+    [
+        TargetEntry::ExistingDirectory {
+            path: SNAPSHOTS.to_owned(),
+            access: Access::Exact {
+                mode: SNAPSHOTS_MODE,
+                owner: Owner::ROOT,
+            },
+        },
+        shared_folder(SNAPPER_CONFIGS),
+        TargetEntry::File {
+            path: format!("{SNAPPER_CONFIGS}/root"),
+            contents: SNAPPER_ROOT.as_bytes().to_vec(),
+            access: Access::Exact {
+                mode: SNAPPER_ROOT_MODE,
+                owner: Owner::ROOT,
+            },
+        },
+        shared_folder("/etc/conf.d"),
+        shared_file(
+            "/etc/conf.d/snapper",
+            "SNAPPER_CONFIGS=\"root\"\n".to_owned(),
+        ),
     ]
 }
 

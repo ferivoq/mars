@@ -206,6 +206,8 @@ set and `rustfmt.toml` here are copies of that workspace's.
 - Files go in through `TargetEntry` (`target/entries.rs`): opened below the target root with
   `RESOLVE_BENEATH | NO_SYMLINKS`, written beside, fsynced, renamed, read back with mode and owner
   checked. An absent entry under a folder that doesn't exist is already absent.
+  `Directory` sets its access only on folders it creates; a folder already there whose access must
+  change (`/.snapshots`, a mounted subvolume) is an `ExistingDirectory`.
 - S10 removes the image's live user `mars` (`userdel --remove`, its home in `@home` with it) before
   making the account, so the account gets uid 1000, then checks that passwd, group and the home are
   gone. The account gets `wheel` (it covers iwd's network group too) and zsh. Its password reaches
