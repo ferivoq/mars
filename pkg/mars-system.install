@@ -104,6 +104,7 @@ _mars_apply() {
   "$_mars_root/fingerprint" apply || true
   "$_mars_root/browser-hook" || true
   "$_mars_root/vscode-patch" || true
+  "$_mars_root/printing" apply || true
   "$_mars_root/vpn-helper" index || true
   # people leave the input group, which Mars used to add them to, once
   "$_mars_root/tripwire" retire input || true
@@ -118,6 +119,11 @@ _mars_apply() {
     # the tripwire's first look at the accounts' groups, and a change made while its path unit
     # restarted
     systemctl start mars-tripwire-scan.service || true
+    # printing's sockets, enabled by the preset, listen without waiting for a restart
+    local unit
+    for unit in cups.socket avahi-daemon.socket; do
+      ! systemctl is-enabled -q $unit 2>/dev/null || systemctl start $unit || true
+    done
     udevadm control --reload
     udevadm trigger --action=add --subsystem-match=cpu --subsystem-match=power_supply
     sysctl -q -p /usr/lib/sysctl.d/90-mars-memory.conf || true

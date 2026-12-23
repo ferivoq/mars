@@ -25,6 +25,9 @@ enable systemd-resolved.service
 enable iwd.service
 # bluez ships bluetoothd off; the Bluetooth panel and mars-link talk to it
 enable bluetooth.service
+# printing: CUPS and Avahi (which finds network and USB printers) start when something asks
+enable cups.socket
+enable avahi-daemon.socket
 # fwupd's hourly check of LVFS for firmware updates (a run soon after the last downloads nothing), as
 # its own unprivileged user
 enable fwupd-refresh.timer

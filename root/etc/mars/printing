@@ -1,0 +1,78 @@
+#!/usr/bin/python3 -I
+"""Printing's two settings, in files CUPS's and Avahi's own packages ship.
+
+CUPS: Arch's cups-files.conf makes wheel a CUPS admin group with PeerCred on, so any program of
+an admin could add, change and delete printers with no password. SystemGroup root leaves that to
+root (sudo lpadmin). Printing needs none of it.
+
+Avahi: it announces this computer's name on every network it joins. host-name=computer keeps the
+name to itself. Publishing stays on: ipp-usb announces USB printers through Avahi.
+
+Only the line as the package ships it is replaced, so an admin's own setting stays.
+
+  printing check   print what's pending, exit 1 if anything is (any user)
+  printing apply   write it (root: root/apply.sh, mars-system's install script, the pacman hook)
+"""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from mars_files import Untrusted, read, trusted, written  # noqa: E402
+
+# what has to be root's: every folder from TOP down to the files
+TOP, OWNER = Path("/"), 0
+
+# file, the line as shipped, Mars's line, the service that reads it, what it does
+SETTINGS = [
+    (Path("/etc/cups/cups-files.conf"), b"SystemGroup sys root wheel", b"SystemGroup root",
+     "cups.service", "only root administers printers"),
+    (Path("/etc/avahi/avahi-daemon.conf"), b"#host-name=foo", b"host-name=computer",
+     "avahi-daemon.service", "the computer's name stays off the network"),
+]
+
+
+def changes() -> list[tuple[Path, bytes, str, str]]:
+    found = []
+    for path, shipped, ours, service, why in SETTINGS:
+        if not os.path.lexists(path):
+            continue
+        try:
+            trusted(path.parent, TOP, OWNER)
+            # cups-files.conf is root:cups 0640: unreadable to the person check runs as
+            if not os.access(path, os.R_OK):
+                continue
+            lines = read(path, OWNER).split(b"\n")
+        except Untrusted as error:
+            print(f"printing: left {path}: {error}", file=sys.stderr)
+            continue
+        if shipped in lines:
+            text = b"\n".join(ours if line == shipped else line for line in lines)
+            found.append((path, text, service, why))
+    return found
+
+
+def apply() -> None:
+    for path, text, service, _ in changes():
+        was = path.stat()
+        written(path, text, was.st_mode & 0o777, (was.st_uid, was.st_gid))
+        subprocess.run(["systemctl", "try-restart", service], check=False, capture_output=True)
+
+
+def main(args: list[str]) -> int:
+    if args == ["check"]:
+        pending = [f"{path} ({why})" for path, _, _, why in changes()]
+        for line in pending:
+            print(line)
+        return 1 if pending else 0
+    if args == ["apply"]:
+        apply()
+        return 0
+    print("usage: printing check|apply", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

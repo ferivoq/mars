@@ -140,6 +140,10 @@ bluez
 wireguard-tools nftables systemd-resolvconf
 # the firewall: nothing comes in but what Mars allows (root/etc/mars/firewall, Settings > Firewall)
 ufw
+# printing: network and USB printers made in the last ten years or so print with no driver and no
+# setup (IPP Everywhere, AirPrint). Avahi finds them, ipp-usb presents a USB one the same way.
+# root/etc/mars/printing holds Mars's two settings
+cups cups-filters ipp-usb avahi
 # building: base-devel stays on every machine, since the Store builds AUR packages with makepkg
 base-devel wayland
 # the Store fetches an AUR package's recipe with git, and mars-first-login Oh My Zsh and its plugins
