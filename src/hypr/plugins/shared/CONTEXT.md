@@ -25,6 +25,15 @@ thrown Now Playing card and a thrown window land and move by one rule; its `Card
 the plugin's shrinking desktop sit at the same rectangles on every frame. Keep them free of
 Hyprland and hyprutils headers.
 
+## A failed init
+
+Hyprland unloads a plugin whose `PLUGIN_INIT` throws without calling `PLUGIN_EXIT`. Hooks,
+listeners and `doLaterLock`s go by themselves, but a timer given to `addTimer` stays in the event
+loop, which then drops it through the unmapped plugin and crashes. So `addTimer` comes after the
+last thing in init that can throw, or a `catch` removes it. `createHook` always throws once
+pacman has replaced Hyprland's file under the running session. `rig/failed-load` loads built
+plugins in that state.
+
 ## Using it
 
 A plugin's Makefile adds `-I../shared` to `CXXFLAGS` and

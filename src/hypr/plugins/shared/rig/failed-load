@@ -1,0 +1,38 @@
+#!/bin/bash
+# failed-load [PLUGIN...]: each plugin (all of them by default) is loaded into a private Hyprland
+# whose own file is gone, as in the middle of a pacman upgrade. No hook can be found then, so a
+# plugin that hooks fails to load, and what its init left behind must not crash Hyprland.
+# Plugins must be built already. Prints "ok" and "FAIL" lines; exits 1 on any FAIL.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+PLUGINS=$(cd "$HERE/../.." && pwd)
+# short: a socket's whole path has 108 bytes, and Hyprland's instance name takes 62
+tmp=$(mktemp -d /tmp/mars-fl.XXXXXX)
+export RIG_RT=$tmp/rt RIG_HYPRLAND=$tmp/Hyprland
+trap '"$HERE/rig" stop; rm -rf "$tmp"' EXIT
+failed=0
+up() { [ "$("$HERE/rig" h -j version 2>/dev/null | head -c1)" = "{" ] && [ -d "/proc/$pid" ]; }
+
+if [ $# = 0 ]; then
+    for so in "$PLUGINS"/mars-*/mars-*.so; do set -- "$@" "$so"; done
+fi
+for plugin; do
+    name=$(basename "$plugin" .so)
+    [ -f "$plugin" ] || plugin=$PLUGINS/$plugin/$plugin.so
+    [ -f "$plugin" ] || { echo "FAIL  $name isn't built"; failed=1; continue; }
+    cp /usr/bin/Hyprland "$RIG_HYPRLAND"
+    "$HERE/rig" start
+    pid=$("$HERE/rig" pid)
+    up || { echo "FAIL  the rig's Hyprland didn't start"; exit 1; }
+    rm "$RIG_HYPRLAND"
+    said=$("$HERE/rig" h plugin load "$(realpath "$plugin")" 2>&1 | tr '\n' ' ')
+    sleep 1
+    if up; then
+        echo "ok    $name: ${said##*could not be loaded: }"
+    else
+        echo "FAIL  $name crashed Hyprland"
+        failed=1
+    fi
+    "$HERE/rig" stop
+done
+exit $failed
