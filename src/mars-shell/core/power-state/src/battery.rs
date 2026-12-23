@@ -6,6 +6,10 @@ use std::path::PathBuf;
 use mars_ext::util::py;
 use mars_ext::util::sysfs;
 
+mod of_devices;
+
+pub use of_devices::{DeviceCharge, charges_by_address};
+
 pub const POWER_SUPPLIES: &str = "/sys/class/power_supply";
 pub const CHARGING: &str = "Charging";
 pub const DISCHARGING: &str = "Discharging";

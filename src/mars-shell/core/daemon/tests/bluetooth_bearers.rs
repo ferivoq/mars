@@ -6,9 +6,11 @@
 pub mod common;
 
 use std::os::unix::net::UnixDatagram;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::{env, fs, process};
 
-use common::{Bus, BusKind, Core, LONG_WAIT, eventually, snap};
+use common::{Bus, BusKind, Core, LONG_WAIT, eventually, remove_dir_if_present, snap};
 use mars_core_proto::Role;
 use serde_json::{Value, json};
 use tokio::runtime::Runtime;
@@ -185,10 +187,12 @@ fn connected_where(core: &Core) -> Value {
 }
 
 fn start(bus: &Bus) -> Core {
-    let core = Core::start_with(
-        &["--modules", "bluetooth"],
-        &[("DBUS_SYSTEM_BUS_ADDRESS", &bus.address)],
-    );
+    start_with(bus, &[])
+}
+
+fn start_with(bus: &Bus, env: &[(&str, &str)]) -> Core {
+    let env = [&[("DBUS_SYSTEM_BUS_ADDRESS", bus.address.as_str())], env].concat();
+    let core = Core::start_with(&["--modules", "bluetooth"], &env);
     eventually(LONG_WAIT, || !speaker_row(&core).is_null());
     core
 }
@@ -249,4 +253,61 @@ fn the_front_door_knows_a_speaker_by_its_name_without_the_le_ending() {
     });
     through_the_front_door(&core, &["send", "bluetooth", "disconnect", "amp", "40"]);
     eventually(LONG_WAIT, || bluez.calls() == ["Connect", "Disconnect"]);
+}
+
+struct KernelBattery {
+    root: PathBuf,
+}
+
+impl KernelBattery {
+    fn of_the_speaker(percent: i64, status: &str) -> KernelBattery {
+        let root = env::temp_dir().join(format!("mars-kernel-battery-{}", process::id()));
+        remove_dir_if_present(&root);
+        let battery = KernelBattery { root };
+        let device = battery.supply().join("device");
+        fs::create_dir_all(&device).unwrap();
+        fs::write(device.join("uevent"), "HID_UNIQ=aa:00:00:00:00:40\n").unwrap();
+        battery.report(percent, status);
+        battery
+    }
+
+    fn supply(&self) -> PathBuf {
+        self.root.join("sys/class/power_supply/controller")
+    }
+
+    fn report(&self, percent: i64, status: &str) {
+        let uevent = format!("POWER_SUPPLY_STATUS={status}\nPOWER_SUPPLY_CAPACITY={percent}\n");
+        fs::write(self.supply().join("uevent"), uevent).unwrap();
+    }
+
+    fn root(&self) -> &Path {
+        &self.root
+    }
+}
+
+impl Drop for KernelBattery {
+    fn drop(&mut self) {
+        remove_dir_if_present(&self.root);
+    }
+}
+
+#[test]
+fn a_connected_device_shows_the_kernels_battery_and_reads_it_again_when_the_panel_opens() {
+    let bus = Bus::start(BusKind::System);
+    let bluez = Bluez::with_only_the_le_link_up(&bus);
+    let battery = KernelBattery::of_the_speaker(15, "Discharging");
+    let core = start_with(&bus, &[("MARS_SYSROOT", battery.root().to_str().unwrap())]);
+    let charge = || {
+        let row = speaker_row(&core);
+        json!([row["battery"], row["charging"], row["low"]])
+    };
+    assert_eq!(charge(), json!([null, false, false]));
+    bluez.set_classic_link(true);
+    eventually(LONG_WAIT, || charge() == json!([15, false, true]));
+    battery.report(20, "Charging");
+    core.client(Role::Ui)
+        .call("ui.shown", json!({"surfaces": ["bluetooth"]}))
+        .unwrap()
+        .unwrap();
+    eventually(LONG_WAIT, || charge() == json!([20, true, false]));
 }

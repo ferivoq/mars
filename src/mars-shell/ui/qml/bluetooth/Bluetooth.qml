@@ -149,6 +149,7 @@ Popover {
                 BatteryMark {
                     anchors.verticalCenter: parent.verticalCenter
                     level: dr.device.battery
+                    charging: !!dr.device.charging
                     low: !!dr.device.low
                     critical: !!dr.device.critical
                 }

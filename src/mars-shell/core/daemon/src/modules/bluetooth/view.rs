@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use mars_power_state::battery::DeviceCharge;
 use serde_json::{Map, Value, json};
 
 use super::bearers;
@@ -102,7 +103,7 @@ pub(crate) struct Dev {
     pub paired: bool,
     pub connected: bool,
     pub rssi: Option<f64>,
-    pub battery: Option<i64>,
+    pub battery: Option<DeviceCharge>,
     pub heard: Vec<products::Advert>,
     pub advert: Option<products::Advert>,
     pub product: Option<Recognised>,
@@ -273,7 +274,11 @@ fn device_of(
         battery: ifaces
             .get(BATTERY)
             .and_then(|b| b.get("Percentage"))
-            .and_then(Value::as_i64),
+            .and_then(Value::as_i64)
+            .map(|percent| DeviceCharge {
+                percent,
+                charging: false,
+            }),
         heard,
         advert,
         product: None,
@@ -408,19 +413,15 @@ fn device_row(d: &Dev, group: &str, warn_at: i64) -> Value {
     if let (Some(row), Some(shown)) = (row.as_object_mut(), d.shown.as_ref()) {
         row.insert("product".into(), product_fields(shown, kind));
     }
-    let level = d.battery;
+    let level = d.battery.map(|battery| battery.percent);
+    let charging = d.battery.is_some_and(|battery| battery.charging);
     if let (Some(row), Some(shown)) = (
         row.as_object_mut(),
-        charge::shown(level, false, None, warn_at).as_object(),
+        charge::shown(level, charging, None, warn_at).as_object(),
     ) {
         row.extend(shown.clone());
     }
     row
-}
-
-#[must_use]
-pub(super) fn any_battery(objs: Option<&Objects>) -> bool {
-    objs.is_some_and(|objs| objs.values().any(|ifaces| ifaces.contains_key(BATTERY)))
 }
 
 #[must_use]

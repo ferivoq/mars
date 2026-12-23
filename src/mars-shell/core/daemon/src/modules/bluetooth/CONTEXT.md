@@ -122,6 +122,13 @@ is only the baseline. A reconnecting LE link of a classic speaker is therefore s
 - A device's battery is a number (`battery`, as BlueZ last reported it) with the shared charge fields
   (`util/charge.rs`), `low` at Lock & Sleep's `warn_at` (idle/CONTEXT.md); the ui draws the mark
   and the percent.
+- A connected device with no `Battery1` gets the kernel's level and charging state
+  (kernel_charges.rs): its HID driver registers a power supply of its own, as hid-playstation does
+  for a DualSense, and `device/uevent`'s `HID_UNIQ` is the device's Bluetooth address. Levels are
+  read when such a supply comes, goes or announces itself, and when the panel opens, because
+  hid-playstation announces no change on kernels up to at least 7.3. Reading some supplies asks the device
+  over the air, so it is done off the module's loop. hid-nintendo gives a rough level and no
+  percent, so its controllers show none.
 - The details pages walk every paired device in path order; the rows put the connected ones
   first, so the goldens compare the pages by path.
 

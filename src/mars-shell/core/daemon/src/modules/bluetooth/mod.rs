@@ -7,6 +7,7 @@ mod dressing;
 mod dual_mode_tests;
 #[cfg(test)]
 mod goldens;
+mod kernel_charges;
 mod nearby;
 pub(crate) mod products;
 mod soft_block;
@@ -32,6 +33,7 @@ use crate::util::sleep_until;
 use actions::{Acting, Finished};
 use agent::{AGENT_PATH, Agent, AgentRequest};
 use dressing::Dressing;
+use kernel_charges::KernelCharges;
 
 pub struct Bluetooth;
 
@@ -71,6 +73,7 @@ struct Watcher {
     finished: UnboundedReceiver<Finished>,
     agent_requests: UnboundedReceiver<AgentRequest>,
     dressing: Dressing,
+    kernel_charges: KernelCharges,
 }
 
 impl Watcher {
@@ -97,6 +100,7 @@ impl Watcher {
             finished,
             agent_requests,
             dressing: Dressing::shipped().await?,
+            kernel_charges: KernelCharges::follow(),
         })
     }
 
@@ -128,6 +132,7 @@ impl Watcher {
                 Some(done) = self.finished.recv() => self.finished(done),
                 Some(request) = self.agent_requests.recv() => self.agent_asks(request),
                 Some(()) = self.dressing.pictures_changed() => self.publish(),
+                () = self.kernel_charges.changed() => self.publish(),
                 () = sleep_until(self.acting.next_expiry()) => {
                     self.acting.expire(Instant::now());
                     self.publish();
@@ -160,9 +165,7 @@ impl Watcher {
 
     fn warn_level_changed(&mut self, warn_at: i64) {
         self.warn_at = warn_at;
-        if view::any_battery(self.objs.as_ref()) {
-            self.publish();
-        }
+        self.publish();
     }
 
     fn shown_changed(&mut self, shown: bool) {
@@ -172,6 +175,7 @@ impl Watcher {
         self.shown = shown;
         if shown {
             self.dressing.looked_at();
+            self.kernel_charges.read_again();
         } else {
             self.cancel_pairing();
             self.stop_discovery();
@@ -199,6 +203,7 @@ impl Watcher {
 
     fn publish(&mut self) {
         let mut s = view::read(self.objs.as_ref());
+        self.kernel_charges.fill_in(&mut s.devices);
         self.dressing.dress(&mut s, self.objs.as_ref(), self.shown);
         self.follow_discovery(&s);
         self.pair_again_once_back(&s);

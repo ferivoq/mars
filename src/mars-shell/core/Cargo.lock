@@ -1346,6 +1346,7 @@ dependencies = [
  "mars-core-media",
  "mars-core-proto",
  "mars-fetch",
+ "mars-power-state",
  "mars-prefix",
  "serde",
  "serde_json",

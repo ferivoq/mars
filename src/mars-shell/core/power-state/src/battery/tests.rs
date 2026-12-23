@@ -211,3 +211,59 @@ fn a_watt_hour_battery_with_only_a_current_still_has_a_rate() {
     );
     assert_eq!(machine.batteries().unwrap().gauge().rate, 12_000_000);
 }
+
+const DUALSENSE: [(&str, &str); 4] = [
+    ("scope", "Device"),
+    ("present", "1"),
+    ("capacity", "15"),
+    ("status", "Discharging"),
+];
+
+fn give_hid_address(machine: &Machine, supply: &str, address: &str) {
+    let device = machine.0.join(supply).join("device");
+    fs::create_dir_all(&device).unwrap();
+    fs::write(
+        device.join("uevent"),
+        format!("DRIVER=playstation\nHID_NAME=Controller\nHID_UNIQ={address}\n"),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_controllers_charge_is_found_by_its_address() {
+    let machine = Machine::new("controller")
+        .with("BAT1", "Battery", &WATT_HOUR_BATTERY)
+        .with("ps-controller-battery-a", "Battery", &DUALSENSE)
+        .with(
+            "ps-controller-battery-b",
+            "Battery",
+            &[("capacity", "60"), ("status", "Charging")],
+        );
+    give_hid_address(&machine, "ps-controller-battery-a", "aa:00:00:00:00:0b");
+    give_hid_address(&machine, "ps-controller-battery-b", "aa:00:00:00:00:0c");
+    let charges = charges_by_address(&machine.0);
+    let of = |percent, charging| DeviceCharge { percent, charging };
+    assert_eq!(
+        charges,
+        HashMap::from([
+            ("AA:00:00:00:00:0B".to_string(), of(15, false)),
+            ("AA:00:00:00:00:0C".to_string(), of(60, true)),
+        ])
+    );
+}
+
+#[test]
+fn a_supply_without_a_percent_or_an_address_gives_no_charge() {
+    let machine = Machine::new("no-charge")
+        .with("rough", "Battery", &[("capacity_level", "Normal")])
+        .with(
+            "not-heard",
+            "Battery",
+            &[("present", "0"), ("capacity", "0")],
+        )
+        .with("unnamed", "Battery", &DUALSENSE);
+    give_hid_address(&machine, "rough", "aa:00:00:00:00:0b");
+    give_hid_address(&machine, "not-heard", "aa:00:00:00:00:0c");
+    give_hid_address(&machine, "unnamed", "");
+    assert!(charges_by_address(&machine.0).is_empty());
+}
