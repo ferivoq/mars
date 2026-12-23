@@ -926,7 +926,8 @@ done
 camera_user || systemd-sysusers /etc/sysusers.d/mars-camera.conf || pkg_failed=1
 
 # udev: the CPU files the power module writes itself, Wi-Fi power save on battery, the card
-# reader's sleep, mars-link's USB accessories, the cameras' owner, the monitors' DDC buses
+# reader's sleep, mars-link's USB accessories, the cameras' owner, PlayStation controllers, the
+# monitors' DDC buses
 # (root/etc/udev/rules.d; i2c-dev is loaded now, ddcutil's modules-load.d loads it at boot; the
 # power_supply trigger below also sets the Wi-Fi's state now, and the last one replays "add" for
 # the card reader and what hangs off it). The RAPL energy counters go back to the kernel's
@@ -943,6 +944,7 @@ if [ $rules = 1 ] && own_kernel; then
   udevadm trigger --settle --action=change --subsystem-match=misc --sysname-match=v4l2loopback
   udevadm trigger --action=change --subsystem-match=usb --property-match='ID_USB_INTERFACES=*:0e????:*'
   udevadm trigger --action=add --subsystem-match=cpu --subsystem-match=power_supply
+  udevadm trigger --action=change --subsystem-match=hidraw
   modprobe i2c-dev && udevadm trigger --action=change --subsystem-match=i2c-dev
   for counter in /sys/class/powercap/*rapl*/energy_uj; do
     [ -e "$counter" ] && chgrp root "$counter" && chmod 0400 "$counter"
