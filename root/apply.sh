@@ -46,6 +46,8 @@ sbctl_conf=root/etc/sbctl/sbctl.conf
 # no other machine's way of unlocking its disk changes. The boot splash's settings name Mars's
 # theme: only where it is installed (src/mars-plymouth). A machine with no time zone gets UTC.
 installed_hooks=root/etc/mkinitcpio.conf.d/00-mars-installed.conf
+# read when the graphics driver loads, which can be in the boot image
+graphics_pool=root/etc/modprobe.d/mars-graphics-pool.conf
 installed_layout() {
   [ -f /var/lib/mars-boot/installer-layout ] && [ -e /usr/lib/initcpio/install/mars-undo ] && [ -e /usr/lib/initcpio/install/plymouth ]
 }
@@ -953,6 +955,7 @@ for f in "${old_camera_files[@]}"; do
   [ -e "$f" ] && rm "$f" && modules=1
 done
 for src in root/etc/modprobe.d/*.conf root/etc/modules-load.d/*.conf; do
+  [ "$src" = $graphics_pool ] && continue # with the boot image, below
   changed "$src" && put "$src" modules
 done
 if own_kernel; then
@@ -1232,7 +1235,7 @@ ln -sfn /usr/lib/mars/root/sleep-hook $sleep_hook
 # before GRUB below, whose config looks at the image's hooks
 initcpio=0
 [[ $hw_needs == *initcpio* ]] && initcpio=1
-for src in root/etc/mkinitcpio.conf.d/*.conf; do
+for src in root/etc/mkinitcpio.conf.d/*.conf $graphics_pool; do
   not_here "$src" && continue
   changed "$src" && put "$src" initcpio
 done

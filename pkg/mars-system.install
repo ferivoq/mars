@@ -86,6 +86,20 @@ _mars_on_change() {
   "$@" && install -Dm644 "$file" "$record"
 }
 
+# The boot image made again, once, when a file of this package it holds changed
+_mars_boot_image() {
+  local file changed=()
+  for file in /etc/mkinitcpio.conf.d/mars.conf /usr/lib/modprobe.d/mars-graphics-pool.conf; do
+    [ -e "$file" ] || continue
+    cmp -s "$file" "$_mars_state/system$file" || changed+=("$file")
+  done
+  [ ${#changed[@]} -gt 0 ] || return 0
+  mkinitcpio -P || return
+  for file in "${changed[@]}"; do
+    install -Dm644 "$file" "$_mars_state/system$file"
+  done
+}
+
 _mars_apply() {
   mkdir -p "$_mars_state"
   systemd-sysusers
@@ -95,7 +109,7 @@ _mars_apply() {
   _mars_presets
   _mars_etc
   # the boot image and menu read files of this package
-  _mars_on_change /etc/mkinitcpio.conf.d/mars.conf mkinitcpio -P || true
+  _mars_boot_image || true
   if command -v grub-mkconfig >/dev/null && [ -f /boot/grub/grub.cfg ]; then
     _mars_on_change /etc/default/grub.d/mars.cfg grub-mkconfig -o /boot/grub/grub.cfg || true
   fi
