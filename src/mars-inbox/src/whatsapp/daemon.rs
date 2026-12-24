@@ -146,6 +146,14 @@ impl Wa {
         }
     }
 
+    pub(super) async fn unarchive_for_message(&self, chat: &str) {
+        match self.store.unarchive_for_message(chat) {
+            Ok(true) => self.changed(chat).await,
+            Ok(false) => {}
+            Err(e) => warn!("unarchiving {chat}: {e}"),
+        }
+    }
+
     pub(super) fn fold(&self, chat: &str, alt: Option<&Jid>) {
         let Some(alt) = alt.map(Jid::to_non_ad_string) else {
             return;
@@ -262,7 +270,13 @@ pub(super) async fn send_in(
     if seconds > 0 {
         request = request.with_options(SendOptions::default().with_ephemeral_expiration(seconds));
     }
-    client.send(request).await.map_err(|e| anyhow!("{e}"))
+    let sent = client.send(request).await.map_err(|e| anyhow!("{e}"))?;
+    wa.unarchive_for_message(chat).await;
+    Ok(sent)
+}
+
+pub(super) fn jid(chat: &str) -> Result<Jid> {
+    chat.parse().map_err(|e| anyhow!("bad chat id {chat}: {e}"))
 }
 
 pub(super) fn disable_unit() {

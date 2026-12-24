@@ -10,7 +10,7 @@ use grammers_tl_types as tl;
 use log::warn;
 
 use super::sync::{self, chat_id};
-use super::{Tg, reach, summary};
+use super::{Tg, folders, reach, summary};
 use crate::clock::whole_secs;
 use crate::store::{ChatFacts, preview, status};
 
@@ -165,11 +165,15 @@ pub(super) async fn arrived(tg: &Tg, message: &Message) {
     }
     tg.chat_changed(&chat).await;
     let fresh = unix_now() - message.date().as_second() <= whole_secs(STALE_AFTER);
-    let calls_for_you = message.mentioned() || !tg.store.muted(&chat);
-    if fresh && calls_for_you && !tg.on_screen(&chat) && !message.silent() {
+    let wanted = fresh && !tg.on_screen(&chat) && !message.silent();
+    if wanted && (message.mentioned() || !silenced(tg, &chat).await) {
         let (_, text) = summary::summary(message);
         tg.notify(&chat, message, text).await;
     }
+}
+
+async fn silenced(tg: &Tg, chat: &str) -> bool {
+    tg.store.muted(chat) || (tg.store.is_archived(chat) && folders::stays_archived(tg, chat).await)
 }
 
 async fn on_edit(tg: &Tg, message: &Message) {
@@ -207,7 +211,7 @@ fn presence(status: &tl::enums::UserStatus) -> (bool, i64) {
 async fn on_raw(tg: &Arc<Tg>, update: tl::enums::Update) {
     use tl::enums::Update as U;
     match update {
-        U::DialogFilter(_) | U::DialogFilters | U::DialogFilterOrder(_) => super::folders::forget(),
+        U::DialogFilter(_) | U::DialogFilters | U::DialogFilterOrder(_) => folders::forget(),
         U::PinnedMessages(pinned) => tg.chat_changed(&chat_id(PeerId::from(pinned.peer))).await,
         U::PinnedChannelMessages(pinned) => {
             tg.chat_changed(&chat_id(PeerId::channel_unchecked(pinned.channel_id)))
