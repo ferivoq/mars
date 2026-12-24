@@ -212,6 +212,7 @@ set(MARS_UI_DESKTOP_SOURCES
     src/shell/qmlhotreload.h src/shell/qmlhotreload.cpp
     src/shell/arguments.h src/shell/arguments.cpp
     src/shell/instancelock.h src/shell/instancelock.cpp
+    src/shell/keyboardfocus.h src/shell/keyboardfocus.cpp
     src/shell/wayland.cpp
     src/overview/capturesession.h src/overview/capturesession.cpp
     src/overview/captureclient.h src/overview/captureclient.cpp

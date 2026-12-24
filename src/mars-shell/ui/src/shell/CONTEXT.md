@@ -327,6 +327,12 @@ threaded loop hangs in `~QQuickWindow` when a layer surface's window is destroye
   refused unless `misc:allow_session_lock_restore` is on (hypr's looknfeel.lua); with it, the
   next locker takes over, even from one still alive. A ui that starts while the compositor is
   locked (`session.compositor_locked`) locks at once (qml/lock).
+- A VT switch takes every keyboard away and brings it back (the kernel switches around each sleep
+  when a graphics driver asks for it, as NVIDIA's always does). Qt 6.12 then tells the app no
+  window has focus but keeps its own record of it, so the `enter` for the same window returns
+  early and every key is dropped: a lock has no other window to move focus to, and the right
+  password did nothing. `keyboardfocus.cpp` has the display look at its seat again whenever Qt
+  says no window has focus, which clears the record.
 - By hand, from a tty: `hyprctl --instance 0 eval 'hl.clear_crashed_lockscreen()'` clears the
   lock-died screen.
 
