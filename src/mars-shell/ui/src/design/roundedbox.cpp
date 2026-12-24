@@ -19,7 +19,8 @@ constexpr std::array<void (RoundedBox::*)(), 4> kCornerSignals{
     &RoundedBox::topLeftRadiusChanged, &RoundedBox::topRightRadiusChanged,
     &RoundedBox::bottomRightRadiusChanged, &RoundedBox::bottomLeftRadiusChanged};
 
-struct ColourLine {
+struct ColourLine
+{
     qreal at;
     Premultiplied colour;
 };

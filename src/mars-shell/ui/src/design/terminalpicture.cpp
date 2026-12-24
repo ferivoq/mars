@@ -56,7 +56,7 @@ Gap widestGap(const QList<bool> &blank)
             continue;
         }
         if (length >= 2 && length >= widest.length && cell > length)
-            widest = { cell, length };
+            widest = {cell, length};
         length = 0;
     }
     return widest;
@@ -72,7 +72,8 @@ bool covers(const QRawFont &font, const QString &text)
 }
 
 TerminalPicture::TerminalPicture(QQuickItem *parent)
-    : QQuickItem(parent), m_pixelSize(kDefaultPixels)
+    : QQuickItem(parent)
+    , m_pixelSize(kDefaultPixels)
 {
     static const bool symbolFacesLoaded = loadSymbolFaces();
     Q_UNUSED(symbolFacesLoaded);

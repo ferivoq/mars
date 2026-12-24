@@ -9,7 +9,8 @@
 
 class QRhiTexture;
 
-class LiquidTexture : public QSGTexture {
+class LiquidTexture : public QSGTexture
+{
     Q_OBJECT
 public:
     LiquidTexture();

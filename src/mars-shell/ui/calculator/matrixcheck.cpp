@@ -47,8 +47,8 @@ void MatrixCheck::matrixOperations_data()
     QTest::newRow("trace 2x2") << u"trace([1 2;3 4])"_s << u"5"_s;
     QTest::newRow("trace 3x3") << u"trace([1 2 3;4 5 6;7 8 10])"_s << u"16"_s;
     QTest::newRow("minors 2x2") << u"minors([1 2;3 4])"_s << u"[4  3; 2  1]"_s;
-    QTest::newRow("minors 3x3")
-        << u"minors([1 2 3;4 5 6;7 8 10])"_s << u"[2  −2  −3; −4  −11  −6; −3  −6  −3]"_s;
+    QTest::newRow("minors 3x3") << u"minors([1 2 3;4 5 6;7 8 10])"_s
+                                << u"[2  −2  −3; −4  −11  −6; −3  −6  −3]"_s;
     QTest::newRow("lu 2x2") << u"lu([4 3;6 3])"_s
                             << u"([1  0; 1.5  1], [4  3; 0  −1.5], [1  0; 0  1])"_s;
     QTest::newRow("lu with a row swap")

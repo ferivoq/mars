@@ -16,7 +16,8 @@ void PdfDocument::setPath(const QString &path)
     const int generation = ++m_generation;
     Q_EMIT pathChanged();
     const QDateTime modified = path.isEmpty() ? QDateTime() : QFileInfo(path).lastModified();
-    if (const std::shared_ptr<OpenPdf> kept = path.isEmpty() ? nullptr : PdfShelf::instance().keptAsIs(path, modified)) {
+    if (const std::shared_ptr<OpenPdf> kept =
+            path.isEmpty() ? nullptr : PdfShelf::instance().keptAsIs(path, modified)) {
         take(generation, true, kept->outline, modified.toMSecsSinceEpoch());
         return;
     }
@@ -29,10 +30,11 @@ void PdfDocument::setPath(const QString &path)
         const qint64 modified = QFileInfo(path).lastModified().toMSecsSinceEpoch();
         const std::shared_ptr<OpenPdf> pdf = PdfShelf::instance().opened(path);
         const PdfOutline outline = pdf ? pdf->outline : PdfOutline();
-        QMetaObject::invokeMethod(qApp, [document, generation, opened = bool(pdf), outline, modified] {
-            if (document)
-                document->take(generation, opened, outline, modified);
-        });
+        QMetaObject::invokeMethod(qApp,
+                                  [document, generation, opened = bool(pdf), outline, modified] {
+                                      if (document)
+                                          document->take(generation, opened, outline, modified);
+                                  });
     });
 }
 

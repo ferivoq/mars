@@ -1,6 +1,7 @@
 #include "placehistory.h"
 
-void PlaceHistory::note(const QVariantMap &seen, bool arrowed, bool moved) {
+void PlaceHistory::note(const QVariantMap &seen, bool arrowed, bool moved)
+{
     Place place{seen, arrowed};
     if (m_at < 0) {
         m_places.append(place);
@@ -18,14 +19,16 @@ void PlaceHistory::note(const QVariantMap &seen, bool arrowed, bool moved) {
     refreshSteps();
 }
 
-bool PlaceHistory::isMove(const Place &from, const Place &to) {
+bool PlaceHistory::isMove(const Place &from, const Place &to)
+{
     const bool sameRunOfArrows = from.arrowed && to.arrowed && from.folder() == to.folder();
     if (from.name() == to.name() || sameRunOfArrows)
         return false;
     return to.folder().isEmpty() || from.folder() != to.folder() || from.chosen() != to.chosen();
 }
 
-qsizetype PlaceHistory::nextAt(int by) const {
+qsizetype PlaceHistory::nextAt(int by) const
+{
     if (m_at < 0 || by == 0)
         return -1;
     const int way = by < 0 ? -1 : 1;
@@ -35,7 +38,8 @@ qsizetype PlaceHistory::nextAt(int by) const {
     return -1;
 }
 
-bool PlaceHistory::step(int by) {
+bool PlaceHistory::step(int by)
+{
     const qsizetype next = nextAt(by);
     if (next < 0)
         return false;
@@ -44,17 +48,20 @@ bool PlaceHistory::step(int by) {
     return true;
 }
 
-QVariantMap PlaceHistory::current() const {
+QVariantMap PlaceHistory::current() const
+{
     return m_at < 0 ? QVariantMap() : m_places.at(m_at).seen;
 }
 
-void PlaceHistory::clear() {
+void PlaceHistory::clear()
+{
     m_places.clear();
     m_at = -1;
     refreshSteps();
 }
 
-void PlaceHistory::refreshSteps() {
+void PlaceHistory::refreshSteps()
+{
     const bool back = nextAt(-1) >= 0;
     const bool forward = nextAt(1) >= 0;
     if (back != m_canGoBack) {

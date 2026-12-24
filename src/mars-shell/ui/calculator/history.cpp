@@ -57,10 +57,7 @@ bool rewrite(const QString &file, const QByteArray &lines)
 
 }
 
-History::History(QObject *parent)
-    : History(defaultFile(), parent)
-{
-}
+History::History(QObject *parent) : History(defaultFile(), parent) {}
 
 History::History(const QString &file, QObject *parent)
     : QAbstractListModel(parent)

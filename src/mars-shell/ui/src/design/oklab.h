@@ -4,7 +4,8 @@
 
 namespace oklab {
 
-struct Lab {
+struct Lab
+{
     double lightness = 0;
     double a = 0;
     double b = 0;

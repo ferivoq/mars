@@ -88,9 +88,8 @@ std::vector<QPointF> ringPoints(double place)
     const double channel = 112 + place * 6.5;
     const double opening = place == 0 ? 190 : place < 8 ? std::max(9.0, 34 - place * 3.4) : 0;
     const double from = channel + opening / 2, to = channel + 360 - opening / 2;
-    const int steps = std::max(
-        kLeastPoints,
-        int(std::ceil((to - from) / 360 * std::numbers::pi * (radiusX + radiusY) / kPointSpacing)));
+    const int steps = std::max(kLeastPoints, int(std::ceil((to - from) / 360 * std::numbers::pi *
+                                                           (radiusX + radiusY) / kPointSpacing)));
     std::vector<QPointF> points;
     points.reserve(std::size_t(steps) + 1);
     for (int k = 0; k <= steps; ++k) {

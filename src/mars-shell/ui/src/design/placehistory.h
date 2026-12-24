@@ -6,7 +6,8 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
-class PlaceHistory : public QObject {
+class PlaceHistory : public QObject
+{
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY canGoBackChanged)
@@ -14,8 +15,7 @@ class PlaceHistory : public QObject {
 public:
     static constexpr int kMostPlaces = 100;
 
-    explicit PlaceHistory(QObject *parent = nullptr)
-        : QObject(parent) {}
+    explicit PlaceHistory(QObject *parent = nullptr) : QObject(parent) {}
 
     bool canGoBack() const { return m_canGoBack; }
     bool canGoForward() const { return m_canGoForward; }
@@ -30,7 +30,8 @@ Q_SIGNALS:
     void canGoForwardChanged();
 
 private:
-    struct Place {
+    struct Place
+    {
         QVariantMap seen;
         bool arrowed;
 

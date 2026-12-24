@@ -10,7 +10,8 @@
 
 class QDropEvent;
 
-class DragPointer : public QQuickItem {
+class DragPointer : public QQuickItem
+{
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(QPointF at READ at NOTIFY atChanged)

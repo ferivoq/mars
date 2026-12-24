@@ -18,7 +18,9 @@ class BackgroundEffect;
 class QQuickWindow;
 class QScreen;
 class QWindow;
-namespace LayerShellQt { class Window; }
+namespace LayerShellQt {
+class Window;
+}
 struct wl_surface;
 
 class LayerSurface : public SurfaceItems, public QQmlParserStatus
@@ -34,13 +36,16 @@ class LayerSurface : public SurfaceItems, public QQmlParserStatus
     Q_PROPERTY(int marginRight READ marginRight WRITE setMarginRight NOTIFY marginsChanged)
     Q_PROPERTY(int marginBottom READ marginBottom WRITE setMarginBottom NOTIFY marginsChanged)
     Q_PROPERTY(int exclusiveZone READ exclusiveZone WRITE setExclusiveZone NOTIFY configChanged)
-    Q_PROPERTY(int implicitWidth READ implicitWidth WRITE setImplicitWidth NOTIFY implicitSizeChanged)
-    Q_PROPERTY(int implicitHeight READ implicitHeight WRITE setImplicitHeight NOTIFY implicitSizeChanged)
+    Q_PROPERTY(
+        int implicitWidth READ implicitWidth WRITE setImplicitWidth NOTIFY implicitSizeChanged)
+    Q_PROPERTY(
+        int implicitHeight READ implicitHeight WRITE setImplicitHeight NOTIFY implicitSizeChanged)
     Q_PROPERTY(Keyboard keyboard READ keyboard WRITE setKeyboard NOTIFY configChanged)
     Q_PROPERTY(bool leaving READ leaving WRITE setLeaving NOTIFY leavingChanged)
     Q_PROPERTY(QString output READ output WRITE setOutput NOTIFY outputChanged)
     Q_PROPERTY(bool shown READ shown WRITE setShown NOTIFY shownChanged)
-    Q_PROPERTY(bool inputTransparent READ inputTransparent WRITE setInputTransparent NOTIFY configChanged)
+    Q_PROPERTY(
+        bool inputTransparent READ inputTransparent WRITE setInputTransparent NOTIFY configChanged)
     Q_PROPERTY(bool keepWindow READ keepWindow WRITE setKeepWindow NOTIFY configChanged)
     Q_PROPERTY(bool lowLatency READ lowLatency WRITE setLowLatency NOTIFY configChanged)
     Q_PROPERTY(QQuickWindow *window READ window NOTIFY windowChanged)
@@ -124,7 +129,6 @@ Q_SIGNALS:
     void firstFrame();
 
 private:
-
     QScreen *targetScreen() const;
     QString targetName() const;
     template <typename T> void setConfig(T &member, const T &value);

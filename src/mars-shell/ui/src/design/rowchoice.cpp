@@ -197,7 +197,8 @@ QVariantMap RowChoice::underCurrentName(QVariantMap row) const
 
 QVariantMap RowChoice::rowAt(int index) const
 {
-    return m_rows && index >= 0 && index < m_count ? underCurrentName(m_rows->get(index)) : QVariantMap();
+    return m_rows && index >= 0 && index < m_count ? underCurrentName(m_rows->get(index))
+                                                   : QVariantMap();
 }
 
 QString RowChoice::pathAt(int index) const
@@ -339,7 +340,8 @@ void RowChoice::replace(const QString &path, const QString &replacement)
     };
     if (m_box) {
         m_box->chosenBefore = renamed(m_box->chosenBefore);
-        m_box->chosenBeforeSet = QSet<QString>(m_box->chosenBefore.cbegin(), m_box->chosenBefore.cend());
+        m_box->chosenBeforeSet =
+            QSet<QString>(m_box->chosenBefore.cbegin(), m_box->chosenBefore.cend());
         if (m_box->cursorPathBefore == path)
             m_box->cursorPathBefore = replacement;
         if (m_box->startPath == path)
@@ -441,7 +443,8 @@ void RowChoice::endBox()
         m_anchorPath = box.startPath;
         m_pickedBefore.clear();
         if (box.kind != BoxKind::Replacing)
-            std::copy_if(box.chosenBefore.cbegin(), box.chosenBefore.cend(), std::back_inserter(m_pickedBefore),
+            std::copy_if(box.chosenBefore.cbegin(), box.chosenBefore.cend(),
+                         std::back_inserter(m_pickedBefore),
                          [this](const QString &path) { return has(path) && path != m_anchorPath; });
     }
     refreshRows();
@@ -471,14 +474,16 @@ QRect RowChoice::touchedCells(const QRect &cells, int across) const
     if (cells.width() < 1 || cells.height() < 1 || m_count < 1)
         return {};
     const QRect touched = cells.intersected(QRect(0, 0, across, (m_count + across - 1) / across));
-    return touched.isEmpty() || touched.top() * across + touched.left() >= m_count ? QRect() : touched;
+    return touched.isEmpty() || touched.top() * across + touched.left() >= m_count ? QRect()
+                                                                                   : touched;
 }
 
 QStringList RowChoice::pathsIn(const QRect &cells, int across) const
 {
     QStringList paths;
     for (int line = cells.top(); line <= cells.bottom(); ++line)
-        for (int at = line * across + cells.left(); at <= std::min(line * across + cells.right(), m_count - 1); ++at)
+        for (int at = line * across + cells.left();
+             at <= std::min(line * across + cells.right(), m_count - 1); ++at)
             if (const QString path = pathAt(at); !path.isEmpty())
                 paths.append(path);
     return paths;
@@ -486,7 +491,8 @@ QStringList RowChoice::pathsIn(const QRect &cells, int across) const
 
 int RowChoice::cornerOf(const QRect &cells, int across, bool right, bool bottom) const
 {
-    const int at = (bottom ? cells.bottom() : cells.top()) * across + (right ? cells.right() : cells.left());
+    const int at =
+        (bottom ? cells.bottom() : cells.top()) * across + (right ? cells.right() : cells.left());
     if (at < m_count)
         return at;
     return cells.height() > 1 ? at - across : m_count - 1;
@@ -511,10 +517,13 @@ void RowChoice::refreshSoon()
 {
     if (std::exchange(m_refreshDue, true))
         return;
-    QMetaObject::invokeMethod(this, [this] {
-        m_refreshDue = false;
-        refreshRows();
-    }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+            m_refreshDue = false;
+            refreshRows();
+        },
+        Qt::QueuedConnection);
 }
 
 void RowChoice::forgetOldNames()
@@ -542,7 +551,8 @@ void RowChoice::refreshRows()
     QStringList listed;
     for (const QString &path : std::as_const(m_wanted)) {
         const int index = indexOf(path);
-        const QVariantMap row = index >= 0 ? underCurrentName(m_rows->get(index)) : m_outside.value(path, held.value(path));
+        const QVariantMap row = index >= 0 ? underCurrentName(m_rows->get(index))
+                                           : m_outside.value(path, held.value(path));
         if (index >= 0)
             m_outside.remove(path);
         if (row.contains(kPath)) {

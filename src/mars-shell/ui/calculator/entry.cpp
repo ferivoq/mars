@@ -278,7 +278,9 @@ void Entry::updateShown()
         grid = cellsOf(m_live);
         echo = m_live.tex;
     }
-    setRatesNote(::ratesNote(m_committed ? m_landedRates : liveShown ? m_live.ratesDate : QDate(),
+    setRatesNote(::ratesNote(m_committed ? m_landedRates
+                             : liveShown ? m_live.ratesDate
+                                         : QDate(),
                              QDate::currentDate()));
     if (grid != m_grid) {
         m_grid = grid;

@@ -23,7 +23,8 @@ public:
     void clear();
 
 private:
-    struct Imported {
+    struct Imported
+    {
         std::unique_ptr<QSGTexture> texture;
         unsigned int glTexture = 0;
         void *eglImage = nullptr;

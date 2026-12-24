@@ -23,22 +23,26 @@ constexpr int kPressureSweeps = 2;
 constexpr float kStillPx = 0.25f;
 constexpr float kStillPxPerSecond = 1;
 
-float bell(float squaredDistance, float reach) {
+float bell(float squaredDistance, float reach)
+{
     return std::exp(-squaredDistance / (2 * reach * reach));
 }
 
-float largest(const Field &field) {
+float largest(const Field &field)
+{
     float most = 0;
     for (int cell = 0; cell < kCells; ++cell)
         most = std::max({most, std::abs(field.x[cell]), std::abs(field.y[cell])});
     return most;
 }
 
-struct Neighbours {
+struct Neighbours
+{
     int left, right, above, below;
 };
 
-Neighbours around(int column, int row) {
+Neighbours around(int column, int row)
+{
     const int cell = row * kColumns + column;
     return {column > 0 ? cell - 1 : cell, column < kColumns - 1 ? cell + 1 : cell,
             row > 0 ? cell - kColumns : cell, row < kRows - 1 ? cell + kColumns : cell};
@@ -46,7 +50,8 @@ Neighbours around(int column, int row) {
 
 }
 
-Point Field::at(float column, float row) const {
+Point Field::at(float column, float row) const
+{
     const float insideColumn = std::clamp(column, 0.0f, float(kColumns - 1));
     const float insideRow = std::clamp(row, 0.0f, float(kRows - 1));
     const int left = std::min(int(insideColumn), kColumns - 2);
@@ -62,19 +67,22 @@ Point Field::at(float column, float row) const {
     return {blend(x), blend(y)};
 }
 
-void Sheet::resize(float width, float height) {
+void Sheet::resize(float width, float height)
+{
     m_width = width;
     m_height = height;
     m_cellWidth = width / kColumns;
     m_cellHeight = height / kRows;
 }
 
-void Sheet::push(Point centre) {
+void Sheet::push(Point centre)
+{
     m_pushAt = centre;
     m_push = kPushPerSecond;
 }
 
-void Sheet::step(Point handFrom, Point handTo, float seconds) {
+void Sheet::step(Point handFrom, Point handTo, float seconds)
+{
     flow(handFrom, handTo, seconds);
     m_push *= std::exp(-seconds / kPushFadeSeconds);
     measureSqueeze();
@@ -83,19 +91,22 @@ void Sheet::step(Point handFrom, Point handTo, float seconds) {
     carry(seconds);
 }
 
-void Sheet::settle() {
+void Sheet::settle()
+{
     m_push = 0;
     m_velocity = {};
     m_carried = {};
     m_pressure = {};
 }
 
-bool Sheet::still() const {
+bool Sheet::still() const
+{
     return m_push < kLeastPushPerSecond && largest(m_carried) < kStillPx &&
            largest(m_velocity) < kStillPxPerSecond;
 }
 
-void Sheet::flow(Point handFrom, Point handTo, float seconds) {
+void Sheet::flow(Point handFrom, Point handTo, float seconds)
+{
     const Point travel{handTo.x - handFrom.x, handTo.y - handFrom.y};
     const float travelled = std::hypot(travel.x, travel.y);
     const float speed = std::min(travelled / seconds, kFastestPxPerSecond);
@@ -132,7 +143,8 @@ void Sheet::flow(Point handFrom, Point handTo, float seconds) {
     std::swap(m_velocity, m_next);
 }
 
-void Sheet::measureSqueeze() {
+void Sheet::measureSqueeze()
+{
     const float pushedShare =
         2 * std::numbers::pi_v<float> * kPushPx * kPushPx / (m_width * m_height);
     for (int row = 0; row < kRows; ++row) {
@@ -155,7 +167,8 @@ void Sheet::measureSqueeze() {
     }
 }
 
-void Sheet::spreadPressure() {
+void Sheet::spreadPressure()
+{
     const float across = 1 / (m_cellWidth * m_cellWidth);
     const float down = 1 / (m_cellHeight * m_cellHeight);
     const float whole = 1 / (2 * (across + down));
@@ -174,7 +187,8 @@ void Sheet::spreadPressure() {
     }
 }
 
-void Sheet::freeFromPressure(float seconds) {
+void Sheet::freeFromPressure(float seconds)
+{
     const float shared =
         1 - std::exp(-seconds * 4 * kThicknessPx2PerSecond / (m_cellWidth * m_cellHeight));
     const auto smoothed = [&](const std::array<float, kCells> &values, int cell,
@@ -196,7 +210,8 @@ void Sheet::freeFromPressure(float seconds) {
     std::swap(m_velocity, m_next);
 }
 
-void Sheet::carry(float seconds) {
+void Sheet::carry(float seconds)
+{
     const float kept = std::exp(-seconds / kReturnSeconds);
     for (int row = 0; row < kRows; ++row) {
         for (int column = 0; column < kColumns; ++column) {

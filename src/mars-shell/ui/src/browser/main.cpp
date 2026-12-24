@@ -33,10 +33,7 @@ QQmlEngine *g_engine = nullptr;
 class FileOverHttp : public QQmlAbstractUrlInterceptor
 {
 public:
-    explicit FileOverHttp(QString origin)
-        : m_origin(std::move(origin))
-    {
-    }
+    explicit FileOverHttp(QString origin) : m_origin(std::move(origin)) {}
 
     QUrl intercept(const QUrl &url, DataType type) override
     {
@@ -83,7 +80,8 @@ QString rootOf(const QString &app)
 
 void showFolder(QObject *explorer, const QString &folder)
 {
-    const QVariantMap request{{u"folders"_s, QStringList{folder.isEmpty() ? u"/home/visitor"_s : folder}}};
+    const QVariantMap request{
+        {u"folders"_s, QStringList{folder.isEmpty() ? u"/home/visitor"_s : folder}}};
     QMetaObject::invokeMethod(explorer, "show", Q_ARG(QVariant, QVariant(request)));
 }
 

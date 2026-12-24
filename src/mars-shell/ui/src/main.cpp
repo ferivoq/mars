@@ -50,7 +50,8 @@ QString runtimeDir()
 
 enum class SessionBus { Unused, ServesApplication };
 
-struct Process {
+struct Process
+{
     QString lockFile, desktopFile, coreRole, root;
     SessionBus sessionBus = SessionBus::Unused;
 };
@@ -165,8 +166,7 @@ int main(int argc, char **argv)
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app,
         [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     QObject::connect(
-        &engine, &QQmlEngine::quit, &app, [] { QCoreApplication::exit(0); },
-        Qt::QueuedConnection);
+        &engine, &QQmlEngine::quit, &app, [] { QCoreApplication::exit(0); }, Qt::QueuedConnection);
     if (QmlHotReload::requested()) {
         QmlHotReload reload(&engine, process.root, &app);
         if (!reload.start())

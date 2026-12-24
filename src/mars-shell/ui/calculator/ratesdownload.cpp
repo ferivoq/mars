@@ -36,8 +36,7 @@ bool savedAs(const QString &path, const QByteArray &body, const QDateTime &modif
 
 }
 
-RatesDownload::RatesDownload(QList<RatesFile> files)
-    : m_files(std::move(files))
+RatesDownload::RatesDownload(QList<RatesFile> files) : m_files(std::move(files))
 {
     m_network.setAutoDeleteReplies(true);
     m_network.setTransferTimeout(kRatesFetchTimeout);

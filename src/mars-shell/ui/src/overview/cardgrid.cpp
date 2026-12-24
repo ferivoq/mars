@@ -11,10 +11,22 @@ template <typename T> void CardGrid::set(T &member, const T &value)
     Q_EMIT changed();
 }
 
-void CardGrid::setCount(int count) { set(m_count, count); }
-void CardGrid::setWidth(qreal width) { set(m_width, width); }
-void CardGrid::setHeight(qreal height) { set(m_height, height); }
-void CardGrid::setAspect(qreal aspect) { set(m_aspect, aspect); }
+void CardGrid::setCount(int count)
+{
+    set(m_count, count);
+}
+void CardGrid::setWidth(qreal width)
+{
+    set(m_width, width);
+}
+void CardGrid::setHeight(qreal height)
+{
+    set(m_height, height);
+}
+void CardGrid::setAspect(qreal aspect)
+{
+    set(m_aspect, aspect);
+}
 
 void CardGrid::layOut()
 {

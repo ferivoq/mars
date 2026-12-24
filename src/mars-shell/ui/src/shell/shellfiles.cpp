@@ -29,12 +29,14 @@ constexpr std::array kFileClipboardTypes{"x-special/gnome-copied-files"_L1, "tex
                                          "text/plain;charset=utf-8"_L1, "text/plain"_L1};
 
 constexpr auto kFilesOffer = "filesOffer";
-struct PictureType {
+struct PictureType
+{
     QLatin1StringView type;
     QLatin1StringView extension;
 };
-constexpr std::array kPastedPictureTypes{PictureType{"image/png"_L1, "png"_L1}, PictureType{"image/jpeg"_L1, "jpg"_L1},
-                                         PictureType{"image/gif"_L1, "gif"_L1}, PictureType{"image/webp"_L1, "webp"_L1}};
+constexpr std::array kPastedPictureTypes{
+    PictureType{"image/png"_L1, "png"_L1}, PictureType{"image/jpeg"_L1, "jpg"_L1},
+    PictureType{"image/gif"_L1, "gif"_L1}, PictureType{"image/webp"_L1, "webp"_L1}};
 constexpr auto kPastedFolder = "/mars/pasted"_L1;
 constexpr std::chrono::hours kPastedKeptFor{24};
 
@@ -56,7 +58,8 @@ QByteArray pathBytes(const QString &path)
     return path.toUtf8();
 }
 
-struct Utf8Run {
+struct Utf8Run
+{
     qsizetype length;
     bool valid;
 };
@@ -171,9 +174,8 @@ void Shell::offerFiles(const QVariantMap &types, const QString &imagePath) const
     const QString mark = fileoffer::newMark();
     std::unique_ptr<QMimeData> data = fileoffer::mimeData(fileoffer::ofFiles(types, imagePath));
     data->setData(fileoffer::markType(mark), mark.toUtf8());
-    data->setProperty(kFilesOffer, QVariantMap{{u"types"_s, types},
-                                               {u"image"_s, imagePath},
-                                               {u"mark"_s, mark}});
+    data->setProperty(kFilesOffer,
+                      QVariantMap{{u"types"_s, types}, {u"image"_s, imagePath}, {u"mark"_s, mark}});
     QGuiApplication::clipboard()->setMimeData(data.release());
 }
 
@@ -246,12 +248,14 @@ QString Shell::pastedPicture() const
     }
     if (bytes.isEmpty())
         return {};
-    const QString folder = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + kPastedFolder;
+    const QString folder =
+        QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + kPastedFolder;
     QDir dir(folder);
     if (!dir.mkpath(u"."_s))
         return {};
     const QDateTime now = QDateTime::currentDateTime();
-    const QDateTime cutoff = now.addSecs(-std::chrono::duration_cast<std::chrono::seconds>(kPastedKeptFor).count());
+    const QDateTime cutoff =
+        now.addSecs(-std::chrono::duration_cast<std::chrono::seconds>(kPastedKeptFor).count());
     for (const QFileInfo &old : dir.entryInfoList(QDir::Files))
         if (old.lastModified() < cutoff)
             QFile::remove(old.filePath());

@@ -55,7 +55,8 @@ QRect squareAbout(const QRect &body, double side)
     return QRect(from, past - QPoint(1, 1));
 }
 
-struct FitMask {
+struct FitMask
+{
     std::vector<uchar> inside = std::vector<uchar>(size_t(kFitSide) * kFitSide);
     int count = 0;
 };
@@ -118,8 +119,8 @@ bool roundCorners(const QImage &icon, const QRect &body)
     constexpr int kHalfAlpha = 128;
     constexpr int kCornersNeeded = 3;
 
-    const int patch = std::max(kLeastCorner,
-                               int(std::min(body.width(), body.height()) * kCornerPatch));
+    const int patch =
+        std::max(kLeastCorner, int(std::min(body.width(), body.height()) * kCornerPatch));
     const int right = body.right() + 1 - patch;
     const int bottom = body.bottom() + 1 - patch;
     int rounded = 0;
@@ -134,7 +135,8 @@ bool roundCorners(const QImage &icon, const QRect &body)
     return rounded >= kCornersNeeded;
 }
 
-struct Band {
+struct Band
+{
     std::array<double, 3> median{};
     double spread = 0;
 };
@@ -163,8 +165,8 @@ Band bandAlong(const QImage &face, const QTransform &turn, int from, int past)
             sum += value;
             squares += value * value;
         }
-        band.spread = std::max(band.spread,
-                               std::sqrt(std::max(0.0, squares / count - std::pow(sum / count, 2))));
+        band.spread = std::max(
+            band.spread, std::sqrt(std::max(0.0, squares / count - std::pow(sum / count, 2))));
         const auto middle = values.begin() + std::ptrdiff_t(values.size() / 2);
         std::nth_element(values.begin(), middle, values.end());
         band.median[i] = *middle;
@@ -189,10 +191,10 @@ bool hasFrame(const QImage &icon, const QRect &body)
     constexpr int kFaceSide = 100;
     constexpr int kSidesNeeded = 3;
 
-    const QImage face = icon.copy(body)
-                            .scaled(kFaceSide, kFaceSide, Qt::IgnoreAspectRatio,
-                                    Qt::SmoothTransformation)
-                            .convertToFormat(QImage::Format_ARGB32);
+    const QImage face =
+        icon.copy(body)
+            .scaled(kFaceSide, kFaceSide, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+            .convertToFormat(QImage::Format_ARGB32);
     constexpr int kLast = kFaceSide - 1;
     const std::array<QTransform, 4> sides{
         QTransform(),
@@ -203,8 +205,8 @@ bool hasFrame(const QImage &icon, const QRect &body)
     int framed = 0;
     for (const QTransform &side : sides) {
         const Band edge = bandAlong(face, side, 1, 4);
-        framed += differs(edge, bandAlong(face, side, 5, 7))
-            || differs(edge, bandAlong(face, side, 10, 14));
+        framed += differs(edge, bandAlong(face, side, 5, 7)) ||
+                  differs(edge, bandAlong(face, side, 10, 14));
     }
     return framed >= kSidesNeeded;
 }
@@ -266,9 +268,9 @@ QImage squared(const QImage &picture)
 {
     if (picture.isNull())
         return {};
-    const QImage fitted = picture.convertToFormat(QImage::Format_ARGB32_Premultiplied)
-                              .scaled(kJudgedSide, kJudgedSide, Qt::KeepAspectRatio,
-                                      Qt::SmoothTransformation);
+    const QImage fitted =
+        picture.convertToFormat(QImage::Format_ARGB32_Premultiplied)
+            .scaled(kJudgedSide, kJudgedSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     QImage icon(kJudgedSide, kJudgedSide, QImage::Format_ARGB32_Premultiplied);
     icon.fill(Qt::transparent);
     QPainter painter(&icon);
@@ -301,14 +303,16 @@ Verdict verdictOn(const QImage &icon)
 
 QColor meanColor(const QImage &icon)
 {
-    QColor mean = icon.scaled(1, 1, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).pixelColor(0, 0);
+    QColor mean =
+        icon.scaled(1, 1, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).pixelColor(0, 0);
     mean.setAlpha(255);
     return mean;
 }
 
 QColor tileColor(const QImage &icon)
 {
-    constexpr std::array kLightness{.44, .40, .48, .36, .53, .32, .58, .29, .64, .70, .76, .82, .88};
+    constexpr std::array kLightness{.44, .40, .48, .36, .53, .32, .58,
+                                    .29, .64, .70, .76, .82, .88};
     constexpr double kGreySaturation = 0.06;
     constexpr double kGreyChroma = 0.008;
     constexpr double kDarkChroma = 0.085;
@@ -351,8 +355,11 @@ QColor tileColor(const QImage &icon)
     QColor best;
     double bestSeen = 0;
     for (const double lightness : kLightness) {
-        const double chroma = grey ? kGreyChroma : lightness < kLightFrom ? kDarkChroma : kLightChroma;
-        const QColor tile = oklab::color({lightness, chroma * std::cos(hue), chroma * std::sin(hue)});
+        const double chroma = grey                     ? kGreyChroma
+                              : lightness < kLightFrom ? kDarkChroma
+                                                       : kLightChroma;
+        const QColor tile =
+            oklab::color({lightness, chroma * std::cos(hue), chroma * std::sin(hue)});
         const double ground = oklab::luminance(tile);
         const auto clear = std::ranges::count_if(outline, [ground](double ink) {
             return (std::max(ink, ground) + kGlare) / (std::min(ink, ground) + kGlare) >= kContrast;

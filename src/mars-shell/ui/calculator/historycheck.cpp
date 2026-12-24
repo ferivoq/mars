@@ -168,10 +168,9 @@ void HistoryCheck::groupsLinesByCalendarDay()
     const QDate yesterday = today.addDays(-1);
     const QDate threeDaysAgo = today.addDays(-3);
     const QString file = fileNamed(u"days"_s);
-    QVERIFY(write(file, {at(threeDaysAgo, QTime(12, 0), u"a"_s),
-                         at(yesterday, QTime(23, 59), u"b"_s),
-                         at(today, QTime(0, 1), u"c"_s),
-                         at(today, QTime(0, 2), u"d"_s)}));
+    QVERIFY(
+        write(file, {at(threeDaysAgo, QTime(12, 0), u"a"_s), at(yesterday, QTime(23, 59), u"b"_s),
+                     at(today, QTime(0, 1), u"c"_s), at(today, QTime(0, 2), u"d"_s)}));
     History history(file);
     QVERIFY(loaded(history));
     QCOMPARE(history.rowCount(), 4);

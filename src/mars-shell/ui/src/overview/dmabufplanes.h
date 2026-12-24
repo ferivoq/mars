@@ -5,7 +5,8 @@
 #include <memory>
 #include <unistd.h>
 
-struct DmabufPlanes {
+struct DmabufPlanes
+{
     quint32 width = 0;
     quint32 height = 0;
     quint32 fourcc = 0;

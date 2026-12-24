@@ -31,13 +31,15 @@ constexpr double kSrgbOffset = 0.055;
 constexpr double kSrgbGamma = 2.4;
 constexpr int kLongSidePixels = 32;
 
-struct LinearColour {
+struct LinearColour
+{
     double red = 0;
     double green = 0;
     double blue = 0;
 };
 
-struct BlurHash {
+struct BlurHash
+{
     int columns;
     int rows;
     std::vector<LinearColour> colours;
@@ -132,8 +134,7 @@ std::span<const double> cosinesAt(const std::vector<double> &table, int pixel, i
                                                   std::size_t(components));
 }
 
-QRgb pixelColour(const BlurHash &hash, std::span<const double> across,
-                 std::span<const double> down)
+QRgb pixelColour(const BlurHash &hash, std::span<const double> across, std::span<const double> down)
 {
     LinearColour sum;
     for (int row = 0; row < hash.rows; ++row) {

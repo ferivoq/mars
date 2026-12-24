@@ -108,8 +108,7 @@ void Completion::suggest()
 {
     QList<Suggestion> suggestions;
     const TypedWord typed = typedWord();
-    if (m_active && m_vocabulary && m_text != m_dismissedText &&
-        typed.word.size() >= kLeastTyped) {
+    if (m_active && m_vocabulary && m_text != m_dismissedText && typed.word.size() >= kLeastTyped) {
         suggestions = m_vocabulary->suggestionsFor(typed.word, kMostShown + 1);
         suggestions.removeIf(
             [&](const Suggestion &suggestion) { return suggestion.insertion == typed.word; });

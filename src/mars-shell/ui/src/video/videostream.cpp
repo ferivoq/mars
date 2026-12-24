@@ -130,7 +130,10 @@ VideoStream::VideoStream(QObject *parent) : QObject(parent)
     connect(&m_want, &CameraWant::withdrawn, this, &VideoStream::previewWithdrawn);
 }
 
-VideoStream::~VideoStream() { stop(); }
+VideoStream::~VideoStream()
+{
+    stop();
+}
 
 void VideoStream::play(const QString &source)
 {
@@ -408,8 +411,7 @@ GstBusSyncReply VideoStream::busMessage(GstBus *, GstMessage *message, gpointer 
     if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_EOS) {
         const quint64 generation = stream->m_generation;
         QMetaObject::invokeMethod(
-            stream, [stream, generation] { stream->playAgain(generation); },
-            Qt::QueuedConnection);
+            stream, [stream, generation] { stream->playAgain(generation); }, Qt::QueuedConnection);
         return GST_BUS_DROP;
     }
     if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_ELEMENT) {

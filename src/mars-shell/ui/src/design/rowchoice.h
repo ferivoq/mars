@@ -52,7 +52,10 @@ public:
     bool roaming() const { return m_roaming; }
 
     Q_INVOKABLE QString idOf(const QString &path) const;
-    Q_INVOKABLE bool has(const QString &path) const { return m_chosenSet.contains(currentPath(path)); }
+    Q_INVOKABLE bool has(const QString &path) const
+    {
+        return m_chosenSet.contains(currentPath(path));
+    }
     Q_INVOKABLE bool wants(const QString &path) const { return m_wantedSet.contains(path); }
     Q_INVOKABLE void choose(int index, int modifiers);
     Q_INVOKABLE void toggle(int index);
@@ -86,7 +89,8 @@ Q_SIGNALS:
 
 private:
     enum class BoxKind { Replacing, Adding, Toggling };
-    struct Box {
+    struct Box
+    {
         BoxKind kind;
         QStringList chosenBefore;
         QSet<QString> chosenBeforeSet;
@@ -97,7 +101,8 @@ private:
         QString startPath;
     };
 
-    struct Renamed {
+    struct Renamed
+    {
         QString path;
         QVariantMap oldRow;
     };

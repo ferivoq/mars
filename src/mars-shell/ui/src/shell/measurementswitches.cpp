@@ -46,8 +46,8 @@ MeasurementSwitches::MeasurementSwitches()
     if (qEnvironmentVariableIsSet("MARS_UI_PACE_SOLO"))
         pacingStepsBack = qEnvironmentVariableIntValue("MARS_UI_PACE_SOLO") != 0;
     if (qEnvironmentVariableIsSet("MARS_UI_PACE_MARGIN_MS"))
-        lateSyncMargin = std::chrono::milliseconds(
-            qEnvironmentVariableIntValue("MARS_UI_PACE_MARGIN_MS"));
+        lateSyncMargin =
+            std::chrono::milliseconds(qEnvironmentVariableIntValue("MARS_UI_PACE_MARGIN_MS"));
     timing = timingFromEnvironment(trace);
     if (qEnvironmentVariableIsSet("MARS_UI_SWAP_INTERVAL"))
         swapInterval = qEnvironmentVariableIntValue("MARS_UI_SWAP_INTERVAL");

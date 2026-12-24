@@ -86,8 +86,7 @@ void CoreClient::applySnapshot(TopicData *topic, const QVariantMap &message)
     topic->partsDue = more;
     topic->heldRows.reset();
     if (topic->kind == TopicData::Unknown)
-        topic->kind =
-            data.typeId() == QMetaType::QVariantList ? TopicData::List : TopicData::State;
+        topic->kind = data.typeId() == QMetaType::QVariantList ? TopicData::List : TopicData::State;
     if (more && topic->ready && topic->kind == TopicData::List) {
         topic->heldRows = data.toList();
         return;
@@ -111,8 +110,8 @@ void CoreClient::appendSnapshotRows(TopicData *topic, const QVariantMap &message
 {
     if (topic->seq < 0)
         return;
-    if (!topic->partsDue || topic->kind != TopicData::List
-        || message.value(u"seq"_s).toLongLong() != topic->seq) {
+    if (!topic->partsDue || topic->kind != TopicData::List ||
+        message.value(u"seq"_s).toLongLong() != topic->seq) {
         resync(topic);
         return;
     }

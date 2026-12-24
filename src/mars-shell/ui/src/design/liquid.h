@@ -10,7 +10,8 @@
 
 class LiquidTextureProvider;
 
-class Liquid : public QQuickItem, public Animated {
+class Liquid : public QQuickItem, public Animated
+{
     Q_OBJECT
     QML_ELEMENT
 public:

@@ -87,7 +87,8 @@ void RowModel::replaceAll(const QVariantList &rows)
 
 bool RowModel::apply(const QVariantList &ops)
 {
-    const bool allFit = std::all_of(ops.cbegin(), ops.cend(), [this](const QVariant &op) { return applyOne(op.toMap()); });
+    const bool allFit = std::all_of(ops.cbegin(), ops.cend(),
+                                    [this](const QVariant &op) { return applyOne(op.toMap()); });
     Q_EMIT settled();
     return allFit;
 }
@@ -143,8 +144,7 @@ bool RowModel::remove(const QVariantMap &op)
 bool RowModel::update(const QVariantMap &op)
 {
     const int at = op.value(u"at"_s).toInt();
-    if (at < 0 || at >= m_rows.size()
-        || listIdOf(m_rows.at(at)) != op.value(u"id"_s).toString())
+    if (at < 0 || at >= m_rows.size() || listIdOf(m_rows.at(at)) != op.value(u"id"_s).toString())
         return false;
     QVariant row = m_rows.at(at);
     patch::merge(row, op.value(u"set"_s));

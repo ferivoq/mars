@@ -3,7 +3,8 @@
 #include <QCoreApplication>
 #include <QDragMoveEvent>
 
-bool DragPointer::eventFilter(QObject *watched, QEvent *event) {
+bool DragPointer::eventFilter(QObject *watched, QEvent *event)
+{
     switch (event->type()) {
     case QEvent::DragEnter:
     case QEvent::DragMove:
@@ -23,7 +24,8 @@ bool DragPointer::eventFilter(QObject *watched, QEvent *event) {
     return QQuickItem::eventFilter(watched, event);
 }
 
-void DragPointer::itemChange(ItemChange change, const ItemChangeData &data) {
+void DragPointer::itemChange(ItemChange change, const ItemChangeData &data)
+{
     if (change == ItemSceneChange) {
         letGo();
         if (m_window)
@@ -35,7 +37,8 @@ void DragPointer::itemChange(ItemChange change, const ItemChangeData &data) {
     QQuickItem::itemChange(change, data);
 }
 
-void DragPointer::follow(const QDropEvent &event) {
+void DragPointer::follow(const QDropEvent &event)
+{
     if (!isEnabled())
         return;
     m_carried = event.mimeData();
@@ -53,14 +56,16 @@ void DragPointer::follow(const QDropEvent &event) {
     Q_EMIT atChanged();
 }
 
-void DragPointer::lookAgain() {
+void DragPointer::lookAgain()
+{
     if (!m_carried)
         return;
     QDragMoveEvent stillHere(m_at, m_actions, m_carried.data(), m_buttons, m_modifiers);
     QCoreApplication::sendEvent(m_window.data(), &stillHere);
 }
 
-void DragPointer::letGo() {
+void DragPointer::letGo()
+{
     if (!m_over)
         return;
     m_over = false;

@@ -24,10 +24,10 @@ enum Role : int {
     EdgeRole
 };
 
-const QHash<int, QByteArray> kRoleNames{
-    {ShownXRole, "shownX"}, {ShownWidthRole, "shownWidth"}, {FaceYRole, "faceY"},
-    {FaceHeightRole, "faceHeight"}, {BoxXRole, "boxX"}, {BoxWidthRole, "boxWidth"},
-    {CornerRole, "corner"}, {EdgeRole, "edge"}};
+const QHash<int, QByteArray> kRoleNames{{ShownXRole, "shownX"}, {ShownWidthRole, "shownWidth"},
+                                        {FaceYRole, "faceY"},   {FaceHeightRole, "faceHeight"},
+                                        {BoxXRole, "boxX"},     {BoxWidthRole, "boxWidth"},
+                                        {CornerRole, "corner"}, {EdgeRole, "edge"}};
 
 const QList<int> kFaceRoles = kRoleNames.keys();
 
@@ -156,8 +156,8 @@ bool BarFaces::advance(double dt)
     if (m_gliding)
         glideFaces(dt);
     const double groundBefore = m_ground.value;
-    const bool fading = motion::step(m_ground.value, m_ground.speed, m_ground.target, m_fadeK,
-                                     m_fadeC, dt);
+    const bool fading =
+        motion::step(m_ground.value, m_ground.speed, m_ground.target, m_fadeK, m_fadeC, dt);
     if (m_ground.value != groundBefore)
         Q_EMIT groundChanged();
     m_running = m_gliding || fading;
@@ -197,8 +197,8 @@ bool BarFaces::settle(Glide &glide)
 
 BarFaces::Aim BarFaces::aimAt(const QRectF &box, qreal corner, qreal edge)
 {
-    return {box.left(), box.right(), box.left(), box.right(), box.top(), box.height(), corner,
-            edge};
+    return {box.left(), box.right(),  box.left(), box.right(),
+            box.top(),  box.height(), corner,     edge};
 }
 
 BarFaces::Aim BarFaces::valuesOf(const Face &face)
@@ -350,11 +350,11 @@ void BarFaces::glideFaces(double dt)
     bool moving = false;
     for (Face &face : m_rows)
         for (std::size_t part = 0; part < PartCount; ++part)
-            moving |= motion::step(face[part].value, face[part].speed, face[part].target,
-                                   m_glideK, m_glideC, dt, settledWithin(part));
+            moving |= motion::step(face[part].value, face[part].speed, face[part].target, m_glideK,
+                                   m_glideC, dt, settledWithin(part));
     const double topBefore = m_top.value;
-    moving |= motion::step(m_top.value, m_top.speed, m_top.target, m_glideK, m_glideC, dt,
-                           kPixelSettled);
+    moving |=
+        motion::step(m_top.value, m_top.speed, m_top.target, m_glideK, m_glideC, dt, kPixelSettled);
     if (!m_rows.empty())
         Q_EMIT dataChanged(index(0), index(rowCount() - 1), kFaceRoles);
     if (m_top.value != topBefore)

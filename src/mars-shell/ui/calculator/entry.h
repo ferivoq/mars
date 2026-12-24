@@ -16,8 +16,8 @@ class Entry : public QObject
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(QString text READ text WRITE setText NOTIFY textChanged)
-    Q_PROPERTY(int selectionStart READ selectionStart WRITE setSelectionStart NOTIFY
-                   selectionStartChanged)
+    Q_PROPERTY(
+        int selectionStart READ selectionStart WRITE setSelectionStart NOTIFY selectionStartChanged)
     Q_PROPERTY(int selectionEnd READ selectionEnd WRITE setSelectionEnd NOTIFY selectionEndChanged)
     Q_PROPERTY(Answer live READ live WRITE setLive NOTIFY liveChanged)
     Q_PROPERTY(bool committed READ committed NOTIFY committedChanged)

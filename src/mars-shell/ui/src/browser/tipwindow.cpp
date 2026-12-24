@@ -67,7 +67,8 @@ void TipWindow::place()
     const QSize screen = WebDesktop::instance()->size();
     QRect anchor = m_anchorRect;
     if (m_owner && m_owner->window()) {
-        const QPointF origin = m_owner->window()->contentItem()->mapFromItem(nullptr, QPointF(0, 0));
+        const QPointF origin =
+            m_owner->window()->contentItem()->mapFromItem(nullptr, QPointF(0, 0));
         anchor.translate(-origin.toPoint());
     }
     int x = anchor.center().x() - m_size.width() / 2 + m_shift;

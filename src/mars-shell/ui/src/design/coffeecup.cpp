@@ -82,9 +82,7 @@ QPainterPath wisp(double centre, double phase)
 
 }
 
-CoffeeCup::CoffeeCup(QQuickItem *parent)
-    : QQuickPaintedItem(parent)
-    , m_screen(new OnScreen(this))
+CoffeeCup::CoffeeCup(QQuickItem *parent) : QQuickPaintedItem(parent), m_screen(new OnScreen(this))
 {
     m_step.setInterval(kSteamStep);
     connect(&m_step, &QTimer::timeout, this, [this] {

@@ -8,17 +8,20 @@ inline constexpr int kColumns = 53;
 inline constexpr int kRows = 28;
 inline constexpr int kCells = kColumns * kRows;
 
-struct Point {
+struct Point
+{
     float x = 0, y = 0;
 };
 
-struct Field {
+struct Field
+{
     std::array<float, kCells> x{}, y{};
 
     Point at(float column, float row) const;
 };
 
-class Sheet {
+class Sheet
+{
 public:
     void resize(float width, float height);
     void push(Point centre);

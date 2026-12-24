@@ -34,7 +34,10 @@ public:
 
 }
 
-RoundedBoxMaterial::RoundedBoxMaterial() { setFlag(Blending); }
+RoundedBoxMaterial::RoundedBoxMaterial()
+{
+    setFlag(Blending);
+}
 
 QSGMaterialType *RoundedBoxMaterial::type() const
 {
@@ -47,7 +50,10 @@ QSGMaterialShader *RoundedBoxMaterial::createShader(QSGRendererInterface::Render
     return new RoundedBoxShader;
 }
 
-int RoundedBoxMaterial::compare(const QSGMaterial *) const { return 0; }
+int RoundedBoxMaterial::compare(const QSGMaterial *) const
+{
+    return 0;
+}
 
 const QSGGeometry::AttributeSet &RoundedBoxMaterial::attributes()
 {

@@ -92,7 +92,8 @@ private:
     int m_round = 0;
     bool m_running = false;
 #else
-    struct Stream {
+    struct Stream
+    {
         QHash<quint32, SharedPlanes> buffers;
         QSet<quint32> removed;
         std::optional<quint32> held;
