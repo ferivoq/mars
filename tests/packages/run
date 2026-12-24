@@ -241,7 +241,12 @@ fi
 on "printf '%s\n' 'CacheServer = https://cloudflaremirrors.com/archlinux/\$repo/os/\$arch' \
   'Server = https://archive.archlinux.org/repos/$day/\$repo/os/\$arch' | sudo -n tee /etc/pacman.d/mirrorlist >/dev/null"
 download() { logged "$@"; [[ $(tail -1 "$1") == PASS* ]] || exit 1; }
-tries() { echo "for wait in 10 20 30 60 60 0; do $1 && exit 0; sleep \$wait; done; exit 1"; }
+# The mirror drops a package's signature before the package once Arch has a newer one, and pacman
+# asks no other server for the signature: after a failure only the archive is asked
+tries() {
+  echo "for wait in 10 20 30 60 60 0; do $1 && exit 0
+    sudo -n sed -i '/^CacheServer/d' /etc/pacman.d/mirrorlist; sleep \$wait; done; exit 1"
+}
 download "$out/download-arch.log" "Arch of $day downloaded" on "$(tries "sudo -n pacman -Syy --needed --noconfirm archlinux-keyring &&
   sudo -n pacman -Suuw --noconfirm")"
 logged "$out/pacman-syu.log" "pacman -Syu (Arch of $day)" on "sudo -n pacman -Suu --noconfirm"
