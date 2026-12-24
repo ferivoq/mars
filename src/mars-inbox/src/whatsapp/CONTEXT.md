@@ -61,7 +61,9 @@ chat is still on screen. A new connection starts not online, whatever the last o
 
 - A reply's quote carries the original as we hold it: the whole kept message for media, the
   text otherwise. The answer is kept as sent so a later edit of it stays an answer. An answer
-  to someone's Status is quoted from the Status post and sent to its poster.
+  to someone's Status is quoted from the Status post and sent to its poster. A private reply
+  (`ReplyPrivately`) is quoted from the group the same way; its `quoted_id` stays empty because
+  the original isn't in this chat.
 - Whom a text names is listed beside it, as WhatsApp marks a mention; a link's preview is
   attached as the phone sends it (it is mostly made while the text was typed).
 - A reaction names its message by who sent it wherever that isn't plain from the chat. In a

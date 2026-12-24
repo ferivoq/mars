@@ -353,6 +353,10 @@ async fn channel_call_json(
             let channel = (text(0)?, arg_bool(args, 1)?, text(2)?);
             json!(call::<_, String>(conn, bus, method, &channel).await?)
         }
+        "ReplyPrivately" => {
+            let reply = (text(0)?, text(1)?, text(2)?, text(3)?, arg_bool(args, 4)?);
+            json!(call::<_, String>(conn, bus, method, &reply).await?)
+        }
         "ScheduleSend" => {
             let scheduled = (text(0)?, text(1)?, text(2)?, time(3)?);
             json!(call::<_, String>(conn, bus, method, &scheduled).await?)

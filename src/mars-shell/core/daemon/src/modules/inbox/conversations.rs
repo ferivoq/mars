@@ -387,6 +387,7 @@ impl Reader {
                 let mut state = conversation.model.state();
                 state["calls"] = look::can_call(&key.service, &conversation.model.chat).into();
                 state["replies"] = app.replies.into();
+                state["private_replies"] = app.private_replies.into();
                 state["schedules"] = app.schedules.into();
                 state["huddle"] = py::truthy_opt(conversation.model.chat.get("huddle")).into();
                 state["readonly"] = py::truthy_opt(conversation.model.chat.get("readonly")).into();

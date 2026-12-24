@@ -7,7 +7,7 @@ use anyhow::{Result, bail};
 use super::availability::{Availability, Me};
 use super::call::Call;
 use super::draft::Draft;
-use super::outgoing::{MailReply, Place, ReplyFile};
+use super::outgoing::{MailReply, Place, PrivateReply, ReplyFile};
 use crate::store::{Chat, Receipt, Shown};
 
 pub(crate) type Reply<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
@@ -29,6 +29,13 @@ pub(crate) trait Backend: Send + Sync + 'static {
         _preview: bool,
     ) -> Reply<'a, String> {
         self.send(chat, text, reply_to)
+    }
+    fn reply_privately<'a>(
+        &'a self,
+        _chat: &'a str,
+        _reply: PrivateReply<'a>,
+    ) -> Reply<'a, String> {
+        Box::pin(async { bail!("this service can't reply privately") })
     }
     fn link_preview<'a>(&'a self, _url: &'a str) -> Reply<'a, Shown> {
         Box::pin(async { Ok(Shown::default()) })

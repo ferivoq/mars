@@ -161,6 +161,17 @@ FocusScope {
         }, null)
     }
     function reply(message: var): void { composer.replyTo(message, false) }
+    function replyPrivately(message: var): void {
+        const asked = Object.assign({}, message, { group: chatId, groupName: chat.name ?? "" })
+        opener.chatPicked(service, message.sender)
+        composer.replyTo(asked, false)
+    }
+    function followMove(to: string): void {
+        const replying = composer.replying
+        openChat(to)
+        if (replying?.group)
+            composer.replyTo(replying, false)
+    }
     function replyAll(message: var): void { composer.replyTo(message, true) }
     function openOriginal(message: var): void { act("original", { message: message.id }, null, null) }
     function openAttachment(message: var, index: int, settled: var): void {
@@ -383,7 +394,7 @@ FocusScope {
         onChanged: {
             conversation.tellAttendedOnce()
             if (stateTopic.data.moved_to)
-                conversation.openChat(stateTopic.data.moved_to)
+                conversation.followMove(stateTopic.data.moved_to)
         }
     }
     Topic {

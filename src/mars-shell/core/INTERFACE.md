@@ -4050,8 +4050,9 @@ change, or `forget` (modules/video_encoder/CONTEXT.md). No topic: nothing shows 
   sub, about, made, expiration, expiration_name, lengths, can_invite, admin, blocked, members:
   [{id, name, picture, role, role_name, you}]}`, `inbox.place_search {query}` → `{places: [{name,
   address, latitude, longitude}]}` (Nominatim). Acting (a core that may act): `inbox.send {..,
-  text, mentions, reply_to, preview}` (an unsent one stays, failed, its id in the error's
-  `detail.message`), `send_again|drop_unsent {message}`, `edit {message, text, mentions}`,
+  text, mentions, reply_to, preview, group?, quoted?}` (an unsent one stays, failed, its id in the
+  error's `detail.message`; with `group`, `reply_to` is that group's message and `quoted` its words:
+  a private reply, offered where `inbox.chat/SVC/CHAT` has `private_replies`), `send_again|drop_unsent {message}`, `edit {message, text, mentions}`,
   `delete {message, everyone}` (status@broadcast: DeleteStatus), `forward {message, to}`,
   `star {message, starred}`, `pin_message {message, length: day|week|month|""}`, `vote {message,
   options}`, `press {message, row, column}` → `{answer}`, `fetch {message, open, for: copy?}` → `{path}`,
