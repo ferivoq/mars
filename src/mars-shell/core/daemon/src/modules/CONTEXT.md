@@ -98,7 +98,7 @@ in every app that follows them; nothing on screen follows reduced-motion.
 ## sounds (sounds/, its own CONTEXT.md, INTERFACE 3.1c)
 
 System sounds: the catalog, the choice, the applied theme folder for GTK, and playback for the
-other modules (`sounds.play`). It tells `clicks` which key and click cuts to use.
+other modules (`sounds.play`, `sounds.ring`). It tells `clicks` which key and click cuts to use.
 
 ## fonts (fonts/, its own CONTEXT.md, INTERFACE 3.1f)
 
