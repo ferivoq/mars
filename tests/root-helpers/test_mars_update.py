@@ -1,12 +1,14 @@
 import json
 import os
 import pty
+import re
 import select
 import shutil
 import signal
 import subprocess
 import time
 import unittest
+from pathlib import Path
 
 import support
 from fakes_store_vpn import BASH, STUB, TempRoot
@@ -20,8 +22,11 @@ SUDO = """#!{bash}
 case $1 in true | -v) exit 0 ;; esac
 exec "$@"
 """
-# systemd-run and systemd-inhibit: note what they were asked, then run what follows their "--"
+# systemd-run and systemd-inhibit: note what they were asked, then run what follows their "--".
+# Asked to run true, only whether they work.
 WRAPPER = """#!{bash}
+[ ! -e {wrapped}-broken-"${{0##*/}}" ] || exit 127
+[ "${{@: -1}}" != true ] || exit 0
 echo "${{0##*/}} $*" >>{wrapped}
 while [ "$1" != -- ]; do shift; done
 shift
@@ -29,7 +34,8 @@ exec "$@"
 """
 PACMAN_AT_WORK = """#!{bash}
 case $1 in -Q*) exit 0 ;; esac
-trap 'echo stopped >>{order}; exit 1' INT
+trap 'echo stopped >>{order}; exit 1' INT USR1
+[ ! -t 0 ] || echo has-the-terminal >>{order}
 echo "{says}"
 for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do {wait} 0.1; done
 echo finished >>{order}
@@ -103,6 +109,13 @@ class UpdateRig:
         (self.stubs / "pacman").write_text(PACMAN_AT_WORK.format(
             bash=BASH, order=self.order, says=says, wait=shutil.which("sleep", path="/usr/bin:/bin")))
 
+    def killer(self, code: int):
+        systemctl = self.stubs / "systemctl"
+        # USR1 stands in for the INT: bash, unlike pacman, can't catch one it was started ignoring
+        stop = "" if code else f'{shutil.which("pkill")} -USR1 -f "^{BASH} {self.stubs}/pacman"\n'
+        systemctl.write_text(f'#!{BASH}\necho "asked:$2:${{3%%-[0-9]*}}" >>{self.order}\n{stop}exit {code}\n')
+        systemctl.chmod(0o755)
+
     def happened(self) -> list[str]:
         return self.order.read_text().split() if self.order.exists() else []
 
@@ -115,6 +128,8 @@ class UpdateRig:
         env = self.env()
         pid, terminal = pty.fork()
         if pid == 0:
+            # ignored in a test run started in the background, which bash couldn't trap
+            signal.signal(signal.SIGINT, signal.SIG_DFL)
             os.chdir(self.root.path)
             os.execve(BASH, [BASH, str(self.script)], env)
         said, pending = b"", typed
@@ -294,8 +309,26 @@ class MarsUpdate(unittest.TestCase):
         result = rig.run()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         scope, inhibit = rig.wrapped.read_text().splitlines()
-        self.assertRegex(scope, r"^systemd-run --scope .*--unit=mars-update-\d+\.scope -- ")
+        self.assertRegex(scope, r"^systemd-run --scope .*--unit=mars-update-\d+-1\.scope -- ")
         self.assertIn("--what=sleep:shutdown --mode=block", inhibit)
+
+    def test_each_transaction_has_a_scope_name_of_its_own(self):
+        rig = self.rig()
+        rig.reply(QUERY, "mars-keyring\nmars-snapshot\n")
+        result = rig.run()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        names = re.findall(r"--unit=mars-update-\d+-(\d+)\.scope", rig.wrapped.read_text())
+        self.assertEqual(names, ["1", "2"])
+
+    def test_the_upgrade_runs_where_systemd_s_tools_do_not(self):
+        for broken in (["systemd-inhibit"], ["systemd-run"], ["systemd-run", "systemd-inhibit"]):
+            with self.subTest(broken=broken):
+                rig = self.rig()
+                for tool in broken:
+                    Path(f"{rig.wrapped}-broken-{tool}").touch()
+                result = rig.run()
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(["pacman", "-Syu", "--noconfirm"], rig.calls())
 
     def test_closing_the_terminal_leaves_the_transaction_to_finish(self):
         rig = self.rig()
@@ -327,12 +360,22 @@ class MarsUpdate(unittest.TestCase):
     def test_ctrl_c_stops_a_transaction_still_downloading(self):
         rig = self.rig()
         rig.pacman_at_work(":: Retrieving packages...")
-        killer = rig.stubs / "systemctl"
-        killer.write_text(f'#!{BASH}\necho "asked:$2:${{3%-*}}" >>{rig.order}\n')
-        killer.chmod(0o755)
+        rig.killer(0)
         said, code = rig.run_in_terminal("Retrieving", b"\x03")
         self.assertEqual(code, 130, said)
-        self.assertIn("asked:--signal=INT:mars-update", rig.happened())
+        self.assertIn("interrupted", said)
+        self.assertEqual(rig.happened(), ["asked:--signal=INT:mars-update", "stopped"])
+
+    def test_a_ctrl_c_that_reaches_nothing_says_so_and_the_update_goes_on(self):
+        rig = self.rig()
+        rig.pacman_at_work(":: Retrieving packages...")
+        rig.killer(1)
+        said, code = rig.run_in_terminal("Retrieving", b"\x03")
+        self.assertEqual(code, 0, said)
+        self.assertIn("can't be stopped", said)
+        self.assertNotIn("interrupted", said)
+        self.assertIn("finished", rig.happened())
+        self.assertIn(["mars-refresh"], rig.calls())
 
 
 if __name__ == "__main__":

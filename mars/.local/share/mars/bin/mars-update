@@ -12,8 +12,8 @@
 # still runs. Last come the apps from the AUR, where any has an update: which ones is asked,
 # after what changed in their build scripts if you want to see it, and building them takes the
 # password again. Piped or redirected, it prints the plain output instead, and only lists those.
-# A closed terminal, a logout or a desktop crash never ends a package transaction: it goes on to
-# its end by itself. Ctrl+C stops one only while it is still downloading.
+# A closed terminal, a logout or a desktop crash never ends the upgrade: the transaction under way
+# goes on to its end by itself. Ctrl+C stops it only while it is still downloading.
 if [ "$EUID" -eq 0 ]; then
   echo "mars-update: run it as your user, without sudo" >&2
   exit 1
@@ -34,8 +34,7 @@ else
   fancy=0 b='' d='' r='' g='' y='' c='' n=''
 fi
 spin=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
-child='' keepalive='' scope=''
-transaction_scope=mars-update-$$.scope
+child='' keepalive='' scope='' transactions=0 stopping=''
 
 cleanup() {
   [ -n "$child" ] && kill "$child" 2>/dev/null
@@ -44,19 +43,30 @@ cleanup() {
   [ "$fancy" = 1 ] && printf '\e[?25h'
 }
 trap cleanup EXIT
+# the transaction of this step has got past its downloads
+replacing() {
+  tail -n +"$from" "$log" | grep -q -e 'pre-transaction hooks' -e 'Processing package changes'
+}
 interrupted() {
   if [ -n "$scope" ] && [ -n "$child" ]; then
-    if tail -n +"$from" "$log" | grep -q -e 'pre-transaction hooks' -e 'Processing package changes'; then
+    [ -z "$stopping" ] || return
+    if replacing; then
       printf '\r\e[K  %s!%s Packages are being replaced: stopping now could leave a system that cannot start. It goes on.\n' "$y" "$n"
-      return
+    elif sudo -n systemctl kill --signal=INT "$scope" 2>/dev/null; then
+      stopping=1
+    else
+      printf "\r\e[K  %s!%s It can't be stopped just now, and goes on.\n" "$y" "$n"
     fi
-    sudo -n systemctl kill --signal=INT "$scope" 2>/dev/null
-    wait "$child" 2>/dev/null
+    return
   fi
+  stopped
+}
+stopped() {
   printf '\r\e[K  %s✗%s interrupted (log: %s)\n' "$r" "$n" "$log"
   exit 130
 }
-trap interrupted INT TERM
+trap interrupted INT
+trap 'exit 143' TERM
 
 took() { local s=$((SECONDS - $1)); ((s >= 60)) && echo "$((s / 60))m$((s % 60))s" || echo "${s}s"; }
 ok() { printf '  %s✓%s %s  %s%s%s\n' "$g" "$n" "$1" "$d" "$2" "$n"; }
@@ -72,7 +82,7 @@ tail_of_step() {
 run() {
   local title=$1 pid follow status i=0 line width
   shift
-  [ "$1" != apart ] || scope=$transaction_scope
+  [ "$1" != apart ] || scope=mars-update-$$-$((++transactions)).scope
   printf '\n== %s\n' "$title" >>"$log"
   from=$(($(wc -l <"$log") + 1))
   if [ "$fancy" = 0 ]; then
@@ -103,6 +113,10 @@ run() {
   [ -z "$follow" ] || wait "$follow"
   scope=''
   [ "$fancy" != 1 ] || printf '\r\e[K'
+  if [ -n "$stopping" ]; then
+    stopping=''
+    replacing || stopped
+  fi
   return $status
 }
 
@@ -173,12 +187,17 @@ sync=-Syu
 [ ${#repo_packages[@]} -gt 0 ] && sync=-Syyu
 # A package transaction must outlive the session: ended partway, mkinitcpio has removed the boot
 # image and not yet written the new one. So it gets a session of its own, out of the terminal's
-# reach, and a system scope, out of the desktop's.
+# reach, and a system scope, out of the desktop's. No terminal for stdin: sudo would take over its
+# keys, and Ctrl+C would reach nobody. Each scope has a name of its own: one a process stays behind
+# in keeps its name. Where systemd's tools don't work (an update cut off while it replaced systemd),
+# it goes without them.
 apart() {
-  sudo -n setsid -f -w systemd-run --scope --quiet --collect --unit="$transaction_scope" -- \
-    systemd-inhibit --what=sleep:shutdown --mode=block --who=Mars --why="Updating the system" -- \
-    env LC_ALL=C.UTF-8 "$@"
-}
+  local -a contain=(systemd-run --scope --quiet --collect)
+  local -a inhibit=(systemd-inhibit --what=sleep:shutdown --mode=block --who=Mars --why="Updating the system" --)
+  if sudo -n "${contain[@]}" -- true; then contain+=(--unit="$scope" --); else contain=(); fi
+  sudo -n "${inhibit[@]}" true || inhibit=()
+  sudo -n setsid -f -w "${contain[@]}" "${inhibit[@]}" env LC_ALL=C.UTF-8 "$@"
+} </dev/null
 upgrade=(apart pacman "$sync" --noconfirm)
 password
 # pacman's lock left by an update the power or a crash cut off keeps pacman out; mars-undo
