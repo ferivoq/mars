@@ -7,7 +7,7 @@ const directionWords = { "← →": "left or right", "↑ ↓": "up or down", "�
 const windowDefaults = { ws: 0, shown: true, lifted: false, solid: false, dented: false, sunk: false }
 const sceneDefaults = {
     windows: [], focus: 0, ws: 0, split: 0.5, splitY: 0.5, group: null, bar: true, cover: false, gaps: true,
-    panel: "", query: 0, osd: "", level: 0.5, toasts: 0, toastKind: "message", night: false, dark: false,
+    panel: "", query: 0, osd: "", level: 0.5, toasts: 0, toastKind: "message", night: false, dark: false, locked: false,
     flash: false, flashWindow: false, thumb: "", swatch: false, overview: false, zoom: 1, pointer: null,
     pressed: false, cross: false, anchor: null, shoot: false, recording: false, lens: false, ring: false,
     pill: false, typed: 0, marked: false, grow: 0, brisk: false, dock: false, pulse: -1
@@ -227,6 +227,7 @@ const scripts = {
     "media-previous": { scene: scene(two), taps: [[null, { osd: "previous" }]], after: [{ wait: beat.linger, set: { osd: "" } }] },
     "media-play": toggled("play", "pause", "play"),
     "sleep": { scene: scene(two), taps: [[null, { dark: true }]] },
+    "lock": { scene: scene(two), taps: [[null, { locked: true }]] },
     "shake": { scene: scene(two, { pointer: [0.5, 0.4] }), steps: () => shaking(9) },
     "press-in": { scene: scene(two, { pointer: [0.5, 0.8] }), steps: () => pressing([[0, [0.18, 0.3]], [1, [0.6, 0.3]]]) },
     "swipe-workspace": gestured(scene(spread), [swipe(3, [0.72, 0.5], [0.28, 0.5], { ws: 1, focus: 2 }), swipe(3, [0.28, 0.5], [0.72, 0.5], { ws: 0, focus: 0 })]),

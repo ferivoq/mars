@@ -227,6 +227,10 @@ Item {
         grow: screen.scene.grow
         brisk: screen.scene.brisk
     }
+    DemoLock {
+        anchors.fill: parent
+        shown: screen.scene.locked
+    }
     Rectangle {
         anchors.fill: parent
         color: "black"
