@@ -47,7 +47,8 @@ hear back through `Notice`s.
   otherwise size-optimised release profile: at "s" one core sealed and opened 130 MB/s, at 3
   about 500.
 - Links are kept per device and per `Via`: at most one network link and one cable link, both
-  up at once. `send` goes over the best (cable, then network, then Bluetooth); when the cable goes
+  up at once. `send` refuses a message over `MAX_MESSAGE_LEN`, which would end the link at the
+  other side, and goes over the best (cable, then network, then Bluetooth); when the cable goes
   the network link is already there, so the device never shows as unlinked. A Bluetooth link
   only stands in until another comes: it isn't made beside one, and gives way to one. A new handshake over the same `Via`
   replaces the old link. Messages from the two links are not ordered against each other.
@@ -55,7 +56,8 @@ hear back through `Notice`s.
   `PairingCodeChanged { code }`, `Message { peer, message }`. Messages are opaque bytes here; the packet format above them
   belongs to the callers.
 - The notice queue is bounded without losing anything that matters (`notices.rs`). Messages
-  (file chunks, display input, audio) are never dropped: at most 256 wait for the caller, and a
+  (file chunks, display input, audio) are never dropped: at most 256 places wait for the caller,
+  a message taking one per 128 KiB it holds (`places_for`), so 32 MiB at most, and a
   link's reader takes a place before passing one to the hub and waits when there is none, so a
   slow caller slows the sender through TCP instead of filling memory. The hub itself never
   waits on the caller, and once the caller drops `Notices` everything is let go as before. `DevicesChanged` right after a waiting `DevicesChanged` is folded into

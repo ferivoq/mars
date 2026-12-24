@@ -8,6 +8,7 @@ use crate::records::MAX_RECORD_LEN;
 const TAG_LEN: usize = 16;
 const MAX_PLAINTEXT_LEN: usize = MAX_RECORD_LEN - TAG_LEN;
 const MAX_CHUNK_LEN: usize = MAX_PLAINTEXT_LEN - 1;
+pub const MAX_MESSAGE_LEN: usize = 8 * 1024 * 1024;
 const MORE_FOLLOWS: u8 = 0;
 const LAST_CHUNK: u8 = 1;
 
@@ -17,6 +18,8 @@ pub enum SessionError {
     Forged,
     #[error("a record with no chunk marker")]
     Malformed,
+    #[error("a message longer than {MAX_MESSAGE_LEN} bytes")]
+    TooLong,
 }
 
 pub struct Session {
@@ -106,7 +109,12 @@ impl Opener {
             plaintext.remove(0);
             return Ok(Some(plaintext));
         }
-        self.partial.extend_from_slice(&plaintext[1..]);
+        let chunk = &plaintext[1..];
+        if self.partial.len() + chunk.len() > MAX_MESSAGE_LEN {
+            self.partial = Vec::new();
+            return Err(SessionError::TooLong);
+        }
+        self.partial.extend_from_slice(chunk);
         match marker {
             LAST_CHUNK => Ok(Some(mem::take(&mut self.partial))),
             MORE_FOLLOWS => Ok(None),

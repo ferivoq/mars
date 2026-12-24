@@ -11,6 +11,14 @@ use crate::hub::Notice;
 use crate::lock::lock;
 
 const MESSAGES_WAITING: usize = 256;
+const BYTES_PER_PLACE: usize = 128 * 1024;
+
+pub(crate) fn places_for(message_len: usize) -> u32 {
+    let places = message_len
+        .div_ceil(BYTES_PER_PLACE)
+        .clamp(1, MESSAGES_WAITING);
+    u32::try_from(places).expect("at most every place")
+}
 
 struct Waiting {
     notice: Notice,
@@ -199,6 +207,15 @@ mod tests {
         next(&mut notices).await;
         let taken = tokio::time::timeout(AT_ONCE, waiting).await;
         assert!(taken.expect("room was made").expect("joined").is_ok());
+    }
+
+    #[test]
+    fn a_long_message_takes_the_places_of_the_bytes_it_holds() {
+        assert_eq!(places_for(0), 1);
+        assert_eq!(places_for(BYTES_PER_PLACE), 1);
+        assert_eq!(places_for(BYTES_PER_PLACE + 1), 2);
+        assert_eq!(places_for(mars_link_proto::MAX_MESSAGE_LEN), 64);
+        assert_eq!(places_for(usize::MAX), 256);
     }
 
     #[tokio::test]

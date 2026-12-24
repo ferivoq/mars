@@ -15,6 +15,10 @@ BusName=org.mars.Link
 ExecStart=@MARS_PREFIX@/lib/mars/libexec/mars-link
 Restart=on-failure
 RestartSec=5
+# ~12 MB at rest; the limits are for a leak or a hostile paired device, far above real use. Swap
+# has its own: MemoryMax alone would push the rest there instead of ending it.
+MemoryMax=1G
+MemorySwapMax=256M
 
 [Install]
 WantedBy=graphical-session.target

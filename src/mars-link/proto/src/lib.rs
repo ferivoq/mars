@@ -42,6 +42,7 @@ pub use ports::BLUETOOTH_PSM;
 pub use ports::LINK_PORTS;
 pub use records::RecordReader;
 pub use records::frame_record;
+pub use session::MAX_MESSAGE_LEN;
 pub use session::Opener;
 pub use session::Sealer;
 pub use session::Session;

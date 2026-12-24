@@ -40,7 +40,11 @@ no answer.
   sent, and only paired devices know which key it came from.
 - **Stream** (TCP or a USB cable): records of a 2-byte big-endian length and up to 65535 bytes. The first record
   each way is a handshake message, the rest are Noise transport messages. A record's plaintext
-  starts with a marker (1 = last chunk, 0 = more follow), so a message of any size spans records.
+  starts with a marker (1 = last chunk, 0 = more follow), so a message spans
+  as many records as it needs, up to `MAX_MESSAGE_LEN` (8 MiB). A longer one ends the link
+  (`SessionError::TooLong`): without a limit, a paired device that never sends the last chunk fills
+  the other side's memory. The largest real ones are album art (4 MiB, 5.6 MiB as base64) and
+  copied text (1 MiB, up to 6 MiB escaped in JSON); files go in chunks.
 
 ## Handshakes
 
