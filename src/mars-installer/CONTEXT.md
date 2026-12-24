@@ -412,7 +412,8 @@ The protocol for the front ends. Every action is `{"t": "repair", "action": {"ki
 the state carries `repair` (absent outside repair) and the phase `repairing`.
 
 - `start` (from booting, scanning or an unfinished install): looks for Mars on every disk (a
-  partition named `mars-root` beside one named `mars-efi`). The reply comes once it has looked;
+  partition named `mars-root` beside one named `mars-efi`, or `mars-boot` where Mars shares Windows'
+  ESP: that ESP is then the disk's only one, and none or several is refused). The reply comes once it has looked;
   `repair.found` lists `{disk, model, root_path, encrypted}`. An unfinished install stays
   answerable (`unfinished`) inside repair.
 - `unlock{disk, secret}`: `secret` is the disk passphrase or the recovery key, left out for an
@@ -433,7 +434,12 @@ the state carries `repair` (absent outside repair) and the phase `repairing`.
   read-only top mounted again.
 - `fix_startup`: rebuilds and signs the boot images and our loader (`set_up_boot`), runs the
   post-install checks, then makes the firmware entry with its snapshot and restore (a journal in
-  the engine's work folder, never on the ESP). Both run with `Scope::Repair`, for a system that has
+  the engine's work folder, never on the ESP). Where Mars shares Windows' ESP, this and a reinstall
+  change nothing unless the system's own fstab names both partitions; our loader and `loader.conf` are then put
+  back on that ESP (`put_loader_back_on_windows_esp`: only when they differ, each beside and
+  renamed, and the rest must read back as it was), whether or not the firmware still has an entry
+  for Windows, and a firmware that takes no entry of ours fails the repair, as there is no removable
+  path of ours to start from. Both run with `Scope::Repair`, for a system that has
   been in use:
   - the main entry is rewritten under the name it has: `mars+N[-M].conf` while an update is on
     trial keeps its counter (mars-undo's), so no second `mars.conf` appears; two main entries are

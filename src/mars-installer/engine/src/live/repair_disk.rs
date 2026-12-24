@@ -19,6 +19,8 @@ use super::unfinished::partitions_in_sysfs;
 use crate::runner::Runner;
 use crate::runner::ToolCall;
 use crate::scan;
+use crate::scan::ESP_TYPE;
+use crate::scan::MARS_BOOT_NAME;
 use crate::steps::StepError;
 use crate::steps::target::Encryption;
 use crate::steps::target::EspPlace;
@@ -33,7 +35,7 @@ const ESP_NAME: &str = "mars-efi";
 pub(super) struct MarsDisk {
     pub(super) view: Disk,
     pub(super) root: SysPartition,
-    pub(super) esp: SysPartition,
+    pub(super) boot: SysPartition,
     pub(super) luks_uuid: Option<String>,
 }
 
@@ -94,14 +96,15 @@ pub(super) async fn all_mars(ctx: &LiveContext) -> Result<Vec<MarsDisk>, StepErr
                 .find(|partition| partition.name == name)
                 .cloned()
         };
-        let (Some(root), Some(esp)) = (named(ROOT_NAME), named(ESP_NAME)) else {
+        let boot = named(ESP_NAME).or_else(|| named(MARS_BOOT_NAME));
+        let (Some(root), Some(boot)) = (named(ROOT_NAME), boot) else {
             continue;
         };
         let luks_uuid = luks_uuid(&ctx.runner, &root.node).await;
         found.push(MarsDisk {
             view: disk.view,
             root,
-            esp,
+            boot,
             luks_uuid,
         });
     }
@@ -147,7 +150,8 @@ pub(super) async fn installed_disk(
                 .because(FailureReason::TableChanged)
             })
     };
-    let boot = entry(mars.esp.number, PartitionRole::Esp)?;
+    let esp = esp_place(&mars.boot, &gpt)?;
+    let boot = entry(mars.boot.number, esp.boot_role())?;
     let root = entry(mars.root.number, PartitionRole::Root)?;
     let kept: Vec<GptEntry> = gpt
         .entries
@@ -179,11 +183,38 @@ pub(super) async fn installed_disk(
         boot,
         root,
         encryption,
-        esp: EspPlace::Ours,
+        esp,
         kept,
         shrink: None,
     };
     Ok((disk, plan))
+}
+
+fn esp_place(boot: &SysPartition, gpt: &Gpt) -> Result<EspPlace, StepError> {
+    if boot.name != MARS_BOOT_NAME {
+        return Ok(EspPlace::Ours);
+    }
+    let mut esps = gpt
+        .entries
+        .iter()
+        .filter(|entry| entry.type_guid.matches_text(ESP_TYPE));
+    match (esps.next(), esps.next()) {
+        (Some(esp), None) => Ok(EspPlace::Windows {
+            partuuid: esp.unique_guid.to_string(),
+        }),
+        (found, _) => Err(refused(
+            ErrorCode::DiskChanged,
+            format!(
+                "Mars shares Windows' ESP, and the disk has {}",
+                if found.is_some() {
+                    "more than one"
+                } else {
+                    "none"
+                }
+            ),
+        )
+        .because(FailureReason::TableChanged)),
+    }
 }
 
 async fn gpt_of(ctx: &LiveContext, mars: &MarsDisk) -> Result<Gpt, StepError> {
@@ -229,7 +260,68 @@ mod tests {
     use mars_install_proto::UnfinishedAction;
 
     use super::*;
+    use crate::scan::XBOOTLDR_TYPE;
     use crate::steps::failure::erased_and_unfinished;
+    use crate::table::Guid;
+
+    fn guid(text: &str) -> Guid {
+        Guid::from_disk_bytes(uuid::Uuid::parse_str(text).unwrap().to_bytes_le())
+    }
+
+    fn table(types: &[&str]) -> Gpt {
+        let entries = types
+            .iter()
+            .zip(1..)
+            .map(|(type_guid, number)| GptEntry {
+                number,
+                type_guid: guid(type_guid),
+                unique_guid: guid(&format!("b0000000-0000-4000-8000-00000000000{number}")),
+                first_lba: 2048,
+                last_lba: 4095,
+                attributes: 0,
+                name: String::new(),
+            })
+            .collect();
+        Gpt {
+            disk_guid: Guid::ZERO,
+            first_usable_lba: 34,
+            last_usable_lba: 1 << 20,
+            entries,
+            hybrid_mbr: false,
+        }
+    }
+
+    fn boot_named(name: &str) -> SysPartition {
+        SysPartition {
+            number: 2,
+            name: name.to_owned(),
+            node: "/dev/vda2".to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_mars_with_its_own_boot_partition_starts_from_the_disk_s_one_esp() {
+        let shared = table(&[ESP_TYPE, XBOOTLDR_TYPE]);
+        assert_eq!(
+            esp_place(&boot_named(MARS_BOOT_NAME), &shared).unwrap(),
+            EspPlace::Windows {
+                partuuid: "b0000000-0000-4000-8000-000000000001".to_owned(),
+            }
+        );
+        let beside_another_esp = table(&[ESP_TYPE, ESP_TYPE]);
+        assert_eq!(
+            esp_place(&boot_named(ESP_NAME), &beside_another_esp).unwrap(),
+            EspPlace::Ours
+        );
+        for unclear in [
+            table(&[XBOOTLDR_TYPE]),
+            table(&[ESP_TYPE, XBOOTLDR_TYPE, ESP_TYPE]),
+        ] {
+            let refused = esp_place(&boot_named(MARS_BOOT_NAME), &unclear).unwrap_err();
+            assert_eq!(refused.code, ErrorCode::DiskChanged);
+            assert_eq!(refused.disk_effect, DiskEffect::Untouched);
+        }
+    }
 
     #[test]
     fn a_repair_failure_never_says_the_disk_was_erased() {
