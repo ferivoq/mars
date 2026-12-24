@@ -1915,9 +1915,54 @@ mend() (
   rm -rf -- "$aside"
 )
 
-# "Finish Update", as root in a terminal: unlock, the upgrade, then redo. PACMAN_OPTION... go to
-# every pacman.
+# "Finish Update", as root in a terminal: finish_here in a session and a system scope of its own, so
+# a closed terminal, a logout or a desktop crash doesn't cut this update off too. No questions: it
+# holds off sleep and shutdown, which one left unanswered would do for good. The repair never depends
+# on systemd's tools: a rescue shell has no D-Bus for systemd-inhibit, and an update cut off while it
+# replaced systemd leaves tools that don't start.
 finish() {
+  local scope=mars-undo-finish-$$.scope child status stopping=
+  local -a contain=(systemd-run --scope --quiet --collect)
+  local -a inhibit=(systemd-inhibit --what=sleep:shutdown --mode=block --who=Mars --why="Finishing the update" --)
+  if [ -n "${MARS_UNDO_APART:-}" ]; then
+    finish_here --noconfirm "$@"
+    return
+  fi
+  if "${contain[@]}" -- true </dev/null >/dev/null 2>&1; then contain+=(--unit="$scope" --); else contain=(); fi
+  "${inhibit[@]}" true </dev/null >/dev/null 2>&1 || inhibit=()
+  MARS_UNDO_APART=1 setsid -f -w "${contain[@]}" "${inhibit[@]}" "$BASH" "$0" finish "$@" </dev/null &
+  child=$!
+  trap 'stop_finish "$scope"' INT
+  # a Ctrl-C ends the wait, not the child
+  while kill -0 "$child" 2>/dev/null; do wait "$child" || true; done
+  status=0
+  wait "$child" || status=$?
+  trap - INT
+  if [ "$status" != 0 ] && [ -n "$stopping" ]; then
+    echo "Stopped. The update isn't finished yet."
+  elif [ "$status" != 0 ]; then
+    echo "The update isn't finished. If pacman stopped at a question, run: sudo pacman -Syu"
+  fi
+  return "$status"
+}
+
+# Ctrl-C on finish: refused once prepare has noted pacman's transaction (its lock's identity), as
+# the boot image may be gone from then on
+stop_finish() {
+  local id
+  [ -z "$stopping" ] || return 0
+  id=$(lock_id "$(pacman_lock)")
+  if [ -n "$id" ] && [ "$(head -n 1 -- "$started" 2>/dev/null)" = "$id" ]; then
+    echo "Packages are being replaced: stopping now could leave a system that cannot start. It goes on."
+  elif systemctl kill --signal=INT "$1" 2>/dev/null; then
+    stopping=1
+  else
+    echo "It can't be stopped just now, and goes on."
+  fi
+}
+
+# unlock, the upgrade, then redo. PACMAN_OPTION... go to every pacman.
+finish_here() {
   unlock "$@" || return 1
   pacman "$@" -Syu || return 1
   redo "$@" || return 1

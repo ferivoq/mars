@@ -1,9 +1,12 @@
 import json
+import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from xml.etree import ElementTree
@@ -121,6 +124,142 @@ class Rules(unittest.TestCase):
                      "mars-undo-cancel@x.service", "../mars-undo-cancel.service", "", None):
             self.assertIsNone(self.answer(unit))
         self.assertIsNone(self.answer("mars-undo-cancel.service", action_id=UNDO_TO))
+
+
+WRAPPER = """#!/bin/bash
+[ ! -e {root}/broken-"${{0##*/}}" ] || exit 127
+[ "${{@: -1}}" != true ] || exit 0
+echo "${{0##*/}} $*" >>{root}/wrapped
+while [ "$1" != -- ]; do shift; done
+shift
+exec "$@"
+"""
+# USR1 stands in for the INT systemctl sends: bash, unlike pacman, can't catch one it was started ignoring
+PACMAN = """#!/bin/bash
+echo "pacman $*" >>{root}/order
+case " $* " in *" -Syu "*) ;; *) exit 0 ;; esac
+trap 'echo stopped >>{root}/order; exit 1' USR1
+: >{root}/db/db.lck
+[ -e {root}/downloading ] || stat -c '%i %W' {root}/db/db.lck >{root}/state/started
+echo working >>{root}/order
+for _ in $(seq 15); do sleep 0.1; done
+rm {root}/db/db.lck
+echo finished >>{root}/order
+"""
+
+
+def ctrl_c_reaches_it():
+    """A test run started in the background ignores SIGINT, and bash can't trap one it started with ignored."""
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+
+class Finish(unittest.TestCase):
+    """mars-undo finish on throwaway paths, with the real setsid and stand-ins for systemd's tools."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        for name in ("stubs", "state", "db"):
+            (self.root / name).mkdir()
+        kill = f'#!/bin/bash\necho "$*" >>{self.root}/killed\npkill -USR1 -f "^/bin/bash {self.root}/stubs/pacman"\n'
+        for name, text in (("systemd-run", WRAPPER), ("systemd-inhibit", WRAPPER), ("pacman", PACMAN),
+                           ("systemctl", kill), ("pacman-conf", f"#!/bin/bash\necho {self.root}/db\n")):
+            stub = self.root / "stubs" / name
+            stub.write_text(text if name == "systemctl" else text.format(root=self.root))
+            stub.chmod(0o755)
+        (self.root / "pacman.conf").write_text(f"[options]\nDBPath = {self.root}/db\n")
+        text = (UNDO / "mars-undo").read_text()
+        for old, new in (("export PATH=/usr/bin", f"export PATH={self.root}/stubs:/usr/bin"),
+                         ("/var/lib/mars-boot", f"{self.root}/state"),
+                         ('"$root/etc/pacman.conf"', f'"{self.root}/pacman.conf"')):
+            self.assertIn(old, text)
+            text = text.replace(old, new)
+        self.script = self.root / "mars-undo"
+        self.script.write_text(text)
+
+    def order(self):
+        path = self.root / "order"
+        return path.read_text().splitlines() if path.exists() else []
+
+    def until(self, line):
+        for _ in range(100):
+            if line in self.order():
+                return
+            time.sleep(0.05)
+        self.fail(f"no {line}: {self.order()}")
+
+    def start(self):
+        return subprocess.Popen(["/bin/bash", str(self.script), "finish"], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                start_new_session=True, preexec_fn=ctrl_c_reaches_it)
+
+    def test_it_runs_in_a_scope_holding_off_sleep_and_asks_nothing(self):
+        run = self.start()
+        said, _ = run.communicate(timeout=20)
+        self.assertEqual(run.returncode, 0, said)
+        scope, inhibit = (self.root / "wrapped").read_text().splitlines()
+        self.assertRegex(scope, r"^systemd-run --scope .*--unit=mars-undo-finish-\d+\.scope -- ")
+        self.assertIn("--what=sleep:shutdown --mode=block", inhibit)
+        self.assertIn("pacman --noconfirm -Syu", self.order())
+        self.assertIn("The update is finished.", said)
+
+    def test_it_repairs_where_systemd_s_tools_do_not_work(self):
+        for broken, used in (("systemd-inhibit", "systemd-run"), ("systemd-run", "systemd-inhibit")):
+            with self.subTest(broken=broken):
+                for old in ("order", "wrapped"):
+                    (self.root / old).unlink(missing_ok=True)
+                (self.root / f"broken-{broken}").touch()
+                run = self.start()
+                said, _ = run.communicate(timeout=20)
+                self.assertEqual(run.returncode, 0, said)
+                self.assertIn("finished", self.order())
+                self.assertEqual([line.split()[0] for line in (self.root / "wrapped").read_text().splitlines()], [used])
+                (self.root / f"broken-{broken}").unlink()
+
+    def test_a_closed_terminal_leaves_it_to_finish(self):
+        run = self.start()
+        self.until("working")
+        os.killpg(run.pid, signal.SIGHUP)
+        run.stdout.close()
+        run.wait(20)
+        self.assertNotIn("finished", self.order())
+        self.until("finished")
+
+    def test_ctrl_c_is_refused_once_packages_are_being_replaced(self):
+        run = self.start()
+        self.until("working")
+        os.killpg(run.pid, signal.SIGINT)
+        said, _ = run.communicate(timeout=20)
+        self.assertEqual(run.returncode, 0, said)
+        self.assertIn("It goes on.", said)
+        self.assertIn("finished", self.order())
+        self.assertFalse((self.root / "killed").exists())
+
+    def test_without_systemd_run_ctrl_c_and_a_closed_terminal_still_do_not_cut_it_off(self):
+        (self.root / "broken-systemd-run").touch()
+        for sent, says in ((signal.SIGINT, "It goes on."), (signal.SIGHUP, "")):
+            with self.subTest(sent=sent):
+                (self.root / "order").unlink(missing_ok=True)
+                run = self.start()
+                self.until("working")
+                os.killpg(run.pid, sent)
+                said, _ = run.communicate(timeout=20)
+                self.until("finished")
+                self.assertIn(says, said)
+                self.assertNotIn("stopped", self.order())
+
+    def test_ctrl_c_stops_it_while_downloading(self):
+        (self.root / "downloading").touch()
+        run = self.start()
+        self.until("working")
+        os.killpg(run.pid, signal.SIGINT)
+        said, _ = run.communicate(timeout=20)
+        self.assertNotEqual(run.returncode, 0, said)
+        self.assertIn("stopped", self.order())
+        self.assertIn("Stopped.", said)
+        self.assertNotIn("question", said)
+        self.assertRegex((self.root / "killed").read_text(), r"^kill --signal=INT mars-undo-finish-\d+\.scope")
 
 
 class SnapperConfig(unittest.TestCase):

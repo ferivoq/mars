@@ -257,7 +257,10 @@ refused. The partition is only sure to hold two images: the main one and one und
   doesn't come back): waits up to 60 s for `org.freedesktop.Notifications`, then a critical
   notification. `cut-off`: "The last update didn't finish", Undo Update (only with an undo
   entry) / Finish Update (a terminal running `sudo mars-undo finish`, open until Enter: `unlock`,
-  `pacman -Syu`, then `redo`). `failed` (a system unit): "Something broke in the last update",
+  `pacman -Syu`, then `redo`, without questions, in a system scope and session of its own that
+  holds off sleep and shutdown: closing the terminal or a desktop crash doesn't stop it, and Ctrl-C
+  only before `prepare` has noted the transaction. Where `systemd-inhibit` doesn't work, a rescue
+  shell without D-Bus, it goes without; where `systemd-run` doesn't, only in a session of its own). `failed` (a system unit): "Something broke in the last update",
   naming the unit's Description, Undo Update / Keep Trying.
   - `unlock` also mends the database: a package the cut caught being written (a folder in
     `local/` that isn't whole: a `desc` without `%NAME%` and `%VERSION%`, no `files`, either not

@@ -918,6 +918,32 @@ section_cutoff() {
     vm 'sudo test ! -e /var/lib/mars-boot/cut-off && sudo test -e /var/lib/mars-boot/finished' ||
     fail "Finish Update didn't finish the interrupted transaction"
   pass "a transaction stopped partway with its lock gone is a cut-off too, and Finish Update finishes it"
+  # Finish Update's own terminal ending (its login session killed, as a desktop crash does) while
+  # the transaction is held in a hook
+  local terminal
+  vm 'sudo rm /var/lib/mars-boot/finished &&
+    echo "[2026-12-08T00:00:00+0000] [ALPM] transaction started" | sudo tee -a /var/log/pacman.log >/dev/null &&
+    { sudo /usr/lib/mars-undo/mars-undo mark >/dev/null 2>&1 || true; } &&
+    sudo mkdir -p /etc/pacman.d/hooks && sudo touch /run/mars-test-hold &&
+    printf "[Trigger]\nOperation = Install\nOperation = Upgrade\nType = Package\nTarget = mars-standin\n\n[Action]\nDescription = held\nWhen = PreTransaction\nExec = /bin/sh -c \"touch /run/mars-test-held; while test -e /run/mars-test-hold; do sleep 1; done\"\n" |
+      sudo tee /etc/pacman.d/hooks/50-mars-test-hold.hook >/dev/null'
+  ssh -tt -o BatchMode=yes -o UserKnownHostsFile="$known" -o StrictHostKeyChecking=accept-new "mars@$(address)" \
+    'echo "$XDG_SESSION_ID" >/tmp/finish-session
+     sudo /usr/lib/mars-undo/mars-undo finish --config /home/mars/standin/pacman.conf' </dev/null >/dev/null 2>&1 &
+  terminal=$!
+  for _ in $(seq 60); do vm 'test -e /run/mars-test-held' && break; sleep 1; done
+  vm 'systemctl list-units --no-legend "mars-undo-finish-*.scope" | grep -q running &&
+    systemd-inhibit --list --no-pager | grep -q "Finishing the update"' ||
+    fail "Finish Update isn't in a scope of its own holding off sleep and shutdown"
+  vm 'sudo loginctl kill-session --signal=KILL "$(cat /tmp/finish-session)"'
+  wait "$terminal" || true
+  vm 'sudo test -e /var/lib/mars-boot/cut-off && test -e /var/lib/pacman/db.lck && sudo rm /run/mars-test-hold' ||
+    fail "Finish Update's transaction ended with its terminal"
+  for _ in $(seq 60); do vm 'sudo test ! -e /var/lib/mars-boot/cut-off && test ! -e /var/lib/pacman/db.lck' && break; sleep 2; done
+  vm 'sudo test ! -e /var/lib/mars-boot/cut-off && sudo test -e /var/lib/mars-boot/finished && test ! -e /var/lib/pacman/db.lck' ||
+    fail "Finish Update didn't finish once its terminal was gone"
+  vm 'sudo rm /etc/pacman.d/hooks/50-mars-test-hold.hook /run/mars-test-held'
+  pass "Finish Update goes on to its end when its terminal is killed"
   # the next one cancelled after noting its packages, before noting itself (an rm that hangs
   # there, killed) while that cut-off is still pending: the mark holds the cut-off's packages
   # only, never the cancelled one's
