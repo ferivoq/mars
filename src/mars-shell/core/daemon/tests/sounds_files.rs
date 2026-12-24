@@ -10,7 +10,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::process;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::{Core, LONG_WAIT, calls, eventually, logging_script, remove_dir_if_present, snap};
 use mars_core_proto::Role;
@@ -142,6 +142,21 @@ fn a_core_without_a_catalog_keeps_the_sounds_on_disk() {
 
     assert!(machine.message_sound().exists());
     assert_eq!(fs::read_to_string(&index).unwrap(), listed);
+}
+
+#[test]
+fn a_ring_with_a_short_sound_leaves_a_pause_before_it_plays_again() {
+    let machine = Machine::new("short-ring");
+    let core = machine.core_with_its_sounds_placed();
+    let mut ctl = core.client(Role::Ctl);
+
+    ctl.call("sounds.ring", json!({"event": "message"}))
+        .unwrap()
+        .unwrap();
+    eventually(LONG_WAIT, || machine.times_called("pw-play") == 1);
+    let first = Instant::now();
+    eventually(LONG_WAIT, || machine.times_called("pw-play") == 2);
+    assert!(first.elapsed() > Duration::from_secs(2));
 }
 
 #[test]

@@ -14,7 +14,7 @@ const MEDIA_ROLE: &str = "Notification";
 pub const SYSTEM_SOUND_PROPERTY: &str = "mars.system-sound";
 const REPEAT_DROPPED_WITHIN: Duration = Duration::from_millis(150);
 const MOST_PLAYING_AT_ONCE: usize = 4;
-const RINGS_NO_CLOSER_THAN: Duration = Duration::from_secs(4);
+const RINGS_NO_CLOSER_THAN: Duration = Duration::from_millis(2700);
 const RING_ENDS_AFTER: Duration = Duration::from_mins(2);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

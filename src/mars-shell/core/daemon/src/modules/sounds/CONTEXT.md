@@ -126,8 +126,8 @@ volume key). A new preview stops the one playing.
 A ring (`sounds.ring {event}`: the Inbox's incoming call, the launcher's timers and alarms) is
 one copy of the event's sound played over and over until `sounds.ring {event, stop: true}` stops
 it, which kills the copy playing; rings of different events don't stop each other. The next copy starts
-when the last one ended, and no sooner than 4 s after it started: a theme's ring may be a short
-chirp or a whole cadence with its own silence at the end (Mars · Belén's is 8 s), and a caller
+when the last one ended, and no sooner than 2.7 s after it started: a theme's ring may be a short
+chirp or a whole cadence with its own silence at the end (Mars · Belén's is 7.2 s), and a caller
 that replays it on a timer of its own overlaps the long ones. Asking again for the event that
 rings changes nothing. A ring nobody stops ends after 2 minutes, longer than any network lets a
 call ring, so a caller that dies never leaves the laptop ringing.
