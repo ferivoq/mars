@@ -188,8 +188,17 @@ impl Watcher {
             return reply.err(CmdError::not_found("no Bluetooth adapter".into()));
         };
         self.acting.clear_marks(&device);
-        let removing = remove_device(self.conn.clone(), adapter, device);
-        self.spawn_call(Act::Forget, reply, removing);
+        let conn = self.conn.clone();
+        let le_sides = self.le_sides.of(&device);
+        self.spawn_call(Act::Forget, reply, async move {
+            for le_side in le_sides {
+                let removing = remove_device(conn.clone(), adapter.clone(), le_side);
+                if let Err(error) = removing.await {
+                    log::warn!("bluetooth: forgetting the LE side of {device}: {error}");
+                }
+            }
+            remove_device(conn, adapter, device).await
+        });
     }
 
     fn power(&self, cmd: Cmd, s: &Read) {

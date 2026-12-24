@@ -9,6 +9,7 @@ mod dual_mode_tests;
 #[cfg(test)]
 mod goldens;
 mod kernel_charges;
+mod le_sides;
 mod nearby;
 pub(crate) mod products;
 mod soft_block;
@@ -36,6 +37,7 @@ use actions::{Acting, Finished};
 use agent::{AGENT_PATH, Agent, AgentRequest};
 use dressing::Dressing;
 use kernel_charges::KernelCharges;
+use le_sides::LeSides;
 
 pub struct Bluetooth;
 
@@ -67,6 +69,7 @@ struct Watcher {
     ctx: Ctx,
     conn: Connection,
     objs: Option<Objects>,
+    le_sides: LeSides,
     connected: Option<BTreeSet<String>>,
     order: view::Order,
     warn_at: i64,
@@ -94,6 +97,7 @@ impl Watcher {
             ctx,
             conn,
             objs: None,
+            le_sides: LeSides::default(),
             connected: None,
             order: view::Order::default(),
             warn_at: Levels::default().warn_at,
@@ -115,8 +119,12 @@ impl Watcher {
         loop {
             tokio::select! {
                 update = updates.recv() => {
-                    let Some(objs) = update else { anyhow::bail!("the system bus went away") };
+                    let Some(mut objs) = update else { anyhow::bail!("the system bus went away") };
                     let bluez_came = self.objs.is_none() && objs.is_some();
+                    self.le_sides = objs
+                        .as_mut()
+                        .map(LeSides::taken_out_of)
+                        .unwrap_or_default();
                     self.objs = objs;
                     if bluez_came {
                         self.register_agent();

@@ -115,6 +115,12 @@ is only the baseline. A reconnecting LE link of a classic speaker is therefore s
   read (rows, bar, `bluetooth.paired`, prompts, the front door, the product name match, the
   twin's name). BlueZ's Alias equals Name until the person sets one, so an Alias that differs
   from Name is theirs and is kept whole, " [LE]" included.
+- Some dual-mode devices keep a second, fixed random address for LE (measured: a Marshall
+  MAJOR V, where the Emberton II's LE side merges into the classic object). BlueZ then holds two
+  paired devices. `le_sides.rs` takes the LE one out of the mirrored objects as they arrive, so
+  no row, bar entry, sound or extension ever sees it: a paired device at a random address whose
+  sent name ends in " [LE]", next to a paired one at a public address on the same adapter with
+  that name. Forgetting the device removes its LE side first.
 - The panel reads the first powered adapter (else the first); its devices are those on that
   adapter. The bar's devices are every connected one, on any adapter.
 - The other devices keep their order until the set of them changes; then they are put in path
