@@ -382,8 +382,8 @@ FocusScope {
         name: conversation.key !== "" ? `inbox.chat/${conversation.key}` : ""
         onChanged: {
             conversation.tellAttendedOnce()
-            if (conversation.chatState.moved_to)
-                conversation.openChat(conversation.chatState.moved_to)
+            if (stateTopic.data.moved_to)
+                conversation.openChat(stateTopic.data.moved_to)
         }
     }
     Topic {
