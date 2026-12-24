@@ -30,12 +30,15 @@ Offsets into the 47-byte common part, each tried on a real DualSense:
   zeros, then a crc32 over `0xA2` and those 74 bytes, little-endian.
 - Every change sends the lights and the strength together. `never_sent` refuses any other bit in
   that report: it also drives the speaker, the microphone, the triggers and the motors.
+- That report carries byte 0 bit 1 too, without byte 38 bit 2: the motors go on as they were. A
+  report with byte 0 bit 1 clear stops them within 0.2 s, whatever else it holds, so a rainbow sent
+  without it ended every game's vibration (measured over USB, for a raw report and the kernel's).
 - A new vibration strength is followed by a roll from the left motor to the right (`roll.rs`,
   reports of its own every 15 ms), so it is felt when the slider is let go. The slider sends once, on
   release, and a new roll ends the one before. It runs on a blocking thread, which the program waits
   for when it stops: the motors run until told to stop.
-- Vibration strength was measured with the controller's own accelerometer over Bluetooth, for a raw
-  report and for a game's rumble: each step is weaker, the last about a quarter of full or less.
+- Vibration strength was measured with the controller's own accelerometer over Bluetooth and USB, for a raw
+  report and for a game's rumble: each step is weaker, the last about a quarter of full or less (a tenth over USB).
   Byte 36's high nibble changes nothing in the motors; published layouts disagree on which nibble is
   the triggers', so it stays 0.
 - The weakest vibration still buzzes, so the page has no Off.

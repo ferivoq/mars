@@ -32,7 +32,8 @@ const PLAYER_BRIGHTNESS: usize = 42;
 const PLAYERS: usize = 43;
 const COLOUR: usize = 44;
 
-const ALLOWED: [(usize, u8); 8] = [
+const ALLOWED: [(usize, u8); 9] = [
+    (MOTORS_TAKEN, MOTORS_FOLLOW_REPORTS),
     (CHANGES, LIGHT_BAR | PLAYER_LIGHTS | MOTOR_POWER),
     (POWER_CUT, STRONGEST),
     (MORE_CHANGES, PLAYER_LIGHT_BRIGHTNESS),
@@ -58,6 +59,7 @@ impl Look {
         let settings = settings.within_limits();
         let brightness = f64::from(settings.brightness) / f64::from(BRIGHTEST);
         let mut common = [0; COMMON_BYTES];
+        common[MOTORS_TAKEN] = MOTORS_FOLLOW_REPORTS;
         common[CHANGES] = LIGHT_BAR | PLAYER_LIGHTS | MOTOR_POWER;
         common[POWER_CUT] = STRONGEST - settings.vibration;
         common[MORE_CHANGES] = PLAYER_LIGHT_BRIGHTNESS;
@@ -149,6 +151,7 @@ mod tests {
     fn a_look_sets_the_bytes_proven_on_a_real_controller_and_no_other() {
         let Look(common) = Look::of(red(), None);
         let mut expected = [0; COMMON_BYTES];
+        expected[0] = 0x02;
         expected[1] = 0x54;
         expected[36] = 0x07;
         expected[38] = 1;
@@ -167,6 +170,14 @@ mod tests {
             ..red()
         };
         assert_eq!(Look::of(full, None).0[36], 0);
+    }
+
+    #[test]
+    fn a_look_leaves_a_games_vibration_running() {
+        let Look(common) = Look::of(red(), None);
+        assert_eq!(common[MOTORS_TAKEN], MOTORS_FOLLOW_REPORTS);
+        assert_eq!(common[MORE_CHANGES] & MOTOR_LEVELS, 0);
+        assert_eq!((common[RIGHT_MOTOR], common[LEFT_MOTOR]), (0, 0));
     }
 
     #[test]
