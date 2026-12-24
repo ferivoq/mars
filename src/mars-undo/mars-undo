@@ -33,7 +33,12 @@ set -euo pipefail
 [ "${1:-}" = notice ] || export PATH=/usr/bin
 
 state=/var/lib/mars-boot
+# The boot partition: the ESP, or beside Windows, whose ESP Mars shares, a partition of Mars's own
+# at /boot (fstab then has both). Read from fstab, as a look at /boot itself would mount it
 esp=/efi
+if findmnt --fstab -n -t vfat -M /boot >/dev/null 2>&1 && findmnt --fstab -n -t vfat -M /efi >/dev/null 2>&1; then
+  esp=/boot
+fi
 image=$esp/EFI/mars/mars.efi
 watch=/etc/mars-undo/watch
 watch_dirs=(/usr/lib/mars-undo/watch.d /etc/mars-undo/watch.d)
@@ -198,7 +203,7 @@ reset_main_entry() {
 }
 
 drop_leftovers() {
-  rm -f "$1"/EFI/mars/*.efi.new "$1"/loader/entries/*.conf.new
+  rm -f "$1"/EFI/mars/*.efi.new "$1"/loader/entries/*.conf.new "$1"/vmlinuz-*.new
 }
 
 # a loader variable's text (UTF-16 after 4 bytes of attributes)
@@ -206,6 +211,13 @@ loader_var() {
   local var=/sys/firmware/efi/efivars/$1-$vendor_guid
   [ -r "$var" ] || return 1
   tail -c +5 "$var" | tr -d '\0'
+}
+
+# Windows picked as the default is the person's choice of system, which an update leaves alone: Mars,
+# and so its fallback, is started from the menu then
+windows_is_default() {
+  [ "$(loader_var LoaderEntryDefault)" = auto-windows ] || return 1
+  say "Windows stays the default in the boot menu: Mars, and the undo of an update that fails, are picked there"
 }
 
 # a default set in the menu or by bootctl starts its entry even out of tries, so nothing falls back
@@ -423,7 +435,7 @@ undo_point() {
     return 0
   fi
   if ! undo_layout; then
-    no_undo_point "the disk isn't laid out for an undo (/ on @ of /dev/mapper/root, @snapshots, @boot-state): no undo point"
+    no_undo_point "the disk isn't laid out for an undo (/ on the Btrfs subvolume @, @snapshots, @boot-state): no undo point"
     return 0
   fi
   if ! snapper_config; then
@@ -484,12 +496,15 @@ snapper_config() {
   mkdir -p "${snapper_conf%/*}" && (umask 027 && put "$snapper_conf" <"$snapper_shipped")
 }
 
-# what the initrd's undo takes for granted: the root on @ of /dev/mapper/root, snapper's
+# what the initrd's undo takes for granted: the root on @ of a Btrfs, snapper's
 # snapshots in @snapshots and this state in @boot-state, each a subvolume at the top level
 undo_layout() {
-  [ "$(findmnt -no SOURCE / 2>/dev/null)" = "/dev/mapper/root[/@]" ] &&
-    [ "$(findmnt -no SOURCE /.snapshots 2>/dev/null)" = "/dev/mapper/root[/@snapshots]" ] &&
-    [ "$(findmnt -no SOURCE "$state" 2>/dev/null)" = "/dev/mapper/root[/@boot-state]" ]
+  local root device
+  root=$(findmnt -no SOURCE / 2>/dev/null) || return 1
+  device=${root%"[/@]"}
+  [ "$device" != "$root" ] &&
+    [ "$(findmnt -no SOURCE /.snapshots 2>/dev/null)" = "$device[/@snapshots]" ] &&
+    [ "$(findmnt -no SOURCE "$state" 2>/dev/null)" = "$device[/@boot-state]" ]
 }
 
 # the snapshot, its image and its entry; prints its number. One left half-made is the
@@ -894,7 +909,7 @@ count_tries() {
 
 # the main entry ENTRY gets three tries, whatever undo entry there is to fall back to
 give_tries() {
-  clear_default_entry
+  windows_is_default || clear_default_entry
   esp_remove "$esp" "$prompts_given" && esp_remove "$esp" "$prompts_given.new"
   [ "$1" = "mars+$tries.conf" ] || esp_rename_entry "$esp" "$1" "mars+$tries.conf"
 }
@@ -2125,7 +2140,9 @@ release_esp() { umount "$initrd_esp" || say "couldn't unmount the boot partition
 
 mount_esp() {
   local partuuid device
-  partuuid=$(loader_var LoaderDevicePartUUID | tr '[:upper:]' '[:lower:]') || return 1
+  # where this image was started from: beside Windows the loader is on another partition, Windows'
+  # ESP (LoaderDevicePartUUID)
+  partuuid=$(loader_var StubDevicePartUUID | tr '[:upper:]' '[:lower:]') || return 1
   device=/dev/disk/by-partuuid/$partuuid
   udevadm wait --timeout 15 "$device" || return 1
   mkdir -p "$initrd_esp"
@@ -2236,6 +2253,10 @@ sleep_before() {
   if findmnt -n -t vfat -M "$esp" >/dev/null && ! umount "$esp"; then
     say "the boot partition is in use: left mounted through sleep, the tries a resume takes stay taken"
     entry=
+  fi
+  # Windows' ESP too, which Windows or the loader may write meanwhile
+  if [ "$esp" != /efi ] && findmnt -n -t vfat -M /efi >/dev/null; then
+    umount /efi || say "/efi is in use: left mounted through sleep"
   fi
   printf '%s\n' "$entry" >"$before_sleep"
 }
@@ -2379,6 +2400,7 @@ sleep_after() {
   if [ -s "$before_sleep" ]; then read -r before <"$before_sleep" || true; fi
   rm -f "$before_sleep"
   mountpoint -q "$esp" || mount "$esp" 2>/dev/null || true
+  [ "$esp" = /efi ] || mountpoint -q /efi || mount /efi 2>/dev/null || true
   if lock_undo_to 5; then
     rearm_after_sleep || say "couldn't set the undo's one-shot again: the next start doesn't undo"
   elif [ -s "$oneshot_off" ]; then
@@ -2406,10 +2428,12 @@ rearm_after_sleep() {
 }
 
 initrd() {
-  local selected number uuid when actual
+  local selected number uuid when actual device
   take_back
   mkdir -p "$top"
-  mount -o subvolid=5 /dev/mapper/root "$top" || { say "can't mount the system's top level"; return 0; }
+  # the device the system is about to be mounted from, encrypted or not
+  device=$(systemctl show -P What sysroot.mount) && [ -n "$device" ] || { say "can't tell the system's disk"; return 0; }
+  mount -t btrfs -o subvolid=5 "$device" "$top" || { say "can't mount the system's top level"; return 0; }
   trap 'umount /run/mars-undo/top' EXIT
   finish_interrupted "$top"
   if [ -d "$top/@" ] && [ ! -e "$top/@boot-state/undone.new" ]; then drop_stale_new "$top"; fi
@@ -2691,7 +2715,7 @@ after() {
       entry=$(main_entry "$esp") || entry=
       if [ -n "$entry" ]; then
         if ! [[ $entry =~ ^mars\+0(-[0-9]+)?\.conf$ ]]; then
-          clear_default_entry
+          windows_is_default || clear_default_entry
           esp_rename_entry "$esp" "$entry" "mars+0-$tries.conf"
         fi
         esp_remove "$esp" EFI/mars/mars.efi
@@ -2701,6 +2725,8 @@ after() {
   fi
   esp_remove "$esp" "loader/entries/mars-undo-$number.conf"
   esp_remove "$esp" "EFI/mars/undo-$number.efi"
+  # (now that the undo image made room)
+  restore_kernels || failed=1
   # after an undo-to, point B is the undo entry, and the older system has three tries to prove
   # itself: three failed ones start B's entry, which redoes the updates. The tries come first: while
   # the main entry has none, B's entry would start by default and redo them unasked
@@ -2768,8 +2794,27 @@ after() {
   [ -z "$failed" ] || return 1
   mv "$state/undone" "$state/undone-handled"
   sync -f "$state"
+  if [ -n "$to_point" ] && [ "$armed_default" = auto-windows ]; then restore_default_entry; fi
   [ -z "$to_point" ] || { rm -f "$undoing" && sync -f "$state"; }
   say "the update of ${when:-unknown} was undone: snapshot $number is the system, the update is kept as $kept until the next undo"
+}
+
+# Beside Windows, mkinitcpio's copy of each kernel is on the boot partition too, out of the snapshot:
+# the undone update's would stop every later build ("not a valid kernel module directory")
+restore_kernels() {
+  local modules package copy status=0
+  [ "$esp" = /boot ] || return 0
+  for modules in /usr/lib/modules/*; do
+    package=$(cat -- "$modules/pkgbase" 2>/dev/null) && [[ $package =~ ^[a-z0-9@_+][a-z0-9@._+-]*$ ]] || continue
+    # its preset builds from that copy, and the folder is a package's, not one kept from an older kernel
+    copy=$(set +eu; ALL_kver='' default_kver=''; . "/etc/mkinitcpio.d/$package.preset" >/dev/null 2>&1; echo "${default_kver:-$ALL_kver}")
+    [ "$copy" = "$esp/vmlinuz-$package" ] && pacman -Qqo "$modules/vmlinuz" >/dev/null 2>&1 || continue
+    cmp -s "$modules/vmlinuz" "$copy" || esp_put "$esp" "vmlinuz-$package" <"$modules/vmlinuz" || {
+      say "couldn't put $package's kernel back in $esp, which the boot image is made from: the next start tries again"
+      status=1
+    }
+  done
+  return "$status"
 }
 
 # How many updates an undo to N from before B took back: the points from N up to B, newest first,
@@ -2837,8 +2882,8 @@ uninstall() {
     if [ -d "$state" ]; then write_history none || say "couldn't empty $history"; fi
   else
     if command -v snapper >/dev/null; then release_unfinished ""; fi
-    # sbctl's keys live here too (Mars's sbctl settings): the firmware's own keys, kept
-    find "$state" -mindepth 1 -maxdepth 1 ! -name sbctl -exec rm -rf -- {} + 2>/dev/null || say "couldn't empty $state"
+    # kept: sbctl's keys, the firmware's own (Mars's sbctl settings), and the installer's mark
+    find "$state" -mindepth 1 -maxdepth 1 ! -name sbctl ! -name installer-layout -exec rm -rf -- {} + 2>/dev/null || say "couldn't empty $state"
     held_conf_sync || true
   fi
   # read the way mkinitcpio reads them: its config, then each drop-in in version order, as shell
@@ -2848,6 +2893,8 @@ uninstall() {
     mapfile -d '' drop_ins < <(LC_ALL=C.UTF-8 find /etc/mkinitcpio.conf.d -maxdepth 1 -xtype f \
       -name '*.conf' -print0 2>/dev/null | LC_ALL=C.UTF-8 sort -zV)
     for conf in /etc/mkinitcpio.conf "${drop_ins[@]}"; do
+      # goes with the package
+      [ "$conf" != /etc/mkinitcpio.conf.d/20-mars-undo.conf ] || continue
       [ -r "$conf" ] && . "$conf"
     done </dev/null >/dev/null 2>&1
     [[ " ${HOOKS[*]} " == *" mars-undo "* ]]

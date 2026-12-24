@@ -47,12 +47,15 @@
 #   after (undotocut); the older system failing its three tries, which start the redo entry
 #   (undotofail); its refusals, ssh off the seat and an image the keys didn't sign among them
 #   (undotorefuse); hibernating while it is armed resumes the newer system (undotosleep)
+# On a disk of make-disk's other layouts the same sections run, but prompts and undotosleep need the
+# passphrase prompt; with BESIDE=yes, say where its boot images are: BOOT=/boot tests/undo/run ...
 # The linux package pacstrap left in /var/cache/pacman/pkg is what gets reinstalled.
 #   tests/undo/run [--fresh] PVE_HOST VMID [SECTION...]
 # --fresh rolls the VM back to its snapshot "enrolled" and installs src/mars-undo from this tree
 # first. The set-up and the good update always run; then the SECTIONs given (all, in order, when
 # none), each from a blessed version 2. tests/undo/parallel spreads them over several VMs.
 set -euo pipefail
+given=("$@")
 fresh=0
 [ "${1:-}" = --fresh ] && { fresh=1; shift; }
 host=${1:?usage: run [--fresh] PVE_HOST VMID [SECTION...]}
@@ -66,7 +69,14 @@ for section in "${sections[@]}"; do
   [[ " ${all_sections[*]} " == *" $section "* ]] || { echo "run: no section $section (${all_sections[*]})" >&2; exit 2; }
 done
 passphrase=${PASSPHRASE:-mars-undo-test}
-here=$(dirname "$(realpath "$0")")
+here=${UNDO_TEST_HERE:-$(dirname "$(realpath "$0")")}
+# every path below is on /efi: another boot partition runs this script with its own in their place
+if [ -n "${BOOT:-}" ]; then
+  # (none left but the firmware's variables and this)
+  [ "$(sed "s#/efi\(/EFI/mars\|/loader\|/mars-test\|[ '\"]\)##g; s#/sys/firmware/efi/##g" "$0" | grep -c '/efi\b')" = 3 ] ||
+    { echo "run: a path on /efi that BOOT doesn't cover" >&2; exit 2; }
+  UNDO_TEST_HERE=$here BOOT='' exec bash <(sed "s#/efi\(/EFI/mars\|/loader\|/mars-test\|[ '\"]\)#$BOOT\1#g" "$0") "${given[@]}"
+fi
 known=$(mktemp)
 
 known_address=$(mktemp)
@@ -390,7 +400,9 @@ pass "the check passed only once both units had stayed up 20 s"
 sleep 3
 blessed || fail "not blessed: $(entries)"
 pass "the good update was blessed: $(entries)"
-[ "$(vm 'sudo cat /efi/loader/mars-undo-prompts')" = 0 ] ||
+prompts=0
+vm 'grep -q rd.luks /proc/cmdline' || prompts=none
+[ "$(vm 'sudo cat /efi/loader/mars-undo-prompts 2>/dev/null || echo none')" = "$prompts" ] ||
   fail "a boot that got past the prompt still counts as one left waiting"
 pass "a boot that got past the prompt doesn't count as one left waiting"
 
@@ -1692,6 +1704,9 @@ EOF
     fail "after the undo: uname $(vm 'uname -r'), linux $(vm 'pacman -Q linux'), modules $(vm 'ls /usr/lib/modules' | tr '\n' ' ')"
   [ "$(image_uname /efi/EFI/mars/mars.efi)" = "$uname_old" ] && [ "$(standin_version)" = "$before" ] ||
     fail "after the undo mars.efi starts $(image_uname /efi/EFI/mars/mars.efi), standin $(standin_version)"
+  # made again from the restored system's own kernel
+  out=$(vm 'sudo mkinitcpio -P 2>&1') && [ "$(image_uname /efi/EFI/mars/mars.efi)" = "$uname_old" ] ||
+    fail "the boot image can't be made again after the undo: $(tail -n 4 <<<"$out")"
   out=$(vm 'sudo sbctl verify 2>&1') && [[ $out != *"not signed"* ]] || fail "sbctl verify: $out"
   pass "the broken bump was undone: running $uname_old with its own modules (modprobe works), linux $old, standin $before; modules $(vm 'ls /usr/lib/modules' | tr '\n' ' ')"
   vm "sudo rmmod dummy; sudo pacman -U --noconfirm ~/standin/2/*.pkg.tar.zst $new_package" >/dev/null 2>&1 && settle ||

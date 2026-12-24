@@ -259,8 +259,8 @@ set and `rustfmt.toml` here are copies of that workspace's.
 - The command line opens the disk by itself: `rd.luks.name=UUID=root rd.luks.options=UUID=tries=0`.
   No `crypttab.initramfs`: a bare `rd.luks.options=` doesn't apply to a device crypttab lists, and
   `tries=0` keeps the passphrase screen asking after three wrong tries. Encryption off leaves out
-  `sd-encrypt` and `mars-undo` (its initrd unit requires `/dev/mapper/root`), so an unencrypted
-  install has no undo at boot.
+  `sd-encrypt` and `mars-undo`: mars-undo's own `/etc/mkinitcpio.conf.d/20-mars-undo.conf` adds its hook
+  there, so a mars-undo that can't undo on such a disk never gets one.
 - `/etc/plymouth/plymouthd.conf` must choose `Theme=mars` under `[Daemon]` (the image sets it); S12
   puts `DeviceScale=1` there before building the boot image, so the theme sees real pixels.
 - S13 reads only. Its checks, in order: LUKS header UUID and `isLuks`, the key slots, the table

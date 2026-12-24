@@ -19,6 +19,7 @@ install:
 	install -dm755 $(DESTDIR)/usr/lib/systemd/system/multi-user.target.wants
 	ln -sf ../mars-undo-after.service $(DESTDIR)/usr/lib/systemd/system/multi-user.target.wants/mars-undo-after.service
 	install -Dm644 initcpio-install $(DESTDIR)/usr/lib/initcpio/install/mars-undo
+	install -Dm644 mkinitcpio.conf $(DESTDIR)/etc/mkinitcpio.conf.d/20-mars-undo.conf
 	[ -e $(DESTDIR)/etc/mars-undo/watch ] || install -Dm644 watch $(DESTDIR)/etc/mars-undo/watch
 	install -Dm644 -t $(DESTDIR)/usr/lib/mars-undo/watch.d watch.d/mars.conf
 	install -dm755 $(DESTDIR)/etc/mars-undo/watch.d

@@ -5,12 +5,19 @@
 # Mode). Run as root on an Arch machine:
 #   make-disk IMAGE AUTHORIZED_KEYS MARS_UNDO_SOURCE
 # The disk passphrase is $PASSPHRASE (default: mars-undo-test); user mars, same password.
+# The installer's other layouts:
+#   ENCRYPT=no   the root's Btrfs right on its partition; mars-undo's own drop-in adds its hook
+#   BESIDE=yes   as beside Windows: the ESP is another system's, at /efi with only the loader on it,
+#                and the boot images and entries are on a partition of their own (XBOOTLDR) at /boot
 set -euo pipefail
 image=${1:?usage: make-disk IMAGE AUTHORIZED_KEYS MARS_UNDO_SOURCE}
 keys=${2:?usage: make-disk IMAGE AUTHORIZED_KEYS MARS_UNDO_SOURCE}
 undo_source=${3:?usage: make-disk IMAGE AUTHORIZED_KEYS MARS_UNDO_SOURCE}
 passphrase=${PASSPHRASE:-mars-undo-test}
 size=${SIZE:-16G}
+encrypt=${ENCRYPT:-yes} beside=${BESIDE:-no}
+boot=/efi
+[ "$beside" = no ] || boot=/boot
 [ "$(id -u)" = 0 ] || { echo "make-disk: run as root" >&2; exit 1; }
 [ ! -e "$image" ] || { echo "make-disk: $image exists" >&2; exit 1; }
 
@@ -41,37 +48,50 @@ truncate -s "$size" "$image"
 loop=$(losetup -fP --show "$image")
 sfdisk -q "$loop" <<EOF
 label: gpt
-size=2GiB, type=uefi, name=esp
+$([ "$beside" = no ] && echo 'size=2GiB, type=uefi, name=esp' ||
+  printf '%s\n' 'size=260MiB, type=uefi, name=esp' 'size=2GiB, type=BC13C2FF-59E6-4262-A352-B275FD6F7172, name=mars-boot')
 type=linux, name=root
 EOF
 udevadm settle
 esp=${loop}p1
 part=${loop}p2
+if [ "$beside" != no ]; then
+  xbootldr=${loop}p2 part=${loop}p3
+  mkfs.fat -F 32 -n MARS-BOOT "$xbootldr" >/dev/null
+fi
 
 mkfs.fat -F 32 -n ESP "$esp" >/dev/null
-printf '%s' "$passphrase" | cryptsetup luksFormat --batch-mode --type luks2 \
-  --pbkdf argon2id --iter-time 500 --key-file - "$part"
-printf '%s' "$passphrase" | cryptsetup open --key-file - "$part" mars-undo-root
-luks_uuid=$(cryptsetup luksUUID "$part")
-mkfs.btrfs -q -L mars /dev/mapper/mars-undo-root
+root=$part
+if [ "$encrypt" = yes ]; then
+  printf '%s' "$passphrase" | cryptsetup luksFormat --batch-mode --type luks2 \
+    --pbkdf argon2id --iter-time 500 --key-file - "$part"
+  printf '%s' "$passphrase" | cryptsetup open --key-file - "$part" mars-undo-root
+  luks_uuid=$(cryptsetup luksUUID "$part")
+  root=/dev/mapper/mars-undo-root
+fi
+mkfs.btrfs -q -L mars "$root"
 
 mkdir -p "$work/top" "$work/root"
-mount /dev/mapper/mars-undo-root "$work/top"
+mount "$root" "$work/top"
 for subvolume in @ @home @snapshots @log @cache @swap @boot-state; do
   btrfs -q subvolume create "$work/top/$subvolume"
 done
 umount "$work/top"
 
 options=noatime,compress=zstd:1
-mount -o "$options,subvol=@" /dev/mapper/mars-undo-root "$work/root"
+mount -o "$options,subvol=@" "$root" "$work/root"
 declare -A mounts=([@home]=home [@snapshots]=.snapshots [@log]=var/log [@cache]=var/cache
   [@swap]=swap [@boot-state]=var/lib/mars-boot)
 for subvolume in "${!mounts[@]}"; do
   mkdir -p "$work/root/${mounts[$subvolume]}"
-  mount -o "$options,subvol=$subvolume" /dev/mapper/mars-undo-root "$work/root/${mounts[$subvolume]}"
+  mount -o "$options,subvol=$subvolume" "$root" "$work/root/${mounts[$subvolume]}"
 done
 mkdir -p "$work/root/efi"
 mount -o umask=0077 "$esp" "$work/root/efi"
+if [ "$beside" != no ]; then
+  mkdir -p "$work/root/boot"
+  mount -o umask=0077 "$xbootldr" "$work/root/boot"
+fi
 
 # this machine's package cache, so a rebuild downloads only what changed; the kernel package is
 # copied in, since the undo test reinstalls it
@@ -83,7 +103,7 @@ cp "/var/cache/pacman/pkg/linux-$linux_version-x86_64.pkg.tar.zst" "$work/root/v
 # no snapper config: the first update's undo point makes it, as on an install that lacks one
 make -s -C "$undo_source" install DESTDIR="$work/root"
 
-fs_uuid=$(blkid -s UUID -o value /dev/mapper/mars-undo-root)
+fs_uuid=$(blkid -s UUID -o value "$root")
 esp_uuid=$(blkid -s UUID -o value "$esp")
 {
   for subvolume in @ "${!mounts[@]}"; do
@@ -91,17 +111,24 @@ esp_uuid=$(blkid -s UUID -o value "$esp")
     echo "UUID=$fs_uuid $target btrfs $options,subvol=$subvolume 0 0"
   done
   echo "UUID=$esp_uuid /efi vfat umask=0077,noauto,x-systemd.automount 0 2"
+  [ "$beside" = no ] ||
+    echo "UUID=$(blkid -s UUID -o value "$xbootldr") /boot vfat umask=0077,noauto,x-systemd.automount 0 2"
 } >"$work/root/etc/fstab"
 
-echo "rd.luks.name=$luks_uuid=root root=/dev/mapper/root rootflags=subvol=@ rw console=tty0 console=ttyS0" \
-  >"$work/root/etc/kernel/cmdline"
-sed -i 's/^HOOKS=.*/HOOKS=(base systemd microcode modconf kms keyboard sd-vconsole block sd-encrypt mars-undo filesystems fsck)/' \
+if [ "$encrypt" = yes ]; then
+  from="rd.luks.name=$luks_uuid=root root=/dev/mapper/root" unlock='sd-encrypt mars-undo'
+else
+  from="root=PARTUUID=$(blkid -s PARTUUID -o value "$part")" unlock=
+  touch "$work/root/var/lib/mars-boot/installer-layout"
+fi
+echo "$from rootflags=subvol=@ rw console=tty0 console=ttyS0" >"$work/root/etc/kernel/cmdline"
+sed -i 's/^HOOKS=.*/HOOKS=(base systemd microcode modconf kms keyboard sd-vconsole block '"$unlock"' filesystems fsck)/' \
   "$work/root/etc/mkinitcpio.conf"
 touch "$work/root/etc/vconsole.conf"
-cat >"$work/root/etc/mkinitcpio.d/linux.preset" <<'EOF'
+cat >"$work/root/etc/mkinitcpio.d/linux.preset" <<EOF
 ALL_kver="/boot/vmlinuz-linux"
 PRESETS=('default')
-default_uki="/efi/EFI/mars/mars.efi"
+default_uki="$boot/EFI/mars/mars.efi"
 EOF
 
 cat >"$work/root/etc/systemd/network/20-wired.network" <<'EOF'
@@ -139,11 +166,11 @@ bootctl install --esp-path=/efi --no-variables >/dev/null
 sbctl create-keys >/dev/null
 sbctl sign -s /efi/EFI/systemd/systemd-bootx64.efi >/dev/null
 sbctl sign -s /efi/EFI/BOOT/BOOTX64.EFI >/dev/null
-mkdir -p /efi/EFI/mars /efi/loader/entries
+mkdir -p $boot/EFI/mars $boot/loader/entries
 mkinitcpio -P >/dev/null
-sbctl sign -s /efi/EFI/mars/mars.efi >/dev/null
-printf 'title Mars\nsort-key mars-1\nuki /EFI/mars/mars.efi\n' >/efi/loader/entries/mars.conf
+sbctl sign -s $boot/EFI/mars/mars.efi >/dev/null
+printf 'title Mars\nsort-key mars-1\nuki /EFI/mars/mars.efi\n' >$boot/loader/entries/mars.conf
 EOF
 install -m 600 -o 1000 -g 1000 "$keys" "$work/root/home/mars/.ssh/authorized_keys"
 printf 'timeout 3\nconsole-mode keep\n' >"$work/root/efi/loader/loader.conf"
-echo "make-disk: $image (LUKS $luks_uuid)"
+echo "make-disk: $image (encrypted: $encrypt, beside another system: $beside)"

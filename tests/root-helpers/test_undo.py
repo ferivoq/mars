@@ -126,6 +126,116 @@ class Rules(unittest.TestCase):
         self.assertIsNone(self.answer("mars-undo-cancel.service", action_id=UNDO_TO))
 
 
+class Disk(unittest.TestCase):
+    """What mars-undo makes of the installer's layouts: its functions, with stand-ins for what they ask."""
+
+    def ask(self, code, **answers):
+        """The output of code run after the script's functions; answers are the stand-ins' cases by command."""
+        script = (UNDO / "mars-undo").read_text().split("\ncase ${1:-} in\n")[0]
+        with tempfile.TemporaryDirectory() as folder:
+            for command, cases in answers.items():
+                stub = Path(folder) / command
+                stub.write_text('#!/bin/bash\ncase "$*" in\n' + "".join(
+                    f'  "{asked}") echo "{told}" ;;\n' for asked, told in cases.items()) + "  *) exit 1 ;;\nesac\n")
+                stub.chmod(0o755)
+            script = script.replace("export PATH=/usr/bin", f"export PATH={folder}:/usr/bin")
+            asks = Path(folder) / "asks"
+            asks.write_text(f"{script}\n{code}\n")
+            done = subprocess.run(["/bin/bash", str(asks)], capture_output=True, text=True, timeout=20)
+        return done.stdout.strip()
+
+    def test_the_boot_partition_is_efi_or_beside_windows_boot(self):
+        efi, boot = "--fstab -n -t vfat -M /efi", "--fstab -n -t vfat -M /boot"
+        for fstab, partition in (({efi: "x"}, "/efi"), ({efi: "x", boot: "x"}, "/boot"), ({boot: "x"}, "/efi"), ({}, "/efi")):
+            with self.subTest(fstab=fstab):
+                self.assertEqual(self.ask('echo "$esp $image"', findmnt=fstab),
+                                 f"{partition} {partition}/EFI/mars/mars.efi")
+
+    def layout(self, root, snapshots, state):
+        return self.ask("undo_layout && echo yes || echo no", findmnt={
+            "-no SOURCE /": root, "-no SOURCE /.snapshots": snapshots, "-no SOURCE /var/lib/mars-boot": state})
+
+    def test_an_undo_needs_the_subvolumes_on_one_disk_encrypted_or_not(self):
+        for disk in ("/dev/mapper/root", "/dev/nvme0n1p2"):
+            with self.subTest(disk=disk):
+                self.assertEqual(self.layout(f"{disk}[/@]", f"{disk}[/@snapshots]", f"{disk}[/@boot-state]"), "yes")
+                self.assertEqual(self.layout(f"{disk}[/@]", "/dev/sdb1[/@snapshots]", f"{disk}[/@boot-state]"), "no")
+                self.assertEqual(self.layout(f"{disk}[/@]", f"{disk}[/@snapshots]", f"{disk}[/@]"), "no")
+                self.assertEqual(self.layout(disk, f"{disk}[/@snapshots]", f"{disk}[/@boot-state]"), "no")
+
+    def test_the_initrd_reads_the_boot_partition_the_image_came_from(self):
+        said = self.ask("loader_var() { echo \"$1\"; }; mkdir() { :; }; mount() { echo \"$3\"; }; mount_esp",
+                        udevadm={"wait --timeout 15 /dev/disk/by-partuuid/stubdevicepartuuid": ""})
+        self.assertEqual(said, "/dev/disk/by-partuuid/stubdevicepartuuid")
+
+    def test_the_initrd_opens_the_disk_the_system_is_mounted_from(self):
+        said = self.ask("take_back() { :; }; mkdir() { :; }; mount() { echo \"$5\"; return 1; }; initrd",
+                        systemctl={"show -P What sysroot.mount": "/dev/disk/by-partuuid/a0"})
+        self.assertEqual(said, "/dev/disk/by-partuuid/a0")
+
+    def test_windows_picked_as_the_default_stays_the_default(self):
+        for picked, cleared in (("auto-windows", ""), ("mars.conf", "set-default")):
+            with self.subTest(picked=picked):
+                self.assertEqual(self.ask(f"loader_var() {{ echo {picked}; }}; bootctl() {{ echo \"$1\" >&3; }}; "
+                                          "exec 3>&1; windows_is_default || clear_default_entry"), cleared)
+                self.assertEqual(self.ask(f"loader_var() {{ echo {picked}; }}; bootctl() {{ echo \"$1\" >&3; }}; "
+                                          "exec 3>&1; clear_default_entry"), "set-default")
+
+    def test_sleep_lets_go_of_windows_partition_too(self):
+        mounted = {"--fstab -n -t vfat -M /boot": "x", "--fstab -n -t vfat -M /efi": "x",
+                   "-n -t vfat -M /boot": "x", "-n -t vfat -M /efi": "x"}
+        code = ("before_sleep=$(mktemp -u); oneshot_off=$before_sleep.off; main_entry() { echo mars+3.conf; }; lock_undo_to() { :; }; "
+                "read_undoing() { return 1; }; loader_var() { return 1; }; umount() { echo \"$1\"; }; "
+                "sleep_before; cat \"$before_sleep\"; rm \"$before_sleep\"")
+        self.assertEqual(self.ask(code, findmnt=mounted).splitlines(), ["/boot", "/efi", "mars+3.conf"])
+
+    def test_beside_windows_an_undo_puts_the_kernel_the_image_is_built_from_back(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for path, text in (("modules/6.1/pkgbase", "linux"), ("modules/6.1/vmlinuz", "old"),
+                               ("modules/6.2/pkgbase", "linux"), ("modules/6.2/vmlinuz", "left over"),
+                               ("modules/6.3/pkgbase", "other"), ("modules/6.3/vmlinuz", "other"),
+                               ("presets/linux.preset", f'ALL_kver="{root}/boot/vmlinuz-linux"'),
+                               ("presets/other.preset", 'ALL_kver="/elsewhere"'), ("boot/vmlinuz-linux", "new")):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text)
+            script = (UNDO / "mars-undo").read_text()
+            body = script[script.index("restore_kernels() {"):script.index("undone_count() {")]
+            for old, new in (("/usr/lib/modules", f"{root}/modules"), ("/etc/mkinitcpio.d", f"{root}/presets"),
+                             ('"$esp" = /boot', f'"$esp" = {root}/boot')):
+                self.assertIn(old, body)
+                body = body.replace(old, new)
+            said = self.ask(f"{body}\nesp={root}/boot; sync() {{ :; }}; restore_kernels",
+                            pacman={f"-Qqo {root}/modules/6.1/vmlinuz": "linux",
+                                    f"-Qqo {root}/modules/6.3/vmlinuz": "other"})
+            self.assertEqual(said, "")
+            full = self.ask(f"{body}\nesp={root}/boot; cmp() {{ return 1; }}; esp_put() {{ return 1; }}; restore_kernels || echo again",
+                            pacman={f"-Qqo {root}/modules/6.1/vmlinuz": "linux"})
+            self.assertEqual(full, "again")
+            self.assertEqual({path.name: path.read_text() for path in (root / "boot").iterdir()}, {"vmlinuz-linux": "old"})
+
+    def test_the_installer_s_mark_is_the_one_the_hook_s_drop_in_looks_for(self):
+        installer = support.REPO / "src/mars-installer/engine/src/steps/target/boot_files.rs"
+        self.assertIn('INSTALLER_LAYOUT_MARKER: &str = "/var/lib/mars-boot/installer-layout"', installer.read_text())
+
+    def hooks(self, before, marked):
+        with tempfile.TemporaryDirectory() as folder:
+            marker = Path(folder) / "installer-layout"
+            if marked:
+                marker.touch()
+            config = (UNDO / "mkinitcpio.conf").read_text()
+            self.assertIn("/var/lib/mars-boot/installer-layout", config)
+            config = config.replace("/var/lib/mars-boot/installer-layout", str(marker))
+            done = subprocess.run(["/bin/bash", "-euc", f"HOOKS=({before})\n{config}\necho ${{HOOKS[*]}}"],
+                                  capture_output=True, text=True, timeout=20, check=True)
+        return done.stdout.strip()
+
+    def test_an_install_without_the_hook_gets_it_once_and_other_disks_never(self):
+        self.assertEqual(self.hooks("base systemd fsck", True), "base systemd fsck mars-undo")
+        self.assertEqual(self.hooks("base mars-undo fsck", True), "base mars-undo fsck")
+        self.assertEqual(self.hooks("base systemd fsck", False), "base systemd fsck")
+
+
 WRAPPER = """#!/bin/bash
 [ ! -e {root}/broken-"${{0##*/}}" ] || exit 127
 [ "${{@: -1}}" != true ] || exit 0
