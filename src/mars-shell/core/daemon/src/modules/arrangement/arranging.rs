@@ -17,7 +17,7 @@ use super::files;
 use super::identity::{self, Connected, ScreenId};
 use super::layout::Layout;
 use super::layout_file::{self, Choices, Lid as ShutWithOthers, Remembered};
-use super::lid::LID_TOPIC;
+use super::lid::{self, LID_TOPIC};
 use super::machine;
 use super::monitors_lua;
 use super::observed::observed;
@@ -83,7 +83,7 @@ impl From<NotApplied> for CmdError {
 
 pub(super) struct Arranging {
     pub ctx: Ctx,
-    root: PathBuf,
+    pub root: PathBuf,
     smooth_file: PathBuf,
     monitors_lua_unreadable: bool,
     pub remembered: Option<Remembered>,
@@ -92,7 +92,7 @@ pub(super) struct Arranging {
     pub trial: Option<Trial>,
     pub smooth: SmoothAtLogin,
     pub lid: Lid,
-    pub darkened_while_held: bool,
+    pub unplugged: bool,
     workspaces_in_effect: Option<WorkspaceOwners>,
     pub settle_at: Option<Instant>,
     pub reconnect_at: Option<Instant>,
@@ -155,6 +155,7 @@ fn login() -> String {
 impl Arranging {
     pub(super) async fn start(ctx: Ctx, place_rows: PlaceRows) -> anyhow::Result<Arranging> {
         let acting = ctx.acting().is_ok();
+        let unplugged = lid::unplugged(ctx.hub.get(lid::SUPPLY_TOPIC).as_ref());
         let smooth_file = ctx.opts.dir.join(SMOOTH_FILE);
         let smooth_at = smooth_file.clone();
         let (remembered, smooth) = task::spawn_blocking(move || {
@@ -176,7 +177,7 @@ impl Arranging {
             trial: None,
             smooth,
             lid: Lid::Open,
-            darkened_while_held: false,
+            unplugged,
             workspaces_in_effect: None,
             settle_at: Some(Instant::now()),
             reconnect_at: Some(Instant::now()),

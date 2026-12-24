@@ -923,9 +923,8 @@ Glyphs are sent as Nerd Font code points.
   another screen is lit, and a screen mirroring it stands alone; then, unless another screen
   carries on, a shut lid (or a screen unplugged under it) locks and darkens the screens and
   tells power sleep is due when a hold keeps the lid (3.14), else sleeps (`choices.lid`
-  `sleep`, or `idle`'s `lid` `sleep`), locks and darkens (`lock`) or darkens (`nothing`). An
-  opened lid lights the screens it darkened for a hold (or while `power.inhibitors.due` is
-  "lid"). State `arrangement.lid {shut: b}`, which power follows. Only a live core locks or sleeps.
+  `sleep`, or `idle`'s `lid` for the power source in use `sleep`), locks and darkens (`lock`) or darkens (`nothing`). An
+  opened lid always lights the screens. State `arrangement.lid {shut: b}`, which power follows. Only a live core locks or sleeps.
 - Followers: `notify` holds new notes, as for game mode's `holds_notifications` (3.1e), while
   `mirroring` and `choices.quiet_while_mirroring` are both true.
 - Devices: `devices: [Device]` beside `things`, every device mars-link (3.1j's
@@ -2590,7 +2589,8 @@ placeholder. Nothing runs while the list is empty.
   default: b, urgency: 0|1|2, critical: b, code: s?, resident: b, ts}`.
   List `notify.toasts {id}` (ids into `notify.list`, plus transient notes that are not kept:
   those rows carry the full note). State `notify {dnd: b, server: "owned"|"lost"|"starting",
-  dnd_from}` (`dnd_from`: the last `notify.dnd`'s `from`, "" for a key or the front door,
+  dnd_from, while_locked: i}` (`while_locked`: the kept notes that came since the session locked
+  and are still there, 0 while unlocked; `dnd_from`: the last `notify.dnd`'s `from`, "" for a key or the front door,
   "saved" as read back at start).
 - Commands: `notify.dismiss {id}` (reason 2), `notify.dismiss_latest`, `notify.dismiss_all`,
   `notify.clear`, `notify.clear_group {group}`, `notify.dnd {on?|toggle, from?}` (OSD pill
@@ -3425,7 +3425,7 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   Stream `media.wave [f; 5]` raw 0..1 at cava's 20 fps (the listener's song-relative levels, ~47
   a second, while the music wallpaper is on);
   easing (rise 18/s, fall 6/s) is drawing. Event `media.beat {strength: f}` (0.22..0.85) on the `media.now` channel on
-  each beat, only while the music wallpaper is on. `media.now.music_wallpaper: b`.
+  each beat, only while the music wallpaper is on. `media.now.music_wallpaper: b`. `media.now.any_playing: b`: whether any player plays, shown here or not.
 - Commands: `media.control {cmd, player?}` (`next|previous` debounced 0.7 s), `media.seek {pos}`,
   `media.pick {player}`, `media.shift {by}`, `media.mark_line {index}`, `media.lyrics_retry`,
   `media.music_wallpaper {on: b}` (not acting: on until the player it was asked for stops, goes or
@@ -3474,11 +3474,12 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 - Holds: `power.inhibit {what, why, icon?, id?}` -> `{id}` (any client, at most 8 holds at
   once; `icon`: a theme icon's name, which the lock screen shows beside the first hold's why;
   `id` of one of its own holds changes it, icon included; core's own `hub.ask` is `denied`, a hold ends with its
-  connection) and `power.release {id}`. A hold keeps idle sleep waiting; only a hold with `lid`
+  connection) and `power.release {id}`. A hold keeps idle sleep waiting, and so
+  does any player playing (`media.now.any_playing`, for as long as it plays); only a hold with `lid`
   keeps a shut lid awake. Holds outlive a power module restart. Sleep due (`send power
   idle-sleep`, or arrangement's `power.lid_shut_held`) sleeps at once with nothing held for it
-  or the battery at or under `warn_at` and discharging; else 60 s after the last such hold ends,
-  or at a 30 s check: 3 h since it was due, a low battery, or 3 checks in a row at 90 °C with the
+  or the battery at or under `warn_at` and discharging; else 60 s after the last such hold or the music ends,
+  or at a 30 s check: 3 h since it was due or the music stopped, a low battery, or 3 checks in a row at 90 °C with the
   lid shut. `send power back` (hypridle's resume) ends a due idle sleep, and `arrangement.lid`
   showing the lid open ends a due shut lid. Only core's modules may send `power.lid_shut_held`.
   Only a live, acting core starts `mars-sleep`.
@@ -3488,7 +3489,8 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   `power.awake {on, for_s?}` (acting only; `failed` when logind refuses the inhibitor).
 - Files: `power.json`, `power-history.jsonl`, `power-health.jsonl` in `~/.local/state/mars`. Writes to
   them hold the `power.lock` flock.
-- Root: `mars-power.socket` + `/usr/lib/mars/root/power` (the mode, the limit, the firmware switches),
+- Root: `mars-power.socket` + `/usr/lib/mars/root/power` (the mode, the limit, the firmware switches,
+  when a sleep hibernates),
   `70-mars-power.rules` (the CPU's energy preference), `mars-energy.socket` + `/usr/lib/mars/root/energy`
   (the CPU watts), `/usr/lib/mars/root/galaxybook`.
 - **As built:** `power.details_open {on}` publishes `power.details` (read now, the
@@ -3500,26 +3502,36 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 
 ### 3.14a `idle` (Settings > Lock & Sleep)
 - Kept in settings.toml's `[idle.on_battery]` and `[idle.on_charger]`: `dim`, `lock`,
-  `screen_off`, `sleep` (whole seconds, 0 for never). Missing or out of range is `[idle]`'s own
-  key of that name (saved before the two sets, counting for both), else the default: on battery
-  120, 300, 330, 900, on charger 300, 600, 630, 1800; in a virtual machine the default of
-  `sleep` is never. A machine without a battery uses only the charger set. `[idle]` also keeps
-  `lid` ("sleep", "lock" or "nothing"; default "sleep").
+  `screen_off`, `sleep` (whole seconds, 0 for never) and `lid` ("sleep", "lock" or "nothing").
+  Missing or out of range is `[idle]`'s own key of that name (saved before the two sets,
+  counting for both), else the default: on battery 120, 300, 300, 900, on charger 300, 600,
+  600, 1800, a `lid` that sleeps; in a virtual machine the default of `sleep` is never. A
+  machine without a battery uses only the charger set.
+- `[idle]` also keeps `power_button` ("sleep", "menu", "power_off" or "nothing"; default "sleep"
+  with a battery, "menu" without) and `once_locked` (30, 60, 300, or 0 for the screen-off step's
+  own time; default 30). `[lock_screen]` keeps `message` (one line of at most 60 characters),
+  `music` (default true) and `notifications` (default false).
+- `hibernate_after` is not in settings.toml: root's `/etc/systemd/sleep.conf.d/zz-mars-hibernate.conf`
+  holds it (7200, 21600, 43200, 86400, or 0 for never; default 43200), written through the
+  `mars-power` socket.
 - Kept in settings.toml's `[battery]`: `warn_at` (15, 20, 25 or 30; default 20) and `saver_below`
   (0 for off, 20 or 30; default 20). Critical stays at 10 %, so the warning and the saver are
   always above it.
-- State `idle {on_battery?: {dim: i, lock: i, screen_off: i, sleep: i}, on_charger: {…the
-  same}, lid: s, virtual_machine: b, battery?:
+- State `idle {on_battery?: {dim: i, lock: i, screen_off: i, sleep: i, lid: s}, on_charger: {…the
+  same}, has_lid: b, power_button: s, once_locked: i, hibernate_after?: i, lock_screen:
+  {message: s, music: b, notifications: b}, virtual_machine: b, battery?:
   {warn_at: i, saver_below: i, choices: {warn_at: [i], saver_below: [i]}}}`, the values in effect
   and the levels each may take (Settings offers these); `virtual_machine` is what
   `systemd-detect-virt --vm` said at core's start (the page says why sleep is never there);
   `on_battery` and `battery` only on a machine with one (a power supply of type Battery that is
-  the machine's own).
-- Command `idle.set {on_battery?: {dim?: i, lock?: i, screen_off?: i, sleep?: i}, on_charger?:
-  {…the same}, lid?: s, battery?: {warn_at?: i, saver_below?: i}}` → `{}` (acting;
+  the machine's own); `hibernate_after` only with a battery, a kernel that can hibernate and swap on a
+  disk.
+- Command `idle.set {on_battery?: {dim?: i, lock?: i, screen_off?: i, sleep?: i, lid?: s}, on_charger?:
+  {…the same}, power_button?: s, once_locked?: i, hibernate_after?: i, lock_screen?: {message?: s,
+  music?: b, notifications?: b}, battery?: {warn_at?: i, saver_below?: i}}` → `{}` (acting;
   refused on the dev core). Seconds run 0 to 86400; within a set the steps that aren't never must
   keep the order dim ≤ lock ≤ screen_off ≤ sleep after the change, else `bad_request` (the page
-  sends the later steps along, raised to the new time); a set with no step, or `on_battery` on a
+  sends the other steps along, moved to the new time); a set that names nothing, or `on_battery` on a
   machine without a battery, is `bad_request`; only the steps whose time changes are written. A
   change of the steps rewrites
   `~/.config/hypr/idle-steps.conf` (hypridle's listeners for both sets: a time that comes sooner
@@ -3527,8 +3539,11 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   try-restarts `hypridle.service`; core does the same once at start when the file doesn't
   match the settings (setup.sh writes a new one with the default steps, from
   `mars-core --print-idle-steps`). `lid` is read by
-  the arrangement module at each lid event (a shut lid with no other screen: sleep, lock and
-  screen off, or screen off only). `battery` off the lists, or on a machine without one, is
+  the arrangement module at each lid event, and again when the charger is unplugged under a shut
+  lid (with no other screen: sleep, lock and screen off, or screen off only). `power_button` is
+  what `send power key` does. While the session is locked and Stay Awake is off, core turns the
+  screens off `once_locked` seconds after the last input; unlocking lights them, and so does a
+  resume with the lid open. `battery` off the lists, or on a machine without one, is
   `bad_request`. power, bluetooth and link read `[battery]` from settings.toml until the
   topic is up, then follow it at once: `power.battery`'s `low` is at or under `warn_at`, its watch
   warns there and turns the saver on at or under `saver_below`; a held sleep's limit uses

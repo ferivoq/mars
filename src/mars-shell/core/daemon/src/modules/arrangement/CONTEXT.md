@@ -114,12 +114,14 @@ commands; its drag uses its own copy of `snap` (geometry.rs), and both copies ar
   `power.inhibitors`, power/CONTEXT.md) locks, turns the screens off and tells power sleep is
   due (`power.lid_shut_held`), which sleeps once the last lid hold ends or a limit is passed
   (if power doesn't answer, it sleeps itself); else another
-  screen and "sleep" sleeps; else `[idle] lid` in settings.toml (Settings > Lock & Sleep,
+  screen and "sleep" sleeps; else the `lid` of the power source in use (Settings > Lock & Sleep,
   idle/CONTEXT.md, read from the `idle` topic): sleep, lock and screens off, or screens off.
   Sleeping is `mars-sleep` (hypridle locks before sleep).
-- An opened lid turns the screens on when this shut darkened them for a hold, or power still
-  shows the lid due (`power.inhibitors.due`, which outlives an arrangement restart); else it turns them on unless `[idle] lid`
-  is sleep (the screens were only turned off). `arrangement.lid {shut}` is published with the
+- An opened lid always turns the screens on: what darkened them may be this, a core before a
+  restart, or a step of hypridle's just before a sleep, and turning on a lit screen does nothing.
+- Unplugging the charger under a shut lid runs the lid's rule again: a laptop left running shut
+  on the charger must not stay awake in a bag.
+- `arrangement.lid {shut}` is published with the
   layout; power follows it to end a due shut lid, and so does any client that follows `arrangement.lid` (claude's one-shut lid toggle). Then the layout is applied for an open lid: the panel comes back unless it was turned
   off in Settings.
 

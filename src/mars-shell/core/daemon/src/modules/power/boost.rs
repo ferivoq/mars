@@ -5,8 +5,8 @@ use tokio::time::Instant;
 
 use super::daemon::Effects;
 use super::info::{self, PoweredBy};
-use super::input_use::InputUse;
 use super::sys::Sys;
+use crate::util::wayland::input_use::InputUse;
 
 const BOOST_PREFERENCE: &str = "performance";
 pub(super) const HOLD: Duration = Duration::from_millis(1500);
@@ -58,7 +58,7 @@ impl Boost {
         self.input = input;
         match input {
             InputUse::InUse => self.boost().await,
-            InputUse::Resting => self.rest_unless_held().await,
+            InputUse::Resting | InputUse::Unknown => self.rest_unless_held().await,
         }
     }
 

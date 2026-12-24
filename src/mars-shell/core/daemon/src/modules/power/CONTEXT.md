@@ -364,7 +364,7 @@ pick when the flag drops, as a restore-on-exit would. The state is in memory onl
 mid-game holds again and forgets an earlier pick until the flag drops. A whole-core restart can
 start power before gamemode publishes; it then applies the battery mode, and performance after.
 
-## The input boost (boost.rs, input_use.rs)
+## The input boost (boost.rs, util/wayland/input_use.rs)
 
 In every mode the first key, click or touch puts every CPU's EPP at "performance", and 1.5 s
 after the last one it goes back to the mode's own for the power source (daemon.rs gives it

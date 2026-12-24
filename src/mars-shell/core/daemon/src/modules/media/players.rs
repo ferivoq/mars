@@ -72,6 +72,12 @@ impl Players {
             .is_some_and(|p| p.status == Status::Playing)
     }
 
+    pub(super) fn any_playing(&self) -> bool {
+        self.by_instance
+            .values()
+            .any(|player| player.status == Status::Playing)
+    }
+
     pub(super) fn start(&mut self, mut found: Vec<Player>, mono: f64) {
         found.sort_by(|a, b| a.instance.cmp(&b.instance));
         for player in found {

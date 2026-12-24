@@ -344,6 +344,17 @@ pub struct IdleSetting {
     pub on_battery: IdleTimes,
     pub on_charger: IdleTimes,
     pub lid: Option<String>,
+    pub battery_lid: Option<String>,
+    pub charger_lid: Option<String>,
+    pub power_button: Option<String>,
+    pub once_locked: Option<i64>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LockScreenSetting {
+    pub message: Option<String>,
+    pub music: Option<bool>,
+    pub notifications: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -418,6 +429,7 @@ pub struct Settings {
     pub bar: BarSetting,
     pub clock: ClockSetting,
     pub idle: IdleSetting,
+    pub lock_screen: LockScreenSetting,
     pub battery: BatterySetting,
     pub nightlight: NightlightSetting,
     pub fingerprint: FingerprintSetting,

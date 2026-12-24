@@ -14,6 +14,8 @@ use tokio::sync::Semaphore;
 const QUERY_TIMEOUT: Duration = Duration::from_millis(500);
 const SET_CURSOR_TIMEOUT: Duration = Duration::from_secs(3);
 const RUN_AGAIN_TIMEOUT: Duration = Duration::from_secs(1);
+const SCREENS_OFF: &str = r#"hl.dsp.dpms({ action = "off" })"#;
+const SCREENS_ON: &str = r#"hl.dsp.dpms({ action = "on" })"#;
 const RAN: &str = "ok";
 const RELOAD: &str = "reload";
 const RUN_AGAIN_FUNCTION: &str = "mars_run_again";
@@ -99,6 +101,14 @@ pub async fn lua_returned(code: &str) -> io::Result<String> {
 
 pub async fn dispatch(code: &str) -> io::Result<String> {
     lua(LuaVerb::Dispatch, code).await
+}
+
+pub async fn light_screens() -> io::Result<String> {
+    dispatch(SCREENS_ON).await
+}
+
+pub async fn darken_screens() -> io::Result<String> {
+    dispatch(SCREENS_OFF).await
 }
 
 pub async fn set_cursor(theme: &str, size: u32) -> io::Result<String> {

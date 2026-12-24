@@ -68,6 +68,6 @@ key("media.previous", "XF86AudioPrev", "Previous track", "media-previous", "mars
 hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("mars-shell lid"), { locked = true })
 hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd("mars-shell lid"), { locked = true })
 
--- Power key -> sleep with a battery, the power menu without (mars-power-key). logind would
+-- Power key -> what Settings > Lock & Sleep says (mars-power-key). logind would
 -- power off by default; autostart.lua holds a handle-power-key inhibitor so it ignores the key.
-hl.bind("XF86PowerOff", hl.dsp.exec_cmd("mars-power-key"), { id = "media.sleep", locked = true, description = "Sleep, or the power menu without a battery", demo = "sleep" })
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd("mars-power-key"), { id = "media.sleep", locked = true, description = "Power button: sleep, or as set in Lock & Sleep", demo = "sleep" })

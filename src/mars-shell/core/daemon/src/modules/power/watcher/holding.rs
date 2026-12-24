@@ -4,8 +4,9 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use super::super::holds::{Due, HOT_CELSIUS, HoldId, Holds, Limits, Next};
-use super::Watcher;
+use super::{MUSIC_TOPIC, Watcher};
 use crate::mailbox::{Caller, Cmd, CmdError};
+use crate::modules::idle::{self, PowerButton};
 use crate::util::machine_sleep::machine_sleeps;
 use crate::util::sleep_until;
 use mars_power_state::battery::DISCHARGING;
@@ -13,6 +14,7 @@ use mars_power_state::lid;
 
 const INHIBITORS_TOPIC: &str = "power.inhibitors";
 const POWER_MENU: &str = "session";
+const POWER_OFF: &str = "session.poweroff";
 
 impl Watcher {
     pub(super) async fn holding_command(&mut self, cmd: &Cmd) -> Result<Value, CmdError> {
@@ -92,6 +94,12 @@ impl Watcher {
         self.publish_inhibitors();
     }
 
+    pub(super) fn music_followed(&mut self) {
+        let playing = (self.ctx.hub.get(MUSIC_TOPIC)).is_some_and(|now| now["any_playing"] == true);
+        let Holds { inhibitors, sleep } = &mut self.holds;
+        sleep.music_changed(playing, |what| inhibitors.holding(what), Instant::now());
+    }
+
     async fn sleep_due(&mut self, due: Due) {
         let limits = self.limits().await;
         let Holds { inhibitors, sleep } = &mut self.holds;
@@ -100,18 +108,24 @@ impl Watcher {
     }
 
     async fn power_key(&self) {
+        let (hub, core_dir) = (self.ctx.hub.clone(), self.ctx.opts.dir.clone());
         let sys = Arc::clone(&self.sys);
-        let own_battery = tokio::task::spawn_blocking(move || sys.batteries().is_some())
-            .await
-            .unwrap_or(true);
-        if own_battery {
-            self.sleep_now();
-        } else {
-            self.ctx.event(
+        let button = tokio::task::spawn_blocking(move || {
+            idle::power_button(&hub, &core_dir, sys.batteries().is_some())
+        })
+        .await
+        .unwrap_or(PowerButton::Sleep);
+        match button {
+            PowerButton::Sleep => self.sleep_now(),
+            PowerButton::Menu => self.ctx.event(
                 "ui",
                 "ui.toggle",
                 json!({ "panel": POWER_MENU, "args": [] }),
-            );
+            ),
+            PowerButton::PowerOff => {
+                self.ctx.hub.tell(POWER_MENU, POWER_OFF, json!({}));
+            }
+            PowerButton::Nothing => {}
         }
     }
 

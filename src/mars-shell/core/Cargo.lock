@@ -1806,9 +1806,11 @@ name = "mars-core-idle"
 version = "0.1.0"
 dependencies = [
  "log",
+ "mars-core-hypr-socket",
  "mars-core-kit",
  "mars-core-proto",
  "mars-core-theme-settings",
+ "mars-power-state",
  "mars-prefix",
  "serde_json",
  "tokio",

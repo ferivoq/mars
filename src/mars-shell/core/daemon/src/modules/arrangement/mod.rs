@@ -81,6 +81,7 @@ impl Module for Arrangement {
             let (mut seen, place_rows) = pointers::follow(&ctx);
             let mut arranging = Arranging::start(ctx.clone(), place_rows).await?;
             let mut settings_window = SettingsWindow::followed(&ctx.hub);
+            let mut supply = ctx.hub.follow(&[lid::SUPPLY_TOPIC]);
             let (chooser, mut chosen) = mpsc::unbounded_channel();
             let mut events: Option<Events> = None;
             let mut line = Vec::new();
@@ -103,6 +104,7 @@ impl Module for Arrangement {
                     () = util::sleep_until(trial_tick) => arranging.tick().await,
                     Some(answer) = chosen.recv() => arranging.profile_chosen(answer).await,
                     Some(seen) = seen.recv() => arranging.seen(seen).await,
+                    _ = supply.changed_topics() => arranging.supply_moved().await,
                     () = settings_window.left_over() => arranging.drop_left_over_trial().await,
                     cmd = ctx.cmd() => arranging.command(cmd, &chooser).await,
                 }

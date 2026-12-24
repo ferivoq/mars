@@ -14,6 +14,7 @@ hl.bind("XF86Calculator", function()
 end, { id = "shell.calculator", description = "Calculator", demo = "open-calculator" })
 hl.bind("SUPER + SPACE", dsp.exec_cmd("mars-shell toggle launcher"), { id = "shell.launcher", description = "Launch apps", demo = "launcher" })
 
+hl.bind("SUPER + L", dsp.exec_cmd("mars-screen-lock"), { id = "shell.lock", description = "Lock the screen", demo = "lock" })
 hl.bind("CTRL + ALT + DELETE", dsp.exec_cmd("mars-shell toggle session"), { id = "shell.power-menu", description = "Power menu", demo = "power" })
 hl.bind("CTRL + SHIFT + ESCAPE", dsp.exec_cmd("mars-shell open settings activity"), { id = "shell.activity", description = "What is running (Activity)", demo = "activity" })
 hl.bind("SUPER + K", dsp.exec_cmd("mars-shell open settings shortcuts"), { id = "shell.shortcuts", description = "Keyboard Shortcuts", demo = "shortcuts" })

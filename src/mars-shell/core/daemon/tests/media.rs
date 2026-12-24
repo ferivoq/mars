@@ -182,6 +182,7 @@ fn playing_at_start_is_chosen(core: &Core) {
         "fakeplayer.instance1",
         "current() writes the choice, in the core's own dir"
     );
+    assert_eq!(shown["any_playing"], true);
 }
 
 fn newly_playing_is_shown(core: &Core) {

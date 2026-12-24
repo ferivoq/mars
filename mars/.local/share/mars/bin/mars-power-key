@@ -1,6 +1,6 @@
 #!/bin/sh
-# The power key (bindings/media.lua): core's power module sleeps a machine with a battery of its
-# own and opens the power menu on one without (a desktop or a VM). With no core to tell, this
-# sleeps.
+# The power key (bindings/media.lua): core's power module does what Settings > Lock & Sleep says
+# (unless changed, a machine with a battery of its own sleeps and one without, a desktop or a VM,
+# opens the power menu). With no core to tell, this sleeps.
 "${MARS_PREFIX:-/usr}/bin/mars-shell-send" send power key 2>/dev/null && exit 0
 exec mars-sleep

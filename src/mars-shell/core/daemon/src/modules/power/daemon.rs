@@ -14,13 +14,13 @@ use tokio::time::Instant;
 
 use super::boost::{self, Boost};
 use super::info::{self, Eta, HISTORY_SPAN, Info, ReadTime};
-use super::input_use::{InputUse, InputUseWatch};
 use super::sys::{self, Charger, Sys};
 use super::view;
 use super::watch::{Daemon, Lights, Notice, PerformanceFlag, Woke, World, WriteError};
 use crate::hub::{Follower, Hub, Shown};
 use crate::modules::display;
 use crate::util::charge::Levels;
+use crate::util::wayland::input_use::{Heeding, InputUse, InputUseWatch};
 use crate::util::{mono, now_s, sleep_until};
 
 const HISTORY: &str = "power-history.jsonl";
@@ -294,7 +294,7 @@ impl Background {
         let boost = Boost::new(Arc::clone(&sys), &effects);
         let (input, touches) = match &effects {
             Effects::Act(hub) => (
-                Some(InputUseWatch::start(boost::HOLD)),
+                Some(InputUseWatch::start(boost::HOLD, Heeding::InputAlone)),
                 Some(hub.follow(&[TOUCHPAD_TOPIC])),
             ),
             Effects::LogOnly => (None, None),

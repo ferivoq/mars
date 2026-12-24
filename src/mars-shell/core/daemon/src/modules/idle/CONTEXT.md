@@ -1,7 +1,8 @@
 # idle (idle.rs, INTERFACE 3.14a)
 
 Settings > Lock & Sleep: how long the desktop waits before it dims, locks, turns the screen off
-and sleeps, and what a shut lid does with no other screen.
+and sleeps, what a shut lid does with no other screen, the power button, when a sleep
+hibernates, and what the lock screen shows.
 
 - hypridle does the waiting. The tracked hypr/.config/hypr/hypridle.conf keeps `general {}` and
   `source = ~/.config/hypr/idle-steps.conf`; core writes that file's listeners from the steps.
@@ -21,7 +22,7 @@ and sleeps, and what a shut lid does with no other screen.
   firmware's vendor, what systemd's own `ConditionVirtualization=` reads) is asked once, at
   core's start and by `--print-idle-steps`; a machine where it can't run counts as physical.
   The lid and Sleep in the session panel sleep in a virtual machine too; the power key opens
-  the power menu on a machine with no battery of its own (`mars-power-key`), a VM included.
+  the power menu by default on a machine with no battery of its own, a VM included.
 - The file is per machine like monitors.lua: gitignored in the repo, linked into ~/.config/hypr by
   stow, written through the link (`util::atomic_file::written_if_changed`, which says whether it
   wrote: only a write restarts hypridle).
@@ -31,7 +32,8 @@ and sleeps, and what a shut lid does with no other screen.
   file is one listener per step, as before the sets. `[idle]`'s own `dim`, `lock`,
   `screen_off`, `sleep` are what a core before the sets saved: they count for both sets
   (`IdleSetting::both`) until a set has its own, so a time someone picked stays on either
-  source; core never writes them again. `lid` stays one value in `[idle]`.
+  source; core never writes them again. `lid` is the same: each
+  set has its own, and an old `[idle] lid` counts for both.
 - How the set in effect reaches hypridle: the file holds both, and the source is asked at each
   timeout, not followed. For each step, a listener at each set's time; one at a time when the
   step is due by then on only one source runs its command behind `mars-powered-by battery|
@@ -49,18 +51,19 @@ and sleeps, and what a shut lid does with no other screen.
   `power.battery` publish for nothing hypridle can't ask itself), and core driving
   ext-idle-notify (its timeouts are fixed per notification too, and it would have to take over
   hypridle's inhibitors and sleep lock).
-- `idle.set` writes only the steps whose time changes (the page sends the later steps it
-  raised), so a step left on its default keeps following the default.
+- `idle.set` writes only the steps whose time changes (the page sends the other steps it
+  moved), so a step left on its default keeps following the default.
 - hypridle reads its config only at start, so a change try-restarts `hypridle.service`, which
   also starts its idle timers over. setup.sh's own restart watches only hypridle.conf: the
   steps file changes only through core, which has restarted it already.
 - The listeners keep the commands the hand-written file had: the keyboard dims 3 s after the
-  screen; lock and screen off skip while a player plays; sleep is `mars-idle-sleep`, which waits
-  for the music and tells power sleep is due (`send power idle-sleep`; power/CONTEXT.md, "Holds");
+  screen; the screen turns off 5 s after its time (`LOCK_DRAWN_WITHIN`), so at one shared time the
+  lock is drawn before the screen goes dark; sleep is `mars-idle-sleep`, which tells
+  power sleep is due (`send power idle-sleep`; power/holds/CONTEXT.md says what it waits for);
   coming back tells it `back`.
 - The lid is the arrangement module's (arrangement/CONTEXT.md, "The lid"; autostart.lua holds
   logind's handle-lid-switch inhibitor). This module only keeps `lid`; arrangement asks
-  `shut_alone` at each lid event. With another screen connected, Settings > Arrangement's own
+  `shut_lids` at each lid event. With another screen connected, Settings > Arrangement's own
   lid choice decides.
 - Battery levels live in `[battery]`, not `[idle]`, and publish only where `charge::has_battery`
   (read once at start), with `choices` (`charge::WARN_AT_CHOICES`, `SAVER_BELOW_CHOICES`), the
@@ -69,6 +72,23 @@ and sleeps, and what a shut lid does with no other screen.
   them for power (all levels: watch, bar `low`) and for the `low` of Bluetooth and link device
   rows (`warn_at` only): a start read, then `changed()` yields a level only when it differs, so
   a change needs no restart and the first minutes never use the wrong level. Bluetooth and link
-  re-publish on a `warn_at` change only when a device with a battery is held. "Save power below" is 0 (off), 20 or 30: 10 is
+  re-publish on a `warn_at` change only when a device with a battery is held. "Low power mode at" is 0 (off), 20 or 30: 10 is
   critical's level. Critical stays `charge::CRITICAL_AT`; the warning's list starts
   above it. Devices use only `warn_at`, never the saver: one level, no setting of their own.
+- Music never stops the lock (`playerctl` guards did until 2026-12-24: a laptop left playing
+  stayed open for hours). It holds off only the sleep. Video still keeps the screen on: the
+  player or browser holds an idle inhibitor, which hypridle heeds for every step.
+- Once locked (`once_locked.rs`), core darkens the screens itself, not hypridle: its listeners
+  count from the last input whether or not the session is locked, so a second time for "locked"
+  has nowhere to go, and rewriting the file at each lock would restart its timers. The signal is
+  `ext_idle_notifier_v1` heeding inhibitors, so a video or a call on the lock keeps the light.
+  Stay Awake's inhibitor is logind's, which that protocol doesn't see, so its topic is followed.
+  Every unlock lights the screens, dark by this or not: a fingerprint is no input to Hyprland,
+  and hypridle's own screen-off step may have been the one that darkened them. A resume lights
+  them too, unless the lid is shut.
+- Whether the page offers hibernation is read from the kernel and `/proc/swaps`, not asked of
+  logind: `CanHibernate` also counts the swap free at that moment, so the row came and went with
+  how full memory was at core's start.
+- `hibernate_after` lives in root's drop-in because systemd-sleep reads it, not core. "Never" is
+  `AllowSuspendThenHibernate=no`: `mars-sleep` then suspends, while Hibernate in the session
+  sheet keeps working. The name `zz-mars-hibernate.conf` sorts after Mars's own `mars.conf`.
