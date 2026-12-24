@@ -5,156 +5,79 @@ SettingsPage {
     id: page
 
     readonly property var idle: idleTopic.data
-    readonly property bool hasBattery: !!page.idle.on_battery
-    readonly property var sources: [{ key: "on_battery", name: "On battery" }, { key: "on_charger", name: "On charger" }]
-    property string sourceShown: "on_battery"
-    readonly property string source: hasBattery ? sourceShown : "on_charger"
-    readonly property var times: page.idle[page.source] ?? ({})
-    readonly property list<string> steps: ["dim", "lock", "screen_off", "sleep"]
-    readonly property list<int> durations: [60, 120, 180, 300, 600, 900, 1800, 3600]
+    readonly property bool hasBattery: !!idle.on_battery
+    readonly property bool onAc: batteryTopic.data.ac !== false
+    readonly property var columns: hasBattery
+        ? [{ key: "on_battery", title: "On battery", inUse: !onAc }, { key: "on_charger", title: "On charger", inUse: onAc }]
+        : [{ key: "on_charger", title: "", inUse: false }]
 
     function set(change: var, then: var): void {
         run("idle.set", change, then)
     }
-    function spoken(seconds: int): string {
-        if (seconds === 0)
-            return "Never"
-        if (seconds % 3600 === 0)
-            return `${seconds / 3600} h`
-        const minutes = Math.floor(seconds / 60)
-        const rest = seconds % 60
-        if (minutes === 0)
-            return `${rest} s`
-        return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`
-    }
-    function earliest(step: string): int {
-        const before = steps.slice(0, steps.indexOf(step)).map(earlier => page.times[earlier] ?? 0)
-        return Math.max(0, ...before)
-    }
-    function offered(step: string, chosen: int): var {
-        const floor = earliest(step)
-        const times = durations.filter(seconds => seconds >= floor)
-        if (chosen > 0 && !times.includes(chosen))
-            times.push(chosen)
-        times.sort((a, b) => a - b)
-        return times.map(seconds => [spoken(seconds), seconds]).concat([["Never", 0]])
-    }
-    function changeFor(step: string, seconds: int): var {
-        const asked = {}
-        asked[step] = seconds
-        for (const later of steps.slice(steps.indexOf(step) + 1)) {
-            const after = page.times[later] ?? 0
-            if (seconds > 0 && after > 0 && after < seconds)
-                asked[later] = seconds
-        }
-        const change = {}
-        change[page.source] = asked
-        return change
-    }
 
     Topic { id: idleTopic; name: "idle" }
+    Topic { id: batteryTopic; name: page.hasBattery ? "power.battery" : "" }
     aside: Menu { id: menu }
 
-    component StepRow: SettingsRow {
-        id: stepRow
-        required property string key
-        readonly property HeldPick stepPick: HeldPick { inEffect: page.times[stepRow.key] }
+    component ChoiceRow: IdleChoiceRow {
+        idle: page.idle
+        act: page.set
         pickMenu: menu
-        pickOptions: page.offered(stepRow.key, stepRow.stepPick.shown ?? 0)
-        pickChosen: stepRow.stepPick.shown
-        onPickMade: seconds => stepRow.stepPick.choose(seconds, (picked, done) => page.set(page.changeFor(stepRow.key, picked), done))
     }
 
-    component BatteryRow: SettingsRow {
-        id: batteryRow
-        required property string key
-        readonly property HeldPick levelPick: HeldPick { inEffect: page.idle.battery?.[batteryRow.key] }
-        pickMenu: menu
-        pickOptions: (page.idle.battery?.choices?.[batteryRow.key] ?? []).map(level => [level === 0 ? "Off" : `${level}%`, level])
-        pickChosen: levelPick.shown
-        onPickMade: level => batteryRow.levelPick.choose(level, (picked, done) => {
-            const change = {}
-            change[batteryRow.key] = picked
-            page.set({ battery: change }, done)
-        })
+    component BatteryRow: ChoiceRow {
+        inEffect: page.idle.battery?.[key]
+        change: level => ({ battery: { [key]: level } })
+        pickOptions: (page.idle.battery?.choices?.[key] ?? []).map(level => [level === 0 ? "Off" : `${level}%`, level])
     }
 
+    AwakeRows {
+        id: awakeRows
+        page: page
+    }
+    AwayTable {
+        first: !awakeRows.visible
+        idle: page.idle
+        act: page.set
+        columns: page.columns
+        menu: menu
+    }
+
+    Header { text: "Sleep" }
     SettingsGroup {
-        SettingsRow {
-            visible: page.hasBattery
-            title: "Times for"
-            trail: Component {
-                Segmented {
-                    objectName: "settings.lock.source"
-                    choices: page.sources
-                    chosen: page.sourceShown
-                    onPicked: key => { page.sourceShown = key }
-                }
-            }
+        ChoiceRow {
+            key: "power_button"
+            title: "Power button"
+            pickOptions: [["Sleep", "sleep"], ["Power menu", "menu"], ["Shut down", "power_off"], ["Do nothing", "nothing"]]
         }
-        StepRow {
-            key: "dim"
-            title: "Turn screen dim after"
-            sub: "The steps after it skip while something plays"
-        }
-        StepRow {
-            key: "lock"
-            title: "Lock after"
-            sub: "No sooner than the screen dims"
-        }
-        StepRow {
-            key: "screen_off"
-            title: "Turn screen off after"
-            sub: "No sooner than it locks"
-        }
-        StepRow {
-            key: "sleep"
-            title: "Sleep after"
-            sub: page.idle.virtual_machine && page.times.sleep === 0 ? "Never by default in a virtual machine" : "No sooner than the screen turns off"
+        ChoiceRow {
+            key: "hibernate_after"
+            visible: page.idle.hibernate_after !== undefined
+            title: "Hibernate after"
+            sub: "After this long asleep on battery. It uses no power, but takes longer to wake"
+            pickOptions: [["2 hours", 7200], ["6 hours", 21600], ["12 hours", 43200], ["1 day", 86400], ["Never", 0]]
         }
     }
 
-    Header { text: "Lid" }
-    SettingsGroup {
-        SettingsRow {
-            title: "When the lid closes"
-            sub: "With no other screen connected"
-            trail: Component {
-                Segmented {
-                    choices: [{ key: "sleep", name: "Sleep" }, { key: "lock", name: "Lock" }, { key: "nothing", name: "Do nothing" }]
-                    chosen: page.idle.lid ?? ""
-                    act: (key, done) => page.set({ lid: key }, done)
-                }
-            }
-        }
+    Header { text: "Lock screen" }
+    LockScreenSection {
+        idle: page.idle
+        act: page.set
+        menu: menu
     }
 
-    Header { text: "Battery"; visible: !!page.idle.battery }
+    Header { text: "Low battery"; visible: !!page.idle.battery }
     SettingsGroup {
         visible: !!page.idle.battery
         BatteryRow {
             key: "warn_at"
             title: "Warn at"
-            sub: "A notice and a sound; at 10% it warns again. Devices show low here too"
+            sub: "For your Bluetooth devices and phones too"
         }
         BatteryRow {
             key: "saver_below"
-            title: "Save power below"
-            sub: "Low power mode, dimmer screen and keyboard"
-        }
-    }
-
-    Gap {}
-    SettingsGroup {
-        SettingsRow {
-            title: "Lock the screen"
-            trail: Component {
-                Button {
-                    text: "Lock now"
-                    filled: true
-                    onClicked: page.run("session.lock", {}, null)
-                }
-            }
+            title: "Low power mode at"
+            sub: "Also dims the screen and keyboard"
         }
     }
 }

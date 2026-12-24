@@ -1331,6 +1331,10 @@ The two sets of idle steps, one for each power source; a machine without a batte
 the charger set.
 _Avoid_: on AC, plugged in, mains (in UI text)
 
+**Once locked**:
+How long the lock screen stays lit after the last input, apart from the idle steps.
+_Avoid_: lock timeout
+
 **Session sheet**:
 The sheet CTRL+ALT+DELETE opens: Lock, Sleep, Log out, Restart, Shut down, and Activity. Lock
 comes first so an Enter pressed at once does no harm. The shortcut list calls its binding

@@ -3,14 +3,15 @@
 The Security pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the code can't show:
 
 - Lock & Sleep (`LockPage.qml`, core `idle`, INTERFACE 3.14a): core refuses steps out of
-  order (dim, lock, screen off, sleep; never doesn't count). A step's list offers only times no
-  sooner than the steps before it, and a pick sends the later steps along, raised to it, so
-  raising the dim past the lock moves the lock too. A time saved outside the list (the defaults
-  5 min 30 s and 10 min 30 s) is offered as well, so the row always names it. The steps come in
-  two sets, `on_battery` and `on_charger`; a "Times for" `Segmented` above them picks the set
-  the rows show and set (On battery first), and shows only when the topic has `on_battery` (a
-  machine with a battery). Without one the rows are the charger set. The Battery section shows
-  only when the topic has `battery`; its lists hold only levels core takes.
+  order (dim, lock, screen off, sleep; never doesn't count), so a pick sends the others along:
+  the later ones raised to it, the earlier ones lowered to it (`AwayTable.keptInOrder`). A time
+  saved outside the list is offered as well, so the row always names it. The table has a column
+  for each power source, the one in use lit, and one unnamed column on a machine without a
+  battery. What keeps the computer awake (`AwakeRows`) is two different things: Stay Awake holds
+  off everything and has a switch; a hold (`power.inhibitors`) holds off only sleep, and only
+  whoever took it can let go.
+- The preview (`LockPreview`) shows a sample count, never the real one, and today's wallpaper. It
+  is not `LockFace` made small: at a preview's size the face's lines can't be read.
 - Firewall (`FirewallPage.qml`, core `firewall`, INTERFACE 3.25d): every word about a row or a
   network is core's. A switch holds its flip while core works or a password ask is up, and goes
   back when refused, with core's line in the banner. The column in use (`inUse`) is lit for the
