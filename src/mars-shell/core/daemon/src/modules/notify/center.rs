@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::mem;
 use std::time::{Duration, Instant};
 
@@ -80,6 +81,7 @@ pub(super) struct Center {
     pub ids: NoteIds,
     waiting: Vec<Waiting>,
     sent_shown: Vec<SentShown>,
+    arrived_while_locked: Option<HashSet<u32>>,
 }
 
 impl Center {
@@ -94,6 +96,7 @@ impl Center {
             ids: NoteIds::default(),
             waiting: Vec::new(),
             sent_shown: Vec::new(),
+            arrived_while_locked: None,
         }
     }
 
@@ -139,6 +142,12 @@ impl Center {
         if !self.ids.is_live(note.id) {
             self.toasts.remove(note.id);
             return;
+        }
+        if !note.transient
+            && !replacing
+            && let Some(arrived) = &mut self.arrived_while_locked
+        {
+            arrived.insert(note.id);
         }
         if note.no_toast && self.toasts.update(&note) {
             return;
@@ -272,6 +281,24 @@ impl Center {
         self.history_newest_first.retain(|note| note.id != id);
         self.toasts.remove(id);
         self.sent_shown.retain(|sent| sent.id != id);
+        self.no_longer_waits(id);
+    }
+
+    fn no_longer_waits(&mut self, id: u32) {
+        if let Some(arrived) = &mut self.arrived_while_locked {
+            arrived.remove(&id);
+        }
+    }
+
+    pub(super) fn set_locked(&mut self, locked: bool) {
+        if locked != self.arrived_while_locked.is_some() {
+            self.arrived_while_locked = locked.then(HashSet::new);
+        }
+    }
+
+    #[must_use]
+    pub(super) fn arrived_while_locked(&self) -> usize {
+        self.arrived_while_locked.as_ref().map_or(0, HashSet::len)
     }
 
     pub(super) fn close_by_app(&mut self, id: u32, now: Instant) -> Vec<Out> {
@@ -339,6 +366,7 @@ impl Center {
             .retain(|note| !gone.contains(&note.id));
         for id in gone {
             self.toasts.remove(id);
+            self.no_longer_waits(id);
             self.closed(id, CloseReason::Dismissed, &mut out);
         }
         out

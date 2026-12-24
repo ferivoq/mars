@@ -1208,3 +1208,29 @@ fn a_held_back_note_still_toasts_with_the_update_that_asked_for_none() {
     let shown: Vec<_> = c.toasts().map(|n| n.summary.as_str()).collect();
     assert_eq!(shown, ["with its icon"]);
 }
+
+#[test]
+fn only_what_came_since_the_lock_and_is_still_there_is_counted() {
+    let t0 = Instant::now();
+    let mut c = Center::new(false);
+    let before = live_note(&mut c);
+    c.notify(before, Asking::Again, Verdict::NotShown, t0);
+    assert_eq!(c.arrived_while_locked(), 0);
+    c.set_locked(true);
+    let first = live_note(&mut c);
+    let second = live_note(&mut c);
+    let passing = Note {
+        transient: true,
+        ..live_note(&mut c)
+    };
+    for note in [first.clone(), first.clone(), second, passing] {
+        c.notify(note, Asking::Again, Verdict::NotShown, t0);
+    }
+    assert_eq!(c.arrived_while_locked(), 2);
+    c.close_by_app(first.id, t0);
+    assert_eq!(c.arrived_while_locked(), 1);
+    c.set_locked(true);
+    assert_eq!(c.arrived_while_locked(), 1);
+    c.set_locked(false);
+    assert_eq!(c.arrived_while_locked(), 0);
+}
