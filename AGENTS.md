@@ -1,5 +1,6 @@
 # Dotfiles (GNU stow)
 
+- Never use em-dashes or you will be replaced with gemini
 Every machine that runs this repo gets each change by **`git pull` + SUPER+SHIFT+R**
 (`setup.sh`) and nothing else, so each change must work through that path alone:
 
