@@ -17,14 +17,16 @@
                      restarting is safe). Any other line is refused and runs nothing; neither
                      verb takes an argument.
 
-It serves the installer's layout only: systemd-boot on the ESP at ESP, the boot image at IMAGE
-signed by sbctl's pacman hook, and mars-undo's copies of it (undo-N.efi beside it, and N.efi in
-UNDO_IMAGES, which mars-undo signs itself: MARS_UNDO sign-images). sbctl is not in packages.txt: a machine set up any other way has no such layout,
-and without sbctl enroll answers NOT_INSTALLED while status still answers. sbctl's keys and its
-list of files to sign again (files_db) are where sbctl itself finds them (sbctl_settings):
-Mars's SBCTL_CONF puts them on the @boot-state subvolume (/var/lib/mars-boot/sbctl), which an
-undo never rolls back, so they always match the platform key in the firmware. sbctl is told the
-ESP (SYSTEMD_ESP_PATH) rather than looking for it through lsblk.
+It serves the installer's layouts only: systemd-boot on the ESP at ESP, and at BOOT the entries
+and the boot image (IMAGE). BOOT is the ESP too, or a partition of Mars's own where Mars shares
+Windows' ESP (boot_partition). The image is signed by sbctl's pacman hook, and mars-undo's copies
+of it are undo-N.efi beside it and N.efi in UNDO_IMAGES, which mars-undo signs itself (MARS_UNDO
+sign-images). sbctl is not in packages.txt: a machine set up any other way has no such layout, and
+without sbctl enroll answers NOT_INSTALLED while status still answers. sbctl's keys and its list
+of files to sign again (files_db) are where sbctl itself finds them (sbctl_settings): Mars's
+SBCTL_CONF puts them on the @boot-state subvolume (/var/lib/mars-boot/sbctl), which an undo never
+rolls back, so they always match the platform key in the firmware. sbctl is told the ESP
+(SYSTEMD_ESP_PATH) rather than looking for it through lsblk.
 
   image               IMAGE is there: the machine has the installer's layout. Its keys are made
                       and its files signed when enroll runs, so neither is needed beforehand
@@ -162,7 +164,23 @@ KEY_NAMES = ("PK", "KEK", "db")
 KEYS_FOLDER_MODE = 0o700
 FILES_DB_MODE = 0o644
 ESP = "/efi"
-IMAGE = f"{ESP}/EFI/mars/mars.efi"
+OWN_BOOT = "/boot"
+FSTAB = "/etc/fstab"
+
+
+def boot_partition(fstab: str) -> str:
+    """Where the boot menu's entries and images are, as mars-undo tells it: OWN_BOOT when fstab
+    mounts a vfat partition there beside the ESP, else the ESP."""
+    try:
+        with open(fstab, encoding="utf-8", errors="replace") as table:
+            mounts = [line.split()[1:3] for line in table if not line.lstrip().startswith("#")]
+    except OSError:
+        return ESP
+    return OWN_BOOT if [OWN_BOOT, "vfat"] in mounts and [ESP, "vfat"] in mounts else ESP
+
+
+BOOT = boot_partition(FSTAB)
+IMAGE = f"{BOOT}/EFI/mars/mars.efi"
 UNDO_COPIES = "undo-*.efi"
 UNDO_IMAGES = "/var/lib/mars-boot/images"
 MARS_UNDO = "/usr/lib/mars-undo/mars-undo"
@@ -413,10 +431,10 @@ def loaders() -> list[str]:
 
 def boot_files() -> list[tuple[str, str]]:
     """(source, signed file) for each file sbctl's hook must sign again after updates."""
-    on_esp = [(path, path) for path in (IMAGE, *loaders()) if os.path.isfile(path)]
+    in_place = [(path, path) for path in (IMAGE, *loaders()) if os.path.isfile(path)]
     if not os.path.isfile(SYSTEMD_BOOT):
-        return on_esp
-    return [(SYSTEMD_BOOT, SYSTEMD_BOOT + SIGNED_COPY), *on_esp]
+        return in_place
+    return [(SYSTEMD_BOOT, SYSTEMD_BOOT + SIGNED_COPY), *in_place]
 
 
 def fwupd_loader() -> list[tuple[str, str]]:
@@ -432,7 +450,7 @@ def targets_of(files: list[tuple[str, str]]) -> list[str]:
 
 
 def undo_copies() -> list[str]:
-    """mars-undo's copies of the image on the ESP, signed once: an undo puts one back over
+    """mars-undo's copies of the image beside it, signed once: an undo puts one back over
     IMAGE."""
     found = glob.glob(f"{os.path.dirname(IMAGE)}/{UNDO_COPIES}")
     return sorted(path for path in found if os.path.isfile(path))
@@ -448,7 +466,7 @@ def undo_images() -> list[str]:
 
 def to_sign() -> list[tuple[str, str]]:
     """(source, signed file) for every file the helper signs: the boot files and the undo
-    copies on the ESP."""
+    copies beside the image."""
     return [*boot_files(), *((path, path) for path in undo_copies())]
 
 
@@ -532,16 +550,28 @@ def is_systemd_boot(path: str) -> bool:
     return SYSTEMD_BOOT_SECTION in names
 
 
-def on_esp(written: str) -> str:
-    return os.path.normpath(f"{ESP}/{written.replace(chr(92), '/').lstrip('/')}")
+def on_partition(root: str, written: str) -> str:
+    return os.path.normpath(f"{root}/{written.replace(chr(92), '/').lstrip('/')}")
 
 
-def menu_files() -> list[tuple[str, str]]:
-    """(entry, file) for each file the boot menu can start: the uki, linux and efi lines of
-    ENTRIES (paths from the ESP's root, with either slash), named by their title, and the
-    images systemd-boot lists from EFI/Linux by itself."""
+class MenuFile(NamedTuple):
+    title: str
+    path: str
+    shown: str
+
+
+def menu_files() -> list[MenuFile]:
+    """Each file the boot menu can start. systemd-boot lists the ESP's and BOOT's."""
+    return [MenuFile(title, path, os.path.relpath(path, root))
+            for root in dict.fromkeys((ESP, BOOT)) for title, path in menu_files_on(root)]
+
+
+def menu_files_on(root: str) -> list[tuple[str, str]]:
+    """(entry, file) for each file the menu can start from the partition at root: the uki, linux
+    and efi lines of ENTRIES (paths from its root, with either slash), named by their title, and
+    the images systemd-boot lists from EFI/Linux by itself."""
     found = []
-    for entry in sorted(glob.glob(f"{ESP}/{ENTRIES}/*.conf")):
+    for entry in sorted(glob.glob(f"{root}/{ENTRIES}/*.conf")):
         try:
             with open(entry, encoding="utf-8", errors="replace") as text:
                 lines = [line.split(None, 1) for line in text.read().splitlines()]
@@ -549,18 +579,17 @@ def menu_files() -> list[tuple[str, str]]:
             continue
         pairs = [(line[0], line[1].strip()) for line in lines if len(line) == 2]
         title = next((value for key, value in pairs if key == "title"), os.path.basename(entry))
-        found += [(title, on_esp(value)) for key, value in pairs if key in STARTS]
+        found += [(title, on_partition(root, value)) for key, value in pairs if key in STARTS]
     found += [(os.path.basename(path), path)
-              for path in sorted(glob.glob(f"{ESP}/{LISTED_BY_ITSELF}/*.efi"))]
+              for path in sorted(glob.glob(f"{root}/{LISTED_BY_ITSELF}/*.efi"))]
     return [(title, path) for title, path in found if os.path.isfile(path)]
 
 
 def menu_refusal() -> str | None:
     """Why not, when an entry starts a file not Mars's that carries no signature at all."""
     ours = {path.lower() for path in (IMAGE, *loaders(), *undo_copies())}
-    for title, path in menu_files():
+    for title, path, shown in menu_files():
         if path.lower() not in ours and not carries_signature(path):
-            shown = os.path.relpath(path, ESP)
             return (f"refused: \"{title}\" in the boot menu starts {shown}, which isn't signed, "
                     f"so it wouldn't start with Secure Boot on")
     return None

@@ -134,6 +134,7 @@ class SecureBootCase(unittest.TestCase):
                             ("SBCTL_CONF", str(self.sbctl_conf)),
                             ("SBCTL_OLD_DIR", str(root / "secureboot")),
                             ("ESP", str(self.esp)),
+                            ("BOOT", str(self.esp)),
                             ("IMAGE", str(self.image)),
                             ("UNDO_IMAGES", str(self.undo_images)),
                             ("MARS_UNDO", str(self.mars_undo)),
@@ -1771,6 +1772,76 @@ class UndoPoints(SecureBootCase):
         helper = (support.HELPERS / "secureboot").read_text()
         self.assertIn('SNAPSHOTS = "/.snapshots"\n', helper)
         self.assertIn('UNDO_POINTS = "/var/lib/mars-boot/points"\n', helper)
+
+
+class BesideWindows(SecureBootCase):
+    """Mars shares Windows' ESP: its images and entries are on a partition of its own."""
+
+    def setUp(self):
+        super().setUp()
+        self.make_keys()
+        self.firmware(True)
+        self.boot = Path(self.tmp.name) / "boot"
+        self.image = self.boot / "EFI/mars/mars.efi"
+        for path in (self.image, self.boot / "EFI/mars/undo-7.efi"):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(UNSIGNED)
+        self.entry("mars.conf", "title Mars\nuki /EFI/mars/mars.efi\n")
+        shutil.rmtree(self.esp / "EFI/mars")
+        self.windows = self.esp / "EFI/Microsoft/Boot/bootmgfw.efi"
+        self.windows.parent.mkdir(parents=True)
+        self.windows.write_bytes(pe(2048))
+        self.loaders[1].write_bytes(pe(2048))
+        for name, value in (("BOOT", str(self.boot)), ("IMAGE", str(self.image))):
+            patcher = mock.patch.object(secureboot, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def entry(self, name: str, text: str) -> None:
+        path = self.boot / "loader/entries" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def test_the_partition_is_the_one_fstab_mounts_beside_the_esp(self):
+        fstab = Path(self.tmp.name) / "fstab"
+        both = "PARTUUID=a\t/efi\tvfat\tumask=0077\t0 2\nPARTUUID=b\t/boot\tvfat\tumask=0077\t0 2\n"
+        for text, found in ((both, "/boot"), (both.splitlines()[0], "/efi"), (both.splitlines()[1], "/efi"),
+                            (both.replace("PARTUUID=b", "#PARTUUID=b"), "/efi"), ("\nshort\n", "/efi")):
+            with self.subTest(text=text), mock.patch.object(secureboot, "ESP", "/efi"):
+                fstab.write_text(text)
+                self.assertEqual(secureboot.boot_partition(str(fstab)), found)
+        with mock.patch.object(secureboot, "ESP", "/efi"):
+            self.assertEqual(secureboot.boot_partition(str(fstab) + ".gone"), "/efi")
+
+    def test_mars_files_on_both_partitions_are_signed_and_windows_left_alone(self):
+        self.assertTrue(secureboot.status()["image"] and secureboot.status()["other_os"])
+        theirs = self.windows.read_bytes(), self.loaders[1].read_bytes()
+        self.assertEqual(self.asked("enroll\n"), "ok")
+        for path in (self.image, self.boot / "EFI/mars/undo-7.efi", self.loaders[0], self.signed_copy):
+            self.assertNotEqual(path.read_bytes(), UNSIGNED, path)
+        self.assertEqual((self.windows.read_bytes(), self.loaders[1].read_bytes()), theirs)
+        self.assertEqual(set(json.loads(self.files_db.read_text())) - {str(self.fwupd)},
+                         {str(self.image), str(self.loaders[0]), str(self.systemd_boot)})
+
+    def test_an_unsigned_entry_on_either_partition_is_refused_by_name(self):
+        for root in (self.boot, self.esp):
+            with self.subTest(root=root):
+                other, entry = root / "other.efi", root / "loader/entries/other.conf"
+                entry.parent.mkdir(parents=True, exist_ok=True)
+                other.write_bytes(pe(0))
+                entry.write_text("title Other\nefi /other.efi\n")
+                self.assertEqual(self.asked("enroll\n"),
+                                 'refused: "Other" in the boot menu starts other.efi, which isn\'t signed, '
+                                 "so it wouldn't start with Secure Boot on")
+                other.unlink()
+                entry.unlink()
+
+    def test_the_unit_mounts_and_may_write_both(self):
+        unit = (support.REPO / "root/etc/systemd/system/mars-secureboot@.service").read_text()
+        lines = dict(line.split("=", 1) for line in unit.splitlines()
+                     if line.startswith(("RequiresMountsFor=", "ReadWritePaths=")))
+        self.assertLessEqual({"/efi", "/boot"}, set(lines["RequiresMountsFor"].split()))
+        self.assertLessEqual({"-/efi", "-/boot"}, set(lines["ReadWritePaths"].split()))
 
 
 class LateChecks(SecureBootCase):

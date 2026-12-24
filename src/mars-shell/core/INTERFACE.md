@@ -4435,7 +4435,7 @@ the Welcome's row (modules/github/CONTEXT.md). No Settings page.
 
 ### 3.25g `secureboot` (the Welcome's row, Settings > Secure Boot)
 Turning Secure Boot on for the installer's layout: systemd-boot, the boot image
-`/efi/EFI/mars/mars.efi`, re-signed by sbctl's hook after updates; the machine's own keys,
+`/efi/EFI/mars/mars.efi` (on `/boot` where Mars shares Windows' ESP), re-signed by sbctl's hook after updates; the machine's own keys,
 made by the installer or else by the helper when it enrols, kept with sbctl's list of files to
 sign on the `@boot-state` subvolume (`/var/lib/mars-boot/sbctl`, `/etc/sbctl/sbctl.conf`) so an
 undo never brings back keys the firmware no longer holds (modules/secureboot/CONTEXT.md). `SecureBoot` and `SetupMode` are read from
