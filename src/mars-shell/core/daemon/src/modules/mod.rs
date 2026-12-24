@@ -119,6 +119,7 @@ fn every_module(hooks: &Hooks) -> Vec<Arc<dyn Module>> {
         Arc::new(wifi::Internet),
         Arc::new(bluetooth::Bluetooth),
         Arc::new(bluetooth::Nearby),
+        Arc::new(bluetooth::Controllers),
         Arc::new(audio::Audio),
         Arc::new(display::Display),
         Arc::new(arrangement::Arrangement),

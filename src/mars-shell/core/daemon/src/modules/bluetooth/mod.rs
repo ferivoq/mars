@@ -2,6 +2,7 @@ mod actions;
 mod agent;
 mod bearers;
 mod bluetoothd;
+mod controllers;
 mod dressing;
 #[cfg(test)]
 mod dual_mode_tests;
@@ -13,6 +14,7 @@ pub(crate) mod products;
 mod soft_block;
 pub mod view;
 
+pub use controllers::Controllers;
 pub use nearby::Nearby;
 
 use std::collections::BTreeSet;

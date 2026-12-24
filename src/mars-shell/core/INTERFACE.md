@@ -2892,6 +2892,13 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 - Commands: `bluetooth-nearby.connect` (pairs the classic twin found within 8 s, else the advert, at once when the advert comes from a public address,
   through `bluetooth.pair`), `.dismiss`.
 
+### 3.8.2 `bluetooth-controllers`
+- State `bluetooth-controllers {users: {ADDRESS: "game"|"steam"|"other"}}`: who holds each PlayStation
+  controller's hidraw node open, the address in upper case. One nobody holds is left out, an
+  extension never counts, and of several holders a game comes first, then Steam. Looked for only
+  while the topic is followed, else `{users: {}}`. No commands. For an extension, whose unit can't see
+  what other programs hold open (bluetooth/CONTEXT.md, "Who uses a controller").
+
 ### 3.9 `audio`
 - Owns: one PipeWire client over PipeWire's native protocol in pure Rust (`audio/pw.rs`, no
   libpipewire, no GLib); WirePlumber's two rules (default nodes, cubic volume scale) are

@@ -16,6 +16,7 @@ pub mod desktop;
 pub mod dynamic_library;
 pub mod exec_line;
 pub mod expiring;
+pub mod extension_unit;
 pub mod file_chooser;
 pub mod file_manager;
 pub mod file_mode;

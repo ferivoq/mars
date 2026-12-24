@@ -293,3 +293,19 @@ answered from the card), then asks `bluetooth.pair` for the twin, else the adver
 from a public address with no twin is paired at once. Stopping it (Not Now,
 or 90 s without an answer) sends `bluetooth.cancel_pair` naming that device, so a pairing started
 elsewhere goes on.
+
+## Who uses a controller (controllers/)
+
+A module of its own, `bluetooth-controllers` (INTERFACE 3.8.2), so that a controller's extension can
+step aside for Steam or a game that sets the lights itself. The extension can't look: its unit hides
+some paths (`InaccessiblePaths`), which gives it a user namespace of its own, and the kernel then
+refuses it every other process's `/proc/PID/fd`. It is told only which kind of program it is, never
+a name or a pid.
+
+- Nodes: the HID devices whose driver is `playstation`, by `HID_UNIQ` (the controller's address, the same
+  over USB and Bluetooth).
+- Opens and closes come from inotify on each node, and nodes coming, going or getting their permission
+  from inotify on `/dev`; 0.5 s after one, `/proc/*/fd` is read once. Nothing is polled, and with
+  nobody following the topic nothing is watched.
+- A program that uses only the kernel's gamepad never opens the node and isn't a user: it sets no
+  lights.
