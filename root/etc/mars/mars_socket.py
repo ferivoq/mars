@@ -58,7 +58,15 @@ def request(limit: int, whole_line: bool = False, within: int = REQUEST_WITHIN_S
 
 def serve(answer: Callable[[str], str], limit: int, whole_line: bool = False,
           encoding: str = "ascii") -> None:
-    print(answer(request(limit, whole_line, encoding=encoding)))
+    """An asker that stopped waiting and hung up is no failure of the helper: what it asked for is
+    done, and stdout is turned away so that Python's own flush at exit doesn't fail either."""
+    said = answer(request(limit, whole_line, encoding=encoding))
+    try:
+        print(said, flush=True)
+    except ConnectionError:
+        nowhere = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(nowhere, sys.stdout.fileno())
+        os.close(nowhere)
 
 
 def start_time(pid: int) -> str:
