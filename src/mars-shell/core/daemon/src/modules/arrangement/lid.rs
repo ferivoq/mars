@@ -9,6 +9,7 @@ use tokio::time;
 
 use super::arranging::{Arranged, Arranging, Lighting, NotApplied};
 use super::layout_file::Lid as ShutWithOthers;
+use super::machine;
 use super::rules::Lid;
 use crate::hub::Hub;
 use crate::modules::hypr::socket;
@@ -74,7 +75,7 @@ fn wishes_read(hub: &Hub, core_dir: &Path, root: &Path) -> Wishes {
 
 fn warned(turned: io::Result<String>) {
     if let Err(error) = turned {
-        log::warn!("arrangement: turning the screen off or on for the lid: {error}");
+        log::warn!("arrangement: turning the screen off for the lid: {error}");
     }
 }
 
@@ -84,14 +85,24 @@ pub(super) fn unplugged(supply: Option<&Value>) -> bool {
 }
 
 impl Arranging {
+    pub(super) async fn lid_now(&self) -> Lid {
+        let root = self.root.clone();
+        match task::spawn_blocking(move || machine::lid(&root)).await {
+            Ok(lid) => lid,
+            Err(error) => {
+                log::warn!("arrangement: reading the lid: {error}");
+                self.lid
+            }
+        }
+    }
+
     pub(super) async fn lid_moved(&mut self) {
         time::sleep(ACPI_CATCHES_UP).await;
+        let lid = self.lid_now().await;
+        self.screens_woken_under(lid);
         let Some(connected) = self.read_screens().await else {
             return;
         };
-        if self.lid == Lid::Open {
-            warned(socket::light_screens().await);
-        }
         if self.arrived_with(connected).await == Arranged::AsBefore {
             self.lid_followed().await;
         }

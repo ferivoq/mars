@@ -924,7 +924,8 @@ Glyphs are sent as Nerd Font code points.
   carries on, a shut lid (or a screen unplugged under it) locks and darkens the screens and
   tells power sleep is due when a hold keeps the lid (3.14), else sleeps (`choices.lid`
   `sleep`, or `idle`'s `lid` for the power source in use `sleep`), locks and darkens (`lock`) or darkens (`nothing`). An
-  opened lid always lights the screens. State `arrangement.lid {shut: b}`, which power follows. Only a live core locks or sleeps.
+  opened lid always lights the screens and redraws them, and so does a resume (`session`'s
+  `resumed`), unless the lid is shut with no other screen lit. State `arrangement.lid {shut: b}`, which power follows. Only a live core locks or sleeps.
 - Followers: `notify` holds new notes, as for game mode's `holds_notifications` (3.1e), while
   `mirroring` and `choices.quiet_while_mirroring` are both true.
 - Devices: `devices: [Device]` beside `things`, every device mars-link (3.1j's
@@ -3542,8 +3543,8 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   the arrangement module at each lid event, and again when the charger is unplugged under a shut
   lid (with no other screen: sleep, lock and screen off, or screen off only). `power_button` is
   what `send power key` does. While the session is locked and Stay Awake is off, core turns the
-  screens off `once_locked` seconds after the last input; unlocking lights them, and so does a
-  resume with the lid open. `battery` off the lists, or on a machine without one, is
+  screens off `once_locked` seconds after the last input; unlocking lights them (a resume is
+  arrangement's to light). `battery` off the lists, or on a machine without one, is
   `bad_request`. power, bluetooth and link read `[battery]` from settings.toml until the
   topic is up, then follow it at once: `power.battery`'s `low` is at or under `warn_at`, its watch
   warns there and turns the saver on at or under `saver_below`; a held sleep's limit uses

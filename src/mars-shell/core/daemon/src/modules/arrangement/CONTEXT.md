@@ -117,8 +117,19 @@ commands; its drag uses its own copy of `snap` (geometry.rs), and both copies ar
   screen and "sleep" sleeps; else the `lid` of the power source in use (Settings > Lock & Sleep,
   idle/CONTEXT.md, read from the `idle` topic): sleep, lock and screens off, or screens off.
   Sleeping is `mars-sleep` (hypridle locks before sleep).
-- An opened lid always turns the screens on: what darkened them may be this, a core before a
-  restart, or a step of hypridle's just before a sleep, and turning on a lit screen does nothing.
+- An opened lid and a wake from sleep (`session`'s `resumed`) always turn the screens on and
+  redraw them (`waking.rs`): what darkened them may be this, a core before a restart, or a step
+  of hypridle's just before a sleep, and turning on a lit screen does nothing. The redraw is for
+  Hyprland 0.57, which schedules no frame when its VT comes back, so the screen stayed on its
+  last picture. Not under a shut lid with no other screen lit. One batch
+  (`socket::wake_screens`): dpms on, then `force_idle(0)`, which counts as input (hypridle
+  undims, its times start over), with the `r/` flag, Hyprland's own full redraw, which sets no
+  mode when none was lost. `force_renderer_reload` always sets the mode.
+- The wake has a task of its own, so a Hyprland that is slow to answer holds up nothing else. It
+  waits 5 s for the answer, since Hyprland drops a request whose sender hung up (a wake took
+  0.7 s), tries again for 10 s, and is dropped when the machine falls asleep again or the lid
+  shuts with no other screen lit. The lid is read before Hyprland is asked for its screens,
+  so an opened lid lights them even when that answer is late.
 - Unplugging the charger under a shut lid runs the lid's rule again: a laptop left running shut
   on the charger must not stay awake in a bag.
 - `arrangement.lid {shut}` is published with the

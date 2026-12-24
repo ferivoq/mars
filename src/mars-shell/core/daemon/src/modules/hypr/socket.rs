@@ -14,8 +14,11 @@ use tokio::sync::Semaphore;
 const QUERY_TIMEOUT: Duration = Duration::from_millis(500);
 const SET_CURSOR_TIMEOUT: Duration = Duration::from_secs(3);
 const RUN_AGAIN_TIMEOUT: Duration = Duration::from_secs(1);
+const WAKE_TIMEOUT: Duration = Duration::from_secs(5);
 const SCREENS_OFF: &str = r#"hl.dsp.dpms({ action = "off" })"#;
 const SCREENS_ON: &str = r#"hl.dsp.dpms({ action = "on" })"#;
+const AS_IF_USED: &str = "hl.dsp.force_idle(0)";
+const THEN_REDRAW: &str = "r/";
 const RAN: &str = "ok";
 const RELOAD: &str = "reload";
 const RUN_AGAIN_FUNCTION: &str = "mars_run_again";
@@ -105,6 +108,22 @@ pub async fn dispatch(code: &str) -> io::Result<String> {
 
 pub async fn light_screens() -> io::Result<String> {
     dispatch(SCREENS_ON).await
+}
+
+pub async fn wake_screens() -> io::Result<()> {
+    let dispatch = LuaVerb::Dispatch.as_str();
+    let asked = format!("{BATCH}{dispatch} {SCREENS_ON};{THEN_REDRAW}{dispatch} {AS_IF_USED}");
+    let answer = request_within(&asked, WAKE_TIMEOUT).await?;
+    let answer = String::from_utf8_lossy(&answer);
+    if answer
+        .trim()
+        .split(BATCH_ANSWERS_APART)
+        .all(|one| one.trim() == RAN)
+    {
+        Ok(())
+    } else {
+        Err(io::Error::other(answer.trim().to_string()))
+    }
 }
 
 pub async fn darken_screens() -> io::Result<String> {

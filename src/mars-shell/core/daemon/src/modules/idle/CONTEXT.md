@@ -84,8 +84,10 @@ hibernates, and what the lock screen shows.
   `ext_idle_notifier_v1` heeding inhibitors, so a video or a call on the lock keeps the light.
   Stay Awake's inhibitor is logind's, which that protocol doesn't see, so its topic is followed.
   Every unlock lights the screens, dark by this or not: a fingerprint is no input to Hyprland,
-  and hypridle's own screen-off step may have been the one that darkened them. A resume lights
-  them too, unless the lid is shut.
+  and hypridle's own screen-off step may have been the one that darkened them. A resume is
+  arrangement's to light (arrangement/CONTEXT.md, "The lid"), which knows the lid and the other
+  screens; here it only forgets that this darkened them, or the new watch's first "in use",
+  which comes at once, would light the panel under a shut lid.
 - Whether the page offers hibernation is read from the kernel and `/proc/swaps`, not asked of
   logind: `CanHibernate` also counts the swap free at that moment, so the row came and went with
   how full memory was at core's start.

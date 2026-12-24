@@ -129,7 +129,7 @@ where nothing listens, so no test takes an idle inhibitor from the real logind. 
 window is known by its class (`steam_app_70`); the other way a game is known, its process's
 ancestry, is unit-tested over a made-up `/proc` (`MARS_SYSROOT`).
 
-## arrangement.rs, arrangement_failures.rs, arrangement_notify.rs (common/screens.rs)
+## arrangement.rs, arrangement_failures.rs, arrangement_notify.rs, arrangement_waking.rs (common/screens.rs)
 
 `Screens` is a fake Hyprland on a scratch dir of its own: the request socket answers
 `j/monitors all` from a fixture the test swaps (`tests/fixtures/arrangement`: `laptop.json` is
@@ -142,7 +142,9 @@ after applying the lines before it, as a batch that fails late does; `.socket2.s
 `monitoraddedv2` when the test connects other screens. `MARS_SYSROOT` has DRM nodes for eDP-1,
 DP-1 and HDMI-A-1 and a lid state file; `XDG_CONFIG_HOME` holds `mars/arrangement.toml` and
 `hypr/monitors.lua`. The trial test waits out the 10 s countdown. The notify test is on a
-private session bus, as gamemode_notify.rs.
+private session bus, as gamemode_notify.rs. The waking tests run the session module too, on a
+private system bus where the test is logind and sends `PrepareForSleep`; the fake counts the
+wake batch and can refuse it.
 
 ## gamemode_launch_options.rs
 

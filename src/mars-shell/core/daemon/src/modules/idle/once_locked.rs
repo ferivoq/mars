@@ -1,9 +1,7 @@
 use std::future;
 use std::time::Duration;
 
-use mars_power_state::lid;
 use serde_json::Value;
-use tokio::task;
 
 use super::TOPIC;
 use crate::hub::Hub;
@@ -11,7 +9,6 @@ use crate::mailbox::CmdError;
 use crate::module::Ctx;
 use crate::modules::hypr::socket;
 use crate::modules::theme::settings_file::{Entry, IDLE_ONCE_LOCKED};
-use crate::util::system_root;
 use crate::util::wayland::input_use::{Heeding, InputUse, InputUseWatch};
 
 const SESSION_TOPIC: &str = "session";
@@ -72,7 +69,7 @@ impl Lock {
     }
 
     fn resumed_since(self, before: Lock) -> bool {
-        self.on && self.resumed_at_ms != before.resumed_at_ms
+        self.resumed_at_ms.is_some() && self.resumed_at_ms != before.resumed_at_ms
     }
 }
 
@@ -86,12 +83,6 @@ async fn next_use(watch: Option<&mut InputUseWatch>) -> InputUse {
         Some(watch) => watch.changed().await,
         None => future::pending().await,
     }
-}
-
-async fn lid_is_shut() -> bool {
-    task::spawn_blocking(|| lid::is_shut(&system_root()))
-        .await
-        .unwrap_or_default()
 }
 
 pub(super) async fn darken_the_lock(ctx: Ctx) {
@@ -108,12 +99,10 @@ pub(super) async fn darken_the_lock(ctx: Ctx) {
                 if watched_anew {
                     watch = watch_for(lock);
                 }
-                let lights = if lock.resumed_since(before) {
-                    !lid_is_shut().await
-                } else {
-                    lock.unlocked_since(before) || (dark && watched_anew && !lock.asleep)
-                };
-                if lights {
+                if lock.resumed_since(before) {
+                    dark = false;
+                }
+                if lock.unlocked_since(before) || (dark && watched_anew && !lock.asleep) {
                     lit().await;
                     dark = false;
                 }
@@ -183,7 +172,7 @@ mod tests {
     }
 
     #[test]
-    fn unlocking_and_resuming_locked_are_told_apart() {
+    fn unlocking_and_resuming_are_told_apart() {
         let unlocked = Lock {
             on: false,
             ..LOCKED
@@ -196,6 +185,7 @@ mod tests {
         assert!(!LOCKED.unlocked_since(unlocked));
         assert!(resumed.resumed_since(LOCKED));
         assert!(!resumed.resumed_since(resumed));
+        assert!(!LOCKED.resumed_since(resumed), "a session told anew");
     }
 
     #[test]

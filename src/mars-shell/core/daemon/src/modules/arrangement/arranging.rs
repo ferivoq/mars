@@ -27,6 +27,7 @@ use super::rules::{Lid, Purpose, WorkspaceOwners, rules_for};
 use super::smooth_at_login::SmoothAtLogin;
 use super::things::{self, Shown};
 use super::trial::Trial;
+use super::waking::{ScreensWaking, Sleep};
 use crate::mailbox::CmdError;
 use crate::module::Ctx;
 use crate::modules::hypr::socket;
@@ -93,6 +94,8 @@ pub(super) struct Arranging {
     pub smooth: SmoothAtLogin,
     pub lid: Lid,
     pub unplugged: bool,
+    pub sleep: Sleep,
+    pub screens_waking: ScreensWaking,
     workspaces_in_effect: Option<WorkspaceOwners>,
     pub settle_at: Option<Instant>,
     pub reconnect_at: Option<Instant>,
@@ -156,6 +159,7 @@ impl Arranging {
     pub(super) async fn start(ctx: Ctx, place_rows: PlaceRows) -> anyhow::Result<Arranging> {
         let acting = ctx.acting().is_ok();
         let unplugged = lid::unplugged(ctx.hub.get(lid::SUPPLY_TOPIC).as_ref());
+        let sleep = Sleep::now(&ctx.hub);
         let smooth_file = ctx.opts.dir.join(SMOOTH_FILE);
         let smooth_at = smooth_file.clone();
         let (remembered, smooth) = task::spawn_blocking(move || {
@@ -178,6 +182,8 @@ impl Arranging {
             smooth,
             lid: Lid::Open,
             unplugged,
+            sleep,
+            screens_waking: ScreensWaking::default(),
             workspaces_in_effect: None,
             settle_at: Some(Instant::now()),
             reconnect_at: Some(Instant::now()),
