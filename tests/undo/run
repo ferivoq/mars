@@ -47,7 +47,7 @@
 #   after (undotocut); the older system failing its three tries, which start the redo entry
 #   (undotofail); its refusals, ssh off the seat and an image the keys didn't sign among them
 #   (undotorefuse); hibernating while it is armed resumes the newer system (undotosleep)
-# On a disk of make-disk's other layouts the same sections run, but prompts and undotosleep need the
+# On a disk of make-disk's other layouts the same sections run, but prompts needs the
 # passphrase prompt; with BESIDE=yes, say where its boot images are: BOOT=/boot tests/undo/run ...
 # The linux package pacstrap left in /var/cache/pacman/pkg is what gets reinstalled.
 #   tests/undo/run [--fresh] PVE_HOST VMID [SECTION...]
@@ -2014,6 +2014,14 @@ section_undotorefuse() {
 section_undotosleep() {
   echo "== hibernating while an undo is armed"
   local number before
+  # For this section only: S4, which Proxmox turns off on q35; no reset from QEMU's TCO watchdog,
+  # which runs from power-on and which a resumed kernel takes for stopped (it reset the VM 15 s
+  # after the resume); and swap, which make-disk's image lacks
+  power_off
+  pve "qm set $vmid --args '-global ICH9-LPC.disable_s4=0 -global ICH9-LPC.noreboot=on'" >/dev/null || fail "couldn't turn S4 on"
+  start_vm
+  vm 'sudo test -e /swap/mars-test-swap || sudo btrfs filesystem mkswapfile --size 3g /swap/mars-test-swap >/dev/null
+    sudo swapon /swap/mars-test-swap' || fail "no swap to hibernate to"
   number=$(history_point 2)
   before=$(arm_undo "$number")
   # sleep-before takes the one-shot off, sleep-after puts it back
@@ -2022,13 +2030,16 @@ section_undotosleep() {
   vm "sudo $undo_mars sleep-after" >/dev/null 2>&1
   [ "$(oneshot)" = "mars-undo-$number.conf" ] || fail "sleep-after didn't set the one-shot again: $(oneshot)"
   pass "sleep-before clears the undo's one-shot and sleep-after sets it again"
-  [[ $(vm 'busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate') == *'"yes"'* ]] ||
-    fail "the VM can't hibernate: $(vm 'busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate')"
+  [[ $(vm 'sudo busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate') == *'"yes"'* ]] ||
+    fail "the VM can't hibernate: $(vm 'sudo busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate')"
   # not tried again: the link drops as the VM goes down
   vm_once 'sudo touch /run/mars-test-resumed && sudo systemctl hibernate' 2>/dev/null || true
   for _ in $(seq 90); do pve "qm status $vmid" | grep -q stopped && break; sleep 2; done
   pve "qm status $vmid" | grep -q stopped || fail "the VM didn't power off to hibernate"
-  start_vm
+  # no login prompt to wait for: a resume prints none
+  pve "qm start $vmid && /var/lib/vz/undo/console $vmid --answer-file $answer --until 'Resume from hibernation' --timeout 120" ||
+    fail "the start after hibernating found nothing to resume"
+  sleep 10
   vm 'test -e /run/mars-test-resumed' || fail "the start after hibernating was no resume: $(efi_var LoaderEntrySelected)"
   [ "$(efi_var LoaderEntrySelected)" = mars.conf ] && [ "$(standin_version)" = 2 ] ||
     fail "the resume started $(efi_var LoaderEntrySelected)"
@@ -2037,6 +2048,10 @@ section_undotosleep() {
     fail "after the resume: one-shot $(oneshot), undoing $(history_undoing)"
   pass "the resume was the newer system's, and the undo is armed again for the next start"
   vm 'sudo systemctl start mars-undo-cancel.service' || fail "Don't Undo failed"
+  vm 'sudo swapoff /swap/mars-test-swap && sudo rm /swap/mars-test-swap' || fail "the test's swap stayed"
+  power_off
+  pve "qm set $vmid --delete args" >/dev/null
+  start_vm
 }
 
 for section in "${sections[@]}"; do
