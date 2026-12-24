@@ -121,8 +121,7 @@ Popover {
         lead: device.glyph
         leadClass: reachable ? "badge on" : "badge"
         sub: device.sub ?? ""
-        tip: reachable && device.battery != null ? `Battery ${device.battery}%` : ""
-        extra: reachable && device.battery != null ? batteryExtra : null
+        subTrail: reachable && device.battery != null ? charge : null
         clickable: true
         readonly property bool asking: !!bt.ask && bt.ask.device === device.id
         pending: !!device.busy
@@ -146,7 +145,7 @@ Popover {
             }
         }
         Component {
-            id: batteryExtra
+            id: charge
             Row {
                 spacing: Tokens.controlGap
                 BatteryMark {
