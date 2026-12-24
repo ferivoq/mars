@@ -68,7 +68,7 @@ FocusScope {
         color: Theme.alpha(Theme.fg, field.focused && !field.inline ? Tokens.fillFocus : Tokens.fill)
         border.width: field.edge
         border.color: field.inline && field.error ? Theme.red
-                    : field.focused || field.inline ? Theme.alpha(Theme.accent, Tokens.focusAlpha) : Theme.alpha(Theme.accent, 0)
+                    : field.focused ? Theme.alpha(Theme.accent, Tokens.focusAlpha) : Theme.alpha(Theme.accent, 0)
         Behavior on color { ColorAnimation { duration: Tokens.stateMs } }
         Behavior on border.color { ColorAnimation { duration: Tokens.stateMs } }
     }

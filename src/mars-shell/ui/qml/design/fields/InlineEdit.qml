@@ -60,6 +60,12 @@ QtObject {
         else
             Qt.callLater(edit.cancelIfElsewhere)
     }
+    function clickedAway(): void {
+        if (!leaveCancels)
+            save(true)
+        else if (!waiting)
+            cancel()
+    }
     function cancelIfElsewhere(): void {
         if (waiting || !inlineField.Window.active || rowHolds(inlineField.Window.activeFocusItem))
             return
@@ -110,6 +116,11 @@ QtObject {
 
     onRowChanged: if (!row) cancel()
 
+    property ClickAway _away: ClickAway {
+        from: edit.row ?? inlineField
+        watching: edit.editing
+        onClicked: edit.clickedAway()
+    }
     property Field _field: Field {
         id: inlineField
         kind: "inline"
