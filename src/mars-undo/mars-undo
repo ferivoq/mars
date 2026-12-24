@@ -92,6 +92,11 @@ history=$state/history.json
 # the point "Before you undid it", BOOT the start it was armed in, CLEANUP N's cleanup algorithm
 # before (- for none), done once after has finished it but for this file
 undoing=$state/undoing
+# which of the boot menu's choices had Windows start by itself, "default" (D) or "preferred" (d) a line,
+# until give_windows_back: an update being tried, or an undo, needs Mars to be what starts
+windows_first=$state/windows-first
+# beside Windows: a kernel restore_kernels couldn't put back, for after to try again
+kernels_owed=$state/kernels-owed
 # undo-to and every take-back take turns on it
 undo_lock=/run/mars-undo/undo-to.lock
 # the Store's job holds it (root/etc/mars/store-helper)
@@ -213,21 +218,73 @@ loader_var() {
   tail -c +5 "$var" | tr -d '\0'
 }
 
-# Windows picked as the default is the person's choice of system, which an update leaves alone: Mars,
-# and so its fallback, is started from the menu then
-windows_is_default() {
-  [ "$(loader_var LoaderEntryDefault)" = auto-windows ] || return 1
-  say "Windows stays the default in the boot menu: Mars, and the undo of an update that fails, are picked there"
+# A default set in the menu or by bootctl starts its entry even out of tries, so nothing falls back; a
+# preferred one is skipped once out of tries, but Windows never is. Windows gets its place back once
+# Mars is proven (give_windows_back)
+clear_default_entry() {
+  local kind current
+  for kind in preferred default; do
+    current=$(loader_var "LoaderEntry${kind^}") && [ -n "$current" ] || continue
+    if [ "$current" = auto-windows ]; then
+      { cat -- "$windows_first" 2>/dev/null || true; echo "$kind"; } | sort -u | put "$windows_first" ||
+        say "couldn't note that Windows was the $kind boot entry: pick it again in the boot menu"
+    elif [ "$kind" = preferred ]; then
+      continue
+    fi
+    if set_first_entry "$kind" ""; then
+      say "cleared the $kind boot entry ($current): the first entry must start for an update to fall back"
+    else
+      say "couldn't clear the $kind boot entry ($current): a failed update won't fall back by itself"
+    fi
+  done
 }
 
-# a default set in the menu or by bootctl starts its entry even out of tries, so nothing falls back
-clear_default_entry() {
-  local current
-  current=$(loader_var LoaderEntryDefault) || return 0
-  if bootctl set-default "" >/dev/null 2>&1; then
-    say "cleared the default boot entry ($current): the first entry must start for an update to fall back"
+# Windows starts by itself again, as before clear_default_entry, unless an entry was picked since: with
+# either key, as the loader takes a preferred one over a default one
+give_windows_back() {
+  local kind current failed=
+  [ -e "$windows_first" ] || return 0
+  for kind in preferred default; do
+    current=$(loader_var "LoaderEntry${kind^}") || current=
+    if [ -n "$current" ] && [ "$current" != auto-windows ]; then
+      rm -f "$windows_first"
+      return
+    fi
+  done
+  while read -r kind; do
+    [ "$kind" = default ] || [ "$kind" = preferred ] || continue
+    current=$(loader_var "LoaderEntry${kind^}") || current=
+    if [ -n "$current" ]; then continue; fi
+    if set_first_entry "$kind" auto-windows; then
+      say "Windows is the $kind boot entry again"
+    else
+      say "couldn't make Windows the $kind boot entry again"
+      failed=1
+    fi
+  done <"$windows_first"
+  [ -n "$failed" ] || rm -f "$windows_first"
+}
+
+# a main entry with tries counted must stay what starts
+on_trial() {
+  [[ $(main_entry "$esp") == mars+* ]]
+}
+
+# the loader's "default" or "preferred" entry set to ID, or cleared with none
+set_first_entry() {
+  local kind=$1 id=$2 var=/sys/firmware/efi/efivars/LoaderEntryPreferred-$vendor_guid
+  if [ "$kind" = default ]; then
+    bootctl set-default "$id" </dev/null >/dev/null 2>&1
+    return
+  fi
+  # bootctl has no verb for it. The kernel keeps variables it doesn't know from being changed (-i),
+  # and takes one in a single write: attributes, then UTF-16 text
+  if [ -e "$var" ]; then chattr -i "$var" 2>/dev/null || return 1; fi
+  if [ -z "$id" ]; then
+    rm -f "$var"
   else
-    say "couldn't clear the default boot entry ($current): a failed update won't fall back by itself"
+    { printf '\7\0\0\0' && printf '%s\0' "$id" | iconv -f ASCII -t UTF-16LE; } |
+      dd of="$var" bs=4096 iflag=fullblock status=none 2>/dev/null
   fi
 }
 
@@ -909,7 +966,7 @@ count_tries() {
 
 # the main entry ENTRY gets three tries, whatever undo entry there is to fall back to
 give_tries() {
-  windows_is_default || clear_default_entry
+  clear_default_entry
   esp_remove "$esp" "$prompts_given" && esp_remove "$esp" "$prompts_given.new"
   [ "$1" = "mars+$tries.conf" ] || esp_rename_entry "$esp" "$1" "mars+$tries.conf"
 }
@@ -1209,6 +1266,7 @@ good_boot() {
     exec sleep infinity
   fi
   say "this boot is good"
+  give_windows_back || say "couldn't make Windows start by itself again: the next start tries again"
   mkdir -p "${good%/*}" && : >"$good"
 }
 
@@ -1537,7 +1595,8 @@ undo_to() {
   # or undo-to takes back as a cancel does: with the undo entry the boot partition has now and the
   # default boot entry, which a take-back puts back, and the newest point (no entry is put back once
   # a transaction made one since)
-  default=$(loader_var LoaderEntryDefault) && default_shape "$default" || default=-
+  # (Windows is clear_default_entry's to note)
+  default=$(loader_var LoaderEntryDefault) && default_shape "$default" && [ "$default" != auto-windows ] || default=-
   armed=$number armed_state=arming armed_before=- armed_boot=$(boot_id) armed_cleanup=$cleanup
   armed_entry=$(undo_numbers "$esp" | tail -n 1) armed_newest=$(newest_point "")
   armed_entry=${armed_entry:--} armed_newest=${armed_newest:--} armed_default=$default armed_id=$(date +%s%N)
@@ -1646,7 +1705,11 @@ unarm() {
   elif [ "$armed_state" = arming ] && [ "$armed_id" != - ]; then
     drop_unnamed_before_point "$armed_id"
   fi
-  [ -e "$state/undone" ] || restore_default_entry
+  # (Windows first: an entry restore_default_entry sets would read as picked since)
+  if [ ! -e "$state/undone" ] && ! on_trial; then
+    give_windows_back || say "couldn't make Windows start by itself again: the next start tries again"
+    restore_default_entry
+  fi
   { rm -f "$undoing" && sync -f "$state"; } || say "couldn't remove $undoing"
   write_history || say "couldn't write $history"
 }
@@ -2675,6 +2738,9 @@ after() {
       cancel_pending notice "the undo set up for this start didn't happen" ||
         say "couldn't take back the undo set up for the next start: the next start tries again"
     fi
+    [ ! -e "$kernels_owed" ] || restore_kernels
+    # a try to that failed or was cut off, or an undo that couldn't be done
+    [ -e "$undoing" ] || on_trial || give_windows_back
     return 0
   fi
   read -r number uuid kept when unmarked <"$state/undone" || true
@@ -2714,8 +2780,8 @@ after() {
     if [ -e "$esp/loader/entries/mars-undo-$number.conf" ]; then
       entry=$(main_entry "$esp") || entry=
       if [ -n "$entry" ]; then
+        clear_default_entry
         if ! [[ $entry =~ ^mars\+0(-[0-9]+)?\.conf$ ]]; then
-          windows_is_default || clear_default_entry
           esp_rename_entry "$esp" "$entry" "mars+0-$tries.conf"
         fi
         esp_remove "$esp" EFI/mars/mars.efi
@@ -2726,7 +2792,7 @@ after() {
   esp_remove "$esp" "loader/entries/mars-undo-$number.conf"
   esp_remove "$esp" "EFI/mars/undo-$number.efi"
   # (now that the undo image made room)
-  restore_kernels || failed=1
+  restore_kernels
   # after an undo-to, point B is the undo entry, and the older system has three tries to prove
   # itself: three failed ones start B's entry, which redoes the updates. The tries come first: while
   # the main entry has none, B's entry would start by default and redo them unasked
@@ -2792,18 +2858,21 @@ after() {
   fi
   write_history || say "couldn't write $history"
   [ -z "$failed" ] || return 1
+  # (an older system on trial after an undo-to: once the check finds it good)
+  on_trial || give_windows_back
   mv "$state/undone" "$state/undone-handled"
   sync -f "$state"
-  if [ -n "$to_point" ] && [ "$armed_default" = auto-windows ]; then restore_default_entry; fi
   [ -z "$to_point" ] || { rm -f "$undoing" && sync -f "$state"; }
   say "the update of ${when:-unknown} was undone: snapshot $number is the system, the update is kept as $kept until the next undo"
 }
 
 # Beside Windows, mkinitcpio's copy of each kernel is on the boot partition too, out of the snapshot:
-# the undone update's would stop every later build ("not a valid kernel module directory")
+# the undone update's would stop every later build ("not a valid kernel module directory"). One that
+# can't be written (a full partition) is tried again by itself at the next start: the undo is done
+# without it
 restore_kernels() {
-  local modules package copy status=0
-  [ "$esp" = /boot ] || return 0
+  local modules package copy owed=
+  [ "$esp" != /efi ] || return 0
   for modules in /usr/lib/modules/*; do
     package=$(cat -- "$modules/pkgbase" 2>/dev/null) && [[ $package =~ ^[a-z0-9@_+][a-z0-9@._+-]*$ ]] || continue
     # its preset builds from that copy, and the folder is a package's, not one kept from an older kernel
@@ -2811,10 +2880,10 @@ restore_kernels() {
     [ "$copy" = "$esp/vmlinuz-$package" ] && pacman -Qqo "$modules/vmlinuz" >/dev/null 2>&1 || continue
     cmp -s "$modules/vmlinuz" "$copy" || esp_put "$esp" "vmlinuz-$package" <"$modules/vmlinuz" || {
       say "couldn't put $package's kernel back in $esp, which the boot image is made from: the next start tries again"
-      status=1
+      owed=1
     }
   done
-  return "$status"
+  if [ -z "$owed" ]; then rm -f "$kernels_owed"; else : >"$kernels_owed" || say "couldn't note it in $state"; fi
 }
 
 # How many updates an undo to N from before B took back: the points from N up to B, newest first,
@@ -2873,6 +2942,7 @@ uninstall() {
     drop_leftovers "$esp" || true
     drop_undo_points
     reset_main_entry "$esp" || say "couldn't take the counter off the main boot entry"
+    give_windows_back
     rm -f "$esp/$prompts_given" "$esp/$prompts_given.new" || true
     [ -z "$(undo_numbers "$esp" images)" ] || problem="some couldn't be dropped"
   fi
@@ -2893,7 +2963,7 @@ uninstall() {
     mapfile -d '' drop_ins < <(LC_ALL=C.UTF-8 find /etc/mkinitcpio.conf.d -maxdepth 1 -xtype f \
       -name '*.conf' -print0 2>/dev/null | LC_ALL=C.UTF-8 sort -zV)
     for conf in /etc/mkinitcpio.conf "${drop_ins[@]}"; do
-      # goes with the package
+      # mars-undo's own, which the package takes with it
       [ "$conf" != /etc/mkinitcpio.conf.d/20-mars-undo.conf ] || continue
       [ -r "$conf" ] && . "$conf"
     done </dev/null >/dev/null 2>&1

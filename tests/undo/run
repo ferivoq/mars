@@ -47,6 +47,8 @@
 #   after (undotocut); the older system failing its three tries, which start the redo entry
 #   (undotofail); its refusals, ssh off the seat and an image the keys didn't sign among them
 #   (undotorefuse); hibernating while it is armed resumes the newer system (undotosleep)
+# - Windows started by default, by either of the menu's keys (windows; a stand-in for it on the ESP): Mars
+#   starts by itself while an update is tried, Windows again once it is blessed, or undone
 # On a disk of make-disk's other layouts the same sections run, but prompts needs the
 # passphrase prompt; with BESIDE=yes, say where its boot images are: BOOT=/boot tests/undo/run ...
 # The linux package pacstrap left in /var/cache/pacman/pkg is what gets reinstalled.
@@ -62,7 +64,7 @@ host=${1:?usage: run [--fresh] PVE_HOST VMID [SECTION...]}
 vmid=${2:?usage: run [--fresh] PVE_HOST VMID [SECTION...]}
 shift 2
 all_sections=(stopped nospace during prompts broken held desktop panic system cutoff mount initrd slow picked plain
-  cutwrite cutimage cutesp cutswap kernel undoto undocancel undotocut undotofail undotorefuse undotosleep)
+  cutwrite cutimage cutesp cutswap kernel undoto undocancel undotocut undotofail undotorefuse undotosleep windows)
 sections=("$@")
 [ ${#sections[@]} -gt 0 ] || sections=("${all_sections[@]}")
 for section in "${sections[@]}"; do
@@ -2052,6 +2054,43 @@ section_undotosleep() {
   power_off
   pve "qm set $vmid --delete args" >/dev/null
   start_vm
+}
+
+# the loader's "default" and "preferred" entries, - for none
+starts_first() {
+  vm 'for kind in Default Preferred; do
+      f=/sys/firmware/efi/efivars/LoaderEntry$kind-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
+      if test -e $f; then tail -c +5 $f | tr -d "\0"; echo; else echo -; fi
+    done' | tr '\n' ' '
+}
+section_windows() {
+  echo "== Windows started by default"
+  local point pick='sudo bash -c '"'"'f=/sys/firmware/efi/efivars/LoaderEntryPreferred-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
+      test ! -e $f || chattr -i $f
+      { printf "\7\0\0\0"; printf "auto-windows\0" | iconv -t UTF-16LE; } | dd of=$f bs=4096 iflag=fullblock status=none'"'"
+  # the loader lists Windows when this file is there; started, it is only the loader again
+  vm 'root=$(sudo bootctl --print-esp-path) && sudo mkdir -p $root/EFI/Microsoft/Boot &&
+    sudo cp $root/EFI/systemd/systemd-bootx64.efi $root/EFI/Microsoft/Boot/bootmgfw.efi' || fail "couldn't stand in for Windows"
+  vm "sudo bootctl set-default auto-windows && $pick" || fail "couldn't have Windows start first"
+  [ "$(starts_first)" = "auto-windows auto-windows " ] || fail "Windows isn't first: $(starts_first)"
+  vm 'sudo pacman -U --noconfirm ~/standin/4/*.pkg.tar.zst' >/dev/null 2>&1 || fail "the update to 4 failed"
+  [ "$(starts_first)" = "- - " ] && counted || fail "with an update to try, first: $(starts_first), $(entries)"
+  reboot_vm
+  [ "$(check_result)" = good ] && sleep 3 && blessed || fail "the update wasn't blessed: $(entries)"
+  [ "$(starts_first)" = "auto-windows auto-windows " ] || fail "after a blessed update, first: $(starts_first)"
+  pass "Mars started by itself while the update was tried, and Windows is first again once it was blessed"
+  vm 'sudo pacman -U --noconfirm ~/standin/3/*.pkg.tar.zst' >/dev/null 2>&1 || fail "the update to 3 failed"
+  point=$(undo_point)
+  reboot_vm 'sudo systemctl reboot' 4 1500
+  [ "$(efi_var LoaderEntrySelected)" = "mars-undo-$point.conf" ] ||
+    fail "three failed tries started $(efi_var LoaderEntrySelected), not mars-undo-$point.conf"
+  await_after
+  [ "$(standin_version)" = 4 ] && [ "$(starts_first)" = "auto-windows auto-windows " ] ||
+    fail "after the undo: standin $(standin_version), first $(starts_first)"
+  pass "a broken update was undone by itself, and Windows is first again after it"
+  vm 'sudo bootctl set-default "" && f=/sys/firmware/efi/efivars/LoaderEntryPreferred-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f &&
+    sudo chattr -i $f && sudo rm $f && sudo rm -r $(sudo bootctl --print-esp-path)/EFI/Microsoft' || fail "couldn't take the stand-in away"
+  vm 'sudo pacman -U --noconfirm ~/standin/2/*.pkg.tar.zst' >/dev/null 2>&1 && settle || fail "couldn't go back to version 2"
 }
 
 for section in "${sections[@]}"; do

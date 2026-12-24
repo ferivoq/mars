@@ -21,9 +21,10 @@ every update since an older undo point (`undo-to`).
   images and entries are on Mars's own partition (XBOOTLDR) at `/boot`: `$esp` in the script, and "the
   ESP" below, is then `/boot`, told by fstab having both. mkinitcpio's copy of the kernel
   (`/boot/vmlinuz-PKGBASE`) is on that partition too, out of the snapshot, so `after` puts the restored
-  system's back (`restore_kernels`); hibernation unmounts Windows' ESP as well; and Windows picked as
-  the default entry (`auto-windows`) stays it through an update, whose fallback then starts only from
-  the menu; `undo-to` clears it for its one undo, and `after` sets it again.
+  system's back (`restore_kernels`; one that doesn't fit is noted in `kernels-owed`, which `after` tries
+  again by itself at later starts, the undo being done without it). Other files packages put on that
+  partition aren't put back: one the undone update brought stays, unowned. Hibernation unmounts
+  Windows' ESP as well.
 - Boot entries are Type #1 files in `loader/entries` naming a UKI with `uki`:
   `mars.conf` (sort-key `mars-1`) and, while an undo point N exists, `mars-undo-N.conf`
   (sort-key `mars-2-undo`, `EFI/mars/undo-N.efi`). No `default` in `loader.conf`: systemd-boot
@@ -32,7 +33,12 @@ every update since an older undo point (`undo-to`).
   `bootctl set-default` (`LoaderEntryDefault`) would start the main entry even out of tries, so
   arming and `undo-to` clear it and log that they did; the initrd can't (no bootctl there), so a
   default set after that still wins between a swap and `after`. `LoaderEntryPreferred` (`d`)
-  skips entries out of tries and needs nothing. Under Secure Boot the UKI's own command line
+  skips entries out of tries and needs nothing, but for Windows (`auto-windows`), which has none:
+  either choice of Windows is cleared while an update is tried, as every restart must start Mars, noted
+  in `@boot-state/windows-first` and given back once the check finds the boot good, `after` is done
+  with an undo, or an undo is taken back; one that failed or was cut off, or followed an undo that
+  couldn't be done, is `after`'s at the next start. Never while the main entry has tries counted,
+  and an entry picked since, with either key, stays instead. Under Secure Boot the UKI's own command line
   wins, so an entry file chooses only between signed images.
 - mkinitcpio `HOOKS` has `mars-undo`. The installer leaves it out without encryption, and
   `/etc/mkinitcpio.conf.d/20-mars-undo.conf` (`mkinitcpio.conf` here) adds it where the installer's mark

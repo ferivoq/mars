@@ -173,13 +173,124 @@ class Disk(unittest.TestCase):
                         systemctl={"show -P What sysroot.mount": "/dev/disk/by-partuuid/a0"})
         self.assertEqual(said, "/dev/disk/by-partuuid/a0")
 
-    def test_windows_picked_as_the_default_stays_the_default(self):
-        for picked, cleared in (("auto-windows", ""), ("mars.conf", "set-default")):
+    # the loader's variables as files, and bootctl's one verb used on them
+    LOADER = """
+state=$1; windows_first=$state/windows-first; kernels_owed=$state/kernels-owed; undoing=$state/undoing
+loader_var() { [ -e "$state/$1" ] && cat "$state/$1"; }
+set_first_entry() {
+  [ ! -e "$state/stuck" ] || return 1
+  if [ -n "$2" ]; then echo "$2" >"$state/LoaderEntry${1^}"; else rm -f "$state/LoaderEntry${1^}"; fi
+}
+"""
+
+    def loader(self, code, **variables):
+        """What is left of the loader's choices, and of mars-undo's note of them, after code."""
+        with tempfile.TemporaryDirectory() as folder:
+            for name, value in variables.items():
+                (Path(folder) / name).write_text(value + "\n")
+            self.ask(f"set -- {folder}\n{self.LOADER}\n{code}")
+            return {path.name: path.read_text().strip() for path in Path(folder).iterdir()}
+
+    def test_windows_starts_by_itself_again_once_an_update_is_proven(self):
+        for picked in ({"LoaderEntryDefault": "auto-windows"}, {"LoaderEntryPreferred": "auto-windows"},
+                       {"LoaderEntryDefault": "auto-windows", "LoaderEntryPreferred": "auto-windows"}):
             with self.subTest(picked=picked):
-                self.assertEqual(self.ask(f"loader_var() {{ echo {picked}; }}; bootctl() {{ echo \"$1\" >&3; }}; "
-                                          "exec 3>&1; windows_is_default || clear_default_entry"), cleared)
-                self.assertEqual(self.ask(f"loader_var() {{ echo {picked}; }}; bootctl() {{ echo \"$1\" >&3; }}; "
-                                          "exec 3>&1; clear_default_entry"), "set-default")
+                noted = "\n".join(sorted(name.removeprefix("LoaderEntry").lower() for name in picked))
+                tried = self.loader("clear_default_entry; clear_default_entry", **picked)
+                self.assertEqual(tried, {"windows-first": noted})
+                self.assertEqual(self.loader("give_windows_back", **tried), picked)
+
+    def test_only_windows_comes_back_and_never_over_a_later_choice(self):
+        self.assertEqual(self.loader("clear_default_entry; give_windows_back", LoaderEntryDefault="mars.conf"), {})
+        kept = {"LoaderEntryPreferred": "mars.conf"}
+        self.assertEqual(self.loader("clear_default_entry; give_windows_back", **kept), kept)
+        self.assertEqual(self.loader("clear_default_entry; echo mars.conf >\"$state/LoaderEntryDefault\"; give_windows_back",
+                                     LoaderEntryDefault="auto-windows"), {"LoaderEntryDefault": "mars.conf"})
+        for noted, picked in (("preferred", "LoaderEntryDefault"), ("default", "LoaderEntryPreferred")):
+            with self.subTest(noted=noted, picked=picked):
+                later = {picked: "mars.conf"}
+                self.assertEqual(self.loader("give_windows_back", **{"windows-first": noted}, **later), later)
+        noted = {"windows-first": "default", "stuck": ""}
+        self.assertEqual(self.loader("give_windows_back", **noted), noted)
+
+    def test_the_preferred_entry_is_written_as_the_loader_reads_it(self):
+        script = (UNDO / "mars-undo").read_text()
+        body = script[script.index("set_first_entry() {"):script.index("# one field of `btrfs subvolume show`")]
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertIn("/sys/firmware/efi/efivars", body)
+            body = body.replace("/sys/firmware/efi/efivars", folder)
+            variable = Path(folder) / "LoaderEntryPreferred-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f"
+            self.ask(f"{body}\nset_first_entry preferred auto-windows")
+            self.assertEqual(variable.read_bytes(), b"\x07\0\0\0" + "auto-windows\0".encode("utf-16-le"))
+            self.ask(f"{body}\nchattr() {{ :; }}\nset_first_entry preferred ''")
+            self.assertFalse(variable.exists())
+
+    # after, on a boot partition and records in a folder; what it asks of the system stands in
+    AFTER = LOADER + """
+esp=$state/esp; image=$esp/EFI/mars/mars.efi; held=$state/held; top=$state/top
+for name in sign_systemd_boot lock_undo_to write_history snapper_root mount umount sync held_conf_sync sleep; do eval "$name() { :; }"; done
+image_whole() { [ -s "$1" ]; }; read_undoing() { return 1; }; packages_brought_by() { :; }; held_installed() { :; }
+unmark() { :; }; cancel_pending() { :; }; findmnt() { echo /dev/sda2; }
+restore_kernels() { if [ -e "$state/full" ]; then : >"$kernels_owed"; else rm -f "$kernels_owed"; fi; }
+"""
+
+    def test_an_undo_is_over_though_the_kernel_could_not_be_put_back(self):
+        """Its retry must not run the undo again: that would put the old boot image over a later update's."""
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder)
+            for path, text in (("undone", "7\tu-u\t@undone-20261224-010101\twhen\n"), ("images/7.efi", "old"),
+                               ("esp/EFI/mars/mars.efi", "undone update's"), ("esp/EFI/mars/undo-7.efi", "old"),
+                               ("esp/loader/entries/mars+0-3.conf", ""), ("esp/loader/entries/mars-undo-7.conf", ""),
+                               ("windows-first", "default\n"), ("full", "")):
+                (state / path).parent.mkdir(parents=True, exist_ok=True)
+                (state / path).write_text(text)
+            image, code = state / "esp/EFI/mars/mars.efi", f"set -- {folder}\n{self.AFTER}\nafter"
+            self.ask(code)
+            self.assertEqual(image.read_text(), "old")
+            self.assertFalse((state / "undone").exists())
+            self.assertTrue((state / "undone-handled").exists() and (state / "kernels-owed").exists())
+            self.assertEqual((state / "LoaderEntryDefault").read_text(), "auto-windows\n")
+            self.assertEqual([path.name for path in (state / "esp/loader/entries").iterdir()], ["mars.conf"])
+            image.write_text("later update's")
+            (state / "full").unlink()
+            self.ask(code)
+            self.assertEqual(image.read_text(), "later update's")
+            self.assertFalse((state / "kernels-owed").exists())
+        self.assertIn("ConditionPathExists=|/var/lib/mars-boot/kernels-owed\n",
+                      (UNDO / "mars-undo-after.service").read_text())
+
+    def test_windows_is_given_back_at_a_start_unless_mars_is_being_tried(self):
+        """An undo that couldn't be done, or a give-back that was cut off, runs no check that would do it."""
+        for files, entry, given in ((("undo-missing",), "mars.conf", True), ((), "mars.conf", True),
+                                    ((), "mars+2-1.conf", False), (("undoing",), "mars.conf", False)):
+            with self.subTest(files=files, entry=entry), tempfile.TemporaryDirectory() as folder:
+                state = Path(folder)
+                (state / "esp/loader/entries").mkdir(parents=True)
+                (state / "esp/loader/entries" / entry).write_text("title Mars\n")
+                for name in files:
+                    (state / name).write_text("7\tu-u\n")
+                (state / "windows-first").write_text("default\n")
+                self.ask(f"set -- {folder}\n{self.AFTER}\nafter")
+                self.assertEqual((state / "LoaderEntryDefault").exists(), given)
+                self.assertEqual((state / "windows-first").exists(), not given)
+        self.assertIn("ConditionPathExists=|/var/lib/mars-boot/windows-first\n",
+                      (UNDO / "mars-undo-after.service").read_text())
+
+    def test_an_undo_taken_back_gives_the_boot_choices_back_unless_mars_is_being_tried(self):
+        code = ("esp=$state/esp; read_undoing() { armed= armed_before= armed_state=armed armed_entry=- armed_default=mars.conf; }; "
+                "undo_ran() { return 1; }; undo_numbers() { :; }; write_history() { :; }; sync() { :; }; "
+                "bootctl() { echo \"$2\" >\"$state/LoaderEntryDefault\"; }; armed=; read_undoing; unarm")
+        for entry, given in (("mars.conf", True), ("mars+2-1.conf", False)):
+            with self.subTest(entry=entry), tempfile.TemporaryDirectory() as folder:
+                state = Path(folder)
+                (state / "esp/loader/entries").mkdir(parents=True)
+                (state / "esp/loader/entries" / entry).write_text("title Mars\n")
+                (state / "windows-first").write_text("preferred\n")
+                (state / "undoing").write_text("7\n")
+                self.ask(f"set -- {folder}\n{self.LOADER}\n{code}")
+                self.assertEqual((state / "LoaderEntryPreferred").exists(), given)
+                self.assertEqual((state / "LoaderEntryDefault").exists(), given)
+                self.assertEqual((state / "windows-first").exists(), not given)
 
     def test_sleep_lets_go_of_windows_partition_too(self):
         mounted = {"--fstab -n -t vfat -M /boot": "x", "--fstab -n -t vfat -M /efi": "x",
@@ -202,16 +313,16 @@ class Disk(unittest.TestCase):
             script = (UNDO / "mars-undo").read_text()
             body = script[script.index("restore_kernels() {"):script.index("undone_count() {")]
             for old, new in (("/usr/lib/modules", f"{root}/modules"), ("/etc/mkinitcpio.d", f"{root}/presets"),
-                             ('"$esp" = /boot', f'"$esp" = {root}/boot')):
+                             ('rm -f "$kernels_owed"', 'echo done'), (': >"$kernels_owed"', "echo owed")):
                 self.assertIn(old, body)
                 body = body.replace(old, new)
             said = self.ask(f"{body}\nesp={root}/boot; sync() {{ :; }}; restore_kernels",
                             pacman={f"-Qqo {root}/modules/6.1/vmlinuz": "linux",
                                     f"-Qqo {root}/modules/6.3/vmlinuz": "other"})
-            self.assertEqual(said, "")
-            full = self.ask(f"{body}\nesp={root}/boot; cmp() {{ return 1; }}; esp_put() {{ return 1; }}; restore_kernels || echo again",
+            self.assertEqual(said, "done")
+            full = self.ask(f"{body}\nesp={root}/boot; cmp() {{ return 1; }}; esp_put() {{ return 1; }}; restore_kernels",
                             pacman={f"-Qqo {root}/modules/6.1/vmlinuz": "linux"})
-            self.assertEqual(full, "again")
+            self.assertEqual(full, "owed")
             self.assertEqual({path.name: path.read_text() for path in (root / "boot").iterdir()}, {"vmlinuz-linux": "old"})
 
     def test_the_installer_s_mark_is_the_one_the_hook_s_drop_in_looks_for(self):
