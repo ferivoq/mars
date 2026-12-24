@@ -664,7 +664,7 @@ if [ "$mode" = check ]; then
   [ -d /var/lib/mars-drivers ] || pending+=("/var/lib/mars-drivers (Settings > Drivers: a driver trial and the way back)")
   systemctl is-enabled -q mars-drivers-boot.service 2>/dev/null ||
     pending+=("enable mars-drivers-boot (a driver trial not kept goes back to the built-in driver)")
-  for socket in "mars-energy.socket (CPU energy readings for Activity, the power panel and the camera)" "mars-power.socket (power mode and charge limit)" "mars-locale.socket (language and formats)" "mars-firewall.socket (Settings > Firewall)" "mars-wifi-network.socket (a Wi-Fi network's address, password and DNS)" "mars-fingerprint.socket (Settings > Fingerprint, administrator prompts)" "mars-secureboot.socket (turning Secure Boot on)"; do
+  for socket in "mars-energy.socket (CPU energy readings for Activity, the power panel and the camera)" "mars-power.socket (power mode, charge limit and when a sleep hibernates)" "mars-locale.socket (language and formats)" "mars-firewall.socket (Settings > Firewall)" "mars-wifi-network.socket (a Wi-Fi network's address, password and DNS)" "mars-fingerprint.socket (Settings > Fingerprint, administrator prompts)" "mars-secureboot.socket (turning Secure Boot on)"; do
     systemctl is-enabled -q "${socket%% *}" 2>/dev/null || pending+=("enable $socket")
     systemctl is-active -q "${socket%% *}" 2>/dev/null || pending+=("start $socket")
   done
@@ -1124,9 +1124,9 @@ fi
 # What stays root-only, handed to users one connection at a time; nothing runs until something
 # connects. mars-energy.socket: one reading of the energy counters (/usr/lib/mars/root/energy), at most
 # five a second across every reader, for Activity, the power panel, the camera and
-# mars-power-bench. mars-power.socket: the power mode, the charge limit and the
-# firmware switches, written for wheel (/usr/lib/mars/root/power checks each against what the machine
-# offers), for the power panel. mars-locale.socket: the language and formats, generated and set
+# mars-power-bench. mars-power.socket: the power mode, the charge limit, when a sleep
+# hibernates and the firmware switches, written for wheel (/usr/lib/mars/root/power checks each against what the machine
+# offers), for the power panel and Settings > Lock & Sleep. mars-locale.socket: the language and formats, generated and set
 # for wheel (/usr/lib/mars/root/locale takes only a UTF-8 locale glibc lists), for Settings > Date &
 # Language. mars-firewall.socket: the firewall's state for anyone, and its switches as polkit
 # allows the caller (/usr/lib/mars/root/firewall), for Settings > Firewall. mars-wifi-network.socket: a
