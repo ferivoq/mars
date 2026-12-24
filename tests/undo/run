@@ -2088,8 +2088,17 @@ section_windows() {
   [ "$(standin_version)" = 4 ] && [ "$(starts_first)" = "auto-windows auto-windows " ] ||
     fail "after the undo: standin $(standin_version), first $(starts_first)"
   pass "a broken update was undone by itself, and Windows is first again after it"
-  vm 'sudo bootctl set-default "" && f=/sys/firmware/efi/efivars/LoaderEntryPreferred-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f &&
-    sudo chattr -i $f && sudo rm $f && sudo rm -r $(sudo bootctl --print-esp-path)/EFI/Microsoft' || fail "couldn't take the stand-in away"
+  local clear='sudo bootctl set-default "" && f=/sys/firmware/efi/efivars/LoaderEntryPreferred-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f &&
+    sudo chattr -i $f && sudo rm $f'
+  # as a cut leaves it: noted, and not first
+  vm "$clear"' && printf "default\npreferred\n" | sudo tee /var/lib/mars-boot/windows-first >/dev/null && sudo sync' ||
+    fail "couldn't leave Windows noted only"
+  reboot_vm
+  vm 'for _ in $(seq 30); do sudo test -e /var/lib/mars-boot/windows-first || break; sleep 2; done'
+  [ "$(starts_first)" = "auto-windows auto-windows " ] && vm '! sudo test -e /var/lib/mars-boot/windows-first' ||
+    fail "a start after a cut left first: $(starts_first)"
+  pass "a give-back that was cut off is done at the next start"
+  vm "$clear"' && sudo rm -r $(sudo bootctl --print-esp-path)/EFI/Microsoft' || fail "couldn't take the stand-in away"
   vm 'sudo pacman -U --noconfirm ~/standin/2/*.pkg.tar.zst' >/dev/null 2>&1 && settle || fail "couldn't go back to version 2"
 }
 
