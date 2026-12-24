@@ -2,6 +2,7 @@
 mod fake_le;
 pub(crate) mod le_bluetooth;
 mod le_bluez;
+mod le_side;
 mod opening;
 mod owner;
 mod reading;

@@ -105,6 +105,11 @@ pub trait LeBluetooth: Clone + Send + Sync + 'static {
         value: &[u8],
     ) -> impl Future<Output = Result<(), BluezError>> + Send;
 
+    fn adverts_kept(
+        &self,
+        device: &str,
+    ) -> impl Future<Output = Result<Vec<Advert>, BluezError>> + Send;
+
     fn discover(
         &self,
         device: &str,

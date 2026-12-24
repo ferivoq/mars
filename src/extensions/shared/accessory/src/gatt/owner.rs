@@ -14,6 +14,8 @@ use super::Resolved;
 use super::le_bluetooth::Call;
 use super::le_bluetooth::Flag;
 use super::le_bluetooth::LeBluetooth;
+use super::le_side;
+use super::le_side::LeSide;
 use super::opening;
 use super::set_up;
 use super::set_up::Progress;
@@ -47,7 +49,7 @@ pub(super) struct Owner<G> {
     pub(super) one_search: Arc<Mutex<()>>,
     pub(super) wishes: UnboundedReceiver<Wish>,
     pub(super) waiting: VecDeque<Wish>,
-    pub(super) le_pending: bool,
+    pub(super) le: LeSide,
     pub(super) stopping: bool,
 }
 
@@ -74,7 +76,7 @@ impl<G: LeBluetooth> Owner<G> {
         if reply.is_closed() {
             return;
         }
-        let opening = opening::open(&self.bluez, &self.device, self.named, &mut self.le_pending);
+        let opening = opening::open(&self.bluez, &self.device, self.named, &mut self.le);
         let leaving = left(&mut self.wishes, &mut self.waiting, CutBy::AnyLeaving);
         let opened = tokio::select! {
             biased;
@@ -92,7 +94,7 @@ impl<G: LeBluetooth> Owner<G> {
                 }
             }
             Some(Err(error)) => {
-                let le_was_touched = self.le_pending || !error.left_le_alone();
+                let le_was_touched = self.le.pending || !error.left_le_alone();
                 answer(reply, Err(error.into()));
                 if le_was_touched {
                     self.let_le_go().await;
@@ -116,7 +118,8 @@ impl<G: LeBluetooth> Owner<G> {
     }
 
     async fn paired(&mut self, progress: &mut Progress) -> Result<(), SetUpError> {
-        if self.bluez.flag(&self.device, Flag::LeBonded).await? {
+        let bonded = le_side::bonded(&self.bluez, &self.device, self.named);
+        if bonded.await?.is_some() {
             return Ok(());
         }
         let one_search = Arc::clone(&self.one_search);
@@ -144,7 +147,10 @@ impl<G: LeBluetooth> Owner<G> {
             paired = time::timeout_at(deadline, pairing) => Ok(paired),
         };
         let classic_was_up = in_time(paired.map_err(|leaving| self.left_by(leaving))?)?;
-        let finishing = set_up::finished(&self.bluez, &self.device, classic_was_up);
+        let bonded = le_side::bonded(&self.bluez, &self.device, self.named);
+        self.le.object = bonded.await?.unwrap_or(le_side);
+        let finishing =
+            set_up::finished(&self.bluez, &self.device, &self.le.object, classic_was_up);
         let leaving = left(&mut self.wishes, &mut self.waiting, CutBy::StoppingOnly);
         tokio::select! {
             biased;
@@ -168,7 +174,7 @@ impl<G: LeBluetooth> Owner<G> {
             return;
         };
         match set_up::letting_go_of(&self.device, &le_side) {
-            Call::DisconnectLe => self.le_pending = true,
+            Call::DisconnectLe => self.le.pending = true,
             call => self.undone(&le_side, call).await,
         }
     }
@@ -176,17 +182,17 @@ impl<G: LeBluetooth> Owner<G> {
     async fn let_le_go(&mut self) {
         let is_up = self.le_is_up().await;
         if is_up || self.le_comes_up_late().await {
-            self.le_pending = false;
-            self.undone(&self.device, Call::DisconnectLe).await;
+            self.le.pending = false;
+            self.undone(&self.le.object, Call::DisconnectLe).await;
         }
     }
 
     async fn le_comes_up_late(&mut self) -> bool {
         let is_taken_over = self.waiting.iter().any(needs_le);
-        if is_taken_over || !mem::take(&mut self.le_pending) {
+        if is_taken_over || !mem::take(&mut self.le.pending) {
             return false;
         }
-        let mut changes = match self.bluez.changes(&self.device).await {
+        let mut changes = match self.bluez.changes(&self.le.object).await {
             Ok(changes) => changes,
             Err(error) => {
                 log::warn!("{}: watching for a late LE link: {error}", self.device);
@@ -211,7 +217,7 @@ impl<G: LeBluetooth> Owner<G> {
             match wish {
                 Some(Wish::LetGo(leaving)) => self.stopping = is_a_stop(leaving),
                 Some(wish) => {
-                    self.le_pending = true;
+                    self.le.pending = true;
                     self.waiting.push_back(wish);
                     return false;
                 }
@@ -221,7 +227,7 @@ impl<G: LeBluetooth> Owner<G> {
     }
 
     async fn le_is_up(&self) -> bool {
-        let is_up = self.bluez.flag(&self.device, Flag::LeConnected).await;
+        let is_up = self.bluez.flag(&self.le.object, Flag::LeConnected).await;
         is_up.unwrap_or_else(|error| {
             log::info!("{}: reading whether LE is up: {error}", self.device);
             false

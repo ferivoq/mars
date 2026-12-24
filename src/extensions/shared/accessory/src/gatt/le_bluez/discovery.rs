@@ -22,8 +22,7 @@ pub(super) async fn start(
     le: &LeBluez,
     device: &str,
 ) -> Result<UnboundedReceiver<Advert>, BluezError> {
-    let adapter = bluez::property(&le.bus, device, (bluez::DEVICE, "Adapter")).await?;
-    let adapter = OwnedObjectPath::try_from(adapter).map_err(zbus::Error::from)?;
+    let adapter = adapter_of(le, device).await?;
     let added = super::signals_of_bluez(OBJECT_MANAGER, "InterfacesAdded")?
         .path("/")?
         .build();
@@ -33,16 +32,34 @@ pub(super) async fn start(
         .build();
     let added = le.followed(added).await?;
     let changed = le.followed(changed).await?;
-    let under = format!("{adapter}/");
     let (adverts, receiver) = mpsc::unbounded_channel();
-    tokio::spawn(forward(added, changed, under.clone(), adverts.clone()));
-    for (path, interfaces) in le.managed().await? {
-        if let Some(advert) = of_device(&path, interfaces, &under) {
-            send_if_listening(&adverts, advert);
-        }
+    tokio::spawn(forward(
+        added,
+        changed,
+        under(adapter.as_str()),
+        adverts.clone(),
+    ));
+    for advert in kept(le, adapter.as_str()).await? {
+        send_if_listening(&adverts, advert);
     }
     scan(le, adapter.as_str()).await?;
     Ok(receiver)
+}
+
+pub(super) async fn adapter_of(le: &LeBluez, device: &str) -> Result<OwnedObjectPath, BluezError> {
+    let adapter = bluez::property(&le.bus, device, (bluez::DEVICE, "Adapter")).await?;
+    Ok(OwnedObjectPath::try_from(adapter).map_err(zbus::Error::from)?)
+}
+
+pub(super) async fn kept(le: &LeBluez, adapter: &str) -> Result<Vec<Advert>, BluezError> {
+    let under = under(adapter);
+    let managed = le.managed().await?.into_iter();
+    let adverts = managed.filter_map(|(path, interfaces)| of_device(&path, interfaces, &under));
+    Ok(adverts.collect())
+}
+
+fn under(adapter: &str) -> String {
+    format!("{adapter}/")
 }
 
 async fn scan(le: &LeBluez, adapter: &str) -> Result<(), BluezError> {

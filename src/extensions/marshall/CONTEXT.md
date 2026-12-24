@@ -14,9 +14,10 @@ in `../shared/accessory/CONTEXT.md`; opening the LE side, the second bond and `s
 
 ## Where the facts come from
 
-The vendor publishes none of this. Two sources, facts and numbers only, no code:
+The vendor publishes none of this. The sources, facts and numbers only, no code:
 
 - **Measured**: an Emberton II, read and written by hand on 2026-12-22.
+- **Measured on a MAJOR V**, 2026-12-25: its LE side and what it lists, nothing written.
 - **Read**: how the vendor's Android app (3.9.2) behaves: which characteristic it reads and
   writes for each setting, and with which bytes.
 
@@ -28,7 +29,8 @@ The vendor publishes none of this. Two sources, facts and numbers only, no code:
 | Everything in `aa00` needs a bonded, encrypted LE link; `180a` and `180f` do not | Measured |
 | The advert's layout under company `0x065A` | Measured |
 | Reading a characteristic no control needs (`aa10`) dropped the link | Measured |
-| The new family and its service `fccd` | Read |
+| The new family: the MAJOR V lists `0017` and `002f`, both read, write and notify | Measured |
+| The MAJOR V's LE side has a fixed random address of its own and never merges with the classic device | Measured |
 | Stack mode values 2 and 3 | Read |
 | Noise, its levels, bass and treble, the equalizer in both schemes, the custom bands, placement, night mode, touch lock, battery preservation | Read |
 | The earbuds' right, left and case battery levels | Read |

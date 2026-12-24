@@ -14,6 +14,8 @@ use super::le_bluetooth::Change;
 use super::le_bluetooth::Flag;
 use super::le_bluetooth::LeBluetooth;
 use super::le_bluetooth::Listed;
+use super::le_side;
+use super::le_side::LeSide;
 use super::reading;
 use crate::bluez::BluezError;
 use crate::transport::Unopened;
@@ -57,40 +59,34 @@ impl From<OpenError> for Unopened {
     }
 }
 
-struct LeSide<'open> {
-    pending: &'open mut bool,
-    up_since: Option<Instant>,
-}
-
 pub(super) async fn open<G: LeBluetooth>(
     bluez: &G,
     device: &str,
     named: Characteristics,
-    le_pending: &mut bool,
+    le: &mut LeSide,
 ) -> Result<Resolved, OpenError> {
     if !bluez.flag(device, Flag::ClassicConnected).await? {
         return Err(OpenError::NotConnected);
     }
-    if !bluez.flag(device, Flag::LeBonded).await? {
-        return Err(OpenError::NotBonded);
+    let bonded = le_side::bonded(bluez, device, named).await?;
+    le.object = bonded.ok_or(OpenError::NotBonded)?;
+    let mut sounds = bluez.changes(device).await?;
+    if le.object == device {
+        prefer_classic(bluez, device).await;
     }
-    let mut changes = bluez.changes(device).await?;
-    prefer_classic(bluez, device).await;
-    if !bluez.flag(device, Flag::LeConnected).await? {
-        sound_had_its_turn(bluez, device, &mut changes).await?;
+    if !bluez.flag(&le.object, Flag::LeConnected).await? {
+        sound_had_its_turn(bluez, device, &mut sounds).await?;
         if !bluez.flag(device, Flag::ClassicConnected).await? {
             return Err(OpenError::NotConnected);
         }
     }
+    let mut changes = bluez.changes(&le.object).await?;
     let deadline = Instant::now() + OPEN_WITHIN;
-    let mut le = LeSide {
-        pending: le_pending,
-        up_since: None,
-    };
-    let exporting = exported(bluez, device, named, &mut changes, &mut le);
+    let mut up_since = None;
+    let exporting = exported(bluez, named, &mut changes, le, &mut up_since);
     let listed = match time::timeout_at(deadline, exporting).await {
         Ok(listed) => listed?,
-        Err(_) => listed_at_the_deadline(bluez, device, named, le.up_since).await?,
+        Err(_) => listed_at_the_deadline(bluez, &le.object, named, up_since).await?,
     };
     let held = held(bluez, device, named, listed).await;
     let reads = reading::begun(bluez.clone());
@@ -146,19 +142,19 @@ async fn heard(changes: &mut UnboundedReceiver<Change>, awaited: &Change) -> boo
 
 async fn exported<G: LeBluetooth>(
     bluez: &G,
-    device: &str,
     named: Characteristics,
     changes: &mut UnboundedReceiver<Change>,
-    le: &mut LeSide<'_>,
+    le: &mut LeSide,
+    up_since: &mut Option<Instant>,
 ) -> Result<Vec<Listed>, OpenError> {
     loop {
-        if !bluez.flag(device, Flag::LeConnected).await? {
-            le.up_since = None;
-            *le.pending = true;
-            match bluez.call(device, Call::ConnectLe).await {
+        if !bluez.flag(&le.object, Flag::LeConnected).await? {
+            *up_since = None;
+            le.pending = true;
+            match bluez.call(&le.object, Call::ConnectLe).await {
                 Ok(()) | Err(BluezError::Underway) => {}
                 Err(error) => {
-                    *le.pending = matches!(error, BluezError::Unanswered(_));
+                    le.pending = matches!(error, BluezError::Unanswered(_));
                     return Err(error.into());
                 }
             }
@@ -168,10 +164,10 @@ async fn exported<G: LeBluetooth>(
             }
             continue;
         }
-        *le.pending = false;
-        le.up_since.get_or_insert_with(Instant::now);
-        let listed = named_among(bluez.characteristics(device).await?, named);
-        let resolved = bluez.flag(device, Flag::ServicesResolved).await?;
+        le.pending = false;
+        up_since.get_or_insert_with(Instant::now);
+        let listed = named_among(bluez.characteristics(&le.object).await?, named);
+        let resolved = bluez.flag(&le.object, Flag::ServicesResolved).await?;
         if resolved && !listed.is_empty() && settled(changes).await {
             return Ok(listed);
         }
@@ -195,14 +191,14 @@ async fn settled(changes: &mut UnboundedReceiver<Change>) -> bool {
 
 async fn listed_at_the_deadline<G: LeBluetooth>(
     bluez: &G,
-    device: &str,
+    le_object: &str,
     named: Characteristics,
     le_up_since: Option<Instant>,
 ) -> Result<Vec<Listed>, OpenError> {
     let had_time = le_up_since.is_some_and(|since| since.elapsed() >= EXPORTED_WITHIN);
-    let le_up = bluez.flag(device, Flag::LeConnected).await?;
-    if had_time && le_up && bluez.flag(device, Flag::ServicesResolved).await? {
-        return Ok(named_among(bluez.characteristics(device).await?, named));
+    let le_up = bluez.flag(le_object, Flag::LeConnected).await?;
+    if had_time && le_up && bluez.flag(le_object, Flag::ServicesResolved).await? {
+        return Ok(named_among(bluez.characteristics(le_object).await?, named));
     }
     Err(OpenError::Unresolved(OPEN_WITHIN))
 }

@@ -68,6 +68,12 @@ impl FakeLe {
     }
 
     #[must_use]
+    pub fn with_le_side_apart_at(self, object_path: &str) -> FakeLe {
+        self.state().apart = Some(object_path.to_string());
+        self
+    }
+
+    #[must_use]
     pub fn refusing_writes_to(self, uuid: &str) -> FakeLe {
         self.state().writes_refused.push(uuid.to_string());
         self

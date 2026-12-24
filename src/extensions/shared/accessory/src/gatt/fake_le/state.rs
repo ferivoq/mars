@@ -33,6 +33,7 @@ pub(super) struct Characteristic {
 pub(super) struct State {
     pub(super) on: Vec<Flag>,
     pub(super) quirks: Vec<Quirk>,
+    pub(super) apart: Option<String>,
     pub(super) prefers_classic: bool,
     pub(super) discovering: bool,
     pub(super) characteristics: Vec<Characteristic>,
@@ -71,7 +72,24 @@ impl State {
 
     pub(super) fn turn(&mut self, flag: Flag, on: bool) {
         self.set(flag, on);
-        self.tell(None, &Change::Flag { flag, on });
+        let change = Change::Flag { flag, on };
+        match self
+            .apart
+            .clone()
+            .filter(|_| flag != Flag::ClassicConnected)
+        {
+            Some(apart) => self.tell(Some(&apart), &change),
+            None => self.tell(None, &change),
+        }
+    }
+
+    pub(super) fn is_on(&self, object: &str, flag: Flag) -> bool {
+        let is_there = flag == Flag::ClassicConnected || self.has_le_at(object);
+        is_there && self.on.contains(&flag)
+    }
+
+    pub(super) fn has_le_at(&self, object: &str) -> bool {
+        self.apart.as_ref().is_none_or(|apart| apart == object)
     }
 
     pub(super) fn bring_le_up(&mut self) {
@@ -83,6 +101,9 @@ impl State {
 
     pub(super) fn called(&mut self, object: &str, call: Call) -> Result<(), BluezError> {
         match call {
+            Call::ConnectLe | Call::DisconnectLe if !self.has_le_at(object) => {
+                Err(failure("org.freedesktop.DBus.Error.UnknownObject"))
+            }
             Call::ConnectLe => self.connect_le(),
             Call::DisconnectLe if !self.on.contains(&Flag::LeConnected) => {
                 Err(failure("org.bluez.Error.NotConnected"))
@@ -145,6 +166,9 @@ impl State {
         let advertised = self.adverts.iter().any(|advert| advert.device == object);
         if !advertised || self.quirks.contains(&Quirk::PairFails) {
             return Err(failure("org.bluez.Error.AuthenticationFailed"));
+        }
+        if self.is_on(object, Flag::LeBonded) {
+            return Err(failure("org.bluez.Error.AlreadyExists"));
         }
         if !self.quirks.contains(&Quirk::BondsLate) {
             self.turn(Flag::LeBonded, true);

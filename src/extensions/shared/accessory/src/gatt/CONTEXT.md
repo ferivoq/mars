@@ -35,6 +35,22 @@ what is the same for both transports; this file holds what only this one does.
 - A `StartNotify` that fails does not fail the open: the characteristic is `notify: false` and
   the failure is logged. `InProgress` counts as subscribed.
 
+## Where the LE side is
+
+`le_side::bonded` answers it, afresh for every open and set-up:
+
+- On the classic device's own object, when `Bearer.LE1.Bonded` is true there: BlueZ merged the
+  two (measured: Marshall Emberton II).
+- Else on an object of its own: one BlueZ holds an advert of that `is_advert_of` says is this
+  device's, and that is LE-bonded. An accessory that keeps a second, fixed address for LE is
+  never merged (measured: Marshall MAJOR V).
+- Else nowhere, which is `NeedsSetup`. BlueZ does not keep adverts over its own restart, so an
+  LE side of its own can be bonded and still not be known; a set-up's search hears it again and
+  then neither connects nor pairs.
+
+Below, `Bearer.LE1`, `ServicesResolved` and the characteristics are those of the object the LE
+side is on; the classic link and the sound are always the classic device's.
+
 ## One owner per device
 
 Nothing but a device's owner (`owner.rs`) connects, sets up or disconnects its LE side.
@@ -75,11 +91,11 @@ The event loop only notes a wish; it never waits for BlueZ.
 Every attempt, after `services_read` left the device supported (`opening.rs`):
 
 1. `Bearer.BREDR1.Connected` must be true; else the attempt fails, as for a serial port.
-2. `Bearer.LE1.Bonded` false, or no LE bearer at all, is `Link::NeedsSetup`. Everything in the
+2. No bonded LE side ("Where the LE side is") is `Link::NeedsSetup`. Everything in the
    vendor service needs a bonded, encrypted LE link, and the LE side has its own bond, apart
    from the classic one. Nothing more is asked of BlueZ until `set_up`.
 3. The device's signals are followed from here on (below).
-4. `Device1.PreferredBearer` is set to `bredr` when it isn't. Once LE-bonded, BlueZ connects LE
+4. On a merged object `Device1.PreferredBearer` is set to `bredr` when it isn't. Once LE-bonded, BlueZ connects LE
    by itself whenever the accessory advertises (back within 0.5 s of a disconnect, and
    `Device1.Connected` true with no sound link); with `bredr` preferred it stays down until
    asked. A failure to set it is logged and the attempt goes on: the controls work without it.
@@ -122,9 +138,11 @@ by now is done at once. Else, within one minute:
    the search runs again.
 3. `Device1.Pair` (no question is asked: Just Works). Pairing with the LE link down fails,
    because BlueZ then tries the classic side.
-4. BlueZ merges the LE side into the classic device's object (same path, both bearers bonded);
-   `Bearer.LE1.Bonded` there is waited for, 20 s at most.
-5. `PreferredBearer` to `bredr`, and when the classic link was up before `Pair` and is down
+   An object that is LE-bonded already is neither connected nor paired: BlueZ answers
+   `AlreadyExists`.
+4. BlueZ merges the LE side into the classic device's object (same path, both bearers bonded) or
+   leaves it on its own; `Bearer.LE1.Bonded` on either is waited for, 20 s at most.
+5. `PreferredBearer` to `bredr` on a merged object, and when the classic link was up before `Pair` and is down
    now (pairing can drop it once), `Bearer.BREDR1.Connect` once. A classic link that was
    already down is left down: the person disconnected. This step is outside the minute and
    cannot fail the set-up: the bond is there by now.
@@ -176,7 +194,8 @@ while a connect is underway (`holding_le_down`, `release_le`), be resolved by cl
 nothing exported yet (`resolved_by_classic`, `withholding_characteristics`, `export(device,
 count)`), take its time to disconnect (`disconnecting_le_in`), fail a `StartNotify`
 (`failing_notify_of`), fail the first connect of an advertised object (`flaky_at`), bond late
-(`bonding_late`, `bond`) and lose the classic link (`lose_classic`). It has a sound link unless
+(`bonding_late`, `bond`), lose the classic link (`lose_classic`) and keep its LE side on an
+object of its own (`with_le_side_apart_at`). It has a sound link unless
 `without_sound`, until `start_sound`. `asked()` also notes
 `Disconnect <path>`.
 

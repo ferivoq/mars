@@ -51,8 +51,8 @@ impl LeBluetooth for FakeLe {
         Ok(FakeLe::ADDRESS)
     }
 
-    async fn flag(&self, _device: &str, flag: Flag) -> Result<bool, BluezError> {
-        Ok(self.state().on.contains(&flag))
+    async fn flag(&self, device: &str, flag: Flag) -> Result<bool, BluezError> {
+        Ok(self.state().is_on(device, flag))
     }
 
     async fn has_sound(&self, _device: &str) -> Result<bool, BluezError> {
@@ -85,6 +85,9 @@ impl LeBluetooth for FakeLe {
 
     async fn characteristics(&self, device: &str) -> Result<Vec<Listed>, BluezError> {
         let state = self.state();
+        if !state.has_le_at(device) {
+            return Ok(Vec::new());
+        }
         let exported = state.exported.unwrap_or(state.characteristics.len());
         let listed = state.characteristics.iter().take(exported);
         let listed = listed.map(|held| Listed {
@@ -132,6 +135,10 @@ impl LeBluetooth for FakeLe {
             state.written.push((uuid, value.to_vec()));
         }
         self.unless_silent(characteristic).await
+    }
+
+    async fn adverts_kept(&self, _device: &str) -> Result<Vec<Advert>, BluezError> {
+        Ok(self.state().adverts.clone())
     }
 
     async fn discover(&self, _device: &str) -> Result<UnboundedReceiver<Advert>, BluezError> {

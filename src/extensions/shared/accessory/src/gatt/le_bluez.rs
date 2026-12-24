@@ -203,6 +203,11 @@ impl LeBluetooth for LeBluez {
         Ok(())
     }
 
+    async fn adverts_kept(&self, device: &str) -> Result<Vec<Advert>, BluezError> {
+        let adapter = discovery::adapter_of(self, device).await?;
+        discovery::kept(self, adapter.as_str()).await
+    }
+
     async fn discover(&self, device: &str) -> Result<UnboundedReceiver<Advert>, BluezError> {
         discovery::start(self, device).await
     }

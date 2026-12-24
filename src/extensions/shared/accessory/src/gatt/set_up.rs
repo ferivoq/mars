@@ -51,7 +51,8 @@ pub(super) async fn reached<G: LeBluetooth>(
         let advertising = advertised(bluez, device, named, address, &gone);
         let le_side = searched(bluez, device, progress, advertising).await?;
         progress.le_side = Some(le_side.clone());
-        if connected(bluez, device, &le_side).await {
+        let is_bonded = bluez.flag(&le_side, Flag::LeBonded).await?;
+        if is_bonded || connected(bluez, device, &le_side).await {
             return Ok(le_side);
         }
         if let Err(error) = bluez.call(&le_side, letting_go_of(device, &le_side)).await {
@@ -67,14 +68,23 @@ pub(super) async fn paired<G: LeBluetooth>(
     device: &str,
     le_side: &str,
 ) -> Result<bool, SetUpError> {
-    let mut changes = bluez.changes(device).await?;
+    let mut merged = bluez.changes(device).await?;
+    let mut apart = bluez.changes(le_side).await?;
     let classic_was_up = bluez.flag(device, Flag::ClassicConnected).await?;
+    if is_bonded(bluez, device, le_side).await? {
+        return Ok(classic_was_up);
+    }
     match bluez.call(le_side, Call::Pair).await {
         Ok(()) | Err(BluezError::Underway) => {}
         Err(error) => return Err(error.into()),
     }
-    if !bluez.flag(device, Flag::LeBonded).await? {
-        let bonding = opening::turned_on(&mut changes, Flag::LeBonded);
+    if !is_bonded(bluez, device, le_side).await? {
+        let bonding = async {
+            tokio::select! {
+                bonded = opening::turned_on(&mut merged, Flag::LeBonded) => bonded,
+                bonded = opening::turned_on(&mut apart, Flag::LeBonded) => bonded,
+            }
+        };
         let bonded = time::timeout(BOND_WITHIN, bonding).await;
         if !matches!(bonded, Ok(true)) {
             return Err(SetUpError::NotBonded(BOND_WITHIN));
@@ -83,8 +93,24 @@ pub(super) async fn paired<G: LeBluetooth>(
     Ok(classic_was_up)
 }
 
-pub(super) async fn finished<G: LeBluetooth>(bluez: &G, device: &str, classic_was_up: bool) {
-    opening::prefer_classic(bluez, device).await;
+async fn is_bonded<G: LeBluetooth>(
+    bluez: &G,
+    device: &str,
+    le_side: &str,
+) -> Result<bool, BluezError> {
+    let merged = bluez.flag(device, Flag::LeBonded).await?;
+    Ok(merged || bluez.flag(le_side, Flag::LeBonded).await?)
+}
+
+pub(super) async fn finished<G: LeBluetooth>(
+    bluez: &G,
+    device: &str,
+    le_side: &str,
+    classic_was_up: bool,
+) {
+    if le_side == device {
+        opening::prefer_classic(bluez, device).await;
+    }
     if !classic_was_up {
         return;
     }

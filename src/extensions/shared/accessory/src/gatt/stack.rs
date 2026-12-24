@@ -19,6 +19,7 @@ use super::OpenLink;
 use super::Operation;
 use super::Resolved;
 use super::le_bluetooth::LeBluetooth;
+use super::le_side::LeSide;
 use super::owner::Owner;
 use super::owner::Wish;
 use super::reading::Wanted;
@@ -78,7 +79,10 @@ impl<G: LeBluetooth> Owners<G> {
                 one_search: Arc::clone(&self.one_search),
                 wishes: received,
                 waiting: VecDeque::new(),
-                le_pending: false,
+                le: LeSide {
+                    object: device.to_string(),
+                    pending: false,
+                },
                 stopping: false,
             };
             owners.spawn(owner.run());
