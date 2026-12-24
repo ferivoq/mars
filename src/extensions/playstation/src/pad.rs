@@ -51,8 +51,6 @@ use super::roll::Motors;
 use super::sample::Sample;
 use super::saved;
 use super::settings::Settings;
-use super::users;
-use super::users::User;
 
 const BLUEZ: &str = "org.bluez";
 const DEVICE: &str = "org.bluez.Device1";
@@ -60,7 +58,6 @@ const ANSWER_WITHIN: Duration = Duration::from_secs(5);
 const WRITE_WITHIN: Duration = Duration::from_secs(2);
 const LOOKS_FOR_THE_NODE: u32 = 25;
 const LOOK_AGAIN_AFTER: Duration = Duration::from_millis(200);
-const USERS_SETTLE_FOR: Duration = Duration::from_millis(700);
 const REPORT_WITHIN: Timespec = Timespec {
     tv_sec: 0,
     tv_nsec: 300_000_000,
@@ -78,11 +75,10 @@ pub(super) struct Models(pub &'static [&'static str]);
 pub(super) enum Heard {
     Present {
         bus: Bus,
+        address: String,
         file: PathBuf,
         saved: Option<Settings>,
-        user: Option<User>,
     },
-    UsedBy(Option<User>),
     Felt(Option<Sample>),
     Gone,
 }
@@ -174,39 +170,29 @@ impl Stack<Pad> for Computer {
         let address = self.address_of(target.device).await.map_err(failed)?;
         let (node, file) = self.node_of(target.named, &address).await.map_err(failed)?;
         let watch = Inotify::new().and_then(|inotify| {
-            let changes = Watch::OPEN | Watch::CLOSE_WRITE | Watch::CLOSE_NOWRITE | Watch::ATTRIB;
-            inotify.add(&node.path, changes)?;
+            inotify.add(&node.path, Watch::ATTRIB)?;
             Ok(inotify)
         });
         let watch = watch.map_err(|error| failed(format!("watching its device: {error}")))?;
         let kept = saved::file_of(&self.saved, &address);
-        let processes = self.root.join("proc");
-        let (path, keeps) = (node.path.clone(), kept.clone());
-        let read =
-            task::spawn_blocking(move || (users::user_of(&processes, &path), saved::read(&keeps)));
-        let (user, saved) = read.await.map_err(|error| failed(error.to_string()))?;
+        let keeps = kept.clone();
+        let read = task::spawn_blocking(move || saved::read(&keeps));
+        let saved = read.await.map_err(|error| failed(error.to_string()))?;
         let (heard, hearing) = mpsc::unbounded_channel();
         send_if_listening(
             &heard,
             Heard::Present {
                 bus: node.bus,
+                address,
                 file: kept,
                 saved,
-                user,
             },
         );
         let still = file
             .try_clone()
             .map_err(|error| failed(error.to_string()))?;
         let mut tasks = JoinSet::new();
-        tasks.spawn(follow_users(FollowedNode {
-            watch,
-            node: node.path,
-            file: still,
-            processes: self.root.join("proc"),
-            user,
-            heard: heard.clone(),
-        }));
+        tasks.spawn(tell_when_gone(watch, still, heard.clone()));
         Ok(Some(Handle {
             opened: Opened {
                 device: target.device.to_string(),
@@ -358,34 +344,15 @@ fn newest_report(mut node: &File) -> io::Result<Vec<u8>> {
     Ok(report[..read].to_vec())
 }
 
-struct FollowedNode {
-    watch: Inotify,
-    node: PathBuf,
-    file: File,
-    processes: PathBuf,
-    user: Option<User>,
-    heard: UnboundedSender<Heard>,
-}
-
-async fn follow_users(mut followed: FollowedNode) {
+async fn tell_when_gone(watch: Inotify, node: File, heard: UnboundedSender<Heard>) {
     loop {
-        if let Err(error) = followed.watch.events().await {
-            log::warn!("no longer following who uses the controller: {error}");
+        if let Err(error) = watch.events().await {
+            log::warn!("no longer following whether the controller is there: {error}");
             return;
         }
-        time::sleep(USERS_SETTLE_FOR).await;
-        if followed.file.metadata().is_ok_and(|node| node.nlink() == 0) {
-            send_if_listening(&followed.heard, Heard::Gone);
+        if node.metadata().is_ok_and(|node| node.nlink() == 0) {
+            send_if_listening(&heard, Heard::Gone);
             return;
-        }
-        let (processes, node) = (followed.processes.clone(), followed.node.clone());
-        let found = task::spawn_blocking(move || users::user_of(&processes, &node)).await;
-        let Ok(user) = found else {
-            return;
-        };
-        if user != followed.user {
-            followed.user = user;
-            send_if_listening(&followed.heard, Heard::UsedBy(user));
         }
     }
 }

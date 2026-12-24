@@ -9,15 +9,21 @@ use crate::sample::tests::resting;
 use crate::settings::TurnOff;
 
 const HALF_MINUTE: Duration = Duration::from_secs(30);
+const ADDRESS: &str = "AA:00:00:00:00:50";
 
-fn heard_of(bus: Bus, file: &Path, saved: Option<Settings>, user: Option<User>) -> DualSense {
+fn used_by(pad: &mut DualSense, user: Option<&str>) {
+    let users = user.map_or(json!({}), |user| json!({ADDRESS: user}));
+    pad.told(USERS, &json!({"users": users}));
+}
+
+fn heard_of(bus: Bus, file: &Path, saved: Option<Settings>, user: Option<&str>) -> DualSense {
     let mut pad = DualSense::of_product("sony-dualsense-wireless-controller-ps5");
-    let file = file.to_path_buf();
+    used_by(&mut pad, user);
     pad.received(&Heard::Present {
         bus,
-        file,
+        address: ADDRESS.to_string(),
+        file: file.to_path_buf(),
         saved,
-        user,
     });
     pad
 }
@@ -60,8 +66,8 @@ async fn a_controller_nobody_has_set_is_left_as_it_is() {
     assert_eq!(pad.link(), Link::Ready);
     assert_eq!(pad.wake_at(), None);
     assert_eq!(wait_for(&mut pad, HALF_MINUTE).await, []);
-    pad.received(&Heard::UsedBy(Some(User::Steam)));
-    pad.received(&Heard::UsedBy(None));
+    used_by(&mut pad, Some("steam"));
+    used_by(&mut pad, None);
     assert_eq!(asked(&mut pad), []);
 }
 
@@ -79,13 +85,13 @@ async fn saved_settings_are_put_back_once_the_controller_has_settled() {
 #[tokio::test(start_paused = true)]
 async fn another_app_has_the_controller_to_itself_and_the_settings_return_after_it() {
     let saved = never_off();
-    let steam = Some(User::Steam);
+    let steam = Some("steam");
     let mut pad = heard_of(Bus::Usb, nowhere(), Some(saved), steam);
     assert_eq!(wait_for(&mut pad, SETTLES_FOR).await, []);
     assert_eq!(pad.view()["used_by"], "Steam");
     let refused = pad.set_request(Control::Vibration, &json!(2));
     assert!(matches!(refused, Err(Refused::NotWhile(_))));
-    pad.received(&Heard::UsedBy(None));
+    used_by(&mut pad, None);
     assert_eq!(asked(&mut pad), [Request::PutBack(saved, None)]);
     assert_eq!(pad.view()["used_by"], Value::Null);
 }
@@ -184,9 +190,9 @@ async fn a_rainbow_moves_only_while_it_is_chosen_lit_and_nobody_else_has_the_con
         assert!(matches!(moved[..], [Request::PutBack(_, Some(_))]));
     }
     assert_eq!(pad.view(), shown);
-    pad.received(&Heard::UsedBy(Some(User::Steam)));
+    used_by(&mut pad, Some("steam"));
     assert_eq!(pad.wake_at(), None);
-    pad.received(&Heard::UsedBy(None));
+    used_by(&mut pad, None);
     assert_eq!(asked(&mut pad).len(), 1);
     assert!(pad.wake_at().is_some());
     let dark = Settings {

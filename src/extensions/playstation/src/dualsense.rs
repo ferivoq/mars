@@ -26,6 +26,7 @@ mod changes;
 mod view;
 
 const THEME: &str = "theme";
+const USERS: &str = "bluetooth-controllers";
 const SETTLES_FOR: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,6 +81,7 @@ enum PutBack {
 #[derive(Debug)]
 struct Present {
     bus: Bus,
+    address: String,
     file: PathBuf,
     user: Option<User>,
     put_back: PutBack,
@@ -93,6 +95,7 @@ struct Present {
 pub(super) struct DualSense {
     link: Link,
     theme: Option<Rgb>,
+    users: Value,
     settings: Settings,
     chosen: bool,
     present: Option<Present>,
@@ -118,6 +121,18 @@ impl DualSense {
             && present.user.is_none()
             && present.put_back == PutBack::No;
         cycles.then_some(present.step_at)
+    }
+
+    fn users_told(&mut self, users: &Value) {
+        self.users = users.clone();
+        let Some(present) = self.present.as_mut() else {
+            return;
+        };
+        let user = User::told(users, &present.address);
+        if user.is_none() && present.user.is_some() && self.chosen {
+            present.put_back = PutBack::Now;
+        }
+        present.user = user;
     }
 
     fn theme_told(&mut self, value: &Value) {
@@ -149,6 +164,7 @@ impl Accessory for DualSense {
         DualSense {
             link: Link::Trying { retries_made: 0 },
             theme: None,
+            users: Value::Null,
             settings: Settings::default(),
             chosen: false,
             present: None,
@@ -158,8 +174,10 @@ impl Accessory for DualSense {
     fn services_read(&mut self, _uuids: &[String]) {}
 
     fn told(&mut self, topic: &str, value: &Value) {
-        if topic == THEME {
-            self.theme_told(value);
+        match topic {
+            THEME => self.theme_told(value),
+            USERS => self.users_told(value),
+            _ => {}
         }
     }
 
@@ -180,9 +198,9 @@ impl Accessory for DualSense {
         match heard {
             Heard::Present {
                 bus,
+                address,
                 file,
                 saved,
-                user,
             } => {
                 self.settings = saved.unwrap_or_default();
                 self.chosen = saved.is_some();
@@ -194,8 +212,9 @@ impl Accessory for DualSense {
                 };
                 self.present = Some(Present {
                     bus: *bus,
+                    address: address.clone(),
                     file: file.clone(),
-                    user: *user,
+                    user: User::told(&self.users, address),
                     put_back,
                     step_at: now,
                     roll: false,
@@ -203,14 +222,6 @@ impl Accessory for DualSense {
                     turn_off: false,
                     idle: Idle::starting(now),
                 });
-            }
-            Heard::UsedBy(user) => {
-                if let Some(present) = self.present.as_mut() {
-                    present.user = *user;
-                    if user.is_none() && self.chosen {
-                        present.put_back = PutBack::Now;
-                    }
-                }
             }
             Heard::Felt(sample) => {
                 let turn_off = self.settings.turn_off;

@@ -52,9 +52,10 @@ Offsets into the 47-byte common part, each tried on a real DualSense:
 
 ## Another program (users.rs)
 
-A program holding the node writes its own lights. Opens and closes are watched with inotify, and
-`/proc/*/fd` then says who holds it. Until it lets go no change is taken; after that the settings
-are sent again. Steam holds it as long as Steam runs. A game that uses only the kernel's gamepad
+A program holding the node writes its own lights. The extension's unit can't see who holds it, so core
+says so in `bluetooth-controllers` (INTERFACE 3.8.2). Until the program lets go nothing is sent and no
+change is taken; after that the settings are sent again. Steam holds it as long as Steam runs, and
+keeps it: its own light settings and these would fight. A game that uses only the kernel's gamepad
 never opens the node, sets no lights, and still gets the chosen vibration strength.
 
 ## Turning off (idle.rs, sample.rs)

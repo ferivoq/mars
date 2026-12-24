@@ -7,7 +7,7 @@ commands = ["set", "retry"]
 controllers = "state"
 
 [uses]
-topics = ["bluetooth.devices", "theme"]
+topics = ["bluetooth.devices", "bluetooth-controllers", "theme"]
 
 [[ui]]
 name = "page"
