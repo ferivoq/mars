@@ -164,6 +164,7 @@ fn socket_inode(target: &Path) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use std::env;
+    use std::fmt::Write as _;
     use std::os::unix::fs::symlink;
     use std::path::PathBuf;
     use std::process;
@@ -189,9 +190,11 @@ mod tests {
         fn table(&self, name: &str, rows: &[(&str, &str, u32, u64)]) {
             let mut text = HEADER.to_string();
             for (local, state, owner, inode) in rows {
-                text += &format!(
-                    "   0: {local} 00000000:0000 {state} 00000000:00000000 00:00000000 00000000 {owner} 0 {inode} 1 0 100 0 0 10 0\n"
-                );
+                writeln!(
+                    text,
+                    "   0: {local} 00000000:0000 {state} 00000000:00000000 00:00000000 00000000 {owner} 0 {inode} 1 0 100 0 0 10 0"
+                )
+                .unwrap();
             }
             fs::write(self.0.join("net").join(name), text).unwrap();
         }

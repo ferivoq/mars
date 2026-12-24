@@ -96,7 +96,7 @@ fn shut_out(rows: &[Row], listeners: &[Listener]) -> Vec<Value> {
 mod tests {
     use super::*;
 
-    fn state(decided: bool, row: Value) -> FirewallState {
+    fn state(decided: bool, row: &Value) -> FirewallState {
         serde_json::from_value(json!({
             "on": true, "blocked": false, "decided": decided, "rows": [row], "networks": [],
         }))
@@ -122,7 +122,7 @@ mod tests {
             (&[], "On virbr0", 1),
             (&[], "", 0),
         ] {
-            let page = fields(&state(true, every_port(from, place)), &blog());
+            let page = fields(&state(true, &every_port(from, place)), &blog());
             assert_eq!(page["shut_out"].as_array().unwrap().len(), shut_out);
         }
     }
@@ -130,11 +130,11 @@ mod tests {
     #[test]
     fn nothing_counts_as_changed_before_the_first_choices() {
         assert_eq!(
-            fields(&state(false, every_port(&[], "")), &[])["changed"],
+            fields(&state(false, &every_port(&[], "")), &[])["changed"],
             false
         );
         assert_eq!(
-            fields(&state(true, every_port(&[], "")), &[])["changed"],
+            fields(&state(true, &every_port(&[], "")), &[])["changed"],
             true
         );
     }
