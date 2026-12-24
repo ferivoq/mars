@@ -109,7 +109,8 @@ Mars's allowances use the app profiles in /etc/ufw/applications.d/mars (root/app
   SSH           ufw's own profile, from anywhere while openssh is installed: sshd answers only
                 if it was turned on, and authenticates every caller itself. The table closes it
                 on public networks, but for a machine that was reached over one when its networks
-                were first told apart (first_choices).
+                were first told apart (first_choices) or whose server ran when ufw was first
+                turned on (choices_to_turn_on_with).
 An allowance is in place once it is held in each family ufw uses that its source belongs to
 (IPv6 only while /etc/default/ufw turns it on), so turning IPv6 on later adds its IPv6 rules at
 the next apply. Rules on ap0 or on private sources match nothing while nothing uses them.
@@ -610,13 +611,22 @@ def on_from_boot() -> str:
     return "ok"
 
 
+def choices_to_turn_on_with() -> str:
+    """No network trusted yet, or what was chosen before. SSH stays open everywhere, as it was
+    while ufw was off, when its server runs and nobody chose for it: someone may be signed in over
+    it, with no other way back in. A turning on that failed left choices without it."""
+    found = choices()
+    chosen = found or reach.empty()
+    if SSH not in chosen.apps and own_kernel() and ssh_answers():
+        chosen = chosen._replace(apps={**chosen.apps, SSH: dict(EVERYWHERE)})
+    return "ok" if chosen == found else written(reach.CHOICES, partial(reach.write, chosen))
+
+
 def turn_on() -> str:
-    """The first turning on, once Mars's allowances are in place: no network trusted yet, Mars's
-    defaults, ufw on (from the next boot in a container), ufw.service enabled, then
-    ROUTED_DENIED and TURNED_ON."""
-    said = "ok"
-    if choices() is None:
-        said = written(reach.CHOICES, partial(reach.write, reach.empty()))
+    """The first turning on, once Mars's allowances are in place: the choices, Mars's defaults,
+    ufw on (from the next boot in a container), ufw.service enabled, then ROUTED_DENIED and
+    TURNED_ON."""
+    said = choices_to_turn_on_with()
     if said == "ok":
         said = ufw_until_one_fails(list(TURN_ON_DEFAULTS))
     if said == "ok":

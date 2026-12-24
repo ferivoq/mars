@@ -458,6 +458,30 @@ class Seeding(ReachCase):
         self.assertEqual(self.asked("on\n"), "ok")
         self.assertEqual(self.kept()["trusted"], [])
 
+    def test_a_first_turning_on_keeps_ssh_open_where_its_server_runs(self):
+        ssh = ("systemctl", "is-active")
+        closed = {"SSH": {"trusted": True, "public": False}}
+        self.links = [cable()]
+        for running, before, public in ((0, None, True), (3, None, False), (0, {}, True), (0, closed, False)):
+            with self.subTest(running=running, before=before):
+                self.choices.unlink(missing_ok=True)
+                self.turned_on.unlink(missing_ok=True)
+                if before is not None:
+                    self.choose([], apps=before)
+                self.keep(tuple_line("allow any 22/tcp 0.0.0.0/0 any 0.0.0.0/0 SSH - in"))
+                self.commands.answers[ssh] = (running, "")
+                self.assertEqual(self.run_main("apply")[0], 0)
+                self.assertTrue(self.turned_on.exists())
+                self.assertEqual(self.kept()["trusted"], [])
+                self.assertEqual("tcp th dport { 22 } accept" in self.chain("public"), public)
+
+    def test_an_image_built_in_a_container_starts_with_ssh_closed_on_public_networks(self):
+        self.turned_on.unlink()
+        self.commands.answers[("systemd-detect-virt", "-q")] = (0, "")
+        self.commands.answers[("systemctl", "is-active")] = (0, "")
+        self.assertEqual(self.run_main("apply")[0], 0)
+        self.assertEqual(self.kept()["apps"], {})
+
 
 class Hostile(ReachCase):
     def test_what_isnt_a_request_is_refused_and_nothing_runs(self):

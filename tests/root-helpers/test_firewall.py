@@ -132,6 +132,12 @@ class FirewallCase(unittest.TestCase):
     def asked_by(self, request: str, caller) -> str:
         return firewall.answer(request, lambda: caller)
 
+    def run_main(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = firewall.main(list(args))
+        return code, out.getvalue(), err.getvalue()
+
 
 class Reading(FirewallCase):
     def persons(self):
@@ -368,12 +374,6 @@ class Changing(FirewallCase):
 
 
 class Allowances(FirewallCase):
-    def run_main(self, *args):
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = firewall.main(list(args))
-        return code, out.getvalue(), err.getvalue()
-
     def test_the_old_link_rules_give_way_to_the_profile_and_the_hotspot_is_added(self):
         self.keep(OLD_LINK)
         code, _, _ = self.run_main("apply")
