@@ -106,7 +106,9 @@ works it out again from the scheme in effect and swaps it.
   regular file, at most 40 MB, a PNG or JPEG signature) and hashed before anything is copied, and
   a `yours/SHA.EXT` already there is used as it is, so choosing the same picture twice copies it
   once. `[wallpaper] yours = [{path, name, strength?}, ...]` lists them newest first (`[[wallpaper.yours]]`
-  tables read the same); `name` is stored because the kept copy's file name is a hash. A path
+  tables read the same); `name` is stored because the kept copy's file name is a hash. The same
+  content chosen again, whatever its file is called, moves to the front with the name and
+  `strength` it has in the list. A path
   already in `yours/` is used as it is and moves to the front. `strength` is the picture's own:
   a pick with a `strength` stores it, one without places the picture at its stored strength (else
   the default), and `wallpaper.strength` on a kept picture in effect stores it too.
