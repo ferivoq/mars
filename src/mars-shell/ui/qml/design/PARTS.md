@@ -94,19 +94,20 @@ caption never moves the row.
   resize, a tray opening) stays at its corner; after a move it is pinned at the corner nearest
   the screen's. Detach is the other way a card gets loose: a panel taken off the bar.
 
-## The lock screen (LockFace, GlassClock, LockField, Lift)
+## The lock screen (LockFace, GlassClock, LockField, LockLine, LockNotes, Lift)
 
 - One scene for lock surfaces and the veils around them (`qml/lock/CONTEXT.md`). LockFace
   carries the fingerprint mark (`FingerprintMark`, parts/fingerprint/CONTEXT.md) in the field's
   place, sized `lockMark` of the face's height as the dots are. `cover` (0
   desktop, 1 locked; `COVER`) drives all of it, so a finger holds it anywhere: backdrop opaque
   from 0.6, 4% zoom, the clock flying home from a Txt copy of the bar's time (`barTime`, out by
-  5%, then the glass in: never two fonts at once). Date, awake line, field, music are `Extra`s
+  5%, then the glass in: never two fonts at once). Date, your message, the line under the clock, field, music are `Extra`s
   arriving on ENTER past their `from` going up, all leaving when the target drops.
 - GlassClock: a Nunito Black digit stencil (digits-only cut in `ui/fonts`, OFL), the backdrop's
   blurred texture through it with lens, white, sheen, rims (stencil minus a shifted copy) and a
   shadow; a minute melts (`MELT`). It draws all five cells into one fixed texture and slides it by
-  the lead (a 12-hour time's missing first digit), fading cell 0 with it. `Lift`: a blurred black copy under white words. Field: shown
+  the lead (a 12-hour time's missing first digit), fading cell 0 with it. `LockNotes` is the words
+  of the face, `LockLine` the line under the clock; `LockPreview` shows both small in Settings. `Lift`: a blurred black copy under white words. Field: shown
   once typed in, refusals `WOBBLE`, dots `TypedDots` (a ListModel: a count Repeater rebuilds all per key) of `TypedDot`, which
   pops in. Every password `Field` draws the same dots (`FieldDots`) over its own mask, which stays
   as unseen text so the caret, selection and scrolling are the input's.

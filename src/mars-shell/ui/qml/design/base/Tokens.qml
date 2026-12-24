@@ -187,6 +187,7 @@ QtObject {
     readonly property int sliderTrack: 4
     readonly property int switchKnob: 18
     readonly property int switchColumn: textSized(76)
+    readonly property int pickColumn: textSized(112)
     readonly property int multilineLines: 6
     readonly property int caretBlinkMs: 1200
     readonly property int caretBlinkTimeoutMs: 10000
@@ -807,6 +808,8 @@ QtObject {
     readonly property real lockLineTop: 0.6
     readonly property real lockLineShare: 0.0142
     readonly property real lockLineWidest: 0.6
+    readonly property real lockOwnTop: 0.034
+    readonly property real lockOwnShare: 0.0169
     readonly property real lockFieldMiddle: 0.668
     readonly property real lockDotShare: 0.0116
     readonly property real lockFailureTop: 0.7
@@ -814,6 +817,8 @@ QtObject {
     readonly property real lockRiseShare: 0.0124
     readonly property real lockMark: 0.0319
     readonly property int lockCornerInset: 24
+    readonly property int lockPreviewHeight: textSized(236)
+    readonly property int lockPreviewClock: textSized(72)
 
     readonly property string glyphFingerprint: "\u{F0237}"
     readonly property int printEnrol: 164

@@ -245,6 +245,8 @@ the keys, under the row's middle.
 - SwitchRow: every keyed switch row; its Switch shows `values[key]`, sends `act({[key]: on},
   done)`, the change a `*.set` command takes as it is. `enabled` false is the one "can't switch
   now": the row's words fade and its Switch holds.
+- PickColumnsRow under a PickColumns heading is the same with a list to pick from in each column
+  (`ColumnPick`, a HeldPick each; `optionsFor(chosen)`, `act(key, picked, done)`).
 - SwitchColumnsRow under a SwitchColumns heading: a row with one switch per column (`columns:
   [{key, title, inUse}]`), sending `act(key, on, done)`. The heading leaves room for the row's
   chevron, so its words stand over the switches only when the rows have a `detail`.
@@ -253,7 +255,9 @@ the keys, under the row's middle.
   `textSize` matches the words it replaces (Field's own `textSize`, default body).
   `FieldRow` is a form's labelled value in a Group, saved by the page's own button: a
   SettingsRow held in its editing look with the inline Field always there, so a form's field
-  looks the same as a value being edited in place. Its `editAligned` gives the label half the
+  looks the same as a value being edited in place. `SavedFieldRow` is the one that saves itself
+  (Enter, or leaving it; Escape puts `saved` back): for a setting that is always a text.
+  A press outside its row ends either edit (`ClickAway`, which never takes the press). Its `editAligned` gives the label half the
   row, so a form's fields share one left edge (an in-place edit starts after its own title).
   `InlineEdit.staysOpen` starts again empty after Enter commits (an adder taking several),
   whether `commit` answered at once or later through `resolve`; a refused entry stays open in
