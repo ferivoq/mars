@@ -12,6 +12,8 @@
 # still runs. Last come the apps from the AUR, where any has an update: which ones is asked,
 # after what changed in their build scripts if you want to see it, and building them takes the
 # password again. Piped or redirected, it prints the plain output instead, and only lists those.
+# A closed terminal, a logout or a desktop crash never ends a package transaction: it goes on to
+# its end by itself. Ctrl+C stops one only while it is still downloading.
 if [ "$EUID" -eq 0 ]; then
   echo "mars-update: run it as your user, without sudo" >&2
   exit 1
@@ -32,7 +34,8 @@ else
   fancy=0 b='' d='' r='' g='' y='' c='' n=''
 fi
 spin=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
-child='' keepalive=''
+child='' keepalive='' scope=''
+transaction_scope=mars-update-$$.scope
 
 cleanup() {
   [ -n "$child" ] && kill "$child" 2>/dev/null
@@ -42,6 +45,14 @@ cleanup() {
 }
 trap cleanup EXIT
 interrupted() {
+  if [ -n "$scope" ] && [ -n "$child" ]; then
+    if tail -n +"$from" "$log" | grep -q -e 'pre-transaction hooks' -e 'Processing package changes'; then
+      printf '\r\e[K  %s!%s Packages are being replaced: stopping now could leave a system that cannot start. It goes on.\n' "$y" "$n"
+      return
+    fi
+    sudo -n systemctl kill --signal=INT "$scope" 2>/dev/null
+    wait "$child" 2>/dev/null
+  fi
   printf '\r\e[K  %s✗%s interrupted (log: %s)\n' "$r" "$n" "$log"
   exit 130
 }
@@ -59,31 +70,39 @@ tail_of_step() {
 
 # run TITLE CMD...: CMD's output goes to the log; a spinner and its latest line meanwhile
 run() {
-  local title=$1 pid status i=0 line width
+  local title=$1 pid follow status i=0 line width
   shift
+  [ "$1" != apart ] || scope=$transaction_scope
   printf '\n== %s\n' "$title" >>"$log"
   from=$(($(wc -l <"$log") + 1))
   if [ "$fancy" = 0 ]; then
     printf '==> %s\n' "$title"
-    "$@" 2>&1 | tee -a "$log"
-    return "${PIPESTATUS[0]}"
+    "$@" <&0 >>"$log" 2>&1 &
+    pid=$! child=$!
+    tail -n +"$from" -f -s 0.1 --pid="$pid" "$log" &
+    follow=$!
+  else
+    # stdin from the terminal, not /dev/null (what & would give it): setup.sh checks it
+    # to pick sudo over a polkit dialog
+    "$@" </dev/tty >>"$log" 2>&1 &
+    pid=$! child=$! follow=''
   fi
-  # stdin from the terminal, not /dev/null (what & would give it): setup.sh checks it
-  # to pick sudo over a polkit dialog
-  "$@" </dev/tty >>"$log" 2>&1 &
-  pid=$! child=$!
   while kill -0 "$pid" 2>/dev/null; do
-    line=$(tail -c 4000 "$log" | tr '\r' '\n' | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g' |
-      grep -v -e '^[[:space:]]*$' -e '^== ' | tail -n 1)
-    width=$(($(tput cols 2>/dev/null || echo 80) - ${#title} - 8))
-    ((width < 0)) && width=0
-    printf '\r\e[K  %s%s%s %s  %s%s%s' "$c" "${spin[i++ % 10]}" "$n" "$title" "$d" "${line:0:width}" "$n"
+    if [ "$fancy" = 1 ]; then
+      line=$(tail -c 4000 "$log" | tr '\r' '\n' | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g' |
+        grep -v -e '^[[:space:]]*$' -e '^== ' | tail -n 1)
+      width=$(($(tput cols 2>/dev/null || echo 80) - ${#title} - 8))
+      ((width < 0)) && width=0
+      printf '\r\e[K  %s%s%s %s  %s%s%s' "$c" "${spin[i++ % 10]}" "$n" "$title" "$d" "${line:0:width}" "$n"
+    fi
     sleep 0.1
   done
   wait "$pid"
   status=$?
   child=''
-  printf '\r\e[K'
+  [ -z "$follow" ] || wait "$follow"
+  scope=''
+  [ "$fancy" != 1 ] || printf '\r\e[K'
   return $status
 }
 
@@ -152,7 +171,15 @@ pacman -Q >"$tmp/before"
 mapfile -t repo_packages < <(pacman -Qq mars-keyring mars-mirrorlist mars-snapshot 2>/dev/null)
 sync=-Syu
 [ ${#repo_packages[@]} -gt 0 ] && sync=-Syyu
-upgrade=(sudo -n pacman "$sync" --noconfirm)
+# A package transaction must outlive the session: ended partway, mkinitcpio has removed the boot
+# image and not yet written the new one. So it gets a session of its own, out of the terminal's
+# reach, and a system scope, out of the desktop's.
+apart() {
+  sudo -n setsid -f -w systemd-run --scope --quiet --collect --unit="$transaction_scope" -- \
+    systemd-inhibit --what=sleep:shutdown --mode=block --who=Mars --why="Updating the system" -- \
+    env LC_ALL=C.UTF-8 "$@"
+}
+upgrade=(apart pacman "$sync" --noconfirm)
 password
 # pacman's lock left by an update the power or a crash cut off keeps pacman out; mars-undo
 # takes it away unless a process holds it, keeping the cut-off noted for the next boot's check,
@@ -192,7 +219,7 @@ if [ ${#repo_packages[@]} -gt 0 ]; then
   # mars-undo makes before this transaction (when it changes anything) covers the upgrade too: the
   # updated system is unproven then, and mars-undo makes no point for the next
   mapfile -t repo_packages < <(printf '%s\n' "${repo_packages[@]}" | grep -vxF -f <(pacman-conf IgnorePkg))
-  repos=(sudo -n pacman -Sy --needed --noconfirm -- "${repo_packages[@]}")
+  repos=(apart pacman -Sy --needed --noconfirm -- "${repo_packages[@]}")
   title="Updating Mars's repositories"
   if [ ${#repo_packages[@]} -gt 0 ] && ! run "$title" "${repos[@]}" &&
     { sudo -n true 2>/dev/null || { password; ! run "$title" "${repos[@]}"; }; }; then
@@ -209,7 +236,7 @@ fi
 # which can take as long as an upgrade
 redone=
 if [ -x /usr/lib/mars-undo/mars-undo ] && sudo -n test -e /var/lib/mars-boot/cut-off 2>/dev/null; then
-  if run "Finishing the update that was cut off" sudo -n /usr/lib/mars-undo/mars-undo redo --noconfirm; then
+  if run "Finishing the update that was cut off" apart /usr/lib/mars-undo/mars-undo redo --noconfirm; then
     redone=1
   else
     warn "System" "the update that was cut off isn't finished (log: $log)"
