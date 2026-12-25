@@ -32,8 +32,10 @@ reference stepper, curve by curve.
   end and say `settled` (a hidden panel settles); a `FrameTicker` waits for frames to come
   back. A spring started on a window that isn't presenting arrives at once.
 - A `FrameTicker` with an `interval` (ms) ticks at most that often: it leaves the clock after
-  each tick and a timer puts it back, so the window draws only those frames, and `dt` is the
-  time since its own last tick. It is for slow loops where every vsync would draw sub-pixel
+  each tick and a timer puts it back, so the window draws only for those ticks, and `dt` is the
+  time since its own last tick. A tick that changes an item draws two frames, since the change is
+  made inside a frame and asks for the next one; where that costs too much, step from a `Timer` timed
+  from the clock (`FlowTile`). An interval is for slow loops where every vsync would draw sub-pixel
   changes (the lens's wash drifts about 0.3 px a frame at 120 Hz).
 - A spring runs on the window of its nearest item parent. With none (a spring held by a plain
   object, whose parents are a `LayerSurface` and up, none of them items) it has no clock and

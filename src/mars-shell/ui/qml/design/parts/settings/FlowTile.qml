@@ -17,6 +17,7 @@ ShaderEffect {
     property color bg: Theme.bg
     property Liquid carried: liquid
     readonly property real cycle: Tokens.flowCycleMs / 1000
+    property real _began: 0
 
     fragmentShader: "qrc:/shaders/flow.frag.qsb"
 
@@ -72,13 +73,14 @@ ShaderEffect {
         }
     }
 
-    UniformAnimator {
-        target: tile
-        uniform: "time"
-        from: tile.time
-        to: tile.time + tile.cycle
-        duration: Tokens.flowCycleMs
-        loops: Animation.Infinite
-        running: tile.running
+    Timer {
+        interval: Tokens.flowStepMs
+        repeat: true
+        running: tile.running && tile.OnScreen.shown
+        onRunningChanged: {
+            if (running)
+                tile._began = Clock.monotonic() - tile.time
+        }
+        onTriggered: tile.time = (Clock.monotonic() - tile._began) % tile.cycle
     }
 }

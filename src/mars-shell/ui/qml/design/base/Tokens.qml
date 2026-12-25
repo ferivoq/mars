@@ -919,6 +919,7 @@ QtObject {
     readonly property int storeBackX: 14
     readonly property int pendingShownAfterMs: 300
     readonly property int flowCycleMs: 6000
+    readonly property int flowStepMs: 33
     readonly property int schemeCardWidth: 128
     readonly property int promptInset: 10
     readonly property int promptPreviewPixels: 13

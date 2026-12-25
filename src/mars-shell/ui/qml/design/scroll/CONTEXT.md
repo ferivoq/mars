@@ -1,6 +1,6 @@
 # Marquee
 
-- It is the one motion not on the frame clock: constant speed reads as text moving past (a spring
+- It is not on the frame clock: constant speed reads as text moving past (a spring
   wouldn't). It steps whole device pixels on a timer (~45 a second at scale 1.6), timed from the
   clock, and only while running and on screen.
 - A text gets two passes each time it is new or comes on screen, then rests until hovered. A title

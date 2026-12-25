@@ -251,9 +251,13 @@ Their notes are in `devices/CONTEXT.md` (Arrangement's also holds the Night Ligh
 
 ## Its parts in qml/design
 
-`FlowTile` (`flow.frag` on a render-thread UniformAnimator, only while its window is active;
-the pointer moves its colours as a thick liquid, `Liquid` in src/design/CONTEXT.md, and they flow
-back to the plain animation in about 5 s),
+`FlowTile` (`flow.frag`, only while its window is active and on screen, stepped 30 times a second
+and timed from the clock: every step draws the whole window again, here and in the compositor, and
+one for every frame of a 120 Hz screen cost nearly three times the processor time. It is a `Timer`
+because a `FrameTicker` with an interval changes the picture inside a frame, and Qt then draws a
+second one for each step;
+the pointer moves its colours as a thick liquid, `Liquid` in src/design/CONTEXT.md, at the
+screen's full rate, and they flow back to the plain animation in about 5 s),
 `Segmented` (thumb edges on LEAD and TRAIL), `Pending` (true after `pendingShownAfterMs`),
 `RecolourEffect` (an invisible Image is its own texture provider), `CompareDivider` +
 `PictureLabel` (shared by the picture compare and the screen preview) and `ScreenPreview`: a
