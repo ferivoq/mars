@@ -73,16 +73,16 @@ void TexCheck::drawsWhatTheEngineRead_data()
     QTest::newRow("integral limits in order")
         << u"integrate(x;2;5)"_s << u"\\int_{2}^{5} x\\,\\mathrm{d}x"_s;
     QTest::newRow("sum limits in order") << u"sum(k;3;7)"_s << u"\\sum_{k=3}^{7} k"_s;
-    QTest::newRow("limit at a point") << u"limit(sin(x)/x;0)"_s
-                                      << u"\\lim_{x\\to 0} \\frac{\\sin\\left(x\\mathrm{°}\\right)}{x}"_s;
+    QTest::newRow("limit at a point")
+        << u"limit(sin(x)/x;0)"_s
+        << u"\\lim_{x\\to 0} \\frac{\\sin\\left(x\\mathrm{°}\\right)}{x}"_s;
     QTest::newRow("integral in a variable")
         << u"integrate(x^2;x)"_s << u"\\int x^{2}\\,\\mathrm{d}x"_s;
     QTest::newRow("derivative") << u"diff(x^2;x)"_s << u"\\frac{\\mathrm{d}}{\\mathrm{d}x}x^{2}"_s;
     QTest::newRow("second derivative")
         << u"diff(x^3;x;2)"_s << u"\\frac{\\mathrm{d}^{2}}{\\mathrm{d}x^{2}}x^{3}"_s;
     QTest::newRow("derivative at a point")
-        << u"diff(x^3;x;1;2)"_s
-        << u"\\left.\\frac{\\mathrm{d}}{\\mathrm{d}x}x^{3}\\right|_{x=2}"_s;
+        << u"diff(x^3;x;1;2)"_s << u"\\left.\\frac{\\mathrm{d}}{\\mathrm{d}x}x^{3}\\right|_{x=2}"_s;
     QTest::newRow("limit from below")
         << u"limit(1/x;0;x;-1)"_s << u"\\lim_{x\\to {0}^{-}} \\frac{1}{x}"_s;
     QTest::newRow("matrix") << u"[1 2;3 4]"_s << u"\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}"_s;
@@ -90,8 +90,7 @@ void TexCheck::drawsWhatTheEngineRead_data()
     QTest::newRow("unit") << u"5 ft"_s << u"5\\,\\mathrm{ft}"_s;
     QTest::newRow("unit quotient") << u"10 m/s"_s << u"10\\,\\mathrm{m}/\\mathrm{s}"_s;
     QTest::newRow("angle unit") << u"30°"_s << u"30\\mathrm{°}"_s;
-    QTest::newRow("conversion")
-        << u"5 ft to cm"_s << u"5\\,\\mathrm{ft}\\;\\to\\;\\mathrm{cm}"_s;
+    QTest::newRow("conversion") << u"5 ft to cm"_s << u"5\\,\\mathrm{ft}\\;\\to\\;\\mathrm{cm}"_s;
     QTest::newRow("constants upright") << u"2pi+e"_s << u"2\\mathrm{π}+\\mathrm{e}"_s;
     QTest::newRow("grouped digits") << u"1234567.891"_s << u"1\\,234\\,567.891"_s;
     QTest::newRow("exponent") << u"1.5e-20"_s << u"1.5\\times 10^{-20}"_s;
@@ -110,13 +109,12 @@ void TexCheck::drawsWhatTheEngineRead_data()
     QTest::newRow("factorial of a sum") << u"(x+1)!"_s << u"\\left(x+1\\right)!"_s;
     QTest::newRow("binomial") << u"comb(5;2)"_s << u"\\binom{5}{2}"_s;
     QTest::newRow("list argument") << u"max(1;2;3)"_s << u"\\max\\left(1, 2, 3\\right)"_s;
-    QTest::newRow("default arguments left out") << u"round(2.5)"_s
-                                                << u"\\mathrm{round}\\left(2.5\\right)"_s;
+    QTest::newRow("default arguments left out")
+        << u"round(2.5)"_s << u"\\mathrm{round}\\left(2.5\\right)"_s;
     QTest::newRow("integral template")
-        << u"integrate(▢; ▢; ▢)"_s
-        << u"\\int_{\\square }^{\\square } \\square \\,\\mathrm{d}x"_s;
-    QTest::newRow("sum template")
-        << u"sum(▢; ▢; ▢)"_s << u"\\sum_{x=\\square }^{\\square } \\square "_s;
+        << u"integrate(▢; ▢; ▢)"_s << u"\\int_{\\square }^{\\square } \\square \\,\\mathrm{d}x"_s;
+    QTest::newRow("sum template") << u"sum(▢; ▢; ▢)"_s
+                                  << u"\\sum_{x=\\square }^{\\square } \\square "_s;
     QTest::newRow("template short of arguments")
         << u"sum(▢)"_s << u"\\mathrm{sum}\\left(\\square \\right)"_s;
 }

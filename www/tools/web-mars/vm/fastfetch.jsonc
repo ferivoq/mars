@@ -1,0 +1,16 @@
+{
+  "logo": { "source": "mars" },
+  "display": { "color": { "keys": "38;2;244;122;77", "title": "38;2;244;122;77" } },
+  "modules": [
+    "title",
+    "separator",
+    { "type": "os", "format": "{pretty-name}" },
+    "kernel",
+    "shell",
+    { "type": "custom", "key": "Desktop", "format": "Mars shell" },
+    { "type": "custom", "key": "Running in", "format": "your browser" },
+    "uptime",
+    "break",
+    "colors"
+  ]
+}

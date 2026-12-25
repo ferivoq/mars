@@ -4,13 +4,13 @@ const beat = { lead: 550, mod: 130, key: 300, tap: 260, between: 750, rest: 320,
 const shake = { strokesToGrow: 4, firstGrowth: 0.45, growthPerStroke: 0.12, holdMs: 700 }
 const fingerWords = ["", "one", "two", "three", "four", "five"]
 const directionWords = { "← →": "left or right", "↑ ↓": "up or down", "↑": "up", "↓": "down", "←": "left", "→": "right" }
-const windowDefaults = { ws: 0, shown: true, lifted: false, solid: false, dented: false }
+const windowDefaults = { ws: 0, shown: true, lifted: false, solid: false, dented: false, sunk: false }
 const sceneDefaults = {
     windows: [], focus: 0, ws: 0, split: 0.5, splitY: 0.5, group: null, bar: true, cover: false, gaps: true,
-    panel: "", query: 0, osd: "", level: 0.5, toasts: 0, toastKind: "message", night: false, dark: false,
+    panel: "", query: 0, osd: "", level: 0.5, toasts: 0, toastKind: "message", night: false, dark: false, locked: false,
     flash: false, flashWindow: false, thumb: "", swatch: false, overview: false, zoom: 1, pointer: null,
     pressed: false, cross: false, anchor: null, shoot: false, recording: false, lens: false, ring: false,
-    pill: false, typed: 0, marked: false, grow: 0, brisk: false
+    pill: false, typed: 0, marked: false, grow: 0, brisk: false, dock: false, pulse: -1
 }
 
 function tiles(split, splitY) {
@@ -127,12 +127,14 @@ const scripts = {
     "open-browser": opening("browser"),
     "open-chat": opening("chat"),
     "open-vault": opening("vault"),
+    "open-calculator": opening("calculator"),
+    "dock": { scene: scene(two), taps: [[null, { dock: true }], [null, { dock: false }]] },
     "close": { scene: scene(two, { focus: 1 }), taps: [[null, also(at(1, { shown: false }), at(0, { tile: "full" }), { focus: 0 })]] },
     "split": { scene: scene(two), taps: [[null, also(at(0, { tile: "top" }), at(1, { tile: "bottom" }))], [null, also(at(0, { tile: "left" }), at(1, { tile: "right" }))]] },
     "pseudo": { scene: scene(two, { focus: 1 }), taps: [[null, at(1, { tile: "pseudo" })], [null, at(1, { tile: "right" })]] },
     "float": { scene: scene(two, { focus: 1 }), taps: [[null, also(at(1, { tile: "float", lifted: true }), at(0, { tile: "full" }))], [null, also(at(1, { tile: "right", lifted: false }), at(0, { tile: "left" }))]] },
     "fullscreen": { scene: scene(two), taps: [[null, also(at(0, { tile: "fullscreen" }), { cover: true })], [null, also(at(0, { tile: "left" }), { cover: false })]] },
-    "minimize": { scene: { windows: [win("editor", "float"), win("chat", "float", { lifted: true })], focus: 1 }, taps: [[null, also(at(1, { shown: false }), { focus: 0 })], [null, also(at(1, { shown: true }), { focus: 1 })]] },
+    "minimize": { scene: { windows: [win("editor", "float"), win("chat", "float", { lifted: true })], focus: 1, dock: true }, taps: [[null, also(at(1, { sunk: true }), { focus: 0 })], [null, also(at(1, { sunk: false }), { focus: 1 })]] },
     "maximize": { scene: scene(two), taps: [[null, at(0, { tile: "full" })], [null, at(0, { tile: "left" })]] },
     "column-width": { scene: { windows: [win("editor", "left"), win("terminal", "nextColumn")] }, taps: [[null, { split: 2 / 3 }], [null, { split: 1 }], [null, { split: 1 / 3 }], [null, { split: 0.5 }]] },
     "focus": { scene: scene(three), taps: [["→", { focus: 1 }], ["↓", { focus: 2 }], ["←", { focus: 0 }]] },
@@ -149,7 +151,7 @@ const scripts = {
         taps: [[null, also(at(1, { tile: "floatWide" }), { pressed: true, pointer: [0.92, 0.96] }), { pressed: false }, 1100]]
     },
     "workspace": { scene: scene(spread), taps: [["2", { ws: 1, focus: 2 }], ["3", { ws: 2, focus: 3 }], ["1", { ws: 0, focus: 0 }]] },
-    "move-to-workspace": { scene: scene(spread, { focus: 1 }), taps: [["2", also(at(1, { ws: 1 }), at(0, { tile: "full" }), { focus: 0 })]] },
+    "move-to-workspace": { scene: { windows: [win("editor", "left"), win("terminal", "right"), win("chat", "full", { ws: 2 })], focus: 1 }, taps: [["2", also(at(1, { ws: 1 }), at(0, { tile: "full" }), { focus: 0, pulse: 1 }), { pulse: -1 }]] },
     "workspace-next": { scene: scene(spread), taps: [[null, { ws: 1 }], [null, { ws: 2 }]] },
     "workspace-previous": { scene: scene(spread, { ws: 2, focus: 3 }), taps: [[null, { ws: 1 }], [null, { ws: 0 }]] },
     "overview": { scene: scene(spread), taps: [[null, { overview: true }], [null, { overview: false }]] },
@@ -208,6 +210,15 @@ const scripts = {
     "osd-mute": toggled("mute", "mute", "volume"),
     "osd-mic": toggled("mic", "mic-off", "mic"),
     "osd-touchpad": toggled("touchpad", "touchpad-off", "touchpad"),
+    "osd-touchpad-on": { scene: scene(two), taps: [[null, { osd: "touchpad" }]], after: [{ wait: beat.linger, set: { osd: "" } }] },
+    "osd-touchpad-off": { scene: scene(two), taps: [[null, { osd: "touchpad-off" }]], after: [{ wait: beat.linger, set: { osd: "" } }] },
+    "osd-camera": toggled("camera", "camera-off", "camera"),
+    "osd-camera-on": { scene: scene(two), taps: [[null, { osd: "camera" }]], after: [{ wait: beat.linger, set: { osd: "" } }] },
+    "osd-camera-off": { scene: scene(two), taps: [[null, { osd: "camera-off" }]], after: [{ wait: beat.linger, set: { osd: "" } }] },
+    "osd-keyboard-up": osd("keyboard", [0.2, 0.4, 0.7, 1]),
+    "osd-keyboard-down": osd("keyboard", [1, 0.7, 0.4, 0.2]),
+    "osd-keyboard-cycle": osd("keyboard", [0.4, 0.7, 1, 0, 0.4]),
+    "open-arrangement": { scene: { windows: [win("editor", "left"), win("terminal", "right"), win("arrangement", "float", { shown: false, lifted: true })] }, taps: [[null, also(at(2, { shown: true }), { focus: 2 })]] },
     "osd-volume-up": osd("volume", [0.4, 0.5, 0.6, 0.7]),
     "osd-volume-down": osd("volume", [0.7, 0.6, 0.5, 0.4]),
     "osd-brightness-up": osd("brightness", [0.4, 0.5, 0.6, 0.7]),
@@ -216,6 +227,7 @@ const scripts = {
     "media-previous": { scene: scene(two), taps: [[null, { osd: "previous" }]], after: [{ wait: beat.linger, set: { osd: "" } }] },
     "media-play": toggled("play", "pause", "play"),
     "sleep": { scene: scene(two), taps: [[null, { dark: true }]] },
+    "lock": { scene: scene(two), taps: [[null, { locked: true }]] },
     "shake": { scene: scene(two, { pointer: [0.5, 0.4] }), steps: () => shaking(9) },
     "press-in": { scene: scene(two, { pointer: [0.5, 0.8] }), steps: () => pressing([[0, [0.18, 0.3]], [1, [0.6, 0.3]]]) },
     "swipe-workspace": gestured(scene(spread), [swipe(3, [0.72, 0.5], [0.28, 0.5], { ws: 1, focus: 2 }), swipe(3, [0.28, 0.5], [0.72, 0.5], { ws: 0, focus: 0 })]),

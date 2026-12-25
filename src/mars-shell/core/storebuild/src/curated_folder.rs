@@ -168,6 +168,28 @@ mod tests {
     }
 
     #[test]
+    fn every_extension_in_this_repo_has_a_page() {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..");
+        let curated = read(&repo.join("mars/.local/share/mars/store/curated"))
+            .expect("every shipped curated file is valid");
+        let mut listed = 0;
+        for folder in fs::read_dir(repo.join("src/extensions")).expect("the folder reads") {
+            let folder = folder.expect("the entry reads").path();
+            if !folder.join("share/manifest.toml").exists() {
+                continue;
+            }
+            let id = folder.file_name().expect("a folder has a name");
+            let package = format!("mars-ext-{}", id.display());
+            assert!(
+                curated.apps.iter().any(|app| app.package == package),
+                "extensions.toml has no page for {package}"
+            );
+            listed += 1;
+        }
+        assert!(listed > 1);
+    }
+
+    #[test]
     fn a_folder_without_curated_files_is_an_error() {
         let folder = folder_with("empty", &[]);
         assert!(read(&folder).is_err());

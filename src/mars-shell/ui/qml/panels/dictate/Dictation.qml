@@ -4,6 +4,7 @@ import QtQuick
 AppWindow {
     id: win
     name: "dictation"
+    appId: "com.marslinux.dictation"
     title: "Dictation"
     implicitWidth: Tokens.dictationWidth
     implicitHeight: Tokens.dictationHeight

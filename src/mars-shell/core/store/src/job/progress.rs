@@ -4,6 +4,7 @@ use jiff::Timestamp;
 use serde_json::Value;
 use serde_json::json;
 
+use built_updates::BuiltUpdates;
 pub(crate) use firmware::FIRMWARE_KIND;
 use firmware::FirmwareSide;
 use services::ServiceOutcome;
@@ -37,7 +38,7 @@ pub(crate) enum Stage {
     Canceled,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Step {
     n: u64,
     of: u64,
@@ -58,18 +59,28 @@ pub(crate) enum HelperLine {
     BytesDone(u64),
     Step(Step),
     Changing,
+    Settled,
+    Building(String),
     Log(String),
     Done {
         unchanged: bool,
         services: ServiceOutcome,
+        not_built: Vec<String>,
     },
     Failed(Failure),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Changes {
-    Packages { aur_update: bool },
+    Packages,
     Firmware,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum System {
+    Untouched,
+    Changing,
+    Changed,
 }
 
 struct Heading {
@@ -92,11 +103,12 @@ pub(crate) struct Progress {
     step: Option<Step>,
     bytes_done: u64,
     bytes_total: u64,
-    changing: bool,
+    system: System,
     notes: LogNotes,
     step_lines: StepLines,
     error: Option<Failure>,
     services: ServiceOutcome,
+    built_updates: Option<BuiltUpdates>,
     firmware: FirmwareSide,
     started: i64,
     end: Option<End>,
@@ -190,11 +202,17 @@ impl HelperLine {
                 of: field.get("of")?.as_u64()?,
                 package: field.get("package")?.as_str()?.to_string(),
             })),
-            "changing" => Some(HelperLine::Changing),
+            "changing" => Some(if field.as_bool()? {
+                HelperLine::Changing
+            } else {
+                HelperLine::Settled
+            }),
+            "building" => Some(HelperLine::Building(field.as_str()?.to_string())),
             "log" => field.as_str().map(|text| HelperLine::Log(text.to_string())),
             "done" => Some(HelperLine::Done {
                 unchanged: is_true(field.get("unchanged")),
                 services: ServiceOutcome::told_by_helper(field),
+                not_built: services::names(field, "not_built"),
             }),
             "failed" => Some(HelperLine::Failed(Failure {
                 code: field.get("code")?.as_str()?.to_string(),
@@ -235,10 +253,10 @@ impl Progress {
                 .and_then(Value::as_u64)
                 .unwrap_or_default(),
         };
-        let changes = Changes::Packages {
-            aur_update: is_true(plan.get("aur_update")),
-        };
-        Progress::from_heading(id, heading, changes, Stage::Auth)
+        Progress {
+            built_updates: BuiltUpdates::planned(plan),
+            ..Progress::from_heading(id, heading, Changes::Packages, Stage::Auth)
+        }
     }
 
     fn from_heading(id: String, heading: Heading, changes: Changes, stage: Stage) -> Progress {
@@ -261,11 +279,12 @@ impl Progress {
             step: None,
             bytes_done: 0,
             bytes_total,
-            changing: false,
+            system: System::Untouched,
             notes: LogNotes::default(),
             step_lines: StepLines::default(),
             error: None,
             services: ServiceOutcome::default(),
+            built_updates: None,
             firmware: FirmwareSide::default(),
             started: Timestamp::now().as_second(),
             end: None,
@@ -294,7 +313,13 @@ impl Progress {
             }
             HelperLine::BytesDone(bytes) => self.bytes_done = bytes,
             HelperLine::Step(step) => self.step = Some(step),
-            HelperLine::Changing => self.changing = true,
+            HelperLine::Changing => self.system = System::Changing,
+            HelperLine::Settled => self.system = System::Changed,
+            HelperLine::Building(base) => {
+                if let Some(updates) = &mut self.built_updates {
+                    updates.began(&base);
+                }
+            }
             HelperLine::Log(text) => {
                 self.notes.heard(&text);
                 self.step_lines.heard(text);
@@ -302,8 +327,12 @@ impl Progress {
             HelperLine::Done {
                 unchanged,
                 services,
+                not_built,
             } => {
                 self.services = services;
+                if let Some(updates) = &mut self.built_updates {
+                    updates.ended_without(&not_built);
+                }
                 self.ended(Stage::Done, unchanged, None);
             }
             HelperLine::Failed(failure) => {
@@ -340,7 +369,11 @@ impl Progress {
         } else {
             (
                 Stage::Failed,
-                Failure::ours(PACMAN_FAILED, "Something went wrong.", !self.changing),
+                Failure::ours(
+                    PACMAN_FAILED,
+                    "Something went wrong.",
+                    self.system == System::Untouched,
+                ),
             )
         };
         let unchanged = failure.unchanged;
@@ -349,30 +382,30 @@ impl Progress {
 
     pub(crate) fn ended_unexpectedly(&mut self) {
         match self.changes {
-            Changes::Packages { .. } => self.helper_exited(None),
+            Changes::Packages => self.helper_exited(None),
             Changes::Firmware => self.firmware_ended_unexpectedly(),
         }
     }
 
     #[must_use]
     pub(crate) fn changed_system(&self) -> bool {
-        self.changing || self.end.as_ref().is_some_and(|end| !end.unchanged)
+        self.system != System::Untouched || self.end.as_ref().is_some_and(|end| !end.unchanged)
     }
 
     #[must_use]
     pub(crate) fn to_json(&self) -> Value {
+        let step = self.shown_step();
         json!({
             "id": self.id,
             "kind": self.kind,
-            "aur_update": matches!(self.changes, Changes::Packages { aur_update: true }),
             "title": self.title,
             "apps": self.apps,
             "stage": self.stage.name(),
-            "step": self.step.as_ref().map(Step::to_json),
-            "fraction": self.fraction(),
+            "step": step.as_ref().map(Step::to_json),
+            "fraction": self.fraction(step.as_ref()),
             "bytes_done": self.bytes_done,
             "bytes_total": self.bytes_total,
-            "cancellable": !self.changing && !self.firmware.cancel_closed && self.end.is_none(),
+            "cancellable": self.is_cancellable(),
             "outcome": self.end.as_ref().map(|end| self.outcome(end)),
             "error": self.error.as_ref().map(|failure| {
                 json!({"code": failure.code, "msg": failure.msg, "lines": self.step_lines.0})
@@ -392,16 +425,27 @@ impl Progress {
         });
     }
 
-    fn fraction(&self) -> Option<f64> {
+    fn is_cancellable(&self) -> bool {
+        self.system != System::Changing && !self.firmware.cancel_closed && self.end.is_none()
+    }
+
+    fn shown_step(&self) -> Option<Step> {
+        match (&self.step, &self.built_updates) {
+            (None, Some(updates)) if self.stage == Stage::Build => updates.step(),
+            (step, _) => step.clone(),
+        }
+    }
+
+    fn fraction(&self, step: Option<&Step>) -> Option<f64> {
         match self.stage {
             Stage::Download if self.bytes_total > 0 => {
                 Some((self.bytes_done as f64 / self.bytes_total as f64).min(1.0))
             }
-            Stage::Install if self.step.is_none() => self
+            Stage::Install if step.is_none() => self
                 .firmware
                 .percent
                 .map(|percent| (f64::from(percent) / 100.0).min(1.0)),
-            Stage::Build | Stage::Install | Stage::Remove => self.step.as_ref().map(Step::fraction),
+            Stage::Build | Stage::Install | Stage::Remove => step.map(Step::fraction),
             Stage::WaitingLock
             | Stage::WaitingOther
             | Stage::Auth
@@ -414,7 +458,7 @@ impl Progress {
     }
 
     fn outcome(&self, end: &End) -> Value {
-        let finished = self.stage == Stage::Done && !end.unchanged;
+        let finished = !end.unchanged && matches!(self.stage, Stage::Done | Stage::Canceled);
         let restart_when = self.firmware.finish_restart.filter(|_| finished);
         let mut outcome = json!({
             "unchanged": end.unchanged,
@@ -426,6 +470,9 @@ impl Progress {
             "not_started": self.services.not_started,
             "joined": self.services.joined,
         });
+        if let Some(updates) = &self.built_updates {
+            outcome["not_built"] = json!(updates.not_built);
+        }
         if let Some(when) = restart_when {
             outcome["restart_when"] = json!(when);
         }
@@ -479,6 +526,7 @@ fn is_true(field: Option<&Value>) -> bool {
     field.and_then(Value::as_bool).unwrap_or_default()
 }
 
+mod built_updates;
 mod firmware;
 mod services;
 #[cfg(test)]

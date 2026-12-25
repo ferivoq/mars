@@ -10,6 +10,7 @@ use regex::Regex;
 
 use crate::modules::launcher::text::lower;
 use crate::modules::launcher::text::split;
+use crate::util::date_words;
 use crate::util::py;
 
 const MINUTE_S: f64 = 60.0;
@@ -573,7 +574,10 @@ pub(super) fn day_text(t: f64, now: f64, tz: &TimeZone) -> String {
         0 => format!("Today at {clock}"),
         1 => format!("Tomorrow at {clock}"),
         d if d < DAYS_PER_WEEK => format!("{} at {clock}", then.strftime("%A")),
-        _ => format!("{} at {clock}", then.strftime("%a %-d %b")),
+        _ => format!(
+            "{} at {clock}",
+            then.strftime(date_words::weekday_and_day())
+        ),
     }
 }
 

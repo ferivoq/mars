@@ -1,0 +1,24 @@
+---
+import { pointerPath } from "~/ui/pointerPath";
+---
+
+<div class="flex h-full items-end justify-center gap-6 pb-[14%]">
+	<svg viewBox="0 0 24 24" class="w-6" aria-hidden="true">
+		<path
+			d={pointerPath}
+			fill="var(--color-space)"
+			stroke="var(--color-dust)"
+			stroke-width="1.4"
+			stroke-linejoin="round"
+		/>
+	</svg>
+	<svg viewBox="0 0 24 24" class="w-20" aria-hidden="true">
+		<path
+			d={pointerPath}
+			fill="var(--color-space)"
+			stroke="var(--color-dust)"
+			stroke-width="0.7"
+			stroke-linejoin="round"
+		/>
+	</svg>
+</div>

@@ -84,6 +84,9 @@ How they fit together:
   read once, and the folders under it (`share/mars`, `lib/mars/{bin,libexec,plugins,shims}`,
   `bin`). Its own crate because core, `mars-store`, `mars-cleanup` and the bench all read it,
   and `mars-cleanup` has no other crate of ours to share.
+- `mars-places` (our own, `places/`): the cities, states and countries with their time zones,
+  shared by the region module and the installer (its CONTEXT.md). `unicode-normalization` (no
+  default features) is used only there, to match "sao paulo" to "São Paulo".
 - `mars-wallpaper-collections` (our own, `collections/`): what a wallpaper collection is, the
   pictures a GitHub tree holds, made-ahead thumbnail names and the default collections, shared
   by core and `mars-wallpaper-thumbs` (`wallthumbs/`, built and run only by the thumbs repo's

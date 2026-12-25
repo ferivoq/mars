@@ -290,7 +290,7 @@ fn read_now() -> Result<Read, CmdError> {
     Read::now(
         SearchPath::from_env(),
         desktop::installed_apps(),
-        MimeDb::load(),
+        MimeDb::installed(),
     )
     .map_err(|error| CmdError::new("failed", error.to_string()))
 }

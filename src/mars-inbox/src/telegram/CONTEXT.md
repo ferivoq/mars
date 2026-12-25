@@ -63,6 +63,10 @@
   groups share one numbering, so there only the page fetched on opening shows what was missed.
 - A message already held is stored again as it is now (views, counts, buttons change). History
   and live messages both carry their reactions; a message naming none has none left.
+- An archived chat that isn't muted leaves the archive at its next message and notifies, unless
+  the account keeps such chats archived (`keep_archived_unmuted`, or `keep_archived_folders` for
+  those a folder names): then only a mention notifies. No update tells those settings changed, so
+  they are asked as such a message arrives, at most every `KEEPING_FRESH`.
 - "For ever" mute comes as a date far ahead (`i32::MAX - 1` and up) and is stored as -1.
 - A chat whose only unread is a notice ("Alice joined Telegram") has 0 unread; live notices
   never count.

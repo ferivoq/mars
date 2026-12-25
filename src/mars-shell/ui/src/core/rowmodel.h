@@ -25,12 +25,15 @@ public:
     Q_INVOKABLE QVariantList all() const;
 
     void reset(const QVariantList &rows);
-    bool apply(const QVariantMap &op);
+    bool apply(const QVariantList &ops);
 
 Q_SIGNALS:
     void countChanged();
+    void settled();
 
 private:
+    bool applyOne(const QVariantMap &op);
+    void replaceAll(const QVariantList &rows);
     bool insert(const QVariantMap &op);
     bool remove(const QVariantMap &op);
     bool update(const QVariantMap &op);

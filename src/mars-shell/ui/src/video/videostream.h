@@ -30,6 +30,7 @@ public:
     void stop() {}
     void setPaused(bool) {}
     void setDirection(Direction) {}
+    void setReadsCodes(bool) {}
 #else
     explicit VideoStream(QObject *parent = nullptr);
     ~VideoStream() override;
@@ -38,12 +39,15 @@ public:
     void stop();
     void setPaused(bool paused);
     void setDirection(Direction direction);
+    void setReadsCodes(bool readsCodes);
     GstSample *takeNewest();
     quint64 generation() const { return m_generation; }
 #endif
 
 Q_SIGNALS:
     void frameArrived(QSize size);
+    void codeSeen(const QString &text);
+    void codeGone();
 
 #if !defined(Q_OS_WASM)
 private:
@@ -58,7 +62,9 @@ private:
     void failed(quint64 generation, const QString &why);
     void playAgain(quint64 generation);
     void keep(GstSample *sample);
+    void sawCode(quint64 generation, const QString &text);
     QByteArray pipelineFrom(const QByteArray &source, bool paced) const;
+    static QString codeIn(GstMessage *message);
     static GstFlowReturn sampleReady(GstAppSink *sink, gpointer self);
     static GstFlowReturn prerollReady(GstAppSink *sink, gpointer self);
     static gboolean allocationAsked(GstAppSink *sink, GstQuery *query, gpointer self);
@@ -72,6 +78,8 @@ private:
     GstElement *m_pipeline = nullptr;
     int m_fd = -1;
     bool m_paused = false;
+    bool m_readsCodes = false;
+    QTimer m_codeInView;
     std::atomic<quint64> m_generation = 0;
     QFileSystemWatcher m_pipeWatch;
     QTimer m_retry;

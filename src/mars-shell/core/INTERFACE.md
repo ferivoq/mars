@@ -118,7 +118,7 @@ Details:
 - Times: wall clock as `ts` = integer ms since the epoch; durations as float seconds.
 - Paths are strings in one encoding (`util/wire_path.rs`). The modules that carry file paths
   use it everywhere (commands, replies, rows, topic segments, helper calls, journal): `files`
-  (picker and portal answers included), `fileops`, `trash` and `explorer` (FileManager1). Other
+  (picker and portal answers included), `fileops`, `trash`, `explorer` (FileManager1) and `spawn.cmd`'s `folder`. Other
   modules' paths (settings, theme, camera, ...) are plain UTF-8 text. A path that is valid UTF-8 is itself; any other is a
   NUL (`\u0000`, which no path holds) then its bytes, `%` and each byte of a broken UTF-8
   sequence written `%XX` (`/a/caf\xe9 %.txt` → `"\u0000/a/caf%E9 %25.txt"`). Core accepts any
@@ -214,9 +214,10 @@ subscriber leaves.
 - **Effects before reply**: everything a command changed that core knows of when it replies is
   sent before the reply. A ui that gets `ok` already has the new state.
 - Error codes: `bad_request`, `unknown`, `not_found`, `busy`, `denied` (permission, or a dev core in
-  observe mode), `unavailable` (backend not running: iwd, BlueZ, PipeWire), `timeout`, `canceled`,
+  observe mode), `unavailable` (backend not running: iwd, BlueZ, PipeWire), `unreachable` (a
+  server on the web didn't answer: no internet, or the server is down), `timeout`, `canceled`,
   `failed` (the backend said no; `msg` is the user-facing text), `internal`.
-  **As built (camera):** `exists` (a name that is taken: `camera.save` with a built-in's name).
+  **As built (camera):** `exists` (a preset's name that is taken: `camera.save`, `camera.rename`, `audio.effects.save`, `audio.effects.rename`).
   **As built (files):** `exists` (a path that is taken: a pick's save answer without `replace`,
   `files.rename`, `fileops.new_folder`, undo).
   **As built (arrangement):** `unknown_thing` (no connected screen has that id),
@@ -224,7 +225,7 @@ subscriber leaves.
   waits to be kept).
   `disconnected` is made up by the client for commands lost when the socket dropped.
 - `msg` is the exact string the panel shows for that error ("That password didn't work. Try
-  again.", "Bluetooth is blocked (airplane mode?)"). The mapping lives in core, once.
+  again.", "Bluetooth is held off, maybe by a switch on this computer"). The mapping lives in core, once.
 - Timeouts are per command, default 30 s; `wifi.join` 180 s,
   `wifi.wps` 130 s, `bluetooth.pair` 150 s, `bluetooth.connect` 60 s, `inbox.*` file sends 300 s,
   commands that wait for a password (VPN import) none.
@@ -445,7 +446,10 @@ Glyphs are sent as Nerd Font code points.
   `terminal` runs `xdg-terminal-exec` (the terminal `handlers.defaults` names) `-e ARGV` as an app in a scope named after that terminal's entry, and with an empty argv and no folder starts the terminal's entry as `spawn.app`. `folder` (only with `terminal`, absolute) puts
   `--dir=FOLDER` after its name (the launcher's project in a terminal:
   `{argv: [], terminal: true, folder: PATH}`, which runs `$SHELL`, else the passwd login shell,
-  else `/bin/sh`). `spawn.open {uri, token?}`
+  else `/bin/sh`; Files' Open in Terminal sends the same). `folder` is a path in the one encoding
+  above and also the started process's own folder, so a name `--dir=` can't carry (a newline, a
+  final `=`, bytes that aren't UTF-8) goes by that alone. A folder that is gone answers
+  `not_found`, one the user can't open `failed`, each with a sentence to show. `spawn.open {uri, token?}`
   opens URI in its default app, found as `handlers` finds it (3.1o): an absolute path
   or a local `file://` URI by the file's type (`inode/directory` for a folder), any other
   `SCHEME:` URI by `x-scheme-handler/SCHEME` (scheme lowercased). That app starts exactly as
@@ -568,13 +572,19 @@ Glyphs are sent as Nerd Font code points.
   (also when a window ended while the settings module restarted), never when one started before
   this core is found, so two changes read together still differ. Modules that hold something for the window (a tried theme, an arrangement
   trial, a pairing) undo it when `generation` changes, or when `open` reads false at their start.
-- `settings.commands {}` → `{groups: [{name, commands: [{name, summary, runs, usages: [{usage,
-  description}]}]}]}`, reading: the terminal commands for the Learn > Commands page, read each
-  time from the scripts in `$MARS_PREFIX/lib/mars/bin` and the aliases in
-  `~/.oh-my-zsh/custom/*.zsh` (modules/CONTEXT.md, "settings").
+- `settings.commands {}` → `{groups: [{name, commands: [{name, summary, search, runs, usages: [{usage,
+  pieces: [{text, blank: b}], description}], sample: {command, prints: [[{text, tint: "plain"|"blue"|
+  "green"|"dim"}]], ends_in}}]}], keys: [{caps: [s], does}], zsh: b}`, reading: the terminal commands
+  for the Learn > Commands page, read each time from the scripts in `$MARS_PREFIX/lib/mars/bin` and
+  the alias files in `$MARS_PREFIX/share/mars/zsh` (modules/settings/CONTEXT.md). `zsh`: the
+  person's shell is a zsh that loads our setup, so a command can be typed for them.
+- `settings.type_command {command, usage: i, token?: s}` *acts* → `{}`: opens a terminal with that usage (its
+  position in `usages`) typed up to its first blank, not run. `bad_request` for a command or a usage
+  that isn't listed, `unavailable` when `zsh` is false.
 
 ### 3.1c `sounds`
-- State `sounds.catalog {events: [{id, label, kind: "alert"|"typing", follows_theme: b}],
+- State `sounds.catalog {events: [{id, label, kind: "alert"|"typing", group: "notifications"|"system",
+  follows_theme: b}],
   themes: [{id, name, sounds: [s]}]}` (the events in core's order; the themes from the repo's
   `theme/sounds/*.toml`, the Mars theme `mars-belen` first, then by name). An event with `follows_theme` false
   plays nothing unless picked. State `sounds {theme, volumes:
@@ -585,7 +595,9 @@ Glyphs are sent as Nerd Font code points.
   answer once the files are in place), `sounds.volume {group: "notifications"|"system", level: 0..1}`
   (acting; latest wins per group),
   `sounds.preview {event, id: s|"none"|null}` (plays; null is the effective choice),
-  `sounds.play {event}` or `{file: path}` (other modules' `hub.tell`; no answer needed).
+  `sounds.play {event}` or `{file: path}` (other modules' `hub.tell`; no answer needed),
+  `sounds.ring {event}` (that sound over and over, one copy at a time, until
+  `sounds.ring {event, stop: true}`; each event rings on its own).
 - Tells `clicks.set {key: Cuts|null, click: Cuts|null, volume}`, Cuts = `{press: [path], release:
   [path], space|enter|backspace|right: path}` (clicks/CONTEXT.md). Applied files in
   `~/.local/share/sounds/mars/` (a freedesktop sound theme for GTK). sounds/CONTEXT.md has the rest.
@@ -627,24 +639,68 @@ Glyphs are sent as Nerd Font code points.
 - While a game Steam started is the focused window, the shell does a few things, each a switch
   kept in settings.toml's `[game_mode]` (keys as in `choices` below; absent means the default).
   A window is a game's when its class starts with `steam_app_` (Proton) or its process descends
-  from a Steam launch (gamemode/CONTEXT.md).
+  from a Steam launch, or was started by Heroic or Lutris (gamemode/CONTEXT.md).
 - State `gamemode {on: b, game: s?, holds_notifications: b, mutes_clicks: b, performance: b,
-  choices: {hold_notifications: b, mute_clicks: b, keep_awake: b, performance_on_battery: b,
-  upscale: b, render_scale: n, overlay: b}, upscaler_installed: b, overlay_installed: b,
+  choices: {hold_notifications: b, mute_clicks: b, keep_awake: b, performance_on_battery: b},
+  playing: {id: s, name: s, since: i?, pid: i}?, upscaler_installed: b, overlay_installed: b,
   steam_installed: b}`.
   `game` is the window's title while `on`. Each of `holds_notifications`, `mutes_clicks` and
   `performance` is `on` and its switch (`performance` is `performance_on_battery`'s).
+  `playing` is the game Steam has open, focused or not: its app id, Steam's name for it, when it
+  started (epoch seconds) and the pid of its launch, the process every other of the game's
+  descends from. It is null again when that process ends (nothing is polled). A game that never
+  had the focus and wasn't open when core started or `gamemode.games` was first followed is not
+  noticed until its window gets the focus.
   `upscaler_installed`: GE-Proton's package is installed (`/usr/share/steam/compatibilitytools.d/
   proton-ge-custom`); `overlay_installed`: `mangohud` is on PATH; `steam_installed`: the
   `steam` package is installed. All three are read at start, on a focus change and when a pacman
-  transaction ends. Defaults: the first three switches on, the rest off, `render_scale` 0.67.
+  transaction ends. Defaults: the first three switches on, the fourth off.
+- State `gamemode.games` (made only while followed, `{}` otherwise; Settings > Play):
+  `{every: Picture, frame_limits: [i], chips: [{key: "dedicated"|"built_in", name}], latest_dlss: b,
+  overlay_app: s, steam_ready: b, tools: [{key, name, upscales: b}], default_tool: s?, games: [Game], changing:
+  {set_up: b, run_with: {game: s?}?}?, playing: Playing?}`.
+  - `Picture {upscale: "off"|"quality"|"balanced"|"performance", latest_dlss: b, frame_limit: i (0
+    none), overlay: "off"|"frame_rate"|"all_stats", graphics_chip: "dedicated"|"built_in"}`.
+  - `Game {id, name, last_played: f?, cover: s? (a file), linux_build: b, set_up: b, pinned: s?,
+    own: Picture's changed keys?}`, last played first. `set_up`: `mars-game` is in its launch
+    options in every account. `pinned`: the tool Steam runs only this game with.
+  - `frame_limits`: a quarter, half and all of the fastest screen's refresh rate, 30 and up. `chips`:
+    empty unless there are two. `latest_dlss`: the graphics can use it. `overlay_app`: the Store id
+    that installs MangoHud, with its 32-bit half where that repository is on and the Store has its
+    list of apps. `steam_ready`: Steam has written the file that says what runs each game, which it
+    does at its first start.
+  - `tools`: the Windows compatibility tools installed, by key (`ge_proton` is GE-Proton's package,
+    whatever Steam calls it). `default_tool`: what games without a choice run with, null for
+    Steam's own.
+  - `Playing` is `playing` with `restarting: b` and, unless that is true, `window: b` (it has one to
+    go back to: known once it had the focus)`, live: b` (it takes a frame limit and overlay at
+    once)`, waits: [s]` (Picture's keys that differ from what it started with and need a restart;
+    none while that isn't known).
 - With Steam installed and GE-Proton not, one notification (app `Play`, action "Open Play
   settings") offers it, once per account (`$XDG_STATE_HOME/mars/ge-proton-offered`), never
   while a Store job runs. Its answer `gamemode.ge_offer_answered {}` → `{}` opens Settings on
   the `game` page.
-- Command `gamemode.set {hold_notifications?, mute_clicks?, keep_awake?, performance_on_battery?,
-  upscale?, overlay?: b, render_scale?: 0.5 | 0.67 | 0.77}` → `{}` once settings.toml has them
-  and the state shows them. At least one key; anything else is `bad_request`. Acting.
+- Command `gamemode.set {hold_notifications?, mute_clicks?, keep_awake?, performance_on_battery?: b}
+  and/or Picture's keys` → `{}` once settings.toml has them and the state shows them. With `game: ID`
+  only Picture's keys, kept for that game alone; a game keeps what it changed and follows every
+  game for the rest. At least one key; anything else is `bad_request`. An open game that is `live`
+  gets it at once. Acting.
+- `gamemode.reset {game}` → `{}`: the game follows every game again. Acting.
+- `gamemode.change_steam {set_up?: b, run_with?: {game?, tool?}, then?: gamemode.set's args}` →
+  `{}`, acting, timeout 150 s: what needs Steam closed. `set_up` puts `mars-game` before every
+  game's launch options that lack it (others are kept); `run_with` sets the tool of one game, or of
+  every game without a `game`, and without a `tool` takes the choice away; `then` is saved once Steam's
+  files are written. `playing` "Close the game first" while a Steam game runs; `unavailable`
+  without Steam; `busy` while a change or a restart runs; `not_found` for a tool that isn't
+  installed. A running Steam is closed (`steam -shutdown`, waited for up to 2 min, else `steam_busy`
+  and nothing changed) and started again afterwards (`steam -silent` in an app scope of its own).
+  Each file is backed up once beside it (`*.vdf.mars-backup`) and replaced whole. One that can't be
+  read (`failed`), or files that say it already (`{}`), end it with Steam left as it is.
+- `gamemode.restart_game {pid: playing.pid}` → `{}`, acting, timeout 60 s: ends that open game and has
+  Steam start it again; `playing.restarting` meanwhile. `not_found` when it isn't the open game any
+  more. A game that hasn't come back 30 s later is still `{}`: Steam may be asking something first.
+  `gamemode.back_to_game {}` → `{}`: focuses its window
+  (`not_found` without one). gamemode/CONTEXT.md has the why of all of these.
 - Followers: no module is told anything and nothing is restored afterwards. `notify`, `clicks`
   and `power` follow this state and each reads its own flag; no `gamemode` state means every
   flag is false. `keep_awake` is this module's own: a logind idle inhibitor (`idle`, `block`)
@@ -660,29 +716,8 @@ Glyphs are sent as Nerd Font code points.
     mode is what the power source asks for. A mode picked by hand on battery during the game
     (`power.mode`, Fn+F11, the saver's) is kept and remembered as usual, and isn't forced over
     again until the flag has dropped and risen. On the charger the flag changes nothing.
-- `upscale`, `render_scale` and `overlay` are read by the `mars-game` script, which a game's
-  Steam launch options run (`mars-game %command%`); core only keeps them.
-- **As built (launch options):** the state also has `steam`: `null` when there is no
-  `$XDG_DATA_HOME/Steam`, else `{games: n, with_mars_game: n, ge_by_default: b?, busy: b}`. `games`: installed apps
-  the launcher counts as games (not Proton, the runtimes, the redistributables); `with_mars_game`:
-  those whose `LaunchOptions` have the word `mars-game` in every account's localconfig.vdf (no
-  entry, or no file at all, counts as without); `ge_by_default`: GE-Proton is Steam's default
-  Proton in `config/config.vdf` (`null` without GE-Proton or that file); `busy`: a
-  `gamemode.launch_options` is running.
-  Counted at start and on `gamemode.recount {}` → `{}` (not acting; the Settings page sends it
-  when it opens).
-  Command `gamemode.launch_options {on: b}` → `{games: n, changed: n}` (`changed`: files
-  written), acting, timeout 60 s. `playing` "Close the game first" while a Steam game runs;
-  `unavailable` without Steam; `busy` while one already runs. A running Steam is closed
-  (`steam -shutdown`, waited for up to 30 s, else `steam_busy` and nothing changed) and started
-  again afterwards (`steam -silent` in an app scope of its own). On: options with the word
-  `mars-game` stay; else `mars-game ` goes before the first `%command%`; empty options become
-  `mars-game %command%`; other options follow it (`mars-game %command% OLD`); a game with no
-  block gets one. Off: `mars-game %command%` becomes `%command%`, and options that are then
-  only `%command%` become empty. With GE-Proton installed, on also makes it Steam's default
-  Proton and moves games set to a hand-installed `GE-Proton*` onto it; off removes that default
-  (gamemode/CONTEXT.md). Each file is backed up once beside it (`*.vdf.mars-backup`)
-  and replaced atomically. gamemode/CONTEXT.md has the why.
+- Picture's keys are read by the `mars-game` script, which a game's Steam launch options run
+  (`mars-game %command%`).
 
 ### 3.1f `fonts`
 - Two choices that reach every app: the text font and the coding font (`kind` `"text"` or
@@ -710,15 +745,16 @@ Glyphs are sent as Nerd Font code points.
   and renders every app's font configuration.
 - Command `fonts.set {kind, id}` → `{}`, acting, timeout 5 min. Every file of the font is
   fetched into a hidden `.NAME.incoming` beside its place and checked (an sfnt header and a
-  family from `fc-scan`), then settings.toml is written, then the files are moved in and every
-  other file in that kind's folder is deleted (the default: all of them, and its table's keys
-  removed), then `fc-cache --force` runs on `~/.local/share/fonts/mars`, then a theme apply runs
+  family from `fc-scan`), then settings.toml is written, then the files are moved in (one
+  already there with the same content stays; the default: no files, and its table's keys
+  removed). The replaced font's files stay until the next login, for the programs that still use
+  them; other files of the new font's family are deleted. Then `fc-cache --force` runs on `~/.local/share/fonts/mars`, then a theme apply runs
   (theme/CONTEXT.md); the state changes, then the answer comes. A failed fetch or check, or a
   settings.toml that can't be written, changes nothing. Changes run one at a time, in order.
   An id from `yours` installs that kept file as `fonts.choose` does.
   Errors: `bad_request` `kind: "text" or "code"`, `id: a font id from fonts.catalog or from
   yours in fonts`;
-  `not_found` `no KIND font ID`; `unavailable` `Offline`; `failed` `Couldn't download FAMILY`,
+  `not_found` `no KIND font ID`; `unreachable` when the font's server didn't answer; `failed` `Couldn't download FAMILY`,
   `FAMILY: FILE isn't a font file`, a settings.toml error, or an fc-cache or theme apply
   failure (after one of those last two the font is in place and the state shows it).
 - Command `fonts.choose {kind, path?}` → `{family}` or `{cancelled: true}`, acting, no timeout
@@ -763,9 +799,9 @@ Glyphs are sent as Nerd Font code points.
   readers: i, effects: b, engine: "intel"|"libcamera"|"v4l2"|"remote"|"failed"|null,
   framing: "on"|"off"|"unavailable", apps: [s]}],
   selected: s|null, on: b, source: s|null, recording: b, preset: s|null, edited: b, values:
-  {exposure, shadows, warmth, saturation, contrast, brightness, skin, denoise, sharpness: i},
-  fps: i, flags: {mirror: b, effects: b, framing: b}, presets: [{name, own: b, values: {...}, fps: i}], ranges: {KEY: {min, max,
-  neutral, step}}, fps_choices: [30, 24, 15], usage: {watts: f|null}|null}`.
+  {shadows, warmth, saturation, contrast, brightness, skin, sharpness: i}, undoable: b,
+  flags: {mirror: b, effects: b, framing: b, low_light: b}, presets: [{name, own: b, values: {...}}],
+  ranges: {KEY: {min, max, neutral, step}}}`.
   - `service`: core has the service's snapshot (false before the first, while it is unreachable
     or refusing this session).
   - `off`, and each camera but `apps`, from the service's latest snapshot; no service: no
@@ -780,25 +816,22 @@ Glyphs are sent as Nerd Font code points.
   - `apps`: the apps reading that camera, by name (an unnamed one is left out).
   - `on`: the selected camera is `live` and not `off`; `source` its `engine` while on (never
     "failed"), else null.
-  - `preset`, `edited`, `values`, `fps`, `flags` are the selected camera's. `flags`: the
-    choices of `mirror` (never chosen: off), `effects` and `framing` (never chosen: the service's
+  - `preset`, `edited`, `values`, `flags` are the selected camera's. `flags`: the
+    choices of `mirror` and `low_light` (never chosen: off), `effects` and `framing` (never chosen: the service's
     default for the camera's kind: effects on for all but usb, framing for builtin alone); `{}` with no camera. They are
     choices: the camera's own `effects` and `framing` say what runs. `preset`: the
-    chosen one while it exists, `edited` when the values or fps differ from it; else the first
-    preset (arranged order) with exactly these values and fps (`edited` false); else null
+    chosen one while it exists, `edited` when the values differ from it; else the first
+    preset with exactly these values (`edited` false); else null
     (`edited` true).
-  - `presets`: built-ins and own ones in the arranged order, shared by every camera.
-  - `ranges`: exposure -3..3, shadows / warmth / sharpness -100..100, saturation 0..200 (neutral
-    100), contrast 50..150 (100), brightness -50..50, skin / denoise 0..100; neutral 0 unless
+  - `presets`: built-ins, then own ones in the order they were made, shared by every camera.
+  - `undoable`: `camera.undo` has something to bring back.
+  - `ranges`: shadows / warmth / sharpness -100..100, saturation 0..200 (neutral
+    100), contrast 50..150 (100), brightness -50..50, skin 0..100; neutral 0 unless
     given; step 1.
   - `apps` per camera, only while someone follows `camera` (else empty): programs other than
     mars-camera's and core's own captures with the camera's `device` open (a
     `/proc/PID/fd` link to it), named by a Hyprland window of the process or an ancestor (its
     desktop entry's name, else its class), else `comm`; deduplicated.
-  - `usage`: while `on` and someone follows `camera`, every 2 s, `watts` the package's (RAPL
-    through `mars-energy.socket`; null when unreadable). Null while not on and until two samples of the same camera exist.
-    The stream's own CPU and memory are not shown: it runs as the `mars-camera` user, whose
-    `/proc` core can't read.
 - `notice blocked KEY` from the service (an app opened a camera while `off`) posts a
   notification, "Camera is off" / "Press the camera key to turn it on." ("An app opened NAME.
   …" with several cameras), once per notice, by an acting core only.
@@ -806,22 +839,25 @@ Glyphs are sent as Nerd Font code points.
   settings.toml is written and the state shows it; the choice goes to the service after the
   reply (a service that isn't there gets it when it comes; its refusal is logged and tried again
   with the next snapshot):
-  - `camera.set {values?: {KEY: n}, fps?: i, mirror?: b, effects?: b, framing?: b}`: the
+  - `camera.set {values?: {KEY: n}, mirror?: b, effects?: b, framing?: b, low_light?: b}`: the
     selected camera's; numbers rounded and clamped to `ranges`; none of the keys, an unknown key,
-    a non-number, a non-boolean mirror, effects or framing or an fps not in `fps_choices` is
-    `bad_request`; no camera is `unavailable` "there's no camera". `mirror`, `effects` and
-    `framing` are no preset's: presets neither
-    set nor compare them. The chosen preset stays (so `edited` turns true). Fire-and-forget
+    a non-number or a non-boolean switch
+    is `bad_request`; no camera is `unavailable` "there's no camera". The switches are no
+    preset's: presets neither set nor compare them. The chosen preset stays (so `edited` turns true). Fire-and-forget
     calls are latest-wins per set of keys.
-  - `camera.preset {name}`: the selected camera's values and fps become the preset's, and it is
-    its chosen one; `not_found`.
-  - `camera.save {name}` (trimmed): an own preset from the selected camera's values and fps,
-    replacing an own one of that name, and it becomes that camera's chosen one. A built-in's
-    name (any case) is `exists`; empty is `bad_request`.
-  - `camera.forget {name}`: own only; a built-in is `bad_request`, else `not_found`. Its place in
-    `order` goes too, and every camera that had it chosen gets `preset = ""`.
-  - `camera.arrange {preset, before?}`: the preset's place among all; no `before`: last. An
-    unknown preset or `before` is `not_found`.
+  - `camera.preset {name}`: the selected camera's values become the preset's, and it is its
+    chosen one; `not_found`.
+  - `camera.save {name}` (trimmed): a new own preset from the selected camera's values, which
+    becomes its chosen one. A name that is taken, by a built-in or an own one (any case), is
+    `exists`; empty is `bad_request`.
+  - `camera.update {name}`: an own preset takes the selected camera's values and is its chosen
+    one; other cameras keep theirs. Not an own one: `not_found`.
+  - `camera.rename {name, to}`: own only, else `not_found`; `to` as for `save`. It keeps its place
+    and every camera that had it chosen follows.
+  - `camera.forget {name}`: own only, else `not_found`. Every camera that had it chosen keeps its
+    values and gets `preset = ""`.
+  - `camera.undo`: takes back the last `update`, `forget`, or `preset` that dropped edits, until
+    any other choice command; nothing to take back is `not_found`.
   - `camera.select {key}`: `select KEY` to the service; `{}` once it took it, `selected` already
     the key. A key not among `cameras` is `not_found`; no service `unavailable`; its refusal
     `failed`.
@@ -915,9 +951,9 @@ Glyphs are sent as Nerd Font code points.
   another screen is lit, and a screen mirroring it stands alone; then, unless another screen
   carries on, a shut lid (or a screen unplugged under it) locks and darkens the screens and
   tells power sleep is due when a hold keeps the lid (3.14), else sleeps (`choices.lid`
-  `sleep`, or `idle`'s `lid` `sleep`), locks and darkens (`lock`) or darkens (`nothing`). An
-  opened lid lights the screens it darkened for a hold (or while `power.inhibitors.due` is
-  "lid"). State `arrangement.lid {shut: b}`, which power follows. Only a live core locks or sleeps.
+  `sleep`, or `idle`'s `lid` for the power source in use `sleep`), locks and darkens (`lock`) or darkens (`nothing`). An
+  opened lid always lights the screens and redraws them, and so does a resume (`session`'s
+  `resumed`), unless the lid is shut with no other screen lit. State `arrangement.lid {shut: b}`, which power follows. Only a live core locks or sleeps.
 - Followers: `notify` holds new notes, as for game mode's `holds_notifications` (3.1e), while
   `mirroring` and `choices.quiet_while_mirroring` are both true.
 - Devices: `devices: [Device]` beside `things`, every device mars-link (3.1j's
@@ -1041,24 +1077,37 @@ Glyphs are sent as Nerd Font code points.
 ### 3.1i2 `input` (Settings > Keyboard & Mouse)
 - Kept in settings.toml's `[input]`: `kb_layout`, `kb_variant`, `kb_options` (xkb lists, comma
   separated), `kb_model` (never written here), `repeat_rate` (keys a second), `repeat_delay` (ms),
-  `sensitivity` (-1..1, every pointer), `natural_scroll_mouse`, `natural_scroll_touchpad`,
-  `tap_to_click`, `scroll_speed` (the touchpad's `scroll_factor`), `copilot_key` ("dictation",
-  "right_ctrl" or "super_shift"). `hypr/.config/hypr/input.lua` (keymap), `input-feel.lua`
+  `num_lock` (on at login), `swap_alt_super` (keyboards by Hyprland's names, comma separated),
+  `sensitivity` (-1..1, the mouse; the touchpad too without its own `touchpad_sensitivity`),
+  `mouse_acceleration`, `left_handed`, `middle_click_paste`, `natural_scroll_mouse`,
+  `natural_scroll_touchpad`, `tap_to_click`, `right_click_corner`, `scroll_speed` (the touchpad's
+  `scroll_factor`), `mouse_scroll_speed`, `copilot_key` ("dictation", "right_ctrl" or
+  "super_shift"), `number_pad` (a built-in number pad was pressed once; written by core). `hypr/.config/hypr/input.lua` (keymap), `input-feel.lua`
   (repeat, pointer) and `copilot-key.lua` (the Copilot key) read them; a key missing is that
-  file's default (repeat 40/600, touchpad natural scrolling and tap on, factor 0.4, the system's
+  file's default (repeat 40/600, touchpad natural scrolling and tap on, acceleration and middle-click paste on,
+  Num Lock off, factor 0.4 and the mouse's 1, the system's
   keyboard from vconsole.conf / the X11 file, the key record's `default` for the Copilot key).
 - State `input {layouts: [{layout, variant, name}], options: [s], switch_with: s?, caps: s,
   repeat_rate: i?, repeat_delay: i?, sensitivity: f?, natural_scroll_mouse: b?,
   natural_scroll_touchpad: b?, tap_to_click: b?, scroll_speed: f?, sensitivity_default: f?,
-  scroll_speed_default: f?, has_touchpad: b, copilot_key: {choice, default, wanted, holds: b,
+  scroll_speed_default: f?, touchpad_sensitivity: f?, mouse_acceleration: b?, left_handed: b?,
+  middle_click_paste: b?, mouse_scroll_speed: f?, mouse_scroll_speed_default: f?,
+  right_click_corner: b?, accent_key: s?, accent_keys: [s], num_lock: b?, number_pad: b,
+  keyboards: [{key, name, built_in: b, swapped: b}], has_touchpad: b?, clickpad: b?, has_mouse: b?,
+  copilot_key: {choice, default, wanted, holds: b,
   installed: b, rewrites: b}?}`: what Hyprland
-  has (`getoption`, asked while followed: at follow, after each `input.set` and after each config
-  load), so null when it can't be asked. `layouts` in Hyprland's order (the first is the one in use at login),
+  has (`getoption`, asked while followed: at follow, after each `input.set`, after each config
+  load and about a second after a device comes or goes), so null when it can't be asked. `layouts` in Hyprland's order (the first is the one in use at login),
   named from `/usr/share/X11/xkb/rules/base.lst` (a variant missing there takes its layout's name,
   an unknown layout its code in capitals). `switch_with` is "alt_space", "alt_shift", "ctrl_shift"
   or "caps" (`grp:*_toggle`), null for none or another `grp:` option; `caps` is "caps", "ctrl",
-  "escape" or "off" (`ctrl:nocaps`, `caps:escape`, `caps:none`). `has_touchpad`: a pointer in
-  `hyprctl devices` whose name has "touchpad". `copilot_key` is copilot-key.lua's
+  "escape" or "off" (`ctrl:nocaps`, `caps:escape`, `caps:none`). `has_touchpad`, `clickpad`
+  (its surface is the button) and `has_mouse` are the kernel's (`/proc/bus/input/devices`), null
+  when it can't be read. `accent_key` is "off", "right_alt" or "right_ctrl" (`compose:*`), null for
+  another `compose:` option; `accent_keys` are the ones to offer (no "right_alt" while a layout
+  types letters with it). `number_pad`: a connected keyboard claims one, a built-in one was
+  pressed, or `num_lock` is set. `keyboards`: the ones Alt and Super can be swapped on, the
+  connected ones and an Apple laptop's own. `copilot_key` is copilot-key.lua's
   `mars_copilot_key`, null while it has no key record (`$XDG_STATE_HOME/mars/copilot-key.json
   {version: 1, device, press: [code], holds: b, burst_ms, default?: "dictation"|"right_ctrl"}`):
   `choice` what the key does now, `wanted` the stored choice or else the record's `default`
@@ -1067,15 +1116,21 @@ Glyphs are sent as Nerd Font code points.
   stays on dictation's binds meanwhile. `rewrites`: mars-copilot's `status().rewriting`.
 - Command `input.set {layouts?: [{layout, variant?}], switch_with?: s, caps?: s, repeat_rate?: i,
   repeat_delay?: i, sensitivity?: f, natural_scroll_mouse?: b, natural_scroll_touchpad?: b,
-  tap_to_click?: b, scroll_speed?: f, copilot_key?: s}` → `{}` once settings.toml has them and
+  tap_to_click?: b, scroll_speed?: f, copilot_key?: s, accent_key?: s, num_lock?: b,
+  swap_alt_super?: {keyboard: key, on: b}, touchpad_sensitivity?: f, mouse_acceleration?: b,
+  left_handed?: b, middle_click_paste?: b, mouse_scroll_speed?: f, right_click_corner?: b}` → `{}` once settings.toml has them and
   Hyprland has run again the part they touch (`eval dofile`): input.lua for keymap keys (layouts,
-  switch_with, caps), copilot-key.lua for `copilot_key`, input-feel.lua for the rest; each runs
+  switch_with, caps, accent_key, num_lock, swap_alt_super), copilot-key.lua for `copilot_key`, input-feel.lua for the rest; each runs
   even if one before it fails. `copilot_key` is "dictation", "right_ctrl" or "super_shift", and
   `bad_request` on a machine with no key record (core reads it as leniently as the Lua: any
   number from 1 up to 2 is version 1, an unknown `default` is dictation); the record's
   default removes the key from settings.toml instead of writing it, so a later default applies. At least one key; anything else is
   `bad_request`. `layouts`: 1 to 4 different pairs, each listed in base.lst. `repeat_rate` 10..80, `repeat_delay` 150..1000
-  (whole numbers), `sensitivity` -1..1, `scroll_speed` 0.1..2 (kept to hundredths). Any keyboard
+  (whole numbers), `sensitivity` and `touchpad_sensitivity` -1..1, `scroll_speed` 0.1..2,
+  `mouse_scroll_speed` 0.25..5 (kept to hundredths). The first `sensitivity` on a machine with a
+  touchpad also writes `touchpad_sensitivity`, the speed until then. `swap_alt_super` for a
+  keyboard not in `keyboards` is `not_found`; `accent_key` "right_alt" is `bad_request` while a
+  layout types letters with it, and new layouts that do drop it. Any keyboard
   key writes `kb_options`: Hyprland's options with the switch and Caps Lock ones replaced; two or
   more layouts keep the `grp:` option in effect or get Alt+Space (Super+Space opens the
   launcher), one layout drops it, and Caps Lock switching layouts drops its other use. `layouts`
@@ -1083,6 +1138,14 @@ Glyphs are sent as Nerd Font code points.
   the file already written. Acting.
 - Command `input.layouts {}` → `{layouts: [{layout, variant, name}]}`: every layout and variant in
   base.lst (variant "" for the layout itself), sorted by name. Read on each ask, never kept.
+- Command `input.letters {layout, variant?}` → `{rows: [[s]]}`: what the four letter rows of a US
+  keyboard type in it, capitals where there are any, a dead key as its mark, "" for nothing.
+  `not_found` for no such layout.
+- While the topic is followed, a number pad key let go on a built-in keyboard is remembered and a
+  Copilot key pressed for the first time gets its key record; the topic then has their rows' fields.
+- Followed or not: switching the layout on one keyboard switches the others with the same keymap
+  (layouts and `kb_options`, so not one with Alt and Super swapped) once their Caps Lock and Num
+  Lock match, and one just connected takes the layout in use. `input.set` keeps the layout in use.
 
 ### 3.1j `link`
 - Every topic that shows a device (`link`, `link.devices`, the pairing's `asking`) uses snake_case
@@ -1091,19 +1154,28 @@ Glyphs are sent as Nerd Font code points.
 - Phones and tablets paired with mars-link (`src/mars-link`, session bus `org.mars.Link`): the
   core of Settings > Phones & Tablets. link/CONTEXT.md has the service's facts.
 - State `link {present: b, devices: [{key, name, link: ""|"cable"|"wifi"|"wifi_direct"|"bluetooth", look:
-  ""|"looking"|"not_found", opens_links: b}], pairing:
+  ""|"looking"|"not_found", opens_links: b, notifications: b, seen: unix s?}]?, preferences:
+  {share_copies: b, direct_wifi: b, chosen_folder: s, usual_folder: s}?, pairing:
   {rows: [s], closes_at, asking: {name, model, screen: Screen?, answered: b}?, ended:
   ""|"paired"|"declined"|"expired"|"failed"}?, setup: {state, closed, detail, ssid, password,
   rows: [s], phones, sent, total, downloads, closes_at}?}`. `present`: the service has an owner
   on the bus; while false `devices` is empty and `pairing` and `setup` null. `key` is the device's key (never
   shown); `name` is "Unnamed device" when the device gave none; `link` is how it is linked now
-  ("" when not nearby; the UI words it, `Format.linkName`). Devices come newest pair first (the
-  service lists them in the order they were paired). `look` is a look asked for with
+  ("" when not nearby; the UI words it, `Format.linkName`). Linked devices come first, and
+  the newest pair first among them and among the rest (the service lists them in the order they
+  were paired). `look` is a look asked for with
   `link.look`: "looking" from the command until the device is linked or `LOOK_LIMIT` (20 s)
   after mars-link took the call, then "not_found" until the device is linked or another look
   for it starts; "" otherwise, and always "" on a linked device. Kept in core's memory only.
   `opens_links`: a link the device shares opens here at once (the default); false, it waits in
-  a notification with Open (kept by mars-link, the device's `SetOpensLinks`).
+  a notification with Open (kept by mars-link, the device's `SetOpensLinks`). `notifications`:
+  the device's notifications show here (the default; `SetShowsNotifications`). `seen`: when it
+  was last linked or unlinked (null when never).
+  `devices` is null while a mars-link that just started hasn't told them yet.
+  `preferences` is what mars-link keeps for every device (its `Preferences()`), null until read:
+  `share_copies`: a copy made here goes to the linked devices; `direct_wifi`: mars-link may
+  raise its direct Wi-Fi group; `chosen_folder`: where received files go, "" for `usual_folder`
+  (`mars-link` in Downloads), which also takes them while the chosen one can't be written to.
   `pairing` is null unless
   this core opened one: `rows` is the QR code's modules (`#` dark, one string per row, no
   margin), empty while the service is still making the code; `closes_at` is when the code
@@ -1156,11 +1228,21 @@ Glyphs are sent as Nerd Font code points.
     in `devices`.
   - `link.open_links {key, on: b}`: whether links from the device open at once; the reply
     follows the re-read list. `not_found` for a key not in `devices`.
+  - `link.notifications {key, on: b}`: whether the device's notifications show here; off also
+    takes down the ones shown. Replies as `link.open_links`.
+  - `link.rename {key, name: s}`: the name the laptop shows for the device, kept over a new
+    pairing; "" goes back to the device's own. Trimmed, at most 64 characters (`failed` over
+    that). Replies as `link.open_links`.
+  - `link.share_copies {on: b}`, `link.direct_wifi {on: b}`, `link.default_folder {}`: change
+    `preferences`; the reply follows the re-read ones.
+  - `link.choose_folder {}`: opens the file picker for a folder (no time limit) and keeps the one
+    chosen; `{}` with nothing changed when the picker is closed. `failed` with mars-link's words
+    for a folder it can't write to.
   - `link.ping {key}`: sends the device a ping (it shows a notification); `failed` "NAME isn't
     connected" when it can't be reached.
-  - `link.look {key}`: looks for the paired devices out of reach now (the service's
+  - `link.look {key?}`: looks for the paired devices out of reach now (the service's
     `LookNow()`, which skips the announce and direct-group backoffs for every unlinked device),
-    and shows `look` "looking" on the device named. `{}` once the service took the call;
+    and shows `look` "looking" on the device named, or on every unlinked one without `key`. `{}` once the service took the call;
     `failed` with its words (the look is dropped again), `not_found` for a key not in
     `devices`.
 
@@ -1180,7 +1262,8 @@ Glyphs are sent as Nerd Font code points.
   charging), storage_free: i?, storage_total: i?, model, android, temperature: f?, hot: b,
   playing: {title, artist, playing: b}?, face: {colours: [s], picture: s}?, extend: {able: b,
   on: b, state: "off"|"starting"|"on"|"paused"}, sound: b, webcam: b, microphone: b, pointer: b,
-  blocked: {sound: s?, webcam: s?, microphone: s?, pointer: s?, extend: s?}, used: unix s?}],
+  blocked: {sound: s?, webcam: s?, microphone: s?, pointer: s?, extend: s?}, silent: b,
+  used: unix s?}],
   transfers: [{id: i, key, device, sending: b,
   state: "sending"|"receiving"|"done"|"canceled"|"refused"|"failed", done, total (bytes),
   sized: b, name, detail, path: s?, file: i?, ended: ts?}]}`. A transfer is one row (`name`: the
@@ -1189,7 +1272,7 @@ Glyphs are sent as Nerd Font code points.
   size as `done` and `total`. Devices: the linked ones (`reachable` true), last used first
   (`used`: last send or transfer, memory only), then the paired ones out of reach, last seen
   first: those have `link` "", every info field null (as never told), and no `extend`, `sound`,
-  `webcam`, `microphone`, `pointer`, `blocked` or `used`. `seen`: unix seconds the device was
+  `webcam`, `microphone`, `pointer`, `blocked`, `silent` or `used`. `seen`: unix seconds the device was
   last linked or unlinked (mars-link keeps it across restarts; null when never). `temperature`:
   the battery's, °C, one decimal; `hot` from 40 °C (`util::charge::HOT_AT_CELSIUS`).
   `webcam`: the device's camera is offered to the laptop's apps as a camera of its own (false
@@ -1198,7 +1281,9 @@ Glyphs are sent as Nerd Font code points.
   for the device (false with no row there). `blocked`: per control,
   null when it can be used, else why not: `"app"` (the device's Mars Link is too old to do it;
   for `extend` and `pointer` also a device that never told its screen), `"route"` (pointer only: neither a
-  cable nor Bluetooth carries input to it, `arrangement`'s `pointer_able` false). The ui words every code, naming the
+  cable nor Bluetooth carries input to it, `arrangement`'s `pointer_able` false), `"silent"` (the
+  device hasn't answered the last ask). `silent`: the same for the device as a whole, on linked
+  devices only; its other fields stay as last told. The ui words every code, naming the
   device. `extend.able` is `blocked.extend == null`. `screen`, `face` and `extend.state` come
   from `arrangement`, `screen` and `face` copied as they are (null screen and face / off extend
   for a device that never told its screen). `?` fields are null until the device tells them. Transfers newest first, finished
@@ -1307,6 +1392,9 @@ names compare case-insensitively with digit runs as numbers ("IMG_2" before "IMG
   order. Watched while followed, waited for while missing; on a mount that can stall it is read
   once per follow through a helper and not watched. A new file from one takes its name,
   contents and permissions.
+- `files.choices/all` *(state)*: `{order, hidden: bool, preview: bool}`, the choices a new explorer
+  window starts with. The explorer opens no window before it has them, so its first
+  `files.folder` topic already names the remembered order; open windows don't follow it.
 - State family `files.place/PATH`: `{path, name, crumbs: [{name, path}], exists, readable,
   writable, trash: "home"|"drive"|"none", free: int|null, total: int|null, live: bool, view: "list"|"grid"|"columns", loading, count,
   truncated: bool, error: null|"missing"|"denied"|"failed", archive}`. `crumbs` start at `~`
@@ -1513,14 +1601,17 @@ names compare case-insensitively with digit runs as numbers ("IMG_2" before "IMG
   only with `hidden`).
 - Trash, delete, new folder and undo are `fileops` verbs (3.1s) for the picker too.
 - `files.pin {path, label?}` / `files.unpin {path}` *acts* → `{}`.
-- `files.view {path, view}` (fire-and-forget, latest per path), `files.order {order}`,
-  `files.hidden {shown: bool}`: remembered choices.
+- `files.view {path, view}` (fire-and-forget, latest per path), `files.order {by: "picker"|"explorer",
+  order}` (latest per `by`; each keeps its own order), `files.hidden {shown: bool}` (one switch for
+  both), `files.preview {shown: bool}` (the explorer's preview pane): remembered choices, in
+  `$XDG_STATE_HOME/mars/picker.json`. A file that doesn't parse becomes `picker.json.broken`; one
+  that can't be read is never written over, and choices then last until core ends.
 
 **Prompt rows** (2.9): kind `files.pick`, fields: `mode, app: {name, icon}, title, accept,
 multiple, filters: [{name}], filter, choices: [{id, label, options: [{id, label}], value}],
 folder, name, names, order, hidden, width, height`. `choices` is `[]` when the caller gave none;
 `value` is the initial value (above), `options` empty for a check.
-`order` and `hidden` are the remembered choices, so the ui can name its first `files.folder`
+`order` (the picker's own) and `hidden` are the remembered choices, so the ui can name its first `files.folder`
 topic. Answered with `prompt.answer {id, paths, filter?, choices?, folder, width, height,
 replace?, name?}` (`paths` absolute; save: the folder, with `name` the typed name as plain
 text, never %-decoded, that core joins to it; folder modes: the folder) or
@@ -1544,7 +1635,7 @@ client follows `activity`; nothing runs otherwise. Which rows exist (and their p
 looked at again every 3 s and after each command. activity/CONTEXT.md has where each number
 comes from.
 
-- State `activity {summary, energy, groups}`:
+- State `activity {summary, energy, groups, kept_busy}`:
   - `summary`: `cpu {model, cores, threads, percent}`, `memory {total_bytes, used_bytes}`
     (used = total - available), `gpu {name, busy_percent, memory_bytes}`, `npu {name}?`,
     `disk {model, total_bytes, used_bytes}` (the root filesystem), `battery {percent,
@@ -1556,6 +1647,9 @@ comes from.
     charge limit when one is set); each is null otherwise. `meters` lists what this machine has
     (`package`, `battery`); `measured` says whether this tick had a reading.
   - `groups`: `[{id: "mars" | "apps" | "system", rows: [Row]}]`, rows unsorted.
+  - `kept_busy`: `{id, seconds}` of the app row that is the busiest of all and has used a whole
+    CPU thread or more for at least 20 s, else null. `seconds` is the work seen since somebody
+    started looking, without its pauses, so never more than the real time.
 - Row `{id, kind: "feature" | "core" | "shell" | "app" | "system", name, glyph, icon, page?,
   cpu_percent, memory_bytes, gpu_percent, gpu_memory_bytes, energy_w?, energy_level: "none" |
   "low" | "medium" | "high", energy_since_open_percent, state: "on" | "off" | "always",
@@ -1744,21 +1838,28 @@ would run.
 
 The full contract (topic shapes, commands, the trial-state files the root side writes) is
 modules/drivers/CONTEXT.md. In short: state `drivers` (read and watched only while followed:
-devices by group, their choices, `trial`, `off`, `online`, `restart`, `summary`; groups
-`fingerprint` and `camera` hold USB/PCI/ACPI devices a driver catalog entry matches, from the
+`devices`, each with what drives it, its `card` (the words and buttons of what it needs) and its
+choices, `online`, `laptop`, and `fixes`, the hardware fixes installed for this machine; kinds
+`fingerprint` and `camera` also hold USB/PCI/ACPI devices a driver catalog entry matches, from the
 Store's fetched copy or Mars's shipped one, whichever valid one has the higher `serial`; offered
 only when its packages are in a configured repo and stock (the installed libfprint's list, or
-the entry's stock module bound) doesn't cover the device, and nothing but a note while only a
+the entry's stock module bound) doesn't cover the device, and nothing but a card's words while only a
 system update brings stock's support; installed, retired only once the repo's stock package
-reaches `stock_from`; a choice's `link` is its entry's page; re-read on the fetched catalog
+reaches `stock_from`; re-read on the fetched catalog
 changing, on pacman's lock going and on usb/pci/acpi uevents and any bind/unbind); state `drivers.trial {trial, off}` (always, one inotify);
 `drivers.plan {device, choice}` → the Store's `{plan}` for the packages of that choice
-(`store.plan {kind: packages}`), run with `store.run`; `drivers.keep {}` *acts*; `drivers.note_answered {id, key}` answers the trial notice
+(`store.plan {kind: packages}`), run with `store.run`; `drivers.keep {}` *acts*; `drivers.again {}` *acts*:
+a new trial of an NVIDIA driver that went back or was turned off; `drivers.report {}` → `{text}`: the
+parts, their drivers and those drivers' kernel warnings, without the user's and the computer's
+name, addresses or serial numbers;
+`drivers.note_answered {id, key}` answers the trial notice
 and the driver offers. A driver offer: `notify.post` once ever per catalog device with an
 install offer ("A driver is available for your NAME", key `mars-drivers-offer-DEVICE_ID`, `default`
 and `open` open Settings > Drivers), looked for at start, on the fetched catalog changing, after
 each pacman transaction and after device changes settle; ids of posts notify answered kept in
-`$XDG_STATE_HOME/mars/drivers-offered`.
+`$XDG_STATE_HOME/mars/drivers-offered`. When a driver went back (`off` is `unkept` or
+`session_failed`), core says so once per `off` (critical, key `mars-drivers-back`, a click opens
+Settings > Drivers; the `at`s said are kept in `$XDG_STATE_HOME/mars/drivers-went-back`).
 
 ### 3.1o4 `fingerprint` (Settings > Fingerprint, the lock screen's touch)
 
@@ -2028,6 +2129,14 @@ source of kind text, MIME, item count and image size; this adds what it doesn't.
   on_disk, files, folders, unreadable, other_mounts, done, stalled}` every 250 ms while walking
   and at the end. Hard links count once, links count as themselves, other mounts are not
   entered. Unfollowing stops the walk; a finished result is kept 30 s.
+- State `props.folder_size/PATH` (one absolute path as one encoded segment): `{bytes, partial, done}`, what a
+  folder's files add up to (`bytes` as above, the same size `files.folder` rows give a file), for a
+  row on screen or a chosen folder. `done: false` while the number still grows, every 250 ms;
+  `partial` when some folder inside couldn't be read or is another mount or btrfs subvolume. `{}` for what isn't measured: a link, a file,
+  a path that is gone, a folder that can't be opened, and network, FUSE and virtual file systems. A
+  walk starts 70 ms after the follow, at most two run at once, and unfollowing stops it. A
+  finished size is kept 5 min after its last follower (512 at most): a new follow gets it at once
+  and it is measured again.
   LEVEL is `write` (read and write), `read`, `write_only` or `none`, from the read and write
   bits of that class.
 - `props.permissions {paths, mode?: "0640" | set?: {who: owner|group|other|all, level: LEVEL} |
@@ -2423,7 +2532,7 @@ placeholder. Nothing runs while the list is empty.
 - Owns: Hyprland `.socket.sock` requests and `.socket2.sock` events (several readers are allowed,
   so a dev core can read beside the live shell).
 - Lists `hypr.monitors {id: connector, focused: b, x, y, width, height: i, transform: i,
-  scale: f, logical_width, logical_height: i, active_ws: i}` (`width`/`height` are Hyprland's
+  scale: f, refresh: f, logical_width, logical_height: i, active_ws: i}` (`width`/`height` are Hyprland's
   pixel mode; `logical_*` are the size in layout pixels, rotated and scaled, rounded as Hyprland
   does), `hypr.workspaces {id: s(num), num: i, name: s, monitor: s, windows: i}` (special
   workspaces without an id skipped), `hypr.clients` (made only while followed; read again 250 ms
@@ -2512,7 +2621,8 @@ placeholder. Nothing runs while the list is empty.
   default: b, urgency: 0|1|2, critical: b, code: s?, resident: b, ts}`.
   List `notify.toasts {id}` (ids into `notify.list`, plus transient notes that are not kept:
   those rows carry the full note). State `notify {dnd: b, server: "owned"|"lost"|"starting",
-  dnd_from}` (`dnd_from`: the last `notify.dnd`'s `from`, "" for a key or the front door,
+  dnd_from, while_locked: i}` (`while_locked`: the kept notes that came since the session locked
+  and are still there, 0 while unlocked; `dnd_from`: the last `notify.dnd`'s `from`, "" for a key or the front door,
   "saved" as read back at start).
 - Commands: `notify.dismiss {id}` (reason 2), `notify.dismiss_latest`, `notify.dismiss_all`,
   `notify.clear`, `notify.clear_group {group}`, `notify.dnd {on?|toggle, from?}` (OSD pill
@@ -2674,7 +2784,7 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   `resolvectl dns` (3 s each; netlink later if wanted); the captive portal probe
   `http://nmcheck.gnome.org/check_network_status.txt` (5 s, re-checked after 300 s).
 - State `wifi {state: "loading"|"noiwd"|"nodevice"|"off"|"connecting"|"disconnecting"|
-  "disconnected"|"connected"|"roaming"|"ap", powered: b, scanning: b, network: {id, name, bars: i,
+  "disconnected"|"connected"|"roaming"|"ap", powered: b, can_host: b, scanning: b, network: {id, name, bars: i,
   dbm: i?}?, joining: s?, portal: b?, subtitle: s, error: s?, bar: {glyph, tooltip}}`.
   List `wifi.networks` (subscribed while the panel shows) `{id: path, name, security: s,
   known: b, open: b, enterprise: b, bars: i, dbm: i?, joining: b, asking: b, error: s?, sub: s?,
@@ -2690,6 +2800,9 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 - Prompts `wifi.passphrase`; wrong password re-asks with "That password didn't work. Try again."
 - Inside core it gives `vpn` the SSID (replacing `gdbus monitor` and `busctl`) and the launcher
   its Things.
+- State `internet {online}`: networkd's `OnlineState` isn't `offline` (networkd unreachable counts
+  as online). Watched only while followed. Settings pages follow it while something on them
+  couldn't be downloaded, to ask again once it is back.
 - **As built (portal):** `portal: true` in `wifi` is set by the probe above, run from the link
   poll (panel showing, joined), through media's curl `Http`; cleared on the online answer, an
   error, or leaving the network; `wifi.signin` makes the next poll ask again.
@@ -2707,6 +2820,11 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   agent at `/com/marslinux/shell/wifi_agent` (registered whenever iwd appears) puts up
   `wifi.passphrase {network, name, note}` only while `wifi` is shown. Rows `joining`, `asking`,
   `error` (8 s).
+- **As built (QR codes):** `wifi.join_code {text}` (the text of a `WIFI:` code) → `{}` once joined
+  (or already on it), no timeout; `failed` with a sentence (not a Wi-Fi code, out of range, wrong
+  password, WEP, a work account, Wi-Fi off), `busy` while another code or hidden join runs,
+  `aborted` when another join took over. A network not in the list is scanned for first (up to 20 s).
+  No prompt. `wifi` carries `joining` (name or null).
 - **As built (network settings):** state family `wifi.settings/KNOWN` (KNOWN: a `wifi.saved`
   row's id, one encoded segment) `{ready, configurable, private, has_password, managed, ip:
   {manual, address, mask, router}, dns: {manual, servers: [s], max: i}}` (`max`: how many
@@ -2740,7 +2858,9 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   `hotspot.pass_new` -> `{id}`, `hotspot.pass_remove {id}`, `hotspot.random_password`,
   `util.qr {text}` -> `{rows: [s]}`.
 - Root: unchanged (`/usr/lib/mars/root/hotspot`, its unit, the polkit rule).
-- **As built:** the `wifi` module owns it; the hub routes `hotspot.*` there. `wifi.hotspot` is the
+- **As built:** the `wifi` module owns it; the hub routes `hotspot.*` there. `can_host` (in `wifi` and
+  `wifi.hotspot`): the Wi-Fi card can be an access point (iwd's `SupportedModes`), which the hotspot and
+  mars-link's Direct Wi-Fi link both need; the ui and the launcher offer neither without it. `wifi.hotspot` is the
   short form (no password) for the main page and the launcher. **As built (acting):** topic `hotspot {state, running, subtitle, summary, error?, pending, clients,
   blocked, name?, password?, vpn?, approve?, passes?}` (the last five once the settings file
   exists; `error` is also, while off, why a run since the last start gave up, whoever started
@@ -2758,11 +2878,24 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 - State `bluetooth {state: "loading"|"nobluez"|"on"|"off"|"blocked"|"turning-on"|"turning-off"|
   "unavailable", reason: s?, discovering: b, subtitle: s, error: s?, note: s?, looking_again: b?, bar: {glyph, tooltip}}`.
   List `bluetooth.devices {id: path, group: "mine"|"other", name, address, icon: s, glyph: s,
-  kind: s, connected: b, battery: i?, charging: b, low: b, critical: b, seconds: i?, busy: "connecting"|"disconnecting"|"pairing"|"forgetting"?, error: s?, forgot: b?}`
+  kind: s, connected: b, wired: b, battery: i?, charging: b, low: b, critical: b, seconds: i?, busy: "connecting"|"disconnecting"|"pairing"|"forgetting"?, error: s?, forgot: b?, product: {id: s?, brand, name, kind: s?, picture: path|"", intro: path?, extension: s?}?}`
   ordered (mine: connected then name; others: RSSI, re-sorted only when the set changes;
-  unnamed and blocked hidden). Errors shown 8 s.
+  unnamed and blocked hidden, except an unnamed advert in pairing mode (Fast Pair, Samsung, Apple), listed by its product's name;
+  an advert whose classic twin is listed is hidden, and of two Galaxy Buds of one pair one is listed). A recognised device's `kind` and glyph are
+  its product's; an unpaired one's `sub` is its brand when the name doesn't say it. A paired device
+  whose `UUIDs` hold a control service the index lists (mars-devices `services`) takes that
+  service's extension when its product has none. Every device without a product gets `product {id: null,
+  brand: the service's or "", name: the row's name, kind: the row's kind, picture: the generic shape,
+  intro: null, extension: the service's or null}`, so no model is made up; its kind is the service's one category, else
+  what its type code and name say (bluetooth/CONTEXT.md, "Likely kind"), else BlueZ's with the "other" picture. `intro` is a paired device's animation, once it is on disk. Errors shown 8 s.
+  `wired` is a paired device that is not connected but is on a USB cable, seen by the battery the
+  kernel shows for its address (a DualSense); its extension runs as for a connected one.
+  `connected` (here, in `bluetooth.bar` and in `bluetooth.paired`) is the classic link's for a device that plays over classic
+  audio and has no LE Audio, so its LE link alone doesn't count; any other device's is `Device1.Connected`. `name` leaves out a
+  trailing " [LE]" of the name the device sent (bluetooth/CONTEXT.md).
 - Commands: `bluetooth.power {on}`, `.connect|.disconnect|.pair|.pair_again|.forget {device}`,
   `.cancel_pair`, and the front door's by-name form. Prompts `bt.*`.
+- `bluetooth.power {on: true}` in state `blocked` lifts the radio's soft block first.
 - The sleep hook's power-off stays root's.
 - **As built (read-only):** + state `bluetooth.bar {kind, devices: [s], glyph, tooltip}`; a core that only observes has
   no agent and no discovery (the "other devices" are BlueZ's memory).
@@ -2776,9 +2909,27 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   computer") while it stays paired and not connected; `.pair_again` forgets it (row `busy:
   "forgetting"`), says `note` ("Put “NAME” in pairing mode to pair it again.", with `looking_again: true`) and pairs it once
   discovery finds it at its path with the panel shown, within 2 min (else `error`); `.cancel_pair`
-  stops it; replies `{}` or `failed`. Prompts `bt.confirm|pin|passkey` {device, name, code,
+  stops it (`.cancel_pair {device}` stops only a pairing of that device); replies `{}` or `failed`. Prompts `bt.confirm|pin|passkey` {device, name, code,
   again}, `bt.passkey_shown|pin_shown` {device, name, code, entered, again}; `again` when the
-  device is still paired here. Discovery while `bluetooth` shows.
+  device is still paired here. Discovery while `bluetooth` or `bluetooth-nearby` shows.
+
+### 3.8.1 `bluetooth-nearby`
+- Owns: a BlueZ AdvertisementMonitor1 for pairing-mode adverts (Fast Pair, Samsung, Apple) at
+  `/com/marslinux/shell/bluetooth_nearby` (registered only in a core that may act, only when
+  bluetoothd runs with `--experimental`). Feature `bluetooth-nearby` switches it off.
+- State `bluetooth-nearby {on: b, step: "offered"|"connecting"|"connected"|"failed", device: path,
+  name, full_name, brand, kind, picture: path, intro: path?, error: s?}`: one card, for a close
+  unpaired device in pairing mode, unless `.dismiss` declined that product this session. It comes up
+  to a second late while its pictures are fetched.
+- Commands: `bluetooth-nearby.connect` (pairs the classic twin found within 8 s, else the advert, at once when the advert comes from a public address,
+  through `bluetooth.pair`), `.dismiss`.
+
+### 3.8.2 `bluetooth-controllers`
+- State `bluetooth-controllers {users: {ADDRESS: "game"|"steam"|"other"}}`: who holds each PlayStation
+  controller's hidraw node open, the address in upper case. One nobody holds is left out, an
+  extension never counts, and of several holders a game comes first, then Steam. Looked for only
+  while the topic is followed, else `{users: {}}`. No commands. For an extension, whose unit can't see
+  what other programs hold open (bluetooth/CONTEXT.md, "Who uses a controller").
 
 ### 3.9 `audio`
 - Owns: one PipeWire client over PipeWire's native protocol in pure Rust (`audio/pw.rs`, no
@@ -2813,10 +2964,10 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   (`/2/bands/1/gain`, `/-` appends; an inserted stage starts from its kind's values). Numbers are
   clamped to `ranges`; anything else that doesn't make a rack is `bad_request`. Setting a whole
   stage (`/3`) to `{kind}` resets it. Also `audio.effects.output {device, balance?, loud?}`,
-  `.save {device, name}` (an own preset from the rack), `.forget {name}`, `.arrange {preset, before?}` (a preset's place among all of them; no `before`: last), `.bypass {on, input?}`; `output` also takes the microphone's `boost` (dB, 0..24) and `hear`. Device
+  `.save {device, name}`, `.update {device, name}`, `.rename {name, to}`, `.forget {name}`, `.undo` (own presets, exactly as `camera.*` in 3.1g, the rack in place of the values), `.bypass {on, input?}`; `output` also takes the microphone's `boost` (dB, 0..24) and `hear`. Device
   entries add `balance`, `loud`, `curve` (97 points, dB), `handles` (per stage: `[[freq, dB]]`
   for an equalizer), `transfers` (per stage: output dB for inputs `transfer_range` in 2 dB steps,
-  compressor and limiter); top level adds `own_presets`, `preset_order` (built-ins and own, as arranged), `bypassed`.
+  compressor and limiter); `preset` is null when the rack is no preset's; top level adds `own_presets` (in the order they were made), `undoable`, `bypassed`.
 - **As built (privacy):** state `audio.in_use`, who reads a microphone, and the command
   `audio.microphones {mute}` that mutes every microphone read (3.17c).
 - **As built (apps):** list `audio.recording` (apps using a mic, rows as
@@ -2885,8 +3036,9 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 - Commands `store.open {page?}`, `store.close`, `store.toggle` → `{}`, as `settings.*` (3.1a); the
   front door's `open|close|toggle store [PAGE]` sends them. Events `store.events`: `store.raise`,
   `store.close`. State `store.page {page, opens}`, core's own: every `store.open` names its
-  `page` ("" when none, and for every `store.toggle`; the window knows `today`, `installed` and
-  `extensions`, which Settings > Extensions' Get Extensions opens)
+  `page` ("" when none, and for every `store.toggle`; the window knows `today`, `installed`,
+  `extensions`, which Settings > Extensions' Get Extensions opens, and `app:ID`, the page of the
+  app or `pkg:NAME` with that id)
   and counts `opens`, as `settings.page` does (the undo notification opens Installed this way,
   `undone.note_answered`). `store.page_taken {opens}` → `{}`: the window took that page, so core
   names "" again (only while `opens` is still the last), and a window started later without a
@@ -2895,13 +3047,10 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   answer, its `failed` is an error with the same `code` (one of the codes below, else `failed`)
   and `msg`. `store.run` and `store.cancel` are acting: `denied` in observe mode before
   anything goes down; the rest are reads or touch only the Store's own cache and state. No
-  backend (no window and `store.job` not followed, or it died) → `unavailable`.
-- `store.catalog {retry_ms?: n}` → `{}`. Starts a download if the catalog is missing or
-  over a day old. Core asks for the Store window, Welcome's Apps asks when the catalog is
-  missing and Open With asks each time it shows. A second call during a download does
-  nothing. After a network failure the visible Store or Welcome page can send the advertised
-  `retry_ms` after that delay (3000, then 15000). The backend ignores stale delays.
-  Try again sends `{}` to start a fresh series.
+  backend (no window and `store.job` not followed, or it died) → `unavailable`. The catalog is
+  refreshed only while the window runs, and on `store.catalog` (the welcome's apps page asks
+  once while no catalog is ready, the open-with prompt each time it shows; a second call during
+  a download starts nothing).
 - Row `{id (app id or "pkg:NAME"), name, summary, icon: url|"", glyph, package, source:
   repo|aur, extension, desktop: s|null, state: available|installed|update|working|unavailable,
   version?, to?}`; `working` rows join `store.job`. Open is `spawn.app` with `desktop`. `icon`
@@ -2924,11 +3073,10 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   file, or one that doesn't read, is `count` 0. Settings > Drivers shows it as "Firmware updates
   are ready in the Store" ("A firmware update is ready in the Store" for one).
 - State `store {backend: starting|ready|failed, online, catalog: {ready, built,
-  refreshing, failed, retry_ms}, other_pm, half_done, news_blocking}`. `ready` means a
-  catalog is usable (`built` in Unix seconds, else null). It stays usable during a download
-  (`refreshing`) and after a failed attempt (`failed`). Only `online: false` means offline.
-  A rejected catalog can leave `online` true. A zero `retry_ms` means no timed retry.
-  Core sets `{backend: starting}` when it starts the backend and
+  refreshing, unreached, failed}, other_pm, half_done, news_blocking}`. `refreshing` while a newer catalog
+  downloads. `failed` allows manual retry even for a rejected download. An app `gone` from the old one may be in it. `unreached` while the last download got
+  no answer from the Store's server and is tried again. `online` is false only while networkd says
+  offline (core tells the backend with the op `network {online}`, no client's to send). Core sets `{backend: starting}` when it starts the backend and
   `{backend: failed}` (nothing else) when it can't start or stops while the window runs; the
   backend's own value carries `ready`. `other_pm`: pacman's db.lck held by someone else.
 - State `store.categories {items: [{id, name, glyph, chips: [{id, name}]}]}`.
@@ -2946,15 +3094,6 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   An empty text cancels a search. With `vaur: true`, results echo that flag and keep repo
   rows while `vaur_pending: true` or `vaur_error: s`. Only AUR rows whose name, base and
   version match a VAUR review appear, marked `vaur_match: true`.
-- `store.aur_updates {vaur?: bool}` → `{checked: n, updates: [{package, from, to,
-  vaur_match: bool}], hidden: n, missing: n}`. Only Check AUR sends the names of installed
-  candidates to the AUR, at most 100 per request. Candidates are explicitly installed
-  foreign packages in the catalog's AUR index, excluding pacman's ignored packages and
-  groups. `checked` counts those names, `missing` those absent from the reply. Only newer,
-  unheld versions qualify. With `vaur: true`, only their names go to VAUR and `hidden`
-  counts those without a version match. Installed versions stay local. A concurrent check
-  gets `busy`. Missing catalog or package data, failed lookups or a timeout give
-  `unavailable` without partial results.
 - State family `store.app/*` (arg app id or `pkg:NAME`): `{ready, id, name, summary, icon,
   brand, kind: rich|bare, package, source, extension, button: {label, subtitle, disabled: s|null},
   installed: {version, size}|null, removable, part_of_mars, description: [s], shots: [{url, w,
@@ -2963,19 +3102,13 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   votes}|null, live: loading|done|failed}`. An info row with `date: true` has a `YYYY-MM-DD`
   value: "Updated", the offered package's build date (repo) or the AUR's LastModified.
 - `store.shot {url}` → `{path}` (a local file; fetched behind every waiting icon, so ask once
-  the page rests; `canceled` when its `store.app/*` page closes first, `unavailable` offline);
+  the page rests; `canceled` when its `store.app/*` page closes first, `unreachable` when its server didn't answer);
   `store.script {package}` → `{commit, files: [{name, text}]}`;
-  `store.news_read {id}` → `{}`; `store.plan {kind: install|install_anyway|update_aur|remove|update_all|repair,
-  id?, to?, vaur?: bool}` → `{plan}` (may take seconds). For installs and AUR updates with `vaur: true`, each
+  `store.news_read {id}` → `{}`; `store.plan {kind: install|install_anyway|remove|update_all|repair,
+  id?, vaur?: bool}` → `{plan}` (may take seconds). For installs and Update all with `vaur: true`, each
   `aur` and `first_aur` entry carries `vaur_match: true` and the AUR `commit` whose build
   files matched VAUR. A missing review or different tree fails with `vaur_mismatch`.
-  An unavailable check fails with `unavailable`. Neither failure returns a plan.
-  `update_aur` requires `id: "pkg:NAME"` for a catalog AUR package and its offered version
-  `to` (else `bad_request`). A changed offer, ineligible package, pinned version different
-  from `to` or held AUR build fails with `stale`. The plan and job have `kind: install` and
-  `aur_update: true`. Review every pinned `commit` in `aur` before confirming, including
-  dependencies and previously installed builds outside `first_aur`. `update_all` handles
-  only repo packages.
+  An unavailable check fails with `unreachable`. Neither failure returns a plan.
   `install_anyway` ("Install Anyway" on a skipped app) is a
   `system_first` install whose plan says `ends_holds: true` (every other plan `false`) and
   `held: {version, also: [{name, version}]}` (else null): `version` the one it installs, `also`
@@ -2989,15 +3122,43 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   from the packages asked for and their new dependencies, else `[]`); its job may remove exactly
   those that root also finds in conflict, and fails on any other conflict. A plan that would
   replace beside AUR builds or ended holds fails `cant_replace`.
-- State `store.installed {count, has_aur, updates: {count, apps, system, bytes, restart}, held: {apps,
-  system}, summary}`. `has_aur` means a listed AUR package qualifies for Check AUR.
-  `updates` and Update all count waiting repo packages. The sidebar adds firmware.
-  AUR results stay separate. `held` counts
+  Every plan carries `removes: [{name, version, blocks, goes: b, app: b}]`: installed packages in no
+  repo that `update_all` takes out because they need `blocks` as it is now (`goes`: the update
+  removes `blocks`, else updates it; `app`: it has a launcher), else `[]`. Its job removes
+  only those that still block it. `aur_waits: b`: AUR updates exist but such a plan can't take them.
+  Every plan also carries `aur_updates: [{base, id, name, packages, from, to, maintainer: s|null,
+  commit, mark: s|null, selected: b, builds: b, minutes: n|null, files: [{name, state:
+  added|changed|removed|whole, lines: [s], cut: n}], needs: [base], also_builds: [{base, packages,
+  to, maintainer: s|null, commit, update: b, files}]}]` by name, `aur_unread: [name]` (an update that
+  couldn't be read), `aur_checked: b` (false: the AUR couldn't be reached; what an earlier look
+  found is still listed), `aur_checking: b` and `aur_chosen: [base]`; `[]`, `[]`, `true`, `false`,
+  `[]` for any kind but `update_all`. `id` is the app's row id, `mark` says why it isn't `selected`
+  ("New install script") and is the worst of its own and of all it `also_builds`, `builds` false is
+  ready-made. `also_builds` are the other AUR packages its build builds: `update` true is one that
+  is listed itself (also in `needs`: the one can't go without the other), false one that comes in
+  with it. `lines` are diff lines and `cut` how many were left out; a line too long says itself how
+  much is missing. None is built until chosen: `aur` starts empty.
+- `aur_checking: true`: the plan came before the AUR was checked, `aur_updates` is `[]` for now and
+  the plan can run without them. `store.check_aur {plan}` → `{plan}` (not acting) answers once the
+  check ended: the same plan under a new id, with its AUR fields filled in (a plan checked already
+  comes back as it is). Only the newest check is kept: an older one still waiting fails `canceled`.
+- `store.choose_aur {plan, bases: [s]}` → `{plan}` (not acting): the same `update_all` plan under a
+  new id, now with exactly those updates: `aur_chosen` names them, their builds are in `aur`, their
+  rows and what they need in `packages`, the sizes, `restart` and `first_aur` worked out again. The
+  plan it was made from stays as it was shown. A plan with `vaur: true` keeps that flag
+  across revisions. Every chosen build needs the same review as an install. `bases: []` takes them all out. A base the plan
+  doesn't offer, one without a base it `needs`, a plan still `aur_checking` or of another kind →
+  `bad_request`; a plan no longer kept → `not_found`; overtaken by a newer choice → `canceled`.
+- State `store.installed {count, updates: {count, apps, aur, system, bytes, restart}, held: {apps,
+  system}, summary}` (`updates`, the badge and Update all count only real updates; `held` counts
   the packages an undone update brought that a repo offers only at or below the undone version
   and the ones pacman's settings ignore that a repo has newer,
   shown as skipped; `summary` covers both: "1 update · 84 MB · no restart needed · Firefox
-  146.0 is skipped", "1 system package is skipped. Other repository packages are up to date." List
-  `store.installed.rows` (the `updates.apps` waiting app updates first with `to`, then the
+  146.0 is skipped", "1 system package is skipped. Everything else is up to date."); list
+  `store.installed.rows` (the `updates.apps` waiting app updates first with `to`: the repos' by
+  name, then the `updates.aur` ones from the AUR by name, one row for each base, with `aur: true` and
+  `mark: s|null`, null until compared or when only the version changed; they come a moment later,
+  only while the Store window runs, and count in `updates.count` but not in `bytes`; then the
   `held.apps` held apps with `held: {undone: s|null, offered, installed}` (`undone` null: pacman's
   settings ignore it, so there is no Install Anyway), then all apps by name with
   `size`); list `store.installed.system` (the `updates.system` other waiting packages `{id, name,
@@ -3072,7 +3233,11 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   kind; a firmware job's `done` adds `outcome.restart_when: "to_finish"|"shutdown"` when the
   device finishes while the computer starts (`restart` then `true`; absent otherwise and for
   package jobs). The firmware rows are read again after the job.
-  State `store.job` (`{}` when none): `{id, kind, aur_update, title, apps, stage:
+  `outcome.not_built: [name]` is there only for an `update_all` with AUR builds: the ones that
+  couldn't be built and stay at their version, though the job is `done`. Its `cancellable` comes
+  back between builds, and one canceled there has `outcome.unchanged` false: `error.msg` says what
+  was updated stays updated.
+  State `store.job` (`{}` when none): `{id, kind, title, apps, stage:
   waiting_lock|waiting_other|auth|plan|download|build|install|remove|done|failed|canceled|elsewhere,
   step: {n, of, package}|null, fraction|null, bytes_done, bytes_total, cancellable, outcome,
   error: {code, msg, lines}|null, started, ended|null}`. Codes: `auth_refused`, `download_failed`,
@@ -3097,7 +3262,8 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   colour starts on its first; `fill`/`outline` alone mean `colour: "custom"` (one of them may be
   kept from an in-effect custom choice). Unknown theme or colour → `not_found`; size outside
   24..96 (rounded), a bad hex, or custom colours for a theme whose drawings can't be recoloured →
-  `bad_request`; a failed download → `unavailable` "<Theme> couldn't be downloaded.". A newer
+  `bad_request`; a theme not downloaded yet whose server didn't answer → `unreachable`, saying so; any other failed
+  download → `failed` "<Theme> couldn't be downloaded.". A newer
   try replaces one still building, which then answers `{}`, as does a try whose trial ended
   (`settings.revert`) while it built. When Hyprland shows the pointer but a later target
   (gsettings, the `default` theme, the state file) fails, the try answers `failed` naming each.
@@ -3126,7 +3292,7 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   logo sits at: "left" or "right"; absent or anything else is "left"), and `start` and `end`
   (lists of item ids: the items before and after the workspace strip, in order).
 - State `bar {shape: s, solid: b, shortcuts: b, numbering: s, zero_icon: s, zero_icons: [{key, name, glyph}],
-  workspaces: s, logo: s, items: {start: [id], end: [id]}, moved: b, places: {left: [[id]],
+  workspaces: s, logo: s, items: {start: [id], end: [id]}, off: [id], moved: b, places: {left: [[id]],
   middle: [[id]], right: [[id]]}}`: the choices in effect, and every icon workspace 0 may show,
   in the order to offer them (the first is the default). From 0, workspace 1 is labelled with
   the icon and 2-10 with 1-9; from 1, 1-10 with their numbers (`hypr.bar`, `hypr.overview`).
@@ -3136,8 +3302,9 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   (`start` is read before `end`), and an item in neither list joins the run it belongs to by
   default, after the saved ones (before them for an extension item placed `first`). Nothing saved:
   `{start: [first extension items…, "calendar", "media", last ones…], end:
-  ["recording", …, "power"]}`. `moved` is true while `workspaces`, `logo` or `items` differ
-  from what nothing saved gives.
+  ["recording", …, "power"]}`. `off` are the item ids taken off the bar (saved in `[bar] off`,
+  known ids only, none nothing saved); `items` and `places` leave them out. `moved` is true
+  while `workspaces`, `logo`, `items` or `off` differ from what nothing saved gives.
 - `places` is the bar's layout, derived by core from `workspaces`, `logo` and `items`: each place
   a list of item groups in reading order, each group a list of item ids ("notifications" is the
   Mars logo, "workspaces" the strip; the others are "calendar", "media", "recording",
@@ -3149,16 +3316,19 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   them and `end` right; at a side both runs are one group, `start` first. The rules are in
   `modules/bar/CONTEXT.md`.
 - Command `bar.set {shape?: s, solid?: b, shortcuts?: b, numbering?: s, zero_icon?: s, workspaces?: s, logo?: s,
-  items?: {start: [id], end: [id]}}` (at least one) → `{}` once settings.toml has them and the
+  items?: {start: [id], end: [id]}, off?: [id]}` (at least one) → `{}` once settings.toml has them and the
   state shows them. A name not listed, or a `solid` or `shortcuts` that is not a JSON bool → `bad_request`, nothing written. A
   `shape` or `solid` also removes the legacy `background` key. `items` needs both lists,
-  which together hold every item id exactly once ("notifications" and "workspaces" are not
-  items); either may be empty. A missing, unknown or repeated id, or a missing list, is
-  `bad_request`, nothing written. A `numbering` then runs `eval mars_bind_workspace_keys()` so
+  which together hold every item id that is not off exactly once ("notifications" and
+  "workspaces" are not items, and cannot be taken off); either may be empty. A missing, unknown
+  or repeated id, an id that is off, or a missing list, is `bad_request`, nothing written. `off`
+  is the whole list of ids taken off the bar, each a known item once (`[]` brings all back); the
+  `items` asked beside it is checked against that list, else against the one saved. Taking an
+  item off leaves its saved place in the runs, so `off` alone brings it back where it was. A `numbering` then runs `eval mars_bind_workspace_keys()` so
   the SUPER+digit binds follow; Hyprland's answer other than `ok` (or no Hyprland) is `failed`,
   with the choice already saved. Acting.
   An `items` that is the default order removes `start` and `end` instead of writing them.
-- Command `bar.reset_places {}` → `{}`: removes `workspaces`, `logo`, `start` and `end` from
+- Command `bar.reset_places {}` → `{}`: removes `workspaces`, `logo`, `start`, `end` and `off` from
   `[bar]`, so the places are the defaults again; the shape, solidity, numbering and icon stay.
   Acting.
 
@@ -3172,9 +3342,10 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   minimized: b, focused: b, stable_id, w: f, h: f}]}]}`. `shown`: the focused monitor's active
   workspace floats. `apps`: the pinned ones in settings.toml's order (those installed), then the
   others with a window on that workspace, in the order they arrived there. `id` is the desktop
-  id without `.desktop` (a window no entry claims: its class, `name` the class, `icon` "");
+  id without `.desktop` (a window no entry claims: its class, `name` the class, `icon` ""; a
+  Proton game with no shortcut: its class, `name` and `icon` (a path) from Steam's library);
   `icon` the entry's Icon. `windows`: that app's mapped windows on the workspace, minimized ones
-  included, oldest first; `w`/`h` their size in layout px. While not `shown` the apps stay as
+  included, oldest first (the shell's file picker only while minimized); `w`/`h` their size in layout px. While not `shown` the apps stay as
   last published.
 - Pins: settings.toml `[dock] pinned = [id]`; absent is `["com.marslinux.files", "zen",
   "com.mitchellh.ghostty", "com.marslinux.store", "com.marslinux.settings"]`.
@@ -3209,8 +3380,10 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   (the first `*kbd_backlight*` LED), the night light (settings.toml `[nightlight]`, rendered to
   `$XDG_STATE_HOME/mars/nightlight.conf` for the mars-nightlight daemon; its state read by
   inotify from `$XDG_RUNTIME_DIR/mars-nightlight.state`; switching goes through its socket),
-  the lightbox boost (brightness to max while held, restored on release or disconnect).
+  the lightbox boost (brightness to max while held, restored on release or disconnect), and
+  outside monitors' brightness over DDC (`ddcutil`, keyed by connector).
 - State `display {backlight: {device, value: i, max: i, level: f}?, kbd: {level: i, max: i}?,
+  monitors: {CONNECTOR: {level: f, max: i}}?,
   nightlight: {running: b, on: b, held: b, until: epoch?, until_is: "sunset"|"sunrise"|"time"?,
   until_sun: epoch?, until_words: s, stated: s, sunset: epoch?, sunrise: epoch?, place_known: b,
   schedule: "off"|"sunset"|"custom", from: "HH:MM", to: "HH:MM", warmth: i, warmth_min: i,
@@ -3222,8 +3395,14 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   it), `stated` is the light's one line for Settings, the launcher and the OSD ("On until
   07:00", "Off"; "" while not running). `sunset`/`sunrise` are today's, from the zone's place, in Sunset
   mode only (absent otherwise, with no place, or on a polar day/night). `warmth_min`/`warmth_max`
-  are the accepted kelvin range. Nothing saved: custom, 21:00 to 07:00, 3400 K.
-- Commands: `display.brightness {step: "up"|"down"|"+N"|"-N"} | {set: f}`, `display.kbd {level}`,
+  are the accepted kelvin range. Nothing saved: custom, 21:00 to 07:00, 3400 K. `monitors`
+  holds only the lit outside screens that answered over DDC (absent when none); `level` is the
+  level asked for last, shown at once while the monitor is still being written.
+- Commands: `display.brightness {step: "up"|"down"|"+N"|"-N"} | {set: f}` with `screen?:
+  CONNECTOR` (none is the panel; a screen not in `monitors` is `unavailable`; a monitor's
+  change answers `{}` before it is written, and a failed write puts `level` back),
+  `display.monitors_read {}` (reads the monitors' levels again, in the background),
+  `display.kbd {level}`,
   `display.nightlight {on}` (→ `{}` once the daemon has it; `unavailable` when it isn't running),
   `display.nightlight_set {schedule?, from?, to?, warmth?}` (at least
   one; `from`/`to` "HH:MM" 24-hour, `warmth` whole kelvin 2700 to 5000; anything else, `from`
@@ -3244,8 +3423,9 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 ### 3.11 `osd`
 - Owns: the action queue for keys (strict order).
 - Events `osd.show {kind: "level"|"message", icon, text?, off?, detail?, value?, before?, muted?,
-  push?: -1|0|1, number: b, steps?: i, control?: "sink"|"source"|"backlight"}`. `detail` is a
-  message's second line.
+  push?: -1|0|1, number: b, steps?: i, control?: "sink"|"source"|"backlight", screen?}`. `detail`
+  is a message's second line. `screen` (a connector) names the outside monitor a brightness
+  pop-up shows; the ui's drag sends it back in `display.brightness {set, screen}`.
   Sent on the channel `osd`; `control` is "volume", "brightness", ….
 - Commands: `osd.volume {step}`, `osd.mic {}`, `osd.brightness {step}`,
   `osd.kbd {step: "up"|"down"|"cycle"}` (5 % of the light's max, at least one level; cycle goes off after the brightest), `osd.player {cmd}` (play-pause: status after 50 ms, then icon + title; next/previous: "Next" at once, the new title
@@ -3259,14 +3439,18 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   `osd.mic`, `osd.brightness {step}`, `osd.kbd {step}`, `osd.player {cmd}` act, in order, never
   merged when sent without an id; volume and mic go through `audio`'s commands
   (`--allow osd,audio`), the player through `media.control` (`--allow osd,media`), brightness
-  and the keyboard light through brightnessctl itself.
+  and the keyboard light through brightnessctl itself. `osd.brightness` acts on the screen with
+  focus (Hyprland's `monitors`): the panel as above, or when it is an outside monitor in
+  `display.monitors`, `display.brightness {step, screen}` (`--allow osd,display`); an outside
+  monitor not there gets nothing and no pop-up.
 
 ### 3.13 `media`
 - Owns: MPRIS on the session bus (players appearing and going, `Identity`, `GetConnectionUnixProcessID`
   retried every 30 s), the choice of player, position clocks (own counting; ask at most every 2 s;
   frozen detection 1.5 s; "lost" drop to 0), art and length remembered per track, YouTube
   thumbnails (`maxresdefault` then `mqdefault`), art cache `~/.cache/mars-media/` (sha1, 40 kept),
-  `cava` (only while `media.wave` is subscribed and something plays), lyrics (LRCLIB, NetEase,
+  `cava` (only while `media.wave` is subscribed and something plays), `pw-record` (the music
+  wallpaper's listening, while it is on and something plays), lyrics (LRCLIB, NetEase,
   SponsorBlock, caches of 500, 24 h misses, offline failures not cached), auto-sync (`pw-record` +
   `hear ID PATH` to `$XDG_RUNTIME_DIR/mars-dictate.sock`, while `media` is shown and the song has
   synced lyrics without a shift), hidden sources (from `audio.streams` and `/proc` ancestry).
@@ -3279,9 +3463,10 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   tooltip, shift: f, caption: s?, caption_seq: i, plain: s?, lines: [{t: f, text, sub: s?,
   words: [{t, end, text}]?}]}`: **times already in the player's clock** (shift and SponsorBlock cuts
   applied), so the ui and locker only compare with the position (plus the 0.25 s lead).
-  Stream `media.wave [f; 5]` raw 0..1 at cava's 20 fps (60 while the music wallpaper is on);
-  easing (rise 18/s, fall 6/s) is drawing. Event `media.beat {strength: f}` on the `media.now` channel on
-  each beat, only while the music wallpaper is on. `media.now.music_wallpaper: b`.
+  Stream `media.wave [f; 5]` raw 0..1 at cava's 20 fps (the listener's song-relative levels, ~47
+  a second, while the music wallpaper is on);
+  easing (rise 18/s, fall 6/s) is drawing. Event `media.beat {strength: f}` (0.22..0.85) on the `media.now` channel on
+  each beat, only while the music wallpaper is on. `media.now.music_wallpaper: b`. `media.now.any_playing: b`: whether any player plays, shown here or not.
 - Commands: `media.control {cmd, player?}` (`next|previous` debounced 0.7 s), `media.seek {pos}`,
   `media.pick {player}`, `media.shift {by}`, `media.mark_line {index}`, `media.lyrics_retry`,
   `media.music_wallpaper {on: b}` (not acting: on until the player it was asked for stops, goes or
@@ -3330,20 +3515,23 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 - Holds: `power.inhibit {what, why, icon?, id?}` -> `{id}` (any client, at most 8 holds at
   once; `icon`: a theme icon's name, which the lock screen shows beside the first hold's why;
   `id` of one of its own holds changes it, icon included; core's own `hub.ask` is `denied`, a hold ends with its
-  connection) and `power.release {id}`. A hold keeps idle sleep waiting; only a hold with `lid`
+  connection) and `power.release {id}`. A hold keeps idle sleep waiting, and so
+  does any player playing (`media.now.any_playing`, for as long as it plays); only a hold with `lid`
   keeps a shut lid awake. Holds outlive a power module restart. Sleep due (`send power
   idle-sleep`, or arrangement's `power.lid_shut_held`) sleeps at once with nothing held for it
-  or the battery at or under `warn_at` and discharging; else 60 s after the last such hold ends,
-  or at a 30 s check: 3 h since it was due, a low battery, or 3 checks in a row at 90 °C with the
+  or the battery at or under `warn_at` and discharging; else 60 s after the last such hold or the music ends,
+  or at a 30 s check: 3 h since it was due or the music stopped, a low battery, or 3 checks in a row at 90 °C with the
   lid shut. `send power back` (hypridle's resume) ends a due idle sleep, and `arrangement.lid`
   showing the lid open ends a due shut lid. Only core's modules may send `power.lid_shut_held`.
   Only a live, acting core starts `mars-sleep`.
-- Commands: `power.mode {name}`, `power.limit {value}` (50-100 step 5; ctl checks the range too),
+- Commands: `power.mode {name}` (kept for the power source it was picked on: power.json's `profile` on
+  battery, `charger_profile` on the charger), `power.limit {value}` (50-100 step 5; ctl checks the range too),
   `power.full_once {on}`, `power.firmware {id, on}`, `power.cpu_now` -> `{load, temp}` (bar tooltip),
   `power.awake {on, for_s?}` (acting only; `failed` when logind refuses the inhibitor).
 - Files: `power.json`, `power-history.jsonl`, `power-health.jsonl` in `~/.local/state/mars`. Writes to
   them hold the `power.lock` flock.
-- Root: `mars-power.socket` + `/usr/lib/mars/root/power` (the mode, the limit, the firmware switches),
+- Root: `mars-power.socket` + `/usr/lib/mars/root/power` (the mode, the limit, the firmware switches,
+  when a sleep hibernates),
   `70-mars-power.rules` (the CPU's energy preference), `mars-energy.socket` + `/usr/lib/mars/root/energy`
   (the CPU watts), `/usr/lib/mars/root/galaxybook`.
 - **As built:** `power.details_open {on}` publishes `power.details` (read now, the
@@ -3355,26 +3543,36 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 
 ### 3.14a `idle` (Settings > Lock & Sleep)
 - Kept in settings.toml's `[idle.on_battery]` and `[idle.on_charger]`: `dim`, `lock`,
-  `screen_off`, `sleep` (whole seconds, 0 for never). Missing or out of range is `[idle]`'s own
-  key of that name (saved before the two sets, counting for both), else the default: on battery
-  120, 300, 330, 900, on charger 300, 600, 630, 1800; in a virtual machine the default of
-  `sleep` is never. A machine without a battery uses only the charger set. `[idle]` also keeps
-  `lid` ("sleep", "lock" or "nothing"; default "sleep").
+  `screen_off`, `sleep` (whole seconds, 0 for never) and `lid` ("sleep", "lock" or "nothing").
+  Missing or out of range is `[idle]`'s own key of that name (saved before the two sets,
+  counting for both), else the default: on battery 120, 300, 300, 900, on charger 300, 600,
+  600, 1800, a `lid` that sleeps; in a virtual machine the default of `sleep` is never. A
+  machine without a battery uses only the charger set.
+- `[idle]` also keeps `power_button` ("sleep", "menu", "power_off" or "nothing"; default "sleep"
+  with a battery, "menu" without) and `once_locked` (30, 60, 300, or 0 for the screen-off step's
+  own time; default 30). `[lock_screen]` keeps `message` (one line of at most 60 characters),
+  `music` (default true) and `notifications` (default false).
+- `hibernate_after` is not in settings.toml: root's `/etc/systemd/sleep.conf.d/zz-mars-hibernate.conf`
+  holds it (7200, 21600, 43200, 86400, or 0 for never; default 43200), written through the
+  `mars-power` socket.
 - Kept in settings.toml's `[battery]`: `warn_at` (15, 20, 25 or 30; default 20) and `saver_below`
   (0 for off, 20 or 30; default 20). Critical stays at 10 %, so the warning and the saver are
   always above it.
-- State `idle {on_battery?: {dim: i, lock: i, screen_off: i, sleep: i}, on_charger: {…the
-  same}, lid: s, virtual_machine: b, battery?:
+- State `idle {on_battery?: {dim: i, lock: i, screen_off: i, sleep: i, lid: s}, on_charger: {…the
+  same}, has_lid: b, power_button: s, once_locked: i, hibernate_after?: i, lock_screen:
+  {message: s, music: b, notifications: b}, virtual_machine: b, battery?:
   {warn_at: i, saver_below: i, choices: {warn_at: [i], saver_below: [i]}}}`, the values in effect
   and the levels each may take (Settings offers these); `virtual_machine` is what
   `systemd-detect-virt --vm` said at core's start (the page says why sleep is never there);
   `on_battery` and `battery` only on a machine with one (a power supply of type Battery that is
-  the machine's own).
-- Command `idle.set {on_battery?: {dim?: i, lock?: i, screen_off?: i, sleep?: i}, on_charger?:
-  {…the same}, lid?: s, battery?: {warn_at?: i, saver_below?: i}}` → `{}` (acting;
+  the machine's own); `hibernate_after` only with a battery, a kernel that can hibernate and swap on a
+  disk.
+- Command `idle.set {on_battery?: {dim?: i, lock?: i, screen_off?: i, sleep?: i, lid?: s}, on_charger?:
+  {…the same}, power_button?: s, once_locked?: i, hibernate_after?: i, lock_screen?: {message?: s,
+  music?: b, notifications?: b}, battery?: {warn_at?: i, saver_below?: i}}` → `{}` (acting;
   refused on the dev core). Seconds run 0 to 86400; within a set the steps that aren't never must
   keep the order dim ≤ lock ≤ screen_off ≤ sleep after the change, else `bad_request` (the page
-  sends the later steps along, raised to the new time); a set with no step, or `on_battery` on a
+  sends the other steps along, moved to the new time); a set that names nothing, or `on_battery` on a
   machine without a battery, is `bad_request`; only the steps whose time changes are written. A
   change of the steps rewrites
   `~/.config/hypr/idle-steps.conf` (hypridle's listeners for both sets: a time that comes sooner
@@ -3382,8 +3580,11 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   try-restarts `hypridle.service`; core does the same once at start when the file doesn't
   match the settings (setup.sh writes a new one with the default steps, from
   `mars-core --print-idle-steps`). `lid` is read by
-  the arrangement module at each lid event (a shut lid with no other screen: sleep, lock and
-  screen off, or screen off only). `battery` off the lists, or on a machine without one, is
+  the arrangement module at each lid event, and again when the charger is unplugged under a shut
+  lid (with no other screen: sleep, lock and screen off, or screen off only). `power_button` is
+  what `send power key` does. While the session is locked and Stay Awake is off, core turns the
+  screens off `once_locked` seconds after the last input; unlocking lights them (a resume is
+  arrangement's to light). `battery` off the lists, or on a machine without one, is
   `bad_request`. power, bluetooth and link read `[battery]` from settings.toml until the
   topic is up, then follow it at once: `power.battery`'s `low` is at or under `warn_at`, its watch
   warns there and turns the saver on at or under `saver_below`; a held sleep's limit uses
@@ -3516,6 +3717,26 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   notification; a click on it opens the picture in the default app (`spawn.open`).
 - `capture.shot {output, path}` -> `{}` once grim has written the PPM: Lens's shot. Only core's
   own modules (hub.ask) may; a client gets `denied`.
+
+### 3.17d `video_encoder`
+The video encoder (GLOSSARY) this computer makes H.264 with, found by a trial encode the first
+time a family is asked for and kept in memory until core restarts, the GPUs or the VA drivers
+change, or `forget` (modules/video_encoder/CONTEXT.md). No topic: nothing shows the encoder.
+- `video_encoder.pick {family: "ffmpeg"|"gstreamer"}` -> `{kind: "va", encoder: s, node: path,
+  postproc?: s, low_power?: b}` | `{kind: "nvenc", encoder: s}` | `{kind: "software", encoder:
+  s}`. `encoder` is the family's own name (`h264_vaapi`, `h264_nvenc`, `libx264`; `vah264enc`,
+  `vah264lpenc`, `varenderD129h264enc`, `nvh264enc`, `openh264enc`), `node` the render node the
+  trial passed on. `postproc` is GStreamer's only (the VA postprocessor of the same device),
+  `low_power: true` ffmpeg's only (the encoder needs `-low_power 1`). No command timeout: a
+  first ask waits for the trials, each of which has its own 5 s limit.
+- `video_encoder.forget {family}` -> `{}`: the next `pick` for that family runs the trial
+  again. Sent by whoever saw the picked encoder fail in use.
+- Errors: `bad_request` (no such family); `failed` "this computer has no working video encoder"
+  when every trial failed (each trial's last line is logged, not sent; nothing is kept, so the
+  next `pick` tries again).
+- Not acting: a trial encodes a test picture into a pipe and writes nothing, so a dev core
+  answers both. The one file it may remove is GStreamer's plugin registry, a cache, when that
+  has no `nvh264enc` on a machine NVIDIA's driver drives (modules/video_encoder/CONTEXT.md).
 
 ### 3.18 Claude
 - An extension (`ext.claude.*`, its topics and commands): `src/extensions/claude/CONTEXT.md`.
@@ -3758,16 +3979,57 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   its `Account` (the device) and the Call dict's `phone: true`, `line` (the number, may be empty),
   `answer` (Answer here takes the call on the laptop over hands-free), `decline`, `hang_up`
   (booleans: which presses work), `here` (the call's sound is on the laptop), `muted` (the laptop's
-  mic is off) and `note` (a short failure line) passed on. `inbox.call_answer`, `inbox.call_hang_up`
+  mic is off), `taking` and `ending` (Answer, or Decline or Hang up, was pressed and is under way
+  over Bluetooth), `status` (the phone's own words for an active call that isn't here, such as
+  "Direct voicemail"; absent without) and `note` (a short failure line) passed on. `inbox.call_answer`, `inbox.call_hang_up`
   and `inbox.call_mute` reach it as `Answer`, `HangUp` and `Mute`, through the same gate as any call verb.
   A daemon that doesn't have `Chats` has chats.
+  The Call dict's `state` is also `calling` (placed, not connected yet) and `ended` (kept up to
+  20 s or until `call_close`), with `alerting`, `sim`, `keypad`, `to_phone`, `bring_here`,
+  `close`, `again` and `sim_id` passed on as the daemon sends them. `inbox.call_tones {service,
+  tones}`, `call_to_phone {service}`, `call_here {service}` and `call_close {service}` reach it as
+  `SendTones`, `SoundToPhone`, `SoundHere` and `Close`; `call_tones` is `bad_request` unless the
+  tones are 1 to 32 of 0-9, `*`, `#` and A-D. `call_start` is `bad_request` for a service without
+  chats: a number is called with `inbox.call_number`.
+- **The phone's calls and people** (`modules/inbox/phone/`): a daemon whose `Phone` property is
+  a non-empty dict (the first such one) is the phone that places calls. The daemon keeps it while
+  the phone is away, so the book and history stay; it alone matches numbers to people.
+  - State `inbox.phone {on, device, device_name, linked, sims: [{id, label}], default_sim, missed,
+    needs}`: `on` is linked with at least one SIM; `default_sim` the SIM id calls use unasked
+    ("" if none); `needs` as the daemon says (`contacts`, `call_log`, `phone_calls`, …);
+    `{on: false}` and empty fields without a phone.
+  - List `inbox.phone_people`: `{id, name, numbers: [{number, label}], starred, picture?}` sorted
+    by name, every person with a number (PhoneBook, asked again when the property's `people`
+    stamp moves). `inbox.phone_people/search/Q`: the first 50 whose name holds Q, or whose number
+    holds Q's digits (three or more). Numbers `phone_number::parse` refuses are left out.
+    `picture` is the daemon's `picture_path` on every row; a search result or call row whose
+    person has a `picture` hash and no path asks ContactPicture while the phone is linked, once per
+    (id, hash) until the `pictures` stamp moves or the phone links again; the rows are read again
+    when that stamp moves. The whole list never asks.
+  - List `inbox.calls`: `{type: "call", id, number, name, person?, picture?, kind, when, count,
+    sim?, sim_id?}` (`sim` the label, only on a phone with two or more SIMs; `sim_id` the raw id
+    for Call again) from RecentCalls(200), only while the messages window shows (emptied when it hides;
+    asked again when the `calls` or `pictures` stamp moves; a failed ask is asked again at the
+    next change of an inbox service or when the window opens). `id` is the oldest call of the row, so it stays as calls join.
+    `person`, `name` and `picture` are the daemon's. A run of calls of one kind with the same
+    `person` (or, with none, the same digits) is one row with its `count`; `when` is worded as chat
+    rows are; `name` falls back to the number as typed, then "Unknown number".
+  - `inbox.overview.views` ends with `null` and `{view: "calls", glyph, name: "Calls", unread:
+    missed or "", in_all: false, account: false, …}` while `inbox.phone.on`.
+  - Commands: `inbox.call_number {number, sim?}` takes a number or a `tel:`/`callto:` link,
+    cleans it (shared parser `mars_core_kit::util::phone_number::parse`) and calls `Dial(number,
+    sim or "")`; `bad_request` when it isn't a number, `unavailable` without a phone that is on.
+    `inbox.calls_seen {}` calls CallsSeen (sent when the Calls view opens).
+  - Read `inbox.phone_number {text}` → `{number, shown, name?}` (`name`: the daemon's
+    `NameFor(number)`, left out when "" or without a phone); `bad_request` when it isn't a number.
 - **Read side:** the ui reaches the daemons only through core. Every
   call goes through one gate (`modules/inbox/bridge.rs`): the reads (every read except Media, Stream, ViewingTopic) always; those three (they write into the daemon's cache, or move
   what it fetches) only in a core that may act, never a dev core; nothing else in this build (every
   call that acts on an account, MoreHistory and Viewing and MarkRead too, is held back). Always
   NoAutoStart. Topics (row ids are strings; ids of rows that aren't chats or messages start with `#`):
-  - state `inbox.overview {empty, views: [{view, glyph, name, unread, in_all}|null], status_services}`:
-    the peek's empty text, the switcher's lines (null: the divider). `in_all` is
+  - state `inbox.overview {empty, views: [{view, glyph, name, account, unread, in_all}|null], status_services}`:
+    the peek's empty text, the switcher's lines (null: the divider). `account` is true for an
+    account's line, false for For you, All and Calls. `in_all` is
     false for an account hidden from All by `inbox.show_in_all {service, shown}` (answers `{}`).
   - list `inbox.recent`: each connected service's latest 40 chats (the launcher's "Message Alice"),
     asked as it connects and 3 s after ChatChanged/History; rows are the daemon's chat dicts with
@@ -3828,8 +4090,9 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
   sub, about, made, expiration, expiration_name, lengths, can_invite, admin, blocked, members:
   [{id, name, picture, role, role_name, you}]}`, `inbox.place_search {query}` → `{places: [{name,
   address, latitude, longitude}]}` (Nominatim). Acting (a core that may act): `inbox.send {..,
-  text, mentions, reply_to, preview}` (an unsent one stays, failed, its id in the error's
-  `detail.message`), `send_again|drop_unsent {message}`, `edit {message, text, mentions}`,
+  text, mentions, reply_to, preview, group?, quoted?}` (an unsent one stays, failed, its id in the
+  error's `detail.message`; with `group`, `reply_to` is that group's message and `quoted` its words:
+  a private reply, offered where `inbox.chat/SVC/CHAT` has `private_replies`), `send_again|drop_unsent {message}`, `edit {message, text, mentions}`,
   `delete {message, everyone}` (status@broadcast: DeleteStatus), `forward {message, to}`,
   `star {message, starred}`, `pin_message {message, length: day|week|month|""}`, `vote {message,
   options}`, `press {message, row, column}` → `{answer}`, `fetch {message, open, for: copy?}` → `{path}`,
@@ -4031,47 +4294,64 @@ State `inbox.accounts {installed, accounts: [{name, unit, glyph, tint, sub, sub_
 
 ### 3.25a `about`
 - No topic. Command `about.read {}` → `{os: {name, version}, mars: {version, changes: b,
-  deployed?: ms},
-  device: s|null, processor, cores: i, graphics: [s], memory_bytes: i, disk: {total, free}
-  (bytes), kernel: s|null, hyprland: s|null}`, read when asked (modules/about/CONTEXT.md).
+  deployed?: ms}, name: s|null, device: null|{name, is_board: b}, firmware: null|{version,
+  month: "YYYY-MM"|null}, processor: {name, maker: s|null, cores: i}, graphics: [{name,
+  maker: s|null, built_in: b}], memory_bytes: i, disk: {total, free} (bytes), kernel: s|null,
+  hyprland: s|null}`, read when asked (modules/about/CONTEXT.md).
   `os` comes from os-release, `mars` from what setup.sh last deployed (`version` its commit,
   `deployed` its time, `changes` when the tree had uncommitted ones), else core's build id
-  (`MARS_BUILD` at compile time) as `version`, `device` from DMI
-  without placeholder strings, `graphics` names each GPU from pci.ids. Never a serial number.
+  (`MARS_BUILD` at compile time) as `version`, `device` from DMI without placeholder strings
+  (`is_board`: a desktop known by its motherboard). Never a serial number.
   Not acting: a dev core answers it too.
+- `about.rename {name}` *acts* → `{name}`: the computer's name through systemd-hostnamed, which
+  asks for a password through polkit (no command timeout); at most 40 characters. Password
+  dismissed → `denied`.
+- `about.report {}` → `{computer: s, errors: s|null, whole_log: b}`: the facts and this start's
+  errors for a problem report, without names, addresses or serial numbers. `errors` is "" when
+  there are none, null when the journal could not be read. `whole_log` false: only this user's
+  own messages could be read. Up to 5 s for the journal and 2 s for the services asked for names.
+- `about.report_text {said, computer?: s, errors?: s}` → `{text, body, link}`: the report as
+  shown, as Markdown, and as a GitHub new-issue link (cut to fit). `said` is cleaned too.
+- `about.report_save {text}` *acts* → `{path, name, folder}`: a new file in Downloads.
 
 ### 3.25b `region`
-- State `region {time_zone: s, time_zone_city: s?, time_zone_offset: s?, ntp: b,
-  ntp_available: b, hours24: b, language: s, language_name: s, formats: s, formats_name: s}`.
-  `time_zone` is an IANA id ("Asia/Kolkata"), `time_zone_offset` "UTC+5:30" / "UTC-3" / "UTC"
-  (null for a zone tzdb doesn't know). `language` is LANG, `formats` LC_TIME (LANG when
-  unset), both as `/usr/share/i18n/SUPPORTED` names; `*_name` "English (India)". `hours24` is
-  settings.toml's `[clock] hours24` (true when absent): the bar and lock clocks follow it.
-  Starts from files only; `ntp` and `ntp_available` stay false and `*_name` empty until
-  `region.read` (modules/region/CONTEXT.md).
-- Command `region.read {}` → `{}`: reads timedate1 (starting it) and the locale names into the
-  state. Not acting; never waits behind a `region.set` still running.
-- Command `region.set {time_zone?: s, ntp?: b, hours24?: b, language?: s, formats?: s}` → `{}`
-  once the state shows it. `time_zone`/`ntp` through timedate1 (polkit may ask for a
-  password: a dismissed ask is `denied`); `language`/`formats` made by `/usr/lib/mars/root/locale` when
-  missing, then set through locale1 SetLocale (polkit asks; dismissed is `denied`; takes effect
-  at next sign-in; a name not listed is `not_found`, the socket missing `unavailable`); an
-  omitted one of the two keeps its current value, and `formats` alone with no LANG set becomes
-  LANG too. `hours24` is saved last, only when the rest succeeded. A second change of zone,
-  network time or locale while one runs is `busy`. Acting. Up to 6 min (password asks, then
-  localedef).
-- Command `region.zones {}` → `{zones: [{id, city, area, offset, search}]}`: timedate1's
-  ListTimezones, sorted by city; `area` the rest of the id ("America · Argentina"), `search`
-  the lower-cased words to match typing against. Not acting.
-- Command `region.locales {}` → `{locales: [{id, name, search}]}`: SUPPORTED's UTF-8 names,
-  sorted by name. Not acting.
+- State `region {time_zone: s, time_zone_city: s, hours24: b, week_start: s, month_first: b}`.
+  `time_zone` is an IANA id ("Asia/Kolkata") and `time_zone_city` its last part ("Kolkata").
+  `hours24` and `week_start` ("monday" to "sunday") are settings.toml's `[clock]`; without one,
+  `hours24` is true and `week_start` the formats' own. `month_first`: the formats write the month
+  before the day (the shell's own dates follow it, in English).
+- State `region.page {city: {id, name, country, latitude, longitude}|null, offset: i, ntp: b|null,
+  ntp_available: b|null, last_check: i|null, windows_found: b, windows_time: b|null,
+  language: {id, name, paper: s|null}, formats: {id, country_code: s|null, country, paper: s|null,
+  same_as_language: b}, waits_for_sign_out: "language"|"formats"|null}`. Worked out only while
+  followed. `offset` is minutes east of UTC now; `last_check` (epoch seconds) the last time a time
+  server answered; `paper` "A4" or "Letter"; `waits_for_sign_out` what this session still has the
+  old value of. The nullable booleans are null until timedate1 has answered.
+- Command `region.cities {query: s}` → `{cities: [{id, name, place, gap, offset, latitude,
+  longitude, chosen: b}]}`, at most 60, best first. An empty query gives the chosen city, then
+  the biggest of each country; "UTC+9", "+5:30" or "+0530" gives cities at that offset. `place` is "state,
+  country", `gap` the difference from here in words. Not acting, like the three below.
+- Command `region.city_at {latitude, longitude}` → `{city: row|null}`: the city a click there means, the
+  biggest near the spot in the zone of the city nearest to it.
+- Command `region.languages {query: s}` → `{languages: [{id, name, english_name: s|null}]}`: `name`
+  in the language itself, `english_name` null when it says the same. This country's come first.
+- Command `region.countries {query: s}` → `{countries: [{id, country_code, name, paper}]}`: `id` is
+  the locale those formats use, in the chosen language when that country has it.
+- Command `region.set {city?: s, ntp?: b, turn_clock?: i, windows_time?: b, hours24?: b,
+  week_start?: s, language?: s, formats?: s}` → `{}` once the state shows it. `city` sets its time
+  zone too. `turn_clock` moves the time shown by that many minutes (refused while `ntp` is on).
+  `windows_time` keeps the hardware clock in local time. `formats: ""` is the same as the
+  language. A new language replies `{keyboard: {language, layouts: [{layout, variant}]}}` when it
+  is typed with a layout of its own. polkit may ask for a password (dismissed: `denied`); a second
+  system change while one runs is `busy`. Acting. Up to 6 min (password asks, then localedef).
 
 ### 3.25c `users`
 Settings > Users through accounts-daemon (modules/users/CONTEXT.md). Nothing runs while no
 `users/*` topic is followed.
-- State `users/all {me: {uid, name, full_name, picture, admin}, others: [same], unavailable?: s}`:
+- State `users/all {me: {uid, name, full_name, picture, home, admin, last_sign_in}, others: [same], unavailable?: s}`:
   `name` the user name, `picture` accounts-daemon's copy of the picture (a path, "" when none;
-  the path stays the same when the picture changes), `admin` account type Administrator.
+  the path stays the same when the picture changes), `home` the home folder, `admin` account type Administrator. `last_sign_in` is Unix
+  seconds, null when the sign-in log has none.
   `others` are the other non-system accounts by user name. Read on open and again on each
   change accounts-daemon signals while followed. Without accounts-daemon: `me` null,
   `unavailable` its error.
@@ -4079,67 +4359,71 @@ Settings > Users through accounts-daemon (modules/users/CONTEXT.md). Nothing run
   wait). A dismissed or refused ask is `denied`; accounts-daemon's other errors `failed`.
 - `users.set_name {name}` → `{}`: your full name (trimmed).
 - `users.set_picture {path?}` → `{path: s|null}`: without `path` core opens the file chooser
-  (Pictures, jpg/png); `null` when cancelled. Also copied to `~/.face`. Over 1 MB, core
-  shrinks it (480 px longest side) before handing it to accounts-daemon.
+  (Pictures, jpg/png); `null` when cancelled. Also copied to `~/.face`. Over 1 MB, or a
+  photo stored turned, core shrinks it (480 px longest side) and turns it upright before handing it to accounts-daemon.
 - `users.password {old, new}` → `{}`: runs `passwd` for you, so PAM checks `old` and the
   system's rules check `new`; the login keyring follows if it had the old password.
   `wrong_password` when PAM says `old` is wrong, `refused` with passwd's reason ("BAD PASSWORD: …"), `bad_request` for an empty `new`.
 - `users.add {full_name, name, password, admin}` → `{name}`: `name` must match
   `^[a-z_][a-z0-9_-]{0,31}$` (`bad_request`); the password is hashed (yescrypt) in core. If
   the password can't be set, the new account is removed again and the answer is `failed`.
-- `users.remove {uid}` → `{}`: the home folder stays.
+- `users.set_password {uid, password}` → `{}`: a new password for someone who forgot theirs,
+  hashed in core. What their old one locked (the login keyring) stays locked.
+- `users.remove {uid, delete_files?}` → `{}`: the home folder stays unless `delete_files` is true.
+  `refused` while they are signed in, or when the folder to delete isn't only theirs.
 - `users.set_admin {uid, on}` → `{}`.
-- `remove` and `set_admin` are for others only: your own uid, or leaving no administrator, is
-  `refused`; an unknown uid `not_found`. They run one at a time, each checking right before
-  its call.
+- `set_password`, `remove` and `set_admin` are for others only: your own uid, or leaving no administrator, is
+  `refused`; an unknown uid `not_found`. `remove` and `set_admin` run one at a time, each checking
+  right before its call.
 - The passwords never reach a topic, a reply, an error or the log (cmdlog redacts them).
 
 ### 3.25d `firewall` (Settings > Firewall)
-ufw, through the root helper `/usr/lib/mars/root/firewall` (modules/firewall/CONTEXT.md). Nothing runs
-while `firewall` isn't followed; following it reads the state at once and again within about
-150 ms of any change to ufw's settings, whoever made it.
+ufw and Mars's table of what is closed on public networks, through the root helper
+`/usr/lib/mars/root/firewall` (modules/firewall/CONTEXT.md). Following `firewall` reads the state
+at once and again within about 150 ms of any change to ufw's settings, the choices or the
+networks, whoever made it; what is running is looked at every 2 s meanwhile.
 
-`allowance = {id: s, name: s|null, about: s, ports: [s], from: [s], place: s}`: what is let
-in, one row per app profile, rule comment or port. `id` is stable: `"app:Mars Link"`,
-`"comment:COMMENT"`, `"port:8088"`. `name` is the profile's title ("Mars Link", "Hotspot",
-"LocalSend") or the comment; null for a rule with neither: show its `ports` then ("53317/tcp,
-53317/udp"), or "All ports" when `ports` is empty. `about` is the profile's one-line
-description ("" without one). `ports` like "41000:41255/tcp", "53" (TCP and UDP), "67/udp".
-`from` the sources, empty for anywhere ("10.0.0.0/8", "fc00::/7", "192.168.40.0/24").
-`place` says where the row's rules apply, in words for its sub line ("On the hotspot" for ap0, "On wg0"), "" when
-every rule is on every network, and every place when they differ ("On the hotspot and every
-network"). In ufw's order, IPv4 and IPv6 together. Mars's own rows: `app:Mars Link`
-(always, from private addresses), `app:Mars Hotspot` (always, on ap0; it only matters while a
-hotspot or phone network runs), `app:LocalSend` (while installed, from private addresses),
-`app:SSH` (ufw's own profile, "SSH server", from anywhere while openssh is installed). Any
-other row is the person's own rule: shown, never changed here.
+`row = {id: s, title: s, about: s, ports: s, removable: b, trusted: b, public: b}`: an app, a port
+allowed in Settings or a rule added in a terminal, and whether other devices reach it on trusted
+networks and on public ones. `ports` is for people ("Port 8088 (TCP)", "Ports 41000 to 41255",
+"All ports"). A rule's `about` says what limits it ("From 10.0.0.0/24 · On wg0"). The SSH row is
+there only while its server runs; the hotspot's rule never is.
 
-- State `firewall {read: b, on: b, blocked: b, allowed: [allowance], unavailable: s|null,
-  changing: [s]}`. `read` false until the first answer (show the controls without values).
-  `on` ufw is running. `blocked`: "Block all incoming connections" is on (Mars's deny from
-  anywhere on every interface, `in on +`, is ufw's first rule, IPv4 and IPv6; first in IPv4
-  alone, set while IPv6 was off, is false, though unblocking still deletes it and setup.sh adds
-  the IPv6 one; a deny from
-  anywhere the person wrote is theirs, never Block all and never removed here); every row of `allowed` is then shut out though
-  still listed (show them as off). `unavailable` a sentence
-  when the state can't be read ("Firewall control isn't set up yet: run setup.sh.", "The
-  firewall (ufw) isn't installed yet: run setup.sh.", "The firewall's helper didn't answer.");
-  `on`, `blocked` false and `allowed` empty then. `changing` the keys a running
-  `firewall.set` changes, in the order it changes them (`["blocked", "on"]`, `["on"]`), `[]`
-  when none runs (it may be waiting on a password): both switches wait, the named ones spin.
-- Command `firewall.set {on?: b, blocked?: b}` *acts* → `{}` once the state shows the result.
-  Turning on and blocking need only the seat (no password); turning off and unblocking are
+`network = {id: s, wired: b, title: s, about: s, reach: s, current: b, trusted: b,
+always_public: b}`: one joined now (`current`, first), a saved Wi-Fi network, or a trusted one that
+is neither. `reach` is the sentence saying what other devices reach on it. `always_public`: it
+can't be trusted (no password, no router to know it by, mobile data), and `about` says why.
+
+- State `firewall {read: b, on: b, blocked: b, rows: [row], networks: [network], changed: b,
+  shut_out: [{id: s, program: s, port: s}], unavailable: s|null, changing: [s]}`. `read` false until the
+  first answer (show the controls without values). `on` ufw is running. `blocked`: an older
+  "Block all incoming connections" is on (Mars's deny from anywhere on every interface, `in on +`,
+  is ufw's first rule in every family it uses), so no row is reachable whatever its switches say.
+  `changed`: some row isn't how it started. `shut_out`: this person's programs that wait for
+  connections on a TCP port no row covers. `unavailable` a sentence when the state can't be read
+  ("Firewall control isn't set up yet: run setup.sh.", "The firewall (ufw) isn't installed yet:
+  run setup.sh.", "The firewall's helper didn't answer."); the rest is empty then. `changing`
+  names what the running and waiting changes are about: "on", "blocked", "allow", "defaults", or
+  the row's or network's id.
+- Commands, all *act* → `{}` once the state shows the result, one at a time in the order they came:
+  - `firewall.set {on?: b, blocked?: b}`; with both, `blocked` goes first, and a second step that
+    fails leaves the first one done.
+  - `firewall.reach {id: s, place: "trusted"|"public", on: b}` a row's switch.
+  - `firewall.trust|untrust {id: s}` a network's.
+  - `firewall.allow {name: s, ports: s, protocol: "tcp"|"udp"|"both"}` a port, or a range like
+    "27015-27030", open on trusted networks; `name` may be "".
+  - `firewall.remove {id: s}` a `removable` row; a rule added in a terminal is deleted from ufw.
+  - `firewall.defaults {}` every row's switches back to how they started. Ports stay in the list.
+  What closes needs only the seat (no password). What opens (turning off, unblocking, trusting) is
   admin-only: wheel at the seat without a password, anyone else gets an admin's password ask
   (mars-core's polkit sheet). A refused or dismissed ask is `denied` (nothing changed); the
-  helper's socket missing or ufw not installed is `unavailable`; the helper not answering
-  (its service didn't start, or the socket was busy) is `failed` ("The firewall's helper
-  didn't answer."), ufw's own error `failed` with its text. The first `on` (before apply ever turned ufw on) puts
-  Mars's allowances in place first and is `failed` ("not turned on, an allowance failed: ...")
-  while one fails. A value
-  already in effect changes nothing and asks nothing. With both keys, `blocked` goes first; a
-  `denied` or `failed` second step leaves the first one done (the state shows it). A second
-  `firewall.set` while one runs is `busy`. No timeout (a password ask can wait); `denied` on a
-  dev core.
+  helper's socket missing or ufw not installed is `unavailable`; anything else is `failed` with a
+  sentence ("That port is already in the list."). The first `on` (before apply ever turned ufw on)
+  puts Mars's allowances in place first and is `failed` while one fails. A value already in effect
+  changes nothing and asks nothing. No timeout (a password ask can wait); `denied` on a dev core.
+- The first time a network is joined on which something running is closed, core posts a notice
+  (only a core that may act): Trust This Network, and Always Allow NAME when one app is closed.
+  Its answer comes back as `firewall.note_answered {key: s}`.
 
 ### 3.25e `welcome`
 The Welcome window's state (modules/welcome/CONTEXT.md). Its file is
@@ -4211,9 +4495,9 @@ the Welcome's row (modules/github/CONTEXT.md). No Settings page.
   then reads the account: a login gh saved just before (approved as it was stopped) counts,
   and gets `setup-git` as an approved one does.
 
-### 3.25g `secureboot` (the Welcome's row, Settings > Firewall)
+### 3.25g `secureboot` (the Welcome's row, Settings > Secure Boot)
 Turning Secure Boot on for the installer's layout: systemd-boot, the boot image
-`/efi/EFI/mars/mars.efi`, re-signed by sbctl's hook after updates; the machine's own keys,
+`/efi/EFI/mars/mars.efi` (on `/boot` where Mars shares Windows' ESP), re-signed by sbctl's hook after updates; the machine's own keys,
 made by the installer or else by the helper when it enrols, kept with sbctl's list of files to
 sign on the `@boot-state` subvolume (`/var/lib/mars-boot/sbctl`, `/etc/sbctl/sbctl.conf`) so an
 undo never brings back keys the firmware no longer holds (modules/secureboot/CONTEXT.md). `SecureBoot` and `SetupMode` are read from
@@ -4225,10 +4509,12 @@ whether Windows shares the ESP come from the root helper `/usr/lib/mars/root/sec
 (`status`, over `/run/mars/secureboot.sock`, which answers with or without sbctl), asked only where the firmware has a `SecureBoot`
 variable, and only when a client starts following the topic or `secureboot.read` asks (the
 Welcome's module, while its stage isn't `finished`). Nothing polls.
-- State `secureboot {read: b, applies: b, state: "off"|"setup_mode"|"pending"|"switch_off"|"on",
+- State `secureboot {read: b, listed: b, applies: b, state: "off"|"setup_mode"|"pending"|"switch_off"|"on",
   enrolling: b, message: s|null, unfinished: b, fwupd_unsigned: b, fwupd_message: s|null, sbctl: b,
   unavailable: s|null, firmware_setup: b, other_os: b}`. `read` once a read
   finished, or at start where the firmware has no `SecureBoot` variable or couldn't be read.
+  `listed`: Settings and its search show the page: the firmware has a `SecureBoot` variable and no
+  read has said it doesn't apply here, or a read failed.
   `firmware_setup`, from the last firmware read, is bit 0 of the firmware's `OsIndicationsSupported` (it can be asked to open its
   settings at the next start): while false, offer no restart into the firmware settings and say to
   open them with the key the firmware names while it starts. `other_os`: Windows is on the ESP; a new
@@ -4354,31 +4640,77 @@ after `history.undo_to` or `history.cancel` finishes; nothing polls (modules/his
 ### 3.25i `ext` (the installed extensions)
 Each installed extension's own topics and verbs, passed between clients and the extension's
 program (modules/ext/CONTEXT.md). Its manifest names them; nothing else of its is reachable.
-- Topic `ext` (state): `{installed: [{id, surface, name, summary, on, unit, slice, package,
+- Topic `ext` (state): `{installed: [{id, surface, name, summary, line, devices, on, unit, slice, package,
   parts: [{name, surface, file, layer}], uses: {topics: [s], commands: [s], hooks: [{point,
   KEY: [s]}]}}]}`, the installed extensions as read at core start, with each UI part's whole QML
-  path. `summary` is the manifest's (`""` when it has none). `unit` (`mars-ext@ID.service`) and
+  path. `summary` is the manifest's (`""` when it has none), and so are
+  its `line` (the few words under its name in a list) and `devices` (what it controls, "Galaxy Buds";
+  only a `wake = "devices"` manifest may name them). `unit` (`mars-ext@ID.service`) and
   `slice` (`app-mars\x2dextensions-ID.slice`) carry the id with its dashes escaped as `systemd-escape` does
   (`my-notes` is `my\x2dnotes`); `package` is `mars-ext-ID`. `on: false` for one switched off: its program doesn't
   run and the ui loads none of its parts, which are listed all the same. `layer` is `bar`,
-  `panel` or `card`. `surface` (`ext.ID`) is the bar item's id in the `bar` topic's `items`
-  (3.1y) and a bar part's surface; a panel's or card's is `ext.ID.NAME`. `uses` is what the
+  `panel`, `card` or `device` (the page of one Bluetooth device whose `product.extension`, 3.8,
+  is this id, loaded by the Bluetooth panel and not as a panel of its own; only a `wake =
+  "devices"` manifest may have one). `surface` (`ext.ID`)
+  is the bar item's id in the `bar` topic's `items`
+  (3.1y) and a bar part's surface; a panel's, card's or device page's is `ext.ID.NAME`. `uses` is what the
   manifest's `[uses]` and `[hooks]` name; a hook carries its point and its narrowing keys as
   written (`{point: "notify.incoming", apps: [...]}`). A manifest may not use `ext.*` or
   `activity.feature`. A live core restarts itself when an extension is installed, removed or
   its manifest changes (after a running Store job ends).
 - `ext.switch {id, on: b}` → `{on}`: switches an installed extension (acting). Both ways first
   write `[extensions] off` in settings.toml (`failed`, nothing changed, when that fails); off
-  then ends its connection and stops its `unit` and socket, on connects as at core start. Settings and topics are kept.
+  then ends its connection and stops its `unit` and socket, on connects as at core start. Its
+  settings are kept; its topics are emptied as at any connection's end.
   `bad_request` for an id that isn't installed.
+- Topic `ext.status` (state): `{ID: {stopped: b, line: {text, needs_you: b, button: {label, verb} |
+  null} | null}}`, only for the extensions with something to say now. `stopped` once a run ended or
+  didn't start 4 times in a row, until one has stayed up for 30 s; core goes on trying all the
+  while. Never for a `wake = "triggers"` one, which ends after each run. Published at most every 250
+  ms, the newest only. `line` is what the running extension publishes as its own topic `status` (a
+  `state` in its `[topics]`): `text` shows in place of its `line` in Settings > Extensions,
+  `needs_you` moves it to the top there, and `button` runs its own `verb`, one its manifest's
+  `commands` names (else there is no button). `text` is cut at 80 characters and `label` at 24, each
+  to one line; a value with no `text` says nothing. Kept apart from `ext`, whose every change makes
+  mars-ui build the extensions' panels again.
+- `ext.restart {id}` *acts* → `{}`: Start Again. Ends the extension's connection, stops its unit and
+  socket, forgets their failures and connects again at once; answered before the program has
+  started. A first run that fails says `stopped` again at once. `unavailable` for one that is off,
+  `bad_request` for one that isn't installed.
+- `ext.open {id}` *acts* → `{}`: shows the extension: its `panel` part (the ui event `ui.open
+  {panel: "ext.ID.NAME", args: []}`), else the controls of its first connected device in the
+  Bluetooth panel (`{panel: "bluetooth", args: [DEVICE_ID]}`). `unavailable` for one that is off or
+  whose devices aren't connected, `bad_request` for one with neither part or not installed.
 - Topics `ext.ID.NAME`, state or list as the manifest's `[topics]` says, published by the
-  extension (`ready: false` until it first does). They keep their value while the extension
-  isn't running.
+  extension (`ready: false` until it first does). When its connection ends, whatever ended it,
+  core publishes each one it had published as empty (`{}` for a state, `[]` for a list), so no
+  value outlasts the run that published it; one never published stays `ready: false`.
 - `ext.ID.VERB {...}` for each VERB in the manifest's `commands`: passed to the extension, whose
   answer is the reply. `unknown` for an extension that isn't installed or a verb its manifest
   doesn't name, `unavailable` when it is off ("NAME is off"), didn't start or stopped before
-  answering. No timeout of
+  answering, or wakes on devices and has none connected ("NAME has no device connected"). No timeout of
   core's; `denied` on an observing core.
+- The manifest's `wake` says when core connects, and so starts, the program: `"while-on"` all
+  along (again whenever it ends), `"triggers"` at a change under a `[[trigger]] path` or a
+  command, `"devices"` while any `bluetooth.devices` row (3.8) is `connected` or `wired` with
+  `product.extension` equal to the extension's id. Several such devices share the one
+  connection; when the last has been gone for 30 s core closes it, which is the program's sign
+  to exit, and a command then wakes nothing; one back within the 30 s keeps the connection, so
+  earbuds going in and out of their case don't restart the program. A program that stops while
+  no device of its own is connected is not started again until one is, and that stop counts as
+  no failure. A `devices` manifest must name `bluetooth.devices` in `[uses] topics` and may have
+  no `[hooks]` (nor may `triggers`); what it, as any extension, is told of that topic is only its
+  own devices (the wire, below).
+- The offer of a device's extension: a connected `bluetooth.devices` row whose
+  `product.extension` names no installed extension gets one `notify.post`, once ever per device
+  address (app "Bluetooth", "Controls for PRODUCT NAME", "Get its extension to change its
+  settings here.", key `mars-bluetooth-extension-EXTENSION`, the extension's id, so no address
+  is in the note; actions `default` and `get` "Get"). `ext.offer_answered {id, key}` → `{}` is
+  its `answer_to` and, for `key` `default` or `get`, opens the Bluetooth panel (the ui event
+  `ui.open {panel: "bluetooth", args: []}`), where the device's gear leads to the install;
+  `bad_request` for any other key. The addresses notify took a note for are kept in
+  `$XDG_STATE_HOME/mars/bluetooth-extension-offered`, one per line, and are logged nowhere;
+  acting cores only.
 
 The extension's wire, one JSON object per line on `%t/mars-ext/ID.sock` (core connects; the
 child wire's shapes, 3.1w, in both directions):
@@ -4388,13 +4720,39 @@ child wire's shapes, 3.1w, in both directions):
   surfaces named `ext.ID` or `ext.ID.*` (on connecting and on every change), `{topic, value}` a
   core topic its `[uses] topics` names (on connecting and on every change; `null` while
   unpublished; followed as any client following it would be, so a topic made only while followed
-  is made), `{id, done}` / `{id, failed: {code, msg}}` the answer to its call.
+  is made; of `bluetooth.devices` an extension, whatever its `wake`, gets only the rows whose
+  `product.extension` is its id, connected or not, on connecting and when those rows change, and
+  never another device's), `{id, done}` / `{id, failed: {code, msg}}` the answer to its call.
 - extension → core: `{id, done}` / `{id, failed: {code, msg}}` its answer (`note`s are dropped);
   to a hook `done` is `"pass"`, `"cancel"` or `"wait"`, and anything else, a failure, or no
   answer within 200 ms is `pass`;
   `{id, op, args}` a call of a core command its manifest's `[uses] commands` names, made as a
   `ctl` caller (`failed` `denied` otherwise, `bad_request` when args isn't an object), `{publish: NAME, value}` a whole new value of `ext.ID.NAME` (dropped
   unless the manifest names it with that kind).
+
+### 3.25j `printers` (Settings > Printers)
+CUPS through its own tools (modules/printers/CONTEXT.md). Nothing runs while `printers` isn't
+followed, apart from the live core's D-Bus match for new jobs; following it reads at once, again
+after 3 s (network printers are still answering), then every 15 s, or 3 s while a job is
+unfinished. Printers are told as they answer.
+
+`choice = null | {chosen: s, offered: [[label, value]]}`: null when there is nothing to choose.
+
+`printer = {id: s, name: s, way: "usb"|"network"|"added", status: s, attention: b,
+look: "laser"|"inkjet"|"printer", supply: "toner"|"ink", supplies: [{name: s, colour: s,
+percent: n, low: b}], picture: s|null, paper: choice, sides: choice, colour: choice}`. `id` is
+the CUPS queue. `status` is words for a person ("Ready", "Out of paper", "Not answering"; empty until it is read),
+`attention` whether nothing prints until someone does something (low toner isn't that). `picture` is the path of the printer's own PNG.
+
+- State `printers {read: b, unavailable: s|null, printers: [printer], jobs: [{id: n, printer: s,
+  title: s, printing: b, pages_done: n}], active: s|null, why: "printing"|"last"|"found"}`.
+  `jobs` are this user's unfinished ones. `active` is the printer printing, else the one last
+  printed to, else the first found.
+- `printers.set {printer, setting: "paper"|"sides"|"colour", value}`: the user's own default for
+  that printer. `value` is one of the choice's offered values.
+- `printers.test {printer}`, `printers.cancel {job}`.
+- `printers.add {address}`, `printers.remove {printer}` (only `way: "added"`): an admin's
+  password each time; `canceled` when the person doesn't give it, `failed` with a sentence.
 
 ### 3.26 Command lines (ctl)
 `mars-core-ctl` (Rust, std only, fast start): `sub TOPIC…` (prints JSON lines), `call CMD [k=v…|JSON]`,
@@ -4483,11 +4841,11 @@ When unsure: core. Moving code from core to the ui later is cheaper than keeping
 
 ### 5.3 Secrets
 - Passwords, passphrases and PINs pass through core memory only: from `prompt.answer` (or
-  `wifi.join_hidden`) to the helper or the D-Bus reply. Never in a topic, a reply, or a log line,
+  `wifi.join_hidden`, `wifi.join_code`) to the helper or the D-Bus reply. Never in a topic, a reply, or a log line,
   save the `wifi.password` reply (a saved network's passphrase, after an admin's password; the
   command logger writes no replies).
   The command logger redacts any top-level `secret`, `password`, `old` or `new` argument of any
-  verb, the `text` of `prompt.answer`, `hotspot.qr` and a sensitive `clipboard.copy`, and
+  verb, the `text` of `prompt.answer`, `hotspot.qr`, `wifi.join_code` and a sensitive `clipboard.copy`, and
   `inbox.call_method` args of `Password` and `SignIn` methods.
 - Written to disk only here: `hotspot.json` (0600), the VPN import work dir in
   tmpfs (0700, removed after), the calendars file (0600). The calendar URLs never leave core.

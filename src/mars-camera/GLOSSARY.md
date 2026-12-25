@@ -24,32 +24,26 @@ key off". The Settings switch is planned (see Gate).
 _Avoid_: camera toggle, privacy switch
 
 **Preset**:
-A named set of picture settings on Settings > Camera (Natural, Warm, Extra warm, Cool...), one
-of which is picked. Changing any setting afterwards shows "Edited from <preset>"; picking it
-again goes back.
+A named set of picture settings on Settings > Camera (Natural, Warm, Soft, Crisp, or one of
+yours), as defined in mars-shell's glossary.
 _Avoid_: profile, filter, theme
 
-**Look** (Settings > Camera's group):
-The colour and tone sliders under the Look header: saturation, contrast, brightness, skin tone
-and sharpness. The same word as the shell's Saved look (the theme) but another thing.
+**Look**:
+What the camera's colour and tone settings do to its picture, set by a preset or on Adjust. The
+same word as the shell's Saved look (the theme) but another thing.
 _Avoid_: look alone outside the camera; effects
 
 **Mirror**:
 The switch that flips the picture left to right for every app.
 _Avoid_: flip
 
-**Frame rate**:
-How many pictures a second the camera makes: Smooth (30) or Less grain (15). Fewer frames let
-each take in more light.
-_Avoid_: fps (in text for people)
-
-**Noise reduction**:
-The slider that averages the still parts of the picture over several frames, so grain
-shrinks. It costs some processor time; Off at zero.
-_Avoid_: denoise (the code word), grain removal
+**Low light**:
+The switch for a dim room: averages grain away, lifts dark areas and asks for fewer pictures a
+second, whatever the preset.
+_Avoid_: night mode, less grain, noise reduction, denoise (the code word)
 
 **Effects**:
-One switch per camera: everything done to a camera's picture (the look, noise reduction, Auto
+One switch per camera: everything done to a camera's picture (the look, Low light, Auto
 framing), on by default for the built-in camera and phones, off for USB devices.
 _Avoid_: enhancements, filters, processing
 
@@ -63,11 +57,6 @@ _Avoid_: follow me, framing (in text for people)
 The small model Auto framing uses to find faces, a few times a second on a small copy of the
 picture. Without it Auto framing is unavailable and the picture stays whole.
 _Avoid_: face detector, AI, YuNet (the code's word)
-
-**Usage**:
-The Settings > Camera readout of what the camera stream costs: processor, memory and, where the
-machine can tell, laptop power.
-_Avoid_: stats, load
 
 ## Planned words (no code yet)
 

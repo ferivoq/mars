@@ -11,8 +11,10 @@ StandardOutput=socket
 StandardError=journal
 # a caller that connects and never asks doesn't keep a root process waiting
 TimeoutStartSec=10
-# /sys stays writable under ProtectSystem=strict, and is all this writes
+# /sys stays writable under ProtectSystem=strict; with when a sleep hibernates, kept in
+# sleep.conf.d, it is all this writes
 ProtectSystem=strict
+ConfigurationDirectory=systemd/sleep.conf.d
 ProtectHome=yes
 PrivateTmp=yes
 PrivateNetwork=yes

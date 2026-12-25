@@ -18,6 +18,10 @@ Item {
     property int typed: 0
     property bool marked: false
     property bool dented: false
+    property bool sunk: false
+    property string deskName
+    property real deskZoom: 1
+    property point sinkBy: Qt.point(0, 0)
     property point dentAt: Qt.point(width / 2, height / 2)
 
     readonly property real border: 1
@@ -29,15 +33,21 @@ Item {
     readonly property real translucent: 0.88
     readonly property real restingShadow: 0.55
     readonly property real flashAlpha: 0.85
+    readonly property real sunkScale: 0.12
 
     x: px.value
     y: py.value
     width: Math.max(0, pw.value)
     height: Math.max(0, ph.value)
-    scale: (arriveFrom + (1 - arriveFrom) * arrival.value) * (1 + Tokens.demoLift * hold.value)
-    opacity: Math.max(0, fade.value)
+    scale: (arriveFrom + (1 - arriveFrom) * arrival.value) * (1 + Tokens.demoLift * hold.value) * (1 - (1 - sunkScale) * sinking.value)
+    opacity: Math.max(0, fade.value) * (1 - Tokens.unit(sinking.value))
+    transform: Translate { x: window.sinkBy.x * sinking.value; y: window.sinkBy.y * sinking.value }
     visible: opacity > 0.01
 
+    function pin(at: point): void {
+        px.jump(at.x)
+        py.jump(at.y)
+    }
     function fling(speed: point): void {
         px.speed = speed.x
         py.speed = speed.y
@@ -54,6 +64,7 @@ Item {
     Spring { id: lift; feel: Feels.glide; target: window.lifted ? 1 : 0 }
     Spring { id: hold; feel: Tokens.springy(Feels.thrown); target: window.held ? 1 : 0 }
     Spring { id: dent; feel: Feels.press; target: window.dented ? 1 : 0 }
+    Spring { id: sinking; feel: Feels.glide; target: window.sunk ? 1 : 0 }
     Spring { id: flashing; feel: Feels.fade; target: window.flash ? 1 : 0 }
 
     Shadow {
@@ -95,7 +106,15 @@ Item {
                     }
                 }
             }
+            DeskContent {
+                visible: window.deskName !== ""
+                width: parent.width
+                height: parent.height
+                name: window.deskName
+                zoom: window.deskZoom
+            }
             DemoApp {
+                visible: window.deskName === ""
                 y: window.tabs > 0 ? window.tabHeight : 0
                 width: parent.width
                 height: parent.height - y

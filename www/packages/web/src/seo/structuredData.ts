@@ -1,12 +1,12 @@
-import desktopUrl from "../assets/images/screens/desktop.webp";
-import lockUrl from "../assets/images/screens/lock.webp";
-import overviewUrl from "../assets/images/screens/overview.webp";
-import settingsUrl from "../assets/images/screens/settings.webp";
-import storeUrl from "../assets/images/screens/store.webp";
-import { introText, site } from "../lib/about";
-import { film } from "../lib/film";
-import { release } from "../lib/release";
-import { everything } from "../pages/landing/sections/index/everything";
+import desktop from "~/assets/images/screens/desktop.webp";
+import lock from "~/assets/images/screens/lock.webp";
+import overview from "~/assets/images/screens/overview.webp";
+import settings from "~/assets/images/screens/settings.webp";
+import store from "~/assets/images/screens/store.webp";
+import { introText, site } from "~/data/about";
+import { everything } from "~/data/everything";
+import { film } from "~/data/film";
+import { release } from "~/data/release";
 
 const at = (path: string) => `${site.origin}${path}`;
 
@@ -51,13 +51,9 @@ export function structuredData() {
 				url: at("/"),
 				...(iso ? { downloadUrl: at(iso.url), fileSize: iso.size } : {}),
 				image: at("/og.png"),
-				screenshot: [
-					desktopUrl,
-					overviewUrl,
-					storeUrl,
-					settingsUrl,
-					lockUrl,
-				].map(at),
+				screenshot: [desktop, overview, store, settings, lock].map((image) =>
+					at(image.src),
+				),
 				featureList: everything.flatMap((group) => group.items),
 				sameAs: [release.repoUrl],
 				publisher: project,
@@ -67,7 +63,7 @@ export function structuredData() {
 				"@id": at("/#film"),
 				name: film.name,
 				description: film.description,
-				thumbnailUrl: at(film.poster),
+				thumbnailUrl: at(film.poster.src),
 				uploadDate: film.uploaded,
 				duration: film.duration,
 				contentUrl: at(film.mp4),

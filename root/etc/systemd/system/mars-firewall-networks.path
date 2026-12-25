@@ -1,0 +1,17 @@
+[Unit]
+Description=mars firewall: watch for a network joined or left, and for ufw's settings
+Documentation=file:///usr/lib/mars/root/firewall
+
+[Path]
+# networkd renames a file into links/ whenever an interface's state, addresses or router change.
+# ufw rewrites its files on every change, a terminal's too: a rule added there is passed on by the
+# table, and turning ufw off takes the table down. The helper's own changes start this as well,
+# harmlessly: it makes the same table again
+PathChanged=/run/systemd/netif/links
+PathChanged=/etc/ufw/ufw.conf
+PathChanged=/etc/ufw/user.rules
+PathChanged=/etc/ufw/user6.rules
+Unit=mars-firewall-networks.service
+
+[Install]
+WantedBy=paths.target

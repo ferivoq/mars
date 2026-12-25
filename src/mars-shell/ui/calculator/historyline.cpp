@@ -75,7 +75,7 @@ QString expressionInsertion(const HistoryLine &line)
     return u'(' + line.expression + u')';
 }
 
-QString dayName(const QDate &day, const QDate &today)
+QString dayName(const QDate &day, const QDate &today, bool monthFirst)
 {
     const qint64 daysAgo = day.daysTo(today);
     if (daysAgo == 0)
@@ -86,6 +86,6 @@ QString dayName(const QDate &day, const QDate &today)
     if (daysAgo > 1 && daysAgo < kWeekDays)
         return locale.toString(day, u"dddd"_s);
     if (day.year() == today.year())
-        return locale.toString(day, u"d MMMM"_s);
-    return locale.toString(day, u"d MMMM yyyy"_s);
+        return locale.toString(day, monthFirst ? u"MMMM d"_s : u"d MMMM"_s);
+    return locale.toString(day, monthFirst ? u"MMMM d, yyyy"_s : u"d MMMM yyyy"_s);
 }

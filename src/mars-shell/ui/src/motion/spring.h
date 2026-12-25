@@ -177,7 +177,10 @@ class Feels : public QObject
 #define MARS_FEEL(name, key)                                                                       \
     Q_PROPERTY(QPointF name READ name CONSTANT)                                                    \
 public:                                                                                            \
-    static QPointF name() { return spring(QStringLiteral(key)); }                                  \
+    static QPointF name()                                                                          \
+    {                                                                                              \
+        return spring(QStringLiteral(key));                                                        \
+    }                                                                                              \
                                                                                                    \
 private:
     MARS_FEEL(enter, "ENTER")
@@ -208,7 +211,10 @@ private:
 #define MARS_ENVELOPE(name, key)                                                                   \
     Q_PROPERTY(QPointF name READ name CONSTANT)                                                    \
 public:                                                                                            \
-    static QPointF name() { return envelope(QStringLiteral(key)); }                                \
+    static QPointF name()                                                                          \
+    {                                                                                              \
+        return envelope(QStringLiteral(key));                                                      \
+    }                                                                                              \
                                                                                                    \
 private:
     MARS_ENVELOPE(voice, "VOICE")

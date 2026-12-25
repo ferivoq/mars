@@ -40,6 +40,17 @@ same files are then published to `[mars]`, which every machine updates from. `[m
 a step of the release, not a channel people choose. The ISO is built from the packages in
 `[mars]` (`src/mars-iso/CONTEXT.md`).
 
+Before `main` moves, check on `dev` that Mars has the newest Bluetooth device list. The list and its
+pictures live in [mars-devices](https://github.com/marsian83/mars-devices), and Mars ships a copy of
+the list and its no-brand pictures with the commit they came from
+(`mars/.local/share/mars/data/devices`), so a device or colour added there reaches nobody until that
+copy is updated:
+
+```sh
+tools/device-list          # says whether they are in sync
+tools/device-list update   # takes the newest list; run the Bluetooth tests, then commit the folder
+```
+
 A release's packages, its ISO and its tag all name one commit. Shipping is one step by hand: move
 `main`, then tag that commit and push the tag:
 
@@ -69,7 +80,8 @@ packages' signing key and is the only one that publishes. Each step stops the re
    machine all pass in VMs, the release moves Arch to that day too. If not, it tries again on the
    day machines have now, and the release leaves Arch as it is. If neither passes, nothing ships.
 2. **Packages, published** (`tools/publish-nightly`): checked against the tag, signed, and put in
-   `[mars-testing]` and then `[mars]`.
+   `[mars-testing]` and then `[mars]`, with Arch's package lists of the day beside them. Machines
+   read both from there, so a plain `pacman -Syu` updates everything in one go.
 3. **The ISO, built** (`tools/nightly-iso`, once `[mars]` serves the release): from a bundle of the
    tagged commit and the packages in `[mars]`, so it has the same day of Arch. Two installs must
    pass in VMs, one of them with Secure Boot from the firmware to the desktop.

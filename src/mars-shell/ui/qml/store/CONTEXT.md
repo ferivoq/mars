@@ -5,6 +5,12 @@ started, raised (`store.raise`) and closed (`store.close`, on `store.events`) by
 module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and commands:
 `core/INTERFACE.md`, `store`.
 
+## Catalog recovery
+
+Store and Welcome share `CatalogStatus`. The backend owns the retry timer and reconnects.
+Try again also covers a damaged download, which waits for a manual retry. A failed refresh
+leaves the last checked catalog visible.
+
 ## Pages
 
 - One `Loader` shows one page: `SearchPage { query }` while the search field holds text, else the
@@ -54,9 +60,12 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   when only skipped ones are left (in the delegate that starts "All apps", so the page keeps one
   list). The summary is core's (`installed.summary`) whenever anything waits or is skipped, so
   it never says up to date with a package skipped; Update all and the badge count only real
-  updates. The fold is `PackageFold`, the plan sheet's package list too: its lines are a
-  `ScrollList`, so a long list makes only the lines in view. Update all becomes the job's
-  progress bar while an `update_all` job runs.
+  updates (AUR ones too). An AUR update's row (`aur: true`, after the repo ones) wears an "AUR" pill
+  and, when its scripts changed in a way worth reading, core's `mark` in orange, beside its versions;
+  it keeps its button. The same app under All apps wears neither. The fold is `PackageFold`, the
+  plan sheet's package list too: its lines are a `ScrollList`, so a long list makes only the lines in view. Update all becomes
+  `UpdateProgress` while an `update_all` job runs: its stage in words, Cancel (off while pacman
+  changes the system, back between builds) and the bar.
 - A row's menu (right click, Menu key) holds "Install OFFERED Anyway…" for a skipped row (the
   version pacman would install, which may be below the undone one) and Remove for rows with
   `removable` true, skipped or not. Remove asks again with `Menu.confirm`. Install Anyway asks
@@ -65,8 +74,9 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   can't hold it either: its heading is one unwrapped line and its one choice is red, and this
   puts a version back rather than destroying anything, so the dialog's button is the primary
   one. Both go out as `StoreApp.planAsked(kind, id)`: `remove`, `install_anyway`.
-- The window opens on the page `store.page {page, opens}` names (`today`, `installed` or
-  `extensions`, the last from Settings > Extensions' Get Extensions) and
+- The window opens on the page `store.page {page, opens}` names (`today`, `installed`,
+  `extensions` or `app:ID`, the last two from Settings > Extensions: Get Extensions, and See in
+  Store, whose app page opens over the page shown with no row to grow out of) and
   follows it while open, as Settings does with `settings.page` (`ui/qml/settings/CONTEXT.md`
   for why a topic, why `opens` and the core session). Unlike Settings it answers
   `store.page_taken {opens}`, and core names no page again, so a Store started later without a
@@ -111,24 +121,6 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   button is Settings (`settings.open {page: "extensions"}`), not Open: an extension has no
   `.desktop` file. Nothing else about an extension differs in the Store.
 
-## AUR updates
-
-- Installed shows Check AUR when `store.installed.has_aur` is true. The repo button
-  then says "Update system". The sidebar count and the repo action leave AUR
-  updates out. Only Check AUR asks `store.aur_updates` to send eligible package names
-  to the AUR. With the window's VAUR filter on, names with newer offers also go to VAUR.
-- `AurUpdates` shows five offers at a time with Show more. Changing the filter or
-  starting a job clears the offers and discards late answers. Leaving Installed
-  drops the list. A check never starts a build.
-- Review update calls `PlanFlow.askAurUpdate` with that exact package and version.
-  The plan must carry `aur_update: true` and at least one pinned build. `AurSheet`
-  offers View script for **every** build in `aur`, including dependencies and previously
-  installed packages. The user must confirm Update before the job can start.
-- An update still runs as an install. Its `store.job.aur_update` flag keeps the stage,
-  progress and Cancel on the Check AUR row even when the app is listed under a different
-  catalog id. Cancel is available only while `cancellable` is true. A failure stays
-  there until the next check or plan.
-
 ## Firmware updates
 
 - Rows are `store.installed.firmware`, one `FirmwareRow` per device, in `FirmwareUpdates` after
@@ -166,8 +158,8 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   Try again when the row for its `device` can still be installed; any run asked for that device
   (Try again, Update, Install Anyway) hides it.
 - The summary under the title: core's whenever packages or firmware wait or something is
-  skipped (core counts waiting firmware into its updates, size and restart); else "Repository
-  packages are up to date", unless fwupd never downloaded its list (`checked` null), when it says firmware
+  skipped (core counts waiting firmware into its updates, size and restart); else "Everything is
+  up to date", unless fwupd never downloaded its list (`checked` null), when it says firmware
   updates haven't been checked yet. The sidebar's Installed count adds `firmware.count` too.
 
 ## Plans and jobs
@@ -180,21 +172,35 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   repair always; an install or remove only with `system_first`, any Arch news, or too little
   space), then the first-AUR sheet when `first_aur` lists packages, then `store.run {plan: id}`.
   A plain repo install runs at once. The password prompt comes from polkit after `store.run`.
+- Update all's sheet lists the plan's `aur_updates` under "From the AUR" (`AurUpdates`), "Checking the
+  AUR…" while the plan is `aur_checking` (`store.check_aur` then answers with them). The choice is
+  the sheet's (`chosenAur`) and starts from each update's `selected` (core leaves the marked ones
+  out). Selecting an update selects the ones it `needs`; taking one out takes out those that need
+  it. A new package it brings is named under it, and its scripts are in "What changed".
+- The sheet's sizes, count and restart line are those of the plan that will run: each change of the
+  choice asks `store.choose_aur` for a new plan (`AurRevision`: after a short rest, stale replies
+  dropped), and the old words stay until it answers. The update lines are made once per offer, not
+  per plan, so an open "What changed" stays open. Continue waits for the newest answer, under the
+  spinner; a refusal, or too little space, is a line in the sheet and the choice can be changed.
+  Then the first-AUR sheet follows as for an install when the choice brings packages never
+  installed before. With no update from the repos and nothing chosen, Continue is off.
+- An update's diff is text from strangers: always plain text, with what core left off said
+  ("and 120 more lines"). Every diff names the commit that gets built.
 - Both sheets are `WindowDialog`s, not the screen-wide `Sheet`: the Store is an app window, and
   every dialog inside an app window is a `WindowDialog` (same Presence enter and leave). The
   sheet stays open, spinning, until `store.run` answers, so a refusal (`busy`, ...) lands in it.
 - Each ask bumps a counter; a reply to an older ask, or one after the sheet was dismissed, is
   dropped.
-- The Store passes the VAUR choice on install asks from every page, including Install Anyway
-  and AUR updates.
-  Update all and other callers keep their usual behavior. Only a plan can claim a build file
+- The Store passes the VAUR choice on install asks from every page, including Install Anyway.
+  Update all keeps that choice through each selection. Only a plan can claim a build file
   match. The script sheet refuses to show a different commit if the AUR clone changed.
 - Settings > Drivers uses the same flow through `askWith` (another verb that answers a plan,
   `drivers.plan`), with `follows` holding `store.job` while the page needs it and `dropped` when a
   sheet is dismissed (settings/devices/CONTEXT.md).
 - A caller outside the Store names the `store.plan {kind: packages}` titles it asks for in
   `jobTitles`: a `store.job` with one of them and no `apps` is its job (`jobIsOurs`,
-  `ourJobRuns`), whenever it started, so a page made mid-job still shows it. The job its own
+  `ourJobRuns`), whenever it started, so a page made mid-job still shows it. A job that names
+  `apps` (an install) is its job when one of them is in `jobApps`. The job its own
   `store.run` started (the reply's `job` id, `startedJob`) stays its job until the next ask even
   when its title leaves `jobTitles` (a driver's device unplugged mid-job), so its end is still
   handled and dismissed. Such a flow
@@ -207,12 +213,17 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   own telling of it away. Then the job is dismissed, `store.job` staying followed until the
   dismiss answers. A plan carries no caller tag: the title is already required and shown, and
   a tag would run through the planner, the job and their tests for the same answer. Settings >
-  Drivers and the Dictation window's GPU support use it.
+  Drivers and the Dictation window's GPU support use it. A caller with no title to be found by
+  (the Bluetooth panel's Get, which asks by `pkg:` id) sets `ownsEveryJob: false` instead: its
+  job is only the one its own `store.run` started, told and dismissed the same way, so a page
+  made mid-job doesn't find it again.
 - In the Welcome the sheets are `WindowDialog`s too: they land in the Welcome's own full-screen
   layer, over its card.
-- `store.dismiss`: a done job with nothing to read (no restart, hook errors or new settings
-  files) and a canceled one go as soon as the window is active; a failed job, or a done one
-  with something to say, stays until the next ask, so its words stay where they were shown.
+- `outcome.not_built` (AUR updates whose build failed while the rest went on) keeps the done job, and
+  Installed says which stayed at their version, until the next ask.
+- `store.dismiss`: a done job with nothing to read (no restart, hook errors, new settings
+  files or failed builds) and a canceled one go as soon as the window is active; a failed job, or
+  a done one with something to say, stays until the next ask, so its words stay where they were shown.
 
 ## Keys
 
@@ -232,9 +243,5 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
 
 - `store.categories` items carry `glyph` as the glyph's own character (as `power` and `vpn`
   send them), shown as is.
-- The Store and Welcome share `CatalogStatus`. A failed refresh can still leave a usable
-  catalog (`catalog.ready`). Only `online: false` means offline. A rejected download can fail
-  while online. The backend offers two delays after network failures (3 s, then 15 s).
-  Only a visible page runs the one-shot timer. It echoes `retry_ms` in `store.catalog`
-  so overlapping timers can't advance the sequence twice. Try again sends `{}` even
-  after the timed attempts are used up.
+- `store.online` false (not missing) shows the offline line, so a backend still starting never
+  flashes it.

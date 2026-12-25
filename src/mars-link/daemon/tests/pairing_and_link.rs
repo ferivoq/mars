@@ -47,7 +47,7 @@ async fn a_paired_device_is_dialled_after_its_beacon_and_pings_both_ways() {
 
     let (code, paired) = pair(&proxy, &device).await;
     assert_eq!(paired.peer, laptop);
-    let devices: Vec<(String, String, String, String, bool)> =
+    let devices: Vec<(String, String, String, String, bool, bool, u64)> =
         proxy.call("Devices", &()).await.unwrap();
     assert_eq!(devices[0].1, "Test tablet");
     assert_eq!(devices[0].2, "");
@@ -132,4 +132,56 @@ async fn a_request_carries_the_model_and_screen_and_a_device_that_leaves_ends_it
     assert!(!accepted);
     let closes_at: u64 = proxy.call("PairingClosesAt", &()).await.unwrap();
     assert_eq!(closes_at, 0);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_given_name_replaces_the_devices_own_until_it_is_cleared() {
+    let (_running, address) = start("rename");
+    let proxy = link_proxy(&address).await;
+    let code: String = proxy.call("StartPairing", &()).await.unwrap();
+    let laptop = code.parse::<PairingCode>().unwrap().laptop;
+    let _: () = proxy.call("CancelPairing", &()).await.unwrap();
+    let device = identity_dialled_by(&laptop);
+    pair(&proxy, &device).await;
+    let key = device.public().to_string();
+
+    let renamed: bool = proxy
+        .call("Rename", &(&key, " Work tablet "))
+        .await
+        .unwrap();
+    assert!(renamed);
+    assert_eq!(name_shown(&proxy).await, "Work tablet");
+    pair(&proxy, &device).await;
+    assert_eq!(
+        name_shown(&proxy).await,
+        "Work tablet",
+        "pairing again keeps the given name"
+    );
+    let _: bool = proxy.call("Rename", &(&key, "")).await.unwrap();
+    assert_eq!(name_shown(&proxy).await, "Test tablet");
+}
+
+async fn name_shown(proxy: &zbus::Proxy<'_>) -> String {
+    let devices: Vec<(String, String, String, String, bool, bool, u64)> =
+        proxy.call("Devices", &()).await.unwrap();
+    devices[0].1.clone()
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn preferences_are_changed_over_the_bus_and_a_missing_folder_is_refused() {
+    let (running, address) = start("preferences");
+    let proxy = link_proxy(&address).await;
+    let mut changes = proxy.receive_signal("PreferencesChanged").await.unwrap();
+    let _: () = proxy.call("SetSharesCopies", &(false,)).await.unwrap();
+    time::timeout(WAIT, changes.next()).await.unwrap().unwrap();
+    let folder = running.state.to_str().unwrap();
+    let _: () = proxy.call("SetReceivedFolder", &(folder,)).await.unwrap();
+    let kept: (bool, bool, String, String) = proxy.call("Preferences", &()).await.unwrap();
+    assert_eq!((kept.0, kept.1, kept.2.as_str()), (false, true, folder));
+
+    let missing = running.state.join("missing");
+    let refused: zbus::Result<()> = proxy
+        .call("SetReceivedFolder", &(missing.to_str().unwrap(),))
+        .await;
+    assert!(refused.is_err());
 }

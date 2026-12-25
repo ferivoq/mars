@@ -1,0 +1,48 @@
+---
+import { getImage } from "astro:assets";
+import relief from "~/assets/images/relief.webp";
+import depth from "~/assets/images/relief-depth.webp";
+
+type Props = { still?: boolean };
+
+const { still = false } = Astro.props;
+const picture = await getImage({
+	src: relief,
+	format: "avif",
+	width: 1280,
+	quality: 60,
+});
+---
+
+<canvas
+	data-dither
+	data-image={picture.src}
+	data-depth={depth.src}
+	data-still={still ? "" : undefined}
+	aria-hidden="true"
+	class:list={[
+		"absolute inset-0 -z-10 block size-full [image-rendering:pixelated]",
+		!still && "will-change-transform",
+	]}></canvas>
+
+<script>
+	import { whenNear } from "~/browser/inView";
+	import { ditherOptions, startDither } from "./dither";
+
+	function showPlainPicture(canvas: HTMLCanvasElement) {
+		const plain = new Image();
+		plain.src = canvas.dataset.image ?? "";
+		plain.alt = "";
+		plain.className =
+			"absolute inset-0 -z-10 size-full object-cover object-[42%_44%] opacity-30 mix-blend-luminosity";
+		canvas.replaceWith(plain);
+	}
+
+	for (const canvas of document.querySelectorAll<HTMLCanvasElement>(
+		"canvas[data-dither]",
+	)) {
+		whenNear(canvas, "600px")
+			.then(() => startDither(canvas, ditherOptions(canvas)))
+			.catch(() => showPlainPicture(canvas));
+	}
+</script>

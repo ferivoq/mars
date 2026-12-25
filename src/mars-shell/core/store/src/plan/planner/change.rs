@@ -22,7 +22,6 @@ pub(crate) struct Target {
     pub(super) aur: Option<AurRecord>,
     pub(super) repo_targets: Vec<String>,
     pub(super) aur_with: Option<String>,
-    pub(super) update_version: Option<String>,
 }
 
 #[derive(Debug)]
@@ -53,18 +52,6 @@ impl Change {
         };
         match args.get("kind").and_then(Value::as_str) {
             Some("install") => Ok(Change::Install(target()?)),
-            Some("update_aur") => {
-                let mut target = target()?;
-                if target.source != Source::Aur || !target.id.starts_with(PACKAGE_ID_PREFIX) {
-                    return Err(AskError::NoUpdate);
-                }
-                let to = args["to"]
-                    .as_str()
-                    .filter(|to| !to.is_empty())
-                    .ok_or(AskError::NoUpdate)?;
-                target.update_version = Some(to.to_owned());
-                Ok(Change::Install(target))
-            }
             Some("install_anyway") => Ok(Change::InstallAnyway(target()?)),
             Some("remove") => Ok(Change::Remove(target()?)),
             Some("packages") => Packages::asked(args),
@@ -113,11 +100,7 @@ impl Change {
     #[must_use]
     pub(crate) fn aur_install(&self) -> Option<&str> {
         match self {
-            Change::Install(target)
-                if target.source == Source::Aur && target.update_version.is_none() =>
-            {
-                Some(&target.package)
-            }
+            Change::Install(target) if target.source == Source::Aur => Some(&target.package),
             Change::Install(_)
             | Change::InstallAnyway(_)
             | Change::Remove(_)
@@ -152,7 +135,6 @@ impl Change {
                 source: pick.source,
                 aur: pick.record,
                 aur_with: None,
-                update_version: None,
             }),
             other => other,
         }
@@ -226,7 +208,6 @@ impl Target {
                 aur: None,
                 repo_targets: vec![package.to_string()],
                 aur_with: None,
-                update_version: None,
             });
         }
         let unknown = || AskError::UnknownApp(id.to_string());
@@ -252,7 +233,6 @@ impl Target {
             aur: None,
             repo_targets,
             aur_with,
-            update_version: None,
         })
     }
 }

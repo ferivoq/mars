@@ -20,9 +20,6 @@ Item {
     readonly property bool movable: isDevice || (stage.screensSeveral && (isMain || thing.use === "extend"))
     readonly property bool held: stage.carriedId === thingId && carry.carrying
     readonly property bool moving: held || thrown || landed
-    readonly property bool rides: isDevice && stage.riders.includes(thingId) && stage.carriedSpot !== null && stage.carriedSpot.moving
-    readonly property real rideX: rides ? stage.carriedSpot.drawnX + stage.shown(thing).x - stage.shown(stage.carriedThing).x : 0
-    readonly property real rideY: rides ? stage.carriedSpot.drawnY + stage.shown(thing).y - stage.shown(stage.carriedThing).y : 0
     readonly property bool follows: !isDevice && thing.use === "mirror" && stage.mainSpot !== null && stage.mainSpot !== spot
     property bool landed: false
     property point landing
@@ -66,7 +63,7 @@ Item {
     y: place.y
     width: place.width
     height: place.height
-    z: held || thrown ? 3 : rides && (stage.carriedSpot.held || stage.carriedSpot.thrown) ? 2 : thing.use === "mirror" ? 0 : 1
+    z: held || thrown ? 3 : thing.use === "mirror" ? 0 : 1
     transform: [
         Scale {
             xScale: spot.place.width > 0 ? spot.drawnWidth / spot.place.width : 1
@@ -78,8 +75,8 @@ Item {
         }
     ]
 
-    Spring { id: px; feel: spot.thrown ? Tokens.springy(Feels.arrive) : Feels.glide; target: spot.held ? spot.carry.at.x : spot.rides ? spot.rideX : spot.place.x; onSettled: spot.restIfStill() }
-    Spring { id: py; feel: spot.thrown ? Tokens.springy(Feels.arrive) : Feels.glide; target: spot.held ? spot.carry.at.y : spot.rides ? spot.rideY : spot.place.y; onSettled: spot.restIfStill() }
+    Spring { id: px; feel: spot.thrown ? Tokens.springy(Feels.arrive) : Feels.glide; target: spot.held ? spot.carry.at.x : spot.place.x; onSettled: spot.restIfStill() }
+    Spring { id: py; feel: spot.thrown ? Tokens.springy(Feels.arrive) : Feels.glide; target: spot.held ? spot.carry.at.y : spot.place.y; onSettled: spot.restIfStill() }
     Spring { id: pw; feel: Feels.glide; target: spot.place.width }
     Spring { id: ph; feel: Feels.glide; target: spot.place.height }
 
@@ -100,8 +97,6 @@ Item {
     onPlaceChanged: if (!placedOnce) jumpToPlace()
     onIsLitChanged: if (isLit) jumpToPlace()
     onIsMainChanged: if (isMain) stage.mainSpot = spot
-    onRideXChanged: if (rides) px.jump(rideX)
-    onRideYChanged: if (rides) py.jump(rideY)
     onFollowsChanged: {
         if (follows)
             return
@@ -129,7 +124,7 @@ Item {
         barShare: spot.isMain ? Tokens.barHeight / spot.thing.height : 0
         chosen: spot.stage.lit > 1 && spot.stage.picked === spot.thingId
         aimed: spot.stage.aimed === spot.thingId
-        lifted: spot.held || spot.rides && spot.stage.carriedSpot.held
+        lifted: spot.held
         dimmed: spot.thing.use === "mirror"
         shown: spot.isLit
         device: spot.isDevice
@@ -137,8 +132,19 @@ Item {
         face: spot.isDevice ? spot.thing.face ?? null : null
     }
 
+    Txt {
+        readonly property point spare: visible ? spot.stage.clearBeside(spot.thingId, spot.place, implicitWidth, implicitHeight) : Qt.point(0, 0)
+        visible: tile.visible && spot.thing.use !== "mirror" && spot.thing.label !== "" && spot.width < Tokens.tileNameLeast
+        x: spare.x
+        y: spare.y
+        role: "caption"
+        text: spot.thing.label
+    }
+
     MouseArea {
-        anchors.fill: parent
+        anchors.centerIn: parent
+        width: Math.max(parent.width, Tokens.arrangementGrabLeast)
+        height: Math.max(parent.height, Tokens.arrangementGrabLeast)
         enabled: spot.isLit
         preventStealing: true
         cursorShape: enabled ? Qt.PointingHandCursor : undefined

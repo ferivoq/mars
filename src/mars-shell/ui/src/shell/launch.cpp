@@ -38,7 +38,8 @@ class TokenRequest : public QObject, public QtWayland::xdg_activation_token_v1
 {
 public:
     TokenRequest(::xdg_activation_token_v1 *token, std::function<void(const QString &)> use)
-        : QtWayland::xdg_activation_token_v1(token), m_use(std::move(use))
+        : QtWayland::xdg_activation_token_v1(token)
+        , m_use(std::move(use))
     {
         QTimer::singleShot(kTokenWait, this, [this] { finish({}); });
     }

@@ -222,6 +222,23 @@ pub fn fstab_holds_every_line(fstab: &str, planned: &str) -> Result<(), String> 
     }
 }
 
+pub fn fstab_mounts_the_boot_partitions(fstab: &str, disk: &InstalledDisk) -> Result<(), String> {
+    let wanted = [
+        (disk.esp_partuuid(), ESP_MOUNT_POINT),
+        (disk.boot.partuuid.as_str(), disk.esp.boot_mount_point()),
+    ];
+    for (partuuid, mount_point) in wanted {
+        let source = format!("PARTUUID={partuuid}");
+        let mounted = fstab.lines().map(fstab_fields).any(|fields| {
+            matches!(fields[..], [from, at, ..] if from.eq_ignore_ascii_case(&source) && at == mount_point)
+        });
+        if !mounted {
+            return Err(format!("{source} is not at {mount_point}"));
+        }
+    }
+    Ok(())
+}
+
 fn fstab_fields(line: &str) -> Vec<&str> {
     line.split_whitespace().collect()
 }
@@ -335,5 +352,22 @@ mod tests {
         assert!(fstab_holds_every_line(&without_home, &planned).is_err());
         let other_options = planned.replace("compress=zstd:1", "compress=zstd:3");
         assert!(fstab_holds_every_line(&other_options, &planned).is_err());
+    }
+
+    #[test]
+    fn beside_windows_an_fstab_with_other_options_still_names_both_partitions() {
+        let mut shared = disk(Encryption::Off);
+        shared.esp = EspPlace::Windows {
+            partuuid: "b1b1b1b1-0000-4000-8000-000000000003".to_owned(),
+        };
+        let planned = shared.fstab(None);
+        let edited = planned.replace(MOUNT_OPTIONS, "noatime");
+        assert_ne!(edited, planned);
+        assert_eq!(fstab_mounts_the_boot_partitions(&edited, &shared), Ok(()));
+        for moved in [ESP_MOUNT_POINT, XBOOTLDR_MOUNT_POINT] {
+            let without = planned.replace(&format!("\t{moved}\t"), "\t/mnt\t");
+            assert!(fstab_mounts_the_boot_partitions(&without, &shared).is_err());
+        }
+        assert!(fstab_mounts_the_boot_partitions("", &shared).is_err());
     }
 }

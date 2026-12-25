@@ -2,6 +2,7 @@ use jiff::tz::TimeZone;
 use serde_json::{Map, Value, json};
 
 use super::super::look::{self, int, text};
+use crate::util::date_words;
 use crate::util::py;
 
 const LENGTHS: [(i64, &str); 4] = [
@@ -72,7 +73,10 @@ pub(crate) fn details(
         let by = Some(text(info, "creator"))
             .filter(|c| !c.is_empty())
             .map_or(String::new(), |c| format!(" by {c}"));
-        format!("Made{by} on {}", look::fmt(created, tz, "%-d %b %Y"))
+        format!(
+            "Made{by} on {}",
+            look::fmt(created, tz, date_words::day_and_year())
+        )
     };
     let lengths: Vec<Value> = LENGTHS
         .iter()

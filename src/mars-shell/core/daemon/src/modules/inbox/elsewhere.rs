@@ -3,6 +3,7 @@ use serde_json::{Map, Value, json};
 
 use super::look::{self, int, text};
 use super::markup;
+use crate::util::date_words;
 use crate::util::py;
 
 const DAYS_SAID_BY_NAME: i64 = 7;
@@ -26,7 +27,7 @@ pub(super) fn goes_line(at: i64, now: i64, tz: &TimeZone) -> String {
         0 => "today".to_string(),
         1 => "tomorrow".to_string(),
         ahead if (2..DAYS_SAID_BY_NAME).contains(&ahead) => look::fmt(at, tz, "%A"),
-        _ => look::fmt(at, tz, "%-d %b"),
+        _ => look::fmt(at, tz, date_words::day()),
     };
     format!("Sends {day} at {time}")
 }

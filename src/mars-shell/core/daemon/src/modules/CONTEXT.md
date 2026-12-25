@@ -59,19 +59,6 @@ Activity would bill the window to Mars core. The scope is an app scope like any 
 boosts it to 500 while it has focus. A failed move is logged and the window still works. The
 scope's weight is left at the default (it ran inside mars-core's 1000 before).
 
-`settings.commands` lists the terminal commands worth learning (the Learn > Commands page). A
-command is listed only when its own file says so, so its words live beside it and nothing else
-names it:
-- A script in `$MARS_PREFIX/lib/mars/bin` has a line `learn: GROUP: SUMMARY` (in a `#` comment
-  or its docstring), and the lines right under it indented by two spaces or more are its usages:
-  `NAME ARGS`, two spaces, then what it does; an indented line not starting with the command's
-  name carries on the one above. The block ends at the first line less indented, so a script
-  keeps internal subcommands below a line like `# Also:`. Only the first tag in a file counts.
-- An alias (`alias NAME=VALUE`) of a tagged script takes the script's row under its own name, and
-  its usages may start with either name. Any other alias is listed only with a trailing
-  `# learn: GROUP: SUMMARY`, as what it runs.
-- Groups keep the order they first appear in: the alias files first, then the scripts by name.
-
 ## portal (portal/)
 
 The Settings backend for xdg-desktop-portal, with one job:
@@ -98,7 +85,7 @@ in every app that follows them; nothing on screen follows reduced-motion.
 ## sounds (sounds/, its own CONTEXT.md, INTERFACE 3.1c)
 
 System sounds: the catalog, the choice, the applied theme folder for GTK, and playback for the
-other modules (`sounds.play`). It tells `clicks` which key and click cuts to use.
+other modules (`sounds.play`, `sounds.ring`). It tells `clicks` which key and click cuts to use.
 
 ## fonts (fonts/, its own CONTEXT.md, INTERFACE 3.1f)
 
@@ -171,8 +158,9 @@ Says when a game Steam started is the focused window, and keeps the switches for
 shell then does. It does none of it to another module: `notify`, `clicks` and `power` follow
 its state and read one flag each, so nothing has to be put back when the game goes, and a
 restart of either side lands right.
-It also puts `mars-game` into every Steam game's launch options when asked, closing and
-restarting Steam around the edit.
+It also lists Steam's games for Settings > Play, keeps each one's picture settings, puts
+`mars-game` into their launch options and picks their Proton when asked, closing and restarting
+Steam around the edit.
 
 ## focus (focus/, its own CONTEXT.md)
 
@@ -195,6 +183,10 @@ half (odd seconds).
 - A start time of nan or ±inf counts as 0 seconds. A pid past a C int is not recording.
 - The capture module runs the script (`capture.record`, INTERFACE 3.17a); its own
   `send bar recording` brings the change.
+
+## video_encoder (video_encoder/, its own CONTEXT.md, INTERFACE 3.17d)
+
+Which H.264 encoder works here, a GPU one or the software one, by a trial encode when first asked.
 
 ## setup (setup.rs, INTERFACE 3.25)
 
@@ -243,6 +235,8 @@ looked up. Programs start like this:
 in a scope named after the chosen entry (`--print-id`); with no argv and no `folder` it starts the
 chosen entry (and action) as `spawn.app` does, on the bus when it is activatable.
 `slice` (with `app`) names the slice the scope goes in, a name ending `.slice` (autostart's feature daemons: `mars-app -s SLICE --`).
+`folder` is also the process's cwd: `xdg-terminal-exec --dir=` reads one line and drops a final `=`, so
+a name with either, or one that isn't UTF-8, goes by cwd alone (and past the bus if not UTF-8).
 `spawn.app {desktop_id, action?, files?}` runs the entry's Exec line expanded (util/exec_line.rs:
 field codes, one start per file for `%f`/`%u`; the entry's `Path` wins over `cwd`).
 A Terminal=true entry runs inside `xdg-terminal-exec -e`, not inside the terminal's own entry Exec:
@@ -460,6 +454,11 @@ the locale, settings.toml's `[clock]` for 24-hour.
 ## firewall (firewall/, its own CONTEXT.md, INTERFACE 3.25d)
 
 Settings > Firewall: ufw through a root helper's socket, read only while the topic is followed.
+
+## printers (printers/, its own CONTEXT.md, INTERFACE 3.25j)
+
+Settings > Printers: CUPS through its own tools, read only while the topic is followed; a D-Bus
+signal match keeps the default on the printer last used.
 
 ## users (users/, its own CONTEXT.md, INTERFACE 3.25c)
 

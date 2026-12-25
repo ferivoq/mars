@@ -46,7 +46,7 @@ impl BridgeError {
 pub(super) const PATH: &str = "/org/mars/Inbox";
 pub(super) const IFACE: &str = "org.mars.Inbox1";
 
-const READ: [&str; 25] = [
+const READ: [&str; 29] = [
     "ListChats",
     "ListArchived",
     "Members",
@@ -72,6 +72,10 @@ const READ: [&str; 25] = [
     "StatusChoices",
     "EmojiFile",
     "Browse",
+    "RecentCalls",
+    "PhoneBook",
+    "ContactPicture",
+    "NameFor",
 ];
 pub(super) fn gate(method: &str, acting: Result<(), CmdError>) -> Result<(), CmdError> {
     if READ.contains(&method) {
@@ -349,6 +353,10 @@ async fn channel_call_json(
             let channel = (text(0)?, arg_bool(args, 1)?, text(2)?);
             json!(call::<_, String>(conn, bus, method, &channel).await?)
         }
+        "ReplyPrivately" => {
+            let reply = (text(0)?, text(1)?, text(2)?, text(3)?, arg_bool(args, 4)?);
+            json!(call::<_, String>(conn, bus, method, &reply).await?)
+        }
         "ScheduleSend" => {
             let scheduled = (text(0)?, text(1)?, text(2)?, time(3)?);
             json!(call::<_, String>(conn, bus, method, &scheduled).await?)
@@ -486,9 +494,40 @@ async fn told_call_json(
             call::<_, ()>(conn, bus, method, &(flag(0)?,)).await
         }
         "Answer" | "HangUp" | "Logout" => call::<_, ()>(conn, bus, method, &()).await,
-        other => return Err(BridgeError::UnknownMethod(other.to_string())),
+        other => return phone_call_json(conn, bus, other, args).await,
     }?;
     Ok(Value::Null)
+}
+
+async fn phone_call_json(
+    conn: &Connection,
+    bus: &str,
+    method: &str,
+    args: &[Value],
+) -> Result<Value, BridgeError> {
+    let text = |i| arg_str(args, i);
+    Ok(match method {
+        "RecentCalls" => {
+            dicts_json(&call::<_, Dicts>(conn, bus, method, &(arg_u32(args, 0)?,)).await?)
+        }
+        "PhoneBook" => dicts_json(&call::<_, Dicts>(conn, bus, method, &()).await?),
+        "ContactPicture" | "NameFor" => {
+            json!(call::<_, String>(conn, bus, method, &(text(0)?,)).await?)
+        }
+        "Dial" => {
+            call::<_, ()>(conn, bus, method, &(text(0)?, text(1)?)).await?;
+            Value::Null
+        }
+        "SendTones" => {
+            call::<_, ()>(conn, bus, method, &(text(0)?,)).await?;
+            Value::Null
+        }
+        "SoundToPhone" | "SoundHere" | "Close" | "CallsSeen" => {
+            call::<_, ()>(conn, bus, method, &()).await?;
+            Value::Null
+        }
+        other => return Err(BridgeError::UnknownMethod(other.to_string())),
+    })
 }
 
 pub(super) fn rows(v: Value) -> Vec<Map<String, Value>> {

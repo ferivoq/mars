@@ -8,13 +8,23 @@ every update since an older undo point (`undo-to`).
 
 ## Disk it expects (the installer's layout)
 
-- LUKS2 opened as `/dev/mapper/root` by `sd-encrypt` (`rd.luks.name=<uuid>=root`).
+- LUKS2 opened as `/dev/mapper/root` by `sd-encrypt` (`rd.luks.name=<uuid>=root`), or, on an install
+  without encryption, the partition itself (`root=PARTUUID=`). The initrd takes the device of
+  `sysroot.mount`, once `initrd-root-device.target` says it is there; `undo_layout` only asks that the
+  three subvolumes it needs are on one device.
 - Btrfs, every subvolume at the top level: `@` (/), `@snapshots` (/.snapshots, snapper's
   `root` config, flat rather than nested in `@`), `@boot-state` (/var/lib/mars-boot), `@home`,
   `@log`, `@cache`, `@swap`. Only `@` is ever swapped.
 - The ESP at `/efi` (automount). systemd-boot; the UKI at `EFI/mars/mars.efi` (mkinitcpio
   `default_uki`), signed by sbctl's post hook. Kept outside `EFI/Linux` so nothing is listed
-  by itself.
+  by itself. Beside Windows, whose ESP Mars shares, that is `/efi` with only the loader on it, and the
+  images and entries are on Mars's own partition (XBOOTLDR) at `/boot`: `$esp` in the script, and "the
+  ESP" below, is then `/boot`, told by fstab having both. mkinitcpio's copy of the kernel
+  (`/boot/vmlinuz-PKGBASE`) is on that partition too, out of the snapshot, so `after` puts the restored
+  system's back (`restore_kernels`; one that doesn't fit is noted in `kernels-owed`, which `after` tries
+  again by itself at later starts, the undo being done without it). Other files packages put on that
+  partition aren't put back: one the undone update brought stays, unowned. Hibernation unmounts
+  Windows' ESP as well.
 - Boot entries are Type #1 files in `loader/entries` naming a UKI with `uki`:
   `mars.conf` (sort-key `mars-1`) and, while an undo point N exists, `mars-undo-N.conf`
   (sort-key `mars-2-undo`, `EFI/mars/undo-N.efi`). No `default` in `loader.conf`: systemd-boot
@@ -23,9 +33,18 @@ every update since an older undo point (`undo-to`).
   `bootctl set-default` (`LoaderEntryDefault`) would start the main entry even out of tries, so
   arming and `undo-to` clear it and log that they did; the initrd can't (no bootctl there), so a
   default set after that still wins between a swap and `after`. `LoaderEntryPreferred` (`d`)
-  skips entries out of tries and needs nothing. Under Secure Boot the UKI's own command line
+  skips entries out of tries and needs nothing, but for Windows (`auto-windows`), which has none:
+  either choice of Windows is cleared while an update is tried, as every restart must start Mars, noted
+  in `@boot-state/windows-first` and given back once the check finds the boot good, `after` is done
+  with an undo, or an undo is taken back; one that failed or was cut off, or followed an undo that
+  couldn't be done, is `after`'s at the next start. Never while the main entry has tries counted,
+  and an entry picked since, with either key, stays instead. Under Secure Boot the UKI's own command line
   wins, so an entry file chooses only between signed images.
-- mkinitcpio `HOOKS` has `mars-undo` after `sd-encrypt`.
+- mkinitcpio `HOOKS` has `mars-undo`. The installer leaves it out without encryption, and
+  `/etc/mkinitcpio.conf.d/20-mars-undo.conf` (`mkinitcpio.conf` here) adds it where the installer's mark
+  is and it is missing, so it always comes from a package that can undo there. A machine from before
+  this gets its first undo point with the update after the one that brings it, as `prepare` wants the
+  hook in the image it keeps. `uninstall` leaves the installer's mark.
 
 ## Files
 
@@ -199,7 +218,7 @@ refused. The partition is only sure to hold two images: the main one and one und
     outside the snapshot. Not while a process holds the lock. Noted by `mark`, the check and the
     next `prepare`;
   - a watched unit is `failed` or has restarted 3 times this boot (`NRestarts`). Hyprland's
-    crashes count too: start-hyprland restarts it inside the same unit, and `mars-hyprland`
+    crashes count too: start-hyprland restarts it inside the same unit, and `session-hyprland`
     notes each in `/run/user/UID/mars/desktop-crashes` (the third in 5 minutes starts safe
     mode); a new one starts its stay-up count again. A system unit leaves the session able to
     show the notice, so the check waits. A user unit is the session itself (mars-ui draws the
@@ -257,7 +276,10 @@ refused. The partition is only sure to hold two images: the main one and one und
   doesn't come back): waits up to 60 s for `org.freedesktop.Notifications`, then a critical
   notification. `cut-off`: "The last update didn't finish", Undo Update (only with an undo
   entry) / Finish Update (a terminal running `sudo mars-undo finish`, open until Enter: `unlock`,
-  `pacman -Syu`, then `redo`). `failed` (a system unit): "Something broke in the last update",
+  `pacman -Syu`, then `redo`, without questions, in a system scope and session of its own that
+  holds off sleep and shutdown: closing the terminal or a desktop crash doesn't stop it, and Ctrl-C
+  only before `prepare` has noted the transaction. Where `systemd-inhibit` doesn't work, a rescue
+  shell without D-Bus, it goes without; where `systemd-run` doesn't, only in a session of its own). `failed` (a system unit): "Something broke in the last update",
   naming the unit's Description, Undo Update / Keep Trying.
   - `unlock` also mends the database: a package the cut caught being written (a folder in
     `local/` that isn't whole: a `desc` without `%NAME%` and `%VERSION%`, no `files`, either not
@@ -292,12 +314,14 @@ refused. The partition is only sure to hold two images: the main one and one und
   when the kernel or PID 1 freezes, not when the desktop crash-loops.
 - `give-back` (initrd, `mars-undo-give-back.service`, before `cryptsetup-pre.target`): systemd-boot
   used a try before the kernel started, so a boot left at the passphrase prompt would count. The try
-  is given back while the prompt waits (the ESP found by `LoaderDevicePartUUID`), noted in
+  is given back while the prompt waits (the ESP found by `StubDevicePartUUID`, the partition the image came from: the loader's
+  is Windows' ESP beside Windows), noted in
   `/run/mars-undo/given-back`. Only three per update (`loader/mars-undo-prompts` on the ESP, written
   before the rename so a cut costs a free prompt rather than a try; arming resets it): past that a
   boot that stops at the prompt counts, as an update that breaks the prompt itself looks the same as
   someone walking away. Nothing back for an entry started with no tries left, nor for a resume from
-  hibernation (`HibernateLocation-8cf2644b-…`): its kernel still has the ESP mounted.
+  hibernation (`HibernateLocation-8cf2644b-…`): its kernel still has the ESP mounted. Not run where the
+  disk isn't encrypted: with no prompt to walk away from, every start is a real try.
 - `sleep-before` / `sleep-after` (`mars-undo-sleep.service`, wanted by `hibernate.target`,
   `hybrid-sleep.target` and `suspend-then-hibernate.target`, Before `sleep.target`,
   StopWhenUnneeded: ExecStart before the sleep, ExecStop after). systemd-boot takes a try for
@@ -313,7 +337,7 @@ refused. The partition is only sure to hold two images: the main one and one und
   the wait; without the lock `sleep-before` clears any undo entry's one-shot, and `sleep-after` sets
   none. Three resumes in a row left at the prompt still start the undo entry, which undoes only
   when its kernel isn't the hibernated one's.
-- `initrd` (`mars-undo-initrd.service`, after `/dev/mapper/root` and hibernate resume, before
+- `initrd` (`mars-undo-initrd.service`, after `initrd-root-device.target` and hibernate resume, before
   `sysroot.mount`): takes the try again (if the ESP fails it there, `given-back` outlives the
   switch and the check takes it, unless `started`'s third line names this boot: an update's arm
   counted the entry since); mounts the top level and finishes any `undone.new` first, whichever
@@ -431,7 +455,11 @@ but `notice` (the user's) runs with `PATH=/usr/bin`.
 ## Undo points and disk space
 
 Each kept point pins the old extents of the system it was taken of, plus one image in
-`@boot-state`. `root/apply.sh` (check and apply) sets three of snapper's root config values
+`@boot-state`. Snapper's root config is `snapper-root` here (installed in `/usr/lib/mars-undo`):
+the installer writes it, and `prepare` does (`snapper_config`) on Mars's layout where it is
+missing, as on installs up to v2026.12.22.1. That also closes `/.snapshots` to all but root (mode
+750: old systems hold old setuid programs) and lists `root` in `/etc/conf.d/snapper`. A config
+that is there is never changed by `prepare`. `root/apply.sh` (check and apply) sets three of snapper's root config values
 once, only where that config exists, with `snapper set-config`, so the rest of it stays the
 machine's. It goes through snapperd over D-Bus, so a running snapperd's copy of the config is the
 one changed; `--no-dbus` writes the file only where there is no system bus (a chroot) and no
@@ -479,5 +507,5 @@ the VM's.
   (until then only root arms or takes back an undo), the core `history` module and the Update
   History page.
 - The ISO's Repair mode.
-- The mkinitcpio hook goes into `HOOKS` only on the installer's layout: `mars-undo-initrd`
-  needs `/dev/mapper/root`, and waits 90 s for it on any other.
+- The mkinitcpio hook goes into `HOOKS` only on the installer's layout: elsewhere its initrd step has
+  nothing to undo.

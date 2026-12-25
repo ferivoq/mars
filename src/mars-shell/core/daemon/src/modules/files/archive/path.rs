@@ -129,7 +129,7 @@ pub(crate) fn split_in_child(request: Request) {
     let Some(paths) = request.args["paths"].as_array() else {
         return request.fail("bad_request", "paths: a list of paths");
     };
-    let mime = MimeDb::load();
+    let mime = MimeDb::installed();
     let found: Vec<Value> = paths
         .iter()
         .map(|path| {

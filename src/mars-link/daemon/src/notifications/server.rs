@@ -24,6 +24,8 @@ const LOW_URGENCY: u8 = 0;
 const NORMAL_URGENCY: u8 = 1;
 const CHAT_CATEGORY: &str = "im.received";
 const REPLY_ERROR_HINT: &str = "x-mars-reply-error";
+const NO_TOAST_HINT: &str = "x-mars-no-toast";
+const POSTED_MS_HINT: &str = "x-mars-posted-ms";
 
 pub(crate) struct Signals {
     pub(crate) invoked: SignalStream<'static>,
@@ -78,23 +80,6 @@ impl Server {
     }
 
     pub(crate) async fn show(&self, note: &LaptopNote) -> Option<u32> {
-        let mut hints: HashMap<&str, Value<'_>> = HashMap::new();
-        hints.insert("resident", Value::Bool(true));
-        if note.silent {
-            hints.insert("urgency", Value::U8(LOW_URGENCY));
-            hints.insert("suppress-sound", Value::Bool(true));
-        } else {
-            hints.insert("urgency", Value::U8(NORMAL_URGENCY));
-        }
-        if note.chat {
-            hints.insert("category", Value::from(CHAT_CATEGORY));
-        }
-        if let Some(picture) = &note.picture {
-            hints.insert("image-path", Value::from(picture.as_str()));
-        }
-        if let Some(error) = &note.reply_error {
-            hints.insert(REPLY_ERROR_HINT, Value::from(error.as_str()));
-        }
         let actions: Vec<&str> = note.actions.iter().map(String::as_str).collect();
         let body = (
             APP_NAME,
@@ -103,7 +88,7 @@ impl Server {
             note.summary.as_str(),
             note.body.as_str(),
             actions,
-            hints,
+            hints(note),
             NO_EXPIRY_OF_OURS,
         );
         let call = self.proxy.call_with_flags::<_, _, u32>(
@@ -128,5 +113,54 @@ impl Server {
             .call_with_flags::<_, _, ()>("CloseNotification", unanswered, &body)
             .await
             .ok();
+    }
+}
+
+fn hints(note: &LaptopNote) -> HashMap<&'static str, Value<'_>> {
+    let mut hints = HashMap::from([("resident", Value::Bool(true))]);
+    if note.silent {
+        hints.insert("urgency", Value::U8(LOW_URGENCY));
+        hints.insert("suppress-sound", Value::Bool(true));
+    } else {
+        hints.insert("urgency", Value::U8(NORMAL_URGENCY));
+    }
+    if note.posted > 0 {
+        hints.insert(POSTED_MS_HINT, Value::U64(note.posted));
+    }
+    if note.chat {
+        hints.insert("category", Value::from(CHAT_CATEGORY));
+    }
+    if let Some(picture) = &note.picture {
+        hints.insert("image-path", Value::from(picture.as_str()));
+    }
+    if let Some(error) = &note.reply_error {
+        hints.insert(REPLY_ERROR_HINT, Value::from(error.as_str()));
+    } else if note.silent {
+        hints.insert(NO_TOAST_HINT, Value::Bool(true));
+    }
+    hints
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_silent_note_asks_for_no_toast_unless_its_reply_failed() {
+        let mut note = LaptopNote::plain("Alice".to_owned(), "hi");
+        assert!(!hints(&note).contains_key(NO_TOAST_HINT));
+        note.silent = true;
+        assert_eq!(hints(&note)[NO_TOAST_HINT], Value::Bool(true));
+        note.reply_error = Some("The app didn't take the reply".to_owned());
+        assert!(!hints(&note).contains_key(NO_TOAST_HINT));
+        assert!(hints(&note).contains_key(REPLY_ERROR_HINT));
+    }
+
+    #[test]
+    fn a_note_tells_when_the_device_posted_it_if_it_said() {
+        let mut note = LaptopNote::plain("Alice".to_owned(), "hi");
+        assert!(!hints(&note).contains_key(POSTED_MS_HINT));
+        note.posted = 1_797_859_827_040;
+        assert_eq!(hints(&note)[POSTED_MS_HINT], Value::U64(note.posted));
     }
 }

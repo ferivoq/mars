@@ -49,6 +49,10 @@ comment check.
   (a key press, a gesture end), and never break a binding someone else relies on.
 - JavaScript in QML stays small: a function longer than about 15 lines, or one that is pure
   logic, moves to C++ or to the core.
+- Qt's JavaScript engine has no `flatMap`, `flat`, `at`, `replaceAll` or `Object.fromEntries`,
+  qmllint doesn't say so, and the error in a reply's callback reaches no log: the function just
+  stops there. Join lists with `[].concat(...lists.map(...))`, over real arrays (`Array.from` for a
+  list from core).
 - No numbers, colours, fonts, durations or springs in panel files. They come from `Tokens`,
   `Theme` and `feels.json`, through the design components.
 - Panels are built only from `qml/design` components. A panel file that sets a radius, a

@@ -14,28 +14,19 @@ layout(std140, binding = 0) uniform buf {
     vec4 accent;
     vec4 green;
     vec4 bg;
-    vec2 pointer;
-    vec2 stir;
 };
+layout(binding = 1) uniform sampler2D carried;
 
 const float TAU = 6.28318531;
 const float ORBIT_S = 6.0;
 const float GLOW_PX = 34.0;
 const float GLOW = 0.45;
-const float STIR_REACH_PX = 80.0;
-const float STIR_CARRY_S = 0.06;
-const float STIR_MAX_PX = 60.0;
 
 void main()
 {
     float phase = TAU * time / ORBIT_S;
     vec2 p = qt_TexCoord0 * size;
-
-    vec2 fromPointer = p - pointer;
-    float reach = exp(-dot(fromPointer, fromPointer) / (2.0 * STIR_REACH_PX * STIR_REACH_PX));
-    vec2 carry = stir * STIR_CARRY_S;
-    carry *= min(1.0, STIR_MAX_PX / max(length(carry), 1e-3));
-    vec2 q = p - reach * carry;
+    vec2 q = p - texture(carried, qt_TexCoord0).xy;
     vec2 uv = q / size;
 
     float f1 = 0.5 + 0.5 * sin(uv.x * 3.2 + phase + 1.3 * sin(uv.y * 2.4 - phase));

@@ -13,9 +13,9 @@ const QRegularExpression kOperandMissing(u"(^|[(;]\\s*)$"_s);
 const QRegularExpression kFunctionNameTail(u"([A-Za-z]+\\(|\\s?mod\\s?)$"_s);
 const QRegularExpression kNumberTail(u"(−?)(\\d[\\d.]*)$"_s);
 const QRegularExpression kLineBreaks(u"[\\r\\n]+"_s);
-const QRegularExpression kDigitGrouping(
-    u"(\\d)[\\s\\x{2009}\\x{202F}\\x{00A0},]"
-    u"(?=(?:\\d{2}[\\s\\x{2009}\\x{202F}\\x{00A0},])*\\d{3}(?!\\d))"_s);
+const QRegularExpression
+    kDigitGrouping(u"(\\d)[\\s\\x{2009}\\x{202F}\\x{00A0},]"
+                   u"(?=(?:\\d{2}[\\s\\x{2009}\\x{202F}\\x{00A0},])*\\d{3}(?!\\d))"_s);
 
 TextChange replacement(int from, int to, const QString &text)
 {

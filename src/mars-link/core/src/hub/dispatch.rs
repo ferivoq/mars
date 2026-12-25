@@ -43,6 +43,7 @@ impl Hub {
                 self.refresh_networks();
                 self.announcing.restart();
             }
+            HubEvent::Nearby(peer) => self.on_nearby(peer),
             HubEvent::Datagram { bytes, from, heard } => self.on_datagram(&bytes, from, heard),
             HubEvent::Initiation(initiation) => self.on_initiation(initiation),
             HubEvent::BluetoothOpened(opened) => self.on_bluetooth_opened(opened),
@@ -93,6 +94,13 @@ impl Hub {
             Command::Forget { key, reply } => {
                 reply.send(self.forget(key)).ok();
             }
+            Command::Rename {
+                key,
+                given_name,
+                reply,
+            } => {
+                reply.send(self.rename(key, given_name)).ok();
+            }
             Command::Send {
                 key,
                 message,
@@ -118,6 +126,7 @@ impl Hub {
             Command::SetDirectGroupInterface(interface) => {
                 self.set_direct_group_interface(interface);
             }
+            Command::SetName(name) => self.name = name,
         }
     }
 

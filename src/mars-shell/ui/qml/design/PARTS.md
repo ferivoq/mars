@@ -53,7 +53,7 @@ The numbers sit in each file.
 ## Pick lists and the session sheet (clipboard, session)
 
 - `PickRow.glyphLead`: the clipboard's narrower glyph column (21 + 11 px, rows 41 px);
-  the launcher's are 28 + 12. `ChoiceTile`: the pointer chooses.
+  the launcher's are 28 + 12. `leadless` has no such column. `ChoiceTile`: the pointer chooses.
 - `RoundImage.natural`: shown at the picture's own size (a thumbnail core already fitted); nothing until it has loaded.
 - `RoundImage.sourceSize`: the decode size, by default its box at the screen's scale; set it to share one decode between boxes of different sizes (the Store's screenshots).
 
@@ -94,28 +94,36 @@ caption never moves the row.
   resize, a tray opening) stays at its corner; after a move it is pinned at the corner nearest
   the screen's. Detach is the other way a card gets loose: a panel taken off the bar.
 
-## The lock screen (LockFace, GlassClock, LockField, Lift)
+## The lock screen (LockFace, GlassClock, LockField, LockLine, LockNotes, Lift)
 
 - One scene for lock surfaces and the veils around them (`qml/lock/CONTEXT.md`). LockFace
   carries the fingerprint mark (`FingerprintMark`, parts/fingerprint/CONTEXT.md) in the field's
   place, sized `lockMark` of the face's height as the dots are. `cover` (0
   desktop, 1 locked; `COVER`) drives all of it, so a finger holds it anywhere: backdrop opaque
   from 0.6, 4% zoom, the clock flying home from a Txt copy of the bar's time (`barTime`, out by
-  5%, then the glass in: never two fonts at once). Date, awake line, field, music are `Extra`s
+  5%, then the glass in: never two fonts at once). Date, your message, the line under the clock, field, music are `Extra`s
   arriving on ENTER past their `from` going up, all leaving when the target drops.
 - GlassClock: a Nunito Black digit stencil (digits-only cut in `ui/fonts`, OFL), the backdrop's
   blurred texture through it with lens, white, sheen, rims (stencil minus a shifted copy) and a
   shadow; a minute melts (`MELT`). It draws all five cells into one fixed texture and slides it by
-  the lead (a 12-hour time's missing first digit), fading cell 0 with it. `Lift`: a blurred black copy under white words. Field: shown
-  once typed in, refusals `WOBBLE`, dots a ListModel (a count Repeater rebuilds all per key).
+  the lead (a 12-hour time's missing first digit), fading cell 0 with it. `LockNotes` is the words
+  of the face, `LockLine` the line under the clock; `LockPreview` shows both small in Settings. `Lift`: a blurred black copy under white words. Field: shown
+  once typed in, refusals `WOBBLE`, dots `TypedDots` (a ListModel: a count Repeater rebuilds all per key) of `TypedDot`, which
+  pops in. Every password `Field` draws the same dots (`FieldDots`) over its own mask, which stays
+  as unseen text so the caret, selection and scrolling are the input's.
 
 ## Settings parts
 
 The Settings-only parts (`FlowTile`, `ScreenPreview`, `Desk*`, shortcut demos, `PromptRow`):
 qml/settings/CONTEXT.md; the arrangement's `ScreenStage`/`ScreenTile`: qml/settings/devices/CONTEXT.md.
+`CommandDemo` plays a command in a small terminal: types `sample.command` a letter at a time, then
+shows `prints` (lines of tinted spans) and a new prompt. It takes the room of the finished text from
+the start, so nothing below it moves, plays once each time it is shown, and is finished at once
+under reduced motion.
 `ShortcutDemo.inputs: false` drops the keys and touchpad and lets the stage fill the demo's box (an explainer's demo is one: `binding: ({ combos: [], demo: "shake" })`)
 (the Welcome's key pages): the scene lays out at that size, so a wide box is a wide desktop.
 `DemoStage` loads the wallpaper only while on screen (`OnScreen.shown`): pages hold many demos.
+`DemoDock` is the dock rising from the screen's foot (scene `dock`; `Appear`, so it pops on the shell's `enter`); `DemoApp` draws `calculator` as a readout over a key grid. `arrangement` is two screens side by side. A window's `sunk` (with `sinkBy`) shrinks it into the dock; the bar's `pulse` swells one workspace dot on `Feels.pop`; `DemoSelection` labels the drawn area with its size at the real screen's scale; `DemoOsd` also knows `keyboard` (a level) and `camera`/`camera-off` (On/Off). The shortcut subpage (`ShortcutPage`, `ShortcutKeyRow` in settings/learn) puts a `ShortcutDemo` in a `SettingsGroup` over the "Keys" group.
 Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-shake's `max_scale`) redraws the arrow at that size from its tip, `brisk` lets the pointer follow quick strokes, and a window's `dented` bends only a circle under the pointer (`shaders/dent.frag`, mars-press's falloff, strength and radius scaled up for a small desktop) with its layer on only while it dents.
 - `PageNote` is a page's line of words between groups: `Tokens.pad` in from the column, wrapping,
   `sub` (or `empty`/`caption`). `ListOrSegmented` shows `choices` as a `ChoiceList` under a
@@ -126,13 +134,17 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   earlier load's late answer.
 - `GlyphChoices` picks one glyph of core's list (`{key, glyph, name}`, the name as tooltip) as
   a wrapping row of `Swatch`es with a `glyph`: the chosen one rings in the accent, a pick holds
-  through a HeldPick on `chosen` with `act` as PillRow's. Disabled, it fades by opacity alone: a
+  through a HeldPick on `chosen` with `act` as PillRow's and Segmented's. Disabled, it fades by opacity alone: a
   layer would cut the chosen ring off, which reaches outside the row.
 - `SampleChoice` is one small drawing picked from a row (Glass/Material looks, the bar's Shape):
   its children are the drawing, filling its tile, under the chosen and focus rings, press nudge,
   keys and `busy` spinner. `SampleChoices` is the row: its `options` ({key, name}) each get a
   `SampleChoice` drawing the `sample` component, which takes `key` and `corner`, and it holds
   the pick through a HeldPick as GlyphChoices. Glass, Shape and Layout are each one.
+- `SoundTile` is one sound on Settings > Sounds: its glyph in an accent badge, its name, and the
+  theme it plays from (a dot before it when picked by hand). A click or Space/Enter plays it, and
+  the badge fills while the preview plays; Change asks for its choices. Silent, it fades and
+  doesn't play.
 - `WallpaperSample` is the current wallpaper at a sample's size (one shared decode for all, since
   no smaller copy of the applied, recoloured picture exists) in a `RoundedLayer`, which cuts a
   full-width bar at its corners. A `GlassPane` on it is a glass shape at `area` (shares of the
@@ -144,7 +156,7 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   `PanelStandIn` puts one, in the panels' own material and corner, under a panel card drawn on
   a picture (the Theme preview's Music, Wi-Fi and notification), so it reads as it does on the
   desktop instead of as a bare tint over the windows.
-- `GlassRow` is the Glass row of Settings > Windows and the Material row of Bar & Panels: the
+- `GlassRow` is the Glass row on Bar & Panels' Material subpage: the
   choice's sentence and `GlassChoices`, a `GlassSample` per look, led by Follow windows for the
   panels (`followsWindows`). A sample is two windows (core's `ground` on the front one,
   `others_ground`, else `ground`, on the back one), or, given a `barShape`, that shape's
@@ -153,10 +165,16 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
 - `BarShapeChoices` picks the bar's shape from `BarShapeSample`s over the wallpaper: the bar as a
   top-edge strip, a rounded strip set in from the edges, or three pills, in the panels' look
   (ground 1 while `solid`).
-- `LayoutChoices` picks the window layout (Settings > Windows) from `LayoutSample`s over the
-  wallpaper: windows splitting the screen, a row of columns running off both edges, or windows
-  overlapping, in the windows' glass in effect, the focused one at its ground.
-- `ChoiceCard` is every card picked in a `ChoiceGrid` (`SchemeCard`, `SoundThemeCard`,
+- `WindowsDesk` is the picture at the top of Settings > Windows (and on its Custom glass subpage): the
+  wallpaper, a bar strip and four `DeskPane`s (Browser, Notes, Files, Terminal) laid out from the page's
+  `scene` (layout, spacing, corners, New window opens, Focused column, the glass `look`, the names of the
+  always-solid apps). A pane glides to its place on `Feels.glide`, fades in or out when the layout
+  has no such window, and takes its ground, corner and solid state on springs; it is a `GlassPane` over
+  the wallpaper, so the glass reads as the preset samples do. Over it a `DeskContent` draws the
+  window's stand-in (terminal lines, folders, a note, a page) at `Tokens.deskScreenWidth` and scales
+  it to the desk, so spacing and glass read against something. Gap and corner sizes are
+  `Tokens.deskGaps` and `Tokens.deskCorners`: a sketch's proportions, not Hyprland's pixels.
+- `ChoiceCard` is every card picked in a `ChoiceGrid` (`SchemeCard`,
   `PointerCard`'s card): the press nudge, Tab and Space/Enter, the `CardFace` with its chosen
   ring, the focus ring, hover and `ReleaseWithinBounds` tap, and `busy` as a spinner (after
   `Pending`'s wait) at the end of `nameLine`, whose words end at `nameEnd`. A card is only its
@@ -172,7 +190,10 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
 - The `face` is the device's wallpaper colours (up to three, src/mars-link/app/CONTEXT.md), drawn
   as `aurora.frag`: the first as the ground, the others as soft pools of light on it, so a device
   reads as a lit screen without a picture of the wallpaper, and a label on it sits on a scrim.
-  No colours: a plain `bgAlt` body. `mark` draws only an ink stroke (no face, holes or folds).
+  Its edge is the screen's own light, not a line laid on it: `Tokens.deviceEdge` px showing the
+  colours from the point across the screen, lifted towards white by `deviceEdgeLight`, so it stands
+  out from whatever colour is beside it.
+  No colours: a plain `bgAlt` body with a hairline. `mark` draws only an ink stroke (no face, holes or folds).
 - `DevicePortrait` puts one in a filled tile with a status mark (spinner, check, red cross or
   exclamation, popping on POP).
 - `LookRings` (behind a device picture, sized to `DeviceOutline.drawn`, its `corners`): thin
@@ -200,7 +221,18 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
 - `SettingsRow.detail` opens under the row in a `Grow`; it is made on open and destroyed
   `detailKeepMs` after closing, then `gc()`, so a closed row holds nothing. Rows inside a detail
   are `nested` (a lead one step in, at `textIndent`); under a Group's last row the last one
-  rounds to its corners.
+  rounds to its corners. Revealed rows (the glossary's) are `revealed`: at the page's left
+  edge with no divider above, so they read as one block with the row they open under.
+- `SettingsRow.focusable` makes a clickable or pickable row a Tab stop: Enter and Space do what a
+  click does, with a focus ring and a button's role for screen readers (`RowKeys`).
+- `SettingsRow.leadSize` gives a row a bigger picture (44 px, `Tokens.extensionPicture`) with the
+  row grown to fit it; `leadDimmed` fades the picture alone. `ExtensionAbout` is what opens under
+  such a row, in line with its words: what it is for, what it can do through Mars, its buttons
+  (its children) and its size.
+- `SettingsRow.subLines` lets the line under the title wrap where the row is narrow (1 unless
+  given). `SettingsFactRow` is a row that only tells: a dim title, the `fact` at the right, what
+  it is `about` under that; both wrap rather than cut. `CopyWordsButton` copies `words` and says
+  "Copied" once core has them, or "Couldn’t copy" with `failed` (`CopyButton` is the glyph alone).
 - `SettingsRow.titleRole` names the title's `Txt` role (`strong` while `titleStrong`).
   `FontRow` is a font's row in Settings > Fonts: its name (or the words given) at `specimen` size
   in its own face, loaded from `source` once `near`, led by a `RadioDot`; while `chosen` it is
@@ -211,7 +243,9 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
 - `Format` (singleton) is where text for a time comes from: `clock` (m:ss, h:mm:ss from an hour),
   `duration` ("30 min", "2 h 5 min", "7 days"), `ago`, `day` (Today / Tomorrow / Yesterday, else
   "ddd d MMM"), `timeOfDay`, `dateTime`, `longDate` ("3 December", the year only when
-  it isn't this one) and `longDateTime` ("3 December, 14:20"). Time of day is 24-hour unless the `region` topic's
+  it isn't this one) and `longDateTime` ("3 December, 14:20"). The day and the month swap
+  ("December 3") when the topic's `month_first` says so: take `datePattern` and its siblings, never
+  a pattern of your own. Time of day is 24-hour unless the `region` topic's
   `hours24` is off (`Format.hours24`, `timePattern`); the bar and lock clocks (`Clock.format`)
   take `clockPattern`; the bar's own time is `barClock` (AM/PM in 12-hour, the lock never shows it:
   the lock's copy of the bar text uses it, and the glass clock grows from the digits' centre). The
@@ -225,14 +259,11 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   A mark's label is centred on its tick but kept inside the slider, so labels at the ends
   (`[[0, "Off"], [100, "Strong"]]`) line up with them.
 - Dragging into order (`Reorder`, worn through `Reordered`; rows take it by `ReorderGrip` or a
-  `ReorderHandle` (⠿) at their end; a `PillRow` by `reorderable`; a Menu's choices styled
+  `ReorderHandle` (⠿) at their end; a Menu's choices styled
   `"movable"`, whose order comes back through `moved` and `rearranged(list)`): the owner's model
   changes a moment after the drop, mid-glide, so `commit()` hands each item's distance still to go
   to the item now in its place and nothing jumps; no answer in 1.5 s and everything glides back.
-  A PillRow keeps showing `laid` until then (its Repeater rebuilds on every new `choices`), takes
-  the press with a MouseArea (the Flickable drags along the same axis and would steal a handler's),
-  and never writes `chosen` (that dropped the owner's binding: the first pill stayed lit). The
-  dropped row lands on `ARRIVE`; rows of different heights pass `spans`.
+  The dropped row lands on `ARRIVE`; rows of different heights pass `spans`.
 - `CarryChip` (drag/) is a small thing picked up and carried along a line (the bar's items in
   Settings > Bar): a faint fill with a hairline at rest, stronger on hover, the open hand over it
   and the closed hand while carried, lifted on `PRESS` (`chipLift` and the lifted shadow, an
@@ -240,6 +271,19 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   owner moves it. Its landing place is a `LandingSlot`. A rubber band past a limit is
   `Tokens.resisted`, the one curve `Elastic` and `Pager` stretch by (`Tokens.unresisted` is its
   inverse).
+- `BarTray` / `BarTrayChip` (parts/settings) are Settings > Bar's More items: a quiet card (title, hint,
+  `chips` a `ListModel` of `{itemId, name, glyph}` the owner keeps stable, so a held chip is never rebuilt) holding `Chip`-looking tiles that can be grabbed (`grabbed`,
+  `dragged`, `dropped`, in `frame`'s coordinates), pressed with Enter or Space (`activated`) and
+  faded while held; `pops` makes a chip spring in (`poppedId` on the tray picks which; `popped` says it is done). `BarLeavingChip` is the chip that shrinks and fades from a point to another (`from`, `to`, `gone`). `targeting` outlines the card as a drop target and `hovered` turns it to the
+  accent. `CarryChip.dragged` reports the pointer's `x` and `y` along its frame.
+- `DaylightMap` (parts/settings) is the dotted world map with today's daylight (its shader:
+  ui/shaders/CONTEXT.md): a pin at `home`, a tag over `pointed`; it reports places in degrees.
+- `TurnedClock` / `TurnedNumber` (parts/settings) are the big clock of Date & Language; while `turnable`,
+  scrolling, dragging or the arrow keys on the hours or minutes emit `turned(minutes)`, and the owner keeps the time.
+- `FoundList` (parts/settings) is a search field over a list of fixed height, for rows found elsewhere: the
+  owner answers `query` with `rows` and says which query they answer (`rowsFor`), so Enter waits for the
+  answer to what is typed. `subOf` and `captionOf` are asked per row shown, so a text that
+  changes each minute, or costs something to make, never rebuilds the list.
 - `BarGround` is one of the bar's faces, drawn by `bar/BarPlaces` for each row of
   `BarLayout.faces`: a `GlassFace`, or a plain fill while square and solid. A bar drawn over a
   picture (the Items editor, the Theme preview) passes that picture as `BarPlaces.backdrop` with
@@ -249,14 +293,29 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   Menu opens over it, gives the keyboard back to what had it when it closes, and closes on a press
   outside after the press. `leading` holds what sits apart at the left of the button line (the
   clash question's "Compare…", the rename's summary), in a row as wide as the buttons leave.
+  The card grows with its content and never scrolls by itself: content that can get long goes in a
+  `ScrollBox` with `maxHeight: bodyMost`, the height left in the window beside the title and the
+  buttons (`cardMost` is the same for the width). Both read the window's size, not the dialog's,
+  which is 0 until the first open moves it into the window.
 - `InfoMark` is the ⓘ beside a row's title (`titleTrail`): after `explainerHoverMs` of hover or
   on keyboard focus it opens the explainer under it, a `TipWindow` (input passes through, so
   nothing in it can be pressed) with `heading`, `text` and an optional `demo`, loaded only while
   open. Escape or leaving the ⓘ closes it.
+- `SegmentedRow` is a row whose control is a `Segmented`: beside its words, or under them when the
+  row is narrower than `stripBesideFrom`. A `focusable` `Segmented` is one Tab stop: left and right move
+  a ring over its choices, Space or Enter picks, so nothing is chosen on the way past.
+- `SettingsRow.leadSize` widens a lead and the row with it, `leadTall` makes room for one taller than
+  it is wide; `nestedInset` is where `nested` rows
+  start, for rows opened under a wider lead.
+- `GameCover` (pictures) is a game's tall cover, or a controller while there is none; `GameHero` a big
+  one with its name, a line and a button.
+- `ConfirmDialog.tell` says something with one button (`cancelText`) and asks nothing.
 - `RadioDot`: a pick-one mark, a ring whose accent centre springs in while `chosen`; `RoundCheck`
-  is its many-at-once counterpart.
+  is its many-at-once counterpart. `RoundCheck.partly` (some of what it stands for is chosen) draws a
+  dash in place of the tick, whatever `chosen` says; the mark bends from one to the other on `SNAP`.
 - `CheckTile`: a tickable card (RoundCheck at the left, any content beside it), filled while
-  chosen; the clash compare list's two sides. `CheckLine` is its one-line form.
+  chosen; the clash compare list's two sides. `pickOne` marks it with a RadioDot instead: one of a few.
+  `CheckLine` is its one-line form.
 
 ## Pieces in a name (the explorer's rename field)
 
@@ -284,7 +343,10 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
 
 - `ProgressButton` is laid out at its widest state (the pill, or the ring with Cancel beside
   it), pill and ring at the trailing end, so neither Cancel arriving nor the pill narrowing moves
-  anything around it. Only the label changing (Install to Open) changes its width.
+  anything around it. Only the label changing (Install to Open) changes its width. `squared`
+  gives a plain one the corners of an ordinary button: Settings has no pills. `leading` is for one
+  in a line of buttons: it starts at its left edge and takes Cancel's room only while Cancel is
+  offered, so a short label leaves no gap before it.
 - At rest while busy, the button itself is the ring's circle: the mask's layer is on only while
   the box moves or while `blocked` fades it as one picture.
 - The stage line under it (the header's subtitle, a row's summary) is the caller's: it swaps in
@@ -343,6 +405,15 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   a settings row's `subTrail`): a sheet with the step's last lines (`error.lines`), at their end.
 - `ScriptFiles`: an AUR package's build files read-only (`ReadText` in the code font), in a
   capped scroll box, with the pinned commit under them.
+- `AurUpdates` is the plan sheet's "From the AUR" part: `AurCheck` (a round check with a name, versions
+  and a mark; also the line over them all, `partly` when some are chosen) and one `AurUpdateLine`
+  per update, whose "What changed" holds `ScriptChanges`, made only while open. It is controlled:
+  `picked(bases)` asks, the sheet's `chosen` stays the truth. `ScriptChanges` lists the diff's lines
+  as plain text, one delegate a line, in a capped list that takes Tab and the arrow and Page keys
+  only when it scrolls, and is disabled when it doesn't, so a wheel over it reaches the sheet.
+  `AurRevision` (in `PlanFlow`) asks for the plan of a changed choice. `UpdateProgress` is a running
+  Update all on Installed. `AurPills` are the same marks on an Installed row, through `AppRow.trail` (after the version line,
+  hidden while the button has something to say there).
 - The Store's icons are the shell's `AppIcon` by `source`, a missing one showing the row's glyph.
 - Words over art take the theme's ink that stands out on the brand colour (`bgAlt` when the
   card has none). Screenshots come through `store.shot`. `ShotPicture` is the one shot picture
@@ -463,7 +534,7 @@ the state moves.
 
 ## Turning Secure Boot on (parts/secureboot)
 
-`SecureBootState` is what Settings > Firewall's Secure Boot row and the Welcome's row say and do
+`SecureBootState` is what Settings > Secure Boot's row and the Welcome's row say and do
 over `secureboot`: the words for each state (the only copy of them: core's welcome row has no
 `detail` for Secure Boot), the numbered steps under them while it is off (how to clear the keys
 in the firmware) or switched off (where to turn it on), the one button's text (Restart to

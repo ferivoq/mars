@@ -39,6 +39,11 @@ Item {
     readonly property list<real> sidebar: [16, 12, 18, 10]
     readonly property list<real> article: [0.9, 0.7, 0.8, 0.5]
     readonly property list<real> entries: [18, 14, 20, 12, 16]
+    readonly property real keySize: 7
+    readonly property var screens: [[30, 19, true], [20, 14, false]]
+    readonly property real readoutHeight: 9
+    readonly property int keypadColumns: 4
+    readonly property int keypadKeys: 16
     readonly property string folderGlyph: Tokens.glyphFolder
     readonly property string lockGlyph: Tokens.glyphLocked
 
@@ -51,7 +56,7 @@ Item {
     Loader {
         anchors.fill: parent
         sourceComponent: content.app === "terminal" ? terminal : content.app === "chat" ? chat : content.app === "files" ? files
-                       : content.app === "browser" ? browser : content.app === "vault" ? vault : editor
+                       : content.app === "browser" ? browser : content.app === "vault" ? vault : content.app === "calculator" ? calculator : content.app === "arrangement" ? arrangement : editor
     }
 
     component Spans: Row {
@@ -244,6 +249,58 @@ Item {
                 text: content.lockGlyph
                 color: Theme.alpha(Theme.fg, Tokens.tertiaryAlpha)
                 font.pixelSize: Tokens.title
+            }
+        }
+    }
+
+    Component {
+        id: calculator
+        Column {
+            id: pad
+            x: content.inset
+            y: content.inset
+            width: parent.width - 2 * content.inset
+            spacing: content.lineGap
+            SketchLine {
+                x: pad.width - width
+                length: pad.width * content.article[3]
+                thick: content.readoutHeight
+                color: Theme.fg
+            }
+            Grid {
+                columns: content.keypadColumns
+                spacing: content.bit
+                Repeater {
+                    model: content.keypadKeys
+                    SketchLine {
+                        required property int index
+                        length: (pad.width - (content.keypadColumns - 1) * content.bit) / content.keypadColumns
+                        thick: content.keySize
+                        color: index % content.keypadColumns === content.keypadColumns - 1 ? Theme.alpha(Theme.accent, Tokens.secondaryAlpha)
+                             : Theme.alpha(Theme.fg, Tokens.selected)
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: arrangement
+        Row {
+            anchors.centerIn: parent
+            spacing: content.bit
+            Repeater {
+                model: content.screens
+                RoundedBox {
+                    required property var modelData
+                    anchors.bottom: parent.bottom
+                    width: modelData[0]
+                    height: modelData[1]
+                    radius: content.bit
+                    color: Theme.alpha(Theme.fg, Tokens.selected)
+                    border.width: 1
+                    border.color: modelData[2] ? Theme.accent : Theme.alpha(Theme.fg, Tokens.divider)
+                }
             }
         }
     }

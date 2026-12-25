@@ -36,6 +36,8 @@ pub struct Pump {
     capturing: bool,
     in_encoder: u32,
     last_slot: Option<usize>,
+    capture_gap: Duration,
+    capture_asked_at: Option<Instant>,
 }
 
 impl Pump {
@@ -54,7 +56,22 @@ impl Pump {
             capturing: false,
             in_encoder: 0,
             last_slot: None,
+            capture_gap: Duration::ZERO,
+            capture_asked_at: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_capture_gap(mut self, gap: Duration) -> Self {
+        self.capture_gap = gap;
+        self
+    }
+
+    #[must_use]
+    pub fn capture_wait(&self, now: Instant) -> Duration {
+        self.capture_asked_at.map_or(Duration::ZERO, |asked_at| {
+            (asked_at + self.capture_gap).saturating_duration_since(now)
+        })
     }
 
     #[must_use]
@@ -107,10 +124,12 @@ impl Pump {
                 keyframe: true,
             });
         }
-        if self.capturing || self.in_encoder >= MOST_IN_ENCODER {
+        let too_soon = !self.capture_wait(now).is_zero();
+        if self.capturing || self.in_encoder >= MOST_IN_ENCODER || too_soon {
             return None;
         }
         self.capturing = true;
+        self.capture_asked_at = Some(now);
         Some(Ask::Capture)
     }
 
@@ -342,6 +361,35 @@ mod tests {
             pump.next(now + ACK_STALL),
             Some(Ask::Encode { keyframe: true, .. })
         ));
+    }
+
+    #[test]
+    fn a_capture_gap_holds_the_next_capture_back_until_it_has_passed() {
+        const GAP: Duration = Duration::from_millis(40);
+        let now = Instant::now();
+        let mut pump = shown_pump(now).with_capture_gap(GAP);
+        assert_eq!(pump.capture_wait(now), Duration::ZERO);
+        sent_frame(&mut pump, true, now);
+        pump.acked(3, 1, now);
+        assert_eq!(pump.next(now + GAP / 2), None);
+        assert_eq!(pump.capture_wait(now + GAP / 2), GAP / 2);
+        assert_eq!(pump.next(now + GAP), Some(Ask::Capture));
+        assert_eq!(pump.capture_wait(now + GAP), GAP);
+    }
+
+    #[test]
+    fn a_full_picture_asked_for_again_does_not_wait_for_the_capture_gap() {
+        let now = Instant::now();
+        let mut pump = shown_pump(now).with_capture_gap(Duration::from_millis(40));
+        sent_frame(&mut pump, true, now);
+        pump.ready(now);
+        assert_eq!(
+            pump.next(now),
+            Some(Ask::Encode {
+                slot: 0,
+                keyframe: true
+            })
+        );
     }
 
     #[test]

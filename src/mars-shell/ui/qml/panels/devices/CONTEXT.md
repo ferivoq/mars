@@ -52,6 +52,9 @@ builds them is in `core/daemon/src/modules/link/CONTEXT.md`.
   it can always be turned off (Extend while the device couldn't start it again). The pointer
   is the exception: its "on" is only a wish, so blocked shows greyed and off ("route": no
   cable or Bluetooth way in), and lights up again by itself once a way is there.
+- A linked device that doesn't answer (`silent`) keeps its section and last facts: "Not
+  responding" replaces the link's name in the summary line (its icon stays) and its tiles are
+  greyed, so one that only wakes slowly doesn't move about. A drop on it is still taken.
 - Pointer sharing is per device and is the same switch as Settings > Arrangement's "Share
   pointer and keyboard": the tile calls `arrangement.device {id, pointer}`, never a `link`
   verb; there is no panel-wide switch.

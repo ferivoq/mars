@@ -113,17 +113,25 @@ ui/              Qt Quick UI process (rules: ui/UI-RULES.md, ui/DESIGN-RULES.md)
   every save (no build for a QML edit). `tools/rig send WORD...` is its front door
   (`toggle calendar`, `open hands click NAME`: `ui/qml/dev/CONTEXT.md`), `tools/rig shot OBJ
   FILE.png` a still, `tools/rig clip OBJ FILE.mp4 MS [WORD...]` the motion, `tools/rig down` ends
-  it. There is no compositor behind it: no blur, no wallpaper, and frame pacing means nothing.
+  it. A window of its own is `tools/rig app settings`, driven with `send open apphands ...`; never
+  start one by hand with `dbus-run-session`: what its bus starts outlives it, at a full core.
+  There is no compositor behind the rig: no blur, no wallpaper, and frame pacing means nothing.
+  It runs at the builds' priority, so it starts slowly while they run (it waits up to 4 minutes):
+  start it in the background, and end it with `tools/rig down` as soon as you have what you need.
 - The rig and QML hot reload need a build made for them (`MARS_UI_RIG=on`, which
   `tools/slot env` exports). The installed build is configured with it off, and
   `tools/devonlycheck.py` fails when anything that reaches a machine names the rig.
-- `tools/check` runs every check (format, lints, the comment rule, context file sizes, tests).
-  A change is done when it passes.
+- `tools/check changed` checks what your change reaches: the crates it touches and those built on
+  them, the daemon tests that name those modules, the extensions that use them, and the UI when
+  a UI file changed. In a slot that is your change alone; after a commit there, name where you
+  started (`tools/check changed REV`). It lists the files it can't judge (data, root helpers).
+- `tools/check` runs every check on everything (format, lints, the comment rule, context file
+  sizes, tests). It runs once, before a push, and a change is done when it passes.
 - While a change is being written, run only the tests it touches: `cargo test -p
   mars-core-NAME` for the module's crate (`core/modules/`), `cargo test -p mars-core --test
-  FILE` for the daemon's own. The lints and `tools/check` run once, when the batch is ready to
-  hand over, not after every edit: a change in the kit or in a crate many others use
-  recompiles everything above it.
+  FILE` for the daemon's own. `tools/check changed` runs once, when the batch is ready to hand
+  over, not after every edit: a change in the kit or in a crate many others use recompiles
+  everything above it.
 - Test against the dev profile (`mars-core --profile dev --dir <tmp>`): it refuses every command
   that would change the system. Acting commands are tested only with the user present:
   never start a core with `--allow` on your own, not even to see a confirm prompt.

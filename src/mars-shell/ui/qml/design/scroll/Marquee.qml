@@ -7,120 +7,123 @@ Item {
     property string text
     property real maxWidth: 240
     property bool running: false
+    property bool hovered: false
     property color color: Theme.fg
     property alias font: label.font
     property alias num: label.num
 
     readonly property int pxPerSecond: 28
     readonly property int pauseMs: 2600
+    readonly property int passesPerText: 2
     readonly property int loopGap: 24
     readonly property int fadePx: 14
+    readonly property int longestLine: 4096
 
+    readonly property real devicePixel: 1 / (Window.window ? Window.window.devicePixelRatio : 1)
     readonly property real textWidth: label.implicitWidth
     readonly property bool overflows: textWidth > maxWidth
     readonly property bool scrolls: overflows && !Tokens.reducedMotion
     readonly property bool mapped: OnScreen.shown
-    readonly property real loopLength: textWidth + loopGap
+    readonly property real lineWidth: Math.min(Math.ceil(textWidth / devicePixel) * devicePixel, longestLine)
+    readonly property real loopLength: lineWidth + Math.round(loopGap / devicePixel) * devicePixel
     readonly property real distanceFromRest: Math.min(offset, loopLength - offset)
+    readonly property bool canPass: running && mapped && scrolls
+    readonly property bool due: canPass && (passesLeft > 0 || hovered)
+    property int passesLeft: passesPerText
     property real offset: 0
     property real _began: 0
 
     implicitWidth: Math.min(textWidth, maxWidth)
     implicitHeight: label.implicitHeight
-    clip: overflows
 
-    onTextChanged: restart()
-    onRunningChanged: sync()
-    onMappedChanged: sync()
-    onScrollsChanged: sync()
+    onTextChanged: startOver()
+    onMappedChanged: startOver()
+    onHoveredChanged: if (hovered && canPass) beginPass()
+    onDueChanged: due ? pauseBeforePass() : pause.stop()
 
-    function restart(): void {
-        offset = 0
+    function startOver(): void {
         stepper.stop()
         pause.stop()
-        sync()
+        offset = 0
+        passesLeft = passesPerText
+        pauseBeforePass()
     }
 
-    function sync(): void {
-        const wanted = running && mapped && scrolls
-        if (!wanted) {
-            pause.stop()
-            if (offset === 0)
-                stepper.stop()
-            return
-        }
-        if (!stepper.running && !pause.running)
+    function pauseBeforePass(): void {
+        if (due && !stepper.running)
             pause.start()
     }
 
-    function pixel(): real {
-        return 1 / Shell.devicePixelRatio(marquee)
+    function beginPass(): void {
+        if (stepper.running)
+            return
+        pause.stop()
+        _began = Clock.monotonic()
+        stepper.start()
+    }
+
+    function endPass(): void {
+        stepper.stop()
+        offset = 0
+        passesLeft = Math.max(0, passesLeft - 1)
+        pauseBeforePass()
     }
 
     Timer {
         id: pause
         interval: marquee.pauseMs
-        onTriggered: {
-            marquee._began = Clock.monotonic()
-            stepper.interval = Math.max(1, Math.round(1000 * marquee.pixel() / marquee.pxPerSecond))
-            stepper.start()
-        }
+        onTriggered: marquee.beginPass()
     }
 
     Timer {
         id: stepper
+        interval: Math.max(1, Math.round(1000 * marquee.devicePixel / marquee.pxPerSecond))
         repeat: true
         onTriggered: {
-            const px = marquee.pixel()
-            const off = Math.floor((Clock.monotonic() - marquee._began) * marquee.pxPerSecond / px) * px
-            if (off >= marquee.loopLength) {
-                marquee.offset = 0
-                stop()
-                marquee.sync()
-                return
-            }
-            marquee.offset = off
-        }
-    }
-
-    Item {
-        id: strip
-        width: marquee.width
-        height: marquee.height
-        layer.enabled: marquee.scrolls
-        PixelSnap.active: layer.enabled
-        layer.effect: ShaderEffect {
-            property real fade: marquee.fadePx
-            property real span: marquee.width
-            property real fadeLeft: Math.min(1, marquee.distanceFromRest / marquee.fadePx)
-            fragmentShader: "qrc:/shaders/edgefade.frag.qsb"
-        }
-
-        Txt {
-            id: label
-            x: -marquee.offset
-            height: marquee.height
-            visible: marquee.scrolls
-            text: marquee.text
-            color: marquee.color
-        }
-        Txt {
-            x: -marquee.offset + marquee.loopLength
-            height: marquee.height
-            visible: marquee.scrolls
-            text: marquee.text
-            color: marquee.color
-            font: label.font
+            const moved = (Clock.monotonic() - marquee._began) * marquee.pxPerSecond
+            const snapped = Math.floor(moved / marquee.devicePixel) * marquee.devicePixel
+            if (snapped >= marquee.loopLength)
+                marquee.endPass()
+            else
+                marquee.offset = snapped
         }
     }
 
     Txt {
+        id: label
         width: marquee.width
         height: marquee.height
         visible: !marquee.scrolls
         elide: Text.ElideRight
         text: marquee.text
         color: marquee.color
-        font: label.font
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: marquee.scrolls
+        sourceComponent: ShaderEffect {
+            readonly property Item source: line
+            readonly property real fade: marquee.fadePx
+            readonly property real span: marquee.width
+            readonly property real fadeLeft: Math.min(1, marquee.distanceFromRest / marquee.fadePx)
+            readonly property real slid: marquee.offset
+            readonly property real lineSpan: marquee.lineWidth
+            readonly property real loop: marquee.loopLength
+            PixelSnap.active: true
+            fragmentShader: "qrc:/shaders/marquee.frag.qsb"
+
+            Txt {
+                id: line
+                width: marquee.lineWidth
+                height: marquee.height
+                visible: false
+                layer.enabled: true
+                elide: Text.ElideRight
+                text: marquee.text
+                color: marquee.color
+                font: label.font
+            }
+        }
     }
 }

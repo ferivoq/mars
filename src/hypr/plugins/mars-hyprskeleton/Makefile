@@ -12,7 +12,7 @@ CXXFLAGS += -shared -fPIC -std=c++2b -Wall -Wextra -s -I../shared
 ifeq ($(CXX),g++)
     CXXFLAGS += --no-gnu-unique
 endif
-PKGS     = pixman-1 libdrm hyprland hyprgraphics pangocairo libinput libudev wayland-server xkbcommon
+PKGS     = pixman-1 libdrm hyprland hyprgraphics libeis-1.0 pangocairo libinput libudev wayland-server xkbcommon
 PREFIX  ?= /usr
 DEST     = $(DESTDIR)$(PREFIX)/lib/mars/plugins
 

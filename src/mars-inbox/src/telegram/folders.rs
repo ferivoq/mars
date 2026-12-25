@@ -7,12 +7,73 @@ use anyhow::Result;
 use grammers_client::Client;
 use grammers_session::types::PeerId;
 use grammers_tl_types as tl;
+use log::warn;
 
 use super::Tg;
 use super::sync::chat_id;
 use crate::store::Chat;
 
 const FRESH: Duration = Duration::from_mins(1);
+
+const KEEPING_FRESH: Duration = Duration::from_mins(10);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Keeping {
+    Every,
+    InFolders,
+    Nothing,
+}
+
+impl Keeping {
+    fn of(unmuted: bool, in_folders: bool) -> Self {
+        match (unmuted, in_folders) {
+            (true, _) => Self::Every,
+            (false, true) => Self::InFolders,
+            (false, false) => Self::Nothing,
+        }
+    }
+}
+
+static KEEPING: Mutex<Option<(Instant, Keeping)>> = Mutex::new(None);
+
+async fn keeping(client: &Client) -> Keeping {
+    if let Some((when, known)) = *lock(&KEEPING)
+        && when.elapsed() < KEEPING_FRESH
+    {
+        return known;
+    }
+    match client
+        .invoke(&tl::functions::account::GetGlobalPrivacySettings {})
+        .await
+    {
+        Ok(tl::enums::GlobalPrivacySettings::Settings(settings)) => {
+            let found = Keeping::of(
+                settings.keep_archived_unmuted,
+                settings.keep_archived_folders,
+            );
+            *lock(&KEEPING) = Some((Instant::now(), found));
+            found
+        }
+        Err(e) => {
+            warn!("asking whether archived chats stay archived: {e}");
+            Keeping::Every
+        }
+    }
+}
+
+pub(super) async fn stays_archived(tg: &Tg, chat: &str) -> bool {
+    let Ok(client) = tg.client() else {
+        return true;
+    };
+    match keeping(client).await {
+        Keeping::Every => true,
+        Keeping::Nothing => false,
+        Keeping::InFolders => list(tg, client)
+            .await
+            .inspect_err(|e| warn!("asking which folders name {chat}: {e}"))
+            .map_or(true, |folders| folders.iter().any(|f| f.names(chat))),
+    }
+}
 
 #[derive(Debug, Clone, Default)]
 #[expect(
@@ -96,8 +157,12 @@ fn folder(raw: tl::enums::DialogFilter, me: &str) -> Option<Folder> {
 }
 
 impl Folder {
+    fn names(&self, chat: &str) -> bool {
+        self.include.contains(chat) || self.pinned.iter().any(|id| id == chat)
+    }
+
     pub(super) fn holds(&self, chat: &Chat) -> bool {
-        if self.pinned.contains(&chat.id) || self.include.contains(&chat.id) {
+        if self.names(&chat.id) {
             return true;
         }
         if self.exclude.contains(&chat.id) {
@@ -186,6 +251,26 @@ mod tests {
             ts: 1,
             ..Chat::default()
         }
+    }
+
+    #[test]
+    fn keeping_every_archived_chat_outranks_keeping_those_in_folders() {
+        assert_eq!(Keeping::of(true, true), Keeping::Every);
+        assert_eq!(Keeping::of(true, false), Keeping::Every);
+        assert_eq!(Keeping::of(false, true), Keeping::InFolders);
+        assert_eq!(Keeping::of(false, false), Keeping::Nothing);
+    }
+
+    #[test]
+    fn a_folder_names_its_pins_and_picks_but_not_what_its_rules_hold() {
+        let work = Folder {
+            groups: true,
+            include: ["42".to_string()].into(),
+            pinned: vec!["-9".into()],
+            ..Folder::default()
+        };
+        assert!(work.names("42") && work.names("-9"));
+        assert!(work.holds(&chat("-5", "group", true)) && !work.names("-5"));
     }
 
     #[test]

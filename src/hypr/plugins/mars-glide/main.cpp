@@ -142,17 +142,17 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addConfigValueV2(PHANDLE, g_duration);
 
     g_timer = makeShared<CEventLoopTimer>(std::nullopt, [](SP<CEventLoopTimer>, void*) { step(); }, nullptr);
-    g_pEventLoopManager->addTimer(g_timer);
 
     g_warpHook     = mars_hypr::createHook(PHANDLE, "mars-glide", "warpTo", "Pointer::CPointerController::warpTo(", reinterpret_cast<void*>(&onWarpTo));
     g_unifiedHook  = mars_hypr::createHook(PHANDLE, "mars-glide", "mouseMoveUnified", "CInputManager::mouseMoveUnified(", reinterpret_cast<void*>(&onMouseMoveUnified));
     g_movedHook    = mars_hypr::createHook(PHANDLE, "mars-glide", "onMouseMoved", "CInputManager::onMouseMoved(", reinterpret_cast<void*>(&onMouseMoved));
     g_absoluteHook = mars_hypr::createHook(PHANDLE, "mars-glide", "onMouseWarp", "CInputManager::onMouseWarp(", reinterpret_cast<void*>(&onMouseWarp));
 
-    if (!mars_hypr::hookAll(PHANDLE, {g_warpHook, g_unifiedHook, g_movedHook, g_absoluteHook})) {
-        g_pEventLoopManager->removeTimer(g_timer);
+    if (!mars_hypr::hookAll(PHANDLE, {g_warpHook, g_unifiedHook, g_movedHook, g_absoluteHook}))
         throw std::runtime_error("[mars-glide] hooking failed");
-    }
+    // last: a failed init unloads the plugin without PLUGIN_EXIT, and a timer the event loop still
+    // holds then has its code unmapped (Hyprland crashes dropping it)
+    g_pEventLoopManager->addTimer(g_timer);
 
     return {"mars-glide", "glides the cursor to where Hyprland warps it", "marsian", "0.1"};
 }

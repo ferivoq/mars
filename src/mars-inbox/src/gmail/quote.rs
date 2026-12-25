@@ -1,6 +1,8 @@
 use mail_parser::decoders::html::html_to_text;
 
+use super::layout::DEEPEST;
 use super::mail::clean_html;
+use super::nesting::nests_past;
 
 #[derive(Debug, Default, PartialEq)]
 pub(super) struct Body {
@@ -16,7 +18,7 @@ pub(super) fn split(html: Option<&str>, text: &str, plain: bool) -> Body {
         html: html.to_string(),
         ..Body::default()
     };
-    let Some(html) = html else {
+    let Some(html) = html.filter(|html| !nests_past(html, DEEPEST)) else {
         return match text_cut(text) {
             Some(at) => Body {
                 text: text[..at].trim_end().to_string(),

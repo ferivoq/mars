@@ -1,12 +1,8 @@
 use serde_json::{Value, json};
 
 use super::players::{Player, Status};
-use super::watcher::{WAVE_TOPIC, Watcher};
-use super::wave::Levels;
+use super::watcher::Watcher;
 use crate::mailbox::CmdError;
-
-const BEAT_EVENT: &str = "media.beat";
-const BEAT_CHANNEL: &str = "media.now";
 
 impl Watcher {
     pub(super) async fn music_wallpaper_asked(&mut self, args: &Value) -> Result<Value, CmdError> {
@@ -34,17 +30,6 @@ impl Watcher {
         };
         if !self.music_wallpaper.as_ref().is_some_and(same_song_on) {
             self.music_wallpaper = None;
-        }
-    }
-
-    pub(super) fn levels_heard(&mut self, levels: Levels) {
-        self.ctx.val(WAVE_TOPIC, json!(levels));
-        let Some(pace) = self.wave.pace().filter(|_| self.music_wallpaper.is_some()) else {
-            return;
-        };
-        if let Some(strength) = self.beats.heard(&levels, pace.frame_secs()) {
-            self.ctx
-                .event(BEAT_CHANNEL, BEAT_EVENT, json!({ "strength": strength }));
         }
     }
 }

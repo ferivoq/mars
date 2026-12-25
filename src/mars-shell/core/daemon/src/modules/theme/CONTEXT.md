@@ -156,7 +156,7 @@ Topics:
   absent while 0), drawn by the UI over the picture; core never renders them.
   `"yours": [{"path": s, "name": s}]`: the pictures the person chose, newest first, `[]` when
   none (`[wallpaper] yours`, the wallpaper module's CONTEXT.md, "Yours"). The picture in effect
-  is the one whose `"file:" + path` equals `origin`; `name` is the chosen file's stem as words.
+  is the one whose `"file:" + path` equals `origin`; `name` is the stem, as words, of the file it was first chosen from.
   The topic's own `name` is `[wallpaper] name` when set (a picture of yours, kept with `origin`
   so it outlives a remove), else read from `origin`.
   `"recolours": {"made_for_scheme": b, "other": b}`: whether a picture picked now

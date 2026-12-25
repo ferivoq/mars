@@ -33,7 +33,7 @@ Item {
     }
     function styled(spans: var): string {
         return spans.map(span => {
-            const text = span[0].replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/ /g, "&nbsp;")
+            const text = Format.escaped(span[0]).replace(/ /g, "&nbsp;")
             const italic = span[1] === "cm" || span[1] === "param"
             return `<font color="${editor.ink(span[1])}">${italic ? "<i>" + text + "</i>" : text}</font>`
         }).join("")

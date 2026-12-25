@@ -11,11 +11,13 @@ Nudge {
     property alias iconSize: lockup.iconSize
     property alias kicker: lockup.kicker
     property string pill: ""
+    property Component trail: null
     signal aimed(Item source, list<Item> parts, real corner, string id)
     signal picked(Item source, list<Item> parts, real corner, string id)
     signal installAsked(string id)
     signal menuAsked(real x, real y)
     readonly property list<Item> parts: [lockup.iconItem, lockup.nameItem, lockup.summaryItem, trailing]
+    readonly property real wordsWidth: lockup.wordsWidth
     readonly property string appId: row.id
     readonly property bool loaded: (row.state ?? "") !== ""
     readonly property bool narrow: width < Tokens.storeRowLeast
@@ -75,10 +77,16 @@ Nudge {
         ink: appRow.loaded ? Theme.fg : Theme.alpha(Theme.fg, Tokens.secondaryAlpha)
         summary: button.note !== "" ? button.note : appRow.line
         summaryError: button.failure !== ""
-        summaryTrail: Loader {
-            active: button.failure !== ""
-            sourceComponent: FailureDetails { failure: button.job.error }
-        }
+        summaryTrail: [
+            Loader {
+                active: button.failure !== ""
+                sourceComponent: FailureDetails { failure: button.job.error }
+            },
+            Loader {
+                active: appRow.trail !== null && button.note === ""
+                sourceComponent: appRow.trail
+            }
+        ]
     }
 
     AppButton {

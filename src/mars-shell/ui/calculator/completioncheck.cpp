@@ -273,8 +273,8 @@ void CompletionCheck::browsesOneKindByGroupThenTitle()
     BrowseList list;
     list.setVocabulary(&m_vocabulary);
     list.setKind(Kind::Unit);
-    QCOMPARE(titlesOf(list), (QStringList{u"Radian"_s, u"Watt"_s, u"Pascal"_s, u"Foot"_s,
-                                          u"Parsec"_s, u"Rad"_s}));
+    QCOMPARE(titlesOf(list),
+             (QStringList{u"Radian"_s, u"Watt"_s, u"Pascal"_s, u"Foot"_s, u"Parsec"_s, u"Rad"_s}));
     const QList<bool> startsGroup = {true, true, true, true, false, true};
     for (int row = 0; row < list.rowCount(); ++row)
         QCOMPARE(list.index(row).data(BrowseList::StartsGroupRole).toBool(), startsGroup.at(row));
@@ -282,8 +282,8 @@ void CompletionCheck::browsesOneKindByGroupThenTitle()
     QCOMPARE(list.index(3).data(BrowseList::NamesRole).toString(), u"ft · foot · feet"_s);
     QCOMPARE(list.index(3).data(BrowseList::InsertionRole).toString(), u"ft"_s);
     list.setKind(Kind::Function);
-    QCOMPARE(titlesOf(list), (QStringList{u"Signum"_s, u"Hyperbolic Sine"_s, u"Secant"_s,
-                                          u"Sine"_s}));
+    QCOMPARE(titlesOf(list),
+             (QStringList{u"Signum"_s, u"Hyperbolic Sine"_s, u"Secant"_s, u"Sine"_s}));
     QCOMPARE(list.index(3).data(BrowseList::InsertionRole).toString(), u"sin("_s);
 }
 

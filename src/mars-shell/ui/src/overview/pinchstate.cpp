@@ -21,7 +21,10 @@ bool fingersDown(pinch::ePhase phase)
 
 }
 
-PinchState::~PinchState() { unmap(); }
+PinchState::~PinchState()
+{
+    unmap();
+}
 
 void PinchState::unmap()
 {
@@ -34,8 +37,8 @@ void PinchState::attach()
 {
     const std::string path = pinch::statePath();
     struct stat file{};
-    const bool sameFile = m_shared && stat(path.c_str(), &file) == 0 && file.st_dev == m_device
-                          && file.st_ino == m_inode;
+    const bool sameFile = m_shared && stat(path.c_str(), &file) == 0 && file.st_dev == m_device &&
+                          file.st_ino == m_inode;
     if (sameFile)
         return;
     unmap();
@@ -67,8 +70,8 @@ PinchState::Reading PinchState::refresh(int serial)
     const double z = pinch::zoomAt(latest, now);
     const double grip = pinch::gripAt(latest, now);
     const bool landed = !fingersDown(latest.phase) && pinch::settled(latest, now);
-    const bool moved = std::memcmp(&latest, &m_data, sizeof latest) != 0 || z != m_z
-                       || grip != m_grip || landed != m_settled;
+    const bool moved = std::memcmp(&latest, &m_data, sizeof latest) != 0 || z != m_z ||
+                       grip != m_grip || landed != m_settled;
     m_data = latest;
     m_z = z;
     m_grip = grip;
@@ -82,7 +85,7 @@ QPointF PinchState::offset(QRectF slot, QSizeF screen, double z, double grip) co
 {
     const mars_hypr::SRect slotRect{slot.x(), slot.y(), slot.width(), slot.height()};
     const mars_hypr::SVec held =
-        pinch::holdOffset(z, pinch::fadeAt(m_data, z), m_data.from, m_data.at,
-                          slotRect, screen.width(), screen.height(), grip);
+        pinch::holdOffset(z, pinch::fadeAt(m_data, z), m_data.from, m_data.at, slotRect,
+                          screen.width(), screen.height(), grip);
     return {held.x, held.y};
 }

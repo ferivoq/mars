@@ -40,15 +40,10 @@ pub(crate) enum RefreshError {
 
 impl RefreshError {
     #[must_use]
-    pub(crate) fn is_offline(&self) -> bool {
-        matches!(self, RefreshError::Download(DownloadError::Offline))
-    }
-
-    #[must_use]
-    pub(crate) fn may_retry(&self) -> bool {
+    pub(crate) fn is_unanswered(&self) -> bool {
         matches!(
             self,
-            Self::Download(DownloadError::Offline | DownloadError::Failed)
+            RefreshError::Download(DownloadError::Offline | DownloadError::Failed)
         )
     }
 }

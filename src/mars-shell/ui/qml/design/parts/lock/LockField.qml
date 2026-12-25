@@ -11,7 +11,6 @@ FocusScope {
     readonly property alias input: textInput
     readonly property real gapShare: 1.08
     readonly property real step: dot * (1 + gapShare)
-    readonly property real popFrom: 0.4
     readonly property real checkingAlpha: 0.5
     readonly property real shadeShare: 0.6
     readonly property real dropShare: 0.12
@@ -24,12 +23,6 @@ FocusScope {
             textInput.text = secret
     }
     function take(): void { textInput.forceActiveFocus() }
-    function matchDots(): void {
-        while (typed.count < textInput.length)
-            typed.append({ place: typed.count })
-        if (typed.count > textInput.length)
-            typed.remove(textInput.length, typed.count - textInput.length)
-    }
 
     onSecretChanged: followSecret()
     Component.onCompleted: followSecret()
@@ -37,7 +30,10 @@ FocusScope {
     implicitWidth: dot
     implicitHeight: dot * 2
 
-    ListModel { id: typed }
+    TypedDots {
+        id: typed
+        input: textInput
+    }
 
     Spring {
         id: middle
@@ -54,7 +50,7 @@ FocusScope {
         readOnly: field.checking
         onAccepted: if (text !== "") field.entered(text)
         onTextChanged: {
-            field.matchDots()
+            typed.match()
             if (text !== field.secret)
                 field.edited(text)
         }
@@ -73,21 +69,12 @@ FocusScope {
 
             Repeater {
                 model: typed
-                delegate: RoundedBox {
+                delegate: TypedDot {
                     required property int index
                     x: field.width / 2 - field.dot / 2 + (index - middle.value) * field.step
-                    width: field.dot
-                    height: field.dot
-                    radius: field.dot / 2
+                    size: field.dot
                     color: field.checking ? Theme.alpha("white", field.checkingAlpha) : "white"
-                    scale: pop.value
                     Behavior on color { ColorAnimation { duration: Tokens.stateMs } }
-                    Spring {
-                        id: pop
-                        feel: Feels.pop
-                        value: field.popFrom
-                        target: 1
-                    }
                 }
             }
         }

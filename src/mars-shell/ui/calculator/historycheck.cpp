@@ -168,10 +168,9 @@ void HistoryCheck::groupsLinesByCalendarDay()
     const QDate yesterday = today.addDays(-1);
     const QDate threeDaysAgo = today.addDays(-3);
     const QString file = fileNamed(u"days"_s);
-    QVERIFY(write(file, {at(threeDaysAgo, QTime(12, 0), u"a"_s),
-                         at(yesterday, QTime(23, 59), u"b"_s),
-                         at(today, QTime(0, 1), u"c"_s),
-                         at(today, QTime(0, 2), u"d"_s)}));
+    QVERIFY(
+        write(file, {at(threeDaysAgo, QTime(12, 0), u"a"_s), at(yesterday, QTime(23, 59), u"b"_s),
+                     at(today, QTime(0, 1), u"c"_s), at(today, QTime(0, 2), u"d"_s)}));
     History history(file);
     QVERIFY(loaded(history));
     QCOMPARE(history.rowCount(), 4);
@@ -192,14 +191,16 @@ void HistoryCheck::groupsLinesByCalendarDay()
 void HistoryCheck::namesDaysByHowLongAgo()
 {
     const QDate tuesday(2026, 12, 1);
-    QCOMPARE(dayName(tuesday, tuesday), u"Today"_s);
-    QCOMPARE(dayName(QDate(2026, 11, 30), tuesday), u"Yesterday"_s);
-    QCOMPARE(dayName(QDate(2026, 11, 25), tuesday), u"Wednesday"_s);
-    QCOMPARE(dayName(QDate(2026, 11, 24), tuesday), u"24 November"_s);
-    QCOMPARE(dayName(QDate(2025, 12, 25), tuesday), u"25 December 2025"_s);
-    QCOMPARE(dayName(QDate(2026, 12, 31), QDate(2027, 1, 1)), u"Yesterday"_s);
-    QCOMPARE(dayName(QDate(2026, 12, 29), QDate(2027, 1, 2)), u"Tuesday"_s);
-    QCOMPARE(dayName(QDate(2026, 12, 2), tuesday), u"2 December"_s);
+    QCOMPARE(dayName(tuesday, tuesday, false), u"Today"_s);
+    QCOMPARE(dayName(QDate(2026, 11, 30), tuesday, false), u"Yesterday"_s);
+    QCOMPARE(dayName(QDate(2026, 11, 25), tuesday, false), u"Wednesday"_s);
+    QCOMPARE(dayName(QDate(2026, 11, 24), tuesday, false), u"24 November"_s);
+    QCOMPARE(dayName(QDate(2025, 12, 25), tuesday, false), u"25 December 2025"_s);
+    QCOMPARE(dayName(QDate(2026, 12, 31), QDate(2027, 1, 1), false), u"Yesterday"_s);
+    QCOMPARE(dayName(QDate(2026, 12, 29), QDate(2027, 1, 2), false), u"Tuesday"_s);
+    QCOMPARE(dayName(QDate(2026, 12, 2), tuesday, false), u"2 December"_s);
+    QCOMPARE(dayName(QDate(2026, 11, 24), tuesday, true), u"November 24"_s);
+    QCOMPARE(dayName(QDate(2025, 12, 25), tuesday, true), u"December 25, 2025"_s);
 }
 
 void HistoryCheck::keepsTheNewestLines()

@@ -23,6 +23,8 @@ fn row(manifest: &Manifest, on: bool) -> Value {
         "surface": manifest.surface(),
         "name": manifest.name,
         "summary": manifest.summary,
+        "line": manifest.line,
+        "devices": manifest.devices,
         "on": on,
         "unit": link::service_unit(&manifest.id),
         "slice": link::slice(&manifest.id),

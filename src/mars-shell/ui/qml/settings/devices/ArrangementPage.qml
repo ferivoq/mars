@@ -11,6 +11,7 @@ SettingsPage {
     readonly property var choices: arrangement.choices ?? ({})
     readonly property var trying: arrangement.trying ?? null
     readonly property var backlight: displayTopic.data.backlight ?? null
+    readonly property var monitors: displayTopic.data.monitors ?? ({})
     readonly property var thing: things.find(entry => entry.id === picked && entry.use !== "off")
                                  ?? things.find(entry => entry.use !== "off" && !entry.internal)
                                  ?? things.find(entry => entry.use === "main") ?? null
@@ -50,6 +51,7 @@ SettingsPage {
         run(keeps ? "arrangement.keep" : "arrangement.revert", {}, null)
     }
     onTryingChanged: followTrial()
+    Component.onCompleted: Core.call("display.monitors_read", {}, Core.logged("arrangement: monitors_read"))
 
     Topic { id: arrangementTopic; name: "arrangement" }
     Topic { id: displayTopic; name: "display" }
@@ -92,6 +94,7 @@ SettingsPage {
         thing: page.thing ?? ({})
         things: page.things
         backlight: page.backlight
+        monitors: page.monitors
         wallpaper: wallpaperTopic.data
         menu: rowMenu
         act: page.run

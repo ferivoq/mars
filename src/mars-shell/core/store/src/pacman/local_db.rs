@@ -22,6 +22,7 @@ const DESC_FILE: &str = "desc";
 const FILES_FILE: &str = "files";
 const INSTALL_ROOT: &str = "/";
 const DEPENDENCY_REASON: u64 = 1;
+const SIGNED: &str = "pgp";
 const EVENT_BUFFER_BYTES: usize = 4096;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -39,6 +40,9 @@ pub(crate) struct LocalPackage<'db> {
     pub(crate) groups: &'db str,
     pub(crate) provides: &'db str,
     pub(crate) conflicts: &'db str,
+    pub(crate) base: &'db str,
+    pub(crate) signed: bool,
+    pub(crate) build_date: Option<u64>,
 }
 
 struct LocalRecord {
@@ -49,6 +53,9 @@ struct LocalRecord {
     groups: Span,
     provides: Span,
     conflicts: Span,
+    base: Span,
+    signed: bool,
+    build_date: Option<u64>,
     launchers: OnceLock<Vec<String>>,
 }
 
@@ -178,6 +185,9 @@ impl LocalDb {
             groups: self.text.text(record.groups),
             provides: self.text.text(record.provides),
             conflicts: self.text.text(record.conflicts),
+            base: self.text.text(record.base),
+            signed: record.signed,
+            build_date: record.build_date,
         }
     }
 }
@@ -190,6 +200,9 @@ fn local_record(desc: &str, text: &mut TextPool) -> Result<LocalRecord, DamagedD
     let mut groups = Span::default();
     let mut provides = Span::default();
     let mut conflicts = Span::default();
+    let mut base = Span::default();
+    let mut signed = false;
+    let mut build_date = None;
     for section in desc::sections(desc) {
         match section.key {
             "NAME" => name = Some(text.keep(section.value)),
@@ -201,6 +214,9 @@ fn local_record(desc: &str, text: &mut TextPool) -> Result<LocalRecord, DamagedD
             }
             "PROVIDES" => provides = text.keep(section.value),
             "CONFLICTS" => conflicts = text.keep(section.value),
+            "BASE" => base = text.keep(section.value),
+            "BUILDDATE" => build_date = section.number().ok(),
+            "VALIDATION" => signed = section.value.lines().any(|kind| kind == SIGNED),
             _ => {}
         }
     }
@@ -212,6 +228,9 @@ fn local_record(desc: &str, text: &mut TextPool) -> Result<LocalRecord, DamagedD
         groups,
         provides,
         conflicts,
+        base,
+        signed,
+        build_date,
         launchers: OnceLock::new(),
     })
 }
@@ -286,7 +305,7 @@ pub(super) mod tests {
         %BUILDDATE%\n1794117838\n\n%PACKAGER%\nAlice <alice@example.org>\n\n\
         %SIZE%\n250000000\n\n%PROVIDES%\nwebbrowser\n\n";
     pub(crate) const FOREIGN_DESC: &str = "%NAME%\nlocalsend-bin\n\n%VERSION%\n1.17.0-1\n\n\
-        %BUILDDATE%\n1794117000\n\n%PACKAGER%\nUnknown Packager\n\n%REASON%\n1\n\n";
+        %BUILDDATE%\n1794117000\n\n%PACKAGER%\nUnknown Packager\n\n%REASON%\n1\n\n%GROUPS%\nlocal-tools\n\n";
 
     pub(crate) fn local_db_folder(test: &str, descs: &[(&str, &str)]) -> PathBuf {
         let folder = env::temp_dir().join(format!("mars-store-local-{}-{test}", process::id()));
@@ -320,6 +339,7 @@ pub(super) mod tests {
         let firefox = db.package("firefox").unwrap();
         assert_eq!(firefox.version, "145.0-1");
         assert_eq!(firefox.installed_size, 250_000_000);
+        assert_eq!(firefox.build_date, Some(1_794_117_838));
         assert_eq!(firefox.reason, InstallReason::Explicit);
         let foreign = db.package("localsend-bin").unwrap();
         assert_eq!(foreign.reason, InstallReason::Dependency);

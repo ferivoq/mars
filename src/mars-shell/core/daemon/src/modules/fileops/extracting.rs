@@ -65,7 +65,7 @@ impl Picked {
 type Split = Option<(Inside, Option<Fingerprint>)>;
 
 fn split_here(sources: &[PathBuf]) -> Vec<Split> {
-    let mime = MimeDb::load();
+    let mime = MimeDb::installed();
     sources
         .iter()
         .map(|source| {
@@ -115,7 +115,7 @@ fn splits(work: &Work) -> Option<Vec<Split>> {
 
 fn picked(work: &Work) -> Option<Picked> {
     let mut found: Option<Picked> = None;
-    let mime = LazyCell::new(MimeDb::load);
+    let mime = LazyCell::new(MimeDb::installed);
     let splits = splits(work)?;
     for (source, split) in work.request.sources.iter().zip(splits) {
         let Some((inside, identity)) = split else {
@@ -177,7 +177,7 @@ pub(super) fn admitted(request: &Request) -> Result<Option<Lane>, CmdError> {
             into.display()
         )));
     }
-    let mime = MimeDb::load();
+    let mime = MimeDb::installed();
     let source = request
         .sources
         .first()

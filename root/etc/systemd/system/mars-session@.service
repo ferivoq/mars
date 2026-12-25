@@ -3,7 +3,9 @@
 # locked (--locked-cmd: locked before it reads a key, black until a locker draws) and the
 # shell's lock screen is the login: mars-ui takes a locked compositor over when it starts.
 # - The command makes sure mars-ui runs. At boot it joins the start the session has queued.
-#   After a Hyprland crash start-hyprland runs it again with these arguments, so locked, and
+#   After a Hyprland crash start-hyprland runs it again with these arguments, so locked, through
+#   session-hyprland (--path), which keeps Mars's settings where Hyprland's safe mode would drop
+#   them: without allow_session_lock_restore no lock screen could take the lock over. And
 #   a mars-ui that gave up restarting meanwhile would leave the screen black.
 # - It waits for the display's driver (udev/rules.d/74-mars-display.rules) and not for the
 #   rest of the boot: uwsm's wait for graphical.target (-g) is for a start from a shell, and
@@ -49,7 +51,8 @@ UtmpMode=user
 ExecStartPre=-+/usr/bin/plymouth update --status=resolve
 ExecStartPre=+/usr/lib/mars/root/session-display check
 ExecStartPre=-+/usr/bin/plymouth quit --retain-splash
-ExecStart=/usr/bin/uwsm start -g -1 -- hyprland.desktop -- --locked-cmd \
+ExecStart=/usr/bin/uwsm start -g -1 -- hyprland.desktop \
+    --path /usr/lib/mars/root/session-hyprland -- --locked-cmd \
     "systemctl --user reset-failed mars-ui.service; systemctl --user start mars-ui.service"
 Restart=always
 RestartMode=direct

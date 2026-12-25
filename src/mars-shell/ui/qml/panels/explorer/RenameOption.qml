@@ -11,8 +11,8 @@ Item {
 
     Txt {
         id: name
+        anchors.verticalCenter: parent.verticalCenter
         width: Tokens.explorerRenameLabel
-        height: option.height
         role: "sub"
         elide: Text.ElideRight
         text: option.label

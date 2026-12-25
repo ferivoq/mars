@@ -1,4 +1,6 @@
 name = "ASUS Panther Lake panels with DPCD backlight"
+part = "Screen brightness"
+summary = "It can be set to any level, not only full or off."
 why = """
 On the ExpertBook B9406 and the Zenbook UX5406AA the panel's EDID reads empty, so the xe driver
 takes the backlight type from the firmware's table, which says PWM, while the panel is driven

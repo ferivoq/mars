@@ -20,6 +20,8 @@ const UNNAMED_APP: &str = "Notification";
 pub(super) const DEFAULT_ACTION: &str = "default";
 pub(super) const INLINE_REPLY_ACTION: &str = "inline-reply";
 const REPLY_ERROR_HINT: &str = "x-mars-reply-error";
+const NO_TOAST_HINT: &str = "x-mars-no-toast";
+const POSTED_MS_HINT: &str = "x-mars-posted-ms";
 const SYNC_HINTS: [&str; 3] = [
     "x-canonical-private-synchronous",
     "synchronous",
@@ -95,6 +97,10 @@ pub enum IconWearer {
 }
 
 #[derive(Clone, Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "a notification's own independent yes/no fields"
+)]
 pub struct Note {
     pub id: u32,
     pub app: String,
@@ -111,7 +117,8 @@ pub struct Note {
     pub resident: bool,
     pub picture_file: Option<String>,
     pub code: Option<String>,
-    pub arrived_epoch_s: f64,
+    pub posted_epoch_s: f64,
+    pub no_toast: bool,
     pub reply: Option<Reply>,
     pub reply_error: Option<String>,
     pub sound: Sound,
@@ -229,7 +236,8 @@ pub(super) fn parse(
         transient: hints.get("transient").is_some_and(Hint::truthy),
         resident: hints.get("resident").is_some_and(Hint::truthy),
         picture_file: None,
-        arrived_epoch_s,
+        posted_epoch_s: posted_epoch_s(hints, arrived_epoch_s),
+        no_toast: hints.get(NO_TOAST_HINT).is_some_and(Hint::truthy),
         reply: None,
         reply_error: hints
             .get(REPLY_ERROR_HINT)
@@ -239,6 +247,17 @@ pub(super) fn parse(
         answer_to: None,
     };
     Ok(Parsed { note, picture })
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "an epoch in ms is far inside what an f64 holds exactly"
+)]
+fn posted_epoch_s(hints: &HashMap<String, Hint>, arrived_epoch_s: f64) -> f64 {
+    match hints.get(POSTED_MS_HINT) {
+        Some(Hint::Int(ms)) if *ms > 0 => (*ms as f64 / 1000.0).min(arrived_epoch_s),
+        _ => arrived_epoch_s,
+    }
 }
 
 #[must_use]

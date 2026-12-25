@@ -4,30 +4,35 @@ import QtQuick
 Item {
     id: flow
 
+    readonly property string restartWords: "Restart to finish."
     property bool seeing: false
     property bool follows: true
     property bool vaur: false
     property int asked: 0
     property var plan: null
     property list<string> jobTitles
+    property list<string> jobApps
+    property bool ownsEveryJob: jobTitles.length === 0
     property string changedWords
     property string handledJob
     property string startedJob
     property bool dismissing: false
+    property bool continuing: false
 
     readonly property var job: jobTopic.data
     readonly property bool followed: jobTopic.ready
     readonly property bool jobEnded: ["done", "failed", "canceled"].includes(job.stage ?? "")
-    readonly property bool endSaysNothing: job.stage === "canceled" || job.error?.code === "canceled"
+    readonly property bool stoppedPartway: job.kind === "update_all" && job.stage === "canceled" && job.outcome?.unchanged === false
+    readonly property bool endSaysNothing: (!stoppedPartway && (job.stage === "canceled" || job.error?.code === "canceled"))
                                            || (job.stage === "done" && job.outcome?.restart !== true
                                                && (job.outcome?.hook_errors ?? []).length === 0
                                                && (job.outcome?.pacnew ?? 0) === 0
                                                && (job.outcome?.joined ?? []).length === 0
-                                               && (job.outcome?.not_started ?? []).length === 0)
-    readonly property bool ownsEveryJob: jobTitles.length === 0
+                                               && (job.outcome?.not_started ?? []).length === 0
+                                               && (job.outcome?.not_built ?? []).length === 0)
     readonly property bool dismissNow: jobEnded && endSaysNothing && seeing && ownsEveryJob
     readonly property bool jobIsStarted: startedJob !== "" && job.id === startedJob
-    readonly property bool jobIsOurs: !ownsEveryJob && (jobIsStarted || (jobTitles.includes(job.title ?? "") && (job.apps ?? []).length === 0))
+    readonly property bool jobIsOurs: !ownsEveryJob && (jobIsStarted || jobIsNamed())
     readonly property bool ourJobRuns: jobIsOurs && !jobEnded
     readonly property bool ourJobAwaitsEnd: jobIsOurs && jobEnded && job.id !== handledJob
 
@@ -37,19 +42,19 @@ Item {
     signal dropped()
     signal ourJobEnded(ended: var, problem: string, notice: string)
 
+    function jobIsNamed(): bool {
+        const apps = job.apps ?? []
+        return apps.length === 0 ? jobTitles.includes(job.title ?? "") : apps.some(app => jobApps.includes(app))
+    }
     function ask(kind: string, id: string): void {
         const installing = ["install", "install_anyway"].includes(kind)
         StorePlanning.id = installing ? id : ""
         if (kind === "update_all" || kind === "repair")
             planSheet.wait(kind)
         const args = id === "" ? { kind: kind } : { kind: kind, id: id }
-        if (installing && vaur)
+        if ((installing || kind === "update_all") && vaur)
             args.vaur = true
         askWith("store.plan", args, kind, "")
-    }
-    function askAurUpdate(name: string, version: string): void {
-        StorePlanning.id = "pkg:" + name
-        askWith("store.plan", { kind: "update_aur", id: StorePlanning.id, to: version, vaur: vaur }, "update_aur", "")
     }
     function askWith(verb: string, args: var, kind: string, note: string): void {
         if (jobEnded)
@@ -58,6 +63,8 @@ Item {
         startedJob = ""
         const mine = ++asked
         plan = null
+        continuing = false
+        revision.drop()
         planSheet.note = note
         Core.call(verb, args, (ok, reply) => {
             if (mine !== flow.asked)
@@ -68,12 +75,7 @@ Item {
                 return
             }
             const nextPlan = flow.planFrom(reply.plan)
-            if (kind === "update_aur" && (!nextPlan.aurUpdate || !nextPlan.firstAur.length)) {
-                StorePlanning.id = ""
-                planSheet.fail(kind, "Couldn't load the build files for review. Check for AUR updates again.")
-                return
-            }
-            if (args.vaur === true && reply.plan.aur?.length > 0 && !nextPlan.vaurMatched) {
+            if (args.vaur === true && (reply.plan.vaur !== true || (reply.plan.aur?.length > 0 && !nextPlan.vaurMatched))) {
                 StorePlanning.id = ""
                 planSheet.fail(kind, "The Store did not confirm the VAUR check. Restart the Store and try again.")
                 return
@@ -91,10 +93,13 @@ Item {
             installedDelta: given.installed_delta ?? 0, free: given.free ?? 0,
             enoughSpace: given.enough_space !== false, restart: given.restart === true,
             systemFirst: first === null ? null : { count: first.count, download: first.download, restart: first.restart === true },
-            aurUpdate: given.aur_update === true,
-            firstAur: given.aur_update === true ? aur : given.first_aur ?? [], news: given.news ?? [], newsChecked: given.news_checked !== false,
+            firstAur: given.first_aur ?? [], news: given.news ?? [], newsChecked: given.news_checked !== false,
+            aurUpdates: given.aur_updates ?? [], aurUnread: given.aur_unread ?? [],
+            aurChecked: given.aur_checked !== false, aurChecking: given.aur_checking === true,
+            aurChosen: given.aur_chosen ?? [],
             vaurMatched: aur.length > 0 && aur.every(piece => piece.vaur_match === true),
             endsHolds: given.ends_holds === true, held: given.held ?? null, replaces: given.replaces ?? [],
+            removes: given.removes ?? [], aurWaits: given.aur_waits === true,
             services: { start: given.services?.start ?? [], join: given.services?.join ?? [] }
         }
     }
@@ -120,10 +125,14 @@ Item {
                 flow.showPlanned()
                 return
             }
-            StorePlanning.id = ""
-            flow.asked++
+            flow.drop()
             flow.dropped()
         })
+    }
+    function drop(): void {
+        StorePlanning.id = ""
+        continuing = false
+        asked++
     }
     function pastHoldsWords(title: string, also: var): string {
         const words = `Your computer didn't start the last time it had this version. If ${title} wasn't the cause, it's safe to install. If it fails again, your computer goes back by itself.`
@@ -137,9 +146,55 @@ Item {
         if (needsPlanSheet()) {
             StorePlanning.id = ""
             planSheet.show(plan)
+            settleAur()
         }
         else
             afterPlanSheet()
+    }
+    function settleAur(): void {
+        if (plan.aurChecking)
+            revision.check(plan.id)
+        else if (planSheet.selectionPlanned)
+            revision.drop()
+        else
+            revision.choose(plan.id, planSheet.chosenAur)
+    }
+    function planAccepted(): void {
+        if (plan.aurChecking || planSheet.selectionPlanned) {
+            revision.drop()
+            afterPlanSheet()
+            return
+        }
+        continuing = true
+        planSheet.running = true
+        planSheet.problem = ""
+        if (!revision.choosing)
+            revision.choose(plan.id, planSheet.chosenAur)
+        revision.hurry()
+    }
+    function takeChosen(given: var): void {
+        plan = planFrom(given)
+        planSheet.revise(plan)
+        if (!continuing)
+            return
+        continuing = false
+        planSheet.running = false
+        if (plan.enoughSpace)
+            afterPlanSheet()
+    }
+    function takeChecked(given: var): void {
+        plan = planFrom(given)
+        planSheet.offerAur(plan)
+        settleAur()
+    }
+    function giveUpChecking(): void {
+        plan = Object.assign({}, plan, { aurChecking: false, aurChecked: false })
+        planSheet.revise(plan)
+    }
+    function choiceFailed(problem: string): void {
+        continuing = false
+        planSheet.running = false
+        planSheet.problem = problem
     }
     function afterPlanSheet(): void {
         if (plan.firstAur.length === 0) {
@@ -209,19 +264,29 @@ Item {
             return ""
         const pacnew = ended.outcome?.pacnew ?? 0
         const kept = pacnew > 0 ? `${Format.count(pacnew, "new settings file", "new settings files")} saved as .pacnew.` : ""
-        const restart = ended.outcome?.restart === true ? "Restart to finish." : ""
+        const restart = ended.outcome?.restart === true ? restartWords : ""
         const joined = (ended.outcome?.joined ?? []).length > 0 ? `Log out and back in to finish setting up ${ended.title}.` : ""
         return [restart, joined, kept].filter(words => words !== "").join(" ")
     }
 
     Topic { id: jobTopic; name: flow.follows || flow.dismissing ? "store.job" : "" }
 
+    AurRevision {
+        id: revision
+        onChecked: given => flow.takeChecked(given)
+        onCheckFailed: flow.giveUpChecking()
+        onChosen: given => flow.takeChosen(given)
+        onChoiceFailed: problem => flow.choiceFailed(problem)
+    }
     ConfirmDialog { id: holdsDialog }
     PlanSheet {
         id: planSheet
-        onContinued: flow.afterPlanSheet()
+        onContinued: flow.planAccepted()
+        onAurPicked: flow.settleAur()
         onDismissed: {
             flow.asked++
+            flow.continuing = false
+            revision.drop()
             flow.dropped()
         }
     }

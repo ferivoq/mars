@@ -154,7 +154,7 @@ impl LiveSteps {
         let devices = [
             mars.view.path.as_str(),
             mars.root.node.as_str(),
-            mars.esp.node.as_str(),
+            mars.boot.node.as_str(),
         ];
         let flipped = write_access::made_writable(&self.ctx, &devices, &untouched()).await?;
         self.repair_writable.lock().await.extend(flipped);

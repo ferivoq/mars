@@ -1,4 +1,6 @@
 name = "Framework Laptop 16 keyboard modules"
+part = "Keyboard modules"
+summary = "Their keys and lights can be set up in the keyboard’s own app."
 why = """
 The Laptop 16's keyboard, numpad and macropad modules run QMK, and their lighting and keymap are
 set over the keyboard's raw HID endpoint, which the kernel creates root-only. Without access to

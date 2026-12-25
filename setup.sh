@@ -458,7 +458,7 @@ shell_src=(src/mars-shell/Makefile src/mars-shell/core/Cargo.toml src/mars-shell
   src/mars-shell/core/cleanup src/mars-shell/core/pinentry src/mars-shell/core/sharepick
   src/mars-shell/core/store
   src/mars-shell/core/storecat src/mars-shell/core/drivercat src/mars-shell/core/fetch src/mars-shell/core/textmatch
-  src/mars-shell/core/collections
+  src/mars-shell/core/collections src/mars-shell/core/places
   src/mars-shell/ui/CMakeLists.txt src/mars-shell/ui/feels.json src/mars-shell/ui/src src/mars-shell/ui/calculator
   src/mars-shell/ui/qml src/mars-shell/ui/shaders)
 shell_built=1

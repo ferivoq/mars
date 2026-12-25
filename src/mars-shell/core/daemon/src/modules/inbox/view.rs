@@ -138,15 +138,21 @@ pub(super) fn bar(list: &[&Service]) -> Value {
 }
 
 pub(super) fn call(by_name: &[&Service]) -> Value {
-    let ringing = |c: &Map<String, Value>| c.get("state").and_then(Value::as_str) == Some("ringing");
+    let ringing =
+        |c: &Map<String, Value>| c.get("state").and_then(Value::as_str) == Some("ringing");
     let calls: Vec<(&Service, Map<String, Value>)> = by_name
         .iter()
         .map(|s| (*s, s.call_now()))
         .filter(|(_, c)| !c.is_empty())
         .collect();
+    let flag = |c: &Map<String, Value>, key| c.get(key).and_then(Value::as_bool) == Some(true);
+    let own = |c: &Map<String, Value>| !flag(c, "phone");
+    let answers_here = |c: &Map<String, Value>| flag(c, "answer") || flag(c, "taking");
     let first = calls
         .iter()
-        .find(|(_, c)| ringing(c))
+        .find(|(_, c)| ringing(c) && own(c))
+        .or_else(|| calls.iter().find(|(_, c)| ringing(c) && answers_here(c)))
+        .or_else(|| calls.iter().find(|(_, c)| ringing(c)))
         .or_else(|| calls.first());
     let Some((s, c)) = first else {
         return json!({"on": false});
@@ -220,5 +226,22 @@ mod call_tests {
         assert_eq!(call(&[&active, &ringing])["service"], "Beta");
         assert_eq!(call(&[&active])["service"], "Alpha");
         assert_eq!(call(&[])["on"], false);
+    }
+
+    #[test]
+    fn of_several_ringing_calls_a_services_own_shows_then_a_phones_that_can_be_answered() {
+        let phone = |name: &str, answer: bool| {
+            let mut relayed = service(name, "ringing");
+            relayed.props.insert(
+                "Call".into(),
+                json!({"id": name, "state": "ringing", "phone": true, "answer": answer}),
+            );
+            relayed
+        };
+        let own = service("Gamma", "ringing");
+        let (watched, answered) = (phone("Alpha", false), phone("Beta", true));
+        assert_eq!(call(&[&watched, &answered, &own])["service"], "Gamma");
+        assert_eq!(call(&[&watched, &answered])["service"], "Beta");
+        assert_eq!(call(&[&watched])["service"], "Alpha");
     }
 }

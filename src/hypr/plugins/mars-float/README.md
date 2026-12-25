@@ -19,16 +19,33 @@ How it behaves:
   `mars-floating-layout` floats it) goes, in this order of preference, to where its app
   last sat, else to the middle at its own size; a second window of the same app opens a
   step (32 px) down and right of the newest one. The spot is set before its first frame,
-  so nothing jumps. Dialogs, windows with a parent, fixed-size windows and apps with their
-  own float, size, move or center rule open where they ask to.
+  so nothing jumps.
+- **Never on top of another.** A window that would hide another one, of any app, takes more of
+  those steps until every window that could be seen still shows an edge (24 px on screen), sliding
+  along the edge of the screen it meets; out of room, it steps up and left from its spot instead.
+  A small window over a big one hides nothing and stays put. Where no spot keeps them all showing
+  (a very big window, a full workspace) it hides as few as it can, the ones furthest back first.
+  Minimized windows, those hidden under a maximized one and other workspaces don't count.
+- **Left alone.** Dialogs, windows with a parent, fixed-size windows and apps with their
+  own float, size, move or center rule open where they ask to. The app chooses its size, the
+  first window on an empty workspace too: it is never given a tile's.
+- **Over a maximized or fullscreen window.** A window opened or used after it sits over it.
+  Clicking the maximized or fullscreen window, or going to it by a key, the dock or alt-tab,
+  puts it back in front of them; its own dialogs stay over it, and so does a window that dims
+  the rest (the file picker). Pointing at it is not enough, though that gives it the keyboard
+  where focus follows the pointer. A window sent to its workspace goes over it too.
 - **Carried in and out.** A tiled window moved onto a floating workspace floats and is
   placed like a new one; one Floating floated, moved onto a tiled workspace, tiles again.
   Special workspaces (the scratchpad) are left out.
 - **Remembers.** Where each app's window sits, as an offset into the screen's usable area
   (the screen minus the bar) and a size, stored when a move or resize ends and when the
-  window closes; read back clamped into the screen it opens on. The file is
+  window closes, unless it still sits where it was only stepped to; read back clamped into the
+  screen it opens on, or left out when it would cover all of that screen's usable area (maximize
+  is for that). The file is
   `$XDG_STATE_HOME/mars/float-places` (`~/.local/state/mars/float-places`), one line per
-  app (`X Y W H CLASS`), the 256 most recent, written to a temporary file and renamed. It is
+  app (`X Y W H CLASS`) after a `v2` line, the 256 most recent, written to a temporary file and
+  renamed. A file without that line loses its spots at the area's very corner, once: first
+  windows used to open there as big as the screen. It is
   read when a workspace starts floating, never while windows move.
 - **Minimize.** An app's minimize request (the Wayland `set_minimized`, an X11 iconify, a
   taskbar through `wlr-foreign-toplevel`) hides a floating window on a floating workspace (not one in a group):
@@ -101,6 +118,8 @@ stay floating) and brings back minimized ones, at once, a window mid-animation i
   fullscreen, remembering a spot.
 - `placement.cpp`: where a new window goes (the rule itself is `../shared/mars_hypr/float_place.hpp`,
   shared with mars-hyprskeleton's launch card), and which windows float on their own account.
+- `expected.cpp`: a window counted as floating before its app is asked for a size.
+- `stacking.cpp`: which windows sit over a maximized or fullscreen one.
 - `places.cpp`: the remembered spots and their file.
 - `minimize.cpp`: hiding, bringing back, and where focus goes.
 - `motion.cpp`: the minimize animation and the dock icons it aims at.

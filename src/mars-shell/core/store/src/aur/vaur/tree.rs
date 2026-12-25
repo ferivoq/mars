@@ -23,6 +23,7 @@ use sha1::Sha1;
 use thiserror::Error;
 
 use super::super::pinned;
+use super::super::repository::Repository;
 
 const VAUR: &str = "https://vaur.butterfly.so";
 const AGENT: &str = "mars-store/1.0";
@@ -83,7 +84,8 @@ fn pinned_tree(base: &str, commit: &str, deadline: Instant) -> Result<String, Tr
     if Instant::now() >= deadline {
         return Err(TreeError::Expired);
     }
-    let mut child = pinned::local_git(&pinned::clone_folder(base))
+    let mut child = Repository::at(&pinned::clone_folder(base))
+        .piped()
         .args(["rev-parse", "--verify"])
         .arg(format!("{commit}^{{tree}}"))
         .spawn()?;

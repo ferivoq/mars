@@ -73,8 +73,8 @@ fontconfig file puts after the code family; Ghostty has the symbols built in. Th
 ## Yours: the font files you added
 
 A file added under a kind is kept in `~/.local/share/mars/fonts/<kind>/SHA1.EXT`, as wallpapers
-keep theirs in `yours/`: the install folder holds only the font in use and is emptied at every
-change, so without the kept copy, going back to a file meant finding it again. The kept folder is
+keep theirs in `yours/`: the install folder keeps a font only until the next login after it was
+replaced, so without the kept copy, going back to a file meant finding it again. The kept folder is
 outside `~/.local/share/fonts`, so fontconfig never lists a font that isn't in use. The folder is
 the list (no settings.toml entry): newest first by mtime, and adding a kept file again only
 touches it. The family comes from `fc-scan` when the list is read (at start and after an add).
@@ -90,10 +90,17 @@ would have to write a file somewhere, and nothing but the fonts in use is kept o
 ## Files
 
 - `~/.local/share/fonts/mars/text/` and `.../code/`: real folders (nothing in the repo provides
-  `.local/share/fonts`, so stow never folds it). Each holds only the files of the applied font
-  of its kind, under their names in the repo (or a kept file's `SHA1.EXT`); every other file
-  there is deleted after each change. The upright face is the catalog font's first file, or for
-  a picked id (`file`, `file:SHA1`) the one file in the folder.
+  `.local/share/fonts`, so stow never folds it). Each holds the files of the applied font
+  of its kind, under their names in the repo (or a kept file's `SHA1.EXT`), and those of the
+  fonts it replaced since login. The upright face is the catalog font's first file, or for a
+  picked id the file the id names (`file:SHA1`; `file` is from when the folder held one).
+- A replaced font stays until the next login, and going back to it leaves its file as it is.
+  Programs that run keep the font list and the glyphs they read, by path: with the file deleted,
+  Hyprland drew empty boxes, and Qt Quick (the bar) drew other letters once a file came back
+  under the same path. A new path for each install is no way out: Qt then finds only some
+  digits in the font that came back. The mark of a login is `replaced-fonts-removed` in core's
+  dir, as for the login sound. A file of the applied font's own family goes at once:
+  fontconfig could pick it over the applied one.
 - Downloads land in `.NAME.incoming` files, so half a font never sits under its final name. A
   failed download is deleted; one cut short by a crash is swept by the next change. fontconfig
   (2.18) does scan names starting with a dot: the `fc-scan` check loads the font list, finds the

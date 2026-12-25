@@ -198,27 +198,7 @@ Laptops draw a linked device in its home-screen wallpaper's colours, never its p
 
 ## Device info (`backends/mars/info/`)
 
-The laptop shows this device's battery, storage, model and Android version. Device → laptop
-`mars.device.info {battery 0-100, charging, fullIn (min or -1), batteryTemp? (tenths °C),
-storageFree, storageTotal, model, android, playing: {title, artist, playing}|null}`, always the
-full body; laptop → device `mars.device.info.ask {}`. The laptop's side: `../daemon/CONTEXT.md`
-(`DeviceInfo()`). `Info.kt` owns the state (one worker thread);
-`InfoPackets.kt` builds the body (pure, unit-tested in `InfoPacketsTest`).
-- `mars.device.info` (always the full body) goes to a laptop when its link opens and in answer
-  to its `mars.device.info.ask`, and to every linked laptop when the battery level or charging
-  state changes. `fullIn` or `batteryTemp` alone changing sends nothing.
-- Battery: the `ACTION_BATTERY_CHANGED` receiver is registered while at least one laptop is
-  linked and unregistered when the last link ends, so nothing runs unlinked. `charging` is
-  "plugged in" (`EXTRA_PLUGGED != 0`), level is `EXTRA_LEVEL * 100 / EXTRA_SCALE`, `fullIn` is
-  `computeChargeTimeRemaining()` in minutes, -1 when unknown or not plugged in. `batteryTemp`
-  is `EXTRA_TEMPERATURE` as Android gives it (tenths of °C), left out when the intent has none;
-  it rides along with the battery fields, never its own send. A link opening or an ask re-reads
-  the sticky intent.
-- Storage: `StatFs` on the data partition (`Environment.getDataDirectory()`, the same partition
-  as the primary shared storage), read only on link open and on ask; a battery change reuses it.
-- `model` = `Build.MODEL`, `android` = `Build.VERSION.RELEASE`.
-- `playing` is always null: the app reads no other app's media session (the notification listener
-  below skips media notifications; the MPRIS plugin only publishes the laptop's media).
+Battery, storage and model for the laptop: `info/CONTEXT.md`.
 
 ## Notifications on the laptop (`backends/mars/notify/`)
 
@@ -237,7 +217,11 @@ its `mars.capabilities` answer lists `mars.notification` (`LaptopNotifications.l
   `NotificationsListener.stop` asks for a rebind first, which puts that right. Off, or access taken away,
   clears every laptop with an empty `active`, also one that links later.
 - A link replaced while the laptop stayed linked (`linkReplaced`) may have lost packets, so
-  everything goes again, silent; so does a send the link refused, 5 s later. At most 40 notes go.
+  everything goes again, the capabilities too (a lost introduction left the laptop with no notes
+  and no calling); so does a send the link refused, 5 s later. The newest 40 notes go,
+  oldest first, after the `active` that lists them. One posted over a minute ago goes silent, so
+  the laptop files it without a toast; a newer one keeps its own `silent`, since the first send
+  may be the one that was lost (`NotifyRules.isNews`).
 - What travels (`NotifyRules`, pure, `NotifyRulesTest`): not our own, not ongoing or a
   foreground service, not a group summary, not media, importance LOW or above (MIN/NONE stay),
   some words. Apps the laptop's Inbox already shows start off: `NotifyRules.INBOX_COVERED`, the
@@ -299,46 +283,7 @@ its `mars.capabilities` answer lists `mars.notification` (`LaptopNotifications.l
 
 ## Calls on the laptop (`backends/mars/call/`)
 
-A ringing or active call shows on a laptop whose `mars.capabilities` answer lists `mars.call`
-(`LaptopCalls.laptopAnswered`); packets: `../daemon` and `CALLS.plan.md`. It rides the
-notification listener (`NotificationsListener` hands each post and removal to `LaptopCalls` as
-well) and follows the same "Notifications on the laptop" switch; no per-app switch.
-- A call is a notification with template `Notification$CallStyle`, or category `call` with an
-  `android.callType`. `NoteReader` returns nothing for it, so it never also travels as a note.
-- `mars.call {key, state, name, number?, video, since?, can}`: `name` is the title, else the
-  `android.callPerson` name, else "Call"; `number` the person's `tel:` uri; `can` the `decline` /
-  `hang_up` whose `android.declineIntent` / `hangUpIntent` really exist (no synthetic decline);
-  never `answer`: the laptop answers over Bluetooth hands-free, and a `mars.call.press` of
-  `answer` is refused with `done: false, needs: "unsupported"`. `since` is the moment the app saw the call turn active, kept for
-  that key (the notification's `when` is not trusted). A secret notification (`VISIBILITY_SECRET`,
-  notification or channel) sends name "Call" and no number. An unchanged repost sends nothing; a
-  live removal sends `mars.call.ended {key}`.
-- `cellular: true` is sent only when the notification's package is `TelecomManager.getDefaultDialerPackage()` (read once, again when the listener reconnects): hands-free carries only those calls, so the laptop offers Answer only for them.
-- Snapshots: a link opening, a link replaced and a send the link refused (5 s later) send
-  `mars.call` for each current call, then `mars.call.active {keys}` (every live call key, possibly
-  empty). The listener unbound, access taken away or the switch turned off sends
-  `mars.call.active {keys: []}`. A laptop's feed (worker, linked set, resend after a refused
-  send) is `LaptopFeed`, shared with `LaptopNotifications`; the listener stays bound while a
-  laptop takes either.
-- The state is not only the notification's `callType`: Samsung's one in-call notification says
-  `callType` 2 also while a call-waiting call rings, with only a "Hang up" intent. `callType` 1
-  and 3 ring; for 2 (and with no `callType`) the `AudioManager` mode decides (`CallRules.state`):
-  ringtone is `ringing`, in-call or in-communication `active`. Call waiting keeps the mode at
-  in-call while the second call rings, which is why an explicit 1 or 3 wins. The mode needs no
-  permission. From Android 12 a mode listener is registered before the first read and stays while
-  a call is sent; a changed state sends the call again. On Android 11 the mode is read when the
-  notification updates.
-- `mars.call.press {key, what}`: the live notification's intent for `what` is sent through
-  `LaptopNotifications.fire`, which allows a background start from Android 14. `decline` falls
-  back to the hang-up intent and `hang_up` to the decline intent, whichever exists. These are
-  activities and need what notes' screens need (`LaptopNotifications.opensHere`: the laptop's
-  marker, the per-laptop **Open notifications here** switch, the companion association,
-  Android 14). Missing, the answer is `mars.call.pressed {key, what, done: false, needs}` with
-  `open_here` when the device and laptop support it (Android 14 and the laptop lists
-  `mars.marker.show`) and `unsupported` otherwise. Otherwise `done: true`, or `false` without
-  `needs` when the notification, intent or send is gone. The notes' locked-or-asleep gate does
-  not apply: the in-call screen shows over the lock screen.
-- Pure logic: `CallRules`, tested in `CallRulesTest`.
+Showing, answering and placing phone calls from the laptop: `calls/CONTEXT.md`.
 
 ## Links and text from the laptop (`backends/mars/OpenLink.kt`)
 
@@ -382,6 +327,24 @@ sheet text first checks the laptop speaks `mars.clipboard` ("can't take copies y
   when there is no link (`BluetoothChannel.link`). A failure comes back on the same intent as `EXTRA_ERROR_CODE`: the scan is started again
   30 s later, doubling to 10 min until the next sighting. It is also started again after a failed
   join, when Bluetooth comes back on, and on screen-on when it is older than 5 min.
+- `Nearby` doesn't wait for a sighting: while the phone holds a Bluetooth connection to a laptop
+  its scan may never see that laptop's marker (seen for two hours on Android 17 with a classic
+  connection up, and with the pointer's LE link up). The laptop's Bluetooth address (from
+  `mars.bluetooth`'s greeting, kept in preferences so a restarted app has it) is enough to open
+  the channel: `BluetoothChannel.link` straight to that address for a laptop with no link, and
+  `Core.nearby`, the core's one round now (the same call the laptop makes; how often a round
+  goes out is the core's rule, one per 2 minutes, and `NearbyPace` paces only the channel).
+  When (`NearbyPace`, pure, `NearbyPaceTest`): a Bluetooth connection to that address coming up (ACL connected,
+  either transport); a network joined (behind a one-way router the laptop hears nothing of it
+  otherwise); a link just lost (2, 8 and 20 s later under a 30 s wake lock, since a
+  restarted laptop is back within seconds and a sleeping phone's timers don't run); the app
+  starting (once); and the screen coming on, by the sign there is of the laptop: a Bluetooth
+  connection to that address up, once a minute; else the phone on the Wi-Fi it was on when that
+  laptop was last linked (`NetworkPlace.wifi`, kept per laptop), every 5 minutes; else nothing, so
+  a phone away from the laptop does no work. The second sign is there because connections are
+  known only from ACL broadcasts and the GATT list: Android has no call that says a classic
+  connection is up, so an app restarted while one is up (every app update) doesn't know of it.
+  A laptop whose address was never told is left to `Presence`.
 - `ScanGate` (`ScanBudget`, pure, `ScanBudgetTest`): Android refuses a 5th scan start inside 30 s
   per app (SCAN_FAILED_SCANNING_TOO_FREQUENTLY), and an app that never looks at the error keeps a
   dead scan forever. Every scan start goes through the gate: at most 4 per 30 s, and
@@ -420,8 +383,8 @@ L2CAP PSM; the laptop advertises the presence id, connectable, and listens on th
   Bluetooth off: skipped.
 - `BluetoothChannel.link` opens a fresh channel to a device (scanning first if none is given)
   and calls `openBluetooth {fd, laptop}`, in the background, one at a time per laptop; failures
-  only go to `LinkLog` ("bluetooth") and the next sighting tries again. A `join` answer with an
-  empty `address` paired over Bluetooth and links at once to the device found; after that the
+  only go to `LinkLog` ("bluetooth") and the next sighting or `Nearby` tries again. A `join`
+  answer with an empty `address` paired over Bluetooth and links at once to the device found; after that the
   sightings above open it (after a restart, or when Wi-Fi drops).
 - The core can't use a `BluetoothSocket`, so the app bridges it: `createSocketPair()`, one end
   detached and handed over, two pump threads (16 KiB, flush per write) copy between the socket
@@ -434,7 +397,11 @@ L2CAP PSM; the laptop advertises the presence id, connectable, and listens on th
 
 Every network change goes to the core through `Core.networksChanged()` (the provider's network
 callback, the group coming or going, joining a group while pairing), never a bare
-`networksChanged` request. It names the Wi-Fi network the device is on as `"<subnet> via
+`networksChanged` request. A network joined goes through `Core.lookNow` instead, with
+`Nearby.joinedNetwork` beside it: joined is when its IPv4 address and route arrive
+(`onLinkPropertiesChanged`; `onAvailable` can come before them, and a look then finds no
+network; the Bluetooth try waits 2 s, so a join that links over Wi-Fi never opens one), and the same network left and rejoined counts again. Addresses are
+compared as text: a `LinkAddress` also holds its lease times, so a renewal would look like a join. It names the Wi-Fi network the device is on as `"<subnet> via
 <gateway>"` (the first Wi-Fi network's IPv4 address and default route, else the active one), so
 the core can remember the laptop's subnets per network and reach the laptop from a guest network
 (`../core/CONTEXT.md`, "Other subnets"). Only `ACCESS_NETWORK_STATE`; no SSID or BSSID, which

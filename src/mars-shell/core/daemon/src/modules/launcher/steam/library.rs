@@ -16,7 +16,7 @@ use crate::modules::launcher::text::Typos;
 use crate::util::age;
 use crate::util::desktop::Entry;
 use crate::util::steam::app_info;
-use crate::util::steam::app_info::AppInfo;
+use crate::util::steam::game;
 use crate::util::steam::installed;
 
 const LISTING_WORDS: [&str; 2] = ["game", "games"];
@@ -26,8 +26,6 @@ const RECENT_MAX: f64 = 8.0;
 const RECENT_DECAY: Duration = Duration::from_hours(7 * 24);
 const GLYPH: &str = "\u{f11b}";
 const STEAM: &str = "steam";
-const RUN_GAME_URL: &str = "steam://rungameid/";
-const WINDOW_CLASS_START: &str = "steam_app_";
 
 struct Game {
     app_id: String,
@@ -44,21 +42,6 @@ impl Game {
             RECENT_MAX * (-age / RECENT_DECAY.as_secs_f64()).exp()
         })
     }
-}
-
-fn shortcut_app(entry: &Entry) -> Option<&str> {
-    let app_id = entry
-        .exec
-        .strip_prefix(STEAM)?
-        .trim_start()
-        .strip_prefix(RUN_GAME_URL)?;
-    (!app_id.is_empty() && app_id.bytes().all(|byte| byte.is_ascii_digit())).then_some(app_id)
-}
-
-fn cached_icon(root: &Path, app_id: &str, info: Option<&AppInfo>) -> Option<String> {
-    let name = &info?.icon;
-    let file = root.join(format!("appcache/librarycache/{app_id}/{name}.jpg"));
-    file.is_file().then(|| file.to_string_lossy().into_owned())
 }
 
 #[derive(Default)]
@@ -79,20 +62,27 @@ impl Library {
         let info_by_app = app_info::of_every_app(root);
         let shortcut_icons: HashMap<&str, &str> = entries
             .iter()
-            .filter_map(|entry| Some((shortcut_app(entry)?, entry.icon.as_deref()?)))
+            .filter_map(|entry| {
+                Some((
+                    game::app_id_of_shortcut(&entry.exec)?,
+                    entry.icon.as_deref()?,
+                ))
+            })
             .collect();
         let manifests = installed::manifests(root);
         let mut known_apps: HashSet<String> = info_by_app.keys().cloned().collect();
         known_apps.extend(manifests.iter().map(|manifest| manifest.app_id.clone()));
         let mut newest_first: Vec<Game> = manifests
             .into_iter()
-            .filter(|manifest| installed::is_launched(info_by_app.get(&manifest.app_id)))
+            .filter(|manifest| {
+                installed::is_launched(&manifest.name, info_by_app.get(&manifest.app_id))
+            })
             .map(|manifest| Game {
                 icon: shortcut_icons
                     .get(manifest.app_id.as_str())
                     .map(|name| (*name).to_string())
                     .or_else(|| {
-                        cached_icon(root, &manifest.app_id, info_by_app.get(&manifest.app_id))
+                        game::cached_icon(root, &manifest.app_id, info_by_app.get(&manifest.app_id))
                     }),
                 fields: vec![(Text::new(&manifest.name), 1.0)],
                 app_id: manifest.app_id,
@@ -119,7 +109,7 @@ impl Library {
         for window in windows {
             let field = |key: &str| window.get(key).and_then(Value::as_str).unwrap_or("");
             let class = text::lower(field("class"));
-            let Some(app_id) = class.strip_prefix(WINDOW_CLASS_START) else {
+            let Some(app_id) = game::app_id_of_class(&class) else {
                 continue;
             };
             if self.window_by_app.contains_key(app_id)
@@ -136,7 +126,7 @@ impl Library {
 
     #[must_use]
     pub(in crate::modules::launcher) fn replaces(&self, entry: &Entry) -> bool {
-        shortcut_app(entry).is_some_and(|app_id| self.known_apps.contains(app_id))
+        game::app_id_of_shortcut(&entry.exec).is_some_and(|app_id| self.known_apps.contains(app_id))
     }
 
     #[must_use]
@@ -180,7 +170,7 @@ impl Library {
         row.act = Some(if let Some(address) = window {
             Act::focus_window(address)
         } else {
-            let url = format!("{RUN_GAME_URL}{}", game.app_id);
+            let url = format!("{}{}", game::RUN_URL, game.app_id);
             Act::command("spawn.cmd", json!({"argv": [STEAM, url], "app": true}))
         });
         if window.is_none()
@@ -200,6 +190,7 @@ mod tests {
     use std::process;
 
     use super::*;
+    use mars_core_testkit::steam_app_info::App;
     use mars_core_testkit::steam_app_info::encoded;
 
     const NOW: f64 = 1_800_000_000.0;
@@ -224,10 +215,10 @@ mod tests {
         fs::write(
             root.join("appcache/appinfo.vdf"),
             encoded(&[
-                (70, "Game", ICON_NAME),
-                (80, "Game", ICON_NAME),
-                (90, "Game", ICON_NAME),
-                (1_493_710, "Tool", ICON_NAME),
+                App::new(70, "Game", ICON_NAME),
+                App::new(80, "Game", ICON_NAME),
+                App::new(90, "Game", ICON_NAME),
+                App::new(1_493_710, "Tool", ICON_NAME),
             ]),
         )
         .unwrap();

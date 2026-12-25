@@ -76,6 +76,11 @@ frames the scene graph draws.
   stream runs and goes away when it restarts (an fps change), so it is waited for like a missing
   FIFO (with `kRetryAfterError` polling where its folder can't be watched), and a read error
   retries after `kRetryAfterError`.
+- `readsCodes` (the Wi-Fi panel's QR page) adds a branch to that one pipeline rather than opening
+  the camera again: eight frames a second of the top picture go to GStreamer's `zbar` (the look's
+  blur could hide a code; mirroring happens after the branch). `code` holds the QR text in view
+  and empties `kCodeStaysFor` after the last frame that had it, since a frame now and then misses
+  a code that hasn't moved. About 8% of one core while it runs (one 8 s run).
 - A stacked source reports one picture as `frameSize`. `PictureMaterial`'s `split` uniform picks
   the half per fragment: left of it the top picture, right of it the bottom one, the sampled y
   halved and offset. `VideoFeed.split` is a share of the item's width (-1, the default, shows only

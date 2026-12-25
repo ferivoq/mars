@@ -148,7 +148,7 @@ LayerSurface {
         if (s.control === "volume")
             Core.send("audio.set", unmute ? { kind: "sink", volume: s.value, mute: false } : { kind: "sink", volume: s.value })
         else if (s.control === "brightness")
-            Core.send("display.brightness", { set: value })
+            Core.send("display.brightness", s.screen ? { set: value, screen: s.screen } : { set: value })
     }
 
     function pressAt(x: real): void {

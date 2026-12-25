@@ -169,7 +169,7 @@ root's under the package's fakeroot, writable by root alone; a dev prefix never 
 | `lib/systemd/system/` | system units and drop-ins (`user@.service.d`, `wg-quick@.service.d`, ...) | `root/etc/systemd/system` |
 | `lib/systemd/{networkd,sleep,oomd}.conf.d/` | systemd settings | `root/etc/systemd/*.conf.d` |
 | `lib/systemd/system-preset/90-mars.preset` | the system units on by default | `pkg/90-mars-system.preset` |
-| `share/mars/hw/ID.toml` | every hardware fix's match, read by `lib/mars/root/hw`; the fixes themselves are `mars-hw-ID` packages (`src/mars-hw`) | `src/mars-hw/fixes` |
+| `share/mars/hw/ID.toml` | every hardware fix's match, read by `lib/mars/root/hw`, and the words Settings > Drivers shows for it (a dev prefix links the folder for those); the fixes themselves are `mars-hw-ID` packages (`src/mars-hw`) | `src/mars-hw/fixes` |
 | `lib/systemd/system-sleep/mars` | a link to `lib/mars/root/sleep-hook` | |
 | `lib/{tmpfiles,sysusers,modprobe,modules-load,sysctl}.d/` | | `root/etc/...` |
 | `lib/udev/{rules,hwdb}.d/` | | `root/etc/udev` |
@@ -197,9 +197,9 @@ Mars's file for them changed, and, on a running system, the sockets restarted an
 | `/etc/resolv.conf` | filesystem's | the install script links resolved's stub where resolved is on |
 | `/etc/fwupd/fwupd.conf` | fwupd's, the admin's file (shipped setting nothing) | the install script copies `share/mars/system/fwupd/fwupd.conf` there while it sets nothing or is still what Mars wrote last (`/var/lib/mars/fwupd/fwupd.conf`); never where fwupd isn't installed |
 | `/etc/xdg/xdg-desktop-portal/hyprland-portals.conf` | xdg-desktop-portal-hyprland owns the `share` one | not root's: `mars-desktop`'s file in `/etc` (`install-desktop`, SYSCONFDIR) |
-| `/etc/pacman.conf` | pacman's | the installer; then the install script runs `lib/mars/root/repos` at each install and update: `[mars]` above core (`/etc/pacman.d/mars-mirrorlist`), Arch's core, extra and multilib from the day `/etc/pacman.d/mars-snapshot` names; the multilib switch rewrites it too |
+| `/etc/pacman.conf` | pacman's | the installer; then the install script runs `lib/mars/root/repos` at each install and update: `[mars]` above core (`/etc/pacman.d/mars-mirrorlist`), Arch's core, extra and multilib from the lists `/etc/pacman.d/mars-snapshot` points at, published beside `[mars]` for the day Mars was tested on; the multilib switch rewrites it too |
 | `/etc/systemd/network/*.network`, `zram-generator.conf`, `/etc/sbctl/sbctl.conf` | the machine's choice (only where networkd is Mars's, a swap file exists, the @boot-state subvolume exists) | the install script, from `share/mars/system` |
-| groups, the login shell, `mars-session@USER`, `/swapfile`, snapper's limits | per account or per disk | the installer, for the account it makes |
+| groups, the login shell, `mars-session@USER`, `/swapfile`, snapper's root config | per account or per disk | the installer, for the account it makes; `mars-undo` adds snapper's config where it is missing |
 
 A machine run from a checkout gets the same files from `root/apply.sh`, which copies (never
 links) the helpers into `/usr/lib/mars/root` and the rest where it always has (`/etc`), and

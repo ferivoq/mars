@@ -37,7 +37,8 @@ Q_SIGNALS:
     void runningChanged();
 
 private:
-    struct Stroke {
+    struct Stroke
+    {
         double travel;
         double at;
     };

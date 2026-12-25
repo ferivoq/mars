@@ -83,7 +83,7 @@ enum ListingError {
     Status(u16),
     #[error("GitHub's answer was too large")]
     TooLarge,
-    #[error("Offline")]
+    #[error("Couldn't reach GitHub to list these wallpapers. Check your internet connection.")]
     Offline,
     #[error("GitHub's answer: {0}")]
     Unreadable(serde_json::Error),
@@ -127,7 +127,7 @@ impl From<ListingError> for CmdError {
         let msg = error.to_string();
         match error {
             ListingError::Missing(_) => CmdError::not_found(msg),
-            ListingError::Offline => CmdError::unavailable(msg),
+            ListingError::Offline => CmdError::unreachable(msg),
             ListingError::Refused
             | ListingError::Status(_)
             | ListingError::TooLarge

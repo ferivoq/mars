@@ -60,6 +60,32 @@ window rule `mars-floating-layout` in `hypr/.config/hypr/window-choices.lua`. Re
   that spot with its open animation. The workspace a window opens on may not have emitted
   `createdLate` yet (`ready()` runs at the end of `mapWindow`), so `modeOf` falls back to
   what the option chooses for a workspace it has no entry for.
+- **The rule can't match before a window is mapped.** The first configure is sent on the
+  initial commit, when the window has no workspace yet, so the rule's `workspace = "s[false]"`
+  fails and Hyprland predicts a tile's size: the whole work area on an empty workspace. The rule
+  keeps that match (without it, special workspaces would float too). Instead `expectFloating` sets
+  the target floating at `window.create`, which Hyprland reads as "let the app choose".
+  `mapWindow` never sets it back, so `confirmFloating` does at `window.openEarly` (the workspace
+  is settled, the layout has not seen the window) when the window turned out to tile;
+  `static_.floating` says there whether a rule floated it, exec rules included. X11 windows bring
+  their own size and are left alone.
+- **Two orders decide what is in front of a fullscreen or maximized window.** The renderer
+  draws it, then every floating window with `allowedOverFullscreen`; the hit test goes by the
+  window list alone, the filled window included. `fullWindowFocus` and `raise` set the flag, only
+  filling clears it, so raising the filled window put it first for clicks and left it drawn last.
+  `restack()` makes the flag follow the list: an allowed window below the filled one goes under
+  it. The focused window, dialogs of the filled one and `dim_around` windows are raised instead,
+  even without the flag (filling clears it, and `rawWindowFocus`, which switches a group's tab,
+  never sets it). It runs a moment later (`later()`), after Hyprland has handled the change.
+- **`FOCUS_REASON_CLICK` is not a click.** Every `refocus()` passes it: a menu closing, the screen
+  unlocking, a swipe ending, a panel going away. A click is the plugin's own hit test at the
+  button press, touch or pen tip (`stackPressed`), which also covers what Hyprland's raise
+  misses: a press on a subsurface, and every touch. Of the reasons only `WENT_TO` counts as
+  going to a window; `KEYBIND` is also what a fallback focus after a close or a move passes.
+- **What a new window could hide** (`showingParts`) is read from the window list, back to front.
+  Pinned windows are drawn above it whatever the list says, so they only cover. A window under a
+  filled one (`isBlockedByFullscreen`) is not drawn, though the list can still have it above.
+- **A window moved to a workspace is not raised there**, so `stackArrived` does it.
 - **`window.moveToWorkspace` fires mid-move** and `window.fullscreen` mid-change; both are
   handled a moment later (`later()`), as is the drag end (a button release is seen before
   Hyprland ends the drag).
@@ -79,6 +105,9 @@ window rule `mars-floating-layout` in `hypr/.config/hypr/window-choices.lua`. Re
   and it records the new mode before acting so events raised while acting see it.
 - The tag `mars-float-floated` is the record of what Floating floated: it lives on the
   window, follows it between workspaces and survives a plugin reload.
+- `g_stepped` (`placement.cpp`): windows opened a step or more off their own spot, with the box they
+  got. While the box is the same, closing one stores nothing, so an app's spot doesn't creep. Not
+  kept across a plugin reload: a window stepped before it stores its spot as any other.
 - Remembered spots are kept only for tagged windows, so dialogs, which share their app's
   class, never overwrite the main window's spot.
 

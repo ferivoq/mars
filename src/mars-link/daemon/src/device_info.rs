@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use mars_link_core::NodeHandle;
 use mars_link_core::Stopped;
 use mars_link_proto::PublicKey;
@@ -5,13 +7,16 @@ use serde::Serialize;
 use serde_json::Map;
 use serde_json::Value;
 use serde_json::json;
+use zbus::object_server::SignalEmitter;
 use zbus::zvariant::SerializeDict;
 use zbus::zvariant::Type;
 
+use crate::bus::LinkService;
 use crate::devices::Devices;
 use crate::packet::DEVICE_INFO_ASK;
 use crate::packet::Packet;
 
+const ANSWER_LIMIT: Duration = Duration::from_secs(3);
 const MOST_BATTERY: i64 = 100;
 const MOST_MINUTES: i64 = 7 * 24 * 60;
 const NOT_CHARGING: i64 = -1;
@@ -41,6 +46,7 @@ pub(crate) struct Info {
     playing: Option<bool>,
     last_linked: Option<u64>,
     unable: Option<Vec<String>>,
+    silent: Option<bool>,
 }
 
 struct Bad;
@@ -64,7 +70,11 @@ impl DeviceInfoRow {
     }
 }
 
-pub(crate) async fn ask(node: &NodeHandle, registry: &Devices) -> Result<(), Stopped> {
+pub(crate) async fn ask(
+    node: &NodeHandle,
+    registry: &Devices,
+    emitter: SignalEmitter<'static>,
+) -> Result<(), Stopped> {
     let devices = node.devices().await?;
     let ask = Packet::new(DEVICE_INFO_ASK, json!({})).to_bytes();
     for device in devices
@@ -74,9 +84,20 @@ pub(crate) async fn ask(node: &NodeHandle, registry: &Devices) -> Result<(), Sto
         let Ok(peer) = device.key.parse::<PublicKey>() else {
             continue;
         };
+        registry.asked(&device.key);
         node.send(peer, ask.clone()).await?;
     }
+    tokio::spawn(tell_who_fell_silent(registry.clone(), emitter));
     Ok(())
+}
+
+async fn tell_who_fell_silent(registry: Devices, emitter: SignalEmitter<'static>) {
+    tokio::time::sleep(ANSWER_LIMIT).await;
+    for device in registry.fallen_silent(ANSWER_LIMIT) {
+        if let Err(error) = LinkService::device_info_changed(&emitter, &device).await {
+            log::warn!("{device} stopped answering, which couldn't be told: {error}");
+        }
+    }
 }
 
 impl Info {
@@ -93,6 +114,14 @@ impl Info {
         Self {
             last_linked,
             unable: Some(unable),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn with_silence(self, silent: bool) -> Self {
+        Self {
+            silent: silent.then_some(true),
             ..self
         }
     }
@@ -130,6 +159,7 @@ impl Info {
             playing: track(playing, "playing", Value::as_bool)?,
             last_linked: None,
             unable: None,
+            silent: None,
         })
     }
 

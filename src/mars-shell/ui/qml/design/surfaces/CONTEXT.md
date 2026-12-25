@@ -28,6 +28,8 @@
   content until the first frame of its fade, so such an item would lay out at 0 and pop in.
 - Popover `placing`: a panel that must ask where it opens (the emoji picker) calls `placed()`
   in `opening`; the window shows then, or after `appearWaitMs`.
+- Popover placing follows the screen: on a new size a hung card hangs again and any other takes
+  `resized` to place itself. A card placed only in `opening` stayed where the old screen had it.
 - Popover: a left press on another bar icon closes this panel and opens that one; on its own icon
   it only closes. One hung panel shows at a time: opening one (`HungPanels.opened`) closes the
   others whatever asked for it, since the press only reaches a panel whose surface is already
@@ -44,7 +46,9 @@
   its leave ends, for data core drops when it goes (clipboard history).
 - Sheet and Frost: the frost is its own layer, drawn once; the sheet comes after its first frame
   or a fallback timer. Hyprland fades both layers on the way out (animate_leave False). Sheet
-  closes on a press outside its card and hands keys out as `keyPressed`, as Popover.
+  closes on a press outside its card and hands keys out as `keyPressed`, as Popover. An `open`
+  while it is open keeps it up and sends `openedAgain(args)` in place of `opening`, for a sheet
+  whose question follows the newest ask (the call ask's `tel:` link).
   `Tokens.layerFadeMs` is Hyprland's fade of a layer: what must not be drawn under a fading
   sheet waits that long. `keyboard` is exclusive unless the sheet must leave other windows and
   prompts typeable (the Welcome: on demand, taken once when it shows). `away` sends the card and
@@ -100,8 +104,10 @@
 - BarCard is a card that comes down under a bar item without taking the keyboard (an
   extension's notice). Its window spans the output's top, so only the card takes clicks
   (`setInputItems`); the rest of the strip passes them through to what is under it. It aims at
-  the item's icon (`iconSpan`); before the bar has drawn that icon it sits at the bar's end the
-  item belongs to.
+  the item's icon (an extension's `iconSpan`, or the bar item named by `item`: the Bluetooth
+  nearby card); before the bar has drawn that icon it sits at the bar's end the
+  item belongs to. While it is down a named card is in `ui.shown` under its `name`, like every
+  other surface (an extension's card has no name and stays out): the core answers a pairing question only while a surface that can show it is up.
 
 ## Cards fit their content
 

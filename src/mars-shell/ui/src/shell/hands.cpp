@@ -77,8 +77,8 @@ QString textOfKey(int key, const QString &name, Qt::KeyboardModifiers modifiers)
 void mouse(QQuickWindow *window, QPointF at, Qt::MouseButtons buttons, Qt::MouseButton button,
            QEvent::Type type, Qt::KeyboardModifiers modifiers = Qt::NoModifier)
 {
-    QWindowSystemInterface::handleMouseEvent<Delivery>(window, at, window->mapToGlobal(at),
-                                                       buttons, button, type, modifiers);
+    QWindowSystemInterface::handleMouseEvent<Delivery>(window, at, window->mapToGlobal(at), buttons,
+                                                       button, type, modifiers);
 }
 
 Qt::MouseButton buttonNamed(const QString &name)
@@ -115,8 +115,8 @@ void touchpadPinch(QQuickWindow *window, QPointF at, Qt::NativeGestureType type,
     const QPointingDevice *device = QPointingDevice::primaryPointingDevice();
     if (type == Qt::ZoomNativeGesture)
         QWindowSystemInterface::handleGestureEventWithRealValue(
-                window, eventTime(), device, type, scaleStep, at, window->mapToGlobal(at),
-                kPinchFingers);
+            window, eventTime(), device, type, scaleStep, at, window->mapToGlobal(at),
+            kPinchFingers);
     else
         QWindowSystemInterface::handleGestureEvent(window, eventTime(), device, type, at,
                                                    window->mapToGlobal(at), kPinchFingers);
@@ -145,8 +145,8 @@ bool Hands::key(QQuickItem *target, const QString &name, const QString &modifier
     if (!allowed(target))
         return false;
     bool known = false;
-    const int key = QMetaEnum::fromType<Qt::Key>().keyToValue(("Key_" + name).toLatin1().constData(),
-                                                              &known);
+    const int key =
+        QMetaEnum::fromType<Qt::Key>().keyToValue(("Key_" + name).toLatin1().constData(), &known);
     if (!known) {
         Shell::instance()->log(u"Hands: no key %1"_s.arg(name));
         return false;
@@ -200,8 +200,8 @@ bool Hands::click(QQuickItem *item, double x, double y)
     return true;
 }
 
-bool Hands::drag(QQuickItem *item, double x, double y, double dx, double dy, int steps,
-                 int stepMs, int holdMs)
+bool Hands::drag(QQuickItem *item, double x, double y, double dx, double dy, int steps, int stepMs,
+                 int holdMs)
 {
     if (!allowedWithWindow(item))
         return false;

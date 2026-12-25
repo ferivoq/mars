@@ -92,7 +92,7 @@ fn loaded(store: &Store) {
     });
     assert_eq!(state["online"], true);
     assert_eq!(state["catalog"]["failed"], false);
-    assert_eq!(state["catalog"]["retry_ms"], 0);
+    assert_eq!(state["catalog"]["unreached"], false);
 }
 
 #[test]
@@ -106,43 +106,33 @@ fn first_download_after_reconnecting_fills_open_pages_and_repeats_the_search() {
     );
     store.call(3, "query", &json!({"gen": 7, "text": "firefox"}));
     store.call(4, "catalog", &json!({}));
-    let offline = failed(&store);
-    assert_eq!(offline["online"], false);
-    assert_eq!(offline["catalog"]["ready"], false);
-    assert_eq!(offline["catalog"]["retry_ms"], 3000);
+    let unavailable = failed(&store);
+    assert_eq!(unavailable["online"], true);
+    assert_eq!(unavailable["catalog"]["ready"], false);
+    assert_eq!(unavailable["catalog"]["unreached"], true);
+    store.call(5, "network", &json!({"online": false}));
+    store.pushed("store", |state| state["online"] == false);
     fixture.serve(&super::catalog_bytes());
-    store.call(5, "catalog", &json!({"retry_ms": 3000}));
+    store.call(6, "network", &json!({"online": true}));
     loaded(&store);
     let today = store.pushed("store.today", |_| true);
     assert_eq!(today["day"]["app"], "org.mozilla.firefox");
-    let page = store.pushed(APP, |page| page["live"] == "failed");
-    assert_eq!(page["button"]["label"], "Install");
-    let results = store.pushed("store.results", |value| value["gen"] == 7);
-    assert_eq!(results["apps"][0]["id"], "org.mozilla.firefox");
+    let mut page = None;
+    let mut results = None;
+    while page.is_none() || results.is_none() {
+        let message = store.lines.recv_timeout(super::ANSWER_WITHIN).unwrap();
+        let topic = &message["note"]["topic"];
+        let value = &message["note"]["snap"];
+        if topic == APP && value["live"] == "failed" {
+            page = Some(value.clone());
+        }
+        if topic == "store.results" && value["gen"] == 7 {
+            results = Some(value.clone());
+        }
+    }
+    assert_eq!(page.unwrap()["button"]["label"], "Install");
+    assert_eq!(results.unwrap()["apps"][0]["id"], "org.mozilla.firefox");
     assert_eq!(fixture.downloads(), 2);
-    store.finished();
-}
-
-#[test]
-fn retries_are_shared_bounded_and_leave_manual_retry_available() {
-    let fixture = Fixture::new("offline");
-    let mut store = fixture.store();
-    store.call(2, "catalog", &json!({}));
-    assert_eq!(failed(&store)["catalog"]["retry_ms"], 3000);
-    store.call(3, "catalog", &json!({"retry_ms": 3000}));
-    assert_eq!(failed(&store)["catalog"]["retry_ms"], 15000);
-    store.call(4, "catalog", &json!({"retry_ms": 3000}));
-    store.call(5, "catalog", &json!({"retry_ms": 15000}));
-    assert_eq!(failed(&store)["catalog"]["retry_ms"], 0);
-    store.call(6, "catalog", &json!({"retry_ms": 15000}));
-    store.call(7, "follow", &json!({}));
-    let still_offline = store.pushed("store", |_| true);
-    assert_eq!(still_offline["catalog"]["failed"], true);
-    assert_eq!(fixture.downloads(), 3);
-    fixture.serve(&super::catalog_bytes());
-    store.call(8, "catalog", &json!({}));
-    loaded(&store);
-    assert_eq!(fixture.downloads(), 4);
     store.finished();
 }
 
@@ -166,21 +156,16 @@ fn a_damaged_download_keeps_the_saved_catalog_and_waits_for_manual_retry() {
     let page = store.pushed(APP, |_| true);
     assert!(page["button"]["disabled"].is_null());
     store.call(3, "catalog", &json!({}));
-    let offline = failed(&store);
-    assert_eq!(offline["catalog"]["ready"], true);
-    assert_eq!(offline["online"], false);
-    let page = store.pushed(APP, |_| true);
-    assert_eq!(page["button"]["disabled"], "Can't install while offline");
+    let unavailable = failed(&store);
+    assert_eq!(unavailable["catalog"]["ready"], true);
+    assert_eq!(unavailable["online"], true);
     fixture.serve(b"not a catalog");
     store.call(4, "catalog", &json!({}));
     let state = failed(&store);
     assert_eq!(state["online"], true);
     assert_eq!(state["catalog"]["ready"], true);
-    assert_eq!(state["catalog"]["retry_ms"], 0);
+    assert_eq!(state["catalog"]["unreached"], false);
     assert_eq!(fs::read(path).unwrap(), saved);
-    let page = store.pushed(APP, |_| true);
-    assert_eq!(page["button"]["label"], "Install");
-    assert!(page["button"]["disabled"].is_null());
     fixture.serve(&saved);
     store.call(5, "catalog", &json!({}));
     loaded(&store);

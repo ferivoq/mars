@@ -33,15 +33,6 @@ pub(crate) enum VerificationError {
     Unavailable,
 }
 
-pub(super) fn reviews_for(names: &[&str]) -> Result<versions::Reviews, VerificationError> {
-    let url = rpc::info_url(INFO_URL, names);
-    let body = rpc::request(&url).get().map_err(|error| {
-        log::warn!("reading the VAUR reviews: {error}");
-        VerificationError::Unavailable
-    })?;
-    versions::reviewed(&body)
-}
-
 impl Filter {
     pub(crate) fn asked(args: &Value) -> Self {
         if args["vaur"] == true {
@@ -61,7 +52,12 @@ impl Filter {
             .iter()
             .map(|build| build.package.as_str())
             .collect::<Vec<_>>();
-        let reviews = reviews_for(&names)?;
+        let url = rpc::info_url(INFO_URL, &names);
+        let body = rpc::request(&url).get().map_err(|error| {
+            log::warn!("reading the VAUR reviews: {error}");
+            VerificationError::Unavailable
+        })?;
+        let reviews = versions::reviewed(&body)?;
         let mut checked = HashSet::new();
         for build in &plan.builds {
             if !pinned::is_package_name(&build.base)

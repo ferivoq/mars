@@ -11,6 +11,11 @@ sends is only a label.
 _Avoid_: client, peer, node (the core's word for one running end of the link), phone (when
 tablets count too)
 
+**Given name**:
+What a person renamed a device to in Settings. The laptop shows it everywhere instead of the name
+the device sends, and keeps it when the device is paired again; the device never learns it.
+_Avoid_: nickname, alias (BlueZ's word)
+
 **Key**:
 A device's public key (base64url, 43 characters): its identity in the daemon, the shell's
 topics and every command. Never shown to a person.
@@ -65,8 +70,9 @@ _Avoid_: unpair, delete, unlink (unlinking is only a link ending)
 
 **Reach**:
 Everything that lets a paired device and the laptop find each other when they are not on one
-shared network: the direct group, the marker, the cable. The daemon runs it only while a pairing
-is open or a paired device has no network link (and the marker for 2 minutes when a device asks).
+shared network: the direct group, the marker, the cable, nearby. The daemon runs it only while
+a pairing is open or a paired device has no network link (and the marker for 2 minutes when a
+device asks).
 _Avoid_: discovery (the beacon part only), connectivity
 
 **Out of reach / reachable**:
@@ -76,7 +82,7 @@ Whether the laptop can talk to a paired device now. An out-of-reach device shows
 _Avoid_: offline, disconnected, away (used loosely in arrangement code)
 
 **Direct group**:
-The Wi-Fi Direct network the laptop raises (`DIRECT-ml-<hostname>`, on `ap0`) so a device can
+The Wi-Fi Direct network the laptop raises (`DIRECT-<random digits>`, on `ap0`) so a device can
 join it when no shared network exists. Its name and passphrase go in every pairing code. Shown
 as "Direct Wi-Fi link" in the UI.
 _Avoid_: hotspot (the user's own shared Wi-Fi, a different feature that takes the same
@@ -87,16 +93,23 @@ The Bluetooth LE advertisement the laptop sends, carrying only its presence id, 
 paired device to join the direct group (or open the Bluetooth channel).
 _Avoid_: beacon (UDP, on a network), presence (the id inside it)
 
+**Nearby**:
+A paired device and the laptop holding a Bluetooth connection to each other (any kind: sound,
+the keyboard and mouse, a bond reconnecting), linked or not. Each side takes it as a sign the
+other is in the room and tries to link at once, without waiting for a beacon or the marker.
+_Avoid_: in reach, reachable (whether the laptop can talk to the device now), present
+
 **Presence id**:
 A 16-byte id derived from the laptop's key, shown as a UUID, that only paired devices can
 recognise as this laptop.
 _Avoid_: laptop key (never sent in the clear)
 
 **Look again**:
-Asking the laptop to search for one out-of-reach device at once, past its waiting between
+Asking the laptop to search for out-of-reach devices at once, past its waiting between
 tries. Settles as found or "not found" within 20 seconds. The panel marks it with a refresh
-badge on the picture.
-_Avoid_: reconnect, rescan, retry
+badge on the picture and shows it for that device; Settings has one button for all of them,
+"Rescan nearby devices".
+_Avoid_: reconnect, retry
 
 **Setup network**:
 A short-lived Wi-Fi network (named "mars-link setup XXXXX") the laptop opens so a phone
@@ -169,6 +182,12 @@ A device's notifications shown by the laptop's own notification server, grouped 
 device to laptop only. They are mars-shell's Notifications once shown (see **Notification** in
 [mars-shell](../mars-shell/GLOSSARY.md)).
 _Avoid_: mirroring, forwarding
+
+**Hands-free call**:
+A call on a device that its Bluetooth hands-free side reports, so the laptop can answer, decline
+and end it: a cellular call, or a call of an app that places its calls through the phone's call
+system. A call an app rings by itself is only shown.
+_Avoid_: cellular call (leaves out the apps), Bluetooth call
 
 **Open notifications here**:
 The device's per-laptop switch (in its app's Settings) that lets a click on one of its

@@ -23,7 +23,7 @@ unpack and password prompts; `serving/picking.rs` a pick's start, answer and can
   topic is dropped and never publishes after that. A rename preview (`serving/renamings.rs`)
   holds its work and detail cache only while one of its two topics is followed. A
   `renaming_set` may come before its follow (the dialog sends as it opens), so an id set and not
-  followed is kept a minute, then dropped at the next `renaming_set`.
+  followed is kept a minute, then dropped at the next `renaming_set` or rename follow.
 - `ui.shown` is followed only while a pick waits; with no ui for 10 s (1 s in a test profile)
   the pick answers `unavailable`.
 
@@ -227,6 +227,10 @@ listing the devices still use blocking jobs under their limits.
 - Lookup reads `mime/globs2`, `aliases` and `subclasses` from the user's data dir first, then
   each `XDG_DATA_DIRS` entry. The user's own types win: the user's `*.ts` is `video/mpeg`,
   which differs from what gio answers.
+- `MimeDb::installed()` is the read that per-request users share (handlers, explorer streams,
+  fileops, archive paths): it reads again only when a data dir's `mime` folder changes mtime,
+  as update-mime-database's renames make it do. The serving tables and trash keep the read
+  they made at start.
 - gio (what Nautilus and the old pickers use) sniffs file contents when globs tie or none
   match. Core doesn't sniff for listings; the golden table (`daemon/tests/fixtures/files/
   gio_content_types.tsv`) records gio's answers and the test lists the names where gio's
@@ -320,7 +324,10 @@ puts them first only for the default order (`name`, ascending), in name order am
 
 ## Test traps
 
-- Only `files.view`/`order`/`hidden` are latest-wins (`latest_key`); acting and pick verbs
+- `picker.json` holds the picker's `order`, the explorer's `explorer_order` and `preview`, and the
+  shared `hidden`. One that doesn't parse becomes `picker.json.broken`; one that can't be read is
+  never written over, and the choices then stay in memory, past the 30 s, until core ends.
+- Only `files.view`/`order` (per `by`)/`hidden`/`preview` are latest-wins (`latest_key`); acting and pick verbs
   sent without an id must never replace a queued one.
 - The test Mirror caches: wait for `prompts` to empty before reading the next pick's row.
 - Test outputs under `daemon/tests/common/files.rs`; the dev profile answers every acting verb

@@ -250,6 +250,7 @@ DarkStage {
         call: stage.call
         cameraNote: stage.card.cameraNote
         now: stage.card.now
+        problem: stage.card.againProblem
         service: stage.call.service_name ?? ""
     }
 }

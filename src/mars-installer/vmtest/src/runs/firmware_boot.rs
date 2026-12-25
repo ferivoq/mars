@@ -386,7 +386,7 @@ mod tests {
         let name = "mars-vmtest tty2:   > Alice";
         assert!(field_shows(name, "Alice"));
         assert!(!field_shows("mars-vmtest tty2:   > Alic", "Alice"));
-        assert!(!field_shows("mars-vmtest tty2:   > Alice Martin", "Alice"));
+        assert!(!field_shows("mars-vmtest tty2:   > Alice Example", "Alice"));
         assert!(field_shows("mars-vmtest tty2:   > •••••", "Alice"));
         assert!(!field_shows("mars-vmtest tty2:   > ••••", "Alice"));
         assert!(!field_shows("mars-vmtest tty2:   > ••••••", "Alice"));

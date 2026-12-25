@@ -2,7 +2,7 @@ name = "Mars · Belén"
 dir = "/usr/share/sounds/mars-belen/stereo"
 license = "CC-BY-4.0"
 shipped_from = "marsian83/mars-sounds/mars-belen"
-shipped_commit = "9e874db85b037d1351c842cf33ab072dfff08c99"
+shipped_commit = "8b5eccec02977e5adb9b22d2334d5b4dce4dab57"
 
 [sounds]
 "alarm-clock-elapsed" = "alarm-clock-elapsed.oga"

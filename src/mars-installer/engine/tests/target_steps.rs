@@ -7,6 +7,7 @@ use std::os::unix::fs::MetadataExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::time::Duration;
+use std::time::SystemTime;
 
 use mars_install_proto::ErrorCode;
 use mars_install_proto::PartitionRole;
@@ -427,6 +428,75 @@ fn no_machine_packages_binds_nothing_and_still_checks() {
     let (runner, result) = packages.install(runner, &[]);
     result.unwrap();
     assert_eq!(runner.command_lines(), expected);
+}
+
+fn image_built_at(packages: &PackageRun, built: SystemTime) {
+    let epoch = packages.root.path().join("usr/lib/clock-epoch");
+    fs::create_dir_all(epoch.parent().unwrap()).unwrap();
+    fs::File::create(&epoch)
+        .unwrap()
+        .set_modified(built)
+        .unwrap();
+}
+
+#[test]
+fn a_clock_behind_the_image_is_set_to_its_build_time_before_the_keyring() {
+    let packages = PackageRun::new("Required DatabaseOptional");
+    let built = SystemTime::now() + Duration::from_hours(400 * 24);
+    image_built_at(&packages, built);
+    let seconds = built
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let set = format!("/usr/bin/date --utc --set=@{seconds}");
+    let mut runner = packages.runner();
+    runner.reply(&set, 0, "");
+    let (runner, result) = packages.install(runner, &hardware_packages());
+    result.unwrap();
+    let mut expected = vec![set];
+    expected.extend(packages.expected_lines());
+    assert_eq!(runner.command_lines(), expected);
+    assert_eq!(runner.calls()[0].effect, Effect::Writes);
+}
+
+#[test]
+fn a_clock_that_can_not_be_set_blames_the_clock_before_the_keyring() {
+    let packages = PackageRun::new("Required DatabaseOptional");
+    let built = SystemTime::now() + Duration::from_hours(400 * 24);
+    image_built_at(&packages, built);
+    let seconds = built
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let set = format!("/usr/bin/date --utc --set=@{seconds}");
+    let mut runner = packages.runner();
+    runner.complain(&set, 1, "date: cannot set date: Operation not permitted");
+    let (runner, result) = packages.install(runner, &hardware_packages());
+    assert_eq!(result.unwrap_err().code, ErrorCode::ClockWrong);
+    assert_eq!(runner.command_lines(), [set]);
+}
+
+#[test]
+fn a_clock_already_past_the_image_is_left_alone() {
+    let packages = PackageRun::new("Required DatabaseOptional");
+    image_built_at(&packages, SystemTime::UNIX_EPOCH + Duration::from_hours(24));
+    let (runner, result) = packages.install(packages.runner(), &hardware_packages());
+    result.unwrap();
+    assert_eq!(runner.command_lines(), packages.expected_lines());
+}
+
+#[test]
+fn a_keyring_refusing_a_key_from_the_future_blames_the_clock() {
+    let packages = PackageRun::new("Required DatabaseOptional");
+    let mut runner = packages.runner();
+    let [_, populate] = keyring_lines(&packages.target());
+    runner.complain(
+        &populate,
+        1,
+        "gpg: key C3131838D5E7CCAE was created 32 days in the future (time warp or clock problem)\n==> ERROR: 82A09AC0259A616AC1F94A48C3131838D5E7CCAE could not be locally signed.",
+    );
+    let (_, result) = packages.install(runner, &hardware_packages());
+    assert_eq!(result.unwrap_err().code, ErrorCode::ClockWrong);
 }
 
 #[test]

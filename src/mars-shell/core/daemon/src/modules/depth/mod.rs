@@ -1,5 +1,4 @@
 mod model_store;
-mod online;
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -16,6 +15,7 @@ use crate::module::BoxFuture;
 use crate::module::Ctx;
 use crate::module::Module;
 use crate::modules::activity;
+use crate::util::online;
 use model_store::{ModelStore, OnDisk};
 
 pub const MODULE: &str = "depth";

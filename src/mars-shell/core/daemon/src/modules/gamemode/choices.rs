@@ -1,30 +1,23 @@
 use serde_json::Value;
 use serde_json::json;
 
-use super::steam_play;
+use super::compat_tools;
 use crate::mailbox::CmdError;
 use crate::modules::theme::settings_file::Entry;
 use crate::modules::theme::settings_file::GameModeSetting;
 use crate::modules::theme::settings_file::HOLD_NOTIFICATIONS;
 use crate::modules::theme::settings_file::KEEP_AWAKE;
 use crate::modules::theme::settings_file::MUTE_CLICKS;
-use crate::modules::theme::settings_file::OVERLAY;
 use crate::modules::theme::settings_file::PERFORMANCE_ON_BATTERY;
-use crate::modules::theme::settings_file::RENDER_SCALE;
-use crate::modules::theme::settings_file::UPSCALE;
 use crate::util;
 use crate::util::installed_package;
 
-const SWITCHES: [&str; 6] = [
+const SWITCHES: [&str; 4] = [
     HOLD_NOTIFICATIONS,
     MUTE_CLICKS,
     KEEP_AWAKE,
     PERFORMANCE_ON_BATTERY,
-    UPSCALE,
-    OVERLAY,
 ];
-const RENDER_SCALES: [f64; 3] = [0.5, 0.67, 0.77];
-const SCALE_TOLERANCE: f64 = 0.001;
 const OVERLAY_PROGRAM: &str = "mangohud";
 const STEAM_PACKAGE: &str = "steam";
 
@@ -43,7 +36,7 @@ impl Installed {
             installed_package::local_database(&installed_package::pacman_database(&sysroot));
         Installed {
             steam: installed_package::is_installed(&packages, STEAM_PACKAGE),
-            upscaler: steam_play::ge_proton(&sysroot).is_some(),
+            upscaler: compat_tools::ge_is_installed(&sysroot),
             overlay: util::which(OVERLAY_PROGRAM).is_some(),
         }
     }
@@ -57,23 +50,6 @@ pub(super) fn entries(args: &Value) -> Result<Vec<(&'static str, Entry)>, CmdErr
             Some(Value::Bool(on)) => entries.push((key, Entry::Flag(*on))),
             Some(_) => return Err(CmdError::bad_request(format!("{key}: true or false"))),
         }
-    }
-    if let Some(asked) = args.get(RENDER_SCALE) {
-        let scale = asked
-            .as_f64()
-            .and_then(|asked| {
-                RENDER_SCALES
-                    .into_iter()
-                    .find(|scale| (scale - asked).abs() < SCALE_TOLERANCE)
-            })
-            .ok_or_else(|| CmdError::bad_request(format!("{RENDER_SCALE}: 0.5, 0.67 or 0.77")))?;
-        entries.push((RENDER_SCALE, Entry::Number(scale)));
-    }
-    if entries.is_empty() {
-        return Err(CmdError::bad_request(format!(
-            "{}: true or false, or {RENDER_SCALE}",
-            SWITCHES.join(", ")
-        )));
     }
     Ok(entries)
 }
@@ -92,9 +68,6 @@ pub(super) fn state(choices: &GameModeSetting, game: Option<&str>, installed: In
             MUTE_CLICKS: choices.mute_clicks,
             KEEP_AWAKE: choices.keep_awake,
             PERFORMANCE_ON_BATTERY: choices.performance_on_battery,
-            UPSCALE: choices.upscale,
-            RENDER_SCALE: choices.render_scale,
-            OVERLAY: choices.overlay,
         },
         "upscaler_installed": installed.upscaler,
         "overlay_installed": installed.overlay,
@@ -126,22 +99,12 @@ mod tests {
     }
 
     #[test]
-    fn a_change_names_switches_or_one_of_the_render_scales() {
-        let asked = entries(&json!({"overlay": true, "render_scale": 0.5})).unwrap();
+    fn a_change_names_switches() {
         assert_eq!(
-            asked,
-            [
-                (OVERLAY, Entry::Flag(true)),
-                (RENDER_SCALE, Entry::Number(0.5))
-            ]
+            entries(&json!({"keep_awake": true, "upscale": "off"})).unwrap(),
+            [(KEEP_AWAKE, Entry::Flag(true))]
         );
-        for wrong in [
-            json!({}),
-            json!({"overlay": "yes"}),
-            json!({"render_scale": 0.9}),
-            json!({"render_scale": "half"}),
-        ] {
-            assert_eq!(entries(&wrong).unwrap_err().code, "bad_request", "{wrong}");
-        }
+        let refused = entries(&json!({"mute_clicks": "yes"})).unwrap_err();
+        assert_eq!(refused.code, "bad_request");
     }
 }

@@ -4,7 +4,9 @@ W=$(cd "$(dirname "$0")" && pwd)
 UI=$(cd "$W/../../../src/mars-shell/ui" && pwd)
 TC=${TC:-${XDG_CACHE_HOME:-$HOME/.cache}/mars/wasm-tc}
 BUILD=${BUILD:-${XDG_CACHE_HOME:-$HOME/.cache}/mars/web-build}
-. "$TC/emsdk/emsdk_env.sh" >/dev/null 2>&1
+cd "$TC/emsdk"
+. ./emsdk_env.sh >/dev/null 2>&1
+cd "$OLDPWD"
 QT=$TC/Qt/6.12.1
 mkdir -p "$BUILD"
 python3 "$W/reach.py" "$UI" "$UI/qml/settings/index.json" "$W/page/demo-core.js" >"$BUILD/left-out.txt"

@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QJSEngine>
 #include <chrono>
+#include <clocale>
 #include <ctime>
 
 #if defined(Q_OS_WASM)
@@ -21,6 +22,12 @@ constexpr time_t kSecondsPerMinute = 60;
 constexpr time_t kSecondsPerDay = 24 * 60 * kSecondsPerMinute;
 constexpr std::chrono::milliseconds kTickAfterMinuteTurns{30};
 constexpr size_t kFormattedMaxBytes = 128;
+
+locale_t englishTimes()
+{
+    static const locale_t english = newlocale(LC_ALL_MASK, "C.UTF-8", nullptr);
+    return english;
+}
 
 }
 
@@ -79,6 +86,12 @@ void Clock::fired()
     while (::read(m_fd, &expirations, sizeof expirations) > 0) {
     }
 #endif
+    readAgain();
+    armAtNextMinute();
+}
+
+void Clock::readAgain()
+{
     tzset();
     m_minute = std::time(nullptr) / kSecondsPerMinute;
     Q_EMIT minuteChanged();
@@ -86,7 +99,6 @@ void Clock::fired()
         m_day = today;
         Q_EMIT dayChanged();
     }
-    armAtNextMinute();
 }
 
 QString Clock::format(const QString &fmt, qint64) const
@@ -96,7 +108,7 @@ QString Clock::format(const QString &fmt, qint64) const
     localtime_r(&now, &local);
     char formatted[kFormattedMaxBytes];
     const size_t length =
-        std::strftime(formatted, sizeof formatted, fmt.toUtf8().constData(), &local);
+        strftime_l(formatted, sizeof formatted, fmt.toUtf8().constData(), &local, englishTimes());
     return QString::fromUtf8(formatted, qsizetype(length));
 }
 

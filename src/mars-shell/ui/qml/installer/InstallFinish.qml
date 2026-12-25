@@ -159,7 +159,7 @@ InstallStep {
             visible: page.failing
             role: "caption"
             wrapMode: Text.Wrap
-            text: InstallerWords.finish.hint
+            text: InstallerWords.finish.hint(page.failure.code ?? "")
         }
         InstallLogView {
             width: parent.width

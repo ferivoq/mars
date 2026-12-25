@@ -101,6 +101,24 @@ fn nothing_is_read_until_asked_and_unread_shows_no_row() {
 }
 
 #[test]
+fn its_page_is_listed_until_a_read_says_it_does_not_apply() {
+    let listed = |tracked: &Tracked| tracked.published()["listed"].clone();
+    let mut tracked = Tracked::of(Ok(with_secure_boot()));
+    assert_eq!(listed(&tracked), json!(true));
+    read_in(&mut tracked, State::Off);
+    assert_eq!(listed(&tracked), json!(true));
+    assert!(tracked.read_now());
+    assert!(!tracked.read_done(Ok(StateRead {
+        firmware: with_secure_boot(),
+        seen: None,
+    })));
+    assert_eq!(listed(&tracked), json!(false));
+    assert_eq!(listed(&Tracked::of(Ok(Firmware::default()))), json!(false));
+    let unreadable = Tracked::of(Err(CmdError::unavailable("no answer".into())));
+    assert_eq!(listed(&unreadable), json!(true));
+}
+
+#[test]
 fn reads_wait_while_turning_on() {
     let mut tracked = Tracked::default();
     tracked.enroll_started();

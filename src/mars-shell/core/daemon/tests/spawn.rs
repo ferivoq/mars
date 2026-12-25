@@ -19,6 +19,7 @@ use mars_core_proto::client::Client;
 use serde_json::json;
 
 const APP_SLICE: &str = "app-graphical.slice";
+const SHELL: &str = "/bin/sh";
 
 fn scratch(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("mars-core-spawn-{}-{name}", std::process::id()));
@@ -198,6 +199,7 @@ impl Table {
             &[
                 ("PATH", bin.to_str().unwrap()),
                 ("HOME", dirs.home.to_str().unwrap()),
+                ("SHELL", SHELL),
                 ("XDG_CURRENT_DESKTOP", "Hyprland"),
                 ("XDG_DATA_HOME", dirs.home.join("no-data").to_str().unwrap()),
                 ("XDG_DATA_DIRS", dirs.data.to_str().unwrap()),
@@ -268,6 +270,7 @@ fn what_each_command_starts_and_how() {
     an_app_is_held_until_its_own_scope_holds_it(&mut ui, &table, &session_of(&table.core));
     links_open_through_xdg_open_as_apps(&mut ui, &table);
     terminals_start_as_apps(&mut ui, &table);
+    a_terminal_opens_in_a_folder(&mut ui, &table);
     entries_start_their_exec_lines(&mut ui, &table);
     a_plain_tool_runs_as_it_is_in_its_folder(&mut ui, &table);
     what_cant_start_is_refused(&mut ui, &table);
@@ -358,6 +361,36 @@ fn terminals_start_as_apps(ui: &mut Client, table: &Table) {
         .unwrap();
     let start = started(&table.dirs.log, "xdg-terminal-exec", &["-e", "btop"]);
     assert_unit(&table.scope_of(&start), r"xdg\x2dterminal\x2dexec");
+}
+
+fn a_terminal_opens_in_a_folder(ui: &mut Client, table: &Table) {
+    let folder = table.dirs.work.join("-two words");
+    std::fs::create_dir_all(&folder).unwrap();
+    let args = json!({"argv": [], "terminal": true, "folder": folder.to_str().unwrap()});
+    ui.call("spawn.cmd", args.clone()).unwrap().unwrap();
+    let start = started(
+        &table.dirs.log,
+        "xdg-terminal-exec",
+        &[&format!("--dir={}", folder.display()), "-e", SHELL],
+    );
+    assert_eq!(
+        start["cwd"],
+        std::fs::canonicalize(&folder).unwrap().to_str().unwrap()
+    );
+    std::fs::remove_dir(&folder).unwrap();
+    let gone = ui.call("spawn.cmd", args.clone()).unwrap().unwrap_err();
+    assert_eq!(
+        (gone.code.as_str(), gone.msg.as_str()),
+        ("not_found", "This folder isn't there any more")
+    );
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let closed = ui.call("spawn.cmd", args).unwrap().unwrap_err();
+    assert_eq!(
+        (closed.code.as_str(), closed.msg.as_str()),
+        ("failed", "You can't open this folder")
+    );
+    std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o700)).unwrap();
 }
 
 fn entries_start_their_exec_lines(ui: &mut Client, table: &Table) {

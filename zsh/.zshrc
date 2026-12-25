@@ -63,3 +63,13 @@ export PATH="$HOME/.cargo/bin:$PATH"
 # Builds (cargo, cmake, make, ninja, makepkg) run in background.slice so the desktop stays smooth
 # while they work: last, so it is ahead of ~/.cargo/bin
 export PATH="${MARS_PREFIX:-/usr}/lib/mars/shims:$PATH"
+
+# Settings > Commands opens a terminal with a command typed for you, not run. It waits in a file
+# that is read once, so nothing this terminal starts (tmux, another shell) types it again
+if [[ -n $MARS_TYPED_COMMAND_FILE ]]; then
+  if [[ -r $MARS_TYPED_COMMAND_FILE ]]; then
+    print -rz -- "$(<$MARS_TYPED_COMMAND_FILE)"
+    command rm -f -- $MARS_TYPED_COMMAND_FILE
+  fi
+  unset MARS_TYPED_COMMAND_FILE
+fi

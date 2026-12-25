@@ -5,6 +5,7 @@ Item {
     id: check
 
     property bool chosen: false
+    property bool partly: false
     property bool springs: true
     readonly property real natural: 18
     readonly property real side: Math.min(width, height)
@@ -12,26 +13,52 @@ Item {
     readonly property real ringAlpha: 0.45
     readonly property real overgrow: 1.15
     readonly property real tickWidth: 2
-    readonly property var tickPoints: [[0.28, 0.52], [0.44, 0.67], [0.73, 0.36]]
+    readonly property real unseen: 0.001
+    readonly property list<point> tickPoints: [Qt.point(0.28, 0.52), Qt.point(0.44, 0.67), Qt.point(0.73, 0.36)]
+    readonly property list<point> dashPoints: [Qt.point(0.3, 0.5), Qt.point(0.5, 0.5), Qt.point(0.7, 0.5)]
 
     implicitWidth: natural
     implicitHeight: natural
 
     function jumpTo(on: bool): void { fill.jump(on ? 1 : 0) }
-
-    onChosenChanged: {
-        if (springs)
-            fill.target = chosen ? 1 : 0
+    function shapeMark(): void {
+        if (!chosen && !partly)
+            return
+        if (springs && fill.value > unseen)
+            dash.target = partly ? 1 : 0
         else
-            jumpTo(chosen)
+            dash.jump(partly ? 1 : 0)
     }
-    onSideChanged: tick.requestPaint()
-    Component.onCompleted: fill.jump(chosen ? 1 : 0)
+    function showState(): void {
+        shapeMark()
+        if (springs)
+            fill.target = chosen || partly ? 1 : 0
+        else
+            jumpTo(chosen || partly)
+    }
+    function markPoint(index: int): point {
+        const from = tickPoints[index]
+        const to = dashPoints[index]
+        return Qt.point((from.x + (to.x - from.x) * dash.value) * side, (from.y + (to.y - from.y) * dash.value) * side)
+    }
+
+    onChosenChanged: showState()
+    onPartlyChanged: showState()
+    onSideChanged: mark.requestPaint()
+    Component.onCompleted: {
+        dash.jump(partly ? 1 : 0)
+        jumpTo(chosen || partly)
+    }
 
     Spring {
         id: fill
         feel: Tokens.springy(Feels.snap)
-        onValueChanged: tick.requestPaint()
+        onValueChanged: mark.requestPaint()
+    }
+    Spring {
+        id: dash
+        feel: Tokens.springy(Feels.snap)
+        onValueChanged: mark.requestPaint()
     }
 
     RoundedBox {
@@ -45,7 +72,7 @@ Item {
     }
     RoundedBox {
         readonly property real share: Math.max(0, Math.min(check.overgrow, fill.value))
-        visible: fill.value > 0.001
+        visible: fill.value > check.unseen
         anchors.centerIn: parent
         width: check.side * share
         height: width
@@ -53,15 +80,14 @@ Item {
         color: Theme.accent
     }
     Canvas {
-        id: tick
+        id: mark
         anchors.centerIn: parent
         width: check.side
         height: check.side
-        visible: fill.value > 0.001
+        visible: fill.value > check.unseen
         onPaint: {
             const c = getContext("2d")
             c.reset()
-            const s = check.side
             const light = Theme.accent.hslLightness > 0.6
             c.globalAlpha = Tokens.unit(fill.value)
             c.strokeStyle = light ? "black" : "white"
@@ -69,9 +95,10 @@ Item {
             c.lineCap = "round"
             c.lineJoin = "round"
             c.beginPath()
-            c.moveTo(check.tickPoints[0][0] * s, check.tickPoints[0][1] * s)
-            for (const point of check.tickPoints.slice(1))
-                c.lineTo(point[0] * s, point[1] * s)
+            const start = check.markPoint(0), bend = check.markPoint(1), end = check.markPoint(2)
+            c.moveTo(start.x, start.y)
+            c.lineTo(bend.x, bend.y)
+            c.lineTo(end.x, end.y)
             c.stroke()
         }
     }

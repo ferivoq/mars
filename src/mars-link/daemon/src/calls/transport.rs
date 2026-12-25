@@ -13,6 +13,7 @@ use zbus::zvariant::OwnedValue;
 use zbus::zvariant::Value;
 
 use super::lines::CALL;
+use super::lines::GATEWAY;
 use super::lines::TELEPHONY;
 use super::lines::TELEPHONY_PATH;
 use super::lines::TRANSPORT;
@@ -42,22 +43,40 @@ pub(super) async fn call_of(bus: &Connection, call: &str, method: &str) -> Resul
     .map(|_| ())
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Activation {
-    Started,
-    Refused,
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Answered {
+    Yes,
+    NotRinging,
+    Unknown(String),
+}
+
+fn not_ringing(name: &str) -> bool {
+    name.ends_with("Error.InvalidState")
+}
+
+pub(super) async fn answer(bus: &Connection, call: &str) -> Answered {
+    let asked = bus.call_method(Some(TELEPHONY), call, Some(CALL), "Answer", &());
+    match time::timeout(CALL_LIMIT, asked).await {
+        Ok(Ok(_)) => Answered::Yes,
+        Ok(Err(zbus::Error::MethodError(name, _, _))) if not_ringing(name.as_str()) => {
+            Answered::NotRinging
+        }
+        Ok(Err(error)) => Answered::Unknown(format!("Answer failed: {error}")),
+        Err(_) => Answered::Unknown("Answer took too long".to_owned()),
+    }
 }
 
 fn activation_refused(name: &str) -> bool {
     name.ends_with("Error.InvalidState") || name.ends_with("Error.NotSupported")
 }
 
-pub(super) async fn activate(bus: &Connection, gateway: &str) -> Result<Activation, String> {
+pub(super) async fn activate(bus: &Connection, gateway: &str) -> Result<(), String> {
     let call = bus.call_method(Some(TELEPHONY), gateway, Some(TRANSPORT), "Activate", &());
     match time::timeout(ACTIVATE_LIMIT, call).await {
-        Ok(Ok(_)) => Ok(Activation::Started),
+        Ok(Ok(_)) => Ok(()),
         Ok(Err(zbus::Error::MethodError(name, _, _))) if activation_refused(name.as_str()) => {
-            Ok(Activation::Refused)
+            log::debug!("the call sound was not activated: {name}");
+            Ok(())
         }
         Ok(Err(error)) => Err(format!("activating the call sound failed: {error}")),
         Err(_) => Err("activating the call sound took too long".to_owned()),
@@ -79,6 +98,17 @@ pub(super) async fn set_reject(bus: &Connection, gateway: &str, on: bool) -> Res
     .map(|_| ())
 }
 
+pub(super) async fn send_tones(bus: &Connection, gateway: &str, tones: &str) -> Result<(), String> {
+    for tone in tones.chars().map(String::from) {
+        bounded(
+            "sending a tone",
+            bus.call_method(Some(TELEPHONY), gateway, Some(GATEWAY), "SendTones", &tone),
+        )
+        .await?;
+    }
+    Ok(())
+}
+
 pub(super) async fn states(bus: &Connection, gateway: &str) -> zbus::Result<MessageStream> {
     let rule = MatchRule::builder()
         .msg_type(Type::Signal)
@@ -90,15 +120,41 @@ pub(super) async fn states(bus: &Connection, gateway: &str) -> zbus::Result<Mess
     MessageStream::for_match_rule(rule, bus, None).await
 }
 
-pub(super) async fn added(bus: &Connection) -> zbus::Result<MessageStream> {
-    let rule = MatchRule::builder()
-        .msg_type(Type::Signal)
-        .sender(TELEPHONY)?
-        .path_namespace(TELEPHONY_PATH)?
-        .interface("org.freedesktop.DBus.ObjectManager")?
-        .member("InterfacesAdded")?
-        .build();
-    MessageStream::for_match_rule(rule, bus, None).await
+pub(super) struct Listing {
+    added: MessageStream,
+    changed: MessageStream,
+}
+
+impl Listing {
+    pub(super) async fn watch(bus: &Connection) -> zbus::Result<Self> {
+        let added = MatchRule::builder()
+            .msg_type(Type::Signal)
+            .sender(TELEPHONY)?
+            .path_namespace(TELEPHONY_PATH)?
+            .interface("org.freedesktop.DBus.ObjectManager")?
+            .member("InterfacesAdded")?
+            .build();
+        let changed = MatchRule::builder()
+            .msg_type(Type::Signal)
+            .sender(TELEPHONY)?
+            .path_namespace(TELEPHONY_PATH)?
+            .interface(PROPERTIES)?
+            .member("PropertiesChanged")?
+            .arg(0, CALL)?
+            .build();
+        Ok(Self {
+            added: MessageStream::for_match_rule(added, bus, None).await?,
+            changed: MessageStream::for_match_rule(changed, bus, None).await?,
+        })
+    }
+
+    pub(super) async fn changes(&mut self) -> bool {
+        tokio::select! {
+            Some(_) = self.added.next() => true,
+            Some(_) = self.changed.next() => true,
+            else => false,
+        }
+    }
 }
 
 async fn property(bus: &Connection, path: &str, interface: &str, name: &str) -> Option<OwnedValue> {
@@ -203,6 +259,25 @@ pub(super) async fn sound_arrives(
     seen
 }
 
+pub(super) async fn sound_leaves(
+    bus: &Connection,
+    states: &mut MessageStream,
+    gateway: &str,
+    limit: Duration,
+) -> bool {
+    let out = |word: &str| Sound::of(word) == Sound::Out;
+    if state(bus, gateway).await.is_none_or(|word| out(&word)) {
+        return true;
+    }
+    let deadline = Instant::now() + limit;
+    while let Ok(Some(Ok(message))) = time::timeout_at(deadline, states.next()).await {
+        if state_in(&message).is_some_and(|word| out(&word)) {
+            return true;
+        }
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -231,6 +306,13 @@ mod tests {
         );
         assert_eq!(state_word(CALL, &state_of("active")), None);
         assert_eq!(state_word(TRANSPORT, &HashMap::new()), None);
+    }
+
+    #[test]
+    fn an_answer_refused_for_its_state_means_the_call_no_longer_rings() {
+        assert!(not_ringing("org.pipewire.Telephony.Error.InvalidState"));
+        assert!(!not_ringing("org.pipewire.Telephony.Error.Failed"));
+        assert!(!not_ringing("org.pipewire.Telephony.Error.CME"));
     }
 
     #[test]

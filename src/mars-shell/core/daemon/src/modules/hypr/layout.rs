@@ -190,6 +190,7 @@ impl Layout {
             ctx.hub
                 .tell(input::MODULE, input::HYPRLAND_RELOADED, json!({}));
         }
+        tell_input(ctx, &changed);
         let drag_before = self.drag;
         for event in [changed.drag_started, changed.drag_moved]
             .into_iter()
@@ -264,6 +265,17 @@ impl Layout {
                 self.clients.read_at = Some(Instant::now() + READ_AGAIN_AFTER);
             }
         }
+    }
+}
+
+fn tell_input(ctx: &Ctx, changed: &Changed) {
+    if changed.layout_switches > 0 {
+        ctx.hub
+            .tell(input::MODULE, input::LAYOUT_SWITCHED, json!({}));
+    }
+    for key in &changed.keys_shown {
+        ctx.hub
+            .tell(input::MODULE, input::KEY_SHOWN, json!({ "key": key }));
     }
 }
 

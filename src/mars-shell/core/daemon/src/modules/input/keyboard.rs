@@ -7,6 +7,7 @@ use crate::mailbox::CmdError;
 pub(super) const MOST_LAYOUTS: usize = 4;
 const LIST_SEPARATOR: &str = ",";
 const GROUP_PREFIX: &str = "grp:";
+const COMPOSE_PREFIX: &str = "compose:";
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub(super) struct Layout {
@@ -146,17 +147,64 @@ impl FromStr for CapsLockActs {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum AccentKey {
+    Off,
+    RightAlt,
+    RightCtrl,
+}
+
+impl AccentKey {
+    pub(super) const ALL: [AccentKey; 3] =
+        [AccentKey::Off, AccentKey::RightAlt, AccentKey::RightCtrl];
+
+    #[must_use]
+    pub(super) fn key(self) -> &'static str {
+        match self {
+            AccentKey::Off => "off",
+            AccentKey::RightAlt => "right_alt",
+            AccentKey::RightCtrl => "right_ctrl",
+        }
+    }
+
+    fn option(self) -> Option<&'static str> {
+        match self {
+            AccentKey::Off => None,
+            AccentKey::RightAlt => Some("compose:ralt"),
+            AccentKey::RightCtrl => Some("compose:rctrl"),
+        }
+    }
+}
+
+impl FromStr for AccentKey {
+    type Err = CmdError;
+
+    fn from_str(key: &str) -> Result<AccentKey, CmdError> {
+        AccentKey::ALL
+            .into_iter()
+            .find(|accent| accent.key() == key)
+            .ok_or_else(|| {
+                let keys: Vec<&str> = AccentKey::ALL.into_iter().map(AccentKey::key).collect();
+                CmdError::bad_request(format!("accent_key: one of {}", keys.join(", ")))
+            })
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct KeyboardAsk {
     pub layouts: Option<Vec<Layout>>,
     pub switch_with: Option<SwitchKey>,
     pub caps: Option<CapsLockActs>,
+    pub accent: Option<AccentKey>,
 }
 
 impl KeyboardAsk {
     #[must_use]
     pub(super) fn is_empty(&self) -> bool {
-        self.layouts.is_none() && self.switch_with.is_none() && self.caps.is_none()
+        self.layouts.is_none()
+            && self.switch_with.is_none()
+            && self.caps.is_none()
+            && self.accent.is_none()
     }
 }
 
@@ -208,6 +256,25 @@ impl Keyboard {
     }
 
     #[must_use]
+    pub(super) fn accent(&self) -> Option<AccentKey> {
+        let Some(option) = self
+            .options
+            .iter()
+            .find(|option| option.starts_with(COMPOSE_PREFIX))
+        else {
+            return Some(AccentKey::Off);
+        };
+        AccentKey::ALL
+            .into_iter()
+            .find(|accent| accent.option() == Some(option))
+    }
+
+    pub(super) fn keep_right_alt_for_letters(&mut self) {
+        self.options
+            .retain(|option| Some(option.as_str()) != AccentKey::RightAlt.option());
+    }
+
+    #[must_use]
     pub(super) fn after(&self, ask: &KeyboardAsk) -> Keyboard {
         let layouts = ask.layouts.clone().unwrap_or_else(|| self.layouts.clone());
         let several = layouts.len() > 1;
@@ -228,12 +295,14 @@ impl Keyboard {
             .iter()
             .filter(|option| keeps_switch || !option.starts_with(GROUP_PREFIX))
             .filter(|option| !caps_replaced || !CapsLockActs::is_one_of_their_options(option))
+            .filter(|option| ask.accent.is_none() || !option.starts_with(COMPOSE_PREFIX))
             .cloned()
             .collect();
         options.extend(switch.map(|key| key.option().to_string()));
         if !switch_on_caps {
             options.extend(ask.caps.and_then(CapsLockActs::option).map(str::to_string));
         }
+        options.extend(ask.accent.and_then(AccentKey::option).map(str::to_string));
         Keyboard { layouts, options }
     }
 
@@ -267,116 +336,4 @@ impl Keyboard {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn layouts(names: &[(&str, &str)]) -> Vec<Layout> {
-        names
-            .iter()
-            .map(|(layout, variant)| Layout {
-                layout: (*layout).to_string(),
-                variant: (*variant).to_string(),
-            })
-            .collect()
-    }
-
-    #[test]
-    fn hyprlands_lists_read_as_layouts_with_their_variants() {
-        let keyboard = Keyboard::of("us,de", ",nodeadkeys", "grp:alt_shift_toggle, caps:escape");
-        assert_eq!(keyboard.kb_layout(), "us,de");
-        assert_eq!(keyboard.kb_variant(), ",nodeadkeys");
-        assert_eq!(keyboard.switch_with(), Some(SwitchKey::AltShift));
-        assert_eq!(keyboard.caps(), CapsLockActs::Escape);
-        let single = Keyboard::of("us", "", "");
-        assert_eq!(single.layouts.len(), 1);
-        assert_eq!(single.kb_variant(), "");
-        assert_eq!(single.caps(), CapsLockActs::CapsLock);
-    }
-
-    #[test]
-    fn the_layout_switch_key_is_named_as_shortcut_combos() {
-        assert_eq!(
-            layout_switch_combos("compose:ralt,grp:alt_space_toggle"),
-            ["ALT+space"]
-        );
-        assert!(layout_switch_combos("grp:caps_toggle").is_empty());
-        assert!(layout_switch_combos("").is_empty());
-    }
-
-    #[test]
-    fn a_second_layout_brings_a_switch_key_and_the_last_one_takes_it_away() {
-        let single = Keyboard::of("us", "", "compose:ralt");
-        let two = single.after(&KeyboardAsk {
-            layouts: Some(layouts(&[("us", ""), ("de", "")])),
-            ..KeyboardAsk::default()
-        });
-        assert_eq!(two.kb_options(), "compose:ralt,grp:alt_space_toggle");
-        let back = two.after(&KeyboardAsk {
-            layouts: Some(layouts(&[("de", "")])),
-            ..KeyboardAsk::default()
-        });
-        assert_eq!(back.kb_options(), "compose:ralt");
-    }
-
-    #[test]
-    fn a_switch_key_of_the_systems_own_stays_until_another_is_picked() {
-        let system = Keyboard::of("ru,us", "", "grp:alt_caps_toggle");
-        let reordered = system.after(&KeyboardAsk {
-            layouts: Some(layouts(&[("us", ""), ("ru", "")])),
-            ..KeyboardAsk::default()
-        });
-        assert_eq!(reordered.kb_options(), "grp:alt_caps_toggle");
-        let picked = system.after(&KeyboardAsk {
-            switch_with: Some(SwitchKey::CtrlShift),
-            ..KeyboardAsk::default()
-        });
-        assert_eq!(picked.kb_options(), "grp:ctrl_shift_toggle");
-    }
-
-    #[test]
-    fn caps_lock_acts_as_one_thing_and_never_while_it_switches_layouts() {
-        let keyboard = Keyboard::of("us", "", "ctrl:nocaps");
-        let escape = keyboard.after(&KeyboardAsk {
-            caps: Some(CapsLockActs::Escape),
-            ..KeyboardAsk::default()
-        });
-        assert_eq!(escape.kb_options(), "caps:escape");
-        let plain = escape.after(&KeyboardAsk {
-            caps: Some(CapsLockActs::CapsLock),
-            ..KeyboardAsk::default()
-        });
-        assert_eq!(plain.kb_options(), "");
-        let switching =
-            Keyboard::of("us,de", "", "caps:escape,grp:alt_space_toggle").after(&KeyboardAsk {
-                switch_with: Some(SwitchKey::CapsLock),
-                caps: Some(CapsLockActs::Ctrl),
-                ..KeyboardAsk::default()
-            });
-        assert_eq!(switching.kb_options(), "grp:caps_toggle");
-        let kept = Keyboard::of("us,de", "", "grp:caps_toggle").after(&KeyboardAsk {
-            caps: Some(CapsLockActs::Escape),
-            ..KeyboardAsk::default()
-        });
-        assert_eq!(kept.kb_options(), "grp:caps_toggle");
-    }
-
-    #[test]
-    fn names_outside_the_choices_are_bad_requests() {
-        assert_eq!(
-            "alt_space".parse::<SwitchKey>().unwrap(),
-            SwitchKey::AltSpace
-        );
-        assert_eq!(
-            "escape".parse::<CapsLockActs>().unwrap(),
-            CapsLockActs::Escape
-        );
-        assert_eq!(
-            "win_space".parse::<SwitchKey>().unwrap_err().code,
-            "bad_request"
-        );
-        assert_eq!(
-            "shift".parse::<CapsLockActs>().unwrap_err().code,
-            "bad_request"
-        );
-    }
-}
+mod tests;

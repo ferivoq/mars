@@ -18,13 +18,14 @@ Item {
     readonly property string mode: ended !== "" ? ended
                                  : asking !== null ? (asking.answered ? "pairing" : "confirm")
                                  : gettingApp ? (phoneJoined ? "joined" : "join")
+                                 : (pairing.rows ?? []).length === 0 ? "opening"
                                  : "code"
     readonly property int secondsLeft: Math.max(0, Math.round((pairing.closes_at ?? 0) - now))
     readonly property string countdown: Format.clock(secondsLeft)
     readonly property string name: asking?.name ?? ""
     readonly property string about: asking && asking.model ? `${asking.model}. ` : ""
+    readonly property string codeLife: (pairing.closes_at ?? 0) > 0 ? ` This code works for ${countdown}.` : ""
     readonly property int downloaded: setup && setup.total > 0 ? Math.round(100 * setup.sent / setup.total) : 0
-    readonly property int setupMinutes: setup && setup.closes_at > 0 ? Math.max(1, Math.ceil((setup.closes_at - now) / 60)) : 0
 
     signal answered(bool accept)
     signal cancelled()
@@ -32,8 +33,7 @@ Item {
     signal setupWanted()
     signal setupNotWanted()
 
-    width: parent ? parent.width : implicitWidth
-    implicitHeight: body.height + Tokens.askBelow
+    implicitHeight: body.height
 
     Timer {
         interval: Tokens.countdownTickMs
@@ -45,8 +45,7 @@ Item {
 
     Item {
         id: body
-        x: Tokens.pad
-        width: card.width - 2 * Tokens.pad
+        width: card.width
         height: Math.max(stage.height, copy.height + Tokens.askSide + buttons.height)
 
         Item {
@@ -100,8 +99,8 @@ Item {
                 width: parent.width
                 visible: text !== ""
                 role: "accent"
-                text: card.gettingApp ? "Step 1 of 2 · Get the app"
-                    : card.appArrived && card.mode === "code" ? "Step 2 of 2 · Pair" : ""
+                text: card.gettingApp ? "Step 1 of 2: Get the app"
+                    : card.appArrived && card.mode === "code" ? "Step 2 of 2: Pair" : ""
             }
             Txt {
                 objectName: "link.pairing.title"
@@ -111,23 +110,27 @@ Item {
                 maximumLineCount: 3
                 elide: Text.ElideRight
                 text: ({
-                    code: card.appArrived ? "mars-link is on the phone. Scan this with it."
-                                          : "Scan this code with the phone or tablet",
-                    join: "Point the phone's camera at this code to join the setup network",
-                    joined: "A phone joined. Install mars-link from the page that opened on it.",
-                    confirm: `“${card.name}” wants to pair`,
-                    pairing: `“${card.name}” wants to pair`,
-                    paired: `Paired with ${card.name}`,
+                    opening: "Making a code…",
+                    code: card.appArrived ? "Now scan this code" : "Scan this code with your phone or tablet",
+                    join: "Scan this code to get Mars Link",
+                    joined: "Install Mars Link from the page on your phone",
+                    confirm: `Pair with ${card.name}?`,
+                    pairing: `Pairing with ${card.name}…`,
+                    paired: `${card.name} is paired`,
                     declined: "Not paired",
-                    expired: "This code ran out",
-                    failed: `Couldn't pair with ${card.name}`
+                    expired: "This code has expired",
+                    failed: `Couldn’t pair with ${card.name}`
                 })[card.mode] ?? ""
             }
             InsetCard {
                 visible: card.mode === "join" && (card.setup?.ssid ?? "") !== ""
-                Column {
-                    Txt { role: "strong"; text: card.setup?.ssid ?? "" }
-                    Txt { role: "sub"; mono: true; text: card.setup?.password ?? "" }
+                Grid {
+                    columns: 2
+                    columnSpacing: Tokens.gap
+                    Txt { role: "sub"; text: "Network" }
+                    Txt { text: card.setup?.ssid ?? "" }
+                    Txt { role: "sub"; text: "Password" }
+                    Txt { mono: true; text: card.setup?.password ?? "" }
                 }
             }
             Txt {
@@ -136,18 +139,17 @@ Item {
                 role: "sub"
                 wrapMode: Text.Wrap
                 text: ({
-                    code: (card.appArrived ? "Open mars-link and tap Pair with a laptop." : "In mars-link, tap Pair with a laptop.")
-                          + ((card.pairing.closes_at ?? 0) > 0 ? ` The code works for ${card.countdown} more.` : ""),
-                    join: card.setup?.state === "starting" ? (card.setup.detail || "Opening the setup network…")
-                        : "A page opens on the phone with mars-link to install."
-                          + (card.setupMinutes > 0 ? ` The network closes after pairing, or in ${Format.duration(card.setupMinutes * 60)}.` : ""),
-                    joined: `Downloading mars-link · ${card.downloaded}%`,
-                    confirm: `${card.about}Pair only a device you have in hand.`,
-                    pairing: `${card.about}Pair only a device you have in hand.`,
-                    paired: "It's in the list now.",
-                    declined: `${card.name} was told no. It can scan a new code to try again.`,
-                    expired: "Codes last 5 minutes, so an old photo of one can't be used later.",
-                    failed: "It stopped answering. Keep it on the same Wi-Fi as this laptop or plug it in, then scan a new code."
+                    opening: "This can take a few seconds.",
+                    code: (card.appArrived ? "Open Mars Link on your phone and tap Pair with a laptop." : "Use its camera, or tap Pair with a laptop in the Mars Link app.") + card.codeLife,
+                    join: card.setup?.state === "starting" ? (card.setup.detail || "Starting the network…")
+                        : "Your phone joins a temporary Wi-Fi network from this laptop. Then the download page opens.",
+                    joined: `Downloading: ${card.downloaded}%. The pairing code shows here next.`,
+                    confirm: `${card.about}Only pair a device you recognise.`,
+                    pairing: "Keep it near this laptop.",
+                    paired: "It’s ready to use.",
+                    declined: `${card.name} can scan a new code to try again.`,
+                    expired: "Codes work for 5 minutes. Get a new one to continue.",
+                    failed: "It stopped answering. Keep it on the same Wi-Fi as this laptop, or plug it in, then scan a new code."
                 })[card.mode] ?? ""
             }
             LevelBar {
@@ -155,13 +157,6 @@ Item {
                 visible: card.mode === "joined"
                 color: Theme.accent
                 value: card.downloaded / 100
-            }
-            Txt {
-                width: parent.width
-                visible: card.mode === "joined"
-                role: "sub"
-                wrapMode: Text.Wrap
-                text: "The pairing code shows here once the download finishes."
             }
         }
 
@@ -178,7 +173,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: (card.mode === "code" && !card.appArrived) || card.mode === "join"
                 kind: "link"
-                text: card.mode === "join" ? "The phone has mars-link" : "The phone doesn't have mars-link yet"
+                text: card.mode === "join" ? "I already have the app" : "Get the app first"
                 onClicked: card.mode === "join" ? card.setupNotWanted() : card.setupWanted()
             }
             Row {
@@ -187,12 +182,6 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Tokens.controlGap
 
-                StateLine {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: card.mode === "pairing" || card.mode === "paired"
-                    dot: card.mode === "paired" ? "on" : ""
-                    word: card.mode === "paired" ? "Paired" : "Pairing…"
-                }
                 Button {
                     objectName: "link.pairing.cancel"
                     anchors.verticalCenter: parent.verticalCenter

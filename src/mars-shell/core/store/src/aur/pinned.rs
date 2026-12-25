@@ -1,5 +1,5 @@
-use std::ffi::OsString;
 use std::fs;
+use std::fs::File;
 use std::io;
 use std::path::Path;
 use std::path::PathBuf;
@@ -10,12 +10,15 @@ use std::time::Duration;
 
 use thiserror::Error;
 
+use super::repository::Repository;
+use super::repository::RepositoryError;
 use crate::plan::user_folder;
 
 const AUR_GIT_URL: &str = "https://aur.archlinux.org";
 const CLONES_FOLDER: &str = "mars/store/aur";
-const GIT: &str = "git";
-const GIT_SETTINGS: [&str; 10] = [
+const HISTORY_DEPTH: &str = "5000";
+pub(super) const GIT: &str = "git";
+pub(super) const GIT_SETTINGS: [&str; 10] = [
     "-c",
     "core.hooksPath=/dev/null",
     "-c",
@@ -28,22 +31,24 @@ const GIT_SETTINGS: [&str; 10] = [
     "http.lowSpeedTime=20",
 ];
 const FRESH_FOR: Duration = Duration::from_mins(10);
+pub(super) const MOST_FILE_BYTES: u64 = 256 * 1024;
+pub(super) const MOST_FILES: usize = 40;
 const MOST_TREE_BYTES: u64 = 1024 * 1024;
 const MOST_SOURCE_INFO_BYTES: u64 = 1024 * 1024;
-const MOST_FILE_BYTES: u64 = 256 * 1024;
-const MOST_FILES: usize = 40;
 const COMMIT_LENGTH: usize = 40;
 const LONGEST_NAME: usize = 128;
 const NAME_MARKS: &[u8] = b"@._+";
-const BUILD_SCRIPT: &str = "PKGBUILD";
-const INSTALL_SCRIPT_SUFFIX: &str = ".install";
-const SOURCE_INFO: &str = ".SRCINFO";
-const GIT_FOLDER: &str = ".git";
+pub(super) const BUILD_SCRIPT: &str = "PKGBUILD";
+pub(super) const INSTALL_SCRIPT_SUFFIX: &str = ".install";
+pub(super) const SOURCE_INFO: &str = ".SRCINFO";
+pub(super) const GIT_FOLDER: &str = ".git";
 const PART_SUFFIX: &str = ".part";
+const LOCK_SUFFIX: &str = ".lock";
 
 pub(crate) struct Pinned {
     pub(crate) commit: String,
-    folder: PathBuf,
+    repository: Repository,
+    _kept_while_read: File,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,6 +67,8 @@ struct Blob<'a> {
 pub(crate) enum PinError {
     #[error("{0:?} is not an AUR package name")]
     BadName(String),
+    #[error("Apps from the AUR need git, and it isn't installed.")]
+    NoGit,
     #[error("running git: {0}")]
     Start(#[source] io::Error),
     #[error("git couldn't fetch {base} from the AUR: {said}")]
@@ -76,19 +83,57 @@ pub(crate) enum PinError {
     },
 }
 
+fn not_started(error: io::Error) -> PinError {
+    if error.kind() == io::ErrorKind::NotFound {
+        PinError::NoGit
+    } else {
+        PinError::Start(error)
+    }
+}
+
 impl Pinned {
     pub(crate) fn fetched(base: &str) -> Result<Pinned, PinError> {
+        Pinned::opened(base, None)
+    }
+
+    pub(crate) fn fetched_past(base: &str, outdated: &str) -> Result<Pinned, PinError> {
+        Pinned::opened(base, Some(outdated))
+    }
+
+    fn opened(base: &str, outdated: Option<&str>) -> Result<Pinned, PinError> {
         if !is_package_name(base) {
             return Err(PinError::BadName(base.to_string()));
         }
-        let folder = clone_folder(base);
-        if !is_fresh(&folder) {
-            cloned_into(base, &folder)?;
+        let keep_failed = |source: io::Error| PinError::Keep {
+            base: base.to_string(),
+            source,
+        };
+        let clones = user_folder("XDG_CACHE_HOME", ".cache").join(CLONES_FOLDER);
+        fs::create_dir_all(&clones).map_err(keep_failed)?;
+        let folder = clones.join(base);
+        let is_usable =
+            || is_fresh(&folder) && outdated.is_none_or(|outdated| !is_at(&folder, outdated));
+        let lock = lock_file(&clones, base).map_err(keep_failed)?;
+        lock.lock_shared().map_err(keep_failed)?;
+        if !is_usable() {
+            lock.unlock().map_err(keep_failed)?;
+            lock.lock().map_err(keep_failed)?;
+            if !is_usable() {
+                cloned_into(base, &clones, &folder)?;
+            }
+            lock.unlock().map_err(keep_failed)?;
+            lock.lock_shared().map_err(keep_failed)?;
         }
+        let repository = Repository::at(&folder);
         Ok(Pinned {
-            commit: head_commit(&folder)?,
-            folder,
+            commit: head_commit(&repository)?,
+            repository,
+            _kept_while_read: lock,
         })
+    }
+
+    pub(super) fn repository(&self) -> &Repository {
+        &self.repository
     }
 
     pub(crate) fn source_info(&self) -> io::Result<String> {
@@ -125,14 +170,14 @@ impl Pinned {
     }
 
     fn tree(&self, paths: &[&str]) -> io::Result<Vec<u8>> {
-        let mut git = local_git(&self.folder);
+        let mut git = self.repository.piped();
         git.args(["ls-tree", "-z", "-l", &self.commit, "--"])
             .args(paths);
         bounded_output(&mut git, MOST_TREE_BYTES)
     }
 
     fn read(&self, blob: &Blob<'_>) -> io::Result<Vec<u8>> {
-        let mut git = local_git(&self.folder);
+        let mut git = self.repository.piped();
         git.args(["cat-file", "blob", blob.id]);
         let bytes = bounded_output(&mut git, blob.size)?;
         if bytes.len() as u64 != blob.size {
@@ -202,24 +247,28 @@ fn is_fresh(folder: &Path) -> bool {
         .is_some_and(|age| age < FRESH_FOR)
 }
 
-fn cloned_into(base: &str, folder: &Path) -> Result<(), PinError> {
+fn is_at(folder: &Path, commit: &str) -> bool {
+    Repository::at(folder)
+        .head()
+        .is_ok_and(|head| head == commit)
+}
+
+fn lock_file(clones: &Path, base: &str) -> io::Result<File> {
+    File::create(clones.join(format!(".{base}{LOCK_SUFFIX}")))
+}
+
+fn cloned_into(base: &str, clones: &Path, folder: &Path) -> Result<(), PinError> {
     let keep_failed = |source: io::Error| PinError::Keep {
         base: base.to_string(),
         source,
     };
-    let mut part = OsString::from(folder.as_os_str());
-    part.push(PART_SUFFIX);
-    let part = PathBuf::from(part);
+    let part = clones.join(format!(".{base}{PART_SUFFIX}"));
     removed_if_present(&part).map_err(keep_failed)?;
-    if let Some(parent) = folder.parent() {
-        fs::create_dir_all(parent).map_err(keep_failed)?;
-    }
     let output = Command::new(GIT)
         .args(GIT_SETTINGS)
+        .args(["clone", "--depth", HISTORY_DEPTH])
         .args([
-            "clone",
-            "--depth",
-            "1",
+            "--single-branch",
             "--no-tags",
             "--no-checkout",
             "--quiet",
@@ -231,7 +280,7 @@ fn cloned_into(base: &str, folder: &Path) -> Result<(), PinError> {
         .env("LC_ALL", "C")
         .stdin(Stdio::null())
         .output()
-        .map_err(PinError::Start)?;
+        .map_err(not_started)?;
     if !output.status.success() {
         return Err(PinError::Clone {
             base: base.to_string(),
@@ -249,46 +298,26 @@ fn removed_if_present(folder: &Path) -> io::Result<()> {
     }
 }
 
-pub(super) fn local_git(folder: &Path) -> Command {
-    let mut git = Command::new(GIT);
-    git.args(["--no-replace-objects", "-C"])
-        .arg(folder)
-        .env("GIT_DIR", GIT_FOLDER)
-        .env("GIT_NO_LAZY_FETCH", "1")
-        .env("GIT_ALLOW_PROTOCOL", "")
-        .env_remove("GIT_COMMON_DIR")
-        .env_remove("GIT_WORK_TREE")
-        .env_remove("GIT_OBJECT_DIRECTORY")
-        .env_remove("GIT_ALTERNATE_OBJECT_DIRECTORIES")
-        .env("LC_ALL", "C")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    mars_fetch::stop_with_core(&mut git);
-    git
-}
-
-pub(super) fn is_object_id(id: &str) -> bool {
-    id.len() == COMMIT_LENGTH
-        && id
-            .bytes()
-            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
-}
-
-fn head_commit(folder: &Path) -> Result<String, PinError> {
-    let output = local_git(folder)
-        .args(["rev-parse", "--verify", "HEAD"])
-        .output()
-        .map_err(PinError::Start)?;
-    let commit = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    if output.status.success() && is_object_id(&commit) {
+fn head_commit(repository: &Repository) -> Result<String, PinError> {
+    let commit = repository.head().map_err(|error| match error {
+        RepositoryError::Start(error) => not_started(error),
+        other => PinError::BadCommit(other.to_string()),
+    })?;
+    if is_object_id(&commit) {
         Ok(commit)
     } else {
         Err(PinError::BadCommit(commit))
     }
 }
 
-fn file_rank(name: &str) -> u8 {
+pub(super) fn is_object_id(name: &str) -> bool {
+    name.len() == COMMIT_LENGTH
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+pub(super) fn file_rank(name: &str) -> u8 {
     if name == BUILD_SCRIPT {
         0
     } else if name.ends_with(INSTALL_SCRIPT_SUFFIX) {

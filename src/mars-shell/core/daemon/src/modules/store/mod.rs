@@ -1,6 +1,7 @@
 mod backend;
 mod firmware_naming;
 mod firmware_waiting;
+mod package_lists;
 mod update_note;
 mod window_gate;
 
@@ -17,6 +18,7 @@ use tokio::sync::watch;
 use crate::mailbox::{Cmd, CmdError};
 use crate::module::{BoxFuture, Ctx, DEFAULT_COMMAND_TIMEOUT, Module};
 use crate::modules::settings::watched::{self, Watched};
+use crate::util::online::OnlineWatch;
 use crate::util::peer_pidfd::{self, KernelSupport};
 use crate::util::pidfd_pid;
 use backend::Backend;
@@ -34,16 +36,18 @@ const PAGE: &str = "store.page";
 const RAISE: &str = "store.raise";
 const CLOSE: &str = "store.close";
 const JOB: &str = "store.job";
+const CHECK_AUR_TIMEOUT: Duration = Duration::from_mins(5);
 const RUN: &str = "run";
 const CANCEL: &str = "cancel";
 const PLAN_TIMEOUT: Duration = Duration::from_mins(3);
 const ACTING_VERBS: [&str; 2] = [RUN, CANCEL];
-const CLIENT_OPS: [&str; 10] = [
+const CLIENT_OPS: [&str; 11] = [
     "catalog",
-    "aur_updates",
     "query",
     "shot",
     "plan",
+    "check_aur",
+    "choose_aur",
     "script",
     "news_read",
     RUN,
@@ -84,7 +88,8 @@ impl Module for Store {
 
     fn timeout(&self, verb: &str) -> Option<Duration> {
         Some(match verb {
-            "store.plan" | "store.aur_updates" => PLAN_TIMEOUT,
+            "store.check_aur" => CHECK_AUR_TIMEOUT,
+            "store.plan" | "store.choose_aur" => PLAN_TIMEOUT,
             _ => DEFAULT_COMMAND_TIMEOUT,
         })
     }
@@ -110,6 +115,9 @@ impl Module for Store {
                 firmware_waiting: WaitingMirror::started(&ctx).await,
                 opens: 0,
                 peer_pidfds,
+                online_watch: OnlineWatch::default(),
+                online: false,
+                lists_looked_for: false,
             };
             store.keep_backend_while_wanted(&ctx);
             loop {
@@ -123,8 +131,10 @@ impl Module for Store {
                         changed?;
                         store.keep_backend_while_wanted(&ctx);
                     }
+                    online = store.online_watch.changed() => store.network_now(&ctx, online),
                     ended = backend_ended(&mut store.backend), if store.backend.is_some() => {
                         store.backend = None;
+                        store.network_unwatched();
                         backend::mark_failed(&ctx, &ended);
                     }
                     seen = store.firmware_waiting.next() => {
@@ -145,6 +155,9 @@ struct Process {
     firmware_waiting: WaitingMirror,
     opens: u64,
     peer_pidfds: KernelSupport,
+    online_watch: OnlineWatch,
+    online: bool,
+    lists_looked_for: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -194,16 +207,45 @@ impl Process {
         }
         if self.backend.is_none() {
             match Backend::started(ctx, &self.open_families) {
-                Ok(backend) => self.backend = Some(backend),
+                Ok(backend) => {
+                    self.backend = Some(backend);
+                    self.online_watch.start();
+                }
                 Err(error) => return backend::mark_failed(ctx, &error.to_string()),
             }
         }
         if window && let Some(backend) = &mut self.backend {
             backend.show_catalog(ctx);
         }
+        self.look_for_lists(ctx, window);
+    }
+
+    fn network_now(&mut self, ctx: &Ctx, online: bool) {
+        let Some(backend) = &self.backend else {
+            return;
+        };
+        backend.network(ctx, online);
+        self.online = online;
+        let window = self.window_running(ctx);
+        self.look_for_lists(ctx, window);
+    }
+
+    fn look_for_lists(&mut self, ctx: &Ctx, window: bool) {
+        let wanted = window && self.online;
+        if wanted && !self.lists_looked_for {
+            package_lists::download_missing(ctx);
+        }
+        self.lists_looked_for = wanted;
+    }
+
+    fn network_unwatched(&mut self) {
+        self.online_watch.stop();
+        self.online = false;
+        self.lists_looked_for = false;
     }
 
     fn close_backend(&mut self) {
+        self.network_unwatched();
         if let Some(backend) = self.backend.take() {
             backend.close();
         }

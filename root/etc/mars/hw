@@ -2,7 +2,8 @@
 """The hardware fixes this machine needs (src/mars-hw): which fix's match fits it.
 
   hw matches             the ids whose match fits, one per line
-  hw packages            what to install for them: mars-hw-ID, then the fix's own packages
+  hw packages            what to install for them: their mars-hw-ID packages. What those need comes
+                         as their dependencies, so pacman takes it away again with the fix
   hw pluggable           the fixes plan never removes: matched by a USB device, before until_kernel
   hw why ID              the part of ID's match that fits here, or exit 1
   hw store               every fix's packages, matching or not: the ISO's package store
@@ -49,7 +50,8 @@ LAPTOP_CHASSIS = {8, 9, 10, 11, 14, 30, 31, 32}
 DISPLAY_CLASS = "0x03"
 WHEN_KEYS = {"driver", "module", "pci", "pci_driver", "usb", "dmi", "cpu", "laptop",
              "display_chips"}
-FIX_KEYS = {"name", "why", "links", "packages", "until_kernel", "after_install", "when", "unless"}
+FIX_KEYS = {"name", "part", "summary", "why", "links", "packages", "until_kernel", "after_install",
+            "when", "unless"}
 
 
 class FixError(Exception):
@@ -260,7 +262,7 @@ def load(folder):
         unknown = set(fix) - FIX_KEYS
         if unknown:
             raise FixError(f"{where}: {', '.join(sorted(unknown))} is not a fix key")
-        for key in ("name", "why"):
+        for key in ("name", "part", "summary", "why"):
             if not isinstance(fix.get(key), str) or not fix[key].strip():
                 raise FixError(f"{where}: {key} is missing")
         whens = fix.get("when")
@@ -446,7 +448,7 @@ def main(argv):
         if command == "matches":
             lines = [fix_id for fix_id, _, _ in found]
         elif command == "packages":
-            lines = fix_packages(found)
+            lines = [PACKAGE_PREFIX + fix_id for fix_id, _, _ in found]
         else:
             hit = next(((f, i) for fid, f, i in found if fid == rest[0]), None)
             if hit is None:

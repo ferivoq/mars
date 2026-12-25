@@ -82,6 +82,25 @@ pub(crate) struct Chat {
     pub id: String,
     pub name: String,
     pub unread: i64,
+    pub calls: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Phone {
+    pub device_name: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct PhonePerson {
+    pub id: String,
+    pub name: String,
+    pub numbers: Vec<PhoneNumber>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct PhoneNumber {
+    pub number: String,
+    pub label: String,
 }
 
 #[derive(Clone, Debug)]
@@ -138,6 +157,12 @@ pub(crate) trait Sources {
         Vec::new()
     }
     fn accounts(&self) -> Vec<Account> {
+        Vec::new()
+    }
+    fn phone(&self) -> Option<Phone> {
+        None
+    }
+    fn phone_people(&self) -> Vec<PhonePerson> {
         Vec::new()
     }
     fn setup_left(&self) -> Option<usize> {

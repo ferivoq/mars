@@ -49,11 +49,11 @@ Item {
             SettingsRow {
                 id: filterRow
                 readonly property string details: "This filter resets when the Store closes. It sends AUR package names to VAUR. AUR results must match a version VAUR lists as reviewed. "
-                                                  + "Installation requires an exact match for every AUR build file, including those for dependencies. "
+                                                  + "Installs and selected updates require an exact match for every AUR build file, including those for dependencies. "
                                                   + "A match doesn't guarantee safety. Read the build scripts before installing."
                 title: "VAUR filter"
                 titleLines: 2
-                sub: "AUR search and builds"
+                sub: "AUR search, installs and updates"
                 size: "tall"
                 tip: StorePlanning.id !== "" ? "Wait for the current install plan to finish." : ""
                 titleTrail: Component {

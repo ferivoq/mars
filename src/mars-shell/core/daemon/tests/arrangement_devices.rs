@@ -942,7 +942,7 @@ fn a_new_device_goes_right_of_the_rightmost_device_in_the_main_screens_row() {
 }
 
 #[test]
-fn a_device_dropped_on_another_hangs_on_it_and_moves_with_it() {
+fn a_device_dropped_on_another_hangs_on_it_and_stays_when_that_one_is_moved() {
     let Linked {
         screens,
         rt: _rt,
@@ -959,21 +959,22 @@ fn a_device_dropped_on_another_hangs_on_it_and_moves_with_it() {
     ask(
         &mut ui,
         "arrangement.place",
-        json!({"id": TABLET, "x": 1800, "y": 0}),
+        json!({"id": TABLET, "x": -1400, "y": 249}),
     )
     .unwrap();
-    assert_eq!(rect(&device(&core, TABLET)), (1800, 0, 1400, 876));
-    assert_eq!(rect(&device(&core, PHONE)), (2000, -915, 412, 915));
+    assert_eq!(rect(&device(&core, TABLET)), (-1400, 249, 1400, 876));
+    assert_eq!(rect(&device(&core, PHONE)), (1800, 249 - 915, 412, 915));
+    assert_eq!(beside(&device(&core, PHONE)), on("screen", PANEL));
     eventually(LONG_WAIT, || {
         last_placed(&fake).is_some_and(|rows| {
-            rows.contains(&(TABLET.into(), 1800, 0, 1400, 876))
-                && rows.contains(&(PHONE.into(), 2000, -915, 412, 915))
+            rows.contains(&(TABLET.into(), -1400, 249, 1400, 876))
+                && rows.contains(&(PHONE.into(), 1800, 249 - 915, 412, 915))
         })
     });
 }
 
 #[test]
-fn a_device_is_never_dropped_on_what_hangs_on_it() {
+fn a_device_dropped_on_what_hangs_on_it_swaps_places_without_a_loop() {
     let Linked {
         screens,
         rt: _rt,
@@ -987,9 +988,9 @@ fn a_device_is_never_dropped_on_what_hangs_on_it() {
         json!({"id": TABLET, "x": 2412, "y": 249 - 915}),
     )
     .unwrap();
-    assert_eq!(beside(&device(&core, TABLET)), on("screen", PANEL));
-    assert_eq!(beside(&device(&core, PHONE)), on("device", TABLET));
-    assert!(!arranged(&screens).contains("beside_device = \"phone-key\""));
+    assert_eq!(beside(&device(&core, TABLET)), on("device", PHONE));
+    assert_eq!(beside(&device(&core, PHONE)), on("screen", PANEL));
+    assert!(!arranged(&screens).contains("beside_device = \"tablet-key\""));
 }
 
 #[test]

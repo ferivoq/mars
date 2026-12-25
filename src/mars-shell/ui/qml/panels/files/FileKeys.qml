@@ -14,20 +14,53 @@ QtObject {
             browser.menuAtCursor()
             return true
         }
-        const arrow = event.key === Qt.Key_Up || event.key === Qt.Key_Down
-        const tab = event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab
-        const line = tab || (control && (arrow || shift)) ? 0 : ListKeys.step(event)
-        if (line !== 0) {
-            browser.step(line * (arrow ? across : 1), shift)
+        if (alongHistory(event))
+            return true
+        if (event.key === Qt.Key_Up && event.modifiers & Qt.AltModifier) {
+            browser.goUp()
             return true
         }
-        return control ? withControl(event) : withoutControl(event, across)
+        const arrowed = arrowStep(event, across)
+        if (arrowed !== 0) {
+            if (control && !shift)
+                browser.roam(arrowed)
+            else
+                browser.step(arrowed, event.modifiers)
+            return true
+        }
+        const tab = event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab
+        const line = tab || (control && shift) ? 0 : ListKeys.step(event)
+        if (line !== 0) {
+            browser.step(line, event.modifiers)
+            return true
+        }
+        return control ? withControl(event) : withoutControl(event)
+    }
+
+    function arrowStep(event: KeyEvent, across: int): int {
+        const beside = across > 1 ? 1 : 0
+        return { [Qt.Key_Up]: -across, [Qt.Key_Down]: across, [Qt.Key_Left]: -beside, [Qt.Key_Right]: beside }[event.key] ?? 0
+    }
+
+    function alongHistory(event: KeyEvent): bool {
+        const alt = (event.modifiers & ~Qt.KeypadModifier) === Qt.AltModifier
+        const back = event.key === Qt.Key_Back || (alt && event.key === Qt.Key_Left)
+        const forward = event.key === Qt.Key_Forward || (alt && event.key === Qt.Key_Right)
+        if (browser.jumping || !(back || forward))
+            return false
+        browser.history.go(back ? -1 : 1)
+        return true
     }
 
     function anywhere(event: KeyEvent): bool {
-        if (event.key !== Qt.Key_L || event.modifiers !== Qt.ControlModifier)
+        if (alongHistory(event))
+            return true
+        if (event.key === Qt.Key_L && event.modifiers === Qt.ControlModifier)
+            browser.jumpFromHere()
+        else if (event.key === Qt.Key_F2 && event.modifiers === Qt.NoModifier)
+            browser.startRename()
+        else
             return false
-        browser.jumpFromHere()
         return true
     }
 
@@ -35,10 +68,8 @@ QtObject {
         const shift = event.modifiers & Qt.ShiftModifier
         if (views[event.key] !== undefined)
             browser.setView(views[event.key])
-        else if (event.key === Qt.Key_Up)
-            browser.goUp()
-        else if (event.key === Qt.Key_Down)
-            browser.open(browser.cursor)
+        else if (event.key === Qt.Key_Space)
+            browser.toggleCursor()
         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
             browser.acceptAsked()
         else if (event.key === Qt.Key_F)
@@ -54,14 +85,9 @@ QtObject {
         return true
     }
 
-    function withoutControl(event: KeyEvent, across: int): bool {
-        const moves = { [Qt.Key_Left]: across > 1 ? -1 : 0, [Qt.Key_Right]: across > 1 ? 1 : 0 }
-        if (moves[event.key])
-            browser.step(moves[event.key], event.modifiers)
-        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+    function withoutControl(event: KeyEvent): bool {
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
             browser.open(browser.cursor)
-        else if (event.key === Qt.Key_F2)
-            browser.startRename()
         else if (event.key === Qt.Key_Delete)
             event.modifiers & Qt.ShiftModifier ? browser.askedToDelete(browser.chosen) : browser.trashChosen()
         else if (event.key === Qt.Key_Space)

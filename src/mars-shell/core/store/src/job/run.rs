@@ -68,7 +68,7 @@ impl<R: Fn(Report)> Drop for Run<R> {
         }
         self.progress.ended_unexpectedly();
         let after = match self.progress.changes() {
-            Changes::Packages { .. } => After::Nothing,
+            Changes::Packages => After::Nothing,
             Changes::Firmware => After::RereadFirmware,
         };
         self.report_end(after);

@@ -21,8 +21,8 @@ double monotonicNow()
 
 bool presenting(QQuickWindow *window)
 {
-    return window
-           && (window->isVisible() || window->property(FrameClock::kDrawnOffscreen).toBool());
+    return window &&
+           (window->isVisible() || window->property(FrameClock::kDrawnOffscreen).toBool());
 }
 
 QQuickWindow *windowOf(QObject *object)
@@ -58,9 +58,8 @@ bool FrameClock::springsMoving(QQuickWindow *window)
 {
     auto *clock =
         window ? window->findChild<FrameClock *>(QString(), Qt::FindDirectChildrenOnly) : nullptr;
-    return clock && std::any_of(clock->m_items.begin(), clock->m_items.end(), [](Animated *a) {
-               return dynamic_cast<Spring *>(a) != nullptr;
-           });
+    return clock && std::any_of(clock->m_items.begin(), clock->m_items.end(),
+                                [](Animated *a) { return dynamic_cast<Spring *>(a) != nullptr; });
 }
 
 FrameClock::FrameClock(QQuickWindow *window) : QObject(window), m_window(window)

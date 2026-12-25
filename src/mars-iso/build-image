@@ -19,7 +19,7 @@ bin=$work/installer-bin
 
 need_root
 [ -e "$work/built-root" ] || die "no finished root in $work (run build-root)"
-need_tools mkfs.btrfs btrfstune repo-add mksquashfs minisign veritysetup cargo pacman curl sha256sum
+need_tools mkfs.btrfs btrfstune repo-add mksquashfs minisign veritysetup cargo pacman curl sha256sum gpg
 compgen -G "$store/*.pkg.tar.zst" >/dev/null || die "the package store $store is empty"
 
 # The installer's programs and the seal tool, built from the bundle's commit: the engine carries
@@ -119,7 +119,31 @@ usr_nsec=${usr_nsec/./}
 for stamp in etc/.updated var/.updated; do
   printf 'TIMESTAMP_NSEC=%s\n' "$usr_nsec" >"$tree/@/$stamp"
 done
+# The clock's floor, systemd's clock-epoch: a computer whose clock starts before this file's time
+# (a flat clock battery) is set to it at boot, the live system and the installed one alike, and
+# the installer sets it again before the keyring. gpg refuses a key or signature made after its
+# clock, and the install is offline, so the floor is the newest time any key in the image's
+# keyrings or any signature in the store was made, and never before the commit. Made before the
+# times are pinned (its folder is pinned with the rest), dated after
+epoch=$tree/@/usr/lib/clock-epoch
+: >"$epoch"
+floor=$SOURCE_DATE_EPOCH
+gpg_home=$work/floor-gnupg
+rm -rf "$gpg_home"
+install -d -m 0700 "$gpg_home"
+for file in "$tree"/@/usr/share/pacman/keyrings/*.gpg "$store"/*.sig; do
+  [ -e "$file" ] || continue
+  packets=$(gpg --homedir "$gpg_home" --batch --list-packets -- "$file" 2>/dev/null) || [ -n "$packets" ] ||
+    die "gpg can't read $file"
+  while read -r made; do
+    ((made <= floor)) || floor=$made
+  done < <(sed -n 's/.*, created \([0-9]\+\),.*/\1/p' <<<"$packets")
+done
+rm -rf "$gpg_home"
+compgen -G "$tree/@/usr/share/pacman/keyrings/*.gpg" >/dev/null || die "the image has no pacman keyring"
+((floor <= $(date +%s))) || die "a key or signature in the image was made after this build's clock: $(date --utc --date="@$floor")"
 find "$tree" -newermt "@$SOURCE_DATE_EPOCH" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
+touch -d "@$floor" "$epoch"
 truncate -s "$(($(du -sb "$tree" | cut -f1) * 2))" "$raw"
 btrfs_uuid=$(derived_uuid btrfs)
 mkfs.btrfs --quiet --rootdir "$tree" --compress zstd:15 --shrink --metadata single --features block-group-tree \

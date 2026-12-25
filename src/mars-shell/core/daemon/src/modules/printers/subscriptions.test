@@ -1,0 +1,12 @@
+{
+	OPERATION Get-Subscriptions
+	GROUP operation-attributes-tag
+	ATTR charset attributes-charset utf-8
+	ATTR language attributes-natural-language en
+	ATTR uri printer-uri $uri
+	ATTR name requesting-user-name $user
+	ATTR boolean my-subscriptions true
+	ATTR keyword requested-attributes notify-recipient-uri,notify-events,notify-lease-duration
+	STATUS successful-ok
+	STATUS client-error-not-found
+}

@@ -41,8 +41,7 @@ bool VariableCheck::stored(const QString &name, const QString &expression)
     QSignalSpy stores(&m_engine, &Engine::stored);
     QSignalSpy failures(&m_engine, &Engine::storeFailed);
     m_engine.store(name, expression);
-    return QTest::qWaitFor([&] { return !stores.isEmpty() || !failures.isEmpty(); },
-                           kAnswerWait) &&
+    return QTest::qWaitFor([&] { return !stores.isEmpty() || !failures.isEmpty(); }, kAnswerWait) &&
            failures.isEmpty() && stores.first().first().toString() == name;
 }
 

@@ -1,0 +1,358 @@
+# Written by generate from GeoNames (https://www.geonames.org), CC BY 4.0.
+# zone, codes; most people first
+Asia/Shanghai	CST
+Asia/Kolkata	IST
+Asia/Tokyo	JST
+America/Sao_Paulo	BRT
+Asia/Karachi	PKT
+America/New_York	EST|EDT|ET
+Europe/Istanbul	TRT
+Africa/Lagos	WAT
+Europe/Moscow	MSK
+Asia/Jakarta	WIB
+Asia/Manila	PST
+Europe/Berlin	CET|CEST
+America/Mexico_City	CST
+Europe/London	GMT|BST
+America/Chicago	CST|CDT|CT
+Asia/Tehran	IRST
+Asia/Bangkok	ICT
+Africa/Johannesburg	SAST
+Asia/Seoul	KST
+Africa/Cairo	EET|EEST
+America/Los_Angeles	PST|PDT|PT
+Europe/Madrid	CET|CEST
+Asia/Ho_Chi_Minh	ICT
+Asia/Dhaka	BST
+America/Bogota	COT
+Europe/Rome	CET|CEST
+Europe/Kyiv	EET|EEST
+Asia/Kuala_Lumpur	MYT
+Europe/Paris	CET|CEST
+Asia/Baghdad
+America/Caracas
+Asia/Taipei	CST
+America/Toronto	EST|EDT
+Asia/Hong_Kong	HKT
+Asia/Riyadh	AST
+Africa/Luanda	WAT
+Africa/Casablanca
+Europe/Warsaw	CET|CEST
+America/Fortaleza
+America/Lima	PET
+Africa/Dar_es_Salaam	EAT
+Africa/Kinshasa	WAT
+Africa/Algiers	CET
+Asia/Yangon
+Africa/Addis_Ababa	EAT
+Africa/Abidjan	GMT
+Africa/Nairobi	EAT
+Africa/Lubumbashi	CAT
+America/Santiago	CLT
+Asia/Yekaterinburg
+Europe/Amsterdam	CET|CEST
+Asia/Dubai	GST
+America/Bahia
+Asia/Pyongyang	KST
+Asia/Makassar	WITA
+America/Havana	CDT
+America/Argentina/Buenos_Aires	ART
+Africa/Khartoum	CAT
+Asia/Singapore	SGT
+America/Guayaquil
+Africa/Accra	GMT
+Europe/Bucharest	EET|EEST
+Asia/Damascus
+Africa/Dakar	GMT
+Africa/Kampala	EAT
+America/Monterrey	CST
+Europe/Budapest	CET|CEST
+Australia/Sydney	AEDT|AEST
+Australia/Melbourne	AEDT|AEST
+Asia/Almaty
+America/Denver	MST|MDT|MT
+Europe/Brussels	CET|CEST
+America/Argentina/Cordoba
+America/Recife
+Asia/Kabul
+Africa/Maputo	CAT
+Asia/Jerusalem	IST|IDT
+Africa/Lusaka	CAT
+Africa/Douala	WAT
+America/Belem
+Asia/Urumqi
+America/La_Paz
+Africa/Bamako	GMT
+America/Santo_Domingo	AST
+Asia/Tashkent	UZT
+Africa/Tunis	CET
+America/Guatemala	CST
+Europe/Stockholm	CET|CEST
+Asia/Aden
+Africa/Conakry	GMT
+America/Phoenix	MST
+Europe/Lisbon	WET|WEST
+America/Vancouver	MST
+Europe/Athens	EET|EEST
+Europe/Minsk
+Africa/Mogadishu	EAT
+Africa/Ouagadougou	GMT
+Indian/Antananarivo	EAT
+Africa/Tripoli	EET
+Europe/Prague	CET|CEST
+Asia/Kathmandu	NPT
+Australia/Brisbane	AEST
+Europe/Belgrade	CET|CEST
+Asia/Baku
+America/Port-au-Prince	EST|EDT
+Europe/Helsinki	EET|EEST
+Pacific/Auckland	NZDT|NZST
+Europe/Vienna	CET|CEST
+Asia/Amman
+America/Maceio
+America/Tegucigalpa	CST
+Africa/Harare	CAT
+Asia/Beirut	EET|EEST
+America/Detroit	EST|EDT
+Asia/Colombo	SLST
+America/Merida	CST
+Asia/Phnom_Penh
+Europe/Sofia	EET|EEST
+Asia/Kuching
+Africa/Porto-Novo	WAT
+America/Manaus
+Europe/Copenhagen	CET|CEST
+Asia/Samarkand
+America/Tijuana	PST|PDT
+Africa/Brazzaville	WAT
+Africa/Niamey	WAT
+America/Asuncion
+Europe/Samara
+America/Edmonton	CST
+Europe/Zurich	CET|CEST
+Africa/Ndjamena	WAT
+Asia/Muscat
+Europe/Oslo	CET|CEST
+Africa/Lome	GMT
+Australia/Perth	AWST
+Africa/Blantyre	CAT
+America/Cuiaba
+America/Mazatlan	MST
+Africa/Kigali	CAT
+Asia/Yerevan
+Asia/Ashgabat
+Europe/Dublin	GMT|IST
+America/Indiana/Indianapolis	EST|EDT
+America/Managua	CST
+Asia/Krasnoyarsk
+Africa/Bangui	WAT
+Asia/Dushanbe
+America/El_Salvador	CST
+Europe/Bratislava	CET|CEST
+Asia/Vladivostok
+Asia/Jayapura	WIT
+America/Montevideo
+America/Campo_Grande
+Asia/Novokuznetsk
+Asia/Bishkek
+Asia/Irkutsk
+America/Hermosillo	MST
+Asia/Tbilisi
+Africa/Nouakchott	GMT
+Africa/Monrovia	GMT
+America/Argentina/Salta
+Asia/Novosibirsk
+Europe/Vilnius	EET|EEST
+America/Jamaica	EST
+Atlantic/Canary	WET|WEST
+Europe/Sarajevo	CET|CEST
+America/Matamoros	CST|CDT
+Europe/Volgograd	MSK
+Asia/Pontianak	WIB
+Europe/Skopje	CET|CEST
+Africa/Freetown	GMT
+Africa/Libreville	WAT
+Australia/Adelaide	ACDT|ACST
+Europe/Saratov
+America/Panama	EST
+Africa/Juba	CAT
+Europe/Simferopol	MSK
+Asia/Kuwait
+Europe/Zagreb	CET|CEST
+Europe/Tirane	CET|CEST
+America/Puerto_Rico	AST
+Pacific/Honolulu	HST
+Asia/Qatar
+Asia/Vientiane
+America/Porto_Velho
+America/Winnipeg	EST
+America/Chihuahua	CST
+America/Ciudad_Juarez	MST|MDT
+Europe/Chisinau	EET|EEST
+America/Costa_Rica	CST
+Asia/Ulaanbaatar
+Asia/Hebron	EET|EEST
+Asia/Barnaul
+America/Santarem
+America/Cancun	EST
+Africa/Djibouti	EAT
+Africa/Banjul	GMT
+Africa/Gaborone	CAT
+Africa/Bujumbura	CAT
+Asia/Omsk
+Asia/Macau	CST
+Europe/Riga	EET|EEST
+Asia/Gaza	EET|EEST
+Europe/Tallinn	EET|EEST
+Africa/Windhoek	CAT
+America/Regina	CST
+America/Kentucky/Louisville	EST|EDT
+Africa/Bissau	GMT
+Asia/Yakutsk
+America/Araguaina
+America/Halifax	AST|ADT
+Asia/Bahrain
+Europe/Ulyanovsk
+Indian/Reunion
+Africa/Asmara	EAT
+America/Rio_Branco
+America/Argentina/Tucuman
+Asia/Tomsk
+Europe/Kirov	MSK
+America/Boise	MST|MDT
+Africa/Maseru	SAST
+America/Argentina/Mendoza
+Indian/Mauritius
+Asia/Nicosia	EET|EEST
+Europe/Kaliningrad	EET
+Europe/Astrakhan
+Asia/Aqtobe
+Pacific/Port_Moresby
+America/Argentina/Catamarca
+Europe/Ljubljana	CET|CEST
+America/Boa_Vista
+Asia/Qostanay
+America/Argentina/San_Juan
+Asia/Qyzylorda
+Asia/Chita
+America/Port_of_Spain	AST
+America/Paramaribo
+America/Argentina/Jujuy
+Europe/Podgorica	CET|CEST
+Australia/Hobart	AEDT|AEST
+Africa/Malabo	WAT
+Asia/Atyrau
+America/Moncton	AST|ADT
+Africa/El_Aaiun
+America/Anchorage	AKST|AKDT
+Asia/Oral
+Pacific/Fiji
+Asia/Sakhalin
+America/Nassau	EST|EDT
+America/Guyana
+Asia/Dili
+Asia/Aqtau
+America/St_Johns	NST|NDT
+America/Argentina/San_Luis
+Atlantic/Cape_Verde
+America/Guadeloupe	AST
+Asia/Kamchatka
+Atlantic/Reykjavik	GMT
+America/Martinique	AST
+America/Argentina/Rio_Gallegos
+America/Argentina/La_Rioja
+Asia/Brunei
+Atlantic/Madeira	WET|WEST
+Australia/Darwin	ACST
+Pacific/Guadalcanal
+Africa/Mbabane	SAST
+Asia/Thimphu
+America/Cayenne
+America/Curacao	AST
+America/Eirunepe
+Europe/Malta	CET|CEST
+Indian/Mayotte	EAT
+Pacific/Noumea
+America/Punta_Arenas
+America/Belize	CST
+Europe/Luxembourg	CET|CEST
+America/Glace_Bay	AST|ADT
+Asia/Hovd
+Pacific/Guam	ChST
+Indian/Comoro	EAT
+Asia/Famagusta	EET|EEST
+America/Argentina/Ushuaia
+Indian/Maldives
+America/Barbados	AST
+Asia/Magadan
+America/Aruba	AST
+Africa/Ceuta	CET|CEST
+Pacific/Tahiti
+America/St_Thomas	AST
+America/Coyhaique
+Pacific/Efate
+Africa/Sao_Tome	GMT
+America/Antigua	AST
+America/Ojinaga	CST|CDT
+Europe/Monaco	CET|CEST
+America/St_Vincent	AST
+Pacific/Saipan	ChST
+Pacific/Majuro
+America/St_Lucia	AST
+America/Cayman	EST
+Pacific/Apia
+Pacific/Tarawa
+Pacific/Bougainville
+Europe/Andorra	CET|CEST
+America/Bahia_Banderas	CST
+America/Juneau	AKST|AKDT
+America/Whitehorse	MST
+Europe/Jersey	GMT|BST
+America/Grand_Turk	EST|EDT
+Europe/Gibraltar	CET|CEST
+Europe/Isle_of_Man	GMT|BST
+Indian/Mahe
+Pacific/Tongatapu
+America/Dawson_Creek	MST
+America/North_Dakota/New_Salem	CST|CDT
+Atlantic/Azores
+Australia/Broken_Hill	ACDT|ACST
+America/Swift_Current	CST
+America/Dominica	AST
+Europe/Guernsey	GMT|BST
+Asia/Anadyr
+America/Indiana/Vincennes	EST|EDT
+America/Nuuk
+Pacific/Rarotonga
+Atlantic/Faroe	WET|WEST
+America/St_Kitts	AST
+Pacific/Pago_Pago	SST
+Europe/Mariehamn	EET|EEST
+America/Kralendijk	AST
+America/Tortola	AST
+America/Grenada	AST
+Pacific/Pohnpei
+Pacific/Funafuti
+America/Miquelon
+America/St_Barthelemy	AST
+America/Marigot	AST
+Europe/Vaduz	CET|CEST
+Europe/San_Marino	CET|CEST
+Arctic/Longyearbyen	CET|CEST
+Atlantic/Stanley
+America/Anguilla	AST
+America/Lower_Princes	AST
+Indian/Christmas
+Pacific/Wallis
+Pacific/Nauru
+America/Montserrat	AST
+Atlantic/Bermuda	AST|ADT
+Pacific/Norfolk
+Europe/Vatican	CET|CEST
+Atlantic/St_Helena	GMT
+Pacific/Niue
+Indian/Cocos
+Pacific/Pitcairn
+Indian/Kerguelen
+Atlantic/South_Georgia
+Pacific/Palau

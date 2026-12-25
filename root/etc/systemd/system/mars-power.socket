@@ -1,5 +1,5 @@
 [Unit]
-Description=mars power: the power mode, charge limit and firmware switches, for wheel
+Description=mars power: the power mode, charge limit, firmware switches and when a sleep hibernates, for wheel
 Documentation=file:///usr/lib/mars/root/power
 
 [Socket]

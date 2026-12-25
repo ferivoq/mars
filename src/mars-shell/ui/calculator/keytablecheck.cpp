@@ -22,8 +22,8 @@ QStringList labels(const KeyBlock &block)
 
 QList<KeyBlock> everyBlock()
 {
-    return QList<KeyBlock>{simpleFunctions(), simplePad(), scientificFunctions(), scientificPad()}
-           + boardGroups();
+    return QList<KeyBlock>{simpleFunctions(), simplePad(), scientificFunctions(), scientificPad()} +
+           boardGroups();
 }
 
 Key keyLabelled(const QString &label)
@@ -76,9 +76,9 @@ void KeyTableCheck::simpleStacked()
     QCOMPARE(simpleFunctions().rows(), 2);
     QCOMPARE(simplePad().columns, 4);
     QCOMPARE(labels(simplePad()),
-             QStringList({u"AC"_s, kBackspaceIcon, u"%"_s, u"÷"_s, u"7"_s, u"8"_s, u"9"_s, u"×"_s,
-                          u"4"_s, u"5"_s, u"6"_s, u"−"_s, u"1"_s, u"2"_s, u"3"_s, u"+"_s, u"±"_s,
-                          u"0"_s, u"."_s, u"="_s}));
+             QStringList({u"AC"_s, kBackspaceIcon, u"%"_s, u"÷"_s, u"7"_s, u"8"_s, u"9"_s,
+                          u"×"_s,  u"4"_s,         u"5"_s, u"6"_s, u"−"_s, u"1"_s, u"2"_s,
+                          u"3"_s,  u"+"_s,         u"±"_s, u"0"_s, u"."_s, u"="_s}));
     QCOMPARE(simplePad().rows(), 5);
 }
 
@@ -86,15 +86,15 @@ void KeyTableCheck::scientificStacked()
 {
     QCOMPARE(scientificFunctions().columns, 5);
     QCOMPARE(labels(scientificFunctions()),
-             QStringList({u"⇧"_s,  u"∫"_s,   u"Σ"_s,  kMatrixIcon, u"→x"_s,  u"sin"_s, u"cos"_s,
-                          u"tan"_s, u"ln"_s,  u"log"_s, u"x²"_s,     u"xʸ"_s,  u"√x"_s,  u"x⁻¹"_s,
-                          u"n!"_s,  u"π"_s,   u"("_s,   u")"_s,      u"EXP"_s, u"mod"_s}));
+             QStringList({u"⇧"_s,   u"∫"_s,  u"Σ"_s,   kMatrixIcon, u"→x"_s,  u"sin"_s, u"cos"_s,
+                          u"tan"_s, u"ln"_s, u"log"_s, u"x²"_s,     u"xʸ"_s,  u"√x"_s,  u"x⁻¹"_s,
+                          u"n!"_s,  u"π"_s,  u"("_s,   u")"_s,      u"EXP"_s, u"mod"_s}));
     QCOMPARE(scientificFunctions().rows(), 4);
     QCOMPARE(scientificPad().columns, 5);
     QCOMPARE(labels(scientificPad()),
-             QStringList({u"7"_s, u"8"_s, u"9"_s, kBackspaceIcon, u"AC"_s, u"4"_s, u"5"_s, u"6"_s,
-                          u"×"_s, u"÷"_s, u"1"_s, u"2"_s, u"3"_s, u"+"_s, u"−"_s, u"0"_s, u"."_s,
-                          u"±"_s, u"Ans"_s, u"="_s}));
+             QStringList({u"7"_s, u"8"_s, u"9"_s, kBackspaceIcon, u"AC"_s,  u"4"_s, u"5"_s,
+                          u"6"_s, u"×"_s, u"÷"_s, u"1"_s,         u"2"_s,   u"3"_s, u"+"_s,
+                          u"−"_s, u"0"_s, u"."_s, u"±"_s,         u"Ans"_s, u"="_s}));
     QCOMPARE(scientificPad().rows(), 4);
 }
 
@@ -120,12 +120,11 @@ void KeyTableCheck::fullBoardGroups()
                           u"lcm"_s, u"π"_s, u"e"_s, u"EXP"_s, u"%"_s}));
     QCOMPARE(groups[4].name, u"Matrices"_s);
     QCOMPARE(groups[4].columns, 3);
-    QCOMPARE(labels(groups[4]), QStringList({kMatrixIcon, u"det"_s, u"A⁻¹"_s, u"Aᵀ"_s, u"rank"_s,
-                                             u"trace"_s}));
+    QCOMPARE(labels(groups[4]),
+             QStringList({kMatrixIcon, u"det"_s, u"A⁻¹"_s, u"Aᵀ"_s, u"rank"_s, u"trace"_s}));
     QCOMPARE(groups[5].name, u"Variables"_s);
     QCOMPARE(groups[5].columns, 3);
-    QCOMPARE(labels(groups[5]),
-             QStringList({u"→x"_s, u"M+"_s, u"M−"_s, u"MR"_s, u"("_s, u")"_s}));
+    QCOMPARE(labels(groups[5]), QStringList({u"→x"_s, u"M+"_s, u"M−"_s, u"MR"_s, u"("_s, u")"_s}));
 }
 
 void KeyTableCheck::everyNamedKeyExists()
@@ -183,37 +182,74 @@ void KeyTableCheck::onlyTheSpecKeysHaveSecondFunctions()
             if (key.hasSecondFunction())
                 withSecond << key.label;
     withSecond.sort();
-    QStringList expected = {u"x²"_s, u"xʸ"_s, u"√x"_s, u"x⁻¹"_s, u"n!"_s, u"sin"_s,
-                            u"cos"_s, u"tan"_s, u"ln"_s, u"log"_s, u"π"_s, u"mod"_s,
-                            u"∫"_s, u"Σ"_s, kMatrixIcon, u"→x"_s, u"±"_s};
+    QStringList expected = {u"x²"_s,  u"xʸ"_s,  u"√x"_s,     u"x⁻¹"_s, u"n!"_s, u"sin"_s,
+                            u"cos"_s, u"tan"_s, u"ln"_s,     u"log"_s, u"π"_s,  u"mod"_s,
+                            u"∫"_s,   u"Σ"_s,   kMatrixIcon, u"→x"_s,  u"±"_s};
     expected.sort();
     QCOMPARE(withSecond, expected);
 }
 
 void KeyTableCheck::everyInsertingKeyInsertsItsOwnText()
 {
-    const QHash<QString, QString> expected = {
-        {u"0"_s, u"0"_s},        {u"1"_s, u"1"_s},          {u"2"_s, u"2"_s},
-        {u"3"_s, u"3"_s},        {u"4"_s, u"4"_s},          {u"5"_s, u"5"_s},
-        {u"6"_s, u"6"_s},        {u"7"_s, u"7"_s},          {u"8"_s, u"8"_s},
-        {u"9"_s, u"9"_s},        {u"."_s, u"."_s},          {u"+"_s, u"+"_s},
-        {u"−"_s, u"−"_s},        {u"×"_s, u"×"_s},          {u"÷"_s, u"÷"_s},
-        {u"%"_s, u"%"_s},        {u"("_s, u"("_s},          {u")"_s, u")"_s},
-        {u"x²"_s, u"^2"_s},      {u"x³"_s, u"^3"_s},        {u"xʸ"_s, u"^"_s},
-        {u"√x"_s, u"√("_s},      {u"∛x"_s, u"cbrt("_s},     {u"ʸ√x"_s, u"root(▢; ▢)"_s},
-        {u"x⁻¹"_s, u"^(−1)"_s},  {u"|x|"_s, u"abs("_s},     {u"n!"_s, u"!"_s},
-        {u"nCr"_s, u"comb(▢; ▢)"_s}, {u"nPr"_s, u"perm(▢; ▢)"_s},
-        {u"sin"_s, u"sin("_s},   {u"cos"_s, u"cos("_s},     {u"tan"_s, u"tan("_s},
-        {u"sin⁻¹"_s, u"asin("_s}, {u"cos⁻¹"_s, u"acos("_s}, {u"tan⁻¹"_s, u"atan("_s},
-        {u"sinh"_s, u"sinh("_s}, {u"cosh"_s, u"cosh("_s},   {u"tanh"_s, u"tanh("_s},
-        {u"ln"_s, u"ln("_s},     {u"log"_s, u"log("_s},     {u"eˣ"_s, u"e^("_s},
-        {u"10ˣ"_s, u"10^("_s},   {u"π"_s, u"π"_s},          {u"e"_s, u"e"_s},
-        {u"EXP"_s, u"E"_s},      {u"mod"_s, u" mod "_s},    {u"gcd"_s, u"gcd(▢; ▢)"_s},
-        {u"lcm"_s, u"lcm(▢; ▢)"_s}, {u"∫"_s, u"integrate(▢; ▢; ▢)"_s},
-        {u"d/dx"_s, u"diff(▢; x)"_s}, {u"Σ"_s, u"sum(▢; ▢; ▢)"_s},
-        {u"Π"_s, u"product(▢; ▢; ▢)"_s}, {u"det"_s, u"det("_s}, {u"A⁻¹"_s, u"inverse("_s},
-        {u"Aᵀ"_s, u"transpose("_s}, {u"rank"_s, u"rk("_s}, {u"trace"_s, u"trace("_s},
-        {u"Ans"_s, u"Ans"_s},    {u"MR"_s, u"M"_s}};
+    const QHash<QString, QString> expected = {{u"0"_s, u"0"_s},
+                                              {u"1"_s, u"1"_s},
+                                              {u"2"_s, u"2"_s},
+                                              {u"3"_s, u"3"_s},
+                                              {u"4"_s, u"4"_s},
+                                              {u"5"_s, u"5"_s},
+                                              {u"6"_s, u"6"_s},
+                                              {u"7"_s, u"7"_s},
+                                              {u"8"_s, u"8"_s},
+                                              {u"9"_s, u"9"_s},
+                                              {u"."_s, u"."_s},
+                                              {u"+"_s, u"+"_s},
+                                              {u"−"_s, u"−"_s},
+                                              {u"×"_s, u"×"_s},
+                                              {u"÷"_s, u"÷"_s},
+                                              {u"%"_s, u"%"_s},
+                                              {u"("_s, u"("_s},
+                                              {u")"_s, u")"_s},
+                                              {u"x²"_s, u"^2"_s},
+                                              {u"x³"_s, u"^3"_s},
+                                              {u"xʸ"_s, u"^"_s},
+                                              {u"√x"_s, u"√("_s},
+                                              {u"∛x"_s, u"cbrt("_s},
+                                              {u"ʸ√x"_s, u"root(▢; ▢)"_s},
+                                              {u"x⁻¹"_s, u"^(−1)"_s},
+                                              {u"|x|"_s, u"abs("_s},
+                                              {u"n!"_s, u"!"_s},
+                                              {u"nCr"_s, u"comb(▢; ▢)"_s},
+                                              {u"nPr"_s, u"perm(▢; ▢)"_s},
+                                              {u"sin"_s, u"sin("_s},
+                                              {u"cos"_s, u"cos("_s},
+                                              {u"tan"_s, u"tan("_s},
+                                              {u"sin⁻¹"_s, u"asin("_s},
+                                              {u"cos⁻¹"_s, u"acos("_s},
+                                              {u"tan⁻¹"_s, u"atan("_s},
+                                              {u"sinh"_s, u"sinh("_s},
+                                              {u"cosh"_s, u"cosh("_s},
+                                              {u"tanh"_s, u"tanh("_s},
+                                              {u"ln"_s, u"ln("_s},
+                                              {u"log"_s, u"log("_s},
+                                              {u"eˣ"_s, u"e^("_s},
+                                              {u"10ˣ"_s, u"10^("_s},
+                                              {u"π"_s, u"π"_s},
+                                              {u"e"_s, u"e"_s},
+                                              {u"EXP"_s, u"E"_s},
+                                              {u"mod"_s, u" mod "_s},
+                                              {u"gcd"_s, u"gcd(▢; ▢)"_s},
+                                              {u"lcm"_s, u"lcm(▢; ▢)"_s},
+                                              {u"∫"_s, u"integrate(▢; ▢; ▢)"_s},
+                                              {u"d/dx"_s, u"diff(▢; x)"_s},
+                                              {u"Σ"_s, u"sum(▢; ▢; ▢)"_s},
+                                              {u"Π"_s, u"product(▢; ▢; ▢)"_s},
+                                              {u"det"_s, u"det("_s},
+                                              {u"A⁻¹"_s, u"inverse("_s},
+                                              {u"Aᵀ"_s, u"transpose("_s},
+                                              {u"rank"_s, u"rk("_s},
+                                              {u"trace"_s, u"trace("_s},
+                                              {u"Ans"_s, u"Ans"_s},
+                                              {u"MR"_s, u"M"_s}};
     QSet<QString> seen;
     for (const KeyBlock &block : everyBlock())
         for (const Key &key : block.keys) {

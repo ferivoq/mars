@@ -5,10 +5,14 @@ mod catalog;
 #[path = "serve/vaur.rs"]
 mod vaur;
 
+use std::env;
 use std::fs;
+use std::fs::File;
+use std::fs::Permissions;
 use std::io::BufRead;
 use std::io::BufReader;
 use std::io::Write;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Child;
@@ -231,7 +235,7 @@ fn write_list(db_folder: &Path, packages: &[(&str, &str)], changed: SystemTime) 
         .unwrap();
     let repo_db = mars_pacman::db_file(&sync_folder, &first_repo);
     fs::write(&repo_db, mars_pacman::fixtures::desc_tar(packages)).unwrap();
-    fs::File::options()
+    File::options()
         .write(true)
         .open(repo_db)
         .unwrap()
@@ -251,13 +255,27 @@ impl Store {
     }
 
     fn started_with(test: &str, packages: impl FnOnce(&Path)) -> Store {
+        Store::started_beside(test, packages, &env::var("PATH").unwrap())
+    }
+
+    fn started_unreached(test: &str) -> Store {
+        let bin = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{test}-bin"));
+        fs::create_dir_all(&bin).unwrap();
+        let curl = bin.join("curl");
+        fs::write(&curl, "#!/bin/sh\nexit 7\n").unwrap();
+        fs::set_permissions(&curl, Permissions::from_mode(0o755)).unwrap();
+        let path = format!("{}:{}", bin.display(), env::var("PATH").unwrap());
+        Store::started_beside(test, |_| {}, &path)
+    }
+
+    fn started_beside(test: &str, packages: impl FnOnce(&Path), path: &str) -> Store {
         let cache = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(test);
         fs::create_dir_all(cache.join("mars/store")).unwrap();
         fs::write(cache.join("mars/store/catalog-v1.mcat"), catalog_bytes()).unwrap();
         let pacman = cache.join("pacman");
         fs::create_dir_all(pacman.join("local")).unwrap();
         packages(&pacman);
-        Store::launched(&cache, &[])
+        Store::launched(&cache, &[("PATH", Path::new(path))])
     }
 
     fn launched(cache: &Path, env: &[(&str, &Path)]) -> Store {
@@ -322,6 +340,49 @@ fn ids(rows: &Value, key: &str) -> Vec<String> {
         .iter()
         .map(|row| row[key].as_str().unwrap().to_string())
         .collect()
+}
+
+#[test]
+fn an_unreached_catalog_server_does_not_make_the_store_offline() {
+    let test = "unreached-catalog";
+    let mut store = Store::started_unreached(test);
+    let catalog = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(test)
+        .join("mars/store/catalog-v1.mcat");
+    File::options()
+        .write(true)
+        .open(catalog)
+        .unwrap()
+        .set_modified(SystemTime::UNIX_EPOCH)
+        .unwrap();
+    store.call(1, "follow", &json!({}));
+    store.call(2, "network", &json!({"online": true}));
+    store.call(3, "catalog", &json!({}));
+    let state = store.pushed("store", |state| state["catalog"]["unreached"] == true);
+    assert_eq!(state["online"], true);
+    assert_eq!(state["catalog"]["ready"], true);
+    store.call(4, "network", &json!({"online": false}));
+    let state = store.pushed("store", |state| state["online"] == false);
+    assert_eq!(state["catalog"]["unreached"], false);
+    store.finished();
+}
+
+#[test]
+fn an_aur_page_that_failed_offline_is_looked_up_again_when_the_network_returns() {
+    let page = "store.app/pkg:firefox-esr-bin";
+    let mut store = Store::started_unreached("aur-again");
+    store.call(1, "follow", &json!({}));
+    store.call(2, "network", &json!({"online": false}));
+    store.call(
+        3,
+        "open",
+        &json!({"topic": page, "args": ["pkg:firefox-esr-bin"]}),
+    );
+    store.pushed(page, |shown| shown["live"] == "failed");
+    store.call(4, "network", &json!({"online": true}));
+    store.pushed(page, |shown| shown["live"] == "loading");
+    store.pushed(page, |shown| shown["live"] == "failed");
+    store.finished();
 }
 
 #[test]
@@ -434,7 +495,7 @@ fn installed_lists_app_updates_as_rows_and_folds_system_packages() {
     let installed = store.pushed("store.installed", |_| true);
     assert_eq!(
         installed["updates"],
-        json!({"count": 3, "apps": 1, "system": 2, "bytes": 110_150_000, "restart": true})
+        json!({"count": 3, "apps": 1, "aur": 0, "system": 2, "bytes": 110_150_000, "restart": true})
     );
     assert_eq!(installed["count"], 2);
     assert_eq!(installed["summary"], "3 updates · 111 MB · restart needed");

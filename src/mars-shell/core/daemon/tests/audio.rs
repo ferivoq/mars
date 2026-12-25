@@ -522,6 +522,28 @@ fn an_edit_is_saved_and_reaches_the_chain(
     assert_eq!(refused.code, "bad_request");
 }
 
+fn dropped_edits_come_back_until_the_next_change(core: &Core, ui: &mut Client) {
+    let mut done = |verb: &str, args: Value| {
+        ui.call(verb, args).unwrap().unwrap();
+        effects(core)
+    };
+    let warm = json!({"device": "t_sink_a", "name": "warm"});
+    done("audio.effects.preset", warm);
+    let fourth_band = json!({"device": "t_sink_a", "path": "/2/bands/1/gain", "value": 4});
+    let edited = done("audio.effects.set", fourth_band)["devices"]["t_sink_a"].clone();
+    assert_eq!(edited["edited"], true);
+    let clear = json!({"device": "t_sink_a", "name": "clear"});
+    assert_eq!(
+        done("audio.effects.preset", clear.clone())["undoable"],
+        true
+    );
+    let back = done("audio.effects.undo", json!({}));
+    assert_eq!(back["devices"]["t_sink_a"], edited);
+    done("audio.effects.preset", clear);
+    let quieter = json!({"device": "t_sink_a", "path": "/0/on", "value": false});
+    assert_eq!(done("audio.effects.set", quieter)["undoable"], false);
+}
+
 fn own_presets_and_output_settings(core: &Core, ui: &mut Client) {
     let speaker = json!({"device": "t_sink_a"});
     let with = |extra: Value| {
@@ -542,7 +564,7 @@ fn own_presets_and_output_settings(core: &Core, ui: &mut Client) {
         .call("audio.effects.save", with(json!({"name": "warm"})))
         .unwrap()
         .unwrap_err();
-    assert_eq!(refused.code, "bad_request");
+    assert_eq!(refused.code, "exists");
     ui.call(
         "audio.effects.output",
         with(json!({"balance": -2, "loud": true})),
@@ -558,17 +580,25 @@ fn own_presets_and_output_settings(core: &Core, ui: &mut Client) {
         .unwrap()
         .unwrap();
     ui.call(
-        "audio.effects.arrange",
-        json!({"preset": "Desk", "before": "warm"}),
+        "audio.effects.rename",
+        json!({"name": "Desk", "to": "Loft"}),
     )
     .unwrap()
     .unwrap();
-    assert_eq!(effects(core)["preset_order"][0], "Desk");
-    ui.call("audio.effects.forget", json!({"name": "Desk"}))
+    assert_eq!(effects(core)["devices"]["t_sink_a"]["preset"], "Loft");
+    ui.call("audio.effects.forget", json!({"name": "Loft"}))
         .unwrap()
         .unwrap();
-    assert_eq!(effects(core)["preset_order"][0], "warm");
-    assert_eq!(effects(core)["devices"]["t_sink_a"]["edited"], true);
+    let forgotten = effects(core);
+    assert_eq!(forgotten["own_presets"], json!([]));
+    assert_eq!(forgotten["devices"]["t_sink_a"]["preset"], Value::Null);
+    assert_eq!(forgotten["devices"]["t_sink_a"]["edited"], true);
+    assert_eq!(forgotten["undoable"], true);
+    ui.call("audio.effects.undo", json!({})).unwrap().unwrap();
+    let back = effects(core);
+    assert_eq!(back["own_presets"], json!(["Loft"]));
+    assert_eq!(back["devices"]["t_sink_a"]["preset"], "Loft");
+    assert_eq!(back["undoable"], false);
 }
 
 fn the_chain_follows_the_default_output(pw: &PipeWire, core: &Core, bin: &Path, sound: &Path) {
@@ -633,6 +663,7 @@ fn effects_run_only_for_the_default_output_and_only_when_on() {
     .unwrap();
     eventually(LONG_WAIT, || last_chain_call(&bin, "stop"));
     assert!(chain_text(&sound).is_none());
+    dropped_edits_come_back_until_the_next_change(&core, &mut ui);
     drop(core);
     drop(pw);
     fs::remove_dir_all(&base).ok();

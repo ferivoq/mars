@@ -52,7 +52,7 @@ impl Module for Sounds {
 
     fn latest_key(&self, verb: &str, args: &Value) -> Option<String> {
         match verb {
-            "sounds.play" | "sounds.front" => None,
+            "sounds.play" | "sounds.ring" | "sounds.front" => None,
             "sounds.pick" => Some(format!("{verb}/{}", args["event"])),
             "sounds.volume" => Some(format!("{verb}/{}", args["group"])),
             _ => Some(verb.to_string()),

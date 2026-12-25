@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# learn: Everyday: Start an app in a systemd scope of its own, as the launcher does
+# learn: For scripts: Start an app the way the launcher does
+#   mars-app APP        By the name of its desktop entry
+#   mars-app -t         A new terminal window
+#   mars-app -m TYPE    The default app for a file type
+#   sample: mars-app -t
+# Everything it takes:
 #   mars-app ID[.desktop][:ACTION] [FILE...]   an installed app (its desktop entry), an action of
 #                                              it, opening files
 #   mars-app --login ID                        an app that opens at login: an ID no longer

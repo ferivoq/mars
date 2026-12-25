@@ -13,6 +13,7 @@ Item {
     property real tintInset: 0
     property size tickReach
     property rect arrivingBox
+    property rect fileBox
     property Item nameSlot: null
     property real nameAlign: 0
     property real nameSize: Tokens.body
@@ -26,14 +27,17 @@ Item {
     function onTick(position: point): bool {
         return position.x < tickReach.width && position.y < tickReach.height
     }
+    function lifts(position: point): bool {
+        return !browser.multiple || chosenHere
+            || (position.x >= fileBox.x && position.x < fileBox.x + fileBox.width
+                && position.y >= fileBox.y && position.y < fileBox.y + fileBox.height)
+    }
     function tap(modifiers: int, position: point, touch: bool): void {
-        forceActiveFocus()
+        browser.focusList()
         if (ticking && (touch || onTick(position)))
             browser.toggle(index)
-        else if (picks && !(modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))
-            picked()
         else if (ancestor)
-            browser.goTo(file.kind === "folder" ? file.path : browser.folder)
+            picked()
         else
             browser.choose(index, modifiers)
     }
@@ -52,8 +56,11 @@ Item {
         anchors.fill: parent
         anchors.margins: fileItem.tintInset
         chosen: fileItem.chosenHere
-        hovered: hover.hovered || carry.hot
+        hovered: hover.hovered
+        taking: carry.lit
+        cueing: carry.cueing
         cursor: !fileItem.ancestor && fileItem.browser.cursor === fileItem.index
+        ringed: cursor && fileItem.browser.roaming
     }
 
     Loader {
@@ -75,8 +82,10 @@ Item {
         z: 1
         browser: fileItem.browser
         file: fileItem.file.id === "" ? null : fileItem.file
-        choosable: !fileItem.ancestor
         into: fileItem.file.kind === "folder" && !fileItem.browser.inArchive ? fileItem.file.path : ""
+        opens: true
+        takes: at => fileItem.lifts(at)
+        onPassed: at => fileItem.browser.armBox(fileItem, at)
     }
     HoverHandler { id: hover }
     TapHandler {

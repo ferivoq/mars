@@ -26,7 +26,7 @@ core/daemon/src/modules/welcome/CONTEXT.md). Facts the code can't show:
   out of its card.
 - A fresh machine has no catalog and the Store window may never open. Welcome asks for the
   first download when the backend is ready and the catalog is missing. Once a download
-  fails, only the shared `CatalogStatus` offers retries (store/CONTEXT.md), so a failure
+  fails, the backend handles retries and `CatalogStatus` offers Try again, so a failure
   doesn't immediately trigger another request. A row waiting for its page has only `id` and
   `name`.
 - The fingerprint row follows `fingerprint` while its page shows and, while the window is open,

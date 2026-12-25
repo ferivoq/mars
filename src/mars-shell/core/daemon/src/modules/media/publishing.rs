@@ -99,6 +99,7 @@ impl Watcher {
             None => now,
         };
         now["music_wallpaper"] = Value::Bool(self.music_wallpaper.is_some());
+        now["any_playing"] = Value::Bool(self.players.any_playing());
         self.ctx.state("media.now", now);
     }
 

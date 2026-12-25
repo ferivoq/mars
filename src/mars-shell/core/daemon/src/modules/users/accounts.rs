@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::Path;
 use std::time::Duration;
 
 use serde::de::DeserializeOwned;
@@ -14,15 +15,20 @@ const SERVICE: &str = "org.freedesktop.Accounts";
 const PATH: &str = "/org/freedesktop/Accounts";
 const ACCOUNTS: &str = "org.freedesktop.Accounts";
 const USER: &str = "org.freedesktop.Accounts.User";
+const LOGIND: &str = "org.freedesktop.login1";
+const LOGIND_PATH: &str = "/org/freedesktop/login1";
+const LOGIND_MANAGER: &str = "org.freedesktop.login1.Manager";
+const LOGIND_USER: &str = "org.freedesktop.login1.User";
+const SIGNED_IN: [&str; 2] = ["online", "active"];
 const STANDARD: i32 = 0;
 const ADMINISTRATOR: i32 = 1;
-const REMOVE_HOME: bool = false;
 const NO_HINT: &str = "";
 const CHANGES_QUEUE: usize = 64;
 const READ_WITHIN: Duration = Duration::from_secs(10);
 const ASK_WITHIN: Duration = Duration::from_mins(5);
 
 type Properties = HashMap<String, OwnedValue>;
+type LogindUser = (u32, String, OwnedObjectPath);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Person {
@@ -31,7 +37,9 @@ pub(super) struct Person {
     pub name: String,
     pub full_name: String,
     pub picture: String,
+    pub home: String,
     pub admin: bool,
+    pub last_sign_in: Option<i64>,
 }
 
 impl Person {
@@ -45,7 +53,11 @@ impl Person {
             name: field(properties, "UserName").as_str()?.to_string(),
             full_name: text(properties, "RealName"),
             picture: text(properties, "IconFile"),
+            home: text(properties, "HomeDirectory"),
             admin: field(properties, "AccountType").as_i64() == Some(i64::from(ADMINISTRATOR)),
+            last_sign_in: field(properties, "LoginTime")
+                .as_i64()
+                .filter(|&seconds| seconds > 0),
         })
     }
 
@@ -55,7 +67,9 @@ impl Person {
             "name": self.name,
             "full_name": self.full_name,
             "picture": self.picture,
+            "home": self.home,
             "admin": self.admin,
+            "last_sign_in": self.last_sign_in,
         })
     }
 }
@@ -88,10 +102,24 @@ impl People {
         self.others.iter().find(|person| person.uid == uid)
     }
 
+    pub(super) fn home_holds_another(&self, person: &Person) -> bool {
+        self.others
+            .iter()
+            .chain([&self.me])
+            .filter(|other| other.uid != person.uid)
+            .any(|other| Path::new(&other.home).starts_with(&person.home))
+    }
+
     pub(super) fn administrators(&self) -> usize {
         let others = self.others.iter().filter(|person| person.admin).count();
         others + usize::from(self.me.admin)
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum HomeFolder {
+    Kept,
+    Deleted,
 }
 
 pub(super) struct NewAccount<'a> {
@@ -172,9 +200,22 @@ impl Accounts {
         Ok(path.to_string())
     }
 
-    pub(super) async fn remove(&self, person: &Person) -> Result<(), CallError> {
-        let body = (i64::from(person.uid), REMOVE_HOME);
+    pub(super) async fn remove(&self, person: &Person, home: HomeFolder) -> Result<(), CallError> {
+        let body = (i64::from(person.uid), home == HomeFolder::Deleted);
         self.ask(PATH, ACCOUNTS, "DeleteUser", &body).await
+    }
+
+    pub(super) async fn signed_in(&self, person: &Person) -> Result<bool, CallError> {
+        let manager = logind(LOGIND_PATH, LOGIND_MANAGER);
+        let users: Vec<LogindUser> = self.within(manager, "ListUsers", &(), READ_WITHIN).await?;
+        let Some((_, _, path)) = users.iter().find(|(uid, _, _)| *uid == person.uid) else {
+            return Ok(false);
+        };
+        let user = logind(path.as_str(), objmgr::PROPERTIES);
+        let properties: Properties = self
+            .within(user, "GetAll", &(LOGIND_USER,), READ_WITHIN)
+            .await?;
+        Ok(SIGNED_IN.contains(&text(&properties, "State").as_str()))
     }
 
     pub(super) async fn remove_made(&self, path: &str) -> Result<(), CallError> {
@@ -183,7 +224,7 @@ impl Accounts {
                 "the new account reads as a system account".into(),
             ))
         })?;
-        self.remove(&made).await
+        self.remove(&made, HomeFolder::Kept).await
     }
 
     pub(super) async fn changes(&self) -> zbus::Result<MessageStream> {
@@ -248,6 +289,78 @@ fn target<'a>(path: &'a str, interface: &'a str) -> Target<'a> {
     }
 }
 
+fn logind<'a>(path: &'a str, interface: &'a str) -> Target<'a> {
+    Target {
+        service: LOGIND,
+        path,
+        interface,
+    }
+}
+
 fn account_type(admin: bool) -> i32 {
     if admin { ADMINISTRATOR } else { STANDARD }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn properties(login_time: i64) -> Properties {
+        [
+            ("Uid", OwnedValue::from(1001_u64)),
+            (
+                "UserName",
+                OwnedValue::from(zbus::zvariant::Str::from_static("bob")),
+            ),
+            ("LoginTime", OwnedValue::from(login_time)),
+        ]
+        .into_iter()
+        .map(|(name, value)| (name.to_string(), value))
+        .collect()
+    }
+
+    #[test]
+    fn an_account_nobody_signed_in_to_has_no_last_sign_in() {
+        let of = |login_time| {
+            Person::of("/bob", &properties(login_time))
+                .unwrap()
+                .last_sign_in
+        };
+        assert_eq!(of(0), None);
+        assert_eq!(of(1_798_000_000), Some(1_798_000_000));
+    }
+
+    fn person(uid: u32, home: &str) -> Person {
+        Person {
+            path: format!("/{uid}"),
+            uid,
+            name: format!("user{uid}"),
+            full_name: String::new(),
+            picture: String::new(),
+            home: home.to_string(),
+            admin: false,
+            last_sign_in: None,
+        }
+    }
+
+    #[test]
+    fn a_home_that_is_or_contains_anothers_holds_another() {
+        let with_home = |home| People {
+            me: person(1000, "/home/alice"),
+            others: vec![person(1001, home), person(1002, "/srv/team/charlie")],
+        };
+        for (home, holds) in [
+            ("/home/bob", false),
+            ("/home/alice", true),
+            ("/srv/team", true),
+            ("/srv/tea", false),
+        ] {
+            let people = with_home(home);
+            assert_eq!(
+                people.home_holds_another(&people.others[0]),
+                holds,
+                "{home}"
+            );
+        }
+    }
 }

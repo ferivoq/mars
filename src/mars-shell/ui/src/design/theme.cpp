@@ -3,8 +3,8 @@
 #include <QCoreApplication>
 #include <QFile>
 #include <QJSEngine>
-#include <QStandardPaths>
 #include <QRegularExpression>
+#include <QStandardPaths>
 #include <optional>
 
 #include "core/client.h"
@@ -19,14 +19,22 @@ namespace {
 const QHash<QString, QColor> &shippedPalette()
 {
     static const QHash<QString, QColor> c = {
-        {u"bg"_s, QColor(0x2E3440)},        {u"bg_alt"_s, QColor(0x3B4252)},
-        {u"surface"_s, QColor(0x434C5E)},   {u"overlay"_s, QColor(0x4C566A)},
-        {u"fg"_s, QColor(0xD8DEE9)},        {u"fg_alt"_s, QColor(0xE5E9F0)},
-        {u"fg_bright"_s, QColor(0xECEFF4)}, {u"teal"_s, QColor(0x8FBCBB)},
-        {u"accent"_s, QColor(0x88C0D0)},    {u"accent_alt"_s, QColor(0x81A1C1)},
-        {u"accent_dim"_s, QColor(0x5E81AC)}, {u"red"_s, QColor(0xBF616A)},
-        {u"orange"_s, QColor(0xD08770)},    {u"yellow"_s, QColor(0xEBCB8B)},
-        {u"green"_s, QColor(0xA3BE8C)},     {u"purple"_s, QColor(0xB48EAD)},
+        {u"bg"_s, QColor(0x2E3440)},
+        {u"bg_alt"_s, QColor(0x3B4252)},
+        {u"surface"_s, QColor(0x434C5E)},
+        {u"overlay"_s, QColor(0x4C566A)},
+        {u"fg"_s, QColor(0xD8DEE9)},
+        {u"fg_alt"_s, QColor(0xE5E9F0)},
+        {u"fg_bright"_s, QColor(0xECEFF4)},
+        {u"teal"_s, QColor(0x8FBCBB)},
+        {u"accent"_s, QColor(0x88C0D0)},
+        {u"accent_alt"_s, QColor(0x81A1C1)},
+        {u"accent_dim"_s, QColor(0x5E81AC)},
+        {u"red"_s, QColor(0xBF616A)},
+        {u"orange"_s, QColor(0xD08770)},
+        {u"yellow"_s, QColor(0xEBCB8B)},
+        {u"green"_s, QColor(0xA3BE8C)},
+        {u"purple"_s, QColor(0xB48EAD)},
         {u"border_glow"_s, QColor::fromRgba(0xAE88C0D0)},
     };
     return c;
@@ -72,8 +80,8 @@ constexpr double kDarkBelowLuminance = 0.5;
 
 QVariantMap renderedColors()
 {
-    QFile file(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-               + u"/mars/theme/colors.css"_s);
+    QFile file(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) +
+               u"/mars/theme/colors.css"_s);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
         return {};
     static const QRegularExpression definition(uR"(@define-color\s+(\S+)\s+([^;\n]+))"_s);
@@ -108,8 +116,10 @@ Theme *Theme::create(QQmlEngine *engine, QJSEngine *)
 }
 
 Theme::Theme(const QString &part, QObject *parent)
-    : QObject(parent), m_part(part), m_colors(paletteFrom(renderedColors())),
-      m_dark(isDarkBackground(m_colors.value(u"bg"_s)))
+    : QObject(parent)
+    , m_part(part)
+    , m_colors(paletteFrom(renderedColors()))
+    , m_dark(isDarkBackground(m_colors.value(u"bg"_s)))
 {
     m_blendTimer.setTimerType(Qt::PreciseTimer);
     m_blendTimer.setInterval(kBlendFrame);
@@ -134,7 +144,8 @@ void Theme::reload()
 {
     if (!m_topic || !m_topic->ready)
         return;
-    const QVariantMap look = m_part.isEmpty() ? m_topic->state : m_topic->state.value(m_part).toMap();
+    const QVariantMap look =
+        m_part.isEmpty() ? m_topic->state : m_topic->state.value(m_part).toMap();
     if (look.isEmpty())
         return;
     show(paletteFrom(look.value(u"colors"_s).toMap()), look.value(u"dark"_s, true).toBool());
@@ -172,7 +183,8 @@ void Theme::blendStep()
     motion::stiffness(feel.x(), feel.y(), k, c);
     const bool moving = motion::step(m_blendDone, m_blendSpeed, 1, k, c, dt);
     for (auto it = m_blendTo.begin(); it != m_blendTo.end(); ++it)
-        m_colors.insert(it.key(), mix(m_blendFrom.value(it.key(), it.value()), it.value(), m_blendDone));
+        m_colors.insert(it.key(),
+                        mix(m_blendFrom.value(it.key(), it.value()), it.value(), m_blendDone));
     if (!moving) {
         m_colors = m_blendTo;
         m_blendTimer.stop();

@@ -51,6 +51,7 @@ pub(crate) struct SleepDue {
     grace_at: Option<Instant>,
     check_at: Option<Instant>,
     hot_checks: u32,
+    music_playing: bool,
 }
 
 impl SleepDue {
@@ -62,7 +63,7 @@ impl SleepDue {
         now: Instant,
     ) -> Next {
         let due = self.due.map_or(due, |already| already.max(due));
-        if !held(due.held_by()) || limits.battery_low {
+        if !self.waits(due, held) || limits.battery_low {
             return self.slept();
         }
         self.due = Some(due);
@@ -79,17 +80,41 @@ impl SleepDue {
         let Some(due) = self.due else {
             return;
         };
-        if held(due.held_by()) {
+        if self.waits(due, held) {
             self.grace_at = None;
         } else {
             self.grace_at.get_or_insert(now + GRACE);
         }
     }
 
+    pub(crate) fn music_changed(
+        &mut self,
+        playing: bool,
+        held: impl Fn(What) -> bool,
+        now: Instant,
+    ) {
+        if playing == self.music_playing {
+            return;
+        }
+        self.music_playing = playing;
+        if self.due == Some(Due::Idle) {
+            self.since = Some(now);
+        }
+        self.holds_changed(held, now);
+    }
+
+    fn waits(&self, due: Due, held: impl Fn(What) -> bool) -> bool {
+        held(due.held_by()) || (due == Due::Idle && self.music_playing)
+    }
+
+    fn waits_for_music(&self) -> bool {
+        self.due == Some(Due::Idle) && self.music_playing
+    }
+
     pub(crate) fn grace_over(&mut self, held: impl Fn(What) -> bool) -> Next {
         self.grace_at = None;
         match self.due {
-            Some(due) if !held(due.held_by()) => self.slept(),
+            Some(due) if !self.waits(due, held) => self.slept(),
             _ => Next::Wait,
         }
     }
@@ -104,10 +129,8 @@ impl SleepDue {
         } else {
             0
         };
-        if now.duration_since(since) > HOLD_AT_MOST
-            || limits.battery_low
-            || self.hot_checks >= HOT_CHECKS_IN_A_ROW
-        {
+        let held_too_long = !self.waits_for_music() && now.duration_since(since) > HOLD_AT_MOST;
+        if held_too_long || limits.battery_low || self.hot_checks >= HOT_CHECKS_IN_A_ROW {
             return self.slept();
         }
         self.check_at = Some(now + CHECK_EVERY);
@@ -127,7 +150,10 @@ impl SleepDue {
     }
 
     fn no_longer_due(&mut self) {
-        *self = SleepDue::default();
+        *self = SleepDue {
+            music_playing: self.music_playing,
+            ..SleepDue::default()
+        };
     }
 
     fn slept(&mut self) -> Next {
@@ -237,6 +263,46 @@ mod tests {
         assert_eq!(due.checked(hot, start), Next::Wait);
         assert_eq!(due.checked(hot, start), Next::Wait);
         assert_eq!(due.checked(hot, start), Next::Sleep);
+    }
+
+    #[test]
+    fn music_keeps_idle_sleep_waiting_as_long_as_it_plays_and_a_minute_more() {
+        let start = Instant::now();
+        let long_after = start + HOLD_AT_MOST * 2;
+        let mut due = SleepDue::default();
+        due.music_changed(true, none, start);
+        assert_eq!(due.due(Due::Idle, none, CALM, start), Next::Wait);
+        assert_eq!(due.checked(CALM, long_after), Next::Wait);
+        due.music_changed(false, none, long_after);
+        assert_eq!(due.grace_at(), Some(long_after + GRACE));
+        assert_eq!(due.checked(CALM, long_after + CHECK_EVERY), Next::Wait);
+        assert_eq!(due.grace_over(none), Next::Sleep);
+    }
+
+    #[test]
+    fn music_between_songs_goes_on_waiting() {
+        let now = Instant::now();
+        let mut due = SleepDue::default();
+        due.music_changed(true, none, now);
+        due.due(Due::Idle, none, CALM, now);
+        due.music_changed(false, none, now);
+        due.music_changed(true, none, now);
+        assert_eq!(due.grace_at(), None);
+    }
+
+    #[test]
+    fn music_keeps_neither_a_shut_lid_nor_a_low_battery_awake() {
+        let now = Instant::now();
+        let low = Limits {
+            battery_low: true,
+            ..CALM
+        };
+        let mut due = SleepDue::default();
+        due.music_changed(true, none, now);
+        assert_eq!(due.due(Due::ShutLid, none, CALM, now), Next::Sleep);
+        assert_eq!(due.due(Due::Idle, none, CALM, now), Next::Wait);
+        assert_eq!(due.checked(low, now + CHECK_EVERY), Next::Sleep);
+        assert_eq!(due.due(Due::Idle, none, CALM, now), Next::Wait);
     }
 
     #[test]

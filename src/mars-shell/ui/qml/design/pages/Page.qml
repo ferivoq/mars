@@ -7,16 +7,42 @@ Item {
     property string title: ""
     property string backName: title
     property string backTo
+    property bool holdsNested: false
+    property real keptScroll: 0
     property Pages pages: null
+    property Pages nested: null
+    readonly property bool barShown: title !== "" && !(pages && pages.folded)
+    readonly property Page shownPage: nested ? barPageOf(nested.currentPage) : page
+    readonly property Page leavingShown: nested && nested.leavingPage ? barPageOf(nested.leavingPage) : null
+    readonly property real arrivedShare: nested && nested.currentPage ? nested.shownShare(nested.currentPage.x) : 1
+    readonly property real leavingShare: leavingShown ? nested.shownShare(nested.leavingPage.x) : 0
     property Component trail: null
     property real navTop: 0
     property real navInset: 0
     default property alias content: body.data
     implicitHeight: body.childrenRect.height
 
+    function barPageOf(inner: Page): Page {
+        return inner && inner.name !== "main" ? inner : page
+    }
+    function backLabelOf(shown: Page): string {
+        if (shown.backTo === "")
+            return ""
+        return (shown === page ? pages : nested).backNameOf(shown)
+    }
+
+    component BarTitle: Txt {
+        property real room
+        anchors.centerIn: parent
+        width: Math.min(implicitWidth, room)
+        elide: Text.ElideRight
+        font.weight: Font.DemiBold
+    }
+
     Item {
         id: navbar
-        visible: page.title !== ""
+        readonly property real titleRoom: width - 2 * Math.max(backButton.width, trailer.width)
+        visible: page.barShown
         x: page.navInset
         y: page.navTop
         width: page.width - 2 * page.navInset
@@ -34,24 +60,36 @@ Item {
                 height: parent.height
                 spacing: 2
                 Glyph { height: parent.height; text: Tokens.glyphBack; color: Theme.accent; font.pixelSize: Tokens.body }
-                Txt { height: parent.height; text: page.backTo === "" ? "" : page.pages.backNameOf(page); color: Theme.accent }
+                Txt { id: backLabel; height: parent.height; text: page.backLabelOf(page.shownPage); color: Theme.accent; opacity: page.arrivedShare }
+            }
+            Txt {
+                x: backRow.x + backLabel.x
+                height: parent.height
+                visible: page.leavingShown !== null
+                text: page.leavingShown ? page.backLabelOf(page.leavingShown) : ""
+                color: Theme.accent
+                opacity: page.leavingShare
             }
             HoverHandler { id: backHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: page.pages.stepBack() }
         }
-        Txt {
-            anchors.centerIn: parent
-            width: Math.min(implicitWidth, parent.width - 2 * Math.max(backButton.width, trailer.width))
-            elide: Text.ElideRight
-            text: page.title
-            font.weight: Font.DemiBold
+        BarTitle {
+            room: navbar.titleRoom
+            text: page.shownPage.title
+            opacity: page.arrivedShare
+        }
+        BarTitle {
+            room: navbar.titleRoom
+            visible: page.leavingShown !== null
+            text: page.leavingShown ? page.leavingShown.title : ""
+            opacity: page.leavingShare
         }
         Loader {
             id: trailer
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            sourceComponent: page.trail
-            active: page.trail !== null
+            sourceComponent: page.shownPage.trail
+            active: page.barShown && page.shownPage.trail !== null
         }
     }
     Item {

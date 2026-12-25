@@ -14,10 +14,10 @@ struct Version {
     version: String,
 }
 
-pub(in crate::aur) struct Reviews(HashMap<String, Version>);
+pub(super) struct Reviews(HashMap<String, Version>);
 
 impl Reviews {
-    pub(in crate::aur) fn matches(&self, name: &str, base: &str, version: &str) -> bool {
+    pub(super) fn matches(&self, name: &str, base: &str, version: &str) -> bool {
         self.0
             .get(name)
             .is_some_and(|entry| entry.base == base && entry.version == version)

@@ -50,6 +50,8 @@ const ACTIVE_WINDOW_EVENTS: &[&str] = &[
     "focusedmonv2",
 ];
 
+const KEYBOARD_LAYOUT_SWITCHED: &str = "activelayout";
+const KEY_SHOWN: &[u8] = b"custom>>mars-key ";
 const TOUCHPAD_TOUCHED: &str = "marstouch";
 const OPAQUE_TOGGLED: &[u8] = b"custom>>mars-opaque";
 
@@ -67,6 +69,8 @@ pub(super) struct Changed {
     pub(super) window_events: Vec<WindowEvent>,
     pub(super) config_loads: usize,
     pub(super) status_changes: usize,
+    pub(super) layout_switches: usize,
+    pub(super) keys_shown: Vec<String>,
 }
 
 impl Changed {
@@ -83,6 +87,8 @@ impl Changed {
         window_events: Vec::new(),
         config_loads: 1,
         status_changes: 0,
+        layout_switches: 1,
+        keys_shown: Vec::new(),
     };
 
     pub(super) fn reading(layout: bool, active_window: bool, plugins: bool) -> Changed {
@@ -100,6 +106,11 @@ impl Changed {
         self.layout |= LAYOUT_EVENTS.contains(&name);
         self.config_loads += usize::from(name == CONFIG_RELOADED);
         self.status_changes += usize::from(name == plugins::STATUS_CHANGED);
+        self.layout_switches += usize::from(name == KEYBOARD_LAYOUT_SWITCHED);
+        if let Some(shown) = line.strip_prefix(KEY_SHOWN) {
+            self.keys_shown
+                .push(String::from_utf8_lossy(shown).trim().to_string());
+        }
         self.touches += u64::from(name == TOUCHPAD_TOUCHED);
         self.active_window |=
             ACTIVE_WINDOW_EVENTS.contains(&name) || line.trim_ascii_end() == OPAQUE_TOGGLED;

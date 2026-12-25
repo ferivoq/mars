@@ -29,6 +29,8 @@ QtObject {
         PanelSlot { name: "inbox"; InboxPeek {} },
         PanelSlot { name: "messages"; InboxWindow {} },
         PanelSlot { name: "inbox-call"; warm: true; CallCard {} },
+        PanelSlot { name: "bluetooth-nearby"; warm: true; NearbyCard {} },
+        PanelSlot { name: "call-ask"; CallAsk {} },
         PanelSlot { name: "lens"; Lens {} },
         PanelSlot { id: setupSlot; name: "setup"; Setup {} },
         PanelSlot { name: "welcome"; Welcome {} },
@@ -38,7 +40,7 @@ QtObject {
         PanelSlot { id: shareSlot; name: "share"; SharePicker {} },
         Topic { id: extensions; name: "ext" },
         Instantiator {
-            model: (extensions.data.installed ?? []).filter(extension => extension.on === true).reduce((parts, extension) => parts.concat(extension.parts ?? []), []).filter(part => part.layer !== "bar")
+            model: (extensions.data.installed ?? []).filter(extension => extension.on === true).reduce((parts, extension) => parts.concat(extension.parts ?? []), []).filter(part => part.layer === "panel" || part.layer === "card")
             delegate: PanelSlot {
                 required property var modelData
                 name: modelData.surface

@@ -30,6 +30,9 @@ WindowDialog {
     function askWithAlternative(heading: string, words: string, actionName: string, then: var, alternativeName: string, otherwise: var): void {
         put({ heading: heading, words: words, actionName: actionName, answered: ifConfirmed(then), destroying: false, alternativeName: alternativeName, otherwise: otherwise })
     }
+    function tell(heading: string, words: string): void {
+        put({ heading: heading, words: words, actionName: "", answered: null, destroying: false })
+    }
     function put(question: var): void {
         if (isOpen)
             waiting = waiting.concat([question])
@@ -82,7 +85,7 @@ WindowDialog {
     }
 
     cardWidth: alternative === "" ? askWidth : Tokens.windowDialogWidth
-    firstFocus: destroys ? cancelButton : alternative !== "" ? alternativeButton : confirmButton
+    firstFocus: destroys || action === "" ? cancelButton : alternative !== "" ? alternativeButton : confirmButton
     onDismissed: settle(false)
 
     Txt {
@@ -94,7 +97,7 @@ WindowDialog {
     buttons: [
         Button {
             id: cancelButton
-            kind: "plain"
+            kind: dialog.action === "" ? "primary" : "plain"
             filled: true
             text: dialog.cancelText
             onClicked: dialog.finish(false)
@@ -108,6 +111,7 @@ WindowDialog {
         },
         Button {
             id: confirmButton
+            visible: dialog.action !== ""
             kind: dialog.destroys || dialog.alternative !== "" ? "plain" : "primary"
             filled: dialog.destroys || dialog.alternative !== ""
             tone: dialog.destroys ? "danger" : ""

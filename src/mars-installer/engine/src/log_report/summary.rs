@@ -1,19 +1,20 @@
 use std::fmt::Write as _;
 
 use mars_install_proto::Failure;
+use mars_redaction::Redaction;
+use mars_redaction::cut;
+use mars_redaction::most_that_fit;
 
 use super::LogFacts;
 use super::LogLine;
 use super::link::fits;
 use super::link::link_to;
-use super::redaction::Redaction;
 use crate::wire_name::wire_name;
 
 const TITLE: &str = "Mars install report";
 const LOG_MARK: &str = "--- log";
 const STDERR_INDENT: &str = "  ";
 const LINE_CHARS: usize = 160;
-const CUT_MARK: char = '…';
 const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub(super) struct Summary {
@@ -49,7 +50,7 @@ impl Summary {
             .iter()
             .map(|line| format!("{STDERR_INDENT}{line}"));
         let log = lines.iter().map(|line| line.text.to_owned());
-        let shown = |line: String| cut(&redaction.redact(&line));
+        let shown = |line: String| cut(&redaction.redact(&line), LINE_CHARS);
         Self {
             header: header.into_iter().map(shown).collect(),
             stderr: stderr.map(shown).collect(),
@@ -97,25 +98,6 @@ fn cut_to_fit(text: &str) -> String {
     most_that_fit(ends.len(), link_of).unwrap_or_else(|| link_to(""))
 }
 
-fn most_that_fit(count: usize, link_of: impl Fn(usize) -> Option<String>) -> Option<String> {
-    if count == 0 {
-        return None;
-    }
-    let mut best = link_of(1)?;
-    let (mut low, mut high) = (2, count);
-    while low <= high {
-        let middle = low + (high - low) / 2;
-        match link_of(middle) {
-            Some(link) => {
-                best = link;
-                low = middle + 1;
-            }
-            None => high = middle - 1,
-        }
-    }
-    Some(best)
-}
-
 fn failed_line(failure: &Failure) -> String {
     let mut line = String::from("failed:");
     if let Some(step) = &failure.step {
@@ -131,11 +113,4 @@ fn failed_line(failure: &Failure) -> String {
         }
     }
     line
-}
-
-fn cut(line: &str) -> String {
-    match line.char_indices().nth(LINE_CHARS) {
-        Some((end, _)) => format!("{}{CUT_MARK}", &line[..end]),
-        None => line.to_owned(),
-    }
 }

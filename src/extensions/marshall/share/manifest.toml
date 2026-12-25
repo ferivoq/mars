@@ -1,0 +1,16 @@
+name = "Marshall"
+summary = "Sound mode, equalizer, noise control, Stack mode and battery."
+devices = "Marshall speakers and headphones"
+wake = "devices"
+commands = ["set", "retry", "set_up"]
+
+[topics]
+marshall = "state"
+
+[uses]
+topics = ["bluetooth.devices"]
+
+[[ui]]
+name = "page"
+file = "MarshallPage.qml"
+layer = "device"

@@ -1,0 +1,49 @@
+---
+import { release } from "~/data/release";
+import { actionVariants } from "~/ui/action";
+import { Icon } from "~/ui/Icon";
+
+type Props = { class?: string };
+
+const { iso } = release;
+const main = actionVariants({ tone: "sky" });
+const ghost = actionVariants({ tone: "ghost" });
+---
+
+<div class:list={["flex flex-col items-center gap-4 text-center", Astro.props.class]}>
+	<div class="flex flex-wrap items-center justify-center gap-3">
+		{
+			iso ? (
+				<a href={iso.url} class={main}>
+					<Icon name="download" size={19} />
+					Download ISO
+				</a>
+			) : null
+		}
+		<a href={release.tryUrl} class={iso ? ghost : main}>
+			<Icon name="browser" size={18} />
+			Try it in your browser
+		</a>
+		{
+			iso ? null : (
+				<a href={release.repoUrl} class={ghost}>
+					<Icon name="github" size={18} />
+					Get the source
+				</a>
+			)
+		}
+	</div>
+	<p class="font-mono text-[0.8125rem] tracking-[-0.01em] text-balance text-dust-3">
+		Free and open source · {release.requirements}
+		{
+			iso ? (
+				<>
+					{` · ${iso.size} · `}
+					<a href={iso.sha256Url} class="underline underline-offset-2">
+						SHA-256
+					</a>
+				</>
+			) : null
+		}
+	</p>
+</div>

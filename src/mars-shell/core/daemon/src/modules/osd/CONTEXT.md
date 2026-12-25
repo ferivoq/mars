@@ -34,6 +34,15 @@ task, and each pop-up goes out as it is made ("Next" at once, the title after).
 - Brightness and the keyboard light: read from sysfs and set with brightnessctl (display's
   `backlight.rs`, which also picks the keyboard's LED), not through a display command:
   `--allow osd` is enough.
+- Brightness keys follow focus, so a closed lid needs no special case. Only when the
+  `arrangement` topic lists an outside screen is Hyprland asked (`j/monitors`, the blocking
+  query, since actions run on the blocking pool) which one has focus. The panel, or focus not
+  known, is the path above, unchanged. An outside monitor in `display.monitors` steps from its
+  `level` (display's target, so a held key never waits on the cable) through
+  `display.brightness {step, screen}` (`--allow osd,display`), and the pop-up shows the level
+  read back after the answer, with `screen` for its drag. osd waits for each answer and keeps
+  no queue of its own; display's per-monitor worker writes only the newest. An outside monitor
+  that isn't there (no DDC) does nothing and shows nothing. Tests: `goldens/monitor_keys.rs`.
 - Player: `media.control {cmd, debounce: false}` (a key press is never dropped; the bar wheel's
   bursts are), and what playerctl told (status, xesam:title) is read from `media.now` after the
   same waits. Needs `--allow osd,media`.

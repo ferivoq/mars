@@ -20,6 +20,23 @@ QtObject {
         return ids.filter(other => other !== id)
     }
 
+    function removable(id: string): bool {
+        return id !== "notifications" && id !== "workspaces"
+    }
+
+    function takenOff(id: string, bar: var): var {
+        const items = bar.items
+        return { items: { start: others(items.start, id), end: others(items.end, id) }, off: others(bar.off ?? [], id).concat(id) }
+    }
+
+    function putOn(id: string, bar: var): var {
+        return { items: { start: bar.items.start, end: bar.items.end.concat(id) }, off: others(bar.off ?? [], id) }
+    }
+
+    function offOf(bar: var): var {
+        return { items: bar.items, off: bar.off ?? [] }
+    }
+
     function joinedRuns(id: string, index: int, items: var): var {
         const start = others(items.start, id), end = others(items.end, id)
         const edge = start.length
@@ -88,6 +105,8 @@ QtObject {
 
     function differs(change: var, bar: var): bool {
         if (change.items !== undefined && !sameRuns(change.items, bar.items))
+            return true
+        if (change.off !== undefined && JSON.stringify(change.off) !== JSON.stringify(bar.off ?? []))
             return true
         return (change.workspaces !== undefined && change.workspaces !== bar.workspaces)
             || (change.logo !== undefined && change.logo !== bar.logo)

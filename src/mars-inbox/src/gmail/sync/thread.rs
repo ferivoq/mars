@@ -6,7 +6,7 @@ use anyhow::Result;
 use super::Arrival;
 use crate::gmail::imap::{self, OUTLINE, Row, Session, WHOLE, uid_set};
 use crate::gmail::mail::{self, Mail};
-use crate::gmail::{Gm, drafts, labels, notes, people};
+use crate::gmail::{Gm, drafts, labels, notes, people, reading};
 use crate::lock::lock;
 use crate::store::{ChatFacts, Message, Shown, status};
 
@@ -146,8 +146,7 @@ impl Look<'_> {
         let (gm, chat) = (self.gm, self.chat);
         let live = self.arrival == Arrival::Live;
         for whole in imap::fetch(session, &uid_set(missing), WHOLE, "").await? {
-            let Some(mail) =
-                mail::read(&whole.data, whole.gmail_id, chrono::Utc::now().timestamp())
+            let Some(mail) = reading::read(&gm.store, &whole, chrono::Utc::now().timestamp())?
             else {
                 continue;
             };

@@ -7,7 +7,7 @@ use tokio::process::Command;
 use tokio::time;
 
 const NODE: &str = "PipeWire:Interface:Node";
-const SINK: &str = "Audio/Sink";
+const UPLINKS: [&str; 2] = ["Stream/Input/Audio", "Audio/Sink"];
 const RUN_LIMIT: Duration = Duration::from_secs(3);
 
 pub(super) fn uplink_node(objects: &[Value], address: &str) -> Option<u64> {
@@ -15,7 +15,11 @@ pub(super) fn uplink_node(objects: &[Value], address: &str) -> Option<u64> {
     objects
         .iter()
         .filter(|object| object["type"] == NODE)
-        .filter(|object| object["info"]["props"]["media.class"] == SINK)
+        .filter(|object| {
+            object["info"]["props"]["media.class"]
+                .as_str()
+                .is_some_and(|class| UPLINKS.contains(&class))
+        })
         .find(|object| {
             let props = &object["info"]["props"];
             let by_address = props["api.bluez5.address"]
@@ -92,6 +96,24 @@ mod tests {
             ),
         ];
         assert_eq!(uplink_node(&objects, ADDRESS), Some(52));
+    }
+
+    #[test]
+    fn the_stream_pipewire_makes_for_a_phones_call_is_the_uplink() {
+        let objects = vec![
+            node(
+                168,
+                "Stream/Output/Audio",
+                &json!({"api.bluez5.address": ADDRESS, "node.name": "bluez_input.40_DE_00_00_00_01.0"}),
+            ),
+            node(
+                159,
+                "Stream/Input/Audio",
+                &json!({"api.bluez5.address": ADDRESS, "node.name": "bluez_output.40_DE_00_00_00_01.1"}),
+            ),
+        ];
+        assert_eq!(uplink_node(&objects, ADDRESS), Some(159));
+        assert_eq!(uplink_node(&objects[..1], ADDRESS), None);
     }
 
     #[test]

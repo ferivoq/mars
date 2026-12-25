@@ -152,6 +152,31 @@ fn an_observing_core_denies_running_and_cancelling_but_passes_reads() {
         .unwrap()
         .unwrap();
     assert_eq!(plan["plan"]["kind"], json!("install"));
+    let everything = client
+        .call("store.plan", json!({"kind": "update_all"}))
+        .unwrap()
+        .unwrap();
+    assert_eq!(everything["plan"]["aur_checking"], json!(true));
+    let checked = client
+        .call("store.check_aur", json!({"plan": everything["plan"]["id"]}))
+        .unwrap()
+        .unwrap();
+    let choice = |bases: &[&str]| json!({"plan": checked["plan"]["id"], "bases": bases});
+    let refused = client
+        .call("store.choose_aur", choice(&["tidechart"]))
+        .unwrap()
+        .unwrap_err();
+    assert_eq!(refused.code, "bad_request");
+    let chosen = client
+        .call("store.choose_aur", choice(&["libtide", "tidechart"]))
+        .unwrap()
+        .unwrap();
+    assert_ne!(chosen["plan"]["id"], checked["plan"]["id"]);
+    assert_eq!(
+        chosen["plan"]["aur_chosen"],
+        json!(["libtide", "tidechart"])
+    );
+    assert_eq!(chosen["plan"]["first_aur"][0]["package"], json!("libmoon"));
     assert_eq!(snap(&core.socket(), "store.job"), json!({}));
     common::remove_dir_if_present(&bin);
 }
@@ -191,7 +216,7 @@ fn a_client_cannot_take_the_backends_notes_from_core() {
     eventually(LONG_WAIT, || {
         snap(&core.socket(), "store")["backend"] == json!("ready")
     });
-    for core_only in ["store.follow", "store.watch_firmware"] {
+    for core_only in ["store.follow", "store.watch_firmware", "store.watch_aur"] {
         let refused = client.call(core_only, json!({})).unwrap().unwrap_err();
         assert_eq!(refused.code, "unknown", "{core_only}");
     }

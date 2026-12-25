@@ -65,7 +65,8 @@ void takeFocus() {
     focusWindow(nullptr);
     if (Desktop::focusState()->window())
         return retryHoldIn(RETRY_MS);
-    g_hold.takenAt = Time::steadyNow();
+    if (!WAS_TAKEN)
+        g_hold.takenAt = Time::steadyNow();
     scrollIntoView(CARD);
     setCloseHook(true);
     if (!WAS_TAKEN)
@@ -85,7 +86,7 @@ void onActive(const PHLWINDOW& w, Desktop::eFocusReason reason) {
     const auto CARD = g_hold.card.lock();
     if (!CARD || CARD->claimed)
         return;
-    const bool SETTLING = !g_hold.takenAt || sinceMs(*g_hold.takenAt, Time::steadyNow()) < SETTLE_MS;
+    const bool SETTLING = !g_hold.takenAt || (g_hold.settles && sinceMs(*g_hold.takenAt, Time::steadyNow()) < SETTLE_MS);
     if (SETTLING && !userMovedFocus(reason)) {
         g_hold.previous = w;
         return retryHoldIn(0);
@@ -95,14 +96,17 @@ void onActive(const PHLWINDOW& w, Desktop::eFocusReason reason) {
     stopHold();
 }
 
-void holdFocus(const SP<SCard>& card) {
+void holdFocus(const SP<SCard>& card, bool settles) {
+    const auto NOW_FOCUSED = Desktop::focusState()->window();
+    const auto BEFORE      = g_hold.takenAt ? g_hold.previous.lock() : nullptr;
     if (const auto HELD = g_hold.card.lock(); HELD && HELD != card)
         showFocus(*HELD, false, false);
     stopHold();
     g_holdTidy.reset();
     g_hold.card     = card;
-    g_hold.previous = Desktop::focusState()->window();
+    g_hold.previous = NOW_FOCUSED ? NOW_FOCUSED : BEFORE;
     g_hold.since    = Time::steadyNow();
+    g_hold.settles  = settles;
     if (!g_activeListener)
         g_activeListener = Event::bus()->m_events.window.active.listen([](PHLWINDOW w, Desktop::eFocusReason reason) { onActive(w, reason); });
     takeFocus();

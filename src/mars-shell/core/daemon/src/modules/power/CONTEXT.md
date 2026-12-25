@@ -209,7 +209,8 @@ power-profiles-daemon (three modes, and it writes the CPU's preference itself).
 A refused connect or write (EACCES/EPERM) answers `failed` "No write access: run setup.sh to
 set up power control.", any other error "Couldn't apply: REASON". A mode also sets every
 `cpuN/cpufreq/energy_performance_preference` that differs (errors there are ignored) and is
-remembered in power.json only off AC. The preference a mode rests at is the table's
+remembered in power.json for the power source it was picked on (`profile` on battery,
+`charger_profile` on the charger). The preference a mode rests at is the table's
 (`info::resting_preference`), by what the laptop is powered by: Balanced rests at
 "balance_power" on battery and "balance_performance" on the charger, as power-profiles-daemon
 does by default, the others at one preference; the input boost is what keeps Balanced quick on
@@ -258,13 +259,16 @@ remembered, so Balanced is set (a laptop on its CPU's modes that remembers Quiet
 from another laptop). The old shell set nothing then and left whatever mode it found. The three
 recorded scenarios that remember "cool" (20, 33, 36) changed in 23 steps: 7 in their effects,
 the rest only in the mode last seen.
+A third: the old shell never kept a mode set on the charger and went to performance on every
+plug. 22 steps differ: 17 save `charger_profile`, 5 have the kept mode after a replug.
 
 It handles: the start (full-once cleared if unplugged, the limit kept, the mode for the power
-source, the history trimmed to two spans), the power source changing (performance on AC, the
-remembered battery mode, default balanced, back on battery; the limit restored on unplug after
-"100% once"), the profile changing (remembered only when chosen on battery and not forced by
-us; the OSD unless the panel shows), samples every 120 s and a health line once a day, the low
-warning at `[battery] warn_at`, the saver at `saver_below` (low-power mode, keyboard light off,
+source, the history trimmed to two spans), the power source changing (the mode
+remembered for the new source, by default performance on the charger and balanced on battery;
+the limit restored on unplug after "100% once"), the profile changing (remembered for the power source unless forced by
+us, or seen before the plug or unplug itself was handled: some firmware changes the mode as the
+charger goes in or out, and that is nobody's pick; the OSD unless the panel shows), samples
+every 120 s and a health line once a day, the low warning at `[battery] warn_at`, the saver at `saver_below` (low-power mode, keyboard light off,
 screen down to 40 %; 0 = never) and the critical warning at 10 %, all re-armed 5 % above the
 higher of the two levels (25 % by default), the slow-charger check 5 s after plugging, the keep-up warning
 after 60 s of really discharging on AC (not the firmware's drain to the limit), the sleep
@@ -343,8 +347,8 @@ A sleep that logind refuses because an app holds a sleep lock never reaches the 
 ## Game mode's hold
 
 `gamemode.performance` (`gamemode`'s `performance`, INTERFACE.md 3.1e; no topic means down) is one more input to the mode the
-situation asks for: performance on AC, else performance while a game holds it, else the
-remembered battery mode. The flag is read at start, as the power source is, then followed; a
+situation asks for: the charger's remembered mode on AC, else performance while a game holds it,
+else the remembered battery mode. The flag is read at start, as the power source is, then followed; a
 change re-applies the mode only when it changes that answer, so on AC it does nothing, and an
 unplug mid-game lands on performance through the plug path. The hold's writes are the daemon's
 own (`forced`): never saved as `profile`, and without the OSD: a pill over the game each time
@@ -360,7 +364,7 @@ pick when the flag drops, as a restore-on-exit would. The state is in memory onl
 mid-game holds again and forgets an earlier pick until the flag drops. A whole-core restart can
 start power before gamemode publishes; it then applies the battery mode, and performance after.
 
-## The input boost (boost.rs, input_use.rs)
+## The input boost (boost.rs, util/wayland/input_use.rs)
 
 In every mode the first key, click or touch puts every CPU's EPP at "performance", and 1.5 s
 after the last one it goes back to the mode's own for the power source (daemon.rs gives it

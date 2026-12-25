@@ -8,6 +8,7 @@ mod runner;
 pub(crate) use cancel_switch::CancelSwitch;
 pub(crate) use helper_call::HelperCall;
 pub(crate) use progress::FIRMWARE_KIND;
+pub(crate) use progress::HelperLine;
 pub(crate) use progress::Progress;
 pub(crate) use progress::Stage;
 pub(crate) use run::After;

@@ -1,0 +1,26 @@
+---
+import { Picture } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+type Props = {
+	image: ImageMetadata;
+	alt: string;
+	sizes: string;
+	class?: string;
+};
+
+const { image, alt, sizes, class: className } = Astro.props;
+const widths = [480, 800, 1280, 1920].filter((width) => width <= image.width);
+---
+
+<Picture
+	src={image}
+	alt={alt}
+	formats={["avif"]}
+	fallbackFormat="webp"
+	widths={widths}
+	sizes={sizes}
+	quality={65}
+	class={className}
+	pictureAttributes={{ class: "contents [&>source]:hidden" }}
+/>

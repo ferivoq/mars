@@ -201,7 +201,7 @@ async fn a_link_shared_on_the_device_opens_on_the_laptop_unless_turned_off_and_b
     let key = device.public().to_string();
     let set: bool = proxy.call("SetOpensLinks", &(&key, false)).await.unwrap();
     assert!(set);
-    let devices: Vec<(String, String, String, String, bool)> =
+    let devices: Vec<(String, String, String, String, bool, bool, u64)> =
         proxy.call("Devices", &()).await.unwrap();
     assert!(!devices[0].4);
     let body = serde_json::json!({ "url": ASKED_LINK });
@@ -259,7 +259,7 @@ async fn a_button_pressed_while_its_device_is_away_says_so() {
     drop((stream, records));
     time::timeout(WAIT, async {
         loop {
-            let devices: Vec<(String, String, String, String, bool)> =
+            let devices: Vec<(String, String, String, String, bool, bool, u64)> =
                 proxy.call("Devices", &()).await.unwrap();
             if devices[0].2.is_empty() {
                 break;

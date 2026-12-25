@@ -8,6 +8,7 @@ Item {
     required property bool here
     property var found: ({})
     readonly property bool catalogWanted: here && storeTopic.data.backend === "ready"
+                                          && storeTopic.data.online !== false
                                           && storeTopic.data.catalog?.ready === false
                                           && storeTopic.data.catalog?.refreshing !== true
                                           && storeTopic.data.catalog?.failed !== true
@@ -74,7 +75,7 @@ Item {
                 width: Tokens.welcomeLineWidth
                 role: "body"
                 wrapMode: Text.Wrap
-                text: "Most apps update with Mars. Check AUR apps separately in the Store."
+                text: "One click each, and they update with everything else. The rest is in the Store."
             }
         }
 

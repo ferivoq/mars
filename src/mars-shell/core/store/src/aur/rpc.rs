@@ -24,10 +24,14 @@ pub(crate) struct AurRecord {
     pub(crate) maintainer: Option<String>,
     pub(crate) out_of_date: bool,
     pub(crate) votes: u64,
+    pub(crate) first_submitted: Option<u64>,
     pub(crate) last_modified: Option<u64>,
     pub(crate) provides: Vec<String>,
     pub(crate) build_tools: Vec<String>,
 }
+
+pub(crate) const UNREACHED: &str =
+    "Couldn't reach the AUR. Check your internet connection, then try again.";
 
 #[derive(Debug, Error)]
 pub(crate) enum RpcError {
@@ -39,8 +43,6 @@ pub(crate) enum RpcError {
     Unreadable(#[from] serde_json::Error),
     #[error("the AUR refused the question: {0}")]
     Refused(String),
-    #[error("the AUR sent an incomplete answer")]
-    Incomplete,
 }
 
 impl From<HttpErr> for RpcError {
@@ -102,11 +104,10 @@ fn results(answer: &Value) -> Result<&[Value], RpcError> {
         let said = answer.get("error").and_then(Value::as_str);
         return Err(RpcError::Refused(said.unwrap_or_default().to_string()));
     }
-    answer
+    Ok(answer
         .get("results")
         .and_then(Value::as_array)
-        .map(Vec::as_slice)
-        .ok_or(RpcError::Incomplete)
+        .map_or(&[][..], Vec::as_slice))
 }
 
 fn record(result: &Value) -> Option<AurRecord> {
@@ -137,6 +138,7 @@ fn record(result: &Value) -> Option<AurRecord> {
             .get("NumVotes")
             .and_then(Value::as_u64)
             .unwrap_or_default(),
+        first_submitted: result.get("FirstSubmitted").and_then(Value::as_u64),
         last_modified: result.get("LastModified").and_then(Value::as_u64),
         provides: list("Provides"),
         build_tools: list("MakeDepends"),
@@ -169,7 +171,7 @@ mod tests {
             "Name": "localsend-bin", "PackageBase": "localsend-bin", "Version": "1.19.0-2",
             "URL": "https://github.com/localsend/localsend", "Maintainer": "someone",
             "OutOfDate": null, "NumVotes": 158, "Provides": ["localsend"],
-            "LastModified": 1_765_000_000,
+            "FirstSubmitted": 1_670_000_000, "LastModified": 1_765_000_000,
         }, {"Name": "orphan", "PackageBase": "orphan", "Maintainer": null, "OutOfDate": 1_700_000_000,
             "MakeDepends": ["cargo", "cmake>=3"]}]});
         let records: Vec<AurRecord> = results(&answer)
@@ -181,6 +183,7 @@ mod tests {
         assert_eq!(records[0].maintainer.as_deref(), Some("someone"));
         assert!(!records[0].out_of_date);
         assert_eq!(records[0].votes, 158);
+        assert_eq!(records[0].first_submitted, Some(1_670_000_000));
         assert_eq!(records[0].last_modified, Some(1_765_000_000));
         assert_eq!(records[1].maintainer, None);
         assert_eq!(records[1].last_modified, None);
@@ -188,8 +191,6 @@ mod tests {
         assert_eq!(records[1].build_tools, ["cargo", "cmake>=3"]);
         let refused = json!({"type": "error", "error": "Too many package results."});
         assert!(matches!(results(&refused), Err(RpcError::Refused(_))));
-        assert!(matches!(results(&json!({})), Err(RpcError::Incomplete)));
-        assert!(results(&json!({"results": []})).unwrap().is_empty());
     }
 
     #[test]

@@ -5,17 +5,12 @@ SettingsPage {
     id: page
 
     readonly property var input: inputTopic.data
+    readonly property alias pageMenu: rowMenu
     readonly property var layouts: input.layouts ?? []
     readonly property bool severalLayouts: layouts.length > 1
-    readonly property bool roomForLayouts: layouts.length < mostLayouts
+    readonly property bool roomForLayouts: layouts.length < KeyboardWords.mostLayouts
     readonly property string switchWith: input.switch_with ?? ""
-    readonly property int mostLayouts: 4
     readonly property real defaultSensitivity: input.sensitivity_default ?? 0
-    readonly property real defaultScrollSpeed: input.scroll_speed_default ?? 1
-    readonly property var copilot: input.copilot_key ?? null
-    readonly property var dictation: dictationTopic.data
-    readonly property bool dictationSupported: dictation.state !== "unsupported"
-    readonly property var copilotChoices: [["Dictation", "dictation"], ["Right Ctrl", "right_ctrl"], ["Super + Shift", "super_shift"]]
 
     function set(change: var, then: var): void {
         run("input.set", change, then)
@@ -26,23 +21,20 @@ SettingsPage {
     function others(index: int): var {
         return layouts.filter((_, at) => at !== index)
     }
+    function moreHolds(): string {
+        const holds = []
+        if (input.copilot_key)
+            holds.push("Copilot key")
+        holds.push("accents")
+        if (input.number_pad)
+            holds.push("Num Lock")
+        if ((input.keyboards ?? []).length > 0)
+            holds.push("Mac keyboards")
+        const listed = holds.join(", ")
+        return listed.charAt(0).toUpperCase() + listed.slice(1)
+    }
     function percent(fraction: real): string {
         return `${Math.round(fraction * 100)}%`
-    }
-    function copilotOptions(): var {
-        return copilotChoices.filter(option => option[1] !== "dictation" || dictationSupported || copilot.wanted === "dictation")
-    }
-    function copilotNote(): string {
-        const wanted = copilotChoices.find(option => option[1] === copilot.wanted)?.[0] ?? ""
-        const meanwhile = dictationSupported ? "Until then the key dictates." : "Until then the key does nothing."
-        if (copilot.choice !== copilot.wanted)
-            return copilot.installed ? `The key couldn't be set up as ${wanted}. ${meanwhile}`
-                                     : `${wanted} needs the mars-copilot plugin, which isn't loaded in Hyprland. ${meanwhile}`
-        if (copilot.wanted === "dictation" && !dictationSupported)
-            return dictation.message ?? ""
-        if (!copilot.holds && copilot.wanted !== "dictation")
-            return "This key can't be held: tap it, then press the other key."
-        return ""
     }
     function fromDefault(speed: real): string {
         const whole = Math.round((speed - defaultSensitivity) * 100)
@@ -50,7 +42,7 @@ SettingsPage {
     }
 
     Topic { id: inputTopic; name: "input" }
-    Topic { id: dictationTopic; name: page.copilot ? "dictate.setup" : "" }
+    subpages: MoreKeyboardPage { page: page }
     aside: [
         Menu { id: rowMenu },
         AddLayoutDialog {
@@ -92,22 +84,16 @@ SettingsPage {
             }
         }
         SettingsRow {
-            title: page.roomForLayouts ? "Type in another language or layout." : "Four layouts is the most."
-            titleColor: Theme.alpha(Theme.fg, Tokens.secondaryAlpha)
-            trail: Component {
-                Button {
-                    text: "Add layout…"
-                    filled: true
-                    enabled: page.roomForLayouts
-                    onClicked: addDialog.begin()
-                }
-            }
+            title: page.roomForLayouts ? "Add layout…" : "Four layouts is the most"
+            titleColor: page.roomForLayouts ? Theme.accent : Theme.alpha(Theme.fg, Tokens.secondaryAlpha)
+            clickable: page.roomForLayouts
+            onClicked: addDialog.begin()
         }
         SettingsRow {
             visible: page.severalLayouts
             title: "Switch layouts with"
             pickMenu: rowMenu
-            pickOptions: [["Alt + Space", "alt_space"], ["Alt + Shift", "alt_shift"], ["Ctrl + Shift", "ctrl_shift"], ["Caps Lock", "caps"]]
+            pickOptions: KeyboardWords.switchKeys
             pickChosen: page.switchWith
             onPickMade: key => page.set({ switch_with: key }, null)
         }
@@ -119,15 +105,10 @@ SettingsPage {
             pickChosen: page.input.caps ?? "caps"
             onPickMade: key => page.set({ caps: key }, null)
         }
-        SettingsRow {
-            visible: page.copilot !== null
-            title: "Copilot key acts as"
-            sub: page.copilot ? page.copilotNote() : ""
-            pickMenu: rowMenu
-            pickOptions: page.copilot ? page.copilotOptions() : []
-            pickChosen: page.copilot ? page.copilot.wanted : ""
-            onPickMade: key => page.set({ copilot_key: key }, null)
-        }
+    }
+
+    Header { text: "Holding a key down" }
+    SettingsGroup {
         SliderRow {
             id: delayRow
             title: "Delay until repeat"
@@ -156,64 +137,23 @@ SettingsPage {
         }
     }
 
-    Header { text: "Pointer" }
+    Gap {}
     SettingsGroup {
-        SliderRow {
-            id: speedRow
-            title: "Pointer speed"
-            from: -1
-            to: 1
-            step: 0.05
-            position: page.input.sensitivity ?? page.defaultSensitivity
-            value: page.fromDefault(speedRow.snappedValue)
-            settle: (value, done) => page.set({ sensitivity: value }, done)
-        }
         SettingsRow {
-            title: "Natural scrolling"
-            sub: "The page moves the way the wheel turns."
-            trail: Component {
-                Switch {
-                    checked: !!page.input.natural_scroll_mouse
-                    act: (on, done) => page.set({ natural_scroll_mouse: on }, done)
-                }
-            }
+            title: "More keyboard settings"
+            sub: page.moreHolds()
+            chevron: true
+            clickable: true
+            onClicked: page.enter("more")
         }
     }
 
-    Header {
+    TouchpadRows {
         visible: !!page.input.has_touchpad
-        text: "Touchpad"
+        page: page
     }
-    SettingsGroup {
-        visible: !!page.input.has_touchpad
-        SettingsRow {
-            title: "Tap to click"
-            trail: Component {
-                Switch {
-                    checked: page.input.tap_to_click ?? true
-                    act: (on, done) => page.set({ tap_to_click: on }, done)
-                }
-            }
-        }
-        SettingsRow {
-            title: "Natural scrolling"
-            sub: "The page moves with your fingers."
-            trail: Component {
-                Switch {
-                    checked: page.input.natural_scroll_touchpad ?? true
-                    act: (on, done) => page.set({ natural_scroll_touchpad: on }, done)
-                }
-            }
-        }
-        SliderRow {
-            id: scrollRow
-            title: "Scroll speed"
-            from: 0.1
-            to: 2
-            step: 0.05
-            position: page.input.scroll_speed ?? page.defaultScrollSpeed
-            value: page.percent(scrollRow.snappedValue / page.defaultScrollSpeed)
-            settle: (value, done) => page.set({ scroll_speed: value }, done)
-        }
+    MouseRows {
+        visible: !!page.input.has_mouse
+        page: page
     }
 }

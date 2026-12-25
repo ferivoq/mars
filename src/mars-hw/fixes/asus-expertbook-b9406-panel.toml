@@ -1,4 +1,6 @@
 name = "ASUS ExpertBook B9406: panel"
+part = "Screen"
+summary = "The picture keeps moving instead of freezing."
 why = """
 Panel Replay, which the xe driver turns on by default on Panther Lake, never wakes this panel
 again once it holds a frame: the screen stops changing until a full mode set, such as a switch
