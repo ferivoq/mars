@@ -53,7 +53,7 @@ SearchedGroups {
         showOpened(byKey)
         showGroups(listed.map(group => ({ name: group.name, items: group.items.filter(item => item.state !== "added") }))
                          .filter(group => group.items.length > 0))
-        showAdded(listed.flatMap(group => group.items.filter(item => item.state === "added")))
+        showAdded([].concat(...listed.map(group => group.items.filter(item => item.state === "added"))))
         showNotice(reply)
     }
     function showOpened(byKey: var): void {
@@ -71,7 +71,7 @@ SearchedGroups {
         refuse("", "")
         openedKey = key
         opened = live[key]
-        enter("shortcut")
+        enterFromList(shortcutPage)
     }
     function showGroups(shown: var): void {
         const layout = layoutOf(shown)
@@ -196,6 +196,7 @@ SearchedGroups {
     ]
 
     subpages: ShortcutPage {
+        id: shortcutPage
         binding: page.opened ?? page.nothing
         recordingHere: page.recordingKey !== "" && page.recordingKey === page.openedKey
         recordingAt: page.recordingAt

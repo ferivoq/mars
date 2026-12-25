@@ -36,6 +36,7 @@ Item {
     property bool revealed: false
     property Component extra: null
     property Component trail: null
+    property string spokenTrail
     property Component leadControl: null
     property Component subLead: null
     property Component subTrail: null
@@ -154,7 +155,7 @@ Item {
         active: row.focusable && (row.clickable || row.pickable)
         sourceComponent: RowKeys {
             around: ground
-            label: row.sub === "" ? row.title : `${row.title}, ${row.sub}`
+            label: [row.title, row.sub, row.spokenTrail].filter(words => words !== "").join(", ")
             onActivated: row.activate()
         }
     }

@@ -960,8 +960,9 @@ QtObject {
     readonly property int demoWidth: 400
     readonly property int demoHeight: 250
     readonly property int usageLineGap: 2
-    readonly property int usageGap: 10
     readonly property int demoInputGap: 14
+    readonly property int demoKeystrokeMs: 42
+    readonly property int demoAnswerMs: 400
     readonly property int demoVeilMs: 260
     readonly property real demoEdgeAlpha: 0.24
     readonly property int demoBarHeight: 12

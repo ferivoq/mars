@@ -116,6 +116,10 @@ caption never moves the row.
 
 The Settings-only parts (`FlowTile`, `ScreenPreview`, `Desk*`, shortcut demos, `PromptRow`):
 qml/settings/CONTEXT.md; the arrangement's `ScreenStage`/`ScreenTile`: qml/settings/devices/CONTEXT.md.
+`CommandDemo` plays a command in a small terminal: types `sample.command` a letter at a time, then
+shows `prints` (lines of tinted spans) and a new prompt. It takes the room of the finished text from
+the start, so nothing below it moves, plays once each time it is shown, and is finished at once
+under reduced motion.
 `ShortcutDemo.inputs: false` drops the keys and touchpad and lets the stage fill the demo's box (an explainer's demo is one: `binding: ({ combos: [], demo: "shake" })`)
 (the Welcome's key pages): the scene lays out at that size, so a wide box is a wide desktop.
 `DemoStage` loads the wallpaper only while on screen (`OnScreen.shown`): pages hold many demos.

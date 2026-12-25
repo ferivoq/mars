@@ -94,10 +94,11 @@ Facts the code can't show:
   newest key press's answer counts. Any row action ends a recording first and the row buttons
   are off while an edit is in flight, so no name answer can land during an edit. The add dialog lists `handlers.all`, not `startup.apps`,
   which leaves out apps already opening at login; both dialogs pick from `AppPickList`.
-- Commands lists `settings.commands` (modules/CONTEXT.md, "settings": a script or alias is listed
-  by a `learn:` tag beside it). Same page as Shortcuts (`SearchedGroups`: search, error line,
-  groups, one open row); a row opens into its usages (`CommandUsage`), each with a copy button
-  (`clipboard.copy`), under "Runs …" when the row is an alias.
+- Commands lists `settings.commands` (core modules/settings/CONTEXT.md: a command is listed by a learn block
+  beside it) in the same page as Shortcuts (`SearchedGroups`), and each opens a page of its own
+  (`CommandPage`): the small terminal (`CommandDemo`) plays it over its usages (`CommandUsage`), each
+  with Copy and, when the shell is a zsh with our setup, Type in a Terminal, which sends the command's name and the
+  usage's position to `settings.type_command`, never the text.
 
 - A pick applies to the whole system at once through core's trial (`theme.try`,
   `wallpaper.try`, `wallpaper.strength`/`follow` with `try: true`); `theme.trying` is on while a

@@ -270,6 +270,9 @@ QtObject {
         const shown = Shell.shownPath(path)
         return shown.slice(shown.lastIndexOf("/") + 1)
     }
+    function escaped(text: string): string {
+        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    }
     function number(n: real): string {
         return Number(n).toLocaleString(Qt.locale(), "f", 0)
     }

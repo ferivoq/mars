@@ -75,6 +75,13 @@
     return words(query).every((w) => have.some((h) => h.startsWith(w)));
   }
 
+  function terminalCommand(name, summary, usages, runs = '') {
+    return {
+      name, summary, runs, search: '',
+      usages: usages.map(([usage, description]) => ({ usage, description, pieces: [{ text: usage, blank: false }] })),
+      sample: { command: usages[0][0], prints: [], ends_in: '' },
+    };
+  }
   function gpuName(raw) {
     let name = raw;
     const angle = /^ANGLE \((.*)\)$/.exec(name);
@@ -1047,18 +1054,14 @@
       ] }),
       'settings.commands': () => ({ groups: [
         { name: 'In this terminal', commands: [
-          { name: 'fastfetch', summary: 'A look at this Mars', runs: 'fastfetch', usages: [] },
-          { name: 'theme', summary: 'Colour schemes', runs: 'mars-theme', usages: [
-            { usage: 'theme', description: 'List every scheme' }, { usage: 'theme tokyo-night', description: 'Switch the whole desktop to one' }] },
-          { name: 'open', summary: 'Open a Mars app', runs: 'open', usages: [
-            { usage: 'open settings', description: 'Settings' }, { usage: 'open store', description: 'The Store' }] },
-          { name: 'pacman', summary: 'Install a package', runs: 'pacman -S', usages: [
-            { usage: 'sudo pacman -S firefox', description: 'Install it, as on any Arch system' }] },
-          { name: 'ls', summary: 'Look around', runs: 'eza', usages: [
-            { usage: 'ls -l', description: 'Long listing' }, { usage: 'cd Pictures', description: 'Move into a folder' }] },
-          { name: 'help', summary: 'Everything above, in the terminal', runs: 'help', usages: [] },
+          terminalCommand('fastfetch', 'A look at this Mars', [['fastfetch', 'This Mars in numbers']]),
+          terminalCommand('theme', 'Colour schemes', [['theme', 'List every scheme'], ['theme tokyo-night', 'Switch the whole desktop to one']], 'mars-theme'),
+          terminalCommand('open', 'Open a Mars app', [['open settings', 'Settings'], ['open store', 'The Store']]),
+          terminalCommand('pacman', 'Install a package', [['sudo pacman -S firefox', 'Install it, as on any Arch system']]),
+          terminalCommand('ls', 'Look around', [['ls -l', 'Long listing'], ['cd Pictures', 'Move into a folder']], 'eza'),
+          terminalCommand('help', 'Everything above, in the terminal', [['help', 'Prints the list']]),
         ] },
-      ] }),
+      ], keys: [], zsh: false }),
       'about.read': async () => {
         let total = 0, free = 0;
         try {
