@@ -74,7 +74,9 @@ impl Library {
         known_apps.extend(manifests.iter().map(|manifest| manifest.app_id.clone()));
         let mut newest_first: Vec<Game> = manifests
             .into_iter()
-            .filter(|manifest| installed::is_launched(info_by_app.get(&manifest.app_id)))
+            .filter(|manifest| {
+                installed::is_launched(&manifest.name, info_by_app.get(&manifest.app_id))
+            })
             .map(|manifest| Game {
                 icon: shortcut_icons
                     .get(manifest.app_id.as_str())
@@ -188,6 +190,7 @@ mod tests {
     use std::process;
 
     use super::*;
+    use mars_core_testkit::steam_app_info::App;
     use mars_core_testkit::steam_app_info::encoded;
 
     const NOW: f64 = 1_800_000_000.0;
@@ -212,10 +215,10 @@ mod tests {
         fs::write(
             root.join("appcache/appinfo.vdf"),
             encoded(&[
-                (70, "Game", ICON_NAME),
-                (80, "Game", ICON_NAME),
-                (90, "Game", ICON_NAME),
-                (1_493_710, "Tool", ICON_NAME),
+                App::new(70, "Game", ICON_NAME),
+                App::new(80, "Game", ICON_NAME),
+                App::new(90, "Game", ICON_NAME),
+                App::new(1_493_710, "Tool", ICON_NAME),
             ]),
         )
         .unwrap();
