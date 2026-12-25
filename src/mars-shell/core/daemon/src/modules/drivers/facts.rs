@@ -16,7 +16,8 @@ use super::out_of_tree;
 use super::places::Places;
 use super::repo_packages::RepoPackages;
 use super::trial_file::{TrialStage, TrialState};
-use crate::modules::about::hardware;
+use crate::modules::about;
+use crate::modules::about::hardware_fixes::{self, HardwareFix};
 use crate::util::fingerprint_readers::KnownReaders;
 use crate::util::pci;
 
@@ -51,6 +52,8 @@ pub(super) struct Facts {
     pub(super) graphics: Graphics,
     pub(super) listed_only: Vec<ListedOnly>,
     pub(super) repo: Arc<RepoPackages>,
+    pub(super) is_laptop: bool,
+    pub(super) fixes: Vec<HardwareFix>,
     repos: Option<Arc<ConfiguredRepos>>,
 }
 
@@ -86,6 +89,8 @@ impl Facts {
         );
         let loaded = loaded(places, &machine, &installed);
         Facts {
+            is_laptop: about::is_laptop(&places.system("/")),
+            fixes: hardware_fixes::installed(&places.system("/"), places.share()),
             known_readers: KnownReaders::read(&places.system("/"), kept.known_readers),
             repo,
             repos,
@@ -115,7 +120,7 @@ impl Facts {
 
     #[must_use]
     pub(super) fn cpu_name(&self) -> String {
-        hardware::without_trademarks(&self.machine.cpu_model)
+        about::without_trademarks(&self.machine.cpu_model)
     }
 
     #[must_use]
@@ -163,7 +168,7 @@ fn pci_names(places: &Places, machine: &Machine) -> HashMap<String, String> {
             let name = function.id.name_in(&pci_names)?;
             Some((
                 function.address.clone(),
-                makers::with_maker(function.id.vendor, hardware::marketing_name(&name)),
+                makers::with_maker(function.id.vendor, about::marketing_name(&name)),
             ))
         })
         .collect()

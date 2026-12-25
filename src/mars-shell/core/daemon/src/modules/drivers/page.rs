@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use super::choice::Choice;
 use super::devices::{self, Device};
 use super::facts::Facts;
+use crate::modules::about::hardware_fixes::HardwareFix;
 
 #[must_use]
 pub(super) fn page(facts: &Facts) -> Value {
@@ -14,7 +15,16 @@ pub(super) fn page(facts: &Facts) -> Value {
         "ready": true,
         "online": facts.online,
         "devices": devices,
+        "laptop": facts.is_laptop,
+        "fixes": fixes(&facts.fixes),
     })
+}
+
+fn fixes(installed: &[HardwareFix]) -> Vec<Value> {
+    installed
+        .iter()
+        .map(|fix| json!({"id": fix.id, "part": fix.part, "summary": fix.summary}))
+        .collect()
 }
 
 #[must_use]

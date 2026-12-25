@@ -1,8 +1,7 @@
 use std::collections::HashSet;
 use std::process::{Command, Stdio};
-use std::sync::LazyLock;
 
-use regex::Regex;
+use mars_redaction::Redaction;
 
 const MOST_LINES: usize = 40;
 const MOST_CHARS: usize = 300;
@@ -11,15 +10,6 @@ const NVIDIA_KERNEL_PREFIX: &str = "nvrm";
 const BLUETOOTH_MODULES: [&str; 2] = ["btusb", "btintel_pcie"];
 const BLUETOOTH_PREFIX: &str = "bluetooth";
 const SERIAL: &str = "serial";
-const LEFT_OUT: &str = "[left out]";
-const SHORTEST_NAME: usize = 2;
-
-static ADDRESSES: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r"(?i)\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b|\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b",
-    )
-    .expect("the pattern of network addresses and UUIDs is a valid regex")
-});
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Start {
@@ -65,14 +55,20 @@ fn kernel_log(start: Start, wanted: &[&str]) -> Option<String> {
 pub(super) fn about_modules(
     kernel_lines: &str,
     modules: &HashSet<String>,
-    private_names: &[String],
+    redaction: &Redaction,
 ) -> Vec<String> {
     let modules: HashSet<String> = modules.iter().map(|module| plain(module)).collect();
     let mut seen = HashSet::new();
     let mut lines: Vec<String> = kernel_lines
         .lines()
         .filter(|line| comes_from(line, &modules) && !line.to_lowercase().contains(SERIAL))
-        .map(|line| without_private(line, private_names))
+        .map(|line| {
+            redaction
+                .redact(line)
+                .chars()
+                .take(MOST_CHARS)
+                .collect::<String>()
+        })
         .filter(|line| seen.insert(line.clone()))
         .collect();
     lines.split_off(lines.len().saturating_sub(MOST_LINES))
@@ -99,19 +95,4 @@ fn comes_from(line: &str, modules: &HashSet<String>) -> bool {
 
 fn plain(name: &str) -> String {
     name.to_lowercase().replace('-', "_")
-}
-
-#[must_use]
-pub(super) fn without_private(line: &str, private_names: &[String]) -> String {
-    let mut line = ADDRESSES.replace_all(line, LEFT_OUT).into_owned();
-    for name in private_names
-        .iter()
-        .filter(|name| name.chars().count() >= SHORTEST_NAME)
-    {
-        let whole_word = Regex::new(&format!(r"(?i)\b{}\b", regex::escape(name)));
-        if let Ok(whole_word) = whole_word {
-            line = whole_word.replace_all(&line, LEFT_OUT).into_owned();
-        }
-    }
-    line.chars().take(MOST_CHARS).collect()
 }

@@ -17,6 +17,8 @@ Item {
     readonly property var drivers: driversTopic.data
     readonly property bool ready: driversTopic.ready
     readonly property var devices: drivers.devices ?? []
+    readonly property var fixes: drivers.fixes ?? []
+    readonly property bool laptop: drivers.laptop === true
     readonly property string offline: drivers.online === false ? "Connect to the internet to change drivers" : ""
     readonly property list<string> choiceLabels: labelsOf(devices)
     readonly property var job: flow.job

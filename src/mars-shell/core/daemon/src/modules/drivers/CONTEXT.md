@@ -7,7 +7,8 @@ boot unit) owns the trial and the way back; this file is the contract between th
 ## Topic `drivers` (state, only while followed)
 
 ```
-{ready: b, online: b, devices: [device]}
+{ready: b, online: b, laptop: b, devices: [device],
+ fixes: [{id, part: s, summary: s}] (about::hardware_fixes: what mars-hw set up here)}
 device = {id: "pci:0000:01:00.0"|"usb:1c7a:05a5"|"acpi:OVTI08F4"|"cpu",
           kind: "graphics"|"network"|"sound"|"fingerprint"|"bluetooth"|"camera"|"processor",
           heading: s (the kind in words), name: s,
@@ -192,8 +193,8 @@ observing core says nothing.
   packages, and this start's kernel warnings of those drivers (the start before's too once a trial
   went back). A kernel line is kept only when a listed module wrote it (its first word, or a
   bracketed `[nvidia_drm]`), so device names in input or USB lines never get in; lines with a
-  serial number are dropped, and network addresses, UUIDs, the user's and the computer's name
-  become `[left out]`, in the parts' names too. At most 40 lines a start.
+  serial number are dropped, and the rest and the parts' names go through About's redaction
+  (`about::report::private_words`, core/redaction). At most 40 lines a start.
 - Go back is `drivers.plan {device, choice: "builtin"}`: the remove of NVIDIA's installed
   packages (not the trial's list, which Try again writes without the video-decode one),
   which reads only pacman's local db, so it works offline.

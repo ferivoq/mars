@@ -11,6 +11,7 @@ SettingsPage {
     readonly property bool allBuiltIn: needing.length === 0
     readonly property int firmwareWaiting: firmwareTopic.data.count ?? 0
     readonly property bool acting: acts.running
+    readonly property var fixes: driverChanges.fixes
 
     function act(device: var, action: var, from: Item): void {
         switch (action.do) {
@@ -110,6 +111,21 @@ SettingsPage {
         }
     }
     PageNote { visible: page.allBuiltIn; text: "Nothing to install. These drivers come with Mars." }
+
+    Header { text: driverChanges.laptop ? "Set up for your laptop" : "Set up for your computer"; above: Tokens.groupGap; visible: page.fixes.length > 0 }
+    SettingsGroup {
+        visible: page.fixes.length > 0
+        Repeater {
+            model: page.fixes.length
+            SettingsRow {
+                required property int index
+                readonly property var fix: page.fixes[index] ?? ({})
+                title: fix.part ?? ""
+                sub: fix.summary ?? ""
+                subLines: 2
+            }
+        }
+    }
 
     Gap {}
     SettingsGroup {

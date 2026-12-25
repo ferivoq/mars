@@ -33,6 +33,7 @@ pub(super) struct Places {
     repos: RepoList,
     fetched_catalog: Option<PathBuf>,
     shipped_catalog: PathBuf,
+    share: PathBuf,
     offered_record: OfferedRecord,
     back_record: OfferedRecord,
 }
@@ -48,6 +49,7 @@ impl Places {
             repos: RepoList::Configured,
             fetched_catalog: mars_driver_catalog::fetched_file(),
             shipped_catalog: mars_driver_catalog::shipped_file(),
+            share: mars_prefix::share(),
             offered_record: OfferedRecord::at(xdg::state().join(OFFERED_RECORD)),
             back_record: OfferedRecord::at(xdg::state().join(BACK_RECORD)),
         }
@@ -62,6 +64,7 @@ impl Places {
                 &root.join(TEST_STATE_HOME),
             )),
             shipped_catalog: mars_driver_catalog::shipped_file_in(&root.join(TEST_SHARE)),
+            share: root.join(TEST_SHARE),
             offered_record: OfferedRecord::at(root.join(TEST_STATE_HOME).join(OFFERED_RECORD)),
             back_record: OfferedRecord::at(root.join(TEST_STATE_HOME).join(BACK_RECORD)),
             repos: RepoList::Named(TEST_REPOS.map(String::from).to_vec()),
@@ -110,6 +113,11 @@ impl Places {
             fetched: self.fetched_catalog.as_deref(),
             shipped: &self.shipped_catalog,
         }
+    }
+
+    #[must_use]
+    pub(super) fn share(&self) -> &Path {
+        &self.share
     }
 
     #[must_use]

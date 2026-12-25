@@ -8,7 +8,7 @@ use super::devices::Kind;
 use super::makers;
 use super::pci_function;
 use super::places::Places;
-use crate::modules::about::hardware;
+use crate::modules::about;
 use crate::util::pci;
 use crate::util::sysfs;
 use crate::util::usb::{self, Plugged};
@@ -108,7 +108,7 @@ fn pci_devices(places: &Places, root: &Path) -> Vec<ListedOnly> {
             Some(ListedOnly {
                 id: pci_function::id_of(folder.file_name()?.to_str()?),
                 kind,
-                name: makers::with_maker(id.vendor, hardware::marketing_name(&name)),
+                name: makers::with_maker(id.vendor, about::marketing_name(&name)),
                 module: sysfs::bound_driver(&folder),
             })
         })

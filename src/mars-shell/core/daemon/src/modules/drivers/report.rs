@@ -1,7 +1,6 @@
-use std::cmp::Reverse;
 use std::collections::HashSet;
-use std::env;
 
+use mars_redaction::Redaction;
 use serde_json::{Value, json};
 
 use super::devices::{self, Device};
@@ -12,11 +11,9 @@ use super::nvidia;
 use super::places::Places;
 use super::trial_file::{OffReason, TrialStage};
 use crate::mailbox::CmdError;
-use crate::modules::about::{hardware, software};
-use crate::util::sysfs;
+use crate::modules::about::report::{KEPT_WORDS, private_words};
+use crate::modules::about::{self, software};
 
-const HOST_NAME: &str = "/proc/sys/kernel/hostname";
-const USER_VARIABLES: [&str; 2] = ["USER", "LOGNAME"];
 const NO_DRIVER: &str = "no driver";
 const UNKNOWN: &str = "unknown";
 const LOG_UNREADABLE: &str = "Nothing to read. This account may not be allowed to read it.";
@@ -38,11 +35,12 @@ pub(super) struct KernelLog {
 
 pub(super) async fn answer(places: Places) -> Result<Value, CmdError> {
     let mars = mars_version(&software::mars_json().await);
+    let private = private_words::read(&places.system("/")).await;
     let text = tokio::task::spawn_blocking(move || {
         let missing_firmware = firmware_gaps::devices_missing_firmware();
         let facts = Facts::read(&places, true, missing_firmware, Kept::default());
         let header = Header {
-            computer: hardware::model(&places.system("/")),
+            computer: about::model(&places.system("/")),
             mars,
             linux: software::kernel_release(),
         };
@@ -52,7 +50,7 @@ pub(super) async fn answer(places: Places) -> Result<Value, CmdError> {
                 .then(|| kernel_lines::warnings(Start::Previous))
                 .flatten(),
         };
-        text(&facts, &header, &log, &private_names(&places))
+        text(&facts, &header, &log, &Redaction::new(&private, KEPT_WORDS))
     })
     .await
     .map_err(|error| CmdError::new("failed", error.to_string()))?;
@@ -64,7 +62,7 @@ pub(super) fn text(
     facts: &Facts,
     header: &Header,
     log: &KernelLog,
-    private_names: &[String],
+    redaction: &Redaction,
 ) -> String {
     let devices = devices::devices(facts);
     let known = |value: &Option<String>| value.clone().unwrap_or_else(|| UNKNOWN.to_string());
@@ -74,9 +72,9 @@ pub(super) fn text(
         format!("Linux: {}", known(&header.linux)),
     ];
     lines.extend(
-        devices.iter().map(|device| {
-            kernel_lines::without_private(&device_line(facts, device), private_names)
-        }),
+        devices
+            .iter()
+            .map(|device| redaction.redact(&device_line(facts, device))),
     );
     lines.extend(trial_line(facts));
     lines.extend(packages_line(facts));
@@ -95,7 +93,7 @@ pub(super) fn text(
     ] {
         if let Some(kernel_lines) = kernel_lines {
             let said = kernel_lines.map_or(unread.to_string(), |kernel_lines| {
-                log_words(kernel_lines, &modules, private_names)
+                log_words(kernel_lines, &modules, redaction)
             });
             lines.push(format!("\n{heading}:\n{said}"));
         }
@@ -103,8 +101,8 @@ pub(super) fn text(
     lines.join("\n")
 }
 
-fn log_words(kernel_lines: &str, modules: &HashSet<String>, private_names: &[String]) -> String {
-    let lines = kernel_lines::about_modules(kernel_lines, modules, private_names);
+fn log_words(kernel_lines: &str, modules: &HashSet<String>, redaction: &Redaction) -> String {
+    let lines = kernel_lines::about_modules(kernel_lines, modules, redaction);
     if lines.is_empty() {
         NOTHING_LOGGED.to_string()
     } else {
@@ -189,18 +187,4 @@ fn mars_version(mars: &Value) -> Option<String> {
     } else {
         version.to_string()
     })
-}
-
-fn private_names(places: &Places) -> Vec<String> {
-    let mut names: Vec<String> = USER_VARIABLES
-        .iter()
-        .filter_map(|variable| env::var(variable).ok())
-        .chain(sysfs::text(&places.system(HOST_NAME)))
-        .collect();
-    longest_first(&mut names);
-    names
-}
-
-pub(super) fn longest_first(names: &mut [String]) {
-    names.sort_by_key(|name| Reverse(name.chars().count()));
 }

@@ -23,6 +23,7 @@ use super::{NoticeChange, TrialNotice, notice, trial_with_stage};
 use crate::util::fingerprint_readers::KNOWN_READERS;
 
 mod cards;
+mod fixes;
 mod listed;
 mod offer_notes;
 mod reports;

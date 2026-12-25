@@ -6,13 +6,11 @@ WindowDialog {
 
     property string words
     property string failure
-    property bool copied: false
     property int asked: 0
 
     function begin(): void {
         words = ""
         failure = ""
-        copied = false
         open()
         const mine = ++asked
         Core.call("drivers.report", {}, (ok, reply) => {
@@ -27,16 +25,6 @@ WindowDialog {
                 copyButton.forceActiveFocus()
         })
     }
-    function copy(): void {
-        Core.call("clipboard.copy", { text: words }, (ok, reply) => {
-            if (ok) {
-                report.copied = true
-                reset.restart()
-            } else {
-                report.failure = Format.failure(reply)
-            }
-        })
-    }
 
     objectName: "drivers.report"
     title: "Report"
@@ -47,12 +35,13 @@ WindowDialog {
             filled: true
             onClicked: report.dismiss()
         },
-        Button {
+        CopyWordsButton {
             id: copyButton
+            objectName: "drivers.copyReport"
             kind: "primary"
-            text: report.copied ? "Copied" : "Copy"
-            enabled: report.words !== ""
-            onClicked: report.copy()
+            words: report.words
+            onFailed: why => report.failure = why
+            onCopiedChanged: if (copied) report.failure = ""
         }
     ]
 
@@ -74,10 +63,5 @@ WindowDialog {
         width: report.cardWidth
         tone: report.failure !== "" ? "danger" : ""
         text: report.failure !== "" ? report.failure : "Your user name, this computer’s name, network addresses and serial numbers are left out."
-    }
-    Timer {
-        id: reset
-        interval: Tokens.copiedMs
-        onTriggered: report.copied = false
     }
 }

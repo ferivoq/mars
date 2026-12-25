@@ -212,6 +212,9 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
   nothing.
 - While a device's change runs, its card shows the Store's stage words and only that button, with
   its ring; every other card's buttons wait.
+- "Set up for your laptop" ("computer" on a desktop) lists `drivers.fixes`, the hardware fixes
+  installed on this machine, in core's words. It only tells: Mars picks them, nothing is switched
+  here. Without fixes there is no group.
 - "Make a report…" (`DriverReport`) shows core's `drivers.report` before anything is copied.
 - The topic, the change in flight and its `PlanFlow` are `DriverChanges`, and the card's
   buttons and Fingerprint's `DriverButton` start it, so Fingerprint's driver offer runs the same flow. The topic stays
