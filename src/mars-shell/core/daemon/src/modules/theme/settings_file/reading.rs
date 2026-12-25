@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use toml_edit::{DocumentMut, Item, Table};
 
 use super::file_access::document;
+use super::game_mode::game_mode_in;
 use super::keys::{
     APPS, BAR, BAR_BACKGROUND, BAR_END, BAR_LOGO, BAR_NUMBERING, BAR_OFF, BAR_SHAPE, BAR_SHORTCUTS,
     BAR_SOLID, BAR_START, BAR_WORKSPACES, BAR_ZERO_ICON, BATTERY, BATTERY_SAVER_BELOW,
@@ -12,17 +13,17 @@ use super::keys::{
     CLOCK_WEEK_START, CODE_FONT, CORNER_LEVEL, CORNER_WEBSITES, CORNERS, FILE_MANAGER, FILES,
     FINGERPRINT, FINGERPRINT_NAMES, FINGERPRINT_UNLOCK, FLOATING_SNAP, FOCUS_FOLLOWS_POINTER,
     FOLLOW_THEME, FONT_FAMILY, FONT_ID, FONT_SIZE, FONTS, GAME_MODE, GLASS, GLASS_BEND, GLASS_BLUR,
-    GLASS_DARKEN, GLASS_FOCUSED, GLASS_OTHERS, GLASS_RIM, HOLD_NOTIFICATIONS, ICON_COLOR, IDLE,
-    IDLE_BATTERY_TIMES, IDLE_CHARGER_TIMES, IDLE_DIM, IDLE_LID, IDLE_LOCK, IDLE_ONCE_LOCKED,
-    IDLE_POWER_BUTTON, IDLE_SCREEN_OFF, IDLE_SLEEP, INPUT, INPUT_NUM_LOCK, INPUT_NUMBER_PAD,
-    INPUT_SWAP_ALT_SUPER, INPUT_TOUCHPAD_SENSITIVITY, KEEP_AWAKE, LAYOUT, LOCK_SCREEN,
-    LOCK_SCREEN_MESSAGE, LOCK_SCREEN_MUSIC, LOCK_SCREEN_NOTIFICATIONS, MUTE_CLICKS, NIGHTLIGHT,
-    NIGHTLIGHT_FROM, NIGHTLIGHT_LATITUDE, NIGHTLIGHT_LONGITUDE, NIGHTLIGHT_SCHEDULE, NIGHTLIGHT_TO,
-    NIGHTLIGHT_WARMTH, NOTIFICATIONS_VOLUME, OVERLAY, PANEL_BEND, PANEL_DARKEN, PANEL_EDGE,
-    PANEL_GLASS, PANEL_GROUND, PANEL_RIM, PERFORMANCE_ON_BATTERY, POINTER, POINTER_COLOUR,
-    POINTER_FILL, POINTER_OUTLINE, POINTER_SIZE, POINTER_THEME, PRESS, PROMPT, RENDER_SCALE,
-    SCROLLING_FOCUS, SITE, SITES, SOLID_APPS, SOUNDS, SPACING, SYSTEM_VOLUME, TERMINAL, TEXT_FONT,
-    THEME, THROW, THROW_CARRY, TILING_NEW_WINDOW, TRANSLUCENT, UPSCALE, WALLPAPER, WINDOWS,
+    GLASS_DARKEN, GLASS_FOCUSED, GLASS_OTHERS, GLASS_RIM, ICON_COLOR, IDLE, IDLE_BATTERY_TIMES,
+    IDLE_CHARGER_TIMES, IDLE_DIM, IDLE_LID, IDLE_LOCK, IDLE_ONCE_LOCKED, IDLE_POWER_BUTTON,
+    IDLE_SCREEN_OFF, IDLE_SLEEP, INPUT, INPUT_NUM_LOCK, INPUT_NUMBER_PAD, INPUT_SWAP_ALT_SUPER,
+    INPUT_TOUCHPAD_SENSITIVITY, LAYOUT, LOCK_SCREEN, LOCK_SCREEN_MESSAGE, LOCK_SCREEN_MUSIC,
+    LOCK_SCREEN_NOTIFICATIONS, NIGHTLIGHT, NIGHTLIGHT_FROM, NIGHTLIGHT_LATITUDE,
+    NIGHTLIGHT_LONGITUDE, NIGHTLIGHT_SCHEDULE, NIGHTLIGHT_TO, NIGHTLIGHT_WARMTH,
+    NOTIFICATIONS_VOLUME, PANEL_BEND, PANEL_DARKEN, PANEL_EDGE, PANEL_GLASS, PANEL_GROUND,
+    PANEL_RIM, POINTER, POINTER_COLOUR, POINTER_FILL, POINTER_OUTLINE, POINTER_SIZE, POINTER_THEME,
+    PRESS, PROMPT, SCROLLING_FOCUS, SITE, SITES, SOLID_APPS, SOUNDS, SPACING, SYSTEM_VOLUME,
+    TERMINAL, TEXT_FONT, THEME, THROW, THROW_CARRY, TILING_NEW_WINDOW, TRANSLUCENT, WALLPAPER,
+    WINDOWS,
 };
 use super::table_values::{
     favourites_in, flag_in, flags_of, flags_under, integer_in, integers_in, number_in, picks_in,
@@ -32,10 +33,10 @@ use super::text_size::TextSize;
 use super::types::{
     AppsSetting, BarSetting, BatterySetting, BrowserSetting, CameraChoice, CameraSetting,
     ClockSetting, CornersSetting, DEFAULT_NOTIFICATIONS_VOLUME, DEFAULT_SYSTEM_VOLUME,
-    EFFECT_PERCENTS, FilesSetting, FingerprintSetting, FontChoice, FontsSetting, GameModeSetting,
-    IconColor, IdleSetting, IdleTimes, InputSetting, LockScreenSetting, NightlightSetting,
-    PointerSetting, Settings, SettingsError, SoundsSetting, TerminalSetting, ThemeChoice,
-    WallpaperEffects, WallpaperSetting, WindowsSetting,
+    EFFECT_PERCENTS, FilesSetting, FingerprintSetting, FontChoice, FontsSetting, IconColor,
+    IdleSetting, IdleTimes, InputSetting, LockScreenSetting, NightlightSetting, PointerSetting,
+    Settings, SettingsError, SoundsSetting, TerminalSetting, ThemeChoice, WallpaperEffects,
+    WallpaperSetting, WindowsSetting,
 };
 
 pub fn read_settings(path: &Path) -> Result<Settings, SettingsError> {
@@ -326,20 +327,6 @@ pub(super) fn windows_in(table: Option<&Table>) -> WindowsSetting {
         panel_bend: integer_in(table, PANEL_BEND),
         panel_rim: flag_in(table, PANEL_RIM),
         panel_edge: integer_in(table, PANEL_EDGE),
-    }
-}
-
-pub(super) fn game_mode_in(table: Option<&Table>) -> GameModeSetting {
-    let defaults = GameModeSetting::default();
-    let flag = |key: &str, default: bool| flag_in(table, key).unwrap_or(default);
-    GameModeSetting {
-        hold_notifications: flag(HOLD_NOTIFICATIONS, defaults.hold_notifications),
-        mute_clicks: flag(MUTE_CLICKS, defaults.mute_clicks),
-        keep_awake: flag(KEEP_AWAKE, defaults.keep_awake),
-        performance_on_battery: flag(PERFORMANCE_ON_BATTERY, defaults.performance_on_battery),
-        upscale: flag(UPSCALE, defaults.upscale),
-        render_scale: number_in(table, RENDER_SCALE).unwrap_or(defaults.render_scale),
-        overlay: flag(OVERLAY, defaults.overlay),
     }
 }
 

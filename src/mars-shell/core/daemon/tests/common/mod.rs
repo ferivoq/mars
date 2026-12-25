@@ -3,6 +3,7 @@ pub mod demo;
 pub mod files;
 pub mod fprintd;
 pub mod game;
+pub mod gamer;
 pub mod link;
 pub mod mpris;
 pub mod power;

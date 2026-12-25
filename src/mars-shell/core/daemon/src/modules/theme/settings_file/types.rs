@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use thiserror::Error;
 use toml_edit::TomlError;
 
+use super::game_mode::GameModeSetting;
 use super::text_size::TextSize;
 
 #[derive(Debug, Error)]
@@ -159,37 +160,6 @@ impl BrowserSetting {
     #[must_use]
     pub fn site_on(&self, id: &str) -> bool {
         self.site.get(id).copied().unwrap_or(true)
-    }
-}
-
-pub(super) const DEFAULT_RENDER_SCALE: f64 = 0.67;
-
-#[derive(Clone, Debug, PartialEq)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each one is a switch of its own on the Settings page"
-)]
-pub struct GameModeSetting {
-    pub hold_notifications: bool,
-    pub mute_clicks: bool,
-    pub keep_awake: bool,
-    pub performance_on_battery: bool,
-    pub upscale: bool,
-    pub render_scale: f64,
-    pub overlay: bool,
-}
-
-impl Default for GameModeSetting {
-    fn default() -> GameModeSetting {
-        GameModeSetting {
-            hold_notifications: true,
-            mute_clicks: true,
-            keep_awake: true,
-            performance_on_battery: false,
-            upscale: false,
-            render_scale: DEFAULT_RENDER_SCALE,
-            overlay: false,
-        }
     }
 }
 

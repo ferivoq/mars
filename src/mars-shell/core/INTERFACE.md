@@ -634,24 +634,68 @@ Glyphs are sent as Nerd Font code points.
 - While a game Steam started is the focused window, the shell does a few things, each a switch
   kept in settings.toml's `[game_mode]` (keys as in `choices` below; absent means the default).
   A window is a game's when its class starts with `steam_app_` (Proton) or its process descends
-  from a Steam launch (gamemode/CONTEXT.md).
+  from a Steam launch, or was started by Heroic or Lutris (gamemode/CONTEXT.md).
 - State `gamemode {on: b, game: s?, holds_notifications: b, mutes_clicks: b, performance: b,
-  choices: {hold_notifications: b, mute_clicks: b, keep_awake: b, performance_on_battery: b,
-  upscale: b, render_scale: n, overlay: b}, upscaler_installed: b, overlay_installed: b,
+  choices: {hold_notifications: b, mute_clicks: b, keep_awake: b, performance_on_battery: b},
+  playing: {id: s, name: s, since: i?, pid: i}?, upscaler_installed: b, overlay_installed: b,
   steam_installed: b}`.
   `game` is the window's title while `on`. Each of `holds_notifications`, `mutes_clicks` and
   `performance` is `on` and its switch (`performance` is `performance_on_battery`'s).
+  `playing` is the game Steam has open, focused or not: its app id, Steam's name for it, when it
+  started (epoch seconds) and the pid of its launch, the process every other of the game's
+  descends from. It is null again when that process ends (nothing is polled). A game that never
+  had the focus and wasn't open when core started or `gamemode.games` was first followed is not
+  noticed until its window gets the focus.
   `upscaler_installed`: GE-Proton's package is installed (`/usr/share/steam/compatibilitytools.d/
   proton-ge-custom`); `overlay_installed`: `mangohud` is on PATH; `steam_installed`: the
   `steam` package is installed. All three are read at start, on a focus change and when a pacman
-  transaction ends. Defaults: the first three switches on, the rest off, `render_scale` 0.67.
+  transaction ends. Defaults: the first three switches on, the fourth off.
+- State `gamemode.games` (made only while followed, `{}` otherwise; Settings > Play):
+  `{every: Picture, frame_limits: [i], chips: [{key: "dedicated"|"built_in", name}], latest_dlss: b,
+  overlay_app: s, steam_ready: b, tools: [{key, name, upscales: b}], default_tool: s?, games: [Game], changing:
+  {set_up: b, run_with: {game: s?}?}?, playing: Playing?}`.
+  - `Picture {upscale: "off"|"quality"|"balanced"|"performance", latest_dlss: b, frame_limit: i (0
+    none), overlay: "off"|"frame_rate"|"all_stats", graphics_chip: "dedicated"|"built_in"}`.
+  - `Game {id, name, last_played: f?, cover: s? (a file), linux_build: b, set_up: b, pinned: s?,
+    own: Picture's changed keys?}`, last played first. `set_up`: `mars-game` is in its launch
+    options in every account. `pinned`: the tool Steam runs only this game with.
+  - `frame_limits`: a quarter, half and all of the fastest screen's refresh rate, 30 and up. `chips`:
+    empty unless there are two. `latest_dlss`: the graphics can use it. `overlay_app`: the Store id
+    that installs MangoHud, with its 32-bit half where that repository is on and the Store has its
+    list of apps. `steam_ready`: Steam has written the file that says what runs each game, which it
+    does at its first start.
+  - `tools`: the Windows compatibility tools installed, by key (`ge_proton` is GE-Proton's package,
+    whatever Steam calls it). `default_tool`: what games without a choice run with, null for
+    Steam's own.
+  - `Playing` is `playing` with `restarting: b` and, unless that is true, `window: b` (it has one to
+    go back to: known once it had the focus)`, live: b` (it takes a frame limit and overlay at
+    once)`, waits: [s]` (Picture's keys that differ from what it started with and need a restart;
+    none while that isn't known).
 - With Steam installed and GE-Proton not, one notification (app `Play`, action "Open Play
   settings") offers it, once per account (`$XDG_STATE_HOME/mars/ge-proton-offered`), never
   while a Store job runs. Its answer `gamemode.ge_offer_answered {}` → `{}` opens Settings on
   the `game` page.
-- Command `gamemode.set {hold_notifications?, mute_clicks?, keep_awake?, performance_on_battery?,
-  upscale?, overlay?: b, render_scale?: 0.5 | 0.67 | 0.77}` → `{}` once settings.toml has them
-  and the state shows them. At least one key; anything else is `bad_request`. Acting.
+- Command `gamemode.set {hold_notifications?, mute_clicks?, keep_awake?, performance_on_battery?: b}
+  and/or Picture's keys` → `{}` once settings.toml has them and the state shows them. With `game: ID`
+  only Picture's keys, kept for that game alone; a game keeps what it changed and follows every
+  game for the rest. At least one key; anything else is `bad_request`. An open game that is `live`
+  gets it at once. Acting.
+- `gamemode.reset {game}` → `{}`: the game follows every game again. Acting.
+- `gamemode.change_steam {set_up?: b, run_with?: {game?, tool?}, then?: gamemode.set's args}` →
+  `{}`, acting, timeout 150 s: what needs Steam closed. `set_up` puts `mars-game` before every
+  game's launch options that lack it (others are kept); `run_with` sets the tool of one game, or of
+  every game without a `game`, and without a `tool` takes the choice away; `then` is saved once Steam's
+  files are written. `playing` "Close the game first" while a Steam game runs; `unavailable`
+  without Steam; `busy` while a change or a restart runs; `not_found` for a tool that isn't
+  installed. A running Steam is closed (`steam -shutdown`, waited for up to 2 min, else `steam_busy`
+  and nothing changed) and started again afterwards (`steam -silent` in an app scope of its own).
+  Each file is backed up once beside it (`*.vdf.mars-backup`) and replaced whole. One that can't be
+  read (`failed`), or files that say it already (`{}`), end it with Steam left as it is.
+- `gamemode.restart_game {pid: playing.pid}` → `{}`, acting, timeout 60 s: ends that open game and has
+  Steam start it again; `playing.restarting` meanwhile. `not_found` when it isn't the open game any
+  more. A game that hasn't come back 30 s later is still `{}`: Steam may be asking something first.
+  `gamemode.back_to_game {}` → `{}`: focuses its window
+  (`not_found` without one). gamemode/CONTEXT.md has the why of all of these.
 - Followers: no module is told anything and nothing is restored afterwards. `notify`, `clicks`
   and `power` follow this state and each reads its own flag; no `gamemode` state means every
   flag is false. `keep_awake` is this module's own: a logind idle inhibitor (`idle`, `block`)
@@ -667,29 +711,8 @@ Glyphs are sent as Nerd Font code points.
     mode is what the power source asks for. A mode picked by hand on battery during the game
     (`power.mode`, Fn+F11, the saver's) is kept and remembered as usual, and isn't forced over
     again until the flag has dropped and risen. On the charger the flag changes nothing.
-- `upscale`, `render_scale` and `overlay` are read by the `mars-game` script, which a game's
-  Steam launch options run (`mars-game %command%`); core only keeps them.
-- **As built (launch options):** the state also has `steam`: `null` when there is no
-  `$XDG_DATA_HOME/Steam`, else `{games: n, with_mars_game: n, ge_by_default: b?, busy: b}`. `games`: installed apps
-  the launcher counts as games (not Proton, the runtimes, the redistributables); `with_mars_game`:
-  those whose `LaunchOptions` have the word `mars-game` in every account's localconfig.vdf (no
-  entry, or no file at all, counts as without); `ge_by_default`: GE-Proton is Steam's default
-  Proton in `config/config.vdf` (`null` without GE-Proton or that file); `busy`: a
-  `gamemode.launch_options` is running.
-  Counted at start and on `gamemode.recount {}` → `{}` (not acting; the Settings page sends it
-  when it opens).
-  Command `gamemode.launch_options {on: b}` → `{games: n, changed: n}` (`changed`: files
-  written), acting, timeout 60 s. `playing` "Close the game first" while a Steam game runs;
-  `unavailable` without Steam; `busy` while one already runs. A running Steam is closed
-  (`steam -shutdown`, waited for up to 30 s, else `steam_busy` and nothing changed) and started
-  again afterwards (`steam -silent` in an app scope of its own). On: options with the word
-  `mars-game` stay; else `mars-game ` goes before the first `%command%`; empty options become
-  `mars-game %command%`; other options follow it (`mars-game %command% OLD`); a game with no
-  block gets one. Off: `mars-game %command%` becomes `%command%`, and options that are then
-  only `%command%` become empty. With GE-Proton installed, on also makes it Steam's default
-  Proton and moves games set to a hand-installed `GE-Proton*` onto it; off removes that default
-  (gamemode/CONTEXT.md). Each file is backed up once beside it (`*.vdf.mars-backup`)
-  and replaced atomically. gamemode/CONTEXT.md has the why.
+- Picture's keys are read by the `mars-game` script, which a game's Steam launch options run
+  (`mars-game %command%`).
 
 ### 3.1f `fonts`
 - Two choices that reach every app: the text font and the coding font (`kind` `"text"` or
@@ -2504,7 +2527,7 @@ placeholder. Nothing runs while the list is empty.
 - Owns: Hyprland `.socket.sock` requests and `.socket2.sock` events (several readers are allowed,
   so a dev core can read beside the live shell).
 - Lists `hypr.monitors {id: connector, focused: b, x, y, width, height: i, transform: i,
-  scale: f, logical_width, logical_height: i, active_ws: i}` (`width`/`height` are Hyprland's
+  scale: f, refresh: f, logical_width, logical_height: i, active_ws: i}` (`width`/`height` are Hyprland's
   pixel mode; `logical_*` are the size in layout pixels, rotated and scaled, rounded as Hyprland
   does), `hypr.workspaces {id: s(num), num: i, name: s, monitor: s, windows: i}` (special
   workspaces without an id skipped), `hypr.clients` (made only while followed; read again 250 ms

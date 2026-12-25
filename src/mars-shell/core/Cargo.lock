@@ -1713,11 +1713,13 @@ dependencies = [
 name = "mars-core-gamemode"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "log",
  "mars-core-handlers",
  "mars-core-kit",
  "mars-core-proto",
  "mars-core-theme-settings",
+ "mars-prefix",
  "rustix",
  "serde_json",
  "tokio",

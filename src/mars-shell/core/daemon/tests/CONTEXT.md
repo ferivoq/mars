@@ -146,14 +146,17 @@ private session bus, as gamemode_notify.rs. The waking tests run the session mod
 private system bus where the test is logind and sends `PrepareForSleep`; the fake counts the
 wake batch and can refuse it.
 
-## gamemode_launch_options.rs
+## gamemode_steam.rs, gamemode_open_game.rs
 
-A `Desk` with a made-up Steam under `XDG_DATA_HOME/Steam` (two games, two accounts' localconfig
-files) and a made-up `/proc` (`MARS_SYSROOT`) where a test puts a process named `steam` or one
-under a `SteamLaunch`. PATH holds only logging fakes: `steam -shutdown` turns the fake Steam
-process's `comm` into another name (as Steam's exit would take it away), and the restart's
-`steam -silent` runs in a scope of the fake user manager. Not tested: Steam not closing within
-30 s (`steam_busy`), which would make a test wait that long.
+Both use `common/gamer.rs`: a `Desk` with a made-up Steam under `XDG_DATA_HOME/Steam` (two games, a
+Proton, two accounts' localconfig files) and a made-up `/proc` (`MARS_SYSROOT`) where a test puts a
+process named `steam` or one under a `SteamLaunch`. PATH holds only logging fakes: `steam -shutdown`
+turns the fake Steam process's `comm` into another name (as Steam's exit would take it away), and
+the restart's `steam -silent` runs in a scope of the fake user manager. `mars-game` is a logging
+fake too; the real one has `tests/mars-game/run`. `GamesPage` follows `gamemode.games` for as long
+as it is held. The open game is a real `sh` with a `sleep` below it, so that ending it is real,
+under made-up entries in `/proc`. Not tested: Steam not closing within 2 min (`steam_busy`), which
+would make a test wait that long.
 
 ## gamemode_notify.rs, gamemode_clicks.rs
 
