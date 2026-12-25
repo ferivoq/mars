@@ -100,9 +100,9 @@ xdg-terminal-exec
 foot
 # game mode (mars-game, Settings > Play): its overlay, mangohud, isn't part of Mars (with its
 # python-matplotlib and numpy about 120 MB): Settings > Play installs it through the Store the
-# first time the overlay is turned on, and the Store can remove it again. GE-Proton
-# (aur: proton-ge-custom-bin, Steam's default Proton once "Use for every game" is on), which
-# scales a game up with FSR, is for those who play: 1.5 GiB, so not part of Mars either
+# first time a frame limit or the overlay is turned on, and the Store can remove it again.
+# GE-Proton (aur: proton-ge-custom-bin), which scales a game up with FSR, is for those who
+# play: 1.5 GiB, so not part of Mars either
 # fonts (GeistMono Nerd Font: terminal, VS Code, glyphs; Geist: panel text, AUR only;
 #  ttf-nerd-fonts-symbols(-mono): the icon fallback for whichever coding font is chosen;
 #  the Claude panel's working mark is drawn in the fonts monospace resolves to for it,
