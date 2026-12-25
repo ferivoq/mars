@@ -37,10 +37,12 @@ Painted items and the singletons QML styles itself with.
 - `image://blurhash/HASH`: a BlurHash decoded at 32 px on its long side, in the requested
   size's aspect (the item's own, through `sourceSize`); the item stretches it. HASH is
   percent-encoded: the base-83 digits include `#`, `?` and `%`.
-- `Clock`: `minute` changes 30 ms after each minute turns; QML passes it to `format()` only as a binding dependency. The timer is a
+- `Clock`: `format()` writes with the C locale, because LC_TIME would give German month names and no
+  AM/PM inside an English shell. `minute` changes 30 ms after each minute turns; QML passes it to `format()` only as a binding dependency. The timer is a
   CLOCK_REALTIME timerfd with TFD_TIMER_CANCEL_ON_SET: it fires on time after a suspend and
-  after a clock or zone change, so no resume signal is needed. `minuteChanged` fires on every wake, because a zone change keeps
-  the minute but not the text. `day` (local days since the epoch) changes only when the date
+  after the clock is set, so no resume signal is needed. A new time zone doesn't wake it (the
+  kernel's clock stays the same), so Format calls `readAgain()` when core's `region` names another
+  zone. `minuteChanged` fires each time, because a new zone keeps the minute but not the text. `day` (local days since the epoch) changes only when the date
   turns; date words that say Today/Yesterday read it, so they stay right across midnight.
 - `Coast`: kinetic scrolling for a touchpad; the numbers and why are in
   qml/design/CONTEXT.md, "Elastic and gestures". It ticks on the window's frame clock.

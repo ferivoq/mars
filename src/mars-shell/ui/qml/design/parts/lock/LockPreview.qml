@@ -24,7 +24,7 @@ RoundedLayer {
             anchors.horizontalCenter: parent.horizontalCenter
             role: "sub"
             color: Theme.alpha("white", preview.dateAlpha)
-            text: Clock.format("%A %-d %B", Clock.minute)
+            text: Clock.format(Format.clockWeekdayPattern, Clock.minute)
         }
         GlassClock {
             id: clock

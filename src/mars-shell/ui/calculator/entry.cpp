@@ -71,6 +71,15 @@ void Entry::setExactLeads(bool exactLeads)
     updateShown();
 }
 
+void Entry::setMonthFirst(bool monthFirst)
+{
+    if (monthFirst == m_monthFirst)
+        return;
+    m_monthFirst = monthFirst;
+    Q_EMIT monthFirstChanged();
+    updateShown();
+}
+
 void Entry::press(const Key &key)
 {
     switch (key.command) {
@@ -281,7 +290,7 @@ void Entry::updateShown()
     setRatesNote(::ratesNote(m_committed ? m_landedRates
                              : liveShown ? m_live.ratesDate
                                          : QDate(),
-                             QDate::currentDate()));
+                             QDate::currentDate(), m_monthFirst));
     if (grid != m_grid) {
         m_grid = grid;
         Q_EMIT gridChanged();

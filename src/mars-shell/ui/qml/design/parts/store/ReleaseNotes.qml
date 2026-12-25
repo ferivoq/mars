@@ -7,7 +7,7 @@ Column {
     required property var releases
 
     function dayOf(text: string): string {
-        return Format.shortDate(Date.fromLocaleDateString(Qt.locale(), text, "yyyy-MM-dd"), "d MMM yyyy")
+        return Format.shortDate(Date.fromLocaleDateString(Qt.locale(), text, "yyyy-MM-dd"), Format.dayYearPattern)
     }
 
     visible: releases.length > 0

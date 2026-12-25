@@ -3,6 +3,8 @@ use serde_json::{Value, json};
 
 use super::super::look::{self, int};
 
+use crate::util::date_words;
+
 const NO_TIME: &str = "\u{2014}";
 
 pub(super) fn receipt_when(t: i64, now: i64, tz: &TimeZone) -> String {
@@ -11,7 +13,7 @@ pub(super) fn receipt_when(t: i64, now: i64, tz: &TimeZone) -> String {
         d if d <= 0 => format!("Today {clock}"),
         1 => format!("Yesterday {clock}"),
         d if d < 7 => format!("{} {clock}", look::fmt(t, tz, "%a")),
-        _ => format!("{} {clock}", look::fmt(t, tz, "%-d %b")),
+        _ => format!("{} {clock}", look::fmt(t, tz, date_words::day())),
     }
 }
 

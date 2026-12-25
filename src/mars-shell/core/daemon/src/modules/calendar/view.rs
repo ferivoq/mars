@@ -6,6 +6,7 @@ use jiff::tz::TimeZone;
 use super::events::Event;
 use crate::modules::launcher::when::left_text;
 use crate::util::age;
+use crate::util::date_words;
 
 const JOIN_IS_PRIMARY_WITHIN_SECONDS: f64 = 10.0 * 60.0;
 const SECONDS_PER_HOUR: i64 = 3600;
@@ -160,6 +161,6 @@ pub(super) fn day_title(day: Date, today: Date) -> String {
         0 => "Today".into(),
         1 => "Tomorrow".into(),
         -1 => "Yesterday".into(),
-        _ => day.strftime("%A %-d %B").to_string(),
+        _ => day.strftime(date_words::long_weekday_and_day()).to_string(),
     }
 }

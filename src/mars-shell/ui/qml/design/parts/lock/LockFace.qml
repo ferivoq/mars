@@ -157,7 +157,7 @@ Item {
             depth: face.liftDepth
             Txt {
                 id: date
-                text: Clock.format("%A %-d %B", Clock.minute)
+                text: Clock.format(Format.clockWeekdayPattern, Clock.minute)
                 color: Theme.alpha("white", face.dateAlpha)
                 size: face.height * Tokens.lockDateShare
             }

@@ -6,6 +6,7 @@ use std::mem;
 use std::sync::LazyLock;
 
 use crate::modules::media::unicode;
+use crate::util::date_words;
 use crate::util::py;
 
 const SECONDS_PER_DAY: f64 = 86_400.0;
@@ -128,7 +129,7 @@ pub(super) fn when(t: i64, now: i64, tz: &TimeZone) -> String {
         d if d <= 0 => fmt(t, tz, "%H:%M"),
         1 => "Yesterday".into(),
         d if d < 7 => fmt(t, tz, "%a"),
-        _ => fmt(t, tz, "%-d %b"),
+        _ => fmt(t, tz, date_words::day()),
     }
 }
 
@@ -137,8 +138,8 @@ pub(super) fn day_name(t: i64, now: i64, tz: &TimeZone) -> String {
         d if d <= 0 => "Today".into(),
         1 => "Yesterday".into(),
         d if d < 7 => fmt(t, tz, "%A"),
-        d if d > 300 => fmt(t, tz, "%-d %B %Y"),
-        _ => fmt(t, tz, "%A %-d %B"),
+        d if d > 300 => fmt(t, tz, date_words::long_day_and_year()),
+        _ => fmt(t, tz, date_words::long_weekday_and_day()),
     }
 }
 
@@ -146,7 +147,7 @@ pub(super) fn last_seen(t: i64, now: i64, tz: &TimeZone) -> String {
     match days_ago(t, now, tz) {
         d if d <= 0 => format!("last seen {}", fmt(t, tz, "%H:%M")),
         1 => format!("last seen yesterday {}", fmt(t, tz, "%H:%M")),
-        _ => format!("last seen {}", fmt(t, tz, "%-d %b")),
+        _ => format!("last seen {}", fmt(t, tz, date_words::day())),
     }
 }
 
