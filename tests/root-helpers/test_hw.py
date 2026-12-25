@@ -65,6 +65,13 @@ class Machine:
         self.write("proc/cpuinfo", f"processor\t: 0\nvendor_id\t: {vendor}\ncpu family\t: {family}\n"
                                    f"model\t\t: {model}\n\nprocessor\t: 1\nvendor_id\t: Other\n")
 
+    def module(self, name: str):
+        (self.root / "sys/module" / name).mkdir()
+
+    def installed(self, *names: str):
+        for name in names:
+            (self.root / f"var/lib/pacman/local/{name}-1-1").mkdir(parents=True)
+
     def battery(self):
         self.write("sys/class/power_supply/BAT1/type", "Battery")
 
@@ -465,6 +472,32 @@ class Hw(unittest.TestCase):
                          bios_version="X89 Ver. 01.01.08")
         self.assertIn("hp-zbook-ultra-g3a-panel", self.found())
         self.assertNotIn("hp-zbook-ultra-g3a-resume", self.found())
+
+    def galaxy_book5_pro(self, product="940XHA"):
+        self.machine.dmi(sys_vendor="SAMSUNG ELECTRONICS CO., LTD.", product_name=product,
+                         product_family="Galaxy Book5 Pro")
+
+    def plan(self):
+        out = self.hw("plan", fixes=FIXES)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout.splitlines()
+
+    def test_the_galaxy_book5_camera_fix_fits_the_940xha_only(self):
+        for near_miss in ("960XHA", "960QHA", "940XGK", "940XHA2"):
+            self.galaxy_book5_pro(near_miss)
+            self.assertNotIn("galaxybook5-camera", self.found())
+        self.galaxy_book5_pro()
+        self.assertIn("galaxybook5-camera", self.found())
+        self.machine.dmi(sys_vendor="Another Maker")
+        self.assertNotIn("galaxybook5-camera", self.found())
+
+    def test_the_galaxy_book5_camera_fix_still_fits_once_its_drivers_are_loaded(self):
+        self.galaxy_book5_pro()
+        for module in ("intel_ipu7_psys", "ipu_bridge", "ov02e10"):
+            self.machine.module(module)
+        self.assertIn("galaxybook5-camera", self.found())
+        self.machine.installed("mars-hw-galaxybook5-camera", "mars-camera-dkms", "mars-camera-intel")
+        self.assertFalse([line for line in self.plan() if "camera" in line])
 
 
 if __name__ == "__main__":
