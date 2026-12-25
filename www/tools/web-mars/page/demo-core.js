@@ -101,7 +101,7 @@
   function createDemoCore(data, hooks) {
     const topics = new Map();
     const subscribed = new Set();
-    for (const name of ['handlers.defaults'])
+    for (const name of ['handlers.defaults', 'gamemode.games'])
       if (!(data.welcome.topics ?? []).some((t) => t.name === name)) (data.welcome.topics ??= []).push({ name, kind: 'state' });
     if (!data.welcome.topics.some((t) => t.name === 'hypr.rise')) data.welcome.topics.push({ name: 'hypr.rise', kind: 'stream' });
     const files = globalThis.createDemoFiles({ subscribed, topic, publish, emit, open: openApp,
@@ -137,6 +137,15 @@
     };
     const roleChoices = (role) => ROLE_APPS[role].map(([id, name, icon]) => ({ id, name, icon: `/demo/store/icons/${icon}.png` }));
     topics.set('handlers.defaults', { seq: 1, ready: true, data: { roles: Object.keys(ROLE_APPS).map((role) => ({ role, app: roleChoices(role)[0], choices: roleChoices(role), elsewhere: [] })) } });
+
+    const PICTURE = { upscale: 'off', latest_dlss: false, frame_limit: 0, overlay: 'off', graphics_chip: 'dedicated' };
+    const GAMES = [['80', 'Harbour', false], ['70', 'Paper Boats', true], ['60', 'Moon Orchard', false]];
+    topics.set('gamemode', { seq: 1, ready: true, data: { ...topics.get('gamemode')?.data, steam_installed: true, upscaler_installed: true, overlay_installed: true } });
+    topics.set('gamemode.games', { seq: 1, ready: true, data: {
+      every: PICTURE, frame_limits: [30, 60], chips: [], latest_dlss: false, overlay_app: 'pkg:mangohud', steam_ready: true,
+      tools: [{ key: 'ge_proton', name: 'GE-Proton', upscales: true }], default_tool: 'ge_proton', changing: null, playing: null,
+      games: GAMES.map(([id, name, linux]) => ({ id, name, last_played: null, cover: null, linux_build: linux, set_up: true, pinned: null, own: null })),
+    } });
 
     function kindOf(name) {
       const family = name.split('/')[0];
@@ -205,6 +214,25 @@
 
     function update(name, change) {
       publish(name, change(clone(topic(name).data)));
+    }
+
+    function updateGame(id, change) {
+      update('gamemode.games', (page) => ({ ...page, games: page.games.map((game) => (game.id === id ? { ...game, ...change(game) } : game)) }));
+    }
+
+    function setGames({ game, ...args }) {
+      const picture = Object.fromEntries(Object.entries(args).filter(([key]) => key in PICTURE));
+      const choices = Object.fromEntries(Object.entries(args).filter(([key]) => !(key in PICTURE)));
+      update('gamemode', (all) => ({ ...all, choices: { ...all.choices, ...choices } }));
+      if (game) updateGame(game, ({ own }) => ({ own: { ...own, ...picture } }));
+      else update('gamemode.games', (page) => ({ ...page, every: { ...page.every, ...picture } }));
+      return {};
+    }
+
+    function changeSteam({ run_with: run, then }) {
+      if (run?.game) updateGame(run.game, () => ({ pinned: run.tool ?? null }));
+      else if (run) update('gamemode.games', (page) => ({ ...page, default_tool: run.tool ?? null }));
+      return then ? setGames(then) : {};
     }
 
     function publishFamily(prefix, make) {
@@ -951,8 +979,9 @@
                                           { layout: 'de', variant: '', name: 'German' }, { layout: 'fr', variant: '', name: 'French' },
                                           { layout: 'es', variant: '', name: 'Spanish' }, { layout: 'us', variant: 'dvorak', name: 'English (Dvorak)' },
                                           { layout: 'us', variant: 'colemak', name: 'English (Colemak)' }, { layout: 'in', variant: 'eng', name: 'Indian (English)' }] }),
-      'gamemode.set': (args) => { update('gamemode', (g) => ({ ...g, choices: { ...g.choices, ...args } })); return {}; },
-      'gamemode.launch_options': () => ({}),
+      'gamemode.set': setGames,
+      'gamemode.reset': ({ game }) => { updateGame(game, () => ({ own: null })); return {}; },
+      'gamemode.change_steam': changeSteam,
       'apps.browser': (args) => {
         update('apps', (a) => {
           const b = clone(a.browser);

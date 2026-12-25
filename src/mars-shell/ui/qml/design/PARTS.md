@@ -293,6 +293,15 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   on keyboard focus it opens the explainer under it, a `TipWindow` (input passes through, so
   nothing in it can be pressed) with `heading`, `text` and an optional `demo`, loaded only while
   open. Escape or leaving the ⓘ closes it.
+- `SegmentedRow` is a row whose control is a `Segmented`: beside its words, or under them when the
+  row is narrower than `stripBesideFrom`. A `focusable` `Segmented` is one Tab stop: left and right move
+  a ring over its choices, Space or Enter picks, so nothing is chosen on the way past.
+- `SettingsRow.leadSize` widens a lead and the row with it, `leadTall` makes room for one taller than
+  it is wide; `nestedInset` is where `nested` rows
+  start, for rows opened under a wider lead.
+- `GameCover` (pictures) is a game's tall cover, or a controller while there is none; `GameHero` a big
+  one with its name, a line and a button.
+- `ConfirmDialog.tell` says something with one button (`cancelText`) and asks nothing.
 - `RadioDot`: a pick-one mark, a ring whose accent centre springs in while `chosen`; `RoundCheck`
   is its many-at-once counterpart. `RoundCheck.partly` (some of what it stands for is chosen) draws a
   dash in place of the tick, whatever `chosen` says; the mark bends from one to the other on `SNAP`.

@@ -14,6 +14,7 @@ Item {
     property var iconNames: null
     property int leadSize: 0
     property bool leadDimmed: false
+    property int leadTall: leadSize
     property string sub
     property string value
     property bool valueNum: false
@@ -31,6 +32,7 @@ Item {
     property bool held: false
     property bool indent: false
     property bool nested: false
+    property int nestedInset: Tokens.textIndent
     property bool revealed: false
     property Component extra: null
     property Component trail: null
@@ -116,7 +118,7 @@ Item {
         }
         return false
     }
-    readonly property real bodyHeight: Math.max(roomy && size !== "short" ? Tokens.roomyRow : size === "tall" ? heightTall : size === "short" ? heightShort : heightNormal, texts.implicitHeight + (roomy ? 2 * Tokens.roomyRowRoom : titleLines > 1 ? wrappedTitleRoom : 0), fitsTrail ? tail.trailHeight + 2 * Tokens.roomyRowRoom : 0, leadSize > 0 ? leadSize + 2 * leadRoom : 0)
+    readonly property real bodyHeight: Math.max(roomy && size !== "short" ? Tokens.roomyRow : size === "tall" ? heightTall : size === "short" ? heightShort : heightNormal, texts.implicitHeight + (roomy ? 2 * Tokens.roomyRowRoom : titleLines > 1 ? wrappedTitleRoom : 0), fitsTrail ? tail.trailHeight + 2 * Tokens.roomyRowRoom : 0, leadTall > 0 ? leadTall + 2 * leadRoom : 0)
     width: parent ? parent.width : implicitWidth
     implicitHeight: bodyHeight + sep + belowHeight + detailBox.implicitHeight
     opacity: faded && fadeTrail ? fadedOpacity : 1
@@ -124,7 +126,7 @@ Item {
 
     Rectangle {
         visible: row.sep > 0
-        x: row.indent || row.nested ? Tokens.textIndent : Tokens.pad
+        x: row.indent || row.nested ? row.nestedInset : Tokens.pad
         width: row.width - x - Tokens.pad
         height: 1
         color: Theme.alpha(Theme.fg, Tokens.divider)
@@ -161,7 +163,7 @@ Item {
         id: leadBox
         opacity: row.leadDimmed ? row.fadedOpacity : row.partsOpacity
         Behavior on opacity { enabled: row.leadSize > 0; NumberAnimation { duration: Tokens.stateMs } }
-        x: row.nested ? Tokens.textIndent : Tokens.pad
+        x: row.nested ? row.nestedInset : Tokens.pad
         y: row.sep
         width: visible ? row.leadWidth : 0
         height: row.bodyHeight + (row.leadBesideBelow ? row.belowHeight : 0)
@@ -187,7 +189,7 @@ Item {
     SettingsRowWords {
         id: texts
         opacity: row.titleGivenUp ? 0 : row.wordsOpacity * row.partsOpacity
-        x: leadBox.visible ? leadBox.x + row.leadWidth + Tokens.pad : row.nested ? Tokens.textIndent : Tokens.pad
+        x: leadBox.visible ? leadBox.x + row.leadWidth + Tokens.pad : row.nested ? row.nestedInset : Tokens.pad
         readonly property real editLabelMost: (tail.x - x) / 2
         width: !row.editing || row.editReplacesTitle ? tail.x - x : row.editAligned ? editLabelMost : Math.min(Math.ceil(titleAdvance), editLabelMost)
         y: row.sep + (row.bodyHeight - height) / 2 + row.evenRowNudge

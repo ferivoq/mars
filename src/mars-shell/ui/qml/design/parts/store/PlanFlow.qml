@@ -112,10 +112,14 @@ Item {
                 flow.showPlanned()
                 return
             }
-            StorePlanning.id = ""
-            flow.asked++
+            flow.drop()
             flow.dropped()
         })
+    }
+    function drop(): void {
+        StorePlanning.id = ""
+        continuing = false
+        asked++
     }
     function pastHoldsWords(title: string, also: var): string {
         const words = `Your computer didn't start the last time it had this version. If ${title} wasn't the cause, it's safe to install. If it fails again, your computer goes back by itself.`

@@ -200,27 +200,29 @@ Its notes are in `system/activity/CONTEXT.md`.
 
 ## Play (the game page)
 
-- Every switch saves and applies at once (`gamemode.set`), as Apps' do; the
-  switch follows the `gamemode` topic, and a refused call shows in the error line.
-- Upscale is disabled, its sub text naming GE-Proton, while the topic's `upscaler_installed` is
-  false (the GE-Proton row above gets it). Render scale is a revealed row of three pills (0.5,
-  0.67, 0.77) shown only while Upscale is on.
-- MangoHud isn't part of Mars: Performance overlay shows on only with `overlay_installed` and the
-  choice both true, and turning it on without MangoHud installs `pkg:mangohud` through the page's
-  `PlanFlow` (the Store's one password prompt) and saves nothing yet. The switch holds on, only on
-  screen, with the row's spinner and the job's stage as its sub text, until the job ends: done
-  saves it on and lets it land once the topic sees MangoHud; failed, canceled or the plan dropped
-  springs it back with nothing saved, a failure's message staying in the sub text as an error.
-  Turning it off meanwhile cancels the job. A page closed mid-install saves nothing, so MangoHud
-  landing later never turns the overlay on; reopened, it follows the Store job (spinner and
-  stage, switch off), and turning it on then waits for that job instead of asking for another.
-  Off never removes MangoHud; the Store does.
-- Upscale and the overlay only reach games whose Steam launch options are `mars-game %command%`;
-  "Use for every game" sets that for all installed games (`gamemode.launch_options`), hidden when
-  the topic's `steam` is null. Steam must close for it, so the switch asks first in a
-  `ConfirmDialog` (`Switch.asks`, `askWithAnswer`) and springs back on Cancel, Escape or a press
-  outside; after that the flip holds until the topic has it. The page calls `gamemode.recount` on open, as
-  games installed since then have no launch options yet.
+Its parts are in `system/play/`: `PlayFacts` (what the two topics mean, in words), `PlayChanges`
+(every change, with its question, install and Steam restart), `PlayQuestions` (the questions' words).
+
+- One set of rows (`PictureRows`), for every game, for the open game and for each game in the list.
+  A game opens in place under its row; what it doesn't change follows every game.
+- `gamemode.games` is followed only while the page is on screen; the last one stays drawn while it
+  isn't, so coming back doesn't blink.
+- A choice that needs more than saving asks once, naming what it takes: GE-Proton (Upscale) or
+  MangoHud (frame limit, overlay) through the page's `PlanFlow`, and Steam restarting to set games
+  up or switch their Proton. The strip holds the choice with the row's spinner and the job's stage
+  until the end; canceled or failed, it goes back with nothing saved, a failure's message staying
+  under the row. Settings closed mid-install saves nothing; on another page the choice
+  is still made when the install ends, Steam's restart with it, as agreed to. Turning the same row
+  off cancels it.
+- With a game open, what needs Steam restarted is refused by name ("Close NAME first"); so is a
+  second such change while one runs.
+- A row shows what takes effect (`PlayFacts.pictureOf`), not what is saved: Off for a frame limit
+  while MangoHud is missing.
+- "Set Up" shows only once somebody uses the page: a game is set up already, or a setting is on.
+- The list is five games by last played above eight, then all of them with a search, forty rows at a
+  time (`endReached`). Rows are made by count, not by game, so a new `gamemode.games` and
+  each letter typed into the search keep them.
+- Off never removes GE-Proton or MangoHud; the Store does.
 - Its sidebar name is "Play", under the "System" heading after Activity.
 
 ## About

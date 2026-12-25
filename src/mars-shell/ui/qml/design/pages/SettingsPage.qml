@@ -49,10 +49,10 @@ FocusScope {
         const sent = (lastSent[thing] ?? 0) + 1
         lastSent[thing] = sent
         return (ok, reply) => {
-            if (then)
-                then(ok, reply)
             if (!ok && page.lastSent[thing] === sent)
                 page.showFailure(thing, Format.failure(reply))
+            if (then)
+                then(ok, reply)
         }
     }
     function showFailure(thing: string, failure: string): void {
