@@ -4,6 +4,13 @@ Decodes, resizes and encodes stills for core's picture children (`mars-recolour`
 `mars-depth`) and the thumbnail job (`mars-wallpaper-thumbs`). Every picture comes from the web
 or a wallpaper folder, so none of it is trusted.
 
+## Orientation
+
+A phone saves a photo as its sensor saw it and notes in EXIF how to turn it. `Picture::decoded`
+leaves it as stored, because the wallpaper, its depth map and its thumbnail are all shown
+unturned and have to line up. Whoever saves a copy for people to look at turns it
+(`Orientation::of`, `Picture::turned`): the copy has no EXIF left to say so.
+
 ## Pixel cap
 
 A few hundred bytes of PNG or JPEG can describe a picture of tens of gigabytes: the PNG decoder
