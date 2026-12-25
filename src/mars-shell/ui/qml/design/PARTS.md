@@ -219,6 +219,8 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   are `nested` (a lead one step in, at `textIndent`); under a Group's last row the last one
   rounds to its corners. Revealed rows (the glossary's) are `revealed`: at the page's left
   edge with no divider above, so they read as one block with the row they open under.
+- `SettingsRow.focusable` makes a clickable or pickable row a Tab stop: Enter and Space do what a
+  click does, with a focus ring and a button's role for screen readers (`RowKeys`).
 - `SettingsRow.titleRole` names the title's `Txt` role (`strong` while `titleStrong`).
   `FontRow` is a font's row in Settings > Fonts: its name (or the words given) at `specimen` size
   in its own face, loaded from `source` once `near`, led by a `RadioDot`; while `chosen` it is
@@ -281,7 +283,8 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   is its many-at-once counterpart. `RoundCheck.partly` (some of what it stands for is chosen) draws a
   dash in place of the tick, whatever `chosen` says; the mark bends from one to the other on `SNAP`.
 - `CheckTile`: a tickable card (RoundCheck at the left, any content beside it), filled while
-  chosen; the clash compare list's two sides. `CheckLine` is its one-line form.
+  chosen; the clash compare list's two sides. `pickOne` marks it with a RadioDot instead: one of a few.
+  `CheckLine` is its one-line form.
 
 ## Pieces in a name (the explorer's rename field)
 

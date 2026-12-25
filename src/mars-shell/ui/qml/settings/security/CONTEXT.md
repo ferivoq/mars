@@ -27,7 +27,10 @@ The Security pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the 
 
 - Everything is core's `users/all` (modules/users/CONTEXT.md) and applies at once; core refuses
   removing yourself or the last administrator, and the banner shows why.
-- The two dialogs (Change password, Add someone) call core themselves and show a failure in
+- The page reads top down: your own card (`AccountHero`: a click on the picture or the name changes
+  it), then everyone else, whose row opens on what an administrator can do to them (`OtherAccountRow`).
+- Removing asks what becomes of their files, and keeps them unless told otherwise.
+- The password dialogs (Change password, Set a new password, Add someone) call core themselves and show a failure in
   their own line, not the page banner: the banner sits behind the dialog's scrim, and a wrong
   password clears and refocuses its field. The passwords live only in the fields until sent,
   and are cleared when the dialog closes.

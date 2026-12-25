@@ -23,6 +23,7 @@ Item {
     property var pickChosen
     property string size: ""
     property bool clickable: false
+    property bool focusable: false
     property bool pending: false
     property bool busy: false
     property bool held: false
@@ -140,6 +141,18 @@ Item {
         Behavior on color { ColorAnimation { duration: Tokens.stateMs } }
     }
 
+    Loader {
+        y: row.sep
+        width: row.width
+        height: row.bodyHeight
+        active: row.focusable && (row.clickable || row.pickable)
+        sourceComponent: RowKeys {
+            around: ground
+            label: row.sub === "" ? row.title : `${row.title}, ${row.sub}`
+            onActivated: row.activate()
+        }
+    }
+
     SettingsRowLead {
         id: leadBox
         opacity: row.partsOpacity
@@ -247,6 +260,12 @@ Item {
             opacity: height > 0 ? Tokens.unit(detailBox.implicitHeight / height) : 0
         }
     }
+    function activate(): void {
+        if (pickable)
+            openOptions()
+        else
+            clicked()
+    }
     function openOptions(): void {
         pickMenu.held = row
         pickMenu.popup(row, tail.x + tail.width / 2, sep + bodyHeight, pickMenu.picks(pickOptions, pickChosen, picked => row.pickMade(picked)), "")
@@ -279,10 +298,7 @@ Item {
         cursorShape: enabled ? Qt.PointingHandCursor : undefined
         onClicked: click => {
             row.clickedX = click.x
-            if (row.pickable)
-                row.openOptions()
-            else
-                row.clicked()
+            row.activate()
         }
         z: -1
     }
