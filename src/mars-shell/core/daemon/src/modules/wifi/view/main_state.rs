@@ -125,6 +125,7 @@ pub fn main(
         "list_empty": list.empty,
         "saved": if s.known.is_empty() { "None".to_string() } else { s.known.len().to_string() },
         "hotspot": hotspot,
+        "can_host": s.can_host,
     });
     (state, list.rows)
 }

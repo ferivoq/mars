@@ -19,8 +19,7 @@ JKQTMathText &sharedTypesetter()
 
 }
 
-MathView::MathView(QQuickItem *parent)
-    : QQuickPaintedItem(parent)
+MathView::MathView(QQuickItem *parent) : QQuickPaintedItem(parent)
 {
     setAntialiasing(true);
 }

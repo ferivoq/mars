@@ -252,7 +252,7 @@ fn tagged(row: &Value, service: &str) -> Option<Chat> {
 mod views;
 mod window;
 
-pub(super) use views::{shortcuts, views};
+pub(super) use views::{calls_lines, shortcuts, views};
 pub(super) use window::{Vacancy, peek_sort, why_empty, window};
 
 #[cfg(test)]

@@ -57,6 +57,7 @@ pub(super) fn is_renaming(family: &str) -> bool {
 
 impl Serving {
     pub(super) async fn follow_renaming(&mut self, family: &str, id: &str) {
+        self.drop_stale_renamings(id, Instant::now());
         let renaming = self.renamings.entry(id.to_owned()).or_default();
         renaming.set_followed(family, true);
         if renaming.work.is_none() {
@@ -75,6 +76,19 @@ impl Serving {
         }
     }
 
+    fn drop_stale_renamings(&mut self, keep: &str, now: Instant) {
+        let stale: Vec<String> = self
+            .renamings
+            .iter()
+            .filter(|(other, renaming)| *other != keep && renaming.stale(now))
+            .map(|(other, _)| other.clone())
+            .collect();
+        for other in stale {
+            self.renamings.remove(&other);
+            self.shown_plans.forget(&other);
+        }
+    }
+
     pub(super) async fn set_renaming(&mut self, cmd: Cmd) {
         let Cmd { args, reply, .. } = cmd;
         let (id, asked) = match asked_renaming(&args) {
@@ -82,16 +96,7 @@ impl Serving {
             Err(error) => return reply.err(error),
         };
         let now = Instant::now();
-        let stale: Vec<String> = self
-            .renamings
-            .iter()
-            .filter(|(other, renaming)| **other != id && renaming.stale(now))
-            .map(|(other, _)| other.clone())
-            .collect();
-        for other in stale {
-            self.renamings.remove(&other);
-            self.shown_plans.forget(&other);
-        }
+        self.drop_stale_renamings(&id, now);
         let renaming = self.renamings.entry(id.clone()).or_default();
         renaming.asked = Some(asked);
         renaming.asked_at = Some(now);

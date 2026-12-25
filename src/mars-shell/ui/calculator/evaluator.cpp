@@ -50,10 +50,7 @@ Answer withBlanks(const Request &request, const QString &tex)
 
 }
 
-Evaluator::Evaluator(NewestRequest &newest)
-    : m_newest(newest)
-{
-}
+Evaluator::Evaluator(NewestRequest &newest) : m_newest(newest) {}
 
 Evaluator::~Evaluator() = default;
 
@@ -168,8 +165,8 @@ void Evaluator::askForFreshRates(int sourcesUsed)
         return;
     m_ratesTries.markTried(files);
     m_ratesDownload = std::make_unique<RatesDownload>(std::move(files));
-    connect(m_ratesDownload.get(), &RatesDownload::finished, this,
-            &Evaluator::loadDownloadedRates, Qt::QueuedConnection);
+    connect(m_ratesDownload.get(), &RatesDownload::finished, this, &Evaluator::loadDownloadedRates,
+            Qt::QueuedConnection);
     QMetaObject::invokeMethod(m_ratesDownload.get(), &RatesDownload::start, Qt::QueuedConnection);
 }
 

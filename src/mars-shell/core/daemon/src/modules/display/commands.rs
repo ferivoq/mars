@@ -5,21 +5,25 @@ use serde_json::json;
 
 use super::backlight;
 use super::backlight::BacklightError;
-use super::backlight::Step;
 use super::backlight::read_first;
 use super::backlight::read_keyboard;
 use super::boost::Boost;
+use super::brightness_change::BrightnessChange;
 use super::idle::IdleDim;
 use super::idle::Light;
+use super::monitors::ExternalMonitors;
 use super::night_light::NightLight;
 use super::state::read_off_the_loop;
 use crate::mailbox::Cmd;
 use crate::mailbox::CmdError;
 use crate::module::Ctx;
 
+pub(super) const BRIGHTNESS: &str = "display.brightness";
 pub(super) const NIGHT_LIGHT_SET: &str = "display.nightlight_set";
-pub(super) const VERBS: [&str; 8] = [
-    "display.brightness",
+const MONITORS_READ: &str = "display.monitors_read";
+pub(super) const VERBS: [&str; 9] = [
+    BRIGHTNESS,
+    MONITORS_READ,
     "display.nightlight",
     NIGHT_LIGHT_SET,
     "display.nightlight_preview",
@@ -38,21 +42,18 @@ pub(super) async fn off_the_loop<T: Send + 'static>(
         .map_err(|e| CmdError::new("failed", e.to_string()))
 }
 
-pub(super) async fn change_brightness(args: &Value) -> Result<Value, CmdError> {
-    if let Some(share) = args.get("set").and_then(Value::as_f64) {
-        off_the_loop(move || backlight::set_share(share)).await?;
-        return Ok(json!({}));
+pub(super) async fn change_brightness(
+    args: &Value,
+    monitors: &mut ExternalMonitors,
+) -> Result<Value, CmdError> {
+    let asked = BrightnessChange::asked(args)?;
+    if let Some(screen) = args.get("screen").and_then(Value::as_str) {
+        return monitors.change(screen, asked);
     }
-    let step = args
-        .get("step")
-        .and_then(Value::as_str)
-        .and_then(Step::parse)
-        .ok_or_else(|| {
-            CmdError::bad_request(
-                "set: a share of full brightness, or step: up, down, +N or -N".into(),
-            )
-        })?;
-    off_the_loop(move || backlight::step(step)).await?;
+    match asked {
+        BrightnessChange::Set(share) => off_the_loop(move || backlight::set_share(share)).await?,
+        BrightnessChange::Step(step) => off_the_loop(move || backlight::step(step)).await?,
+    }
     Ok(json!({}))
 }
 
@@ -154,6 +155,7 @@ pub(super) struct Held {
     pub(super) lightbox: Boost,
     pub(super) idle: IdleDim,
     pub(super) night: NightLight,
+    pub(super) monitors: ExternalMonitors,
 }
 
 impl Held {
@@ -162,6 +164,7 @@ impl Held {
             lightbox: Boost::default(),
             idle: IdleDim::kept_in(runtime),
             night: NightLight::start(ctx).await?,
+            monitors: ExternalMonitors::start(ctx),
         };
         if ctx.acting().is_ok()
             && let Err(error) = held.night.daemon_follows(runtime).await
@@ -184,7 +187,11 @@ pub(super) async fn answer_command(
     }
     ctx.acting()?;
     match verb {
-        "display.brightness" => change_brightness(&cmd.args).await,
+        BRIGHTNESS => change_brightness(&cmd.args, &mut held.monitors).await,
+        MONITORS_READ => {
+            held.monitors.look_again();
+            Ok(json!({}))
+        }
         "display.nightlight" => NightLight::switch(&cmd.args, runtime).await,
         NIGHT_LIGHT_SET => held.night.set(&cmd.args, runtime).await,
         "display.nightlight_preview" => NightLight::preview(&cmd.args, runtime).await,
@@ -203,9 +210,19 @@ pub(super) async fn answer_and_show(
 ) -> anyhow::Result<()> {
     let reply = answer_command(ctx, &cmd, runtime, held).await;
     if reply.is_ok() {
-        let shown = held.night.shown();
-        ctx.state("display", read_off_the_loop(root, runtime, shown).await?);
+        show(ctx, (root, runtime), held).await?;
     }
     cmd.reply.send(reply);
+    Ok(())
+}
+
+pub(super) async fn show(
+    ctx: &Ctx,
+    (root, runtime): (&Path, &Path),
+    held: &Held,
+) -> anyhow::Result<()> {
+    let mut shown = read_off_the_loop(root, runtime, held.night.shown()).await?;
+    shown["monitors"] = held.monitors.published();
+    ctx.state("display", shown);
     Ok(())
 }

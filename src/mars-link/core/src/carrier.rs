@@ -84,13 +84,6 @@ impl Route {
         }
     }
 
-    pub(crate) fn peer_ip(self) -> Option<IpAddr> {
-        match self {
-            Self::Network { peer, .. } => Some(peer.ip()),
-            Self::Cable | Self::Bluetooth => None,
-        }
-    }
-
     pub(crate) fn greets(self) -> bool {
         match self {
             Self::Cable => true,

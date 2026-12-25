@@ -48,7 +48,8 @@ QPointF Throw::rest(QRectF thrown, QPointF velocity, QRectF area) const
 {
     mars_hypr::SAimParams params;
     params.carry = m_carry;
-    const mars_hypr::SAim aim = mars_hypr::aim(rectOf(thrown), vecOf(velocity), rectOf(area), params);
+    const mars_hypr::SAim aim =
+        mars_hypr::aim(rectOf(thrown), vecOf(velocity), rectOf(area), params);
     if (aim.kind == mars_hypr::eAim::DROP)
         return thrown.topLeft();
     return {aim.rest.x, aim.rest.y};

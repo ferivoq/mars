@@ -97,15 +97,14 @@ QList<Key> everyKey()
          << inserting(u"ddx"_s, u"d/dx"_s, u"diff(▢; x)"_s)
          << withSecond(inserting(u"sum"_s, u"Σ"_s, u"sum(▢; ▢; ▢)"_s), u"Π"_s,
                        u"product(▢; ▢; ▢)"_s)
-         << inserting(u"prod"_s, u"Π"_s, u"product(▢; ▢; ▢)"_s)
-         << matrixKey()
+         << inserting(u"prod"_s, u"Π"_s, u"product(▢; ▢; ▢)"_s) << matrixKey()
          << applying(u"det"_s, u"det"_s, u"det("_s)
          << applying(u"inverse"_s, u"A⁻¹"_s, u"inverse("_s)
          << applying(u"transpose"_s, u"Aᵀ"_s, u"transpose("_s)
          << applying(u"rank"_s, u"rank"_s, u"rk("_s)
          << applying(u"trace"_s, u"trace"_s, u"trace("_s);
-    Key store = withSecond(acting(u"store"_s, u"→x"_s, kFunction, KeyCommand::Store), u"Ans"_s,
-                           u"Ans"_s);
+    Key store =
+        withSecond(acting(u"store"_s, u"→x"_s, kFunction, KeyCommand::Store), u"Ans"_s, u"Ans"_s);
     store.more = true;
     keys << store << acting(u"shift"_s, u"⇧"_s, kFunction, KeyCommand::Shift)
          << inserting(u"ans"_s, u"Ans"_s, u"Ans"_s)
@@ -138,39 +137,35 @@ KeyBlock block(const QString &name, int columns, const QStringList &keyNames)
 
 const KeyBlock &simpleFunctions()
 {
-    static const KeyBlock keys = block({}, 4,
-                                       {u"lp"_s, u"rp"_s, u"sqrt"_s, u"sq"_s, u"mplus"_s,
-                                        u"mminus"_s, u"mr"_s, u"inv"_s});
+    static const KeyBlock keys = block(
+        {}, 4, {u"lp"_s, u"rp"_s, u"sqrt"_s, u"sq"_s, u"mplus"_s, u"mminus"_s, u"mr"_s, u"inv"_s});
     return keys;
 }
 
 const KeyBlock &simplePad()
 {
-    static const KeyBlock keys = block(
-        {}, 4,
-        {u"ac"_s, u"back"_s, u"pct"_s, u"div"_s, u"d7"_s, u"d8"_s, u"d9"_s, u"mul"_s, u"d4"_s,
-         u"d5"_s, u"d6"_s, u"sub"_s, u"d1"_s, u"d2"_s, u"d3"_s, u"add"_s, u"neg"_s, u"d0"_s,
-         u"dot"_s, u"eq"_s});
+    static const KeyBlock keys =
+        block({}, 4, {u"ac"_s,  u"back"_s, u"pct"_s, u"div"_s, u"d7"_s,  u"d8"_s, u"d9"_s,
+                      u"mul"_s, u"d4"_s,   u"d5"_s,  u"d6"_s,  u"sub"_s, u"d1"_s, u"d2"_s,
+                      u"d3"_s,  u"add"_s,  u"neg"_s, u"d0"_s,  u"dot"_s, u"eq"_s});
     return keys;
 }
 
 const KeyBlock &scientificFunctions()
 {
-    static const KeyBlock keys = block(
-        {}, 5,
-        {u"shift"_s, u"int"_s, u"sum"_s, u"mat"_s, u"store"_s, u"sin"_s, u"cos"_s, u"tan"_s,
-         u"ln"_s, u"log"_s, u"sq"_s, u"pow"_s, u"sqrt"_s, u"inv"_s, u"fact"_s, u"pi"_s, u"lp"_s,
-         u"rp"_s, u"exp"_s, u"mod"_s});
+    static const KeyBlock keys =
+        block({}, 5, {u"shift"_s, u"int"_s, u"sum"_s, u"mat"_s, u"store"_s, u"sin"_s,  u"cos"_s,
+                      u"tan"_s,   u"ln"_s,  u"log"_s, u"sq"_s,  u"pow"_s,   u"sqrt"_s, u"inv"_s,
+                      u"fact"_s,  u"pi"_s,  u"lp"_s,  u"rp"_s,  u"exp"_s,   u"mod"_s});
     return keys;
 }
 
 const KeyBlock &scientificPad()
 {
-    static const KeyBlock keys = block(
-        {}, 5,
-        {u"d7"_s, u"d8"_s, u"d9"_s, u"back"_s, u"ac"_s, u"d4"_s, u"d5"_s, u"d6"_s, u"mul"_s,
-         u"div"_s, u"d1"_s, u"d2"_s, u"d3"_s, u"add"_s, u"sub"_s, u"d0"_s, u"dot"_s, u"neg"_s,
-         u"ans"_s, u"eq"_s});
+    static const KeyBlock keys =
+        block({}, 5, {u"d7"_s,  u"d8"_s,  u"d9"_s,  u"back"_s, u"ac"_s,  u"d4"_s, u"d5"_s,
+                      u"d6"_s,  u"mul"_s, u"div"_s, u"d1"_s,   u"d2"_s,  u"d3"_s, u"add"_s,
+                      u"sub"_s, u"d0"_s,  u"dot"_s, u"neg"_s,  u"ans"_s, u"eq"_s});
     return keys;
 }
 
@@ -178,8 +173,8 @@ const QList<KeyBlock> &boardGroups()
 {
     static const QList<KeyBlock> groups = {
         block(u"Trigonometry"_s, 3,
-              {u"sin"_s, u"cos"_s, u"tan"_s, u"asin"_s, u"acos"_s, u"atan"_s, u"sinh"_s,
-               u"cosh"_s, u"tanh"_s}),
+              {u"sin"_s, u"cos"_s, u"tan"_s, u"asin"_s, u"acos"_s, u"atan"_s, u"sinh"_s, u"cosh"_s,
+               u"tanh"_s}),
         block(u"Powers and logs"_s, 5,
               {u"sq"_s, u"cube"_s, u"pow"_s, u"sqrt"_s, u"cbrt"_s, u"root"_s, u"ln"_s, u"log"_s,
                u"ex"_s, u"tenx"_s}),
@@ -189,8 +184,7 @@ const QList<KeyBlock> &boardGroups()
                u"pi"_s, u"e"_s, u"exp"_s, u"pct"_s}),
         block(u"Matrices"_s, 3,
               {u"mat"_s, u"det"_s, u"inverse"_s, u"transpose"_s, u"rank"_s, u"trace"_s}),
-        block(u"Variables"_s, 3,
-              {u"store"_s, u"mplus"_s, u"mminus"_s, u"mr"_s, u"lp"_s, u"rp"_s}),
+        block(u"Variables"_s, 3, {u"store"_s, u"mplus"_s, u"mminus"_s, u"mr"_s, u"lp"_s, u"rp"_s}),
     };
     return groups;
 }

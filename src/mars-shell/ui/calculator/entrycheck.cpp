@@ -330,9 +330,8 @@ void EntryCheck::typedBracketAfterEqualsStartsFresh()
 void EntryCheck::whileTypingAWrongExpressionShowsNothing()
 {
     show(u"(1+2|"_s);
-    m_entry->setLive({.expression = u"(1+2"_s,
-                      .error = u"missing closing bracket"_s,
-                      .errorPosition = 0});
+    m_entry->setLive(
+        {.expression = u"(1+2"_s, .error = u"missing closing bracket"_s, .errorPosition = 0});
     QCOMPARE(m_entry->error(), QString());
     QCOMPARE(m_entry->lead(), QString());
     QCOMPARE(shown(), u"(1+2|"_s);
@@ -342,7 +341,8 @@ void EntryCheck::refusalAtAMiddlePosition()
 {
     show(u"2+*3|"_s);
     m_entry->typed(Qt::Key_Return, u"\r"_s);
-    m_entry->answered({.expression = u"2+*3"_s, .error = u"misplaced operator"_s, .errorPosition = 2});
+    m_entry->answered(
+        {.expression = u"2+*3"_s, .error = u"misplaced operator"_s, .errorPosition = 2});
     QCOMPARE(shown(), u"2+|*3"_s);
 }
 
@@ -656,8 +656,11 @@ void EntryCheck::matrixAnswerShowsAsAGrid()
     QCOMPARE(m_entry->grid().columns, 2);
     QCOMPARE(m_entry->grid().cells, kMatrixAnswer.cells);
     QCOMPARE(grids.size(), 1);
-    m_entry->setLive({.expression = u"Ans"_s, .result = u"[1  2; 3  4]"_s, .rows = 2,
-                      .columns = 2, .cells = kMatrixAnswer.cells});
+    m_entry->setLive({.expression = u"Ans"_s,
+                      .result = u"[1  2; 3  4]"_s,
+                      .rows = 2,
+                      .columns = 2,
+                      .cells = kMatrixAnswer.cells});
     QCOMPARE(grids.size(), 1);
     m_entry->press(inserting(u"5"_s));
     QVERIFY(!m_entry->grid().shown());

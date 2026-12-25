@@ -7,6 +7,9 @@
 - A cell's emoji is 25 px (`cellEmojiSize`, times `Tokens.emojiScale`); the picker keeps
   10 px from the screen's edge.
 - The picker shows only once `emoji.place` has answered (`Popover.placing`); no answer within `appearWaitMs` and it opens in the middle.
+- A new layer window is 1×1 until the compositor sizes it, so the picker keeps the spot it was
+  given (`wantedSpot`) and fits that to each size. Fitting the last fitted spot instead left the
+  first open of a session in the top left corner.
 - The table and kaomoji names stay subscribed for the slot's life, and the grid built last stays
   after close: a reopen whose results match what was shown (the usual "all" tab) only moves the
   selection and scroll back to the top, with no grid made again. A changed table or a picked tone builds it once more.

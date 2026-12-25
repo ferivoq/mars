@@ -15,7 +15,7 @@ Item {
     property bool checkCurrent: false
     property bool submitWanted: false
     property string refusal: ""
-    readonly property string folder: grown && browser.folder !== "" ? browser.folder : saveFolder
+    readonly property string folder: grown && browser.target !== "" ? browser.target : saveFolder
     readonly property string name: field.text.trim()
     readonly property int pathCut: name.lastIndexOf("/")
     readonly property bool typedPath: pathCut >= 0
@@ -139,8 +139,8 @@ Item {
     onGrownChanged: {
         if (grown)
             browser.goTo(saveFolder)
-        else if (browser.folder !== "")
-            saveFolder = browser.folder
+        else if (browser.target !== "")
+            saveFolder = browser.target
     }
     Component.onCompleted: {
         field.setText(request.name ?? "")

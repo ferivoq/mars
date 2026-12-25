@@ -30,8 +30,10 @@ where it can and libcamera where it can't.
   `framing.c` (where the crop goes) and `faces.c` (the face finder) are Auto framing's (below).
   `mars-camera-stream --camera KEY --kind builtin|usb|link --conf PATH [--device /dev/videoN]
   [--preview PATH]`; bad arguments exit 2.
-  - At start it runs a two-frame trial through `vapostproc` (a turn, then YUY2 in system
-    memory) and `vacompositor`. Where that fails or takes past 3 s (no VA-API, NVIDIA without
+  - At start it runs a two-frame trial through `vapostproc` (a turn) and `vacompositor`, which
+    passes only if a picture comes out: a driver that can't do a conversion makes `vapostproc`
+    drop every frame with no error, and the end of the stream still arrives. Where that fails or
+    takes past 3 s (no VA-API, NVIDIA without
     a VA driver, a VM's virgl), everything below that is drawn with VA-API is drawn on the
     processor instead, chosen once for the stream and logged: the turn is `videoflip` then
     `videoconvertscale` to I420 (a copy, which icamerasrc's frames need), the look
@@ -39,6 +41,12 @@ where it can and libcamera where it can't.
     equivalent and are left out, logged), YUY2 and the preview's halves `videoconvertscale`,
     the stack `compositor`, MJPEG `jpegdec`, a linked device's H.264 `avdec_h264` where
     installed, else `openh264dec`.
+  - A second trial asks whether the GPU can also finish the picture: `vapostproc` has colour
+    controls and writes YUY2 from NV12. Mesa's driver on AMD (seen on Renoir) does neither. There the GPU
+    still decodes, turns, frames and stacks, and the look (`videobalance`, without skin tone and
+    sharpness) and YUY2 (`videoconvertscale`) are done on the processor.
+  - The preview's `shmsink` keeps no last sample: asked to drain while it held one, it waited
+    forever for room to copy it, which stopped the whole camera soon after a viewer connected.
   - `--kind builtin`: Intel's `icamerasrc` where `/dev/ipu7-psys0` opens and the plugin
     loads, `libcamerasrc` otherwise. Only this stream gets Intel's stack in its environment
     (`LD_LIBRARY_PATH`, `GST_PLUGIN_PATH`, `CAMERA_CFG_PATH` under

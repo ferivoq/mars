@@ -57,11 +57,19 @@ Column {
         role: "headline"
         text: installedLine.headingAfterFold
     }
+    Component {
+        id: aurPills
+        AurPills {
+            most: shownRow.wordsWidth
+            mark: installedLine.row.mark ?? ""
+        }
+    }
     AppRow {
         id: shownRow
         width: installedLine.width
         row: installedLine.row
         line: installedLine.versionLine()
+        trail: installedLine.waiting && installedLine.row.aur === true ? aurPills : null
         pill: installedLine.heldVersions !== null ? "Skipped" : ""
         onActiveFocusChanged: if (activeFocus) installedLine.reached()
         onAimed: (source, parts, corner, id) => installedLine.aimed(source, parts, corner, id)

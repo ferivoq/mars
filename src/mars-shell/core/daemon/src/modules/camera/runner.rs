@@ -1,10 +1,8 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
-use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 use tokio::task;
-use tokio::time::Instant;
 
 use super::capture_folder::CaptureFolder;
 use super::capturing;
@@ -14,21 +12,22 @@ use super::commands;
 use super::control::{self, ControlError, ControlWatch};
 use super::finishing::Finishing;
 use super::flag::Flag;
-use super::knob::{self, FPS_CHOICES};
-use super::presets::{NATURAL, Preset, Presets};
+use super::knob;
+use super::picture::Picture;
+use super::presets::{self, NATURAL};
 use super::requests::{Answered, Asked, Requests};
 use super::snapshot::{self, CameraFacts, Engine, Heard, Snapshot};
-use super::usage::{Sample, Usage};
+use super::table_write::TableWrite;
 use super::use_watch::{Looked, UseWatch};
 use crate::module::Ctx;
 use crate::modules::settings::SettingsWindow;
 use crate::modules::theme::settings_file::CameraSetting;
 use crate::modules::theme::trial::SettingsFiles;
 use crate::util;
+use crate::util::named_presets::{OwnPresets, ShownPreset, shown_preset};
 
 pub(super) const TOPIC: &str = "camera";
 pub(super) const IN_USE_TOPIC: &str = "camera.in_use";
-const SAMPLE_EVERY: Duration = Duration::from_secs(2);
 const BLOCKED_NOTICE_KEY: &str = "mars-camera-blocked";
 
 pub(super) struct Runner {
@@ -36,7 +35,8 @@ pub(super) struct Runner {
     pub(super) files: SettingsFiles,
     root: PathBuf,
     pub(super) setting: CameraSetting,
-    pub(super) presets: Presets,
+    pub(super) own_presets: OwnPresets<Picture>,
+    pub(super) undo: Option<Vec<TableWrite>>,
     pub(super) snapshot: Snapshot,
     service: bool,
     pub(super) requests: Requests,
@@ -45,11 +45,7 @@ pub(super) struct Runner {
     pub(super) clip: Option<Clip>,
     pub(super) finishing: Finishing,
     pub(super) old_selection_asked: bool,
-    followed: bool,
     use_watch: UseWatch,
-    usage: Option<Usage>,
-    last_sample: Option<Sample>,
-    next_sample_at: Option<Instant>,
 }
 
 impl Runner {
@@ -64,7 +60,8 @@ impl Runner {
             requests: Requests::new(control::socket_path(&root)),
             root,
             setting: CameraSetting::default(),
-            presets: Presets::default(),
+            own_presets: OwnPresets::default(),
+            undo: None,
             snapshot: Snapshot::default(),
             service: false,
             pushed: BTreeSet::new(),
@@ -72,11 +69,7 @@ impl Runner {
             clip: None,
             finishing: Finishing::default(),
             old_selection_asked: false,
-            followed: false,
             use_watch: UseWatch::default(),
-            usage: None,
-            last_sample: None,
-            next_sample_at: None,
         };
         runner.take_setting(setting);
         if runner.ctx.acting().is_ok() {
@@ -94,7 +87,7 @@ impl Runner {
     }
 
     pub(super) fn take_setting(&mut self, setting: CameraSetting) {
-        self.presets = Presets::from_setting(&setting);
+        self.own_presets = presets::own_presets(&setting);
         self.setting = setting;
     }
 
@@ -108,16 +101,12 @@ impl Runner {
             .filter(|camera| camera.live && !self.snapshot.off)
     }
 
-    fn sampled_camera(&self) -> Option<&CameraFacts> {
-        self.live_selected().filter(|_| self.followed)
-    }
-
     #[must_use]
     pub(super) fn choice_of(&self, camera: &str) -> Choice {
         self.setting
             .cameras
             .get(camera)
-            .map(Choice::from_setting)
+            .map(|stored| Choice::from_setting(camera, stored))
             .unwrap_or_default()
     }
 
@@ -129,27 +118,15 @@ impl Runner {
 
     pub(super) async fn run(mut self) -> anyhow::Result<()> {
         let mut control = ControlWatch::new(&self.root);
-        let mut followed = self
-            .ctx
-            .hub
-            .subscribed(TOPIC)
-            .expect("the module declares its topic before it runs");
-        self.followed = *followed.borrow_and_update();
-        self.looked_again().await?;
+        self.use_looked_for();
         loop {
             let use_look_at = self.use_watch.next_look_at();
             let use_expires_at = self.use_watch.next_deadline();
             tokio::select! {
                 cmd = self.ctx.cmd() => self.command(cmd).await,
-                heard = control.heard() => self.heard(heard).await?,
+                heard = control.heard() => self.heard(heard).await,
                 answered = self.requests.answered() => self.request_answered(answered).await,
                 () = self.finishing.one_answered() => {}
-                changed = followed.changed() => {
-                    changed?;
-                    self.followed = *followed.borrow_and_update();
-                    self.looked_again().await?;
-                }
-                () = util::sleep_until(self.next_sample_at) => self.sampled().await?,
                 () = self.use_watch.found() => self.use_found(),
                 () = util::sleep_until(use_look_at) => self.use_looked_for(),
                 () = util::sleep_until(use_expires_at) => {
@@ -161,7 +138,7 @@ impl Runner {
         }
     }
 
-    async fn heard(&mut self, heard: Heard) -> anyhow::Result<()> {
+    async fn heard(&mut self, heard: Heard) {
         match heard {
             Heard::Snapshot(snapshot) => {
                 self.snapshot = snapshot;
@@ -177,7 +154,7 @@ impl Runner {
                 if self.ctx.acting().is_ok() {
                     self.blocked_noticed(&camera);
                 }
-                return Ok(());
+                return;
             }
             Heard::Gone => {
                 self.snapshot = Snapshot::default();
@@ -186,7 +163,7 @@ impl Runner {
             }
         }
         self.clip_dropped_unless_watched().await;
-        self.looked_again().await
+        self.use_looked_for();
     }
 
     fn blocked_noticed(&self, camera: &str) {
@@ -226,7 +203,7 @@ impl Runner {
             self.pushed.insert(camera.to_string());
             return;
         };
-        let request = Choice::from_setting(stored).set_request(camera);
+        let request = Choice::from_setting(camera, stored).set_request(camera);
         self.requests.push(camera, request);
     }
 
@@ -275,24 +252,6 @@ impl Runner {
         }
     }
 
-    async fn looked_again(&mut self) -> anyhow::Result<()> {
-        let sampled_camera = self
-            .last_sample
-            .as_ref()
-            .map(|sample| sample.camera.as_str());
-        let live_camera = self.sampled_camera().map(|camera| camera.key.as_str());
-        if sampled_camera != live_camera {
-            self.last_sample = self.sample_taken().await?;
-            self.next_sample_at = self
-                .last_sample
-                .as_ref()
-                .map(|_| Instant::now() + SAMPLE_EVERY);
-            self.usage = None;
-        }
-        self.use_looked_for();
-        Ok(())
-    }
-
     fn use_looked_for(&mut self) {
         let mut own_captures = self.finishing.pids().to_vec();
         own_captures.extend(self.clip.as_ref().and_then(Clip::pid));
@@ -315,45 +274,10 @@ impl Runner {
         }
     }
 
-    async fn sampled(&mut self) -> anyhow::Result<()> {
-        let sample = self.sample_taken().await?;
-        self.usage = match (&sample, &self.last_sample) {
-            (Some(now), Some(earlier)) if now.camera == earlier.camera => {
-                Some(now.usage_since(earlier))
-            }
-            _ => None,
-        };
-        self.next_sample_at = sample.as_ref().map(|_| Instant::now() + SAMPLE_EVERY);
-        self.last_sample = sample;
-        self.publish();
-        Ok(())
-    }
-
-    async fn sample_taken(&self) -> anyhow::Result<Option<Sample>> {
-        let Some(camera) = self.sampled_camera() else {
-            return Ok(None);
-        };
-        let root = self.root.clone();
-        let camera = camera.key.clone();
-        let sample = task::spawn_blocking(move || Sample::taken(&root, camera)).await?;
-        Ok(Some(sample))
-    }
-
-    fn shown_preset(&self, choice: &Choice) -> (Option<String>, bool) {
+    pub(super) fn shown_preset(&self, choice: &Choice) -> ShownPreset {
         let chosen = choice.preset.as_deref().unwrap_or(NATURAL);
-        if let Some(preset) = self.presets.named(chosen) {
-            let edited = preset.picture != choice.picture;
-            return (Some(preset.name), edited);
-        }
-        let matching = self
-            .presets
-            .arranged()
-            .into_iter()
-            .find(|preset| preset.picture == choice.picture);
-        match matching {
-            Some(preset) => (Some(preset.name), false),
-            None => (None, true),
-        }
+        let presets = presets::every_preset(&self.own_presets);
+        shown_preset(chosen, &choice.picture, &presets)
     }
 
     fn cameras_json(&self) -> Vec<Value> {
@@ -386,13 +310,7 @@ impl Runner {
 
     pub(super) fn publish(&self) {
         let choice = self.selected_choice();
-        let (preset, edited) = self.shown_preset(&choice);
-        let presets: Vec<Value> = self
-            .presets
-            .arranged()
-            .iter()
-            .map(Preset::to_json)
-            .collect();
+        let shown = self.shown_preset(&choice);
         let live = self.live_selected();
         self.ctx.state(
             TOPIC,
@@ -407,15 +325,13 @@ impl Runner {
                     .filter(|engine| *engine != Engine::Failed)
                     .map(Engine::as_str),
                 "recording": self.clip.is_some(),
-                "preset": preset,
-                "edited": edited,
+                "preset": shown.name,
+                "edited": shown.edited,
+                "undoable": self.undo.is_some(),
                 "values": choice.picture.values_json(),
-                "fps": choice.picture.fps,
                 "flags": self.chosen_flags(&choice),
-                "presets": presets,
+                "presets": presets::presets_json(&self.own_presets),
                 "ranges": knob::ranges_json(),
-                "fps_choices": FPS_CHOICES,
-                "usage": self.usage.map(Usage::to_json),
             }),
         );
     }

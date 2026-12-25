@@ -1,10 +1,14 @@
+use std::collections::BTreeSet;
 use std::fs;
 use std::net::IpAddr;
 use std::net::Ipv4Addr;
 use std::path::Path;
 
 use nix::ifaddrs;
+use nix::ifaddrs::InterfaceAddress;
 use nix::net::if_::InterfaceFlags;
+
+const NETWORK_INTERFACES: &str = "/sys/class/net";
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct LocalNetwork {
@@ -41,7 +45,7 @@ pub(crate) fn interface_of(address: IpAddr) -> Option<String> {
 #[must_use]
 pub(crate) fn on_a_host_only_bridge(address: Ipv4Addr) -> bool {
     interface_of(IpAddr::V4(address))
-        .is_some_and(|interface| host_only_bridge(Path::new("/sys/class/net"), &interface))
+        .is_some_and(|interface| host_only_bridge(Path::new(NETWORK_INTERFACES), &interface))
 }
 
 fn host_only_bridge(interfaces: &Path, interface: &str) -> bool {
@@ -57,30 +61,51 @@ fn host_only_bridge(interfaces: &Path, interface: &str) -> bool {
         .all(|port| !interfaces.join(port.file_name()).join("device").exists())
 }
 
-#[must_use]
-pub(crate) fn local_networks() -> Vec<LocalNetwork> {
-    let Ok(interfaces) = ifaddrs::getifaddrs() else {
-        return Vec::new();
-    };
-    let mut networks: Vec<LocalNetwork> = interfaces
-        .filter(|interface| {
-            interface.flags.contains(InterfaceFlags::IFF_UP)
-                && !interface.flags.contains(InterfaceFlags::IFF_LOOPBACK)
-        })
-        .filter_map(|interface| {
-            let address = interface.address?.as_sockaddr_in()?.ip();
-            let netmask = interface.netmask?.as_sockaddr_in()?.ip();
-            let broadcast = Ipv4Addr::from_bits(address.to_bits() | !netmask.to_bits());
-            address.is_private().then_some(LocalNetwork {
-                address,
-                netmask,
-                broadcast,
-            })
-        })
-        .collect();
-    networks.sort_by_key(|network| network.address);
-    networks.dedup();
-    networks
+#[derive(Clone, PartialEq, Eq, Default, Debug)]
+pub(crate) struct Interfaces {
+    pub(crate) networks: Vec<LocalNetwork>,
+    pub(crate) running: BTreeSet<Ipv4Addr>,
+}
+
+impl Interfaces {
+    #[must_use]
+    pub(crate) fn read() -> Self {
+        let Ok(interfaces) = ifaddrs::getifaddrs() else {
+            return Self::default();
+        };
+        let mut read = Self::default();
+        for interface in interfaces {
+            let flags = interface.flags;
+            if !flags.contains(InterfaceFlags::IFF_UP)
+                || flags.contains(InterfaceFlags::IFF_LOOPBACK)
+            {
+                continue;
+            }
+            let Some(network) = private_network(&interface) else {
+                continue;
+            };
+            read.networks.push(network);
+            if flags.contains(InterfaceFlags::IFF_RUNNING)
+                && !host_only_bridge(Path::new(NETWORK_INTERFACES), &interface.interface_name)
+            {
+                read.running.insert(network.address);
+            }
+        }
+        read.networks.sort_by_key(|network| network.address);
+        read.networks.dedup();
+        read
+    }
+}
+
+fn private_network(interface: &InterfaceAddress) -> Option<LocalNetwork> {
+    let address = interface.address.as_ref()?.as_sockaddr_in()?.ip();
+    let netmask = interface.netmask.as_ref()?.as_sockaddr_in()?.ip();
+    let broadcast = Ipv4Addr::from_bits(address.to_bits() | !netmask.to_bits());
+    address.is_private().then_some(LocalNetwork {
+        address,
+        netmask,
+        broadcast,
+    })
 }
 
 #[cfg(test)]

@@ -113,9 +113,9 @@ QtObject {
         title: "Who will use this computer?",
         line: "Your name and password sign you in and unlock the screen.",
         fullName: "Your name",
-        fullNameHint: "Alice Martin",
+        fullNameHint: "Marsian",
         userName: "Account name",
-        userNameHint: "alice",
+        userNameHint: "marsian",
         home: user => `Your files go in /home/${user !== "" ? user : "…"}`,
         password: "Password",
         repeat: "Repeat it",
@@ -207,8 +207,8 @@ QtObject {
 
     readonly property var zone: ({
         title: "Where are you?",
-        line: (time, day, city) => `It's ${time} on ${day} in ${city}. Search for your city if that's wrong.`,
-        search: "Search a city, country or UTC offset",
+        line: (time, day, city) => `It's ${time} on ${day} in ${city}. Search for your country if that's wrong.`,
+        search: "Search a country, state, city or time zone",
         noun: "places",
         list: "Time zones",
         caption: (time, offset) => `${time} · ${offset}`
@@ -293,7 +293,8 @@ QtObject {
         logFailed: "Couldn't save the log there.",
         answersKept: "Your answers",
         kept: "Kept",
-        hint: "If it stops again, try another USB port, or write the stick again.",
+        hint: code => code === "clock_wrong" ? "Set today's date in the computer's firmware settings (often F2 or Del as it starts), then start from this USB stick again."
+                                             : "If it stops again, try another USB port, or write the stick again.",
         stopped: "What stopped",
         exited: code => `Exited with ${code}`,
         logTitle: "The install log",

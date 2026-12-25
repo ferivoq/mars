@@ -102,6 +102,8 @@ source("mars-caret")
 source("mars-capture")
 -- tells core that a key or button was pressed, never which, for key and click sounds (src/hypr/plugins/mars-clicks)
 source("mars-clicks")
+-- text Hyprland draws itself follows the fonts when they change (src/hypr/plugins/mars-fonts)
+source("mars-fonts")
 
 -------------------
 --- PERMISSIONS ---

@@ -64,7 +64,8 @@ protected:
                                             uint32_t nanoseconds, uint32_t, uint32_t, uint32_t,
                                             uint32_t) override
     {
-        const double t = double((quint64(secondsHigh) << 32) | secondsLow) + double(nanoseconds) * 1e-9;
+        const double t =
+            double((quint64(secondsHigh) << 32) | secondsLow) + double(nanoseconds) * 1e-9;
         report(m_name, m_frame == Frame::FirstOfShow ? "present1" : "present", t, m_tags);
         destroyBoth();
     }
@@ -142,8 +143,7 @@ FrameTiming::FrameTiming(QQuickWindow *window, const QString &name)
 {
     connect(window, &QQuickWindow::afterSynchronizing, this, &FrameTiming::synced,
             Qt::DirectConnection);
-    connect(window, &QQuickWindow::frameSwapped, this, &FrameTiming::swapped,
-            Qt::DirectConnection);
+    connect(window, &QQuickWindow::frameSwapped, this, &FrameTiming::swapped, Qt::DirectConnection);
     if (!everyFrame())
         return;
     connect(window, &QQuickWindow::afterAnimating, this, &FrameTiming::animated,
@@ -173,8 +173,8 @@ void FrameTiming::synced()
     if (everyFrame()) {
         m_syncedAt = monotonicNow();
         ++m_frame;
-        tags.prepend(QStringLiteral("#%1").arg(m_frame)
-                     + (m_springMoved ? QStringLiteral(" a") : QString()));
+        tags.prepend(QStringLiteral("#%1").arg(m_frame) +
+                     (m_springMoved ? QStringLiteral(" a") : QString()));
     }
     if (!firstOfShow && tags.isEmpty())
         return;

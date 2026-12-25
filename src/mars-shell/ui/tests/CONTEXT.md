@@ -24,6 +24,13 @@ Checks and measurements.
 - `themecheck.py REPO_ROOT`: mars-theme's `spring_easing` (loaded from the repo's mars-theme)
   against the same reference stepper: the same CSS `linear()` easing for every spring.
 
+## Liquid
+
+- `liquidcheck.cpp`: the liquid's maths (src/motion/liquidmath.cpp, no Qt): untouched it stays
+  exactly in place, it goes with the hand, a stroke the other way is its mirror, 60 Hz and 120 Hz
+  carry about as far, a press moves outward, and it comes to rest:
+  `c++ -O2 -std=c++20 -Isrc tests/liquidcheck.cpp src/motion/liquidmath.cpp -o LQ && ./LQ`.
+
 ## Arrangement snap (must stay exact)
 
 - `snapcheck.cpp` + `snapcheck.py`: `Snap`'s maths (src/arrangement/snapmath.cpp, no Qt) against
@@ -39,6 +46,16 @@ Checks and measurements.
   least and most:
   `c++ -O2 -std=c++20 -Isrc tests/columncheck.cpp src/design/columnmath.cpp -o CC && ./CC`.
 
+## Choosing rows
+
+- `rowchoicecheck.cpp`: `RowChoice` over a `RowModel`: where Shift ranges start (no click yet, a row
+  chosen by path), the cursor when rows arrive, and what stays chosen while a folder is read again:
+  `mkdir -p RC && for f in core/rowmodel design/rowchoice; do /usr/lib/qt6/moc -include
+  QtQml/qqmlregistration.h -p $PWD/src/${f%/*} src/$f.h -o RC/${f#*/}.cpp; done && c++ -std=c++20 -fPIC -Isrc
+  -Isrc/core $(pkg-config --cflags Qt6Qml Qt6Network) tests/rowchoicecheck.cpp
+  src/design/rowchoice.cpp src/core/rowmodel.cpp src/core/patch.cpp RC/*.cpp $(pkg-config --libs
+  Qt6Qml Qt6Network) -o RC/check && RC/check`.
+
 ## Corners (must stay exact)
 
 - `cornercheck.py`: the blur region's corner rows (src/design/cornermath.cpp) against the
@@ -48,6 +65,10 @@ Checks and measurements.
 
 ## App icons
 
+- `placehistorycheck.cpp`: what counts as a move, what Back returns to, the bound.
+  `dragpointercheck.cpp`: a target that appears under a still drag is entered, a leave ends once.
+  Built as `rowchoicecheck`, each with only its own src/design file (and Qt6Quick for the second,
+  run with `QT_QPA_PLATFORM=offscreen`).
 - `iconcheck.cpp`: what the judge (src/design/appiconjudge.cpp) decides for drawn shapes, and the
   pictures made from it: `c++ -O2 -std=c++20 -fPIC -DCORNER_POWER=4.0 -Isrc tests/iconcheck.cpp
   src/design/appiconjudge.cpp src/design/appiconpicture.cpp src/design/oklab.cpp

@@ -2,6 +2,10 @@ mod installs;
 mod link;
 mod manifest;
 mod off_list;
+mod offers;
+mod opening;
+mod own_devices;
+mod row_status;
 mod running;
 mod session;
 #[cfg(test)]
@@ -25,7 +29,9 @@ use running::Running;
 
 const ID: &str = "ext";
 pub(super) const TOPIC: &str = "ext";
+const STATUS_TOPIC: &str = "ext.status";
 pub(super) const SWITCH: &str = "ext.switch";
+const RESTART: &str = "ext.restart";
 
 pub struct Extensions {
     installed: Vec<Arc<Manifest>>,
@@ -70,7 +76,9 @@ impl Module for Extensions {
                 .iter()
                 .map(|(name, kind)| (manifest.topic(name), *kind))
         });
-        std::iter::once((TOPIC.to_string(), Kind::State))
+        [TOPIC, STATUS_TOPIC]
+            .map(|topic| (topic.to_string(), Kind::State))
+            .into_iter()
             .chain(own)
             .collect()
     }
@@ -90,6 +98,7 @@ impl Module for Extensions {
         Box::pin(async move {
             let running = Running::new(ctx.clone(), hooks, installed, settings_path());
             running.publish();
+            running.publish_statuses();
             if ctx.acting().is_err() {
                 return ctx.refuse_every_command().await;
             }

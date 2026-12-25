@@ -53,7 +53,8 @@ Constraints found by testing the Bluetooth LE keyboard-and-mouse and edge-crossi
   over classic), `unheard` (input devices, but a report has no delivery). `Hub::standing`
   puts `off` before all of them while the keyboard and mouse aren't registered with BlueZ.
   `shared.rs` logs a device's standing and facts at info each time they change, and its
-  `Standings` watch (registered or not, the adapter's alias, every linked or owning device's
+  `Standings` watch (`connected()`: the devices whose Bluetooth link is up; registered or not,
+  the adapter's alias, every linked or owning device's
   facts) is what the daemon turns into `PointersChanged`.
 - `pairing.rs`: the pairing window, pure. Opened for 1 minute by a linked device's
   `mars.bluetooth.pair`; one confirmation per window; the passkey the device read from its
@@ -111,9 +112,10 @@ its media and calls here, as to a speaker. Refused by default, allowed per devic
   authorisation), so A2DP, AVRCP and HFP from it are turned away. The LE HID route needs no
   authorisation. The shell's Bluetooth panel trusts what it pairs; that is how an earlier
   classic-only bond played its sound here.
-- A safety net for connections the laptop starts (the shell's Connect, WirePlumber), or that a
-  phone keeps up: the loop calls `DisconnectProfile` for every audio profile (A2DP, AVRCP, HSP,
-  HFP) of a refused, claimed device when either signal shows sound for it. A `MediaTransport1`
+- A safety net for connections the laptop starts (the shell's Connect, WirePlumber, BlueZ
+  itself: see the next point), or that a phone keeps up: the loop drops the classic link of a
+  refused, claimed device (`org.bluez.Bearer.BREDR1.Disconnect`, `bluez::drop_classic`) when
+  either signal shows sound for it. A `MediaTransport1`
   object under the device (A2DP, and what BlueZ's own HFP makes). And a hands-free link:
   PipeWire's native HFP backend never creates a `MediaTransport1`, and BlueZ's Device1 has no
   per-profile connected state (`Connected` is true for the LE link too), so the signal is
@@ -130,20 +132,56 @@ its media and calls here, as to a speaker. Refused by default, allowed per devic
   set: PipeWire then turns down the call's audio link itself. Allowing the device later lifts
   that only when the gateway is made again (the next connection). "Allowed" is one yes/no
   here (`Hub::sound_allowed`).
+- Why the whole classic link and not `DisconnectProfile` per audio profile, as it was until
+  2026-12-21: 2 s after a bonded device's classic link comes up with no A2DP on it (which is every
+  time, since its incoming profiles are refused), BlueZ's policy plugin connects all the
+  device's profiles from the laptop's side ("fallback profile connection"). That is what puts a
+  refused phone's `MediaTransport1` here. `DisconnectProfile` on a profile that is still
+  connecting takes it from connecting to disconnected without BlueZ's "connected or failed"
+  step (`src/device.c`, `service_state_changed`), so the profile stays in the device's list of
+  pending connects for good, and from then on every `ConnectProfile` and `Connect` on that
+  device answers InProgress (`br-connection-busy`), also after the classic link is gone, until
+  `Device1.Disconnect` or a bluetoothd restart. That made every Answer fail. The bearer's
+  `Disconnect` disconnects the classic profiles, empties the pending list and drops the classic
+  link 2 s later (it answers only then); the LE link, so the keyboard, the mouse and the
+  Bluetooth channel, stays. It answers NotConnected when classic is already down, which counts
+  as done. A phone the laptop is tethered through over Bluetooth (`org.bluez.Network1`
+  `Connected` true) keeps its classic link: only its audio profiles are disconnected then, as on
+  a bluetoothd without the bearer interfaces (`ClassicDrop::ProfilesOnly`; `bluez::drop_classic`
+  decides, for the gate and for `disconnect_hands_free` alike). Otherwise no profile is ever
+  disconnected alone on a BlueZ that has bearers: that one call
+  is what got BlueZ stuck (seen again on 2026-12-21, from the media-only refusal a call here
+  had until then). A classic link that goes down by itself first leaves the bearer's
+  `Disconnect` nothing to clear, and then only `Device1.Disconnect` empties the list.
 - A third state, "call here" (`Bluetooth::call_here`, `Hub::calling`, device keys, in memory
-  only): the daemon sets it while it takes a call on the laptop. A call-here device's
-  hands-free link is not hushed and its gateway keeps `RejectSCO` false; a `MediaTransport1` for
-  it is still refused, with only `MEDIA_PROFILES` (A2DP, AVRCP) disconnected, where a full hush
-  also drops `CALL_PROFILES` (HSP, HFP). `telephony::refused` returns each path with that
-  `media_only` flag. Unmarking lets the next reconcile hush a gateway that is still there.
+  only): the daemon sets it while it takes or ends a call from the laptop. It is counted: each
+  `call_here(true)` is one claim, the phone is unmarked when the last one is let go, so a
+  late drop of an earlier call can't unmark the phone under a newer one. A call-here device is left
+  alone altogether: its hands-free link is not hushed, its gateway keeps `RejectSCO` false, and
+  the media link BlueZ's fallback adds 2 s after the connect stays too (a phone in a call plays
+  no media, and cutting that link while it connects is what left BlueZ stuck). Everything of
+  the phone's goes with the classic link when the call is released. `telephony::refused` gives
+  the device paths to hush: those with a transport or a hands-free link that are neither
+  allowed nor call-here. Unmarking lets the next reconcile hush whatever is still there.
 - `calling.rs`: what the daemon calls to take a call. `hands_free_ready` and its watch
   `hands_free_readiness` (device keys; bonded, connected now (BlueZ `Connected`, any bearer), the UUIDs list the
   hands-free gateway `0000111f`, adapter powered, `can_take`; the adapter's `Powered` is followed through its PropertiesChanged;
   `Connected` is also true for the LE link, which is enough to say the phone is in range), `address`, `call_here`, and `connect_hands_free` / `disconnect_hands_free`, which
-  take the phone's address: `ConnectProfile` / `DisconnectProfile` of `0000111f` on the device
-  (found by address, so it works after the owner is forgotten). BlueZ's InProgress and
-  AlreadyConnected come back as `Linked::Pending` / `Linked::Already`, `Linked::Made` when the
-  connect was ours. BlueZ matches the UUID against a service's remote UUID, which is PipeWire's
+  take the phone's address: `ConnectProfile` of `0000111f` on the device, and the classic link's
+  drop described above (found by address, so it works after the owner is forgotten). A phone
+  whose sound is allowed keeps its classic link, which may carry its media: for it only the
+  hands-free profile is disconnected (`DisconnectProfile` of `0000111f`), and only when the
+  connect was answered (`made`): a connect that may still be running in BlueZ is left alone,
+  since disconnecting a profile that is still connecting is what jams BlueZ, and an allowed
+  phone may hold a hands-free link anyway. BlueZ's
+  InProgress and AlreadyConnected come back as `Linked::Busy` (BlueZ is in the middle of some
+  other connect to the device and made nothing for this one) / `Linked::Already`, a Failed
+  that says `br-connection-page-timeout` as `Linked::Unanswered` (the phone didn't hear the
+  page; worth one more try), `Linked::Made` when BlueZ answered success. `classic_link_up`
+  reads the bearer's `Connected`, and `disconnect_every_bearer` is `Device1.Disconnect` (LE drops
+  too, for about a second, and with it the Bluetooth channel to that phone): the daemon uses the pair when BlueZ stays busy with a phone it has
+  no classic link to. Success is not proof of a hands-free link: when the phone doesn't
+  answer the classic page, BlueZ falls back to connecting LE and answers success for that. BlueZ matches the UUID against a service's remote UUID, which is PipeWire's
   hands-free unit (its own UUID `111e` matches nothing), and for a connected one sends PipeWire
   `RequestDisconnection`, which frees the RFCOMM link. A service BlueZ thinks is already
   disconnected answers success and does nothing; the hush above is the net for that.
@@ -152,8 +190,9 @@ its media and calls here, as to a speaker. Refused by default, allowed per devic
   back-off. The Telephony watch and `RejectSCO` share one session-bus connection. The loop
   re-reads the "call here" mark just before `RejectSCO` and before a full hush and skips both for
   a marked phone; if the mark appears while `RejectSCO` is being set, it is set back to false at
-  once and the phone is not recorded as hushed. A full hush re-reads the mark before each profile
-  and bounds each `DisconnectProfile` to 3 s. The Telephony watch re-lists gateways on any
+  once and the phone is not recorded as hushed. A full hush waits at most 5 s for the classic
+  link's drop; where BlueZ has no bearer objects it disconnects each audio profile instead, 3 s
+  at most for each. The Telephony watch re-lists gateways on any
   gateway removal, so a reused `/agN` can't be applied out of order. `call_here(false)` also forgets the phone's address in `hands_free_hushed`, so
   a gateway that outlives the call is looked at again.
 - Devices nobody claimed (headphones, anything paired by hand) are never touched.

@@ -10,6 +10,8 @@ Page {
     readonly property ScrollBox scroller: list
     default property alias rows: rowsColumn.data
 
+    property real headRoom: 0
+
     height: pages ? pages.height : 0
     navTop: Tokens.settingsPaneX
     navInset: settings ? settings.inset : 0
@@ -17,6 +19,7 @@ Page {
     content: [
         Txt {
             id: banner
+            y: subpage.headRoom
             x: subpage.navInset + Tokens.pad
             width: Math.min(subpage.width - 2 * subpage.navInset - 2 * Tokens.pad, Tokens.readWidth)
             topPadding: Tokens.pad
@@ -27,7 +30,7 @@ Page {
         },
         FadeEdges {
             id: edges
-            y: banner.visible ? banner.implicitHeight : 0
+            y: subpage.headRoom + (banner.visible ? banner.implicitHeight : 0)
             width: subpage.width
             height: subpage.height - subpage.bodyTop - y
             fade: Tokens.groupGap

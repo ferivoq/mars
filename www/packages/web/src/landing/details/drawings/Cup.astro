@@ -1,0 +1,53 @@
+---
+const top = 30;
+const bottom = 82;
+const level = 0.7;
+---
+
+<div class="flex h-full items-center justify-center">
+	<svg
+		viewBox="0 0 120 100"
+		class="w-32 overflow-visible [&_.steam]:[animation-play-state:paused] group-hover:[&_.steam]:[animation-play-state:running]"
+		aria-hidden="true"
+	>
+		<defs>
+			<clipPath id="cup-inside">
+				<path d="M30 30h52v38a14 14 0 0 1-14 14H44a14 14 0 0 1-14-14Z" />
+			</clipPath>
+		</defs>
+		{[46, 58, 70].map((x, index) => (
+			<path
+				class="steam animate-steam"
+				style={`animation-delay: ${index * 0.4}s`}
+				d={`M${x} 22c-4-5 4-8 0-14`}
+				fill="none"
+				stroke="var(--color-dust-3)"
+				stroke-width="2.4"
+				stroke-linecap="round"
+			/>
+		))}
+		<g clip-path="url(#cup-inside)">
+			<rect
+				data-charge
+				x="30"
+				y={top}
+				width="52"
+				height={bottom - top}
+				style={`transform: scaleY(${level}); transform-origin: 0 ${bottom}px`}
+				fill="var(--color-sky)"
+			/>
+		</g>
+		<path
+			d="M30 30h52v38a14 14 0 0 1-14 14H44a14 14 0 0 1-14-14Z"
+			fill="none"
+			stroke="var(--color-dust)"
+			stroke-width="3"
+		/>
+		<path
+			d="M82 40h6a9 9 0 0 1 0 18h-6"
+			fill="none"
+			stroke="var(--color-dust)"
+			stroke-width="3"
+		/>
+	</svg>
+</div>

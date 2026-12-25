@@ -1,5 +1,6 @@
 mod agent;
 mod helper;
+mod naming;
 mod registration;
 mod request;
 mod requests;

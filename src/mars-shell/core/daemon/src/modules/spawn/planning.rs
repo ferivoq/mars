@@ -1,17 +1,16 @@
-use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
 use super::arguments::Args;
 use super::request::{Adoption, Asked, Program, Request, Started};
+use super::terminal_folder::read_whole_by_the_chooser;
 use crate::mailbox::CmdError;
-use crate::util::accounts;
+use crate::util::wire_path::path_from_text;
 
 pub(super) const TERMINAL: &str = "xdg-terminal-exec";
 pub(super) const TERMINAL_RUNS: &str = "-e";
 const TERMINAL_FOLDER: &str = "--dir=";
-const SHELL_VARIABLE: &str = "SHELL";
 pub(super) const SHELL_WITHOUT_ONE: &str = "/bin/sh";
 
 pub(super) type ShellOf = fn() -> Option<String>;
@@ -78,7 +77,7 @@ fn command_program(args: &Args<'_>, shell: ShellOf) -> Result<Program, CmdError>
     if argv.is_empty() && !terminal {
         return Err(CmdError::bad_request("argv: empty".into()));
     }
-    let folder = args.text("folder")?;
+    let folder = args.text("folder")?.map(|text| path_from_text(&text));
     if !terminal {
         if folder.is_some() {
             return Err(CmdError::bad_request("folder: only with terminal".into()));
@@ -100,7 +99,7 @@ fn command_program(args: &Args<'_>, shell: ShellOf) -> Result<Program, CmdError>
         return Ok(Program::Command { argv, started });
     }
     if let Some(folder) = &folder
-        && !folder.starts_with('/')
+        && !folder.is_absolute()
     {
         return Err(CmdError::bad_request("folder: an absolute path".into()));
     }
@@ -117,9 +116,9 @@ fn command_program(args: &Args<'_>, shell: ShellOf) -> Result<Program, CmdError>
 }
 
 #[must_use]
-pub(super) fn terminal_argv(folder: Option<&str>, command: &[String]) -> Vec<String> {
+pub(super) fn terminal_argv(folder: Option<&Path>, command: &[String]) -> Vec<String> {
     let mut argv = vec![TERMINAL.to_string()];
-    if let Some(folder) = folder {
+    if let Some(folder) = folder.and_then(read_whole_by_the_chooser) {
         argv.push(format!("{TERMINAL_FOLDER}{folder}"));
     }
     if !command.is_empty() {
@@ -127,11 +126,4 @@ pub(super) fn terminal_argv(folder: Option<&str>, command: &[String]) -> Vec<Str
         argv.extend_from_slice(command);
     }
     argv
-}
-
-pub(super) fn users_shell() -> Option<String> {
-    env::var(SHELL_VARIABLE)
-        .ok()
-        .filter(|shell| !shell.is_empty())
-        .or_else(|| accounts::login_shell(rustix::process::getuid().as_raw()))
 }

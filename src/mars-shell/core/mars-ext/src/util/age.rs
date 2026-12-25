@@ -1,12 +1,13 @@
 use jiff::Zoned;
 
+use super::date_words;
+
 const JUST_NOW: &str = "just now";
 const JUST_NOW_BELOW_SECONDS: f64 = 60.0;
 const MINUTES_PER_HOUR: i64 = 60;
 const MINUTES_PER_DAY: i64 = 1440;
 const SECONDS_PER_DAY: f64 = 86400.0;
 const DATE_FROM_DAYS: f64 = 7.0;
-const THIS_YEAR_DATE: &str = "%-d %b";
 const OLDER_YEAR_DATE: &str = "%b %Y";
 
 #[expect(
@@ -74,7 +75,7 @@ pub fn elapsed(seconds: f64) -> String {
 
 fn date_text(then: &Zoned, now: &Zoned) -> String {
     let pattern = if then.year() == now.year() {
-        THIS_YEAR_DATE
+        date_words::day()
     } else {
         OLDER_YEAR_DATE
     };

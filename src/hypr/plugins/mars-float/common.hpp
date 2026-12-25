@@ -10,7 +10,9 @@
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/desktop/view/window/WindowBackend.hpp>
 #include <hyprland/src/desktop/view/window/WindowMetadata.hpp>
+#include <hyprland/src/desktop/view/window/WindowFullscreenPolicy.hpp>
 #include <hyprland/src/desktop/view/window/WindowGroupMembership.hpp>
+#include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/history/WindowHistoryTracker.hpp>
@@ -20,6 +22,7 @@
 #include <hyprland/src/helpers/TagKeeper.hpp>
 #include <hyprland/src/layout/LayoutManager.hpp>
 #include <hyprland/src/layout/target/Target.hpp>
+#include <hyprland/src/layout/target/WindowTarget.hpp>
 #include <hyprland/src/layout/space/Space.hpp>
 #include <hyprland/src/layout/supplementary/DragController.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
@@ -47,6 +50,7 @@ namespace mars_float {
     inline const std::string FLOATED_TAG = "mars-float-floated";
     inline const std::string LAYOUT_RULE = "mars-floating-layout";
 
+    namespace float_place = mars_hypr::float_place;
     using mars_hypr::float_place::CASCADE_STEP_PX;
     using mars_hypr::float_place::clampInto;
 

@@ -12,13 +12,15 @@ public:
     void forget();
 
 private:
-    struct Folder {
+    struct Folder
+    {
         QString path;
         int side = 0;
         bool scalable = false;
         bool symbolic = false;
     };
-    struct IconFolders {
+    struct IconFolders
+    {
         QStringList parents;
         QList<Folder> folders;
     };

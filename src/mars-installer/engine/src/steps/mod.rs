@@ -6,6 +6,7 @@ mod beside_undo;
 mod boot_kernel;
 pub mod boot_setup;
 pub mod checks;
+mod clock;
 mod context;
 mod disk_ledger;
 mod disk_reads;

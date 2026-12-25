@@ -11,9 +11,10 @@ double ColumnFit::fit(RowModel *rows) const
     const QString name = QStringLiteral("name");
     double longest = 0;
     for (int i = 0; i < rows->count(); ++i)
-        longest = std::max(longest,
-                           metrics.horizontalAdvance(
-                               rows->data(rows->index(i), RowModel::RowRole).toMap().value(name).toString()));
+        longest = std::max(
+            longest,
+            metrics.horizontalAdvance(
+                rows->data(rows->index(i), RowModel::RowRole).toMap().value(name).toString()));
     return columns::fit(longest, limits());
 }
 

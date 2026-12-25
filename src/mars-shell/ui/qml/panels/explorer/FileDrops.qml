@@ -5,7 +5,7 @@ QtObject {
     id: drops
 
     required property FileBrowser browser
-    property var drives: []
+    property list<var> drives: []
     property var trashes: []
     property string packedIn: ""
     property string checked: ""
@@ -28,7 +28,7 @@ QtObject {
         return Array.from(drag.urls ?? []).map(url => Shell.localPath(url)).filter(path => path !== "")
     }
     function check(into: string): void {
-        if (into === checked || into === browser.folder || into === "trash:" || Shell.pathWithin(into, packedIn))
+        if (into === checked || (into === browser.folder && browser.placeKnown) || into === "trash:" || Shell.pathWithin(into, packedIn))
             return
         checked = into
         checkedTakes = true
@@ -40,8 +40,8 @@ QtObject {
     function forget(): void { checked = "" }
     function takesFiles(into: string): bool {
         if (Shell.pathWithin(into, packedIn))
-            return browser.archiveWritable
-        if (into === browser.folder)
+            return browser.targetArchiveWritable
+        if (into === browser.folder && browser.placeKnown)
             return browser.canChange
         return into !== checked || checkedTakes
     }
@@ -66,16 +66,17 @@ QtObject {
                      : paths.every(path => driveOf(path) === driveOf(into)) ? "move" : "copy"
         return action === "move" && paths.every(path => Shell.parentPath(path) === into) ? "" : action
     }
-    function drop(drop: var, into: string, window: string): void {
+    function drop(drop: var, into: string, window: string): bool {
         const action = actionFor(drop, into)
         const refused = action === "" || refuses(action, into)
         forget()
         if (refused)
-            return
+            return false
         drop.accept(action === "copy" ? Qt.CopyAction : Qt.MoveAction)
         if (action === "trash")
             browser.run("fileops.trash", { paths: pathsOf(drop), window: window }, started => drops.trashStarted(started.job))
         else
             browser.run(`fileops.${action}`, { sources: pathsOf(drop), into: into, window: window }, null)
+        return true
     }
 }

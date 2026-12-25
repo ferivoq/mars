@@ -5,9 +5,8 @@ use anyhow::Result;
 use log::warn;
 
 use super::imap::{self, Folders, Row, Session, uid_set};
-use super::mail;
 use super::sync::{Arrival, keep, look_at_thread};
-use super::{Gm, drafts, labels};
+use super::{Gm, drafts, labels, reading};
 use crate::store::{Chat, ChatFacts};
 
 const MOST_THREADS: usize = 100;
@@ -108,8 +107,7 @@ fn keep_shallow(
     folders: &Folders,
 ) -> Result<()> {
     let chat = whole.thread.to_string();
-    let Some(mut found) = mail::read(&whole.data, whole.gmail_id, chrono::Utc::now().timestamp())
-    else {
+    let Some(mut found) = reading::read(&gm.store, whole, chrono::Utc::now().timestamp())? else {
         return Ok(());
     };
     found.shallow = true;

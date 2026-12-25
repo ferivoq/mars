@@ -8,12 +8,14 @@ use super::act::Act;
 use super::apps::Apps;
 use super::calc;
 use super::calc::Phrasing;
+use super::dial;
 use super::extras;
 use super::lookup;
 use super::pages;
 use super::places::Page;
 use super::projects::Projects;
 use super::row::Row;
+use super::settings::Phone;
 use super::settings_links;
 use super::settings_links::SettingsLinks;
 use super::shortcuts;
@@ -55,6 +57,7 @@ pub(super) struct Index {
     pub shortcuts: Vec<Shortcut>,
     pub settings_links: SettingsLinks,
     pub pending: Vec<Pending>,
+    pub phone: Option<Phone>,
 }
 
 #[must_use]
@@ -130,6 +133,7 @@ fn source_rows(text: &str, words: &[String], index: &Index, now: f64, tz: &TimeZ
         .map(|answer| calc_row(&answer, text))
         .into_iter()
         .collect();
+    found.extend(dial::row(text, index.phone.as_ref()));
     found.extend(index.apps.rows(words, now));
     found.retain(|row| {
         !index.games.claimed.contains(&row.key) && !index.projects.claimed.contains(&row.key)

@@ -1,0 +1,14 @@
+---
+import { cn } from "~/ui/cn";
+
+type Props = { class?: string };
+---
+
+<div
+	class={cn(
+		"squircle relative aspect-[16/10] w-full overflow-hidden rounded-card bg-space-2 ring-1 ring-hairline ring-inset",
+		Astro.props.class,
+	)}
+>
+	<slot />
+</div>

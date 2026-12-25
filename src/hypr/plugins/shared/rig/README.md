@@ -24,6 +24,9 @@ make -C ../../mars-swipe                       # build the plugin(s) first
 - `RIG_ANIM=0` turns animations off; `RIG_MODE=2880x1800 RIG_SCALE=1.6` sets HEADLESS-1.
 - Logs: `$(./rig dir)/hl.log` (Hyprland, debug on) and `$(./rig dir)/s2.log` (socket2 events, timestamped).
 - Two rigs at once: give each its own `RIG_RT`.
+- `RIG_HYPRLAND=PATH` runs another Hyprland than `/usr/bin/Hyprland`.
+- `./failed-load [PLUGIN...]` loads each built plugin into a Hyprland whose own file was deleted, as
+  mid-update: hooks fail there, and a failed init must not crash it.
 - `rig pointer [W H]` runs `vptr`, a virtual pointer (wlr-virtual-pointer) in the rig's display, and
   feeds it stdin one line at a time. Coordinates are logical px of the whole layout, 0,0 at its
   top-left (HEADLESS-1's when it is alone); `W H` overrides the layout size the rig reads from

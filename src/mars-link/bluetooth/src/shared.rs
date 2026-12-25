@@ -69,6 +69,15 @@ pub struct Standings {
     devices: BTreeMap<String, Facts>,
 }
 
+impl Standings {
+    pub fn connected(&self) -> impl Iterator<Item = &str> {
+        self.devices
+            .iter()
+            .filter(|(_, facts)| facts.connected)
+            .map(|(device, _)| device.as_str())
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Hub {
     pub(crate) routes: Routes,
@@ -84,7 +93,7 @@ pub(crate) struct Hub {
     pub(crate) sounding: BTreeSet<String>,
     pub(crate) hands_free: BTreeMap<String, String>,
     pub(crate) hands_free_hushed: BTreeSet<String>,
-    pub(crate) calling: BTreeSet<String>,
+    pub(crate) calling: BTreeMap<String, usize>,
 }
 
 impl Hub {
@@ -144,14 +153,14 @@ impl Hub {
         self.routes
             .owners()
             .get(address)
-            .is_some_and(|owner| self.calling.contains(owner))
+            .is_some_and(|owner| self.calling.contains_key(owner))
     }
 
     pub(crate) fn calls_allowed(&self, path: &str) -> bool {
         self.devices
             .get(path)
             .and_then(|device| self.routes.owners().get(&device.address))
-            .is_some_and(|owner| self.calling.contains(owner))
+            .is_some_and(|owner| self.calling.contains_key(owner))
     }
 
     pub(crate) fn device_gone(&mut self, path: &str) -> bool {

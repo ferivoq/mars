@@ -20,6 +20,7 @@ use crate::bluez::AGENT_MANAGER;
 use crate::bluez::AGENT_PATH;
 use crate::bluez::BLUEZ;
 use crate::bluez::CALL_PROFILES;
+use crate::bluez::ClassicDrop;
 use crate::bluez::DEVICE;
 use crate::bluez::MEDIA_PROFILES;
 use crate::bluez::Properties;
@@ -31,11 +32,10 @@ use crate::bluez::app;
 use crate::bluez::app::CharacteristicObject;
 use crate::bluez::device_seen;
 use crate::bluez::devices_of;
+use crate::bluez::drop_classic;
 use crate::bluez::flag;
 use crate::bluez::objects;
 use crate::bluez::telephony;
-use crate::bluez::telephony::Refusal;
-use crate::bluez::telephony::Sound;
 use crate::bluez::tolerate_repeats;
 use crate::bluez::transports_of;
 use crate::gatt::ReportKind;
@@ -48,9 +48,9 @@ const AGENT_CAPABILITY: &str = "DisplayYesNo";
 const TRY_AGAIN_AFTER: Duration = Duration::from_secs(5);
 const TRUST: &str = "trust ";
 const HUSH: &str = "hush ";
-const HUSH_MEDIA: &str = "hush-media ";
 const REJECT: &str = "reject ";
 const HUSH_LIMIT: Duration = Duration::from_secs(3);
+const CLASSIC_DROP_LIMIT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Default)]
 struct Doing {
@@ -362,7 +362,7 @@ struct Plan {
     agent: bool,
     remove: Vec<String>,
     trust: Vec<(String, bool)>,
-    hush: Vec<Refusal>,
+    hush: BTreeSet<String>,
     reject: Vec<(String, String)>,
 }
 
@@ -410,7 +410,7 @@ fn plan(shared: &Shared) -> Option<Plan> {
     })
 }
 
-fn gate(hub: &Hub) -> (Vec<Refusal>, Vec<(String, String)>) {
+fn gate(hub: &Hub) -> (BTreeSet<String>, Vec<(String, String)>) {
     let fresh: BTreeSet<String> = hub
         .hands_free
         .keys()
@@ -421,26 +421,14 @@ fn gate(hub: &Hub) -> (Vec<Refusal>, Vec<(String, String)>) {
         &hub.devices,
         &hub.sounding,
         &fresh,
-        |path| {
-            if hub.sound_allowed(path) {
-                Sound::Allowed
-            } else if hub.calls_allowed(path) {
-                Sound::CallHere
-            } else {
-                Sound::Refused
-            }
-        },
+        |path| !hub.sound_allowed(path) && !hub.calls_allowed(path),
         |object| hub.device_of(object),
     );
-    let cut: Vec<String> = hush
+    let reject = hush
         .iter()
-        .filter(|refusal| !refusal.media_only)
-        .filter_map(|refusal| hub.address_of_path(&refusal.path))
+        .filter_map(|path| hub.address_of_path(path))
         .map(|address| address.to_ascii_uppercase())
         .filter(|address| fresh.contains(address))
-        .collect();
-    let reject = cut
-        .into_iter()
         .filter_map(|address| {
             let gateway = hub.hands_free.get(&address).cloned()?;
             Some((address, gateway))
@@ -509,10 +497,7 @@ async fn guard_sound(system: &Connection, shared: &Shared, plan: &Plan, doing: &
                 .iter()
                 .map(|(path, trusted)| format!("{TRUST}{trusted} {path}")),
         )
-        .chain(plan.hush.iter().map(|refusal| {
-            let prefix = if refusal.media_only { HUSH_MEDIA } else { HUSH };
-            format!("{prefix}{}", refusal.path)
-        }))
+        .chain(plan.hush.iter().map(|path| format!("{HUSH}{path}")))
         .collect();
     for what in doing.fresh_attempts(wanted, Instant::now()) {
         if let Some((address, gateway)) = what
@@ -529,14 +514,11 @@ async fn guard_sound(system: &Connection, shared: &Shared, plan: &Plan, doing: &
                     shared.hub().hands_free_hushed.insert(address.to_owned());
                 }
             }
-        } else if let Some(path) = what.strip_prefix(HUSH_MEDIA) {
-            hush(system, shared, path, MEDIA_PROFILES).await;
         } else if let Some(path) = what.strip_prefix(HUSH) {
             if shared.hub().calls_allowed(path) {
                 continue;
             }
-            let all = MEDIA_PROFILES.iter().chain(CALL_PROFILES).copied();
-            hush(system, shared, path, &all.collect::<Vec<_>>()).await;
+            hush(system, shared, path).await;
         } else if let Some((trusted, path)) = what
             .strip_prefix(TRUST)
             .and_then(|rest| rest.split_once(' '))
@@ -565,8 +547,24 @@ async fn set_trusted(system: &Connection, path: &str, trusted: bool) {
     }
 }
 
-async fn hush(system: &Connection, shared: &Shared, path: &str, profiles: &[&str]) {
-    log::info!("a paired device started its sound here over Bluetooth; disconnecting it");
+async fn hush(system: &Connection, shared: &Shared, path: &str) {
+    log::info!("a paired device started its sound here over Bluetooth; dropping that");
+    match tokio::time::timeout(CLASSIC_DROP_LIMIT, drop_classic(system, path)).await {
+        Ok(Ok(ClassicDrop::Dropped)) => {}
+        Ok(Ok(ClassicDrop::ProfilesOnly)) => {
+            let all: Vec<&str> = MEDIA_PROFILES
+                .iter()
+                .chain(CALL_PROFILES)
+                .copied()
+                .collect();
+            disconnect_profiles(system, shared, path, &all).await;
+        }
+        Ok(Err(error)) => log::warn!("a paired device's classic link was not dropped: {error}"),
+        Err(_) => log::warn!("dropping a paired device's classic link took too long"),
+    }
+}
+
+async fn disconnect_profiles(system: &Connection, shared: &Shared, path: &str, profiles: &[&str]) {
     for profile in profiles {
         if CALL_PROFILES.contains(profile) && shared.hub().calls_allowed(path) {
             log::debug!("{profile} is kept: the call is being taken here");

@@ -13,6 +13,8 @@ layout(std140, binding = 0) uniform buf {
     vec4 base;
     vec4 second;
     vec4 third;
+    float edge;
+    float edgeLight;
 };
 
 const vec3 WHITE = vec3(1.0);
@@ -38,14 +40,24 @@ float cornerAt(vec2 uv)
     return uv.x < 0.5 ? corners.w : corners.z;
 }
 
-void main()
+vec3 aurora(vec2 uv)
 {
-    vec2 uv = qt_TexCoord0;
     vec3 c = mix(mix(base.rgb, WHITE, TOP_LIGHT), base.rgb, uv.y);
     c = over(c, mix(base.rgb, BLACK, BASE_SHADE), pool(uv, vec2(0.30, 1.00), vec2(0.90, 0.70), 0.75));
     c = over(c, second.rgb, 0.85 * pool(uv, vec2(0.85, 0.70), vec2(0.80, 0.60), 0.72));
-    c = over(c, mix(third.rgb, WHITE, THIRD_LIGHT), 0.80 * pool(uv, vec2(0.22, 0.18), vec2(0.70, 0.55), 0.70));
-    vec2 p = uv * size;
-    float cover = edgeCover(roundedBox(p, size * 0.5, size * 0.5, cornerAt(uv)));
-    fragColor = vec4(c, 1.0) * cover * qt_Opacity;
+    return over(c, mix(third.rgb, WHITE, THIRD_LIGHT), 0.80 * pool(uv, vec2(0.22, 0.18), vec2(0.70, 0.55), 0.70));
+}
+
+vec3 acrossTheScreen(vec2 uv)
+{
+    return aurora(1.0 - uv);
+}
+
+void main()
+{
+    vec2 uv = qt_TexCoord0;
+    float outside = roundedBox(uv * size, size * 0.5, size * 0.5, cornerAt(uv));
+    float onEdge = 1.0 - edgeCover(outside + edge);
+    vec3 c = mix(aurora(uv), mix(acrossTheScreen(uv), WHITE, edgeLight), onEdge);
+    fragColor = vec4(c, 1.0) * edgeCover(outside) * qt_Opacity;
 }

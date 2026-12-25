@@ -8,7 +8,8 @@
 
 class QSGTexture;
 
-struct PictureShape {
+struct PictureShape
+{
     QSizeF size;
     qreal radius = 0;
     QRectF clip;

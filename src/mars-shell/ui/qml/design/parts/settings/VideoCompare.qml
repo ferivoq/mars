@@ -9,8 +9,10 @@ Item {
     property string after
     property alias split: divider.split
     readonly property bool showing: feed.showing
+    readonly property color ink: ground.ink
 
     DarkStage {
+        id: ground
         anchors.fill: parent
         Concentric.minimum: Tokens.control
     }

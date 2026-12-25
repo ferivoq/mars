@@ -13,8 +13,8 @@ Keypad::Arrangement arrangementFor(QSizeF window)
 {
     if (window.width() >= kFullBoardLeastWidth && window.height() >= kFullBoardLeastHeight)
         return Keypad::FullBoard;
-    if (window.width() >= kSideBySideLeastWidth
-        && window.width() > kSideBySideLeastAspect * window.height())
+    if (window.width() >= kSideBySideLeastWidth &&
+        window.width() > kSideBySideLeastAspect * window.height())
         return Keypad::SideBySide;
     return Keypad::Stacked;
 }

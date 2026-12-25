@@ -1,0 +1,23 @@
+---
+const lines: { prompt?: boolean; text: string; tone?: string }[] = [
+	{ prompt: true, text: "pacman -Qu | wc -l" },
+	{ text: "0" },
+	{ prompt: true, text: "uptime -p" },
+	{ text: "up 6 days, 2 hours", tone: "text-dust-3" },
+	{ prompt: true, text: "" },
+];
+---
+
+<div class="flex flex-col gap-[0.6cqw] p-[1.6cqw] font-mono text-[1.25cqw] leading-[1.5] text-dust-2">
+	{lines.map((line) => (
+		<p
+			class:list={["truncate", line.tone]}
+		>
+			{line.prompt ? <span class="text-sky">~ $ </span> : null}
+			{line.text}
+			{line.prompt && !line.text ? (
+				<span class="ml-[0.2cqw] inline-block h-[1.3cqw] w-[0.7cqw] translate-y-[0.2cqw] bg-dust-2" />
+			) : null}
+		</p>
+	))}
+</div>

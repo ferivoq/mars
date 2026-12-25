@@ -99,8 +99,7 @@ const char *keyName(int key)
 
 }
 
-TerminalView::TerminalView(QQuickItem *parent)
-    : QQuickPaintedItem(parent)
+TerminalView::TerminalView(QQuickItem *parent) : QQuickPaintedItem(parent)
 {
     setFlag(ItemAcceptsInputMethod, false);
     setFlag(ItemIsFocusScope, false);

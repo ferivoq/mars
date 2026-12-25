@@ -64,8 +64,9 @@ batch's z order, so a material's vertex shader uses locations 0-6 only.
   drawn separately in fg, so a label turns colour exactly at the pill's edge, rounded ends
   included. `pill` is (x0, y0, x1, y1)
   in the item's px.
-- `edgefade.frag`: the marquee's ends fade over `fade` px through an alpha mask, so what is
-  behind shows through. The left end fades only once the text has moved (`fadeLeft`).
+- `marquee.frag`: the line's ends fade over `fade` px through an alpha mask, so what is
+  behind shows through. The left end fades only once the text has moved (`fadeLeft`). It also
+  slides the line, by `slid` px round a loop, so the line's own layer is drawn once.
 - `fadeedges.frag`: the same mask along y, both ends The top
   `hold` px are hidden before the top fade starts: what a page pins there covers them.
 - `seekbar.frag`: a capsule line, the played part over the
@@ -129,6 +130,8 @@ batch's z order, so a material's vertex shader uses locations 0-6 only.
   dome a two-falloff halo on the lit side. The card's rounded corner cuts it (`radius`).
 - `flow.frag`: the Settings hero tile: two sine fields mixing bg, accent and green, and a white
   glow orbiting once per `time` cycle of 6 s; every term is periodic in it, so time can run on.
+  `carried` is a `Liquid`: how far, in px, the liquid has moved what is drawn at each point. All
+  zero, it is the plain animation.
 - `glassdigits.frag`: the lock clock's glass (`GlassClock`): `mask` is the digits' stencil,
   `wall` the backdrop's blurred texture and `wallRect` where the clock sits on it. `melt`
   thresholds the stencil's alpha (0.36-0.52) while two digits blur into each other; `solid`
@@ -145,3 +148,8 @@ batch's z order, so a material's vertex shader uses locations 0-6 only.
   out = fill * inner + border * (cover - inner), premultiplied.
 - `appicon.frag`: an app's icon from the amounts of three inks over a tile that runs from
   `tileTop` to `tileBottom` (src/design/CONTEXT.md, "App icons").
+- `daylight.frag`: Settings' world map: a round dot for each lit pixel of `land` (one pixel a dot,
+  1-bit, its rows spanning `landLatitudes`, the map `latitudes`, both north then south in degrees;
+  longitudes -180 to 180), from `nightColor` to `dayColor` by the sun's height at the dot.
+  `sunAt` is where the sun stands overhead (longitude, latitude, in radians). Light begins a
+  little below the horizon and is full about 10° above it, so the edge of day reads as dusk.

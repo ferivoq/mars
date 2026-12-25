@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Shapes
 
 Item {
     id: zone
@@ -14,9 +13,6 @@ Item {
 
     readonly property bool lit: !bare && hover.hovered || drop.containsDrag
     readonly property real padY: 24
-    readonly property real dash: 4
-    readonly property real line: 1.5
-    readonly property real restAlpha: 0.22
 
     implicitHeight: bare ? 0 : column.implicitHeight + 2 * padY
 
@@ -28,24 +24,11 @@ Item {
         color: zone.lit ? Theme.alpha(Theme.fg, Tokens.hover) : Theme.alpha(Theme.fg, 0)
         Behavior on color { ColorAnimation { duration: Tokens.stateMs } }
     }
-    Shape {
+    DashedBox {
         anchors.fill: parent
         visible: !zone.bare
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            strokeWidth: zone.line
-            strokeColor: zone.lit ? Theme.accent : Theme.alpha(Theme.fg, zone.restAlpha)
-            strokeStyle: ShapePath.DashLine
-            dashPattern: [zone.dash, zone.dash]
-            fillColor: "transparent"
-            PathRectangle {
-                x: zone.line / 2
-                y: zone.line / 2
-                width: zone.width - zone.line
-                height: zone.height - zone.line
-                radius: ground.radius
-            }
-        }
+        radius: ground.radius
+        color: zone.lit ? Theme.accent : Theme.alpha(Theme.fg, restAlpha)
     }
     Column {
         id: column

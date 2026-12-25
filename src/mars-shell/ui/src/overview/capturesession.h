@@ -42,7 +42,8 @@ public:
     void frameFailed(bool constraintsChanged);
 
 private:
-    struct Buffer {
+    struct Buffer
+    {
         quint32 id = 0;
         gbm_bo *bo = nullptr;
         wl_buffer *wl = nullptr;

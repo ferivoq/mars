@@ -30,15 +30,17 @@ No checkout, no setup.sh: every machine installs from this ISO, and updates thro
   address is the builder's `/etc/pacman.d/mars-mirrorlist` (mars-mirrorlist), written nowhere in
   these scripts.
 - Mars's packages pin exact Arch versions, so Arch's packages come only from the Arch Archive day
-  in the current mars-snapshot package, never the live mirrors. build-root reads that file out of
-  the package (its own database, signature checked against the builder's keyring) and writes a
+  the current mars-snapshot package's version names, never the live mirrors. build-root reads it
+  from the package (its own database, signature checked against the builder's keyring) and writes a
   build pacman.conf (`WORK/pacman.conf`): [mars] first (`SigLevel = Required`), then core, extra
-  and multilib from the snapshot (`Required DatabaseOptional`: Arch's databases aren't signed).
+  and multilib from that day of the archive (`Required DatabaseOptional`: Arch's databases aren't signed).
 - A pacstrap's chroot is not a container, so mars-system's and mars-desktop's install scripts do
   their work there (unit presets, sysusers and tmpfiles, the boot image, and the `repos` step that
   gives the root's pacman.conf [mars], the snapshot and Mars's `NoExtract`). build-root checks
   the results it can see (the root's [mars], its mars-snapshot being the one it read, Plymouth
-  choosing the mars splash, the mars splash theme).
+  choosing the mars splash, the mars splash theme). It also checks the Inbox's, the phone
+  link's and dictation's files are there: as optdepends of `mars` they were once left out of
+  published ISOs.
 - Per-account files come from the user unit mars-first-login.service at each session start
   (seeded where missing), so the live user `mars` is a plain `useradd -m`.
 - What isn't packaged comes from the bundle's commit: the live layer, the installer's programs
@@ -66,7 +68,11 @@ build.txt leads from one to the other. Tests of these checks: `tests/iso/run`.
 
 The commit also fixes what the build would otherwise take from the clock or make up (`lib.sh`):
 `SOURCE_DATE_EPOCH` is its time (mkarchiso's dates, label and ISO UUID, xorriso, mksquashfs, the
-image's file times). The image's Btrfs UUID, its dm-verity salt and UUID, and the ISO's name
+image's file times). One file is dated later on purpose: `/usr/lib/clock-epoch`, systemd's floor for
+a clock that starts too early, takes the newest time a key in the image's keyrings or a signature
+in the store was made, never before the commit (the build stops if that is after its own clock).
+mkarchiso makes that file only in an airootfs, which this build doesn't hand it. The image's
+Btrfs UUID, its dm-verity salt and UUID, and the ISO's name
 (`mars-RELEASE-HASH-x86_64.iso`) come from the build's hash: the commit and `pacman -Q` of the root
 (`build_hash`), so a build of the same commit with other package versions ([mars] moved, or
 mars-snapshot moved to another Arch Archive day) gets other ids and never writes over an

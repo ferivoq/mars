@@ -9,7 +9,7 @@ Item {
     property string selected
     signal picked(string day)
 
-    readonly property var weekdays: ["M", "T", "W", "T", "F", "S", "S"]
+    readonly property var weekdays: ["S", "M", "T", "W", "T", "F", "S"]
     readonly property real cellW: width / 7
 
     readonly property int cellH: 47
@@ -24,7 +24,7 @@ Item {
             height: 22
             horizontalAlignment: Text.AlignHCenter
             role: "caption"
-            text: grid.weekdays[index]
+            text: grid.weekdays[(index + Format.firstWeekday) % 7]
         }
     }
 

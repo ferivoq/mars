@@ -1,5 +1,7 @@
 #include "rowmodel.h"
 
+#include <algorithm>
+
 #include "patch.h"
 
 using namespace Qt::StringLiterals;
@@ -65,6 +67,12 @@ QVariantList RowModel::all() const
 
 void RowModel::reset(const QVariantList &rows)
 {
+    replaceAll(rows);
+    Q_EMIT settled();
+}
+
+void RowModel::replaceAll(const QVariantList &rows)
+{
     const int before = int(m_rows.size());
     beginResetModel();
     m_indexOfId.clear();
@@ -77,7 +85,15 @@ void RowModel::reset(const QVariantList &rows)
         Q_EMIT countChanged();
 }
 
-bool RowModel::apply(const QVariantMap &op)
+bool RowModel::apply(const QVariantList &ops)
+{
+    const bool allFit = std::all_of(ops.cbegin(), ops.cend(),
+                                    [this](const QVariant &op) { return applyOne(op.toMap()); });
+    Q_EMIT settled();
+    return allFit;
+}
+
+bool RowModel::applyOne(const QVariantMap &op)
 {
     const QString kind = op.value(u"op"_s).toString();
     if (kind == u"insert")
@@ -89,7 +105,7 @@ bool RowModel::apply(const QVariantMap &op)
     if (kind == u"move")
         return move(op);
     if (kind == u"reset") {
-        reset(op.value(u"rows"_s).toList());
+        replaceAll(op.value(u"rows"_s).toList());
         return true;
     }
     return false;
@@ -128,8 +144,7 @@ bool RowModel::remove(const QVariantMap &op)
 bool RowModel::update(const QVariantMap &op)
 {
     const int at = op.value(u"at"_s).toInt();
-    if (at < 0 || at >= m_rows.size()
-        || listIdOf(m_rows.at(at)) != op.value(u"id"_s).toString())
+    if (at < 0 || at >= m_rows.size() || listIdOf(m_rows.at(at)) != op.value(u"id"_s).toString())
         return false;
     QVariant row = m_rows.at(at);
     patch::merge(row, op.value(u"set"_s));

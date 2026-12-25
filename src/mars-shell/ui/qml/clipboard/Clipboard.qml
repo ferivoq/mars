@@ -110,9 +110,14 @@ Popover {
         function onCountChanged() { clipboard.refilter() }
     }
 
-    onOpening: {
+    function place(): void {
         presence.x = Math.round((width - cardWidth) / 2)
         presence.y = Math.floor(height * top) + dropBelowTop
+    }
+    onResized: place()
+
+    onOpening: {
+        place()
         presence.origin = Qt.point(0.5, 0.35)
         pasteAfterGone = ""
         search.setText("")

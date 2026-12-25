@@ -29,7 +29,8 @@ anything in this folder.
 - The desktop-only sources (`MARS_UI_DESKTOP_SOURCES`: installer, PDF, screen capture, GStreamer
   video, instance lock, hot reload, argument parsing) are not compiled.
 - `TerminalView` paints the terminal's cell grid from frames the page sends; `WindowRim` paints
-  the window rim. `qml/browser/` holds the browser-only QML (`WebTerminal`, window decor).
+  the window rim. `qml/browser/` holds the browser-only QML (`WebTerminal`, window decor, and a `FilePdf` that takes
+  the place of the one in `panels/files`, which needs the desktop-only PDF types).
 - `include/malloc.h` makes `malloc_trim` a no-op.
 
 ## The core link
@@ -40,7 +41,7 @@ desktop, `JsLineSocket` here. `JsLineSocket` has the calls the shared code uses 
 `globalThis.marsLink.send(id, text)` and the page answers through the embind functions
 `marsLinkOpened`, `marsLinkData` and `marsLinkClosed`. The page side is `page/demo-core.js`: a
 script that plays the core (topics, verbs, patches) from the demo data, so no real core runs in
-the tab. With `?vm` the page instead boots a Linux machine in the tab (`page/linux.js`,
+the tab; `page/demo-files.js` plays the explorer's part over an in-memory home folder. With `?vm` the page instead boots a Linux machine in the tab (`page/linux.js`,
 `www/tools/web-mars/linux`) that runs the real mars-core, and the link goes to its socket. That
 core asks Hyprland about windows; `page/hypr-web.js` answers for `WebDesktop` through the
 `marsLayout` and `marsStrip` bindings and `marsWindows`. A call the shared code starts using must
@@ -60,6 +61,10 @@ No real windows, so apps are frames inside the one canvas; no Wayland protocols 
 background blur, key grabs, screen capture), so the overview shows no live cards; no camera,
 video decoding, PDF, installer or system clipboard history; the terminal is a small emulated
 machine in the page.
+
+A QML file that needs a module the browser lacks has a stand-in of the same name in
+`qml/browser/`, and `CMakeLists.txt` takes the desktop one out of the browser build (the PDF
+views of Quick Look and the image viewer).
 
 ## Keeping it building
 

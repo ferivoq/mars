@@ -56,6 +56,27 @@ fn hotel_california_playing() -> State {
     }
 }
 
+const HUM_FILE_NAME: &str = "hum.f32";
+const HUM_RATE: u32 = 48_000;
+const HUM_HZ: f64 = 80.0;
+const HUM_LOUDNESS: f64 = 0.3;
+const CAVAS_FULL_BAND: usize = 3;
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "recorded audio is f32 samples"
+)]
+fn hum() -> Vec<u8> {
+    (0..HUM_RATE)
+        .map(|i| {
+            (HUM_LOUDNESS
+                * (2.0 * std::f64::consts::PI * HUM_HZ * f64::from(i) / f64::from(HUM_RATE)).sin())
+                as f32
+        })
+        .flat_map(f32::to_le_bytes)
+        .collect()
+}
+
 struct FakeBin {
     dir: PathBuf,
 }
@@ -73,6 +94,14 @@ impl FakeBin {
             "cava",
             &format!(
                 "echo $$ > {shown}/cava.pid\nwhile :; do echo '500;250;0;1000;1200;'; sleep 0.05; done\n"
+            ),
+        );
+        fs::write(dir.join(HUM_FILE_NAME), hum()).unwrap();
+        common::logging_script(
+            &dir,
+            "pw-record",
+            &format!(
+                "echo $$ > {shown}/pw-record.pid\nwhile cat {shown}/{HUM_FILE_NAME}; do :; done\n"
             ),
         );
         FakeBin { dir }
@@ -153,6 +182,7 @@ fn playing_at_start_is_chosen(core: &Core) {
         "fakeplayer.instance1",
         "current() writes the choice, in the core's own dir"
     );
+    assert_eq!(shown["any_playing"], true);
 }
 
 fn newly_playing_is_shown(core: &Core) {
@@ -478,11 +508,24 @@ fn running(pid: &str) -> bool {
     })
 }
 
-fn cava_runs(bin: &FakeBin) -> usize {
+fn runs(bin: &FakeBin, program: &str) -> usize {
+    let called = format!("{program} ");
     bin.calls()
         .iter()
-        .filter(|c| c.starts_with("cava "))
+        .filter(|c| c.starts_with(&called))
         .count()
+}
+
+fn cava_runs(bin: &FakeBin) -> usize {
+    runs(bin, "cava")
+}
+
+fn pid_of(bin: &FakeBin, program: &str) -> String {
+    let file = bin.dir.join(format!("{program}.pid"));
+    eventually(LONG_WAIT, || {
+        fs::read_to_string(&file).is_ok_and(|pid| pid.ends_with('\n'))
+    });
+    fs::read_to_string(&file).unwrap().trim().to_string()
 }
 
 #[test]
@@ -561,17 +604,31 @@ fn the_music_wallpaper_lasts_until_the_song_stops() {
     );
     assert!(!music_wallpaper_on(&core));
 
+    let cava = pid_of(&bin, "cava");
     act(&mut ui, "media.music_wallpaper", json!({"on": true}));
     eventually(LONG_WAIT, || music_wallpaper_on(&core));
-    eventually(LONG_WAIT, || cava_runs(&bin) == 2);
-    let written = fs::read_to_string(&config).unwrap();
-    assert!(written.contains("framerate = 60"), "{written}");
+    eventually(LONG_WAIT, || runs(&bin, "pw-record") == 1);
+    let recorder = pid_of(&bin, "pw-record");
+    eventually(LONG_WAIT, || !running(&cava));
+    assert!(
+        bin.calls().iter().any(|c| c.starts_with("pw-record ")
+            && c.contains("--format f32")
+            && c.contains("stream.capture.sink=true")),
+        "{:?}",
+        bin.calls()
+    );
+    let mut listener = core.client(Role::Ctl);
+    listener.sub(&["media.wave"]).unwrap().unwrap();
+    while next_levels(&mut listener)[CAVAS_FULL_BAND] >= 1.0 {}
 
     rt.block_on(player.set_status("Paused"));
     eventually(LONG_WAIT, || now(&core)["status"] == "Paused");
     assert!(music_wallpaper_on(&core), "a pause keeps it");
+    eventually(LONG_WAIT, || !running(&recorder));
 
     rt.block_on(player.set_status("Playing"));
+    eventually(LONG_WAIT, || runs(&bin, "pw-record") == 2);
+    assert_eq!(cava_runs(&bin), 1, "no cava while it listens");
     rt.block_on(player.set_status("Stopped"));
     eventually(LONG_WAIT, || !music_wallpaper_on(&core));
 

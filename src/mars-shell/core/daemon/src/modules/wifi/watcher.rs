@@ -169,6 +169,7 @@ impl Watcher {
                 Some(heard) = self.settings.reads.join_next() => self.settings_heard(heard),
                 Some(done) = self.settings.changes.join_next() => self.settings_changed(done).await,
                 Some(done) = self.settings.reveals.join_next() => settings::password_revealed(done),
+                () = sleep_until(self.acting.seek_deadline()) => self.seek_ran_out().await,
                 () = sleep_until(self.acting.next_expiry()) => {
                     self.acting.expire(Instant::now());
                     self.publish().await;
@@ -242,6 +243,7 @@ impl Watcher {
 
     async fn after_change(&mut self) -> bool {
         let s = view::read(self.objs.as_ref(), &self.signals);
+        let scan_finished = self.was_scanning && !s.scanning;
         let new_link = self.addresses.follow(&s, Instant::now());
         if new_link {
             self.diag = None;
@@ -250,7 +252,6 @@ impl Watcher {
         }
         if self.panel != Panel::Hidden {
             let offline = view::OFFLINE.contains(&s.state.as_str());
-            let scan_finished = self.was_scanning && !s.scanning;
             let opening = !self.levels_asked && !offline;
             if opening || scan_finished {
                 self.levels_asked = true;
@@ -261,6 +262,7 @@ impl Watcher {
             }
         }
         self.was_scanning = s.scanning;
+        self.seek(&s, scan_finished);
         self.follow_signal_of(&s);
         self.publish().await;
         new_link

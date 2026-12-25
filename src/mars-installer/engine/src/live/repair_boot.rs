@@ -12,7 +12,9 @@ use super::repair_mounts::Writable;
 use super::tools::BOOTCTL;
 use super::tools::MARS_UNDO;
 use super::tools::QUICK;
+use super::write_access;
 use crate::journal::DiskJournal;
+use crate::journal::EspWritten;
 use crate::journal::InstallId;
 use crate::journal::JOURNAL_FORMAT;
 use crate::journal::JournalRecord;
@@ -24,23 +26,32 @@ use crate::steps::boot_setup;
 use crate::steps::boot_setup::BootSetup;
 use crate::steps::checks;
 use crate::steps::checks::Expected;
+use crate::steps::esp_windows;
+use crate::steps::esp_windows::EspFiles;
+use crate::steps::esp_windows::WindowsEsp;
 use crate::steps::firmware_entry;
+use crate::steps::target;
+use crate::steps::target::EspPlace;
 use crate::steps::target::InstallRun;
 use crate::steps::target::TargetSystem;
+use crate::steps::target::boot_files;
+use crate::steps::target::layout;
 use crate::steps::target::layout::ESP_MOUNT_POINT;
 use crate::steps::target::loader_entry;
 use crate::steps::target::loader_entry::MarsEntry;
 use crate::steps::tool;
+use crate::steps::write_image::noting_cleanup;
 use mars_install_proto::ErrorCode;
 
 const UNDO_TIMEOUT: Duration = Duration::from_mins(10);
 const REPAIR_JOURNAL: &str = "repair-journal";
 const VCONSOLE: &str = "/etc/vconsole.conf";
-const LOADER_ENTRIES: &str = "/loader/entries";
+const FSTAB: &str = "/etc/fstab";
 
 impl LiveSteps {
     pub(super) async fn boot_and_check(&self, writable: &Writable) -> Result<(), StepError> {
         let target = &writable.target;
+        let windows_esp = WindowsEsp::of(&writable.disk);
         let setup = BootSetup {
             disk: &writable.disk,
             swap: None,
@@ -49,12 +60,20 @@ impl LiveSteps {
         boot_setup::set_up_boot(&self.ctx, target, &setup)
             .await
             .map_err(startup_files_written)?;
+        let on_windows_esp = match &windows_esp {
+            Some(esp) => Some(
+                self.loader_back(writable, esp)
+                    .await
+                    .map_err(startup_files_written)?,
+            ),
+            None => None,
+        };
         let console_keymap = console_keymap(target).await;
         let expected = Expected {
             console_keymap: &console_keymap,
             packages: &[],
             swap: None,
-            windows_esp: None,
+            windows_esp: on_windows_esp.as_ref(),
             scope: Scope::Repair,
         };
         let run = InstallRun {
@@ -66,6 +85,34 @@ impl LiveSteps {
         self.firmware_entry(writable)
             .await
             .map_err(startup_files_written)
+    }
+
+    async fn loader_back(
+        &self,
+        writable: &Writable,
+        esp: &WindowsEsp,
+    ) -> Result<EspWritten, StepError> {
+        let target = &writable.target;
+        let loader = boot_setup::signed_loader(target).await?;
+        let files = EspFiles {
+            loader: &loader,
+            loader_conf: boot_files::loader_conf(&writable.disk.esp),
+        };
+        target::unmount_esp(&self.ctx, target).await?;
+        let device = writable.disk.esp_device();
+        let put = write_access::while_writable(
+            &self.ctx,
+            &self.log,
+            &[&device],
+            &untouched(),
+            async || esp_windows::put_loader_back_on_windows_esp(&self.ctx, esp, &files).await,
+        )
+        .await;
+        let mounted = target::mount_esp(&self.ctx, target, &writable.disk).await;
+        match put {
+            Ok(written) => mounted.map(|()| written),
+            Err(error) => Err(noting_cleanup(error, mounted)),
+        }
     }
 
     async fn firmware_entry(&self, writable: &Writable) -> Result<(), StepError> {
@@ -85,7 +132,19 @@ impl LiveSteps {
             .await
             .map_err(|error| journal_failed(&error, &untouched()))?;
         let esp_partuuid = writable.disk.esp_partuuid();
-        let entry = firmware_entry::add_firmware_entry(&self.ctx, &mut journal, esp_partuuid).await;
+        let entry = match writable.disk.esp {
+            EspPlace::Ours => {
+                firmware_entry::add_firmware_entry(&self.ctx, &mut journal, esp_partuuid).await
+            }
+            EspPlace::Windows { .. } => {
+                firmware_entry::add_firmware_entry_on_shared_esp(
+                    &self.ctx,
+                    &mut journal,
+                    esp_partuuid,
+                )
+                .await
+            }
+        };
         if let Err(error) = journal.remove().await {
             self.log
                 .line(&format!("removing the repair journal: {error}"));
@@ -109,10 +168,11 @@ impl LiveSteps {
 
     pub(super) async fn arm_undo(
         &self,
-        target: &TargetSystem,
+        writable: &Writable,
         snapshot: u32,
     ) -> Result<(), StepError> {
-        let entries = target.host_path(&format!("{ESP_MOUNT_POINT}{LOADER_ENTRIES}"));
+        let target = &writable.target;
+        let entries = target.host_path(&boot_files::entries_folder(&writable.disk.esp));
         let names = entry_names(Path::new(&entries)).await;
         let undo_entry = format!("mars-undo-{snapshot}.conf");
         let on_trial = names.iter().any(|name| {
@@ -143,6 +203,21 @@ impl LiveSteps {
             .line(&format!("armed the undo to point {snapshot}"));
         Ok(())
     }
+}
+
+pub(super) async fn mounts_the_found_partitions(writable: &Writable) -> Result<(), StepError> {
+    if writable.disk.esp == EspPlace::Ours {
+        return Ok(());
+    }
+    let fstab = tokio::fs::read_to_string(writable.target.host_path(FSTAB))
+        .await
+        .unwrap_or_default();
+    layout::fstab_mounts_the_boot_partitions(&fstab, &writable.disk).map_err(|why| {
+        refused(
+            ErrorCode::DiskChanged,
+            format!("this Mars doesn't mount the partitions found on its disk: {why}"),
+        )
+    })
 }
 
 async fn console_keymap(target: &TargetSystem) -> String {

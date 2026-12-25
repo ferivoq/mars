@@ -31,6 +31,7 @@ webpki-roots = "1"
 mail-parser = { version = "0.11", features = ["full_encoding"] }
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls-tls", "hostname"] }
 ammonia = "4"
+html5ever = "0.40"
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 tokio-websockets = { version = "0.13.3", features = ["client", "rustls-bring-your-own-connector", "rand", "ring"] }
 wayland-client = "0.31"

@@ -34,6 +34,12 @@
   Force Quit's confirm is the same Menu with `ActivityQuitInfo` over its one choice: the windows
   that close (at most six, then a count) and the row's `processes`, as they were when asked
   (a list remade every second rebuilt the sheet under the pointer).
+- `ActivityKeptBusy` is the one line over the summary, there only while core's `kept_busy` names a
+  row. It says busy, never stuck: a long export is busy too. Quit is the row's own. It opens and
+  folds only with the page scrolled to the top and the pointer still for `stillAfterMs`, so the
+  rows don't move under a click, and folds before it names another app, so a second click never
+  quits the next one. Minutes round down. The kept snapshot doesn't count for it (`fresh`): on
+  coming back the line waits for core's next word.
 - The filter field sits on the title's line (`SettingsPage.titleTrail`). The page takes focus when
   it is shown and enabled (a section coming back mid fade was never hidden), so a letter typed
   while nothing else takes text goes to the field (`ListKeys.typedLetter`, as the Store does).

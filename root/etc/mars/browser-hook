@@ -17,6 +17,9 @@ Chromium gets an initial_preferences file beside its program, the settings it st
 profile with: the GTK theme, which has Mars's colours. Profiles made before keep their theme,
 and Chromium's own settings still change it. One the machine's admin put there stays.
 
+A browser whose folder isn't root's alone (given to a user, or reached through a link) is left as
+it is and named on stderr: root writes and removes nothing there. The others still get theirs.
+
   browser-hook check   print what's pending, exit 1 if anything is (any user)
   browser-hook         apply it (root: root/apply.sh, or the pacman hook)
 """
@@ -25,6 +28,12 @@ import os
 import sys
 from collections.abc import Iterator
 from pathlib import Path
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from mars_files import Untrusted, read, trusted, written  # noqa: E402
+
+# what has to be root's: every folder from TOP down to the files
+TOP, OWNER = Path("/"), 0
 
 # install folders, each with the application.ini the pacman hook watches
 BROWSERS = [Path(p) for p in (
@@ -105,22 +114,61 @@ def installed(browser: Path) -> bool:
     return (browser / "application.ini").is_file()
 
 
+def holds(path: Path, text: str) -> bool:
+    try:
+        return read(path, OWNER) == text.encode()
+    except (FileNotFoundError, Untrusted):
+        return False
+
+
+def refusal(folder: Path, names: list[Path]) -> str | None:
+    """Why root leaves FOLDER alone, or None. NAMES are what Mars looks at in it: with none of
+    them there, there is nothing to leave alone."""
+    if not any(os.path.lexists(folder / name) for name in names):
+        return None
+    inside = {folder / parent for name in names for parent in name.parents}
+    try:
+        for step in sorted(inside):
+            if os.path.lexists(step):
+                trusted(step, TOP, OWNER)
+    except Untrusted as error:
+        return str(error)
+    return None
+
+
+def browser_refusal(browser: Path) -> str | None:
+    return refusal(browser, [Path("application.ini"), *FILES])
+
+
+def chromium_refusal() -> str | None:
+    return refusal(CHROMIUM, [Path("chromium"), Path("initial_preferences")])
+
+
+def refusals() -> list[str]:
+    return [f"{folder} goes without Mars's theme: {why}, so root won't write there"
+            for folder, why in [*((b, browser_refusal(b)) for b in BROWSERS),
+                                (CHROMIUM, chromium_refusal())] if why]
+
+
 def changes() -> Iterator[tuple[Path, str | None]]:
     """Each file that differs from what it should be: its text, or None to remove it."""
     for browser in BROWSERS:
+        if browser_refusal(browser):
+            continue
         for name, text in FILES.items():
             path = browser / name
-            present = path.is_file()
-            if installed(browser) and (not present or path.read_text() != text):
+            if installed(browser) and not holds(path, text):
                 yield path, text
-            elif not installed(browser) and present:
+            elif not installed(browser) and os.path.lexists(path):
                 yield path, None
 
 
 def chromium_changes() -> Iterator[tuple[Path, str | None]]:
+    if chromium_refusal():
+        return
     path = CHROMIUM / "initial_preferences"
     present = os.path.lexists(path)
-    ours = path.is_file() and path.read_bytes() == CHROMIUM_JSON.encode()
+    ours = holds(path, CHROMIUM_JSON)
     # the file's older name, which Chromium reads only where there is no newer one
     older = os.path.lexists(CHROMIUM / "master_preferences")
     wanted = (CHROMIUM / "chromium").is_file() and not older
@@ -137,24 +185,35 @@ def pending() -> list[str]:
             else f"remove {path} (not needed any more)" for path, text in chromium_changes()]
 
 
+def emptied(folder: Path) -> None:
+    try:
+        trusted(folder, TOP, OWNER)
+    except (FileNotFoundError, Untrusted):
+        return
+    if not any(folder.iterdir()):
+        folder.rmdir()
+
+
 def apply() -> None:
     for path, text in [*changes(), *chromium_changes()]:
         if text is None:
             path.unlink()
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
-        path.chmod(0o644)
+        written(path, text, 0o644)
     for browser in BROWSERS:
         if not installed(browser):
             for folder in (browser / PREFS.parent, browser / PREFS.parent.parent, browser):
-                if folder.is_dir() and not any(folder.iterdir()):
-                    folder.rmdir()
-    if CHROMIUM.is_dir() and not any(CHROMIUM.iterdir()):
-        CHROMIUM.rmdir()
+                emptied(folder)
+    emptied(CHROMIUM)
 
 
 def main() -> int:
+    # What apply can't do is no pending change: check exits 0 on it, or setup.sh would ask for the
+    # password on every run.
+    refused = refusals()
+    for line in refused:
+        print(f"browser-hook: {line}", file=sys.stderr)
     if sys.argv[1:] == ["check"]:
         todo = pending()
         for line in todo:
@@ -163,7 +222,7 @@ def main() -> int:
     if os.geteuid() != 0:
         sys.exit("browser-hook: run as root (root/apply.sh does)")
     apply()
-    return 0
+    return 1 if refused else 0
 
 
 if __name__ == "__main__":

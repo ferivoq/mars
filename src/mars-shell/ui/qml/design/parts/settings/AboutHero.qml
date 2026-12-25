@@ -6,8 +6,7 @@ Item {
 
     property string name
     property string version
-    property string updated
-    property Component trail: null
+    property string build
     readonly property int markSize: 64
     readonly property int lineGap: 4
 
@@ -42,14 +41,8 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: text !== ""
             role: "meta"
-            text: hero.updated
+            num: true
+            text: hero.build
         }
-    }
-    Loader {
-        anchors.right: parent.right
-        anchors.rightMargin: Tokens.heroEnd
-        y: Tokens.groupGap
-        sourceComponent: hero.trail
-        active: hero.trail !== null
     }
 }

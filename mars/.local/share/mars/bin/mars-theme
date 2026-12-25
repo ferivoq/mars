@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# learn: For scripts: Apply a colour scheme you edited
+#   mars-theme          Recolour every app
+#   mars-theme check    Look for mistakes, change nothing
+#   sample: mars-theme check
+#   prints: ok: 36 templates render, wallpaper unchanged
 """mars-theme: render the chosen scheme (theme/schemes/*.toml over theme/base.toml) into every
 app's color file. The choice is per machine, in ~/.config/mars/settings.toml ([theme] scheme,
 accent; [wallpaper] file, else the scheme's default_wallpaper where the system ships it; [fonts] size; [fonts.text] and [fonts.code] id, family; [apps] follow_theme;
@@ -7,11 +12,9 @@ accent; [wallpaper] file, else the scheme's default_wallpaper where the system s
 written by the Settings app (or MARS_THEME_SETTINGS, the file of a choice the Settings app is
 trying before it is saved).
 
-learn: Look: Recolour every app after editing a scheme or template
   mars-theme           render, then bring running apps onto what changed, with no
                        restarts and no blinking
   mars-theme check     validate the scheme + templates, write nothing
-Also:
   mars-theme render    render only (setup.sh uses this; it restarts apps itself)
   mars-theme gsettings     set GTK's interface fonts, text size, theme (adw-gtk3) and color-scheme (dark or
                        light by the scheme) to the chosen ones (setup.sh uses this)

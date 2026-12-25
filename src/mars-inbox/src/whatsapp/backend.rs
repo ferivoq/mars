@@ -10,7 +10,7 @@ use super::{
     EXIT_LOGGED_OUT, Wa, actions, calls, chats, details, info, is_group, links, media, mentions,
     pins, polls, presence, send_text, share, stories, voice,
 };
-use crate::bus::{Backend, Call, Place, Reply, reactors_by_emoji};
+use crate::bus::{Backend, Call, Place, PrivateReply, Reply, reactors_by_emoji};
 
 const ANSWER_LEAVES_FIRST: Duration = Duration::from_millis(300);
 
@@ -34,6 +34,10 @@ impl Backend for Wa {
         preview: bool,
     ) -> Reply<'a, String> {
         Box::pin(async move { send_text::send(self, chat, text, reply_to, preview).await })
+    }
+
+    fn reply_privately<'a>(&'a self, chat: &'a str, reply: PrivateReply<'a>) -> Reply<'a, String> {
+        Box::pin(async move { send_text::reply_privately(self, chat, reply).await })
     }
 
     fn send_file<'a>(

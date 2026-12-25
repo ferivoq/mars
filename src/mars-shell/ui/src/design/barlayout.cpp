@@ -194,8 +194,7 @@ void BarLayout::adopt(const QString &key, QQuickItem *item)
     Piece piece;
     piece.key = key;
     piece.item = item;
-    piece.stated =
-        qobject_cast<BarLayoutAttached *>(qmlAttachedPropertiesObject<BarLayout>(item));
+    piece.stated = qobject_cast<BarLayoutAttached *>(qmlAttachedPropertiesObject<BarLayout>(item));
     QQuickItemPrivate::get(item)->addItemChangeListener(this, kWatched);
     m_pieces.insert_or_assign(key, std::move(piece));
     polish();

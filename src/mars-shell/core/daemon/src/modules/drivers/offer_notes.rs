@@ -1,9 +1,5 @@
 use std::collections::{BTreeSet, HashSet};
-use std::fs;
-use std::io;
-use std::io::ErrorKind;
 use std::mem;
-use std::path::PathBuf;
 
 use tokio::task::{JoinError, JoinHandle};
 
@@ -18,7 +14,7 @@ use super::places::Places;
 use super::watches::Watched;
 use crate::hub::Hub;
 use crate::module::Ctx;
-use crate::util::atomic_file::{Link, write_atomically};
+use crate::util::offered_record::{self, RecordUnreadable};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Due {
@@ -30,13 +26,6 @@ enum Due {
 pub(super) struct DriverOffer {
     pub(super) device_id: String,
     pub(super) device_name: String,
-}
-
-#[derive(Debug, thiserror::Error)]
-#[error("reading {}: {source}", path.display())]
-pub(super) struct RecordUnreadable {
-    path: PathBuf,
-    source: io::Error,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -151,7 +140,8 @@ pub(super) async fn look_and_offer(
     }
     let before = look.offered_before.clone();
     let remembered =
-        tokio::task::spawn_blocking(move || remember_offered(&places, &before, &posted)).await?;
+        tokio::task::spawn_blocking(move || places.offered_record().remember(&before, &posted))
+            .await?;
     if let Err(error) = remembered {
         log::warn!("drivers: remembering the drivers offered: {error}");
     }
@@ -163,7 +153,7 @@ pub(super) fn fresh_look(
     kept: Kept,
     known: &BTreeSet<String>,
 ) -> Result<Look, RecordUnreadable> {
-    let offered_before = offered_before(places)?;
+    let offered_before = places.offered_record().read()?;
     let unoffered_here = unoffered_catalog_devices(places, &offered_before);
     if unoffered_here.is_subset(known) {
         return Ok(Look {
@@ -215,55 +205,13 @@ fn install_offers(facts: &Facts) -> Vec<DriverOffer> {
         .collect()
 }
 
-pub(super) fn offered_before(places: &Places) -> Result<BTreeSet<String>, RecordUnreadable> {
-    match fs::read_to_string(places.offered_record()) {
-        Ok(text) => Ok(text
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty())
-            .map(String::from)
-            .collect()),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(BTreeSet::new()),
-        Err(source) => Err(RecordUnreadable {
-            path: places.offered_record().to_path_buf(),
-            source,
-        }),
-    }
-}
-
-pub(super) fn remember_offered(
-    places: &Places,
-    before: &BTreeSet<String>,
-    posted: &BTreeSet<String>,
-) -> io::Result<()> {
-    if posted.is_subset(before) {
-        return Ok(());
-    }
-    let mut text = String::new();
-    for device_id in before.union(posted) {
-        text.push_str(device_id);
-        text.push('\n');
-    }
-    write_atomically(places.offered_record(), text.as_bytes(), Link::Replace)
-}
-
 async fn posted_offers(hub: &Hub, offers: &[DriverOffer]) -> BTreeSet<String> {
     let mut posted = BTreeSet::new();
     for offer in offers {
         let note = notice::offer_note(&offer.device_id, &offer.device_name);
-        match hub.ask("notify.post", note).await {
-            Ok(Ok(_)) => {
-                posted.insert(offer.device_id.clone());
-            }
-            Ok(Err(error)) => log::info!(
-                "drivers: offering a driver for {}: {}",
-                offer.device_id,
-                error.msg
-            ),
-            Err(_) => log::info!(
-                "drivers: offering a driver for {}: notify gave no answer",
-                offer.device_id
-            ),
+        let offering = format!("drivers: offering a driver for {}", offer.device_id);
+        if offered_record::note_posted(hub, note, &offering).await {
+            posted.insert(offer.device_id.clone());
         }
     }
     posted

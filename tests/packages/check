@@ -196,7 +196,8 @@ files() {
   done <<<"$new")"
   # copies of packaged files (by content; tiny files could match by chance), but first login's
   # copies of the files whose apps read only their own, and mars-theme's renders of a template
-  # that has nothing to fill in and its copy of the mark beside VS Code's stylesheet
+  # that has nothing to fill in and its copy of the mark beside VS Code's stylesheet, and the
+  # driver catalog mars-store-check downloads, the same bytes when no newer one is out
   local packaged copies
   packaged=$(pacman -Qlq "${pkgs[@]}" | while IFS= read -r f; do
     [ -f "$f" ] && [ ! -L "$f" ] && [ "$(stat -c %s "$f")" -ge 64 ] && [ "$(stat -c %s "$f")" -le 8000000 ] && echo "$f"
@@ -204,7 +205,7 @@ files() {
   copies=$(cd "$home" && while IFS= read -r f; do
     [ -f "$f" ] && [ ! -L "$f" ] && [ "$(stat -c %s "$f")" -ge 64 ] && sha256sum "$f"
   done <<<"$new" | sort | join -o 1.2,2.2 - <(echo "$packaged") 2>/dev/null |
-    grep -vE '^\./(\.zshrc|\.config/(btop/btop\.conf|Code/User/settings\.json|code-flags\.conf|electron-flags\.conf)) |^[^ ]+ /usr/share/mars/theme/templates/|^\./\.vscode/extensions/local_mars\.mars-theme/mars-mark\.svg ')
+    grep -vE '^\./(\.zshrc|\.config/(btop/btop\.conf|Code/User/settings\.json|code-flags\.conf|electron-flags\.conf)|\.local/state/mars/store/drivers-v1\.toml) |^[^ ]+ /usr/share/mars/theme/templates/|^\./\.vscode/extensions/local_mars\.mars-theme/mars-mark\.svg ')
   lines "no copies of packaged files in the home folder" "$copies"
 }
 

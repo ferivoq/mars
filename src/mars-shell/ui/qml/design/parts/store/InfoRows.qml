@@ -51,7 +51,7 @@ RoundedBox {
                     width: line.valueWidth
                     horizontalAlignment: info.stacked ? Text.AlignLeft : Text.AlignRight
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                    text: line.modelData.date ? Format.shortDate(Date.fromLocaleDateString(Qt.locale(), line.modelData.value, "yyyy-MM-dd"), "d MMM yyyy") : line.modelData.value
+                    text: line.modelData.date ? Format.shortDate(Date.fromLocaleDateString(Qt.locale(), line.modelData.value, "yyyy-MM-dd"), Format.dayYearPattern) : line.modelData.value
                 }
                 Button {
                     id: linked

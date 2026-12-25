@@ -13,15 +13,23 @@ Contract: `core/INTERFACE.md` 3.1q `explorer`; core half: `core/daemon/src/modul
   starts a new process once this one exits. Each close queues its own closure (`forgetSoon`):
   `Qt.callLater` folds calls to one function and would keep only the last of two windows
   closed together.
+- In the browser demo the explorer lives in the shell's own process and window: it never
+  leaves or quits when its last window closes, and a window's shortcuts work only while its
+  frame is the active one, since every frame shares one window.
 - Window tokens are `files-PID-KEY` (`ExplorerApp.tokenOf`): core keys undo stacks and asks by
   token, so a new process must never reuse an old one's. `explorer.ready {windows}` hands core
   the prefix.
 - On every connect it says `explorer.ready`: the ui client subscribes its topics before it
   announces the connection, so core's events can't arrive before `explorer.events` is followed.
+- `ExplorerApp` holds show requests until `files.choices/all` (sort, hidden, preview) has arrived and
+  gives each window a copy: a window made earlier would list by name first and re-sort. It follows
+  `ui.prefs` only so saved pane widths are known before a window's first frame.
+- Dialogs only a command opens (rename many, connect to server) are `DialogOnDemand`: made on first
+  use, kept after. Clash and password questions open themselves from a topic, so they always exist.
 - `items` open one window per parent folder with those files chosen; `properties` open one
   Properties window for all of them. A `trash:` folder opens on the Trash view.
 - Each window hosts the shared `panels/files/FileBrowser` in its open mode and reports the
-  folder it shows with `explorer.went` (core remembers the last one). Activated files go to
+  folder it shows (`target`) with `explorer.went` (core remembers the last one). Activated files go to
   `spawn.open`. Nothing from `panels/files/picker/` or the browser's pick-side props is used.
 
 ## Clipboard
@@ -202,7 +210,8 @@ Contract: `core/INTERFACE.md` 3.1q `explorer`; core half: `core/daemon/src/modul
   an archive into itself, the Trash for a copy-only drag or a trash). Copy and move also need
   the target to take files: the window's own folder by `canChange`, an archive by
   `archiveWritable`, any other folder by `files.check_name {folder, name: ""}`'s `writable`,
-  asked once per hovered target. A refused target doesn't light up (the window sets the
+  asked once per hovered target. A target that refuses, or that the drop
+  wouldn't change, doesn't light up (the window sets the
   browser's `refusedOver`, which `FileCarry.hot` leaves out) and the drop does nothing.
 - The drag says nothing about move or copy: the drag picture is fixed when the drag starts and
   a window-drawn sign trails the compositor-drawn picture by a frame or two, so there is no live

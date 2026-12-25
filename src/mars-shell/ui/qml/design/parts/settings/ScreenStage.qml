@@ -30,10 +30,17 @@ Item {
     readonly property real roomHeight: height - Tokens.arrangementPad - roomBelow
     readonly property bool laidOut: arranged.length > 0 && width > 0
     readonly property real air: several ? Tokens.arrangementAir : 0
-    readonly property real fit: laidOut ? Math.min(roomWidth / (spanX + air * widest),
-                                                    roomHeight / (spanY + air * tallest), Tokens.arrangementFitMost) : 0
-    readonly property real originX: laidOut ? (width - spanX * fit) / 2 - leftmost * fit : 0
-    readonly property real originY: laidOut ? Tokens.arrangementPad + (roomHeight - spanY * fit) / 2 - topmost * fit : 0
+    readonly property real wholeFit: laidOut ? Math.min(roomWidth / (spanX + air * widest),
+                                                         roomHeight / (spanY + air * tallest), Tokens.arrangementFitMost) : 0
+    property real zoom: 1
+    property real panX: 0
+    property real panY: 0
+    readonly property bool zoomed: zoom > 1
+    readonly property real fit: wholeFit * zoom
+    readonly property real centredX: laidOut ? (width - spanX * fit) / 2 - leftmost * fit : 0
+    readonly property real centredY: laidOut ? Tokens.arrangementPad + (roomHeight - spanY * fit) / 2 - topmost * fit : 0
+    readonly property real originX: centredX + panX
+    readonly property real originY: centredY + panY
 
     property string carriedId
     property string barFrom
@@ -43,25 +50,9 @@ Item {
     property bool ready: false
     readonly property var carriedThing: things.find(thing => thing.id === carriedId) ?? devices.find(device => device.id === carriedId) ?? null
     readonly property bool carryingDevice: devices.some(device => device.id === carriedId)
-    readonly property var riders: carryingDevice ? ridersOf(carriedId) : []
-    readonly property var carriedSpot: carriedId !== "" ? spotsById[carriedId] ?? null : null
 
     function has(id: string): bool {
         return things.some(thing => thing.id === id) || devices.some(device => device.id === id)
-    }
-    function ridersOf(id: string): var {
-        const family = [id]
-        let grew = true
-        while (grew) {
-            grew = false
-            for (const device of devices) {
-                if (family.includes(device.id) || device.beside?.kind !== "device" || !family.includes(device.beside.id))
-                    continue
-                family.push(device.id)
-                grew = true
-            }
-        }
-        return family.slice(1)
     }
     function box(thing: var): rect {
         return Qt.rect(thing.x, thing.y, thing.width, thing.height)
@@ -76,6 +67,19 @@ Item {
             return drawn(thing.x, thing.y, thing)
         const under = drawn(main.x, main.y, main)
         return Qt.rect(under.x + Tokens.mirrorOffset, under.y + Tokens.mirrorOffset, under.width, under.height)
+    }
+    function clearBeside(id: string, tile: rect, nameWidth: real, nameHeight: real): point {
+        const neighbours = inPicture.filter(thing => thing.id !== id).map(thing => shown(thing))
+        const across = [(tile.width - nameWidth) / 2, tile.width - nameWidth, 0]
+        const below = tile.height + Tokens.arrangementNameGap
+        const above = -nameHeight - Tokens.arrangementNameGap
+        const spots = across.map(x => Qt.point(x, below)).concat(across.map(x => Qt.point(x, above)))
+        return spots.find(at => {
+            const left = tile.x + at.x
+            const top = tile.y + at.y
+            return left >= 0 && left + nameWidth <= width && top >= 0 && top + nameHeight <= height - roomBelow
+                && !neighbours.some(box => left < box.x + box.width && left + nameWidth > box.x && top < box.y + box.height && top + nameHeight > box.y)
+        }) ?? spots[0]
     }
     function logical(at: point): point {
         const half = Tokens.arrangementTileGap / 2
@@ -113,6 +117,26 @@ Item {
         ready = ready || things.length > 0
     }
     onDevicesChanged: sync()
+    function zoomAt(at: point, factor: real): void {
+        if (!laidOut)
+            return
+        const lx = (at.x - originX) / fit
+        const ly = (at.y - originY) / fit
+        zoom = Math.min(Math.max(zoom * factor, 1), Tokens.arrangementZoomMost)
+        if (zoomed)
+            panTo(at.x - lx * fit - centredX, at.y - ly * fit - centredY)
+        else
+            panTo(0, 0)
+    }
+    function panTo(x: real, y: real): void {
+        panX = zoomed ? Math.min(Math.max(x, -width / 2), width / 2) : 0
+        panY = zoomed ? Math.min(Math.max(y, -roomHeight / 2), roomHeight / 2) : 0
+        jumpAll()
+    }
+    function fitAll(): void {
+        zoom = 1
+        panTo(0, 0)
+    }
     function jumpAll(): void {
         if (carry.carrying)
             return
@@ -144,7 +168,7 @@ Item {
             if (!stage.carriedThing)
                 return []
             const screens = stage.arranged.filter(thing => thing.id !== stage.carriedId)
-            const devices = stage.carryingDevice ? stage.devices.filter(device => device.id !== stage.carriedId && !stage.riders.includes(device.id)) : []
+            const devices = stage.carryingDevice ? stage.devices.filter(device => device.id !== stage.carriedId) : []
             return screens.concat(devices).map(thing => stage.box(thing))
         }
     }
@@ -152,6 +176,44 @@ Item {
     Item {
         anchors.fill: parent
         clip: true
+
+        WheelHandler {
+            id: wheelZoom
+            target: null
+            acceptedModifiers: Qt.ControlModifier
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            orientation: Qt.Horizontal | Qt.Vertical
+            onWheel: event => {
+                const fingers = event.phase !== Qt.NoScrollPhase
+                const steps = fingers ? event.pixelDelta.y / Tokens.arrangementZoomTravel : event.angleDelta.y / Tokens.wheelNotch
+                stage.zoomAt(wheelZoom.point.position, Math.pow(Tokens.arrangementWheelZoom, steps))
+            }
+        }
+        WheelHandler {
+            target: null
+            enabled: stage.zoomed
+            acceptedModifiers: Qt.NoModifier
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            orientation: Qt.Horizontal | Qt.Vertical
+            onWheel: event => {
+                const fingers = event.phase !== Qt.NoScrollPhase
+                const byX = fingers ? event.pixelDelta.x : event.angleDelta.x * Tokens.arrangementWheelPan
+                const byY = fingers ? event.pixelDelta.y : event.angleDelta.y * Tokens.arrangementWheelPan
+                stage.panTo(stage.panX + byX, stage.panY + byY)
+            }
+        }
+        PinchHandler {
+            target: null
+            onScaleChanged: delta => stage.zoomAt(centroid.position, delta)
+        }
+        DragHandler {
+            target: null
+            enabled: stage.zoomed
+            onTranslationChanged: delta => stage.panTo(stage.panX + delta.x, stage.panY + delta.y)
+        }
+        TapHandler {
+            onDoubleTapped: stage.fitAll()
+        }
 
         Txt {
             id: hintLine

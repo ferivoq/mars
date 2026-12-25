@@ -12,6 +12,9 @@ use tokio::time::Interval;
 use tokio::time::MissedTickBehavior;
 
 use super::actions::current_windows;
+use super::busy::BusyApps;
+use super::busy::KeptBusy;
+use super::busy::RowWork;
 use super::catalog::catalog_path;
 use super::catalog::read_catalog;
 use super::cpu_clock::CpuClock;
@@ -41,7 +44,9 @@ use super::summary::Live;
 use super::summary::Specs;
 use super::throughput::Throughput;
 use super::topic::RowsShown;
+use super::topic::TOPIC;
 use super::topic::activity_json;
+use super::topic::nothing_kept_busy;
 use crate::hub::Hub;
 use crate::mailbox::CmdError;
 use crate::modules::hypr;
@@ -55,6 +60,7 @@ const TICK: Duration = Duration::from_secs(1);
 const KEPT_UNWATCHED: Duration = Duration::from_mins(1);
 const LAY_OUT_EVERY: Duration = Duration::from_secs(3);
 const ENERGY_FOLDER: &str = "mars";
+const GAMEMODE_TOPIC: &str = "gamemode";
 const SYSTEM_ROOT: &str = "/";
 const FULL_SHARE: f64 = 100.0;
 
@@ -92,8 +98,10 @@ pub(super) struct Sampling {
     cpu_clock: CpuClock,
     throughput: Throughput,
     history: History,
+    busy_apps: BusyApps,
     pub rows: Vec<Row>,
     pub extensions: ExtensionFeatures,
+    game: Option<u32>,
     laid_out: Option<Instant>,
 }
 
@@ -102,6 +110,7 @@ pub(super) struct Measured {
     pub sample: Sample,
     pub energy: EnergyTick,
     pub summary: Value,
+    pub kept_busy: Option<KeptBusy>,
 }
 
 impl Sampling {
@@ -119,8 +128,10 @@ impl Sampling {
             cpu_clock: CpuClock::open(root),
             throughput: Throughput::open(root),
             history: History::default(),
+            busy_apps: BusyApps::default(),
             rows: Vec::new(),
             extensions: ExtensionFeatures::default(),
+            game: None,
             laid_out: None,
         }
     }
@@ -161,6 +172,16 @@ impl Sampling {
         self.history.record(gauges, &contenders, sample.elapsed);
     }
 
+    fn kept_busy(&mut self, sample: &Sample) -> Option<KeptBusy> {
+        let work: Vec<RowWork<'_>> = self
+            .rows
+            .iter()
+            .zip(&sample.rows)
+            .map(|(row, measured)| RowWork::of(row, &measured.usage, sample.elapsed, self.game))
+            .collect();
+        self.busy_apps.record(&work, sample.elapsed)
+    }
+
     pub(super) fn show_details(&mut self, mut details: HashMap<&'static str, String>) {
         for row in &mut self.rows {
             row.detail = details.remove(row.id.as_str());
@@ -190,12 +211,13 @@ impl Watching {
         if self.last_look.keeps_watching(looked_at, Instant::now()) {
             return Some(self);
         }
-        Watching::close(self);
+        self.close();
         None
     }
 
-    fn close(mut open: Watching) {
-        open.sampling
+    fn close(mut self) {
+        self.hub.merge_state(TOPIC, &nothing_kept_busy());
+        self.sampling
             .as_mut()
             .expect("the sampling is put back after every tick")
             .energy
@@ -223,11 +245,13 @@ impl Watching {
             .take()
             .expect("the sampling is put back after every tick");
         sampling.extensions = ExtensionFeatures::of(&self.hub);
+        sampling.game = open_game(&self.hub);
         let Measured {
             mut sampling,
             sample,
             energy,
             summary,
+            kept_busy,
         } = task::spawn_blocking(move || measure(sampling, &windows)).await?;
         sampling.show_details(feature_details(&self.hub));
         self.in_flight.settle(&sampling.rows);
@@ -236,11 +260,17 @@ impl Watching {
             samples: &sample.rows,
             energies: &energy.rows,
             in_flight: &self.in_flight,
+            kept_busy: kept_busy.as_ref(),
         };
         let shown = activity_json(&summary, &energy.summary, &rows_shown);
         self.sampling = Some(sampling);
         Ok(shown)
     }
+}
+
+fn open_game(hub: &Hub) -> Option<u32> {
+    let pid = hub.get(GAMEMODE_TOPIC)?["playing"]["pid"].as_u64()?;
+    u32::try_from(pid).ok()
 }
 
 pub(super) fn measure(mut sampling: Sampling, windows: &[Window]) -> Measured {
@@ -275,11 +305,13 @@ pub(super) fn measure(mut sampling: Sampling, windows: &[Window]) -> Measured {
         .collect();
     let energy = sampling.energy.tick(sample.elapsed, &usages);
     let summary = sampling.summary_now(percent, &sample);
+    let kept_busy = sampling.kept_busy(&sample);
     Measured {
         sampling,
         sample,
         energy,
         summary,
+        kept_busy,
     }
 }
 

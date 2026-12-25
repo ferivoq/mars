@@ -96,7 +96,7 @@ AppWindow {
         id: sizeTopic
         name: properties.paths.length > 0 ? `props.size/${Core.segment(properties.paths.join(String.fromCharCode(0)))}` : ""
     }
-    Shortcut { sequence: "Escape"; enabled: !confirmDialog.isOpen; onActivated: properties.leave() }
+    Shortcut { sequence: "Escape"; enabled: !confirmDialog.isOpen && (!Shell.inBrowser || properties.active); onActivated: properties.leave() }
 
     WindowPage {
         id: page

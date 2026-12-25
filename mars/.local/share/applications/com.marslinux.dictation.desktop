@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Dictation
+GenericName=Dictation
+Comment=See what you dictated, and teach it your words
+Exec=mars-shell open dictation
+Icon=com.marslinux.dictation
+Terminal=false
+Categories=Utility;Accessibility;
+NoDisplay=true
+StartupNotify=false

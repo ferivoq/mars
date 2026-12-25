@@ -1,0 +1,87 @@
+---
+import "~/styles/globals.css";
+import { Font } from "astro:assets";
+import { site } from "~/data/about";
+import { schemeCss } from "~/theme/palette";
+import { schemes, siteScheme } from "~/theme/schemes";
+import { springCss } from "~/theme/springCss";
+
+type Props = {
+	title: string;
+	description?: string;
+	social?: { title: string; description: string; image: string; alt: string };
+	structuredData?: object;
+	indexed?: boolean;
+};
+
+const {
+	title,
+	description,
+	social,
+	structuredData,
+	indexed = true,
+} = Astro.props;
+const address = new URL(Astro.url.pathname, site.origin).href;
+const image = social && new URL(social.image, site.origin).href;
+const prefetch = {
+	prefetch: [{ where: { href_matches: "/try/" }, eagerness: "moderate" }],
+};
+const json = (data: object) => JSON.stringify(data).replaceAll("<", "\\u003c");
+---
+
+<!doctype html>
+<html lang="en" data-scheme={siteScheme.id}>
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{title}</title>
+		<Font cssVariable="--font-geist" preload />
+		<Font cssVariable="--font-geist-mono" preload />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<meta name="theme-color" content={siteScheme.bg} />
+		<meta name="color-scheme" content="dark" />
+		{description ? <meta name="description" content={description} /> : null}
+		{
+			indexed ? (
+				<link rel="canonical" href={address} />
+			) : (
+				<meta name="robots" content="noindex" />
+			)
+		}
+		{
+			social ? (
+				<>
+					<meta property="og:type" content="website" />
+					<meta property="og:site_name" content={site.name} />
+					<meta property="og:url" content={address} />
+					<meta property="og:title" content={social.title} />
+					<meta property="og:description" content={social.description} />
+					<meta property="og:image" content={image} />
+					<meta property="og:image:width" content="1200" />
+					<meta property="og:image:height" content="630" />
+					<meta property="og:image:alt" content={social.alt} />
+					<meta name="twitter:card" content="summary_large_image" />
+					<meta name="twitter:title" content={social.title} />
+					<meta name="twitter:description" content={social.description} />
+					<meta name="twitter:image" content={image} />
+					<meta name="twitter:image:alt" content={social.alt} />
+				</>
+			) : null
+		}
+		<style is:inline set:html={springCss + schemeCss(schemes)}></style>
+		<script is:inline type="speculationrules" set:html={json(prefetch)} />
+		{
+			structuredData ? (
+				<script
+					is:inline
+					type="application/ld+json"
+					set:html={json(structuredData)}
+				/>
+			) : null
+		}
+	</head>
+	<body>
+		<slot />
+	</body>
+</html>

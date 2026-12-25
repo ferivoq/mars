@@ -10,7 +10,7 @@ use crate::util::fontconfig::CacheError;
 
 #[derive(Debug, Error)]
 pub(super) enum InstallError {
-    #[error("Offline")]
+    #[error("Couldn't reach the server for this font. Check your internet connection.")]
     Offline,
     #[error("Couldn't download {0}")]
     Download(String),
@@ -38,7 +38,7 @@ impl InstallError {
 impl From<InstallError> for CmdError {
     fn from(error: InstallError) -> CmdError {
         match error {
-            InstallError::Offline => CmdError::unavailable(error.to_string()),
+            InstallError::Offline => CmdError::unreachable(error.to_string()),
             _ => CmdError::new("failed", error.to_string()),
         }
     }

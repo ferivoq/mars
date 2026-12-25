@@ -6,7 +6,7 @@ use std::time::Duration;
 use serde_json::{Map, Value, json};
 use thiserror::Error;
 
-use super::info::{self, AC_PROFILE, Info, PoweredBy, SAMPLE_EVERY, sleep_drained, sleep_rate};
+use super::info::{self, Info, PoweredBy, SAMPLE_EVERY, sleep_drained, sleep_rate};
 use super::sleep_culprit::{self, Device, SleepCulprit};
 use super::sys::Charger;
 use crate::util::age;
@@ -51,7 +51,6 @@ const DUE_MARGIN: Duration = Duration::from_millis(100);
 const SAVER_SCREEN_PERCENT: i64 = 40;
 const LOW_WARNED: &str = "low_warned";
 const BRIGHTNESSCTL_PERCENT_FIELD: usize = 3;
-const BATTERY_MODE_DEFAULT: &str = "balanced";
 const GAME_PROFILE: &str = "performance";
 const TAG: &str = "mars-power";
 const SLEEP_TAG: &str = "mars-power-sleep";
@@ -409,19 +408,10 @@ impl Daemon {
     }
 
     fn wanted_mode(&self, w: &mut dyn World) -> String {
-        if self.ac {
-            return AC_PROFILE.into();
-        }
-        if self.game == GameHold::Holding {
+        if !self.ac && self.game == GameHold::Holding {
             return GAME_PROFILE.into();
         }
-        let offered = w.profile_choices();
-        w.load_state()
-            .get("profile")
-            .and_then(Value::as_str)
-            .filter(|remembered| offered.iter().any(|choice| choice == remembered))
-            .unwrap_or(BATTERY_MODE_DEFAULT)
-            .to_owned()
+        info::kept_mode(&w.load_state(), &w.profile_choices(), self.powered_by()).to_owned()
     }
 
     fn apply_wanted_mode(&mut self, w: &mut dyn World, osd: Osd) {
@@ -492,8 +482,9 @@ impl Daemon {
     fn on_profile_change(&mut self, w: &mut dyn World, read: &ProfileRead) {
         let profile = read.profile.as_str();
         let on_battery = !w.on_ac();
-        if read.own_write.is_none() && on_battery {
-            w.save_state(one("profile", profile.into()));
+        let power_source_followed = on_battery != self.ac;
+        if read.own_write.is_none() && power_source_followed {
+            w.save_state(one(self.powered_by().kept_mode_key(), profile.into()));
         }
         if on_battery && self.game == GameHold::Holding && profile != GAME_PROFILE {
             self.game = GameHold::GivenWay;
@@ -1150,6 +1141,12 @@ mod goldens {
         sleep_logged: false,
     };
 
+    const POWER_SOURCE_CHANGED: Woke = Woke {
+        power_supply_event: true,
+        profile_notified: false,
+        sleep_logged: false,
+    };
+
     const SLEEP_LOGGED: Woke = Woke {
         power_supply_event: false,
         profile_notified: false,
@@ -1233,6 +1230,51 @@ mod goldens {
             popups_after_low_power_is_set_outside(&mut fake, &mut daemon),
             [json!(["osd", "low-power"])]
         );
+    }
+
+    fn plug(fake: &mut Fake, daemon: &mut Daemon, online: &str) {
+        set_adapter(fake, online);
+        daemon.turn(fake, POWER_SOURCE_CHANGED);
+    }
+
+    fn set_adapter(fake: &Fake, online: &str) {
+        let adapter = fake.sys.root.join("sys/class/power_supply/ADP1/online");
+        fs::write(adapter, online).unwrap();
+    }
+
+    fn set_mode_outside(fake: &mut Fake, daemon: &mut Daemon, profile: &str) {
+        fs::write(fake.sys.path(sys::PROFILE), profile).unwrap();
+        daemon.turn(fake, PROFILE_NOTIFIED);
+    }
+
+    #[test]
+    fn each_power_source_gets_back_the_mode_last_set_on_it() {
+        let base =
+            std::env::temp_dir().join(format!("mars-core-power-kept-{}", std::process::id()));
+        let _removed = RemovedOnDrop(base.clone());
+        let (mut fake, mut daemon) = on_battery_in_balanced(&base);
+        set_mode_outside(&mut fake, &mut daemon, "low-power");
+        plug(&mut fake, &mut daemon, "1\n");
+        assert_eq!(fake.sys.profile(), "performance", "nothing kept yet");
+        set_mode_outside(&mut fake, &mut daemon, "balanced");
+        plug(&mut fake, &mut daemon, "0\n");
+        assert_eq!(fake.sys.profile(), "low-power");
+        plug(&mut fake, &mut daemon, "1\n");
+        assert_eq!(fake.sys.profile(), "balanced");
+    }
+
+    #[test]
+    fn a_mode_the_firmware_sets_as_the_charger_goes_in_is_not_kept() {
+        let base =
+            std::env::temp_dir().join(format!("mars-core-power-firmware-{}", std::process::id()));
+        let _removed = RemovedOnDrop(base.clone());
+        let (mut fake, mut daemon) = on_battery_in_balanced(&base);
+        set_adapter(&fake, "1\n");
+        set_mode_outside(&mut fake, &mut daemon, "low-power");
+        daemon.turn(&mut fake, POWER_SOURCE_CHANGED);
+        assert_eq!(fake.sys.profile(), "performance");
+        plug(&mut fake, &mut daemon, "0\n");
+        assert_eq!(fake.sys.profile(), "balanced");
     }
 
     #[test]

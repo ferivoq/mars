@@ -2,6 +2,7 @@ import os
 import subprocess
 import tempfile
 import textwrap
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -64,6 +65,13 @@ class Machine:
         self.write("proc/cpuinfo", f"processor\t: 0\nvendor_id\t: {vendor}\ncpu family\t: {family}\n"
                                    f"model\t\t: {model}\n\nprocessor\t: 1\nvendor_id\t: Other\n")
 
+    def module(self, name: str):
+        (self.root / "sys/module" / name).mkdir()
+
+    def installed(self, *names: str):
+        for name in names:
+            (self.root / f"var/lib/pacman/local/{name}-1-1").mkdir(parents=True)
+
     def battery(self):
         self.write("sys/class/power_supply/BAT1/type", "Battery")
 
@@ -79,7 +87,7 @@ class Hw(unittest.TestCase):
 
     def fix(self, fix_id: str, body: str):
         (self.fixes / f"{fix_id}.toml").write_text(
-            'name = "A fix"\nwhy = "Because."\n' + textwrap.dedent(body))
+            'name = "A fix"\npart = "Speakers"\nsummary = "They play."\nwhy = "Because."\n' + textwrap.dedent(body))
 
     def hw(self, *args, fixes=None):
         out = subprocess.run(
@@ -263,10 +271,15 @@ class Hw(unittest.TestCase):
                     self.assertRegex(word, r"^[A-Za-z0-9_.,:=/-]+$")
         self.assertEqual(list(FILES.glob("*/lib/mars/hw/grub.d")), [])
 
-    def test_packages_lists_each_fix_package_then_its_own_once(self):
+    def test_packages_names_the_fixes_and_leaves_what_they_need_to_pacman(self):
         self.fix("a", 'packages = ["asusctl", "thermald"]\n[[when]]\nlaptop = false\n')
         self.fix("b", 'packages = ["thermald"]\n[[when]]\nlaptop = false\n')
-        self.assertEqual(self.hw("packages").stdout.split(),
+        self.assertEqual(self.hw("packages").stdout.split(), ["mars-hw-a", "mars-hw-b"])
+
+    def test_store_lists_every_fix_package_and_what_it_needs_once(self):
+        self.fix("a", 'packages = ["asusctl", "thermald"]\n[[when]]\nlaptop = true\n')
+        self.fix("b", 'packages = ["thermald"]\n[[when]]\nlaptop = false\n')
+        self.assertEqual(self.hw("store").stdout.split(),
                          ["mars-hw-a", "asusctl", "thermald", "mars-hw-b"])
 
     def test_why_fails_for_a_fix_that_does_not_fit(self):
@@ -288,7 +301,7 @@ class Hw(unittest.TestCase):
                 self.assertIn("bad.toml", out.stderr)
 
     def test_an_id_with_capitals_or_dots_is_refused(self):
-        (self.fixes / "Bad.Id.toml").write_text('name = "x"\nwhy = "y"\n[[when]]\nlaptop = false\n')
+        (self.fixes / "Bad.Id.toml").write_text('name = "x"\npart = "x"\nsummary = "x."\nwhy = "y"\n[[when]]\nlaptop = false\n')
         self.assertEqual(self.hw("matches").returncode, 1)
 
     def test_every_fix_in_the_repo_reads_and_has_its_files(self):
@@ -298,6 +311,25 @@ class Hw(unittest.TestCase):
             with self.subTest(fix=toml.stem):
                 self.assertTrue((FILES / toml.stem).is_dir() or "packages" in toml.read_text(),
                                 f"{toml.stem}: no files/{toml.stem} and no packages")
+
+    def test_a_fix_without_the_words_settings_shows_is_refused(self):
+        whole = {"name": "A fix", "part": "Speakers", "summary": "They play.", "why": "Because."}
+        for missing in whole:
+            with self.subTest(missing=missing):
+                keys = "".join(f'{key} = "{text}"\n' for key, text in whole.items() if key != missing)
+                (self.fixes / "bad.toml").write_text(keys + "[[when]]\nlaptop = false\n")
+                out = self.hw("matches")
+                self.assertEqual(out.returncode, 1)
+                self.assertIn(missing, out.stderr)
+
+    def test_the_words_settings_shows_are_short_and_plain(self):
+        for toml in FIXES.glob("*.toml"):
+            with self.subTest(fix=toml.stem):
+                fix = tomllib.loads(toml.read_text())
+                self.assertLessEqual(len(fix["part"]), 32)
+                self.assertNotRegex(fix["part"], r"[.\n]")
+                self.assertLessEqual(len(fix["summary"]), 100)
+                self.assertRegex(fix["summary"], r"^[^\n']+\.$")
 
     def test_the_galaxy_book_fix_fits_only_where_its_driver_is_bound(self):
         self.assertEqual(self.hw("matches", fixes=FIXES).stdout, "")
@@ -445,6 +477,32 @@ class Hw(unittest.TestCase):
                          bios_version="X89 Ver. 01.01.08")
         self.assertIn("hp-zbook-ultra-g3a-panel", self.found())
         self.assertNotIn("hp-zbook-ultra-g3a-resume", self.found())
+
+    def galaxy_book5_pro(self, product="940XHA"):
+        self.machine.dmi(sys_vendor="SAMSUNG ELECTRONICS CO., LTD.", product_name=product,
+                         product_family="Galaxy Book5 Pro")
+
+    def plan(self):
+        out = self.hw("plan", fixes=FIXES)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout.splitlines()
+
+    def test_the_galaxy_book5_camera_fix_fits_the_940xha_only(self):
+        for near_miss in ("960XHA", "960QHA", "940XGK", "940XHA2"):
+            self.galaxy_book5_pro(near_miss)
+            self.assertNotIn("galaxybook5-camera", self.found())
+        self.galaxy_book5_pro()
+        self.assertIn("galaxybook5-camera", self.found())
+        self.machine.dmi(sys_vendor="Another Maker")
+        self.assertNotIn("galaxybook5-camera", self.found())
+
+    def test_the_galaxy_book5_camera_fix_still_fits_once_its_drivers_are_loaded(self):
+        self.galaxy_book5_pro()
+        for module in ("intel_ipu7_psys", "ipu_bridge", "ov02e10"):
+            self.machine.module(module)
+        self.assertIn("galaxybook5-camera", self.found())
+        self.machine.installed("mars-hw-galaxybook5-camera", "mars-camera-dkms", "mars-camera-intel")
+        self.assertFalse([line for line in self.plan() if "camera" in line])
 
 
 if __name__ == "__main__":

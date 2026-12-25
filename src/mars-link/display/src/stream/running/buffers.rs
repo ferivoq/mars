@@ -10,6 +10,7 @@ use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_dmabuf_v1::ZwpLi
 
 use super::super::StreamError;
 use super::super::encoder::Encoder;
+use super::super::encoder::EncoderError;
 use super::super::encoder::Picture;
 use super::super::encoder::importable_modifiers;
 use super::super::pictures::ABGR8888;
@@ -23,6 +24,7 @@ use super::super::pictures::XRGB8888;
 use super::super::pictures::allocate_shared;
 use super::super::pictures::encoder_fourcc;
 use super::super::pictures::memory_format;
+use super::super::video_encoder::VideoEncoder;
 use super::super::wayland::Capturing;
 use super::super::wayland::Constraints;
 use super::super::wayland::shm_format;
@@ -39,33 +41,58 @@ pub(super) struct CaptureSlot {
     pub(super) buffer: WlBuffer,
 }
 
+pub(super) struct EncoderSetup<'a> {
+    pub(super) video_encoder: &'a VideoEncoder,
+    pub(super) waker: &'a Arc<OwnedFd>,
+}
+
+impl EncoderSetup<'_> {
+    fn encoder(
+        &self,
+        picture: &Picture,
+        (width, height): (u32, u32),
+    ) -> Result<Encoder, EncoderError> {
+        let waker = Arc::clone(self.waker);
+        let woken = move || super::super::wake(&waker);
+        Encoder::new(self.video_encoder, picture, width, height, woken)
+    }
+}
+
 pub(super) fn buffers(
     link: &mut Link,
     globals: &Globals,
     constraints: &Constraints,
     size: (u32, u32),
-    waker: &Arc<OwnedFd>,
+    setup: &EncoderSetup<'_>,
 ) -> Result<(Vec<CaptureSlot>, Encoder), StreamError> {
-    let waker = Arc::clone(waker);
-    let woken = move || super::super::wake(&waker);
-    match gpu_slots(link, globals, constraints, size, woken.clone()) {
-        Ok(ready) => {
-            log::info!("capturing into GPU buffers");
-            Ok(ready)
-        }
-        Err(error) => {
-            log::info!("capturing into shared memory: {error}");
-            shared_slots(link, globals, constraints, size, woken)
+    if let VideoEncoder::Va {
+        postproc: Some(postproc),
+        ..
+    } = setup.video_encoder
+    {
+        let on_the_gpu = gpu_slots(link, globals, constraints, size, postproc)
+            .and_then(|(slots, picture)| Ok((slots, setup.encoder(&picture, size)?)));
+        match on_the_gpu {
+            Ok(ready) => {
+                log::info!("capturing into GPU buffers");
+                return Ok(ready);
+            }
+            Err(error) => log::info!("capturing into shared memory: {error}"),
         }
     }
+    let (slots, picture) = shared_slots(link, globals, constraints, size)?;
+    Ok((slots, setup.encoder(&picture, size)?))
 }
 
-pub(super) fn gpu_format(constraints: &Constraints) -> Result<(u32, Vec<u64>), StreamError> {
+pub(super) fn gpu_format(
+    constraints: &Constraints,
+    postproc: &str,
+) -> Result<(u32, Vec<u64>), StreamError> {
     constraints
         .dmabuf_formats
         .iter()
         .find_map(|(format, offered)| {
-            let importable = importable_modifiers(encoder_fourcc(*format)?);
+            let importable = importable_modifiers(postproc, encoder_fourcc(*format)?);
             let common: Vec<u64> = offered
                 .iter()
                 .copied()
@@ -110,8 +137,8 @@ pub(super) fn gpu_slots(
     globals: &Globals,
     constraints: &Constraints,
     (width, height): (u32, u32),
-    woken: impl Fn() + Send + Sync + 'static,
-) -> Result<(Vec<CaptureSlot>, Encoder), StreamError> {
+    postproc: &str,
+) -> Result<(Vec<CaptureSlot>, Picture), StreamError> {
     let dmabuf = globals
         .dmabuf
         .as_ref()
@@ -120,7 +147,7 @@ pub(super) fn gpu_slots(
         .dmabuf_device
         .ok_or(StreamError::Missing("a dma-buf device"))?;
     let node = render_node(device).ok_or(StreamError::Missing("a render node"))?;
-    let (format, modifiers) = gpu_format(constraints)?;
+    let (format, modifiers) = gpu_format(constraints, postproc)?;
     let allocator = GbmAllocator::open(&node)?;
     let mut slots = Vec::with_capacity(SLOTS);
     for _ in 0..SLOTS {
@@ -140,8 +167,11 @@ pub(super) fn gpu_slots(
         Pixels::Shared(_) => None,
     }
     .ok_or(StreamError::NoFormat)?;
-    let encoder = Encoder::new(&Picture::DmaBuf { drm_format }, width, height, woken)?;
-    Ok((slots, encoder))
+    let picture = Picture::DmaBuf {
+        drm_format,
+        postproc: postproc.to_owned(),
+    };
+    Ok((slots, picture))
 }
 
 pub(super) fn split_modifier(modifier: u64) -> (u32, u32) {
@@ -155,8 +185,7 @@ pub(super) fn shared_slots(
     globals: &Globals,
     constraints: &Constraints,
     (width, height): (u32, u32),
-    woken: impl Fn() + Send + Sync + 'static,
-) -> Result<(Vec<CaptureSlot>, Encoder), StreamError> {
+) -> Result<(Vec<CaptureSlot>, Picture), StreamError> {
     let format = SHM_FORMATS
         .into_iter()
         .find(|format| constraints.shm_formats.contains(format))
@@ -184,8 +213,7 @@ pub(super) fn shared_slots(
             buffer,
         });
     }
-    let encoder = Encoder::new(&Picture::Memory { format: memory }, width, height, woken)?;
-    Ok((slots, encoder))
+    Ok((slots, Picture::Memory { format: memory }))
 }
 
 pub(super) fn render_node(device: u64) -> Option<PathBuf> {

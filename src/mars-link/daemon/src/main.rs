@@ -21,6 +21,7 @@ mod group_state;
 mod group_unit;
 mod hash;
 mod hold_release;
+mod laptop_name;
 mod marker;
 mod media;
 mod network_events;
@@ -29,7 +30,10 @@ mod open_url;
 mod packet;
 mod pairing_request;
 mod path_watch;
+mod phone_book;
+mod phone_numbers;
 mod pointers;
+mod preferences;
 mod presses;
 mod reach;
 mod readable_fd;
@@ -41,11 +45,13 @@ mod sound;
 mod state_files;
 mod station_watch;
 mod systemd;
+mod text;
 mod universal;
 
 use std::env;
 use std::path::Path;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use anyhow::Context;
 use mars_link_core::Node;
@@ -55,10 +61,12 @@ use mars_link_proto::DirectGroup;
 use tokio::signal::unix::SignalKind;
 use tokio::signal::unix::signal;
 use tokio::sync::mpsc;
+use tokio::sync::watch;
 
 use crate::bus::BUS_NAME;
 use crate::bus::LinkService;
 use crate::bus::OBJECT_PATH;
+use crate::calls::CallParts;
 use crate::calls::Calls;
 use crate::cameras::Cameras;
 use crate::clipboard::Clipboard;
@@ -69,18 +77,21 @@ use crate::features::FeatureParts;
 use crate::features::Features;
 use crate::files::FileTransfers;
 use crate::group_unit::GroupUnit;
+use crate::laptop_name::LaptopName;
 use crate::marker::Marker;
 use crate::media::Media;
 use crate::network_events::NetworkEvents;
 use crate::notifications::Notifications;
+use crate::phone_book::PhoneBook;
 use crate::pointers::Pointers;
+use crate::preferences::Preferences;
 use crate::reach::Reach;
 use crate::setup::Setup;
 use crate::setup::SetupParts;
 use crate::sound::Sound;
 use crate::systemd::Systemd;
 
-const FALLBACK_LAPTOP_NAME: &str = "Laptop";
+const LONGEST_BETWEEN_ROUNDS: Duration = Duration::from_secs(30);
 const PLUGGED_QUEUE: usize = 4;
 const STATE_DIR: &str = ".local/state/mars-link";
 
@@ -154,22 +165,30 @@ fn options() -> anyhow::Result<Options> {
 )]
 async fn run(options: Options) -> anyhow::Result<()> {
     let Options { state_dir, radios } = options;
-    let name = laptop_name();
+    let name = LaptopName::read();
     let (node, handle, notices) = Node::start(NodeConfig {
         state_dir: state_dir.clone(),
-        name: name.clone(),
-        direct_group: own_direct_group(radios, &state_dir, &name),
+        name: name.now(),
+        direct_group: own_direct_group(radios, &state_dir),
+        longest_between_rounds: LONGEST_BETWEEN_ROUNDS,
     })?;
     let system = system_bus(radios).await;
-    let (reach, setup, following) =
-        reach_and_setup(system.clone(), &handle, name, &state_dir).await;
+    let preferences = Preferences::load(&state_dir);
+    let (reach, setup, following) = reach_and_setup(
+        system.clone(),
+        &handle,
+        name.changes(),
+        &state_dir,
+        preferences.clone(),
+    )
+    .await;
     let universal = radios.on().then(|| universal::start(&state_dir)).flatten();
     let shared = universal.as_ref().map(|running| running.universal.clone());
     let bluetooth = bluetooth::start(shared.is_some(), system.as_ref(), &handle, &state_dir).await;
     let devices = Devices::load(&state_dir);
     let pointers = Pointers::new(shared.clone(), bluetooth.clone(), &devices);
-    let (files, file_events) = FileTransfers::new(handle.clone(), &devices);
-    let clipboard = watched_clipboard(radios, &handle, &devices, &files);
+    let (files, file_events) = FileTransfers::new(handle.clone(), &devices, preferences.clone());
+    let clipboard = watched_clipboard(radios, &handle, &devices, &files, preferences.clone());
     let (displays, displaying) =
         Displays::start(handle.clone(), pointers.clone(), radios, &devices);
     let (sound, sounding) = Sound::start(handle.clone(), radios, &state_dir, &devices);
@@ -184,6 +203,7 @@ async fn run(options: Options) -> anyhow::Result<()> {
         sound: sound.clone(),
         cameras: cameras.clone(),
         devices: devices.clone(),
+        preferences,
     })
     .await?;
     let _displays = displaying.run(bus.clone());
@@ -206,12 +226,16 @@ async fn run(options: Options) -> anyhow::Result<()> {
     let media = Media::spawn(bus.clone(), handle.clone(), &devices);
     let notifications =
         Notifications::start(bus.clone(), handle.clone(), &devices, &state_dir, radios);
+    let phone_book = PhoneBook::start(handle.clone(), &devices, &state_dir);
     let calls = Calls::start(
-        bus.clone(),
-        handle.clone(),
+        CallParts {
+            bus: bus.clone(),
+            node: handle.clone(),
+            notifier: notifier.clone(),
+            bluetooth: bluetooth.clone(),
+            book: phone_book.clone(),
+        },
         &devices,
-        notifier.clone(),
-        bluetooth.clone(),
     );
     let calls_stopping = calls.clone();
     let (plugged, on_plugged) = mpsc::channel(PLUGGED_QUEUE);
@@ -229,6 +253,7 @@ async fn run(options: Options) -> anyhow::Result<()> {
         notifier,
         notifications,
         calls,
+        phone_book,
         reach: reach.clone(),
     });
     let _signalling = tokio::spawn(bus::signal_notices(
@@ -244,6 +269,7 @@ async fn run(options: Options) -> anyhow::Result<()> {
     let _bluetooth_channel = radios
         .on()
         .then(|| tokio::spawn(bluetooth_channel::listen(handle.clone())));
+    let _naming = system.map(|system| tokio::spawn(name.follow(system, handle.clone())));
     let _watching = tokio::spawn(forward_network_changes(handle));
     run_until_stopped(node).await?;
     tokio::join!(
@@ -257,11 +283,11 @@ async fn run(options: Options) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn own_direct_group(radios: Radios, state_dir: &Path, name: &str) -> Option<DirectGroup> {
+fn own_direct_group(radios: Radios, state_dir: &Path) -> Option<DirectGroup> {
     if !radios.on() {
         return None;
     }
-    direct_group::load_or_create(state_dir, name)
+    direct_group::load_or_create(state_dir)
         .inspect_err(|error| log::error!("no direct Wi-Fi group: {error}"))
         .ok()
 }
@@ -279,12 +305,13 @@ async fn run_until_stopped(node: Node) -> anyhow::Result<()> {
 async fn reach_and_setup(
     system: Option<zbus::Connection>,
     node: &NodeHandle,
-    laptop: String,
+    laptop: watch::Receiver<String>,
     state_dir: &Path,
+    preferences: Preferences,
 ) -> (Reach, Setup, Option<Following>) {
     let user = user_name();
     let group = system.clone().map(|system| GroupUnit::new(system, &user));
-    let (reach, woken) = Reach::new(group, &user);
+    let (reach, woken) = Reach::new(group, &user, preferences);
     let following = match &system {
         Some(system) => Some(Following {
             woken,
@@ -316,10 +343,16 @@ fn watched_clipboard(
     node: &NodeHandle,
     devices: &Devices,
     files: &FileTransfers,
+    preferences: Preferences,
 ) -> Option<Clipboard> {
-    radios
-        .on()
-        .then(|| Clipboard::start(node.clone(), devices.clone(), files.transfers()))
+    radios.on().then(|| {
+        Clipboard::start(
+            node.clone(),
+            devices.clone(),
+            files.transfers(),
+            preferences,
+        )
+    })
 }
 
 async fn claim_bus(service: LinkService) -> anyhow::Result<zbus::Connection> {
@@ -361,11 +394,4 @@ fn user_name() -> String {
         .ok()
         .flatten()
         .map_or_else(|| "nobody".to_owned(), |user| user.name)
-}
-
-fn laptop_name() -> String {
-    nix::unistd::gethostname()
-        .ok()
-        .and_then(|name| name.into_string().ok())
-        .unwrap_or_else(|| FALLBACK_LAPTOP_NAME.to_owned())
 }

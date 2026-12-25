@@ -112,8 +112,8 @@ void Engine::changeMemory(MemoryChange change, const QString &expression)
 {
     Evaluator *evaluator = m_evaluator.get();
     const Request request = requestFor(RequestKind::Commit, expression);
-    QMetaObject::invokeMethod(evaluator,
-                              [evaluator, change, request] { evaluator->changeMemory(change, request); });
+    QMetaObject::invokeMethod(
+        evaluator, [evaluator, change, request] { evaluator->changeMemory(change, request); });
 }
 
 Request Engine::requestFor(RequestKind kind, const QString &text) const

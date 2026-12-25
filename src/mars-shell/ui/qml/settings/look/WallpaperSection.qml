@@ -58,8 +58,15 @@ SettingsGroup {
             .filter(picture => !shippedShown || picture.origin !== shipped.origin)
     readonly property var pictures: frontFirst(tabPictures, picture => picture?.origin === front)
     readonly property var keptShown: frontFirst(kept, picture => "file:" + picture.path === front)
-    readonly property string fetchError: collections.map(repo => catalogs.failureOf({ repo: repo })).filter(error => error !== "")[0] ?? ""
+    readonly property bool collectionsUnreached: collections.some(repo => catalogs.isUnreached({ repo: repo }))
+    readonly property string fetchError: collections.filter(repo => !catalogs.isUnreached({ repo: repo })).map(repo => catalogs.failureOf({ repo: repo })).filter(error => error !== "")[0] ?? ""
 
+    readonly property bool unreached: catalogs.unreached || grid.unreached
+
+    function askAgain(): void {
+        catalogs.askAgain()
+        grid.askAgain()
+    }
     function offers(key: string): bool {
         return key === "made" ? madeFor : key === "fav" ? favourites.length > 0 : key === "any" || key === "mine"
     }
@@ -173,6 +180,7 @@ SettingsGroup {
     Column {
         width: section.width
         visible: section.tab !== "mine" && section.tab !== "fav" && section.pictures.length === 0
+            && (section.loading || !section.collectionsUnreached || section.fetchError !== "")
             && (!section.shippedShown || section.loading || section.fetchError !== "")
         topPadding: Tokens.settingsCardPad
         bottomPadding: Tokens.settingsCardPad

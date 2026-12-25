@@ -1,12 +1,18 @@
 mod actions;
 mod answer;
+mod book_reads;
 mod call;
+mod end;
+mod errand;
 mod events;
 mod hands_free;
 mod held;
 mod lines;
+mod moving;
 mod over;
+mod place;
 mod server;
+mod sims;
 mod transport;
 mod uplink;
 mod words;
@@ -27,26 +33,34 @@ use tokio::sync::oneshot;
 use tokio::sync::watch;
 use zbus::Connection;
 
+use self::book_reads::Picked;
+use self::call::ANSWER;
 use self::call::DeviceCall;
 use self::call::Phase;
+use self::end::Closing;
+use self::errand::Underway;
 use self::events::Event;
 use self::events::Events;
 use self::events::Reply;
 use self::events::Told;
 use self::events::Wish;
 use self::hands_free::Here;
-use self::hands_free::Link;
+use self::held::Doing;
 use self::held::Held;
 use self::held::Mine;
 use self::held::View;
+use self::place::Dialer;
+use self::place::PLACE;
 use self::server::BUS_NAME;
 use self::server::OBJECT_PATH;
 use self::server::Phone;
+use self::sims::PHONE_CALLS;
 use crate::bluetooth::BluetoothRoute;
 use crate::desktop_notice::Note;
 use crate::desktop_notice::Notifier;
 use crate::devices::Devices;
 use crate::devices::device_name;
+use crate::phone_book::PhoneBook;
 use crate::presses::Press;
 use crate::presses::Presses;
 
@@ -58,21 +72,36 @@ pub(crate) struct Calls {
     events: Events,
 }
 
+pub(crate) struct CallParts {
+    pub(crate) bus: Connection,
+    pub(crate) node: NodeHandle,
+    pub(crate) notifier: Notifier,
+    pub(crate) bluetooth: Option<BluetoothRoute>,
+    pub(crate) book: PhoneBook,
+}
+
 impl Calls {
-    pub(crate) fn start(
-        bus: Connection,
-        node: NodeHandle,
-        devices: &Devices,
-        notifier: Notifier,
-        bluetooth: Option<BluetoothRoute>,
-    ) -> Self {
+    pub(crate) fn start(parts: CallParts, devices: &Devices) -> Self {
+        let CallParts {
+            bus,
+            node,
+            notifier,
+            bluetooth,
+            book,
+        } = parts;
         let (events, received) = mpsc::unbounded_channel();
         let forgetting = events.clone();
         devices.on_forget(move |device| {
             forgetting.send(Event::Forgotten(device.to_owned())).ok();
         });
         let view = Arc::new(Mutex::new(View::default()));
-        let phone = Phone::new(Arc::clone(&view), events.clone());
+        let (picked, picks) = watch::channel(None);
+        let phone = Phone::new(
+            Arc::clone(&view),
+            events.clone(),
+            book.clone(),
+            picks.clone(),
+        );
         let own_events = events.clone();
         let ready = bluetooth.as_ref().map(BluetoothRoute::hands_free_readiness);
         tokio::spawn(async move {
@@ -80,6 +109,7 @@ impl Calls {
                 log::warn!("calls can't reach the desktop: {error}");
                 return;
             }
+            tokio::spawn(book_reads::follow(bus.clone(), book.changes(), picks));
             let actor = Actor {
                 bus,
                 node,
@@ -90,10 +120,14 @@ impl Calls {
                 bluetooth,
                 events: own_events,
                 here: None,
-                taking: None,
+                underway: None,
+                closing: None,
                 releasing: None,
                 generation: 0,
                 ready,
+                dialer: Dialer::default(),
+                book,
+                picked,
             };
             actor.run(received).await;
         });
@@ -140,21 +174,14 @@ struct Actor {
     bluetooth: Option<BluetoothRoute>,
     events: Events,
     here: Option<Here>,
-    taking: Option<Taking>,
+    underway: Option<Underway>,
+    closing: Option<Closing>,
     releasing: Option<tokio::task::JoinHandle<()>>,
     generation: u64,
     ready: Option<watch::Receiver<BTreeSet<String>>>,
-}
-
-struct Taking {
-    id: u64,
-    device: String,
-    device_name: String,
-    call: DeviceCall,
-    address: String,
-    handle: tokio::task::JoinHandle<()>,
-    checking: bool,
-    link: Arc<Link>,
+    dialer: Dialer,
+    book: PhoneBook,
+    picked: watch::Sender<Option<Picked>>,
 }
 
 async fn readiness_changed(ready: &mut Option<watch::Receiver<BTreeSet<String>>>) {
@@ -169,19 +196,28 @@ async fn readiness_changed(ready: &mut Option<watch::Receiver<BTreeSet<String>>>
 impl Actor {
     async fn run(mut self, mut events: mpsc::UnboundedReceiver<Event>) {
         loop {
+            let due = self.next_due();
             tokio::select! {
                 Some(event) = events.recv() => {
                     let before = self.view();
                     if self.on_event(event).await {
                         return;
                     }
-                    self.check_taking();
+                    self.forget_closed();
+                    self.check_errand();
+                    self.check_placing();
+                    self.pick_phone();
                     let after = self.view();
                     if after != before {
                         self.publish(after).await;
                     }
                 }
                 () = readiness_changed(&mut self.ready) => {
+                    let after = self.view();
+                    self.publish(after).await;
+                }
+                () = end::closing_due(due) => {
+                    self.expire();
                     let after = self.view();
                     self.publish(after).await;
                 }
@@ -199,16 +235,43 @@ impl Actor {
     }
 
     fn view(&self) -> View {
-        let ready = |device: &str| {
-            self.bluetooth
-                .as_ref()
-                .is_some_and(|bluetooth| bluetooth.hands_free_ready(device))
-        };
+        let ready = |device: &str| self.hands_free_ready(device);
         let mine = Mine {
             ready: &ready,
-            taking: self.taking.is_some(),
+            doing: self.underway.as_ref().map(|underway| Doing {
+                errand: underway.errand,
+                device: &underway.device,
+                key: &underway.call.key,
+            }),
+            closing: self
+                .closing
+                .as_ref()
+                .map(|closing| (closing.device.as_str(), closing.key.as_str())),
         };
-        self.held.view(&mine, self.here.as_ref())
+        self.dialer
+            .with_ended(self.held.view(&mine, self.here.as_ref()))
+    }
+
+    fn next_due(&self) -> Option<tokio::time::Instant> {
+        let closing = self.closing.as_ref().map(|closing| closing.until);
+        closing
+            .into_iter()
+            .chain(self.dialer.due())
+            .chain(self.join_due())
+            .min()
+    }
+
+    fn expire(&mut self) {
+        let now = tokio::time::Instant::now();
+        self.closing.take_if(|closing| closing.until <= now);
+        self.dialer.expire(now);
+        self.end_unjoined(now);
+    }
+
+    fn hands_free_ready(&self, device: &str) -> bool {
+        self.bluetooth
+            .as_ref()
+            .is_some_and(|bluetooth| bluetooth.hands_free_ready(device))
     }
 
     async fn on_event(&mut self, event: Event) -> bool {
@@ -218,20 +281,25 @@ impl Actor {
                 Told::Ended => self.ended(peer, &body),
                 Told::Active => self.active(peer, &body),
                 Told::Pressed => self.pressed(peer, &body).await,
+                Told::Placed => self.placed(peer, &body).await,
+                Told::Sims => self.sims_told(peer, &body),
             },
             Event::Wish(wish) => self.wished(wish).await,
             Event::Taken { id, result } => self.taken(id, result).await,
-            Event::TakeLost(id) => self.take_lost(id).await,
+            Event::EndDone { id, result } => self.end_done(id, result).await,
+            Event::ErrandLost(id) => self.errand_lost(id).await,
             Event::Muted {
                 generation,
                 on,
                 result,
             } => self.muted(generation, on, result).await,
             Event::HereEnded(generation, end) => self.here_ended(generation, end).await,
-            Event::TakeChecked { id, over } => self.take_checked(id, over).await,
+            Event::HereState(generation, step) => self.here_state(generation, step),
+            Event::ErrandChecked { id, over } => self.errand_checked(id, over).await,
             Event::DevicesChanged => self.keep_linked().await,
             Event::Forgotten(device) => {
                 self.held.drop_device(&device);
+                self.dialer.forget(&device);
                 if self.here.as_ref().is_some_and(|here| here.device == device) {
                     self.release();
                 }
@@ -246,12 +314,13 @@ impl Actor {
     }
 
     async fn heard(&mut self, peer: PublicKey, body: &Value) {
-        let Some(call) = DeviceCall::read(body, now_s()) else {
+        let Some(mut call) = DeviceCall::read(body, now_s()) else {
             log::debug!("{peer} sent a call that doesn't read");
             return;
         };
         let name = device_name(&self.node, peer).await;
         let device = peer.to_string();
+        self.follow_place(&device, &mut call);
         let key = call.key.clone();
         let active = call.phase == Phase::Active;
         let lost_key = self
@@ -263,7 +332,14 @@ impl Actor {
             && active
             && let Some(here) = self.here.as_mut()
         {
-            here.key = key;
+            here.key.clone_from(&key);
+        }
+        if let Some(here) = self.here.as_mut()
+            && here.device == device
+            && here.key == key
+            && let Some(told) = self.held.call(&device, &key)
+        {
+            here.call.take_caller(told);
         }
     }
 
@@ -304,6 +380,7 @@ impl Actor {
             .map(|view| view.key)
             .collect();
         self.held.keep_linked(&linked);
+        self.dialer.keep_linked(&linked);
     }
 
     async fn pressed(&mut self, peer: PublicKey, body: &Value) {
@@ -320,10 +397,27 @@ impl Actor {
         }
         let needs = body.get("needs").and_then(Value::as_str);
         let done = body.get("done").and_then(Value::as_bool);
+        log::info!(
+            "{peer} pressed {what} on its call notification: done {done:?}, needs {needs:?}"
+        );
+        if what == ANSWER {
+            if needs == Some(PHONE_CALLS) {
+                let title = words::phone_calls(&self.name_of(peer).await);
+                self.notice(&title, "").await;
+            }
+            return;
+        }
+        if done != Some(true) && self.ends_instead(peer, key, what).await {
+            return;
+        }
         let (note, title) = match (needs, done) {
             (Some(OPEN_HERE), _) => (
                 words::OPEN_HERE_NOTE,
                 words::open_here(&self.name_of(peer).await),
+            ),
+            (Some(PHONE_CALLS), _) => (
+                words::PHONE_CALLS_NOTE,
+                words::phone_calls(&self.name_of(peer).await),
             ),
             (Some(UNSUPPORTED), _) => (
                 words::UNSUPPORTED_NOTE,
@@ -339,11 +433,33 @@ impl Actor {
         self.notice(&title, "").await;
     }
 
+    async fn ends_instead(&mut self, peer: PublicKey, key: &str, what: &str) -> bool {
+        let device = peer.to_string();
+        let Some(call) = self
+            .held
+            .call(&device, key)
+            .filter(|call| call.hang_up_press() == what)
+            .cloned()
+        else {
+            return false;
+        };
+        let name = self.name_of(peer).await;
+        self.ends_over_bluetooth(&device, &call, &name)
+    }
+
     async fn name_of(&self, peer: PublicKey) -> String {
         device_name(&self.node, peer).await
     }
 
     async fn press_overdue(&mut self, press: &Press) {
+        if press.action == ANSWER {
+            log::debug!("{} never said whether it answered the call", press.device);
+            return;
+        }
+        if press.action == PLACE {
+            self.place_overdue(press);
+            return;
+        }
         let Ok(peer) = press.device.parse::<PublicKey>() else {
             return;
         };
@@ -369,6 +485,7 @@ impl Actor {
             return;
         };
         let phone = iface.get().await;
+        phone.want_picture();
         let emitter = iface.signal_emitter();
         if let Err(error) = phone.call_changed(emitter).await {
             log::debug!("a call change was not signalled: {error}");

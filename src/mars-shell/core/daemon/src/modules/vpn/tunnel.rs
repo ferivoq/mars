@@ -347,24 +347,6 @@ pub(super) fn set_auto_place(paths: &Paths, place: &str) -> Result<(), VpnError>
     save(paths, vec![("auto_place", value)])
 }
 
-pub(super) fn set_trusted(paths: &Paths, ssid: &str, trusted: bool) -> Result<(), VpnError> {
-    let files = model::read(paths);
-    let mut networks: Vec<String> = model::trusted(&files)
-        .into_iter()
-        .filter(|s| s != ssid)
-        .collect();
-    if trusted {
-        networks.push(ssid.to_string());
-    }
-    networks.sort();
-    let value = if networks.is_empty() {
-        Value::Null
-    } else {
-        networks.into()
-    };
-    save(paths, vec![("trusted", value)])
-}
-
 pub(super) fn remove(paths: &Paths, names: &[String]) -> Result<(), VpnError> {
     let mut args = vec!["remove"];
     args.extend(names.iter().map(String::as_str));

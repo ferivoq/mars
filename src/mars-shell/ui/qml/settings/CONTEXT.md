@@ -1,17 +1,28 @@
 # qml/settings
 
-The Settings app (`mars-ui --app settings`; core side: modules/theme/CONTEXT.md, INTERFACE.md 3.1a). Each page sits in the folder of its sidebar heading (`look/`, `devices/`, `system/`, `learn/`).
+The Settings app (`mars-ui --app settings`; core side: modules/theme/CONTEXT.md, INTERFACE.md 3.1a). Each page sits in the folder of its sidebar heading (`look/`, `devices/`, `security/`, `system/`, `learn/`).
 Facts the code can't show:
 
 - Every page is a `SettingsPage` (design/CONTEXT.md): width, the room at the bottom (and above
   the Save bar), the error banner and `run()` are its, not the page's. A page's own state or call
   goes through `run()` (`launch()` for `spawn.*`), and a part a page hands it to takes it as
-  `run` (PresetRows, WallpaperSection, YoursBody). Rows that share a verb (Camera's `camera.set`,
+  `run` (WallpaperSection, YoursBody). Rows that share a verb (Camera's `camera.set`,
   Activity's `activity.feature`) name their own thing through `runFor`, so one row's failure
   isn't dropped by another's call. Calls left elsewhere: the wallpaper catalogs are a
   `CoreReplies` (their failure shows in the grid, not the banner), Commands' copy (logged) and
-  Fingerprint's `enrol` (a failed start shows in the adding view, devices/CONTEXT.md).
-- A Switch or PillRow that sends a command does it in `act`, with `done` as `run()`'s reply, so a
+  Fingerprint's `enrol` (a failed start shows in the adding view, security/CONTEXT.md).
+- What a page couldn't download is the page's `unreached`: one line (the Store's `QuietLine`)
+  under the banner, never one per row. The page then follows `internet`, which alone decides
+  whether the line says Offline. `askedAgain` is where a page asks again: when the network comes
+  back, and while it is up and the page shows, after 5 s and then twice as long each time, up to
+  5 min (it may have come back before the failure was told, or the server itself is down).
+- `FontRow` asks again with a new `#N` on the address: Qt keeps a font per URL for the life of the
+  process, a failed one too, and never requests the same URL twice.
+- A setting that is one of a few named choices is a `Segmented` (one track, the chosen one
+  slides). A longer list of named choices is rows with a check (`SettingsRow.choice`), inline
+  when it is short (Camera presets), behind a › row when it is long (Sounds > Theme). Settings
+  has no PillRow.
+- A Switch or Segmented that sends a command does it in `act`, with `done` as `run()`'s reply, so a
   refused change shows the saved value again; a question before it is the Switch's `asks`.
   Any other pick that shows as chosen until the topic has it is a `HeldPick`; a call with no
   chosen value (a file chooser, a preview, a wallpaper being tried) is an `InFlight`.
@@ -61,17 +72,21 @@ Facts the code can't show:
 - Shortcuts lists `hypr.bindings` (hypr/CONTEXT.md, "Bindings"), read once when the page is made.
   Search filters by every word in the description or the key names; every row stays made and only
   hides, so typing never remakes the list. Escape clears a search first.
-  A row opens into its demo (below), one row at a time (`RowAccordion`, shared with Sounds);
-  opening scrolls the row and its demo into view, allowing for a row above that is closing at the
-  same moment.
+  A row is the name, its keys, "Off"/"Changed" and a chevron; it opens `ShortcutPage` (ADR 0012):
+  the demo, "Keys" (a `ShortcutKeyRow` per combo: Change, and × while more than one is left;
+  "Add other keys"), On, "Back to DEFAULTS" while the keys differ, and for your own shortcuts
+  Opens/Runs and Remove. Gestures and mouse drags (`editable` false) show caps only, a family
+  Change only (modifiers). An off shortcut shows its default caps faded; On is `hypr.shortcut_reset`.
 - Shortcut editing: core's reply is the one source. No topic: the page asks once and takes
-  `groups` from every acting reply (`set_aside` and `problem` go in the banner). A reply that
-  keeps the same rows only refreshes each row's `binding` (by `id`, else group + description),
-  so an open row and its demo stay; the lists are remade only when rows come or go. Search
-  matches rows and group headers alike on that live binding (`SearchedGroups.current`). Added
-  shortcuts are pulled out of core's groups into "Your shortcuts" at the page end.
+  `groups` from every acting reply (`set_aside` and `problem` go in the banner). The open
+  shortcut (`opened`, by `key`) is refreshed from each reply, so its subpage and demo stay; a
+  removed one steps the page back. The lists are remade only when rows come or go.
+  Search matches rows and group headers alike on that live binding (`SearchedGroups.current`).
+  Added shortcuts are pulled out of core's groups into "Your shortcuts" at the page end.
 - Core names the key and decides if it may be bound (`hypr.shortcut_name`), so a refusal is the
-  row's red sub line and the recorder stays on: the next keys are the user's next try. Edits call
+  recording row's red sub line and the recorder stays on: the next keys are the user's next try
+  (`recordingAt`: the combo being replaced, -1 for a new one; keys already on this shortcut are
+  refused by the page, "KEYS is already here."). Edits call
   Core themselves, not `run()`: a `bad_request` is a refusal that belongs under the row, a
   `failed` one means the file was written but Hyprland didn't apply it. One recorder records at
   a time (`recordingKey`); the inhibitor under it is one per window, the host's (`KeyGrab`), so
@@ -79,10 +94,11 @@ Facts the code can't show:
   newest key press's answer counts. Any row action ends a recording first and the row buttons
   are off while an edit is in flight, so no name answer can land during an edit. The add dialog lists `handlers.all`, not `startup.apps`,
   which leaves out apps already opening at login; both dialogs pick from `AppPickList`.
-- Commands lists `settings.commands` (modules/CONTEXT.md, "settings": a script or alias is listed
-  by a `learn:` tag beside it). Same page as Shortcuts (`SearchedGroups`: search, error line,
-  groups, one open row); a row opens into its usages (`CommandUsage`), each with a copy button
-  (`clipboard.copy`), under "Runs …" when the row is an alias.
+- Commands lists `settings.commands` (core modules/settings/CONTEXT.md: a command is listed by a learn block
+  beside it) in the same page as Shortcuts (`SearchedGroups`), and each opens a page of its own
+  (`CommandPage`): the small terminal (`CommandDemo`) plays it over its usages (`CommandUsage`), each
+  with Copy and, when the shell is a zsh with our setup, Type in a Terminal, which sends the command's name and the
+  usage's position to `settings.type_command`, never the text.
 
 - A pick applies to the whole system at once through core's trial (`theme.try`,
   `wallpaper.try`, `wallpaper.strength`/`follow` with `try: true`); `theme.trying` is on while a
@@ -175,130 +191,9 @@ Facts the code can't show:
   default is the `wallpaper` topic's `default_strength`: web tiles draw at it, and a new picture's
   slider starts at it.
 
-## Apps
+## Look & Feel and Desktop pages
 
-- Theme apps is here, not on Theme: everything on Theme is tried and then saved, and this
-  switch saves at once (`apps.theme_apps`). The browsers and terminals don't go by it.
-- The browser switches sit under "Browsers": they theme the Firefox family (Zen, Firefox,
-  LibreWolf, Floorp, Waterfox), whichever is the default; Chrome and its kin follow only GTK.
-- A switch saves and applies at once (`apps.browser`), as Sounds' picks do; no trial, no Save bar.
-  The switch holds the flip until the topic has it (`HeldPick`).
-- Translucent is Zen's alone (the others' windows stay solid), and its words say the window
-  changes fully only at Zen's next start: Zen makes its see-through window when it starts; its
-  colours follow at once.
-- Websites and its per-site rows come from core's list (`apps.browser.sites`); the page names no
-  site. A site row keeps its own switch while Websites is off, so turning Websites back on
-  restores each site as it was. The rows are made by index, so a topic update during a toggle
-  doesn't remake the switch.
-- Open at login (`OpenAtLoginGroup`, core `startup`, INTERFACE 3.1o2) follows the topic
-  `startup.entries`, so an app that adds itself shows while the page is open, and so does each
-  of the page's own changes; it never asks for the list itself. Rows by index; a row's
-  switch and Remove are its own `runFor` thing. Remove shows only for core's `removable`. Its
-  dialog (`AddStartupAppDialog`) lists `startup.apps` fresh on each open and calls core itself,
-  showing a failure in its own line. Mars's own daemons are not listed here: "Mars services"
-  opens Activity (`settings.open`), which switches them.
-- An extension is switched in two places, Settings > Extensions and Activity (its row there is a
-  feature with glyph `extensions`, which `ActivityFormat.glyphOf` names `Tokens.glyphExtensions`
-  as it does every feature glyph). Both end in core's `ext.switch` and show the `ext` topic's
-  `on`, so neither page keeps its own copy (system/CONTEXT.md, "Extensions").
-
-## Terminal
-
-- A prompt row is tried as a scheme is (`terminal.prompt` with `try: true`), so the Save bar
-  shows and Cancel or closing puts the saved one back; mars-theme writes the pick where
-  Mars's zshrc reads it, so only terminals opened afterwards show it. The Save bar, Save and Cancel
-  are SettingsApp's (`theme.trying`, any page), sent through the page in view so a failure
-  shows in its banner. One prompt is tried at a time: a pick while one is out is ignored.
-- The preview is the page's `head`, so it stays put while the list scrolls, as Theme's does.
-- Laid out as Fonts is: rows of name + sample. A row shows only the theme's final prompt (from
-  the prompt's `last` line); the whole recorded session shows once, in the preview above the
-  list, for the pick. The preview is a fixed `promptPreviewRows` tall and shows a recording's
-  last rows, as a terminal scrolls, so picking never moves the list (reserving the tallest
-  recording's 13 rows left most themes floating in empty space). The pick is the chosen ring
-  around its row's preview (`CardFace`, as every `ChoiceCard` shows its own), not the
-  row tick: next to a picture the tick read as detached from it. Both draw at a fixed text size (`promptPreviewPixels`, `promptRowPixels`), not
-  fitted to the width, so they read like the terminal itself.
-- The previews are `theme/prompts/prompts.json`, recorded from real terminals by
-  `theme/prompts/record`; the page draws whatever it lists. A cell's colours are palette slots
-  (`terminal_0`..`15`, `terminal_fg`/`bg`/`cursor`/`suggestion` in colors.css), painted with
-  the live theme, so a tried scheme shows in them too.
-- `TerminalPicture` draws the cells on a grid of the coding font's cell, so runs in other fonts can't drift. A run with a recorded `face` uses the coding font when it
-  has every glyph and that face otherwise: Ghostty's own fallback, where `JetBrains Mono` is
-  the font built into Ghostty, shipped here as `ui/fonts/PromptSymbols-*.ttf` (only those
-  glyphs). A colour emoji takes two cells; the recordings hold no other wide characters.
-
-## Windows
-
-- Layout leads the page: `LayoutChoices` (Tiling, Scrolling, Floating) and one nested row with
-  the chosen layout's option, from the topic's `layout`. Floating's sub line says when
-  `layout.float_installed` is false, but its switch stays on: snapping is Hyprland's own. The
-  Scrolling line names the width-cycle keys as `hypr.bindings` lists `window.cycle-width`, asked
-  once when the page is made, so a rebound key reads right; nothing is named when it is off.
-- Every choice saves and applies at once (`windows.set`), as Apps' do. Throw windows is
-  disabled, its sub text saying so, while the topic's `throw.installed` is false (the plugin
-  failed to build or load). Spacing's pills name no
-  pixels and the carry's pills no seconds: both are window-choices.lua's.
-- While Throw windows is on and installed, a nested row picks how far a throw carries, and
-  `ThrowDemo` plays under it: one window thrown every few seconds, carried by core's
-  `throw.carry_seconds` (what Hyprland has, not a copy of the Lua's table); a new pick fades the
-  throw on screen and plays it again with the new carry. Off, the row and the demo are gone, not
-  hidden.
-
-- Glass: Custom's nested sliders send on settle and show as Throw's carry row does; any of
-  them makes core call the choice Custom. Always solid's rows and "Add app…"'s menu show the
-  names core gives (`solid_apps`, and `windows.open_apps` asked on each click: Settings is a
-  `ctl` client, so no `ui.shown` can gate a live list in the topic). The menu shows no icons.
-
-## Bar & Panels
-
-- Every pick saves and applies at once (`bar.set`), as Windows' do.
-- Shape (`bar.set {shape}`) is picked as Material's looks are (`BarShapeChoices`); its bars wear the
-  material in effect (the panels' numbers, the windows' blur, ground 1 while the bar is solid).
-- Material is the panels' glass (`windows.set` `panel_glass`/`panel_*`; core's `windows.panel_glass`),
-  Windows' `GlassRow` led by Follow windows (the windows' glass in effect), its samples in the chosen shape. Its
-  sliders are Windows' Custom rows without Blur (panels and preset samples take the windows' blur),
-  Opacity starting at core's `least_ground`. Solid bar (`bar.set {solid}`) hides while it is Solid.
-- Items are moved on the bar drawn at the top of the page (`BarPlacesEditor`): the bar itself
-  (`bar/BarPlaces`, the part the live bar is made of, in the topic's shape and solid, gliding
-  between them as the live bar does) over the top of the wallpaper (screen aspect,
-  in a `RoundedLayer` `barPreviewRows` bar heights tall). It is laid out as wide as the screen's
-  bar and scaled down as one `PreviewStage` to fit the card, so the room between the places shows as it
-  does on the bar, with the wallpaper at the same scale. It is never scaled below
-  `barPreviewLeastFit`: on a wider screen it is laid out narrower than the bar instead, and below
-  that only when the pieces would not fit. The layer covers the whole band, so a lifted piece's
-  shadow is not cut at the bar's edge. Each piece is a `BarPiece`: a `CarryChip` around the real
-  item (`BarItems.of`), inert, so the drawing shows what the bar shows. An item that is not
-  showing right now (nothing playing, no recording) is drawn as its dim stand-in
-  (`bar/BarStandIns`) so it can still be moved.
-  The piece hands the item's `BarLayout.extraBefore` and `fill` on to the layout, which sees only
-  the piece.
-- The screen is the item's own (`Screen`, attached). `Window.window as Window` is null in an app
-  window (a plain `QQuickWindow`), which left the workspaces without a screen to follow.
-- The rules are core's (bar places, item runs): the page never makes `places`. A drag or an arrow
-  key works out only what was asked (`BarMoves`: the logo's end, the strip's place or the two item
-  runs) and sends it with `bar.set` when it differs from the topic (a neighbour crossed, a
-  threshold passed), never per pixel. What was asked is compared with what the bar will show once
-  the calls in flight land (`expected`), so a step back or an Escape before core answers is still
-  sent, and key repeat steps on from the last step. A change core refused is not asked again until
-  another one is. The logo's end, the strip's place and an item's side of the strip change one
-  `controlGap` past their line, so a pointer resting on a line does not flip them. Escape puts back
-  only the choice the carried piece changes. A piece is lifted once the pointer has moved
-  `Carry`'s threshold, so a click lifts nothing, and the stage keeps its scale while one is
-  carried. When `places` arrive during a carry the pointer's place is worked out again. Pieces go
-  where core's `places` put them (`BarLayout`), and the live bar moves with the drag. The carried
-  piece is the layout's too: `hold(key, x)` draws it at the pointer while its slot stays laid out
-  (the `LandingSlot`), `letGo(key, speed)` sends it home on `landFeel` (kept if `places` change before it is home), and `settled(key)` ends
-  its place above the others. Reset is `bar.reset_places`, enabled while the topic's `moved`.
-  Pieces are in visual order (Tab follows the bar), and a move never remakes one.
-- A carried item passes a neighbour when its leading edge crosses the neighbour's centre (its
-  right edge going right, its left edge going left), so a wide item held at the bar's inset still
-  gets past a narrow last one. Its run, with the strip in the middle, is the side of the strip its
-  centre is on.
-- The carried piece is held 1:1 within its limits (not past the logo; an item not past a strip at
-  an end) and resists past them (`Tokens.resisted`). With the strip at an end the two runs keep
-  their boundary: a piece dropped on it stays in the run it came from.
-- `lift(id)`, `carry(centre)` (stage coordinates), `drop()`, `cancel()` and `step(id, way)` are
-  the editor's whole interface, used by pointer and keys alike, so a rig can drive it.
+Apps, Terminal, Windows, Bar & Panels, Sounds, Fonts and Pointer: their notes are in `look/CONTEXT.md`.
 
 ## Activity
 
@@ -306,132 +201,63 @@ Its notes are in `system/activity/CONTEXT.md`.
 
 ## Play (the game page)
 
-- Every switch saves and applies at once (`gamemode.set`), as Apps' do; the
-  switch follows the `gamemode` topic, and a refused call shows in the error line.
-- Upscale is disabled, its sub text naming GE-Proton, while the topic's `upscaler_installed` is
-  false (the GE-Proton row above gets it). Render scale is a nested row of three pills (0.5,
-  0.67, 0.77) shown only while Upscale is on.
-- MangoHud isn't part of Mars: Performance overlay shows on only with `overlay_installed` and the
-  choice both true, and turning it on without MangoHud installs `pkg:mangohud` through the page's
-  `PlanFlow` (the Store's one password prompt) and saves nothing yet. The switch holds on, only on
-  screen, with the row's spinner and the job's stage as its sub text, until the job ends: done
-  saves it on and lets it land once the topic sees MangoHud; failed, canceled or the plan dropped
-  springs it back with nothing saved, a failure's message staying in the sub text as an error.
-  Turning it off meanwhile cancels the job. A page closed mid-install saves nothing, so MangoHud
-  landing later never turns the overlay on; reopened, it follows the Store job (spinner and
-  stage, switch off), and turning it on then waits for that job instead of asking for another.
-  Off never removes MangoHud; the Store does.
-- Upscale and the overlay only reach games whose Steam launch options are `mars-game %command%`;
-  "Use for every game" sets that for all installed games (`gamemode.launch_options`), hidden when
-  the topic's `steam` is null. Steam must close for it, so the switch asks first in a
-  `ConfirmDialog` (`Switch.asks`, `askWithAnswer`) and springs back on Cancel, Escape or a press
-  outside; after that the flip holds until the topic has it. The page calls `gamemode.recount` on open, as
-  games installed since then have no launch options yet.
-- A new default picked in Steam leaves the switch on while all games still use mars-game
-  and `steam.can_restore_proton` is set. With only some games set up, a separate Stop row
-  keeps removal available alongside the switch that can add the others. The row also lets
-  a player restore Proton choices after uninstalling the last game.
+Its parts are in `system/play/`: `PlayFacts` (what the two topics mean, in words), `PlayChanges`
+(every change, with its question, install and Steam restart), `PlayQuestions` (the questions' words).
+
+- One set of rows (`PictureRows`), for every game, for the open game and for each game in the list.
+  A game opens in place under its row; what it doesn't change follows every game.
+- `gamemode.games` is followed only while the page is on screen; the last one stays drawn while it
+  isn't, so coming back doesn't blink.
+- A choice that needs more than saving asks once, naming what it takes: GE-Proton (Upscale) or
+  MangoHud (frame limit, overlay) through the page's `PlanFlow`, and Steam restarting to set games
+  up or switch their Proton. The strip holds the choice with the row's spinner and the job's stage
+  until the end; canceled or failed, it goes back with nothing saved, a failure's message staying
+  under the row. Settings closed mid-install saves nothing; on another page the choice
+  is still made when the install ends, Steam's restart with it, as agreed to. Turning the same row
+  off cancels it.
+- With a game open, what needs Steam restarted is refused by name ("Close NAME first"); so is a
+  second such change while one runs.
+- A row shows what takes effect (`PlayFacts.pictureOf`), not what is saved: Off for a frame limit
+  while MangoHud is missing.
+- "Set Up" shows only once somebody uses the page: a game is set up already, or a setting is on.
+- The list is five games by last played above eight, then all of them with a search, forty rows at a
+  time (`endReached`). Rows are made by count, not by game, so a new `gamemode.games` and
+  each letter typed into the search keep them.
+- Off never removes GE-Proton or MangoHud; the Store does.
 - Its sidebar name is "Play", under the "System" heading after Activity.
 
 ## About
 
 `about.read` (modules/about/CONTEXT.md) is asked each time the page is made and on reconnect;
-no topic, nothing polled. The hero (`AboutHero`) is the bar's Mars mark, the OS name and the
-dotfiles commit (os-release's version when there is no repo). Memory is shown in GiB as "GB"
-(installed memory is sold that way), storage in decimal GB as disks are. Copy puts every shown
-line, "Label: value", on the clipboard (`clipboard.copy`, logged as Commands' copy is).
+nothing is polled. `history` gives the time of the last update and `arrangement` the screens.
 
-## Users
+- `AboutFacts` turns the answers into rows (`SettingsFactRow`): a fact that couldn't be read
+  has no row. The hero (`AboutHero`) is the mark, the OS name, its version and when it was
+  updated, with the commit under it only in a dev prefix. Memory is shown in GiB as "GB"
+  (installed memory is sold that way), storage in decimal GB as disks are.
+- Copy (`CopyWordsButton`) puts every shown line, "Label: value", on the clipboard and says
+  "Copied" only once core has it.
+- `ComputerNameRow` edits in place. The password prompt is core's; dismissing it puts the old name
+  back without an error. A failure keeps what was typed and is said on the row; Escape
+  clears it, and it stays after a click away, which ends the edit.
+- `ReportProblem` is the sheet, `ReportState` its core side. Changing a choice or the words asks
+  core for the text again, so what is read is what is sent. A late answer of an earlier opening
+  is dropped. The form scrolls as a
+  whole where the window is too low for it, so its buttons stay. A click beside the sheet closes it only while nothing is typed.
 
-- Everything is core's `users/all` (modules/users/CONTEXT.md) and applies at once; core refuses
-  removing yourself or the last administrator, and the banner shows why.
-- The two dialogs (Change password, Add someone) call core themselves and show a failure in
-  their own line, not the page banner: the banner sits behind the dialog's scrim, and a wrong
-  password clears and refocuses its field. The passwords live only in the fields until sent,
-  and are cleared when the dialog closes.
-- Your picture's file keeps its path when it changes (accounts-daemon's copy), so after a pick
-  the page adds a round number to the URL to load it again.
-- A suggested user name is the first word of the full name, until the user name is typed in.
-
-## Sounds
-
-- A theme or pick applies and saves at once through core (`sounds.theme`, `sounds.pick`); no trial
-  and no Save bar. A dev core answers `denied`, which shows in the error line.
-- Rows, their titles and sections come from `sounds.catalog`'s events (`label`, `kind`): "alert"
-  rows under Alerts, "typing" under Typing. Key and click packs (catalog themes whose only
-  events are typing ones) are no theme cards; they are offered only in the Keys and Clicks rows.
-- An event with `follows_theme` false (Login, Keys, Clicks) offers no "Default"; its "None" is
-  the unset pick.
-- "Default" names and plays what following the theme gives, from `sounds.defaults`
-  (INTERFACE.md 3.1c); without it, that choice has no name and no play button.
-- One preview is followed at a time (`playing`, event and id): every play button for that sound
-  spins until core answers, and a newer preview takes over (core plays only the latest).
-- The system sounds' two volumes (Notifications, System) live in the Sound panel, not here.
-
-## Fonts
-
-- No preview of a desktop: Settings follows the text font and Text size live (`Tokens`), and so
-  do the bar, panels and apps behind it, so the window is the preview. Each font is a `FontRow`:
-  its name at `specimen` size in its own face, the catalog's first, then the files you added
-  (`fonts.yours`, newest first, × removes one through `fonts.yours_remove`), then a `DropZone` that
-  opens the file chooser or takes a dropped file (`fonts.choose` with `path`). The font in use is
-  marked by a filled radio dot (a tick at the far end was missed) and open, showing a paragraph
-  and a line of letters and digits in its face; a thumbnail-sized sample was too small to tell
-  fonts apart. Words typed in the Text group's field replace
-  every name, the name moving to the row's value, to compare fonts on a sentence.
-- A pick applies and saves at once through core (`fonts.set`, `fonts.choose`), as Sounds' do; a dev
-  core answers `denied`. The header spins when `fonts.busy` is that kind and the pick came from
-  elsewhere. One call per kind at a time: a pick or a file choice while one is out is ignored.
-- Text size is a `SliderRow` over the indexes of `fonts.size.steps` (the stops aren't evenly
-  spaced): `fonts.size.preview` while it rests mid-drag, `fonts.size` on release, saved at once.
-- A row loads its catalog `preview` URL with `FontLoader` straight from the network
-  into the Settings process's memory (no disk cache is set, nothing is written), only once the row
-  comes within `fontSeenAhead` of view (`NearView`). Settings exits when its window closes, so the fonts go with
-  it. This is the one place the UI fetches from the network: the bytes are only for display, and a
-  fetch in core would have to write a file to hand them over.
-- `Tokens.fontText` / `fontMono` follow the `fonts` topic; an applied `file` is loaded with a
-  `FontLoader` because a font installed after the process started is unknown to Qt's fontconfig
-  snapshot. Icon glyphs use `Tokens.fontGlyph`, which never follows the topic: a coding font
-  without Nerd glyphs would otherwise turn every icon into a fallback. Mono text (digits,
-  workspace numbers, `minor` captions, mono fields, the preview desk's code) follows the coding
-  font. Workspace labels mix digits and Nerd glyphs (home, other), so the bar strip and the
-  overview's card labels pick per label (`Tokens.isGlyph`: a Private Use Area first character):
-  Qt's fallback for a glyph missing from a loaded coding font picked a far smaller icon. A
-  label from Mars Icons (workspace 0 may show the mark) is measured and drawn in that font.
-
-## Pointer
-
-- A pointer theme, a colour dot, Custom colours and the size are tried (`pointer.try`), so the
-  Save bar is SettingsApp's; Shake and Press in where you click save and apply at once
-  (`windows.set`), as Windows' switches do, each greyed with its sub line saying why while
-  `windows.shake.installed` / `windows.press.installed` is false.
-- The size slider's range is the `pointer` topic's `sizes`.
-- Only the chosen theme's card shows its colour dots; the others say how many they have, so the
-  grid no longer reads as eight rows of dots. Shake and Press explain themselves in an ⓘ
-  explainer with a demo (`shake`, `press-in` scripts) instead of a sub line.
-- A try can rebuild the pointer files, so the size slider and the colour pickers try only when
-  a pick settles (let go, a full hex entered): the size row is a `SliderRow` with `settle`
-  (`pointer.try`) and `preview` (`pointer.preview`, fire-and-forget, once the drag rests for
-  `sliderRestMs`). Never a preview per move: each `setcursor` makes Hyprland reload the theme
-  and draw every shape (~53 ms at 1.6x, the compositor frozen meanwhile), so it stuttered.
-- A card's pictures are `pointer.pictures` files (SVG or PNG; core recolours them for the dot),
-  asked by the card's `AskWhenNear` once it comes within `pointerSeenAhead` of view, per look:
-  the dot in effect on the card in effect, the theme's first dot on the others. Retries,
-  reconnect and a lost file are the shared part's (design/calls/CONTEXT.md); a card has
-  loaded once all three shapes have. The Size row shows only once `pointer.sizes` has come.
-- The Custom dot shows only when the pictures reply says `custom` (core finds the stand-in
-  colours in the drawings; the catalog doesn't list them). Picking it keeps the Custom colours
-  in effect, else starts from the theme's first dot; Reset goes back to that dot.
-
-## Camera, Arrangement, Phones & Tablets, Fingerprint
+## Camera, Arrangement, Phones & Tablets, Keyboard & Mouse, Drivers
 
 Their notes are in `devices/CONTEXT.md` (Arrangement's also holds the Night Light group).
 
 ## Its parts in qml/design
 
-`FlowTile` (`flow.frag` on a render-thread UniformAnimator, only while its window is active;
-a moving pointer stirs the fluid: the colours near it are carried by its springs' speed and
-settle back when it stops, so hover costs uniforms only),
+`FlowTile` (`flow.frag`, only while its window is active and on screen, stepped 30 times a second
+and timed from the clock: every step draws the whole window again, here and in the compositor, and
+one for every frame of a 120 Hz screen cost nearly three times the processor time. It is a `Timer`
+because a `FrameTicker` with an interval changes the picture inside a frame, and Qt then draws a
+second one for each step;
+the pointer moves its colours as a thick liquid, `Liquid` in src/design/CONTEXT.md, at the
+screen's full rate, and they flow back to the plain animation in about 5 s),
 `Segmented` (thumb edges on LEAD and TRAIL), `Pending` (true after `pendingShownAfterMs`),
 `RecolourEffect` (an invisible Image is its own texture provider), `CompareDivider` +
 `PictureLabel` (shared by the picture compare and the screen preview) and `ScreenPreview`: a
@@ -453,7 +279,7 @@ disabled. `savedScene` is the "Saved" side, clipped at the divider. `WallpaperPi
 - `DemoStage` is every demo's small desktop: the applied wallpaper at the stage's pixel size,
   rounded and edged with the shell's corner, the scene laid over it.
 - `DemoScreen` draws the scene from sketches (`DemoWindow`, `DemoBar`, `DemoCard`, `DemoNote`,
-  `DemoOsd`, `DemoPointer`, `DemoSelection`, built from `SketchLine`/`SketchSurface`) on the house
+  `DemoOsd`, `DemoDock`, `DemoPointer`, `DemoSelection`, built from `SketchLine`/`SketchSurface`) on the house
   springs, so a change of feel reaches the demos too. Windows tile as Hyprland would (`tiles()`).
   `DemoBar` is `BarFace`'s layout in miniature (logo and clock left, the workspace strip centred
   with its widening pill inking what it covers, status icons right): change it when the bar moves.
@@ -464,7 +290,7 @@ disabled. `savedScene` is the "Saved" side, clipped at the divider. `WallpaperPi
 - Each loop the scene fades and is made again (a Loader), so every spring starts from rest; the
   wallpaper (the applied file at the stage's pixel size) stays. It plays only while mapped; an open
   demo cost ~1.5 MB of the Settings process, back within 2.5 s of closing (3 runs).
-- `ThrowDemo` (Settings > Windows) is not a shortcut script: its window is let go of with a
+- `ThrowDemo` (Settings > Windows, Throw windows' ⓘ) is not a shortcut script: its window is let go of with a
   speed and comes to rest where `Throw.rest` says, which is mars-fling2snap's own rule compiled in
   (`src/hypr/plugins/shared/mars_hypr/throw.hpp`: glide to the projection, else park at the edge
   crossed, a corner by its share of the edge or by overshooting both ways, the top and bottom
@@ -474,6 +300,10 @@ disabled. `savedScene` is the "Saved" side, clipped at the divider. `WallpaperPi
   moves on `THROW` seeded with the throw's speed (`DemoWindow.fling`) and grows by `demoLift`
   while held, as the plugin lifts it. Reduced motion takes the overshoot out of both.
 
-## Lock & Sleep, Date & Language, Firewall
+## Lock & Sleep, Fingerprint, Users, Firewall, Secure Boot
+
+Their notes are in `security/CONTEXT.md`.
+
+## Date & Language, Extensions, Update History
 
 Their notes are in `system/CONTEXT.md`.

@@ -13,7 +13,7 @@ skip=(os.path.join(root,'src','installer'),os.path.join(root,'src','pdf'),os.pat
 for p in glob.glob(root+'/src/**/*.cpp',recursive=True)+glob.glob(root+'/src/**/*.h',recursive=True):
     if not p.startswith(skip):
         seeds|=toks(p)
-seeds|={'Main','SettingsApp','StoreApp','WebTerminal'}
+seeds|={'Main','SettingsApp','StoreApp','ExplorerApp','ViewerApp','WebTerminal'}
 for n,ps in files.items():
     for p in ps:
         if 'pragma Singleton' in open(p,errors='ignore').read(): seeds.add(n)

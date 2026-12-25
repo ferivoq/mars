@@ -50,6 +50,15 @@ pub(super) fn id_of(file: &Path) -> String {
     format!("{YOURS_ID_PREFIX}{stem}")
 }
 
+#[must_use]
+pub(super) fn is_font_of(file: &Path, picked_id: &str) -> bool {
+    let named_as_font = file
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(is_kept_name);
+    named_as_font && (picked_id == PICKED_FILE_ID || id_of(file) == picked_id)
+}
+
 fn is_kept_name(name: &str) -> bool {
     !name.starts_with('.')
         && Path::new(name)

@@ -116,9 +116,10 @@ What decides each screen:
   engine's `critical` flag is on (a shrink), a toast asks to keep the charger in.
 - **keyboard** and **zone** are a search field over six suggestions. Keyboard suggestions start
   from the language's layout; zone suggestions from the zone the live system already has (unless
-  it is UTC), then the language's zone, then the same country, then the same UTC offset. Typing never picks: with the picked one out of the list, Enter in the field picks the top
-  match and a second Enter continues. Down moves from the field into the list; moving in the
-  list picks.
+  it is UTC), then the language's zone, then the same country, then the same UTC offset. A zone
+  search ranks countries, then codes, states and cities, each with most people first. Typing never
+  picks: with the picked one out of the list, Enter in the field picks the top match and a second
+  Enter continues. Down moves from the field into the list; moving in the list picks.
 - **The live layout follows an explicit pick.** When a keyboard is picked (on this step, or
   through the language on hello), `LiveKeyboard.use` switches sway's layout with
   `swaymsg input type:keyboard xkb_layout X` (variant cleared first, then set), so the typed
@@ -203,7 +204,7 @@ Continue is on), Escape goes back. Every control has an accessible name and role
 
 `Catalog` turns the engine's `catalog` fact (the lists the engine checks answers against) into
 rows: keyboards with an id, `startsAsUs` and the layout as a short name; zones with their city,
-the country's name (from `country_code`, through Qt) and the UTC offset now; the locales. The
+the country's name (from `country_code`, through Qt), the names a search finds them by and the UTC offset now; the locales. The
 language menu offers only the languages of `InstallerWords.languages` found there. Themes are
 the catalog's `themes` as the engine read them (id, name, dark, colours, wallpaper path), the
 same list it checks the theme answer against; until the catalog arrives the window keeps the

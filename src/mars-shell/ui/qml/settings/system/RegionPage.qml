@@ -4,188 +4,144 @@ import QtQuick
 SettingsPage {
     id: page
 
-    readonly property bool coreConnected: Core.connected
-    readonly property var region: regionTopic.data
-    readonly property int matchesShown: 40
-    property var zones: []
-    property var locales: []
+    readonly property var region: pageTopic.data
+    readonly property bool windowsFound: region.windows_found === true || region.windows_time === true
+    readonly property string waitsForSignOut: region.waits_for_sign_out ?? ""
+    property var keyboardOffer: null
 
     function set(change: var, done: var): void {
         run("region.set", change, done)
     }
-    function read(): void {
-        if (coreConnected)
-            run("region.read", {}, null)
-    }
-    function fetch(verb: string, keep: var): void {
-        run(verb, {}, (ok, reply) => {
-            if (ok)
-                keep(reply)
-        })
-    }
-    function zoneWords(): string {
-        const city = region.time_zone_city ?? region.time_zone ?? ""
-        return region.time_zone_offset ? `${city}, ${region.time_zone_offset}` : city
+    function checkedWords(): string {
+        if (region.ntp === undefined || region.ntp === null)
+            return ""
+        if (region.ntp_available === false)
+            return "No time service is installed"
+        if (!region.ntp)
+            return "The clock may slowly drift"
+        return region.last_check ? `Checked ${Format.since(region.last_check * 1000)}` : "Not checked yet"
     }
 
-    Topic { id: regionTopic; name: "region" }
-    Component.onCompleted: read()
-    onCoreConnectedChanged: read()
+    listShown: region.offset !== undefined
 
-    RowAccordion {
-        id: accordion
-        box: page.scroller
-    }
-
-    component Chooser: Column {
-        id: chooser
-
-        required property var entries
-        required property string chosen
-        required property string placeholder
-        required property var send
-        readonly property list<string> words: search.text.toLowerCase().split(/\s+/).filter(word => word !== "")
-        readonly property var matches: entries.filter(entry => words.every(word => entry.search.includes(word))).slice(0, page.matchesShown)
-
-        width: parent ? parent.width : implicitWidth
-
-        HeldPick { id: chooserPick; inEffect: chooser.chosen; oneAtATime: true }
-
-        Item {
-            width: chooser.width
-            height: search.height + 2 * Tokens.controlGap
-            Field {
-                id: search
-                x: Tokens.textIndent
-                y: Tokens.controlGap
-                width: parent.width - Tokens.textIndent - Tokens.rowInset
-                kind: "search"
-                placeholder: chooser.placeholder
-                Component.onCompleted: focusField()
-            }
-        }
-        Txt {
-            width: chooser.width
-            bottomPadding: Tokens.controlGap
-            visible: chooser.entries.length > 0 && chooser.matches.length === 0
-            horizontalAlignment: Text.AlignHCenter
-            role: "empty"
-            text: "No matches"
-        }
-        Repeater {
-            model: chooser.matches
-            SettingsRow {
-                required property var modelData
-                nested: true
-                title: modelData.city ?? modelData.name
-                sub: modelData.area ?? ""
-                value: modelData.offset ?? ""
-                check: chooserPick.shown === modelData.id
-                busy: chooserPick.holds(modelData.id)
-                clickable: true
-                onClicked: chooserPick.choose(modelData.id, chooser.send)
-            }
-        }
-    }
+    Topic { id: pageTopic; name: page.visible ? "region.page" : "" }
+    Menu { id: askMenu }
+    RowAccordion { id: accordion; box: page.scroller }
 
     Gap {}
-    SettingsGroup {
-        SettingsRow {
-            size: "tall"
-            titleStrong: true
-            title: Clock.format(Format.clockPattern, Clock.minute)
-            sub: `${Clock.format("%A %-d %B", Clock.minute)} · ${page.zoneWords()}`
-        }
+    PlaceClock {
+        page: page
+        region: page.region
+        picking: accordion.opened === zoneRow.key
+        onOpened: accordion.toggle(zoneRow, zoneRow.key)
+        onPicked: zoneRow.fold(false)
     }
     Header { text: "Time" }
     SettingsGroup {
-        SettingsRow {
+        SwitchRow {
             title: "Set time automatically"
-            sub: page.region.ntp_available ? "From time servers on the internet" : "No time service is installed"
-            enabled: !!page.region.ntp_available
-            trail: Component {
-                Switch {
-                    checked: !!page.region.ntp
-                    act: (on, done) => page.set({ ntp: on }, done)
-                }
-            }
+            sub: page.checkedWords()
+            focusable: true
+            enabled: page.region.ntp_available === true
+            key: "ntp"
+            values: page.region
+            act: page.set
         }
-        SettingsRow {
+        SearchedRow {
             id: zoneRow
+            page: page
+            accordion: accordion
+            key: "zone"
             title: "Time zone"
-            value: page.region.time_zone_city ?? ""
-            sub: page.region.time_zone_offset ?? ""
-            clickable: true
-            busy: zoneRow.expanded && page.zones.length === 0
-            expanded: accordion.opened === "zone"
-            onClicked: {
-                accordion.toggle(zoneRow, "zone")
-                if (page.zones.length === 0)
-                    page.fetch("region.zones", reply => page.zones = reply.zones)
-            }
-            detail: Component {
-                Chooser {
-                    entries: page.zones
-                    chosen: page.region.time_zone ?? ""
-                    placeholder: "Search cities"
-                    send: (zone, done) => page.set({ time_zone: zone }, done)
-                }
-            }
+            sub: expanded ? "Click the map or search" : page.region.city?.country ?? ""
+            value: page.region.city?.name ?? Format.zoneCity
+            verb: "region.cities"
+            placeholder: "Search any city, state or country"
+            emptyText: "No matches. Try a bigger city nearby."
+            credit: "Cities from GeoNames, CC BY 4.0"
+            chosen: page.region.city?.id ?? Format.zoneCity
+            rowsIn: reply => reply.cities.map(city => ({ id: city.id, title: city.name, sub: city.chosen ? city.place : `${city.place} · ${city.gap}`, offset: city.offset }))
+            captionOf: city => Format.timeAt(Clock.minute, city.offset)
+            changeFor: city => ({ city: city.id })
         }
         SettingsRow {
-            title: "24-hour clock"
+            title: "Clock"
             sub: "In the bar and on the lock screen"
             trail: Component {
-                Switch {
-                    checked: page.region.hours24 ?? true
-                    act: (on, done) => page.set({ hours24: on }, done)
+                Segmented {
+                    readonly property var wall: Format.wallClock(Clock.minute, page.region.offset ?? 0)
+                    choices: [{ key: true, name: Format.timeOf(wall, true) }, { key: false, name: Format.timeOf(wall, false) }]
+                    chosen: Format.hours24
+                    act: (hours24, done) => page.set({ hours24: hours24 }, done)
                 }
             }
+        }
+        SettingsRow {
+            title: "Week starts on"
+            sub: "Shows in your calendar"
+            trail: Component {
+                Segmented {
+                    choices: [{ key: "monday", name: "Monday" }, { key: "sunday", name: "Sunday" }, { key: "saturday", name: "Saturday" }]
+                    chosen: Format.weekdayNames[Format.firstWeekday]
+                    act: (day, done) => page.set({ week_start: day }, done)
+                }
+            }
+        }
+        SwitchRow {
+            visible: page.windowsFound
+            title: "Keep the time right in Windows"
+            sub: "Stores the time the way Windows expects"
+            focusable: true
+            key: "windows_time"
+            values: page.region
+            act: page.set
         }
     }
-    Header { text: "Language" }
+    Header { text: "Language & Formats" }
     SettingsGroup {
-        SettingsRow {
-            id: languageRow
+        SearchedRow {
+            page: page
+            accordion: accordion
+            key: "language"
             title: "Language"
-            value: page.region.language_name ?? ""
-            sub: "Takes effect at next sign-in"
-            clickable: true
-            busy: languageRow.expanded && page.locales.length === 0
-            expanded: accordion.opened === "language"
-            onClicked: {
-                accordion.toggle(languageRow, "language")
-                if (page.locales.length === 0)
-                    page.fetch("region.locales", reply => page.locales = reply.locales)
-            }
-            detail: Component {
-                Chooser {
-                    entries: page.locales
-                    chosen: page.region.language ?? ""
-                    placeholder: "Search languages"
-                    send: (locale, done) => page.set({ language: locale }, done)
-                }
+            sub: "Other apps follow this. Mars isn’t translated yet."
+            value: page.region.language?.name ?? ""
+            verb: "region.languages"
+            placeholder: "Search languages"
+            chosen: page.region.language?.id ?? ""
+            rowsIn: reply => reply.languages.map(language => ({ id: language.id, title: Format.leftToRight(language.name), sub: language.english_name ?? "" }))
+            changeFor: language => ({ language: language.id })
+            onApplied: reply => page.keyboardOffer = reply.keyboard ?? null
+        }
+        FormatsRow {
+            page: page
+            accordion: accordion
+            region: page.region
+        }
+        Loader {
+            id: offerBox
+            readonly property KeyboardOfferRow offerRow: item as KeyboardOfferRow
+            width: parent.width
+            active: page.keyboardOffer !== null
+            visible: offerRow !== null && offerRow.wanted
+            sourceComponent: KeyboardOfferRow {
+                groupItem: offerBox
+                page: page
+                offer: page.keyboardOffer
+                onDeclined: page.keyboardOffer = null
             }
         }
         SettingsRow {
-            id: formatsRow
-            title: "Formats"
-            value: page.region.formats_name ?? ""
-            sub: "Dates, numbers and money. Takes effect at next sign-in"
-            clickable: true
-            busy: formatsRow.expanded && page.locales.length === 0
-            expanded: accordion.opened === "formats"
-            onClicked: {
-                accordion.toggle(formatsRow, "formats")
-                if (page.locales.length === 0)
-                    page.fetch("region.locales", reply => page.locales = reply.locales)
-            }
-            detail: Component {
-                Chooser {
-                    entries: page.locales
-                    chosen: page.region.formats ?? ""
-                    placeholder: "Search regions"
-                    send: (locale, done) => page.set({ formats: locale }, done)
+            id: logOutRow
+            visible: page.waitsForSignOut !== ""
+            title: `Log out to finish changing the ${page.waitsForSignOut}`
+            sub: "Apps stay as they are until then"
+            trail: Component {
+                Button {
+                    id: logOutButton
+                    kind: "primary"
+                    text: "Log Out"
+                    onClicked: askMenu.confirm(logOutButton, "Log Out", "Log out now? Save your work first.", () => page.run("session.logout", {}, null))
                 }
             }
         }

@@ -1,6 +1,8 @@
 use std::fmt::Write as _;
+use std::path::Path;
 use std::time::Duration;
 
+use mars_power_state::mains;
 use serde_json::{Value, json};
 
 use super::machine::Machine;
@@ -11,30 +13,39 @@ use crate::modules::theme::settings_file::{
 };
 
 const LONGEST: Duration = Duration::from_hours(24);
+const LOCK_DRAWN_WITHIN: Duration = Duration::from_secs(5);
 const KEYBOARD_DIM_LAG: Duration = Duration::from_secs(3);
 const FILE_HEAD: &str =
     "# Per machine, not in git. mars-core rewrites this from Settings > Lock & Sleep.\n";
+const POWER_SUPPLIES: &str = "sys/class/power_supply";
 const POWERED_BY: &str = "mars-powered-by";
 const DIM_SCREEN: &str = "mars-idle-dim dim screen";
 const DIM_KEYBOARD: &str = "mars-idle-dim dim keyboard";
 const UNDIM: &str = "mars-idle-dim undim";
-const LOCK_UNLESS_PLAYING: &str =
-    "playerctl -a status 2>/dev/null | grep -q Playing || loginctl lock-session";
-const SCREEN_OFF_UNLESS_PLAYING: &str = "playerctl -a status 2>/dev/null | grep -q Playing || \
-                                         hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'";
+const LOCK: &str = "loginctl lock-session";
+const SCREEN_OFF: &str = "hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'";
 const SCREEN_BACK_ON: &str =
     "hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })' && mars-idle-dim undim";
 const SLEEP_UNLESS_HELD: &str = "mars-idle-sleep";
 const SLEEP_NO_LONGER_DUE: &str = "mars-shell-send send power back";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum PoweredBy {
+pub enum PoweredBy {
     Battery,
     Charger,
 }
 
 impl PoweredBy {
     pub(super) const EACH: [PoweredBy; 2] = [PoweredBy::Battery, PoweredBy::Charger];
+
+    #[must_use]
+    pub fn now(root: &Path) -> PoweredBy {
+        if mains::is_online(&root.join(POWER_SUPPLIES)) {
+            PoweredBy::Charger
+        } else {
+            PoweredBy::Battery
+        }
+    }
 
     pub(super) fn key(self) -> &'static str {
         match self {
@@ -116,8 +127,8 @@ impl Step {
             return None;
         }
         let [dim, lock, screen_off, sleep] = match powered_by {
-            PoweredBy::Battery => [120, 300, 330, 900],
-            PoweredBy::Charger => [300, 600, 630, 1800],
+            PoweredBy::Battery => [120, 300, 300, 900],
+            PoweredBy::Charger => [300, 600, 600, 1800],
         };
         let seconds = match self {
             Step::Dim => dim,
@@ -149,10 +160,10 @@ impl Step {
                 listener(after, DIM_SCREEN, Some(UNDIM)),
                 listener(after + KEYBOARD_DIM_LAG, DIM_KEYBOARD, Some(UNDIM)),
             ],
-            Step::Lock => vec![listener(after, LOCK_UNLESS_PLAYING, None)],
+            Step::Lock => vec![listener(after, LOCK, None)],
             Step::ScreenOff => vec![listener(
-                after,
-                SCREEN_OFF_UNLESS_PLAYING,
+                after + LOCK_DRAWN_WITHIN,
+                SCREEN_OFF,
                 Some(SCREEN_BACK_ON),
             )],
             Step::Sleep => vec![listener(
@@ -198,7 +209,7 @@ impl Steps {
         }
     }
 
-    fn asked(args: &Value) -> bool {
+    pub(super) fn asked(args: &Value) -> bool {
         Step::IN_ORDER
             .iter()
             .any(|step| args.get(step.key()).is_some())

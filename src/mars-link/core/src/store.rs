@@ -34,6 +34,7 @@ pub enum StoreError {
 pub(crate) struct Pair {
     pub(crate) key: PublicKey,
     pub(crate) name: String,
+    pub(crate) given_name: Option<String>,
     pub(crate) secret: PairSecret,
     pub(crate) last_accepted: Option<Timestamp>,
     pub(crate) last_address: Option<IpAddr>,
@@ -59,6 +60,8 @@ impl From<DirectGroup> for Group {
 struct StoredPair {
     key: String,
     name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    given_name: Option<String>,
     secret: String,
     last_accepted: Option<String>,
     last_address: Option<IpAddr>,
@@ -150,6 +153,7 @@ impl StoredPair {
         Self {
             key: pair.key.to_string(),
             name: pair.name.clone(),
+            given_name: pair.given_name.clone(),
             secret: URL_SAFE_NO_PAD.encode(pair.secret.as_bytes()),
             last_accepted: pair
                 .last_accepted
@@ -169,6 +173,7 @@ impl StoredPair {
         Ok(Pair {
             key,
             name: self.name,
+            given_name: self.given_name,
             secret: PairSecret::from_bytes(secret),
             last_accepted: last_accepted.map(Timestamp::from_bytes),
             last_address: self.last_address,

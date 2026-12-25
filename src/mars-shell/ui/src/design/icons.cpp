@@ -28,8 +28,8 @@ constexpr std::chrono::milliseconds kChangesSettle{1000};
 QString gtkIconThemeName()
 {
     const QString settingsFile =
-        QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-        + u"/gtk-4.0/settings.ini"_s;
+        QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) +
+        u"/gtk-4.0/settings.ini"_s;
     if (QFileInfo::exists(settingsFile)) {
         const QSettings settings(settingsFile, QSettings::IniFormat);
         const QString name = settings.value(u"Settings/gtk-icon-theme-name"_s).toString();
@@ -167,7 +167,8 @@ bool IconTheme::own(const QString &file, int)
     if (known != m_own.constEnd())
         return *known;
     QFile svg(file);
-    return *m_own.insert(file, svg.open(QIODevice::ReadOnly) && appicon::hasBothInks(svg.readAll()));
+    return *m_own.insert(file,
+                         svg.open(QIODevice::ReadOnly) && appicon::hasBothInks(svg.readAll()));
 }
 
 QUrl IconTheme::picture(const QString &look, const QString &file, int pixels, bool small, int) const

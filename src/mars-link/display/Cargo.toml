@@ -8,6 +8,7 @@ publish.workspace = true
 default = []
 laptop = [
     "dep:mars-link-pointer",
+    "dep:mars-core-proto",
     "dep:log",
     "dep:serde",
     "dep:serde_json",
@@ -27,6 +28,7 @@ laptop = [
 
 [dependencies]
 mars-link-pointer = { workspace = true, optional = true }
+mars-core-proto = { path = "../../mars-shell/core/proto", optional = true }
 log = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
@@ -60,6 +62,10 @@ required-features = ["laptop"]
 
 [[test]]
 name = "encoder_on_gpu"
+required-features = ["laptop"]
+
+[[test]]
+name = "encoder_in_software"
 required-features = ["laptop"]
 
 [[example]]

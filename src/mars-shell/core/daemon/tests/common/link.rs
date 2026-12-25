@@ -22,7 +22,9 @@ pub type ScreenRow = (
     Vec<(String, i32, i32, i32, i32, String)>,
 );
 
-pub type DeviceRow = (String, String, String, String, bool);
+pub type DeviceRow = (String, String, String, String, bool, bool, u64);
+pub type PreferencesRow = (bool, bool, String, String);
+pub const LINKED_AT: u64 = 1_800_000_000;
 pub type SoundRow = (String, String, String, String, String, String);
 pub type TogetherRow = (Vec<String>, String);
 
@@ -60,6 +62,7 @@ pub type PointerRow = (
 #[derive(Clone, Default)]
 pub struct State {
     pub devices: Vec<DeviceRow>,
+    pub preferences: PreferencesRow,
     pub calls: Vec<String>,
     pub open: bool,
     pub waiting: bool,
@@ -92,6 +95,23 @@ struct LinkIface {
 impl LinkIface {
     fn called(&self, call: String) {
         self.state.lock().unwrap().calls.push(call);
+    }
+
+    async fn change_device(
+        &self,
+        emitter: &SignalEmitter<'_>,
+        device: &str,
+        change: impl FnOnce(&mut DeviceRow) + Send,
+    ) -> bool {
+        let paired = {
+            let mut state = self.state.lock().unwrap();
+            let row = state.devices.iter_mut().find(|row| row.0 == device);
+            row.map(change).is_some()
+        };
+        if paired {
+            Self::devices_changed(emitter).await.unwrap();
+        }
+        paired
     }
 }
 
@@ -221,17 +241,52 @@ impl LinkIface {
         on: bool,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> bool {
-        let paired = {
-            let mut state = self.state.lock().unwrap();
-            state.calls.push(format!("SetOpensLinks {device} {on}"));
-            let row = state.devices.iter_mut().find(|row| row.0 == device);
-            row.map(|row| row.4 = on).is_some()
-        };
-        if paired {
-            Self::devices_changed(&emitter).await.unwrap();
-        }
-        paired
+        self.called(format!("SetOpensLinks {device} {on}"));
+        self.change_device(&emitter, device, |row| row.4 = on).await
     }
+
+    async fn set_shows_notifications(
+        &self,
+        device: &str,
+        on: bool,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> bool {
+        self.called(format!("SetShowsNotifications {device} {on}"));
+        self.change_device(&emitter, device, |row| row.5 = on).await
+    }
+
+    async fn rename(
+        &self,
+        device: &str,
+        name: &str,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> bool {
+        self.called(format!("Rename {device} {name}"));
+        self.change_device(&emitter, device, |row| row.1 = name.into())
+            .await
+    }
+
+    fn preferences(&self) -> PreferencesRow {
+        self.state.lock().unwrap().preferences.clone()
+    }
+
+    fn set_shares_copies(&self, on: bool) {
+        self.called(format!("SetSharesCopies {on}"));
+        self.state.lock().unwrap().preferences.0 = on;
+    }
+
+    fn set_direct_wifi(&self, on: bool) {
+        self.called(format!("SetDirectWifi {on}"));
+        self.state.lock().unwrap().preferences.1 = on;
+    }
+
+    fn set_received_folder(&self, folder: &str) {
+        self.called(format!("SetReceivedFolder {folder}|"));
+        self.state.lock().unwrap().preferences.2 = folder.into();
+    }
+
+    #[zbus(signal)]
+    async fn preferences_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
     fn ping(&self, device: &str) -> bool {
         let mut state = self.state.lock().unwrap();
@@ -481,7 +536,15 @@ pub struct Fake {
 
 #[must_use]
 pub fn device(id: &str, name: &str, via: &str) -> DeviceRow {
-    (id.into(), name.into(), via.into(), "192.0.2.7".into(), true)
+    (
+        id.into(),
+        name.into(),
+        via.into(),
+        "192.0.2.7".into(),
+        true,
+        true,
+        LINKED_AT,
+    )
 }
 
 impl Fake {
@@ -552,6 +615,13 @@ impl Fake {
     pub async fn end_pairing(&self) {
         self.state.lock().unwrap().open = false;
         LinkIface::pairing_ended(&self.emitter()).await.unwrap();
+    }
+
+    pub async fn change_preferences(&self, row: PreferencesRow) {
+        self.state.lock().unwrap().preferences = row;
+        LinkIface::preferences_changed(&self.emitter())
+            .await
+            .unwrap();
     }
 
     pub async fn set_via(&self, device: &str, via: &str) {

@@ -60,21 +60,26 @@ impl Hub {
         CoreMessage::Networks(NetworksTold { subnets }).to_bytes()
     }
 
-    fn is_direct_group_address(&self, address: Ipv4Addr) -> bool {
+    pub(super) fn is_direct_group_address(&self, address: Ipv4Addr) -> bool {
         self.direct_group_interface.is_some()
             && interface_of(IpAddr::V4(address)) == self.direct_group_interface
     }
 
     pub(super) fn learn_networks(&mut self, peer: PublicKey, told: &NetworksTold) {
-        let Some(place) = self.place() else {
-            log::debug!("{peer} told its networks, but this network can't be told apart");
-            return;
-        };
         let told: Vec<Subnet> = told
             .subnets
             .iter()
             .filter_map(|text| text.parse().ok())
             .collect();
+        let before = self.last_told.insert(peer, told.clone());
+        let moved = !told.is_empty() && before.as_ref() != Some(&told);
+        if moved && !self.has_network_link(peer) {
+            self.announcing.restart();
+        }
+        let Some(place) = self.place() else {
+            log::debug!("{peer} told its networks, but this network can't be told apart");
+            return;
+        };
         let now = SystemTime::now();
         let own = self.own_subnets();
         let learned = self.known_subnets.learn(&place, &told, &own, now);

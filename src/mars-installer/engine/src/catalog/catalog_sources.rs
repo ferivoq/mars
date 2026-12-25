@@ -4,6 +4,7 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use mars_install_proto::CatalogTheme;
+use mars_places::Tables;
 
 use super::keyboards;
 use super::zones;
@@ -15,6 +16,7 @@ const KBD_MODEL_MAP: &str = "/usr/share/systemd/kbd-model-map";
 const KEYMAPS_DIR: &str = "/usr/share/kbd/keymaps";
 const ZONEINFO_DIR: &str = "/usr/share/zoneinfo";
 const ZONE_TABLE: &str = "zone.tab";
+const ZONE_LINKS: &str = "tzdata.zi";
 const SUPPORTED_LOCALES: &str = "/usr/share/i18n/SUPPORTED";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,10 +52,16 @@ impl CatalogSources {
         let xkb_rules = read(&self.xkb_rules)?;
         let model_map = read(&self.kbd_model_map)?;
         let zone_table = read(&self.zoneinfo_dir.join(ZONE_TABLE))?;
+        let zone_links = fs::read_to_string(self.zoneinfo_dir.join(ZONE_LINKS)).unwrap_or_default();
         let supported = read(&self.supported_locales)?;
         Ok(AnswerRules {
             keyboards: keyboards::keyboards(&xkb_rules, &model_map, &self.keymaps_dir),
-            zones: zones::zones(&zone_table, &self.zoneinfo_dir),
+            zones: zones::zones(
+                &zone_table,
+                &zone_links,
+                &self.zoneinfo_dir,
+                &Tables::read(),
+            ),
             locales: utf8_locales(&supported),
             themes,
         })

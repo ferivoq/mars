@@ -5,6 +5,7 @@
   drivers boot                 mars-drivers-boot.service, before udev loads any driver
   drivers session-failed       mars-drivers-failed.service, mars-session@'s OnFailure
   drivers keep                 mars-drivers-keep.service: the person keeps the new driver
+  drivers again                mars-drivers-again.service: a new trial of a driver that is off
   drivers off | on             the mask by hand (mars-drivers on a TTY)
   drivers status               what the files below say, in words
 
@@ -23,9 +24,13 @@ ordinary Store job.
 The hook: no NVIDIA-MODULE provider installed clears `trial` and `off`. Otherwise every
 kernel a package owns needs the module: one without it gets the mask (why=no_module), which
 the hook takes away again once every kernel has it; a mask for any other reason stays until
-Go back or `mars-drivers on`. With --installed (a provider was just installed; its targets on
-stdin) and every module there, a trial starts for the first NVIDIA display function, unless
-NVIDIA's driver already drives it (one provider replacing another).
+Go back, Try again or `mars-drivers on`. With --installed (a provider was just installed; its
+targets on stdin) and every module there, a trial starts for the first NVIDIA display function,
+unless NVIDIA's driver already drives it (one provider replacing another). A driver nobody has
+kept yet when a kernel lacks its module is marked `trial=waits` in `off`: it gets its trial when
+the mask goes, so no driver ever loads for the first time without a way back.
+
+Keep only ends a trial that has booted and whose driver drives the card.
 """
 
 import os
@@ -83,8 +88,9 @@ def remove(path: str) -> None:
         pass
 
 
-def mask_on(why: str, kernel: str = "") -> None:
-    write_state("off", {"why": why, "kernel": kernel, "at": int(time.time())})
+def mask_on(why: str, kernel: str = "", trial_waits: bool = False) -> None:
+    values = {"why": why, "kernel": kernel, "at": int(time.time())}
+    write_state("off", {**values, "trial": "waits"} if trial_waits else values)
     remove(os.path.join(STATE, "trial"))
     materialise()
 
@@ -162,39 +168,87 @@ def nvidia_display() -> tuple | None:
     return None
 
 
+def start_trial(display: tuple, packages: list) -> None:
+    write_state("trial", {
+        "device": display[0],
+        "to": "nvidia",
+        "from": display[1],
+        "packages": " ".join(packages),
+        "started": int(time.time()),
+        "boots": 0,
+    })
+    mask_off(provider=True)
+
+
+def installed_providers() -> list:
+    return sorted(PROVIDERS & set(run(["pacman", "-Qq"]).stdout.split()))
+
+
 def hook(installed: bool, targets: list) -> int:
     if not provider_installed():
         remove(os.path.join(STATE, "trial"))
         mask_off(provider=False)
         return 0
     off = read_state("off")
+    display = nvidia_display()
+    untried = installed and bool(PROVIDERS & set(targets)) and display is not None and display[1] != "nvidia"
+    trial_waits = off is not None and off.get("trial") == "waits"
     missing = without_module()
     if missing:
         if off is None or off.get("why") == "no_module":
-            mask_on("no_module", missing[0])
+            mask_on("no_module", missing[0], untried or trial_waits or read_state("trial") is not None)
         else:
             remove(os.path.join(STATE, "trial"))
             materialise(provider=True)
         print(f"  NVIDIA's driver has no module for {missing[0]}: the built-in driver drives the card from the next start.")
         return 0
-    if off is not None and off.get("why") == "no_module":
+    if untried:
+        start_trial(display, [t for t in targets if t])
+    elif trial_waits and display is not None:
+        start_trial(display, installed_providers())
+    elif off is not None and off.get("why") == "no_module":
         mask_off(provider=True)
-    if not installed or not PROVIDERS & set(targets):
+    else:
         materialise(provider=True)
+    return 0
+
+
+def trial_runs(trial: dict) -> bool:
+    try:
+        boots = int(trial.get("boots", "0"))
+    except ValueError:
+        return False
+    device = trial.get("device", "")
+    if boots < 1 or not device or "/" in device or device.startswith("."):
+        return False
+    return bound_driver(device) == trial.get("to", "nvidia")
+
+
+def keep() -> int:
+    trial = read_state("trial")
+    if trial is None:
         return 0
+    if not trial_runs(trial):
+        print("drivers: the driver on trial hasn't driven the card yet, so it can't be kept", file=sys.stderr)
+        return 1
+    remove(os.path.join(STATE, "trial"))
+    return 0
+
+
+def again() -> int:
+    if read_state("off") is None:
+        return 0
+    if not provider_installed() or without_module():
+        print("drivers: NVIDIA's driver isn't there for every kernel, so it can't be tried", file=sys.stderr)
+        return 1
     display = nvidia_display()
-    if display is None or display[1] == "nvidia":
-        materialise(provider=True)
-        return 0
-    write_state("trial", {
-        "device": display[0],
-        "to": "nvidia",
-        "from": display[1],
-        "packages": " ".join(t for t in targets if t),
-        "started": int(time.time()),
-        "boots": 0,
-    })
-    mask_off(provider=True)
+    if display is None:
+        print("drivers: no NVIDIA graphics here", file=sys.stderr)
+        return 1
+    if display[1] == "nvidia":
+        mask_off(provider=True)
+    else:
+        start_trial(display, installed_providers())
     return 0
 
 
@@ -216,16 +270,7 @@ def boot() -> int:
 
 def session_failed() -> int:
     trial = read_state("trial")
-    if trial is None:
-        return 0
-    try:
-        boots = int(trial.get("boots", "0"))
-    except ValueError:
-        return 0
-    device = trial.get("device", "")
-    if boots < 1 or not device or "/" in device or device.startswith("."):
-        return 0
-    if bound_driver(device) != trial.get("to", "nvidia"):
+    if trial is None or not trial_runs(trial):
         return 0
     mask_on("session_failed")
     run(["systemctl", "reboot"])
@@ -237,6 +282,8 @@ def status() -> int:
     if trial is not None:
         if trial.get("boots", "0") == "0":
             print("NVIDIA's driver is installed: restart to try it, then keep it in Settings > Drivers.")
+        elif not trial_runs(trial):
+            print("NVIDIA's driver didn't start. Restart and the built-in driver comes back.")
         else:
             print("Trying NVIDIA's driver: keep it in Settings > Drivers. Restart without keeping it and the built-in driver comes back.")
     if off is not None:
@@ -267,8 +314,9 @@ def main(argv: list) -> int:
     if verb == "session-failed" and not rest:
         return session_failed()
     if verb == "keep" and not rest:
-        remove(os.path.join(STATE, "trial"))
-        return 0
+        return keep()
+    if verb == "again" and not rest:
+        return again()
     if verb == "off" and not rest:
         mask_on("by_hand")
         print("NVIDIA's driver is off from the next start; the built-in driver drives the card.")

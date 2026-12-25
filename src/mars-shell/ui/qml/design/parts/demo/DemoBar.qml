@@ -7,6 +7,8 @@ Item {
     required property int workspace
     required property var occupied
     property bool recording: false
+    property int pulse: -1
+    property int pulsed: 0
 
     readonly property int workspaces: 5
     readonly property real dot: 4
@@ -19,6 +21,7 @@ Item {
     readonly property real date: 12
     readonly property real battery: 9
     readonly property int icons: 4
+    readonly property real pulseGrow: 0.7
     readonly property real pitch: bar.dot + 2 * bar.margin
     readonly property real total: workspaces * pitch + extra
     readonly property real stripX: (width - total) / 2
@@ -49,6 +52,8 @@ Item {
     onStripXChanged: place(true)
     Component.onCompleted: place(true)
 
+    onPulseChanged: if (pulse >= 0) pulsed = pulse
+    Spring { id: beat; feel: Tokens.springy(Feels.pop); target: bar.pulse >= 0 ? 1 : 0 }
     Spring { id: wide; feel: Feels.glide; target: bar.workspace }
     PillEdges { id: ends }
 
@@ -89,6 +94,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             length: bar.dot
             thick: bar.dot
+            scale: index === bar.pulsed ? 1 + bar.pulseGrow * beat.value : 1
             color: index === bar.workspace || bar.occupied.indexOf(index) >= 0 ? Theme.fg : Theme.alpha(Theme.fg, Tokens.tertiaryAlpha)
             Behavior on color { ColorAnimation { duration: Tokens.stateMs } }
         }

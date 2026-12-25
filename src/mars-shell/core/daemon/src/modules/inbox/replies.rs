@@ -96,6 +96,7 @@ impl Reader {
             Tag::StatusChoices { service } => self.got_status_choices(&service, answer),
             Tag::EmojiFile { service, name } => self.got_emoji_file(&service, &name, answer),
             Tag::Paused { service, minutes } => self.paused_answered(&service, minutes, &answer),
+            Tag::Phone(asked) => self.phone_answered(asked, answer),
             Tag::Folders { topic, service } => {
                 if self.folder_topics.contains_key(&topic) {
                     self.ctx.list(&topic, folder_rows(&service, answer));

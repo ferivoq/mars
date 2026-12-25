@@ -36,7 +36,9 @@ runs are skipped.
   (the UKI `mars/boot/x86_64/mars-live.efi` on the ISO 9660 side, read with `bsdtar`; its
   `.linux`, `.initrd` and `.cmdline` sections) and boot them directly, with a cpio of `guest/`
   appended to the initramfs. The command line is the one a UEFI
-  boot gets, `lockdown=integrity` included; a case's `kernel_words` go after it. The `mars-live`
+  boot gets, `lockdown=integrity` included; a case's `kernel_words` go after it, and its
+  `clock_starts_at` (a day) starts the machine's clock there (`-rtc base=`), as on a computer whose
+  clock lost its time. The `mars-live`
   hook copies the cpio over the root (`/mars-iso/layer`). The cpio carries entries for `mars-iso/`
   and `mars-iso/layer/` themselves: the kernel makes no missing folders while it unpacks, so
   without them every file in it is dropped and the guest never starts its services. The cpio also carries the test build of `mars-installd` at

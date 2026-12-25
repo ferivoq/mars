@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use thiserror::Error;
 use toml_edit::TomlError;
 
+use super::game_mode::GameModeSetting;
 use super::text_size::TextSize;
 
 #[derive(Debug, Error)]
@@ -162,37 +163,6 @@ impl BrowserSetting {
     }
 }
 
-pub(super) const DEFAULT_RENDER_SCALE: f64 = 0.67;
-
-#[derive(Clone, Debug, PartialEq)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each one is a switch of its own on the Settings page"
-)]
-pub struct GameModeSetting {
-    pub hold_notifications: bool,
-    pub mute_clicks: bool,
-    pub keep_awake: bool,
-    pub performance_on_battery: bool,
-    pub upscale: bool,
-    pub render_scale: f64,
-    pub overlay: bool,
-}
-
-impl Default for GameModeSetting {
-    fn default() -> GameModeSetting {
-        GameModeSetting {
-            hold_notifications: true,
-            mute_clicks: true,
-            keep_awake: true,
-            performance_on_battery: false,
-            upscale: false,
-            render_scale: DEFAULT_RENDER_SCALE,
-            overlay: false,
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FontChoice {
     pub id: String,
@@ -324,16 +294,23 @@ pub struct BarSetting {
     pub logo: Option<String>,
     pub start: Vec<String>,
     pub end: Vec<String>,
+    pub off: Vec<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClockSetting {
     pub hours24: bool,
+    pub week_start: Option<String>,
+    pub city: Option<String>,
 }
 
 impl Default for ClockSetting {
     fn default() -> ClockSetting {
-        ClockSetting { hours24: true }
+        ClockSetting {
+            hours24: true,
+            week_start: None,
+            city: None,
+        }
     }
 }
 
@@ -343,6 +320,17 @@ pub struct IdleSetting {
     pub on_battery: IdleTimes,
     pub on_charger: IdleTimes,
     pub lid: Option<String>,
+    pub battery_lid: Option<String>,
+    pub charger_lid: Option<String>,
+    pub power_button: Option<String>,
+    pub once_locked: Option<i64>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LockScreenSetting {
+    pub message: Option<String>,
+    pub music: Option<bool>,
+    pub notifications: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -392,6 +380,14 @@ pub struct CornersSetting {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
+pub struct InputSetting {
+    pub num_lock: bool,
+    pub number_pad: bool,
+    pub swap_alt_super: Option<String>,
+    pub touchpad_sensitivity: Option<f64>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Settings {
     pub theme: ThemeChoice,
     pub wallpaper: WallpaperSetting,
@@ -409,7 +405,9 @@ pub struct Settings {
     pub bar: BarSetting,
     pub clock: ClockSetting,
     pub idle: IdleSetting,
+    pub lock_screen: LockScreenSetting,
     pub battery: BatterySetting,
     pub nightlight: NightlightSetting,
     pub fingerprint: FingerprintSetting,
+    pub input: InputSetting,
 }

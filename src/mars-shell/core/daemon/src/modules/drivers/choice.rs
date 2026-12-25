@@ -32,9 +32,6 @@ pub(super) enum PackageChange {
 pub(super) struct Choice {
     pub(super) id: String,
     pub(super) label: String,
-    pub(super) why: String,
-    pub(super) link: Option<String>,
-    pub(super) warn: Option<&'static str>,
     pub(super) in_use: bool,
     pub(super) installed: bool,
     pub(super) source: Source,
@@ -95,13 +92,9 @@ impl Choice {
         json!({
             "id": self.id,
             "label": self.label,
-            "why": self.why,
-            "link": self.link,
-            "warn": self.warn,
             "in_use": self.in_use,
             "installed": self.installed,
             "recommended": self.recommended(),
-            "part_of_mars": matches!(self.source, Source::PartOfMars | Source::PartOfMarsAgain),
             "restart": self.restart.as_str(),
             "action": self.action.map(Action::as_str),
             "unavailable": self.unavailable,

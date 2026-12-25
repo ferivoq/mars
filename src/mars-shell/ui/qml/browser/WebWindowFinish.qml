@@ -58,7 +58,7 @@ Item {
             property real reach: Tokens.pressDentReach
             property real amount: dent.amount
             property real depth: Tokens.pressDentDepth
-            fragmentShader: "qrc:/shaders/dent.frag.qsb"
+            fragmentShader: "qrc:/shaders/webdent.frag.qsb"
         }
 
         SequentialAnimation {

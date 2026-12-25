@@ -27,7 +27,7 @@ fail() {
 make -s -C "$here" install-app PREFIX="$prefix" || fail "couldn't install the app"
 
 # Built already from exactly this source? Then it only has to be running.
-want=$(cd "$here" && find Cargo.toml Cargo.lock Makefile proto core files pointer bluetooth display audio daemon -type f -print0 |
+want=$(cd "$here" && find Cargo.toml Cargo.lock Makefile proto core files pointer bluetooth display audio daemon ../mars-shell/core/proto -type f -print0 |
   LC_ALL=C sort -z | xargs -0 sha1sum | sha1sum)
 if [ -x "$bin" ] && [ "$(cat "$cache/link.stamp" 2>/dev/null)" = "$want" ]; then
   feature_off devices 2>/dev/null || systemctl --user enable --now mars-link.service

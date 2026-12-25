@@ -4,11 +4,11 @@ use std::sync::Arc;
 use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Value, json};
 
+use super::api::LARGEST_FILE_BYTES;
 use super::{Sl, text};
 use crate::media_tool;
 use crate::store::Shown;
 
-const LARGEST_UPLOAD_BYTES: u64 = 1 << 30;
 const PROGRESS_STEP_BYTES: u64 = 256 * 1024;
 const CLIP_NAME: &str = "audio_message.m4a";
 
@@ -76,8 +76,8 @@ pub(super) async fn send_clip(
         remux
             .args(["-loglevel", "error", "-i"])
             .arg(&from)
-            .args(["-c:a", "copy", "-y"])
-            .arg(&to);
+            .args(["-c:a", "copy", "-y"]);
+        media_tool::output(&mut remux, &to);
         media_tool::run(remux, None, media_tool::CONVERT_FOR)
     })
     .await?
@@ -202,7 +202,7 @@ pub(super) async fn send(
         bail!("{path} isn't a file");
     }
     let size = meta.len();
-    if size > LARGEST_UPLOAD_BYTES {
+    if size > LARGEST_FILE_BYTES {
         bail!("Slack takes files up to 1 GB");
     }
     let file = std::fs::File::open(path).with_context(|| format!("reading {path}"))?;

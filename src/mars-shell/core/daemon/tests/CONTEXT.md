@@ -129,7 +129,7 @@ where nothing listens, so no test takes an idle inhibitor from the real logind. 
 window is known by its class (`steam_app_70`); the other way a game is known, its process's
 ancestry, is unit-tested over a made-up `/proc` (`MARS_SYSROOT`).
 
-## arrangement.rs, arrangement_failures.rs, arrangement_notify.rs (common/screens.rs)
+## arrangement.rs, arrangement_failures.rs, arrangement_notify.rs, arrangement_waking.rs (common/screens.rs)
 
 `Screens` is a fake Hyprland on a scratch dir of its own: the request socket answers
 `j/monitors all` from a fixture the test swaps (`tests/fixtures/arrangement`: `laptop.json` is
@@ -142,16 +142,21 @@ after applying the lines before it, as a batch that fails late does; `.socket2.s
 `monitoraddedv2` when the test connects other screens. `MARS_SYSROOT` has DRM nodes for eDP-1,
 DP-1 and HDMI-A-1 and a lid state file; `XDG_CONFIG_HOME` holds `mars/arrangement.toml` and
 `hypr/monitors.lua`. The trial test waits out the 10 s countdown. The notify test is on a
-private session bus, as gamemode_notify.rs.
+private session bus, as gamemode_notify.rs. The waking tests run the session module too, on a
+private system bus where the test is logind and sends `PrepareForSleep`; the fake counts the
+wake batch and can refuse it.
 
-## gamemode_launch_options.rs
+## gamemode_steam.rs, gamemode_open_game.rs
 
-A `Desk` with a made-up Steam under `XDG_DATA_HOME/Steam` (two games, two accounts' localconfig
-files) and a made-up `/proc` (`MARS_SYSROOT`) where a test puts a process named `steam` or one
-under a `SteamLaunch`. PATH holds only logging fakes: `steam -shutdown` turns the fake Steam
-process's `comm` into another name (as Steam's exit would take it away), and the restart's
-`steam -silent` runs in a scope of the fake user manager. Not tested: Steam not closing within
-30 s (`steam_busy`), which would make a test wait that long.
+Both use `common/gamer.rs`: a `Desk` with a made-up Steam under `XDG_DATA_HOME/Steam` (two games, a
+Proton, two accounts' localconfig files) and a made-up `/proc` (`MARS_SYSROOT`) where a test puts a
+process named `steam` or one under a `SteamLaunch`. PATH holds only logging fakes: `steam -shutdown`
+turns the fake Steam process's `comm` into another name (as Steam's exit would take it away), and
+the restart's `steam -silent` runs in a scope of the fake user manager. `mars-game` is a logging
+fake too; the real one has `tests/mars-game/run`. `GamesPage` follows `gamemode.games` for as long
+as it is held. The open game is a real `sh` with a `sleep` below it, so that ending it is real,
+under made-up entries in `/proc`. Not tested: Steam not closing within 2 min (`steam_busy`), which
+would make a test wait that long.
 
 ## gamemode_notify.rs, gamemode_clicks.rs
 
@@ -241,7 +246,8 @@ notifications. The bus config has no DOCTYPE line; dbus-daemon doesn't need it.
   verbs answer `denied`.
 - The acting core is answered by fakes that call back into core the way the real daemons do: the
   psk network's Connect asks core's agent (`RequestPassphrase`) on the caller's name and fails
-  `Failed` for any password but "right"; the open one fails `NotFound`; a BlueZ device's Pair asks
+  `Failed` for any password but "right" (Loft first fails once with its saved password, without
+  asking, as iwd does with an old one); the open one fails `NotFound`; a BlueZ device's Pair asks
   `RequestConfirmation` and fails `AuthenticationCanceled` when refused. Joins and pairs are sent
   from a second client so the ui client is free to answer the prompt.
 
@@ -263,6 +269,13 @@ with energy preferences (only `cpuN` count) and plays unplugging with `ADP1/onli
 (`--allow power`) with a state dir outside its scratch dir and expects exit code 2; an
 observing core, or the core's own scratch dir, starts. Whether the details are open is saved to
 power.json only by a core that may act; in observe mode it stays in memory.
+
+## region.rs (common/timedate.rs)
+
+One connection is timedated, timesyncd, localed and polkit on a private system bus, and logs every
+call that would change the system. timedated and localed refuse a call whose polkit action wasn't
+granted first. The locale sources, SUPPORTED and the keyboard list are the test's own
+under `MARS_SYSROOT`: container images leave glibc's out.
 
 ## session.rs
 
@@ -422,6 +435,21 @@ the real words unless `State.app`; `Setup()` is always off, and the test sends p
 `report_setup` and a new code with `change_code`. Needs `qrencode` on PATH. `LookNow` is logged
 and refused with `State.refuse_look`'s words when set. The 20 s end of a look is not waited out
 here; `link/look.rs`'s unit tests cover it.
+
+## video_encoder.rs
+
+Fake `ffmpeg`, `gst-launch-1.0` and `gst-inspect-1.0` alone on PATH (only shell builtins and
+`/usr/bin/sleep`), each logging its arguments to `bin/calls`. A fake encoder names its trial
+(`h264_vaapi-renderD129`, `h264_vaapi-renderD129-low-power`, `libx264`; for GStreamer the
+element before `fdsink`), appends the name to `tried` and its pid to `pids/NAME`, then does what
+the room says for that name: a file in `works/` writes bytes and exits 0, in `silent/` exits 0
+with nothing written, in `hangs/` never ends, and no file fails with a line on stderr. While
+`hold` exists every trial waits, which is how two picks are made to meet one trial; the test
+knows core has both picks once a `forget` sent after each has been answered. `gst-inspect-1.0`
+prints the file of the same name in `inspect/`, exit 255 without one. Render nodes, their driver
+links and `boot_vga`, the PCI functions and `usr/lib/dri` are under `MARS_SYSROOT`; a new VA
+driver is the folder's modification time moved. The hanging trial waits out core's real 5 s. A
+killed fake counts as gone once it is a zombie or has no `/proc` entry.
 
 ## Shared bus
 

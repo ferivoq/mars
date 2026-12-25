@@ -1,19 +1,29 @@
+use std::env;
 use std::fs;
 use std::path::Path;
+use std::path::PathBuf;
 use std::time::Duration;
 
-use serde_json::{Value, json};
 use thiserror::Error;
 use zbus::Connection;
 
-use crate::util::bus_call::{self, Call, CallError, Target};
-use crate::util::root_socket::{self, RootFailure};
+use crate::util::bus_call;
+use crate::util::bus_call::Call;
+use crate::util::bus_call::CallError;
+use crate::util::bus_call::Target;
+use crate::util::permission;
+use crate::util::root_socket;
+use crate::util::root_socket::RootFailure;
+use crate::util::system_root;
 
-const SUPPORTED: &str = "/usr/share/i18n/SUPPORTED";
-const LOCALE_SOURCES: &str = "/usr/share/i18n/locales";
-const LOCALE_CONF: &str = "/etc/locale.conf";
+const SUPPORTED: &str = "usr/share/i18n/SUPPORTED";
+const SET_LOCALE_ACTION: &str = "org.freedesktop.locale1.set-locale";
+const LOCALE_CONF: &str = "etc/locale.conf";
+const ROOT_SOCKET: &str = "run/mars/locale.sock";
 const CHARSET: &str = "UTF-8";
+const WITHOUT_LANGUAGE: &str = "C.";
 const LANGUAGE_KEY: &str = "LANG";
+const LANGUAGE_LIST_KEY: &str = "LANGUAGE";
 const FORMAT_KEYS: [&str; 5] = [
     "LC_TIME",
     "LC_NUMERIC",
@@ -22,7 +32,6 @@ const FORMAT_KEYS: [&str; 5] = [
     "LC_MEASUREMENT",
 ];
 const FORMATS_KEY: &str = FORMAT_KEYS[0];
-pub(super) const ROOT_SOCKET: &str = "/run/mars/locale.sock";
 const MADE_WITHIN: Duration = Duration::from_secs(90);
 const LOCALED: Target<'static> = Target {
     service: "org.freedesktop.locale1",
@@ -33,44 +42,80 @@ const MAY_ASK_PASSWORD: bool = true;
 const PASSWORD_ANSWERED_WITHIN: Duration = Duration::from_mins(2);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Named {
-    pub id: String,
-    pub name: String,
-}
-
-impl Named {
-    fn of(id: String) -> Named {
-        let name = readable_name(&id);
-        Named { id, name }
-    }
-
-    fn unnamed(id: String) -> Named {
-        Named {
-            id,
-            name: String::new(),
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct SystemLocale {
-    pub language: Named,
-    pub formats: Named,
+    pub language: String,
+    pub formats: String,
+    pub language_list: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum OldUntilSignOut {
+    Language,
+    Formats,
 }
 
 impl SystemLocale {
     #[must_use]
-    pub(super) fn named(self) -> SystemLocale {
+    pub(super) fn chosen() -> SystemLocale {
+        let text = fs::read_to_string(system_root().join(LOCALE_CONF)).unwrap_or_default();
+        SystemLocale::from_values(|key| {
+            text.lines().find_map(|line| {
+                let (name, value) = line.trim().split_once('=')?;
+                (name == key).then(|| value.trim().trim_matches('"').to_string())
+            })
+        })
+    }
+
+    #[must_use]
+    pub(super) fn of_this_session() -> SystemLocale {
+        SystemLocale::from_values(|key| env::var(key).ok())
+    }
+
+    fn from_values(value_of: impl Fn(&str) -> Option<String>) -> SystemLocale {
+        let language = value_of(LANGUAGE_KEY).unwrap_or_default();
+        let formats = value_of(FORMATS_KEY).unwrap_or_else(|| language.clone());
         SystemLocale {
-            language: Named::of(self.language.id),
-            formats: Named::of(self.formats.id),
+            language,
+            formats,
+            language_list: value_of(LANGUAGE_LIST_KEY),
+        }
+    }
+
+    #[must_use]
+    pub(super) fn formats_follow_language(&self) -> bool {
+        self.formats == self.language
+    }
+
+    #[must_use]
+    pub(super) fn old_in(&self, session: &SystemLocale) -> Option<OldUntilSignOut> {
+        if self.language.is_empty() || session.language.is_empty() {
+            None
+        } else if !same_locale(&self.language, &session.language) {
+            Some(OldUntilSignOut::Language)
+        } else if !same_locale(&self.formats, &session.formats) {
+            Some(OldUntilSignOut::Formats)
+        } else {
+            None
         }
     }
 }
 
+fn same_locale(one: &str, other: &str) -> bool {
+    let plain = |id: &str| id.to_ascii_lowercase().replace('-', "");
+    plain(one) == plain(other)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum FormatsChoice {
+    SameAsLanguage,
+    Of(String),
+}
+
+#[derive(Debug, PartialEq, Eq)]
 pub(super) struct WantedLocale {
     pub language: String,
     pub formats: String,
+    pub replaces_language_list: bool,
 }
 
 impl WantedLocale {
@@ -78,31 +123,37 @@ impl WantedLocale {
     pub(super) fn chosen(
         current: &SystemLocale,
         language: Option<String>,
-        formats: Option<String>,
+        formats: Option<FormatsChoice>,
     ) -> Option<WantedLocale> {
-        let language = match (language, &formats) {
-            (Some(language), _) => language,
-            (None, Some(formats)) if current.language.id.is_empty() => formats.clone(),
-            (None, Some(_)) => current.language.id.clone(),
-            (None, None) => return None,
+        if language.is_none() && formats.is_none() {
+            return None;
+        }
+        let followed = current.formats_follow_language();
+        let replaces_language_list = language.is_some() && current.language_list.is_some();
+        let language = language.unwrap_or_else(|| match &formats {
+            Some(FormatsChoice::Of(formats)) if current.language.is_empty() => formats.clone(),
+            _ => current.language.clone(),
+        });
+        let formats = match formats {
+            Some(FormatsChoice::Of(formats)) => formats,
+            None if !followed => current.formats.clone(),
+            Some(FormatsChoice::SameAsLanguage) | None => language.clone(),
         };
-        let current_formats = (!current.formats.id.is_empty()).then(|| current.formats.id.clone());
-        let formats = formats
-            .or(current_formats)
-            .unwrap_or_else(|| language.clone());
-        Some(WantedLocale { language, formats })
+        Some(WantedLocale {
+            language,
+            formats,
+            replaces_language_list,
+        })
     }
 
     fn assignments(&self) -> Vec<String> {
-        let mut chosen = vec![format!("{LANGUAGE_KEY}={}", self.language)];
-        if self.formats != self.language {
-            chosen.extend(
-                FORMAT_KEYS
-                    .iter()
-                    .map(|key| format!("{key}={}", self.formats)),
-            );
-        }
-        chosen
+        let list = self.replaces_language_list.then_some(LANGUAGE_LIST_KEY);
+        let of_language = [LANGUAGE_KEY].into_iter().chain(list);
+        let of_formats = FORMAT_KEYS.map(|key| format!("{key}={}", self.formats));
+        of_language
+            .map(|key| format!("{key}={}", self.language))
+            .chain(of_formats)
+            .collect()
     }
 }
 
@@ -114,98 +165,26 @@ pub(super) enum LocaleFailure {
     Root(#[from] RootFailure),
 }
 
-fn quoted_value(line: &str, key: &str) -> Option<String> {
-    let (first, rest) = line.trim().split_once(char::is_whitespace)?;
-    (first == key).then(|| rest.trim().trim_matches('"').to_string())
-}
-
-#[must_use]
-pub(super) fn system_locale_ids() -> SystemLocale {
-    let text = fs::read_to_string(LOCALE_CONF).unwrap_or_default();
-    let value_of = |key: &str| {
-        text.lines().find_map(|line| {
-            let (name, value) = line.trim().split_once('=')?;
-            (name == key).then(|| value.trim().trim_matches('"').to_string())
-        })
-    };
-    let language = value_of(LANGUAGE_KEY).unwrap_or_default();
-    let formats = value_of(FORMATS_KEY).unwrap_or_else(|| language.clone());
-    SystemLocale {
-        language: Named::unnamed(language),
-        formats: Named::unnamed(formats),
-    }
-}
-
-#[must_use]
-pub(super) fn system_locale() -> SystemLocale {
-    system_locale_ids().named()
-}
-
 fn supported() -> Vec<String> {
-    let listed = fs::read_to_string(SUPPORTED).unwrap_or_default();
+    let listed = fs::read_to_string(system_root().join(SUPPORTED)).unwrap_or_default();
     listed
         .lines()
-        .filter_map(|line| {
-            let (name, charset) = line.trim().split_once(' ')?;
-            (charset == CHARSET).then(|| name.to_string())
-        })
+        .filter_map(|line| line.trim().split_once(' '))
+        .filter(|(_, charset)| *charset == CHARSET)
+        .map(|(name, _)| name.to_string())
         .collect()
 }
 
-fn source_file(id: &str) -> String {
-    let (base, modifier) = id.split_once('@').unwrap_or((id, ""));
-    let (territory_part, _) = base.split_once('.').unwrap_or((base, ""));
-    if modifier.is_empty() {
-        territory_part.to_string()
-    } else {
-        format!("{territory_part}@{modifier}")
-    }
-}
-
-fn capitalised(word: &str) -> String {
-    let mut letters = word.chars();
-    letters.next().map_or_else(String::new, |first| {
-        first.to_uppercase().chain(letters).collect()
-    })
+#[must_use]
+pub(super) fn with_a_language() -> Vec<String> {
+    let mut listed = supported();
+    listed.retain(|name| !name.starts_with(WITHOUT_LANGUAGE));
+    listed
 }
 
 #[must_use]
-fn readable_name(id: &str) -> String {
-    let source = Path::new(LOCALE_SOURCES).join(source_file(id));
-    let Ok(text) = fs::read_to_string(source) else {
-        return id.to_string();
-    };
-    let field = |key: &str| text.lines().find_map(|line| quoted_value(line, key));
-    let Some(language) = field("language") else {
-        return id.to_string();
-    };
-    let territory = field("territory").unwrap_or_default();
-    let modifier = id
-        .split_once('@')
-        .map(|(_, modifier)| capitalised(modifier));
-    let details: Vec<String> = [Some(territory), modifier]
-        .into_iter()
-        .flatten()
-        .filter(|detail| !detail.is_empty())
-        .collect();
-    if details.is_empty() {
-        language
-    } else {
-        format!("{language} ({})", details.join(", "))
-    }
-}
-
-#[must_use]
-pub(super) fn catalog() -> Vec<Value> {
-    let mut locales: Vec<Named> = supported().into_iter().map(Named::of).collect();
-    locales.sort_by(|one, other| one.name.cmp(&other.name));
-    locales
-        .into_iter()
-        .map(|locale| {
-            let search = format!("{} {}", locale.name, locale.id).to_lowercase();
-            json!({"id": locale.id, "name": locale.name, "search": search})
-        })
-        .collect()
+pub(super) fn root_socket_path() -> PathBuf {
+    system_root().join(ROOT_SOCKET)
 }
 
 pub(super) fn made_by_root(socket: &Path, wanted: &WantedLocale) -> Result<(), LocaleFailure> {
@@ -223,6 +202,7 @@ pub(super) async fn set_through_localed(
     connection: &Connection,
     wanted: &WantedLocale,
 ) -> Result<(), CallError> {
+    permission::granted(connection, SET_LOCALE_ACTION, PASSWORD_ANSWERED_WITHIN).await?;
     let body = (wanted.assignments(), MAY_ASK_PASSWORD);
     let call = Call::may_ask_password("SetLocale", PASSWORD_ANSWERED_WITHIN);
     bus_call::answered(connection, &LOCALED, &call, &body).await
@@ -232,57 +212,98 @@ pub(super) async fn set_through_localed(
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_locale_is_read_from_its_source_without_the_character_set() {
-        assert_eq!(source_file("en_US.UTF-8"), "en_US");
-        assert_eq!(source_file("agr_PE"), "agr_PE");
-        assert_eq!(source_file("ca_ES.UTF-8@valencia"), "ca_ES@valencia");
-        assert_eq!(source_file("sr_RS@latin"), "sr_RS@latin");
+    fn locale(language: &str, formats: &str) -> SystemLocale {
+        SystemLocale {
+            language: language.to_string(),
+            formats: formats.to_string(),
+            language_list: None,
+        }
+    }
+
+    fn wanted(
+        current: &SystemLocale,
+        language: Option<&str>,
+        formats: Option<FormatsChoice>,
+    ) -> (String, String) {
+        let wanted = WantedLocale::chosen(current, language.map(str::to_string), formats).unwrap();
+        (wanted.language, wanted.formats)
+    }
+
+    fn german() -> FormatsChoice {
+        FormatsChoice::Of("de_DE.UTF-8".to_string())
     }
 
     #[test]
-    fn formats_are_set_only_when_they_differ_from_the_language() {
+    fn every_format_is_named_so_none_chosen_before_stays() {
         let same = WantedLocale {
             language: "en_US.UTF-8".into(),
             formats: "en_US.UTF-8".into(),
+            replaces_language_list: false,
         };
-        assert_eq!(same.assignments(), ["LANG=en_US.UTF-8"]);
-        let apart = WantedLocale {
-            language: "en_US.UTF-8".into(),
-            formats: "de_DE.UTF-8".into(),
+        assert_eq!(same.assignments().len(), 6);
+        assert_eq!(same.assignments()[1], "LC_TIME=en_US.UTF-8");
+    }
+
+    #[test]
+    fn a_new_language_replaces_the_list_of_languages_an_older_one_left() {
+        let listed = SystemLocale {
+            language_list: Some("nds_DE:de_DE".to_string()),
+            ..locale("nds_DE", "nds_DE")
         };
-        assert_eq!(apart.assignments().len(), 6);
-        assert_eq!(apart.assignments()[1], "LC_TIME=de_DE.UTF-8");
+        let replaces = |language: Option<&str>, formats| {
+            WantedLocale::chosen(&listed, language.map(str::to_string), formats)
+                .unwrap()
+                .assignments()
+                .contains(&"LANGUAGE=fr_FR.UTF-8".to_string())
+        };
+        assert!(replaces(Some("fr_FR.UTF-8"), None));
+        assert!(!replaces(None, Some(german())));
+    }
+
+    #[test]
+    fn a_new_language_brings_its_formats_unless_others_were_chosen() {
+        let following = locale("en_US.UTF-8", "en_US.UTF-8");
+        assert_eq!(
+            wanted(&following, Some("fr_FR.UTF-8"), None),
+            ("fr_FR.UTF-8".into(), "fr_FR.UTF-8".into())
+        );
+        let apart = locale("en_US.UTF-8", "de_DE.UTF-8");
+        assert_eq!(
+            wanted(&apart, Some("fr_FR.UTF-8"), None),
+            ("fr_FR.UTF-8".into(), "de_DE.UTF-8".into())
+        );
+        assert_eq!(
+            wanted(&apart, None, Some(FormatsChoice::SameAsLanguage)),
+            ("en_US.UTF-8".into(), "en_US.UTF-8".into())
+        );
+        assert_eq!(WantedLocale::chosen(&apart, None, None), None);
     }
 
     #[test]
     fn formats_chosen_without_a_language_become_the_language_too() {
-        let unset = SystemLocale::default();
-        let wanted = WantedLocale::chosen(&unset, None, Some("de_DE.UTF-8".into())).unwrap();
-        assert_eq!(wanted.language, "de_DE.UTF-8");
-        assert_eq!(wanted.formats, "de_DE.UTF-8");
-        let set = SystemLocale {
-            language: Named::unnamed("en_US.UTF-8".into()),
-            formats: Named::unnamed("en_US.UTF-8".into()),
-        };
-        let wanted = WantedLocale::chosen(&set, None, Some("de_DE.UTF-8".into())).unwrap();
-        assert_eq!(wanted.language, "en_US.UTF-8");
-        assert_eq!(wanted.formats, "de_DE.UTF-8");
-        let wanted = WantedLocale::chosen(&unset, Some("fr_FR.UTF-8".into()), None).unwrap();
-        assert_eq!(wanted.formats, "fr_FR.UTF-8");
-        assert!(WantedLocale::chosen(&set, None, None).is_none());
+        assert_eq!(
+            wanted(&SystemLocale::default(), None, Some(german())),
+            ("de_DE.UTF-8".into(), "de_DE.UTF-8".into())
+        );
+        assert_eq!(
+            wanted(&locale("en_US.UTF-8", "en_US.UTF-8"), None, Some(german())),
+            ("en_US.UTF-8".into(), "de_DE.UTF-8".into())
+        );
     }
 
     #[test]
-    fn identification_values_lose_their_quotes() {
+    fn a_session_is_old_until_it_has_the_chosen_language_and_formats() {
+        let session = locale("en_US.utf8", "en_US.utf8");
+        let old = |language: &str, formats: &str| locale(language, formats).old_in(&session);
+        assert_eq!(old("en_US.UTF-8", "en_US.UTF-8"), None);
         assert_eq!(
-            quoted_value("language   \"English\"", "language").as_deref(),
-            Some("English")
+            old("de_DE.UTF-8", "de_DE.UTF-8"),
+            Some(OldUntilSignOut::Language)
         );
         assert_eq!(
-            quoted_value("territory\t\"India\"", "territory").as_deref(),
-            Some("India")
+            old("en_US.UTF-8", "de_DE.UTF-8"),
+            Some(OldUntilSignOut::Formats)
         );
-        assert_eq!(quoted_value("language_x \"No\"", "language"), None);
+        assert_eq!(old("", ""), None);
     }
 }

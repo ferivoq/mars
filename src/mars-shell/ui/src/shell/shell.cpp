@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cstdio>
 #include <malloc.h>
+#include <qpa/qplatformscreen.h>
 
 #include "core/client.h"
 #include "frametiming.h"
@@ -136,6 +137,8 @@ void Shell::screensChanged()
         surface->screensChanged();
     QStringList dressed, bare;
     for (const QScreen *screen : QGuiApplication::screens()) {
+        if (screen->handle()->isPlaceholder())
+            continue;
         if (dresses(screen))
             dressed.append(screen->name());
         else if (m_options.output.isEmpty())
@@ -181,8 +184,7 @@ void Shell::dispatch(const QString &verb, const QString &panel, const QStringLis
     Q_EMIT requested(verb, panel, args);
 }
 
-void Shell::registerIcon(const QString &output, const QString &panel, QQuickItem *item,
-                         bool atEnd)
+void Shell::registerIcon(const QString &output, const QString &panel, QQuickItem *item, bool atEnd)
 {
     m_iconsByOutput[output][panel] = {item, atEnd};
 }
@@ -287,7 +289,6 @@ void Shell::forwardKey(QQuickItem *target, QObject *event)
         return;
     QKeyEvent press(QEvent::KeyPress, event->property("key").toInt(),
                     Qt::KeyboardModifiers(event->property("modifiers").toInt()),
-                    event->property("text").toString(),
-                    event->property("isAutoRepeat").toBool());
+                    event->property("text").toString(), event->property("isAutoRepeat").toBool());
     QCoreApplication::sendEvent(target, &press);
 }

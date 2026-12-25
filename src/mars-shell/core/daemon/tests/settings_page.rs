@@ -99,7 +99,9 @@ fn a_window_that_ends_takes_its_page_with_it() {
         .call("settings.open", json!({"page": "windows"}))
         .unwrap()
         .unwrap();
-    eventually(LONG_WAIT, || snap(&core.socket(), "settings.page") == json!({}));
+    eventually(LONG_WAIT, || {
+        snap(&core.socket(), "settings.page") == json!({})
+    });
     common::remove_dir_if_present(&bin);
 }
 

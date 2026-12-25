@@ -11,7 +11,7 @@ use super::text::Letters;
 use super::text::Text;
 use super::text::Typos;
 
-const VERBS: [(&str, &str); 27] = [
+const VERBS: [(&str, &str); 31] = [
     ("on", "on"),
     ("enable", "on"),
     ("start", "on"),
@@ -39,7 +39,13 @@ const VERBS: [(&str, &str); 27] = [
     ("skip", "next"),
     ("previous", "previous"),
     ("prev", "previous"),
+    ("call", CALL_VERB),
+    ("dial", CALL_VERB),
+    ("ring", CALL_VERB),
+    ("message", MESSAGE_VERB),
 ];
+pub(super) const CALL_VERB: &str = "call";
+pub(super) const MESSAGE_VERB: &str = "message";
 pub(super) const FILLER: [&str; 20] = [
     "turn", "switch", "set", "to", "the", "my", "a", "an", "please", "toggle", "use", "at", "of",
     "for", "it", "and", "change", "make", "put", "go",
@@ -53,7 +59,7 @@ const TITLE_WEIGHT: f64 = 1.0;
 const OTHER_NAMES_WEIGHT: f64 = 0.97;
 const MAX_PERCENT: i64 = 100;
 
-fn verb(word: &str) -> Option<&'static str> {
+pub(super) fn verb(word: &str) -> Option<&'static str> {
     VERBS
         .iter()
         .find(|(said, _)| *said == word)
@@ -96,6 +102,7 @@ pub(super) struct Thing {
     pub sub: String,
     pub verbs: BTreeSet<&'static str>,
     pub stated: bool,
+    pub needs_name: bool,
     pub weight: f64,
     pub takes_level: bool,
     pub level: Option<i64>,
@@ -120,6 +127,7 @@ impl Thing {
             sub: String::new(),
             verbs: BTreeSet::new(),
             stated: false,
+            needs_name: false,
             weight: 1.0,
             takes_level: false,
             level: None,
@@ -157,6 +165,12 @@ impl Thing {
     #[must_use]
     pub(super) fn stated(mut self) -> Thing {
         self.stated = true;
+        self
+    }
+
+    #[must_use]
+    pub(super) fn needs_name(mut self) -> Thing {
+        self.needs_name = true;
         self
     }
 
@@ -228,7 +242,8 @@ fn answers(thing: &Thing, query: &Query, verb_shared: bool) -> bool {
     let states_without_its_verb = thing.stated && !verb_shared;
     let number_for_no_level =
         query.number.is_some() && !thing.takes_level && query.nouns.is_empty();
-    !(does_another_verb || states_without_its_verb || number_for_no_level)
+    let unnamed = thing.needs_name && query.nouns.is_empty();
+    !(does_another_verb || states_without_its_verb || number_for_no_level || unnamed)
 }
 
 fn percent(n: i64) -> u8 {

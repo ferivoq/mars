@@ -26,3 +26,11 @@ pub(crate) struct ReplyFile<'a> {
     pub(crate) path: &'a str,
     pub(crate) caption: &'a str,
 }
+
+#[derive(Clone, Copy)]
+pub(crate) struct PrivateReply<'a> {
+    pub(crate) group: &'a str,
+    pub(crate) message: &'a str,
+    pub(crate) text: &'a str,
+    pub(crate) preview: bool,
+}

@@ -7,29 +7,59 @@ boot unit) owns the trial and the way back; this file is the contract between th
 ## Topic `drivers` (state, only while followed)
 
 ```
-{ready: b, summary: s, online: b, restart: "none"|"to_use"|"to_finish",
- trial: trial|null, off: off|null,
- groups: [{kind: "graphics"|"network"|"sound"|"fingerprint"|"camera"|"processor",
-           devices: [device]}]}
-device = {id: "pci:0000:01:00.0"|"usb:1c7a:05a5"|"acpi:OVTI08F4"|"cpu", name: s,
-          driver: s, (the "now" line, in words) note: s|null, choices: [choice]}
-choice = {id: "builtin"|"nvidia"|"wl"|"microcode"|ENTRY_ID, label: s, why: s,
-          link: s|null (a catalog entry's page), warn: s|null,
-          in_use: b, installed: b, recommended: b, part_of_mars: b,
+{ready: b, online: b, laptop: b, devices: [device],
+ fixes: [{id, part: s, summary: s}] (about::hardware_fixes: what mars-hw set up here)}
+device = {id: "pci:0000:01:00.0"|"usb:1c7a:05a5"|"acpi:OVTI08F4"|"cpu",
+          kind: "graphics"|"network"|"sound"|"fingerprint"|"bluetooth"|"camera"|"processor",
+          heading: s (the kind in words), name: s,
+          about: s ("Graphics, runs the desktop"; ", firmware missing"; a processor's ", newer
+          fixes load at the next restart"),
+          module: s|null (what drives it: a kernel module, a libfprint fork's or the microcode
+          package; null is no driver), card: card|null, choices: [choice]}
+card   = {text: s, note: s|null, actions: [{do: "change"|"keep"|"again"|"restart"
+          |"add_fingerprint"|"store", label: s, primary: b, choice: s|null (of a change)}]}
+choice = {id: "builtin"|"nvidia"|"rest"|"wl"|"microcode"|ENTRY_ID, label: s,
+          in_use: b, installed: b, recommended: b,
           restart: "none"|"to_use"|"to_finish",
           action: "use"|"install"|"remove"|null, unavailable: s|null}
+```
+
+`drivers.trial` carries:
+
+```
 trial = {device: "pci:…", to: s (module), from: s (module), boots: n, started: n (unix s),
-         bound: b (to is bound to the device now)}
+         stage: "to_restart"|"running"|"not_running"}
 off   = {why: "unkept"|"session_failed"|"no_module"|"by_hand", kernel: s|null, at: n}
 ```
 
-- `summary`: "Everything here works with the drivers built into Mars." / "One driver is
-  recommended for this computer." / "Restart to finish changing drivers." (restart wins).
+- `stage`: `to_restart` while `boots` is 0, whatever drives the card: the trial is the restart, and
+  until then the old driver still being bound says nothing about the new one. After it,
+  `running` when `to` is bound to the device, else `not_running`.
+- A device has a `card` when it needs something or has a choice; core decides its words and its
+  buttons, so the page only draws them. Everything else is a plain row. NVIDIA's card is one of
+  the `Standing`s in nvidia_card.rs, read in this order: from elsewhere (loaded, none of Mars's
+  three packages installed, and the running kernel's `modules.dep` lists the module: an AUR
+  package or NVIDIA's installer, left alone), too old, not installed (removed and still loaded,
+  signed drivers only, offered), its trial's `stage`, `off` and why, running, waiting for a
+  restart, not running. While a trial didn't start or the driver isn't running, nvidia-utils
+  still blacklists nouveau, so the card may have no driver at all: the words follow what is
+  bound. Off for want of a module, choice `rest` installs what the other kernels lack (their
+  prebuilt package, or their headers for DKMS); from a prebuilt package to DKMS takes Remove and
+  Install, since the two conflict. Broadcom's is `wl_card` (module_drivers.rs), a catalog driver's is in
+  catalog_devices.rs, the processor's (microcode missing) in devices.rs.
+- `runs the desktop` (graphics.rs) is the one card of a hybrid whose built-in panel (an eDP, LVDS
+  or DSI connector) is connected; with none or several, nothing is said.
+- A hybrid with a battery also says whether NVIDIA's card sleeps (`power/runtime_status`, whose
+  read never wakes a device). sysfs sends no change for it, so it alone is read again every 5 s,
+  only while the page is followed and NVIDIA's driver drives the card.
+- Bluetooth (USB interface e0/01/01, PCI class 0x0d11) and cameras (USB interface 0e/01, an IPU of
+  PCI class 0x0480) are listed only (listed_only.rs), unless a catalog entry already has them. A
+  USB name is the device's own `product` or `usb.ids`' (Bluetooth the other way round: its own is
+  often "Wireless_Device").
 - `online` false: every `action` is still listed; the page disables it with "Connect to the
   internet to change drivers" (a remove works offline, so only installs are disabled).
-- Only groups with a device are listed. A device has choices only when there is something to
-  choose; `driver` always says what drives it now ("Built-in driver (i915)", "NVIDIA driver
-  620.73", "No driver", "Built-in driver, firmware missing").
+- Devices are in the kinds' order above. A device has choices only when there is something to
+  choose.
 - `action`: `install` on a choice whose packages are missing; `remove` on an installed choice
   other than builtin; `use` on builtin while another choice is installed (the same plan as that
   choice's remove); null otherwise. An installed choice that isn't loaded yet needs a restart,
@@ -57,8 +87,6 @@ drivers-v1.toml`, none when no state folder can be named) and the one Mars ships
 (`newest_valid`); entries the lenient reader skips are logged. Read on every page read. Tests
 place both under `Places::under` with `fetched_file_in`/`shipped_file_in`.
 - Only `fingerprint` and `camera` entries are shown; entries of the other kinds are skipped.
-  The entry's `why` (its https page) is the choice's `link`; the choice's `why` is a fixed
-  sentence per kind.
 - Hardware: USB devices from `/sys/bus/usb/devices/*` (`idVendor`/`idProduct`; interfaces have
   neither), PCI functions (`vendor`/`device`, every class), ACPI devices with a `hid` whose
   `status` has bit 0 (present) set or no `status` (`/sys/bus/acpi/devices/*`), each as the
@@ -80,24 +108,20 @@ place both under `Places::under` with `fetched_file_in`/`shipped_file_in`.
   not installed: not listed.
 - Not installed, and the repo's stock package has reached `stock_from` while the local one
   hasn't: nothing is offered, since a system update brings the support. The device is listed
-  with no choices and the note "A system update adds support for this device." (the same
-  device `note` the page shows for an NVIDIA card with no usable driver). Once the local one
+  with no choices and a card that opens the Store. Once the local one
   has reached it too, the device is not listed.
 - Installed (every package): the list then is the fork's, so it can't judge stock. **Retired**
   only when the entry has `stock_from` and the repo's version of `Driver::stock_package` is
-  `vercmp` >= it: builtin recommended and `part_of_mars`, its `why` "The standard driver
-  supports this device now."; the entry is not recommended. Without `stock_from`: **in use**
+  `vercmp` >= it: builtin recommended, and the card offers the switch; the entry is not recommended. Without `stock_from`: **in use**
   (`remove`, builtin `use`) forever.
 - Builtin is `installed` when every one of `replaces` is (always, with none): an installed entry
-  conflicts with them, so a retired entry's builtin is recommended and not installed, and the
-  summary counts it as the one recommended driver.
+  conflicts with them, so a retired entry's builtin is recommended and not installed.
 - `in_use`, as for nvidia and wl: module entries, builtin while the stock `module` is bound and
   the entry while its `offered_module` is; libfprint entries, the entry while installed
   (fprintd loads the library) and builtin never (a reader stock covers isn't listed).
 - Partly installed is not installed: `install` asks for the missing packages only.
-- `driver`: "NAME driver" while installed; else a camera on PCI or ACPI with another module
-  bound says "Built-in driver (MODULE)"; else "No driver". Builtin is "Standard driver"
-  (fingerprint) or "Built-in driver" (camera).
+- `module`: a libfprint entry's first package while installed, else the module bound to the
+  device. Builtin is "Standard driver" (fingerprint) or "Built-in driver" (camera).
 - `restart`: libfprint entries `none` (fprintd's hook, below). Module entries
   `Restart::of_module` as nvidia/wl, loaded meaning `offered_module` is bound: installed after
   boot and not bound → `to_use`; not installed and still bound → `to_finish`.
@@ -121,7 +145,8 @@ whatever became of the note; an observing core posts nothing and records nothing
 notify refused (restarting, queue full) or never answered is not recorded, and its device
 counts as unseen, so the next look reads everything again; the posts that did go through are
 recorded all the same. A record that exists but can't be read (anything but missing) means
-no posts and no write, logged once until a look reads it again.
+no posts and no write, logged once until a look reads it again. The record file and the post
+are `util::offered_record`, which ext's offer of a device's extension uses too.
 - Looked at once when core starts, when the fetched catalog changes, when pacman's `db.lck`
   is deleted (every transaction ends so, a sync db refresh included: a driver removed, or its
   package newly in a repo), and when device changes settle (the page's uevents and settling). Each look reads only the catalog and the attached
@@ -134,12 +159,19 @@ no posts and no write, logged once until a look reads it again.
 ## Topic `drivers.trial` (state, always)
 
 `{trial: trial|null, off: off|null}`: the same two values, from an inotify on
-`/var/lib/mars-drivers`, so the notice needs no page. While `trial` is set, core posts a
+`/var/lib/mars-drivers`, so the notice needs no page. Once the
+trial's restart has happened (`stage` isn't `to_restart`), core posts a
 critical notice once per trial per core run (key `mars-drivers-trial`, so it stays until
-answered) and withdraws it when `trial` goes: "Trying NVIDIA's driver. Keep it?" with Keep and Go back, or, while the driver is
-not bound, "NVIDIA's driver didn't start." with Go back only. Answers come back as
+answered) and withdraws it when `trial` goes: "Trying NVIDIA's driver. Keep it?" with Keep and Go back,
+or, when `not_running`, "NVIDIA's driver didn't start" with Go back only. Answers come back as
 `drivers.note_answered {id, key}`: Keep runs `drivers.keep`, Go back (and a driver offer's
 `default` or `open`) opens Settings > Drivers.
+
+When `off` is `unkept` or `session_failed`, core also says "Back on the built-in driver" (key
+`mars-drivers-back`, click opens Settings > Drivers), critical so it outlasts the lock screen at login, and withdraws it
+when `off` goes. It is said
+once per `at`, kept in `$XDG_STATE_HOME/mars/drivers-went-back`, so later logins stay quiet; an
+observing core says nothing.
 
 ## Commands
 
@@ -151,8 +183,20 @@ not bound, "NVIDIA's driver didn't start." with Go back only. Answers come back 
   Errors: `not_found` (no such device or choice), `refused` (the choice can't be used: its
   `unavailable`), the Store's codes.
 - `drivers.keep {}` *acts* → `{}`: `systemctl start --no-ask-password mars-drivers-keep.service`;
-  `refused` while the trial's driver isn't bound (Keep would keep a driver that didn't start).
-- Go back is `drivers.plan {device, choice: "builtin"}`: the remove of the trial's packages,
+  `refused` unless the trial is `running` (Keep would keep a driver nobody has tried, or one that
+  didn't start).
+- `drivers.again {}` *acts* → `{}`: starts `mars-drivers-again.service`, which turns the mask off
+  and starts a new trial (`boots=0`) from the next start; the page restarts after it. Someone who
+  isn't an admin is asked for an admin's password. `not_found`
+  while nothing is off, `refused` while `why` is `no_module` (the hook turns it on itself).
+- `drivers.report {}` → `{text}`: the parts and what drives them, the trial, the installed driver
+  packages, and this start's kernel warnings of those drivers (the start before's too once a trial
+  went back). A kernel line is kept only when a listed module wrote it (its first word, or a
+  bracketed `[nvidia_drm]`), so device names in input or USB lines never get in; lines with a
+  serial number are dropped, and the rest and the parts' names go through About's redaction
+  (`about::report::private_words`, core/redaction). At most 40 lines a start.
+- Go back is `drivers.plan {device, choice: "builtin"}`: the remove of NVIDIA's installed
+  packages (not the trial's list, which Try again writes without the video-decode one),
   which reads only pacman's local db, so it works offline.
 
 ## Trial state (written by root, read by core)
@@ -179,14 +223,22 @@ boots=0
   `vmlinuz` that a package owns (pacman's local db lists it), one per `pkgbase`; a folder left
   behind for the running kernel isn't one.
 - `boots` counts boots that started with the trial in place: the boot unit (before
-  `systemd-modules-load` and `systemd-udev-trigger`) adds one. When the new value is 2 it applies the mask (`why=unkept`)
-  and deletes `trial`, on that same boot. So the restart after the install is boot 1 (the
-  trial), and one more restart without Keep goes back: the sheet says "If the screen stays dark,
-  restart once more and Mars goes back to the built-in driver."
+  `systemd-udevd`, `systemd-modules-load` and `systemd-udev-trigger`; udevd reads the modprobe
+  files as it starts and rechecks them only every few seconds, so a later write is missed by the
+  coldplug) adds one. It stays active once run
+  (`RemainAfterExit=yes`): a second job can pull it in again later in the same boot (seen on a
+  hybrid laptop, 1.3 s after the first run), and a oneshot that went inactive runs again: one
+  boot counted as two and masked the driver on the trial's own boot. When the new value is 2 it
+  applies the mask (`why=unkept`) and deletes `trial`, on that same boot. So the restart after the
+  install is boot 1 (the trial), and one more restart without Keep goes back: the card says to
+  hold the power button and start again if the screen stays dark.
 - `mars-session@`'s OnFailure applies the mask and restarts (`why=session_failed`), only once
   the trial has booted (`boots` >= 1) and `device` is bound to `to`; otherwise it does nothing.
-- `mars-drivers-keep.service` deletes `trial`; the active local session may start it without a
-  password (polkit rule). Nothing keeps by itself.
+- `mars-drivers-keep.service` deletes `trial`, only once it has booted and `device` is bound to
+  `to`; `mars-drivers-again.service` removes `off` and writes a new `trial`, only while a provider
+  is installed with a module for every kernel (it only removes `off` when NVIDIA's driver still
+  drives the card). The active local session may start Keep without a password, an admin's also
+  Try again (polkit rule). Nothing keeps by itself.
 
 `off` (0644), present while the mask applies:
 ```
@@ -197,7 +249,11 @@ at=1765000000
 - `why`: `unkept` (boot counter), `session_failed` (OnFailure), `no_module` (the hook found an
   installed kernel without the module; `kernel` names it), `by_hand` (`mars-drivers off` on a
   TTY). The hook removes `off` once every kernel has the module again only when `why` is
-  `no_module`; any other `off` stays until Go back removes the packages or `mars-drivers on`.
+  `no_module`; any other `off` stays until Go back removes the packages, Try again or
+  `mars-drivers on`.
+- `trial=waits` beside `no_module`: nobody has kept this driver yet (its trial was ended by a
+  kernel without the module, or it was installed without one). When the hook removes that `off` it
+  writes a new `trial`, so a driver never loads for the first time without the way back.
 - The modprobe files follow the state and live in `/run/modprobe.d` (mkinitcpio's `modconf`
   copies `/etc/modprobe.d` and `/usr/lib/modprobe.d` into the boot image, not `/run`; nothing
   in `/etc/modprobe.d` is ever written). Each change to the state writes them at once, and the
@@ -225,15 +281,14 @@ at=1765000000
 
 - PCI functions from `/sys/bus/pci/devices/*`: `class`, `vendor`, `device` (read by
   `util::pci`, as About, Activity and Dictation read theirs), `modalias`, the `driver` link's
-  name. Nothing else under the device is read: `power/` is never touched, so a
-  sleeping NVIDIA card stays asleep. Groups by class: 0x0300/0x0302 graphics, 0x0280 network,
-  0x0401/0x0403 sound; Bluetooth (USB) isn't listed. USB and ACPI devices only through the
-  catalog (above). Names from hwdata's `pci.ids`, the
-  bracketed name as About shows it. A hybrid is a machine with more than one graphics function.
+  name, a hybrid's connectors and `power/runtime_status` (above). None of these wakes a
+  sleeping NVIDIA card; its config space and `power/control` are never touched. Kinds by class:
+  0x0300/0x0302 graphics, 0x0280 network, 0x0401/0x0403 sound; ACPI devices only through the
+  catalog (above). Names from hwdata's `pci.ids`, the bracketed name as About shows it, with its
+  maker in front (makers.rs). A hybrid is a machine with more than one graphics function.
 - NVIDIA cut: device id >= 0x1e00 (Turing on) on a display-class function gets the NVIDIA
-  choice; older ones get none and the note "NVIDIA no longer makes a driver Mars can use for
-  this card." Recommended on every Turing+ card (owner); `warn` on a hybrid (another GPU in the
-  machine): "Uses more battery: apps that use graphics can wake the NVIDIA card."
+  choice; older ones get none and a card that says so. Recommended on every
+  Turing+ card (owner).
 - Packages: when every installed kernel (above) is `linux` or
   `linux-lts`, `nvidia-open` / `nvidia-open-lts` for each; otherwise `nvidia-open-dkms` alone
   plus `PKGBASE-headers` for every kernel (the prebuilt and dkms packages both provide and
@@ -244,7 +299,7 @@ at=1765000000
   Store's "behind the mirrors" check can't see that the kernel it needs is newer.
 - Signed-only systems: `/sys/kernel/security/lockdown` with `[integrity]` or
   `[confidentiality]`, or `/sys/module/module/parameters/sig_enforce` = `Y` → the NVIDIA and
-  wl choices are `unavailable`: "This system only loads signed drivers".
+  wl choices are `unavailable`, and the card says so.
 - Broadcom `wl`: the only hand table (`out_of_tree.rs`), because Arch packages carry no
   modalias data. Offered for a Broadcom 0x0280 function with no bound driver whose `modalias`
   no pattern of the running kernel's `modules.alias` matches (`*` and `?` only; read only for
@@ -254,8 +309,7 @@ at=1765000000
   `broadcom-wl` when every kernel is `linux`, else `broadcom-wl-dkms` + headers (they conflict).
 - Firmware: `linux-firmware` and `sof-firmware` are part of Mars (packages.txt). A device whose
   driver logged "Direct firmware load for FILE failed" this boot (`journalctl --dmesg --boot
-  --grep`, once per page open; the journal is readable by `wheel`) says "Built-in driver
-  (MODULE), firmware missing"; no package is offered. Unchecked on real hardware: a driver
+  --grep`, once per page open; the journal is readable by `wheel`) says ", firmware missing"; no package is offered. Unchecked on real hardware: a driver
   that tries newer firmware names first and logs each miss with the warning variant would
   show as missing too.
 - Microcode: `intel-ucode`/`amd-ucode` by `/proc/cpuinfo`'s vendor, as an install choice when

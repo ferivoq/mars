@@ -53,10 +53,13 @@
 #define VA_TRIAL_TIMEOUT (3 * GST_SECOND)
 #define VA_TRIAL                                                                                                         \
 	"videotestsrc num-buffers=2 ! video/x-raw,format=NV12,width=64,height=64,framerate=30/1 ! "                      \
-	"vapostproc video-direction=horiz ! video/x-raw(memory:VAMemory),format=NV12,width=32,height=32 ! tee name=t "  \
-	"t. ! queue ! vapostproc ! video/x-raw,format=YUY2,width=32,height=32 ! fakesink sync=false "                    \
-	"t. ! queue ! vacompositor start-time-selection=first ! "                                                        \
-	"video/x-raw,format=NV12,width=32,height=32,framerate=30/1 ! fakesink sync=false"
+	"vapostproc video-direction=horiz ! video/x-raw(memory:VAMemory),format=NV12,width=32,height=32 ! "              \
+	"vacompositor start-time-selection=first ! "                                                                     \
+	"video/x-raw,format=NV12,width=32,height=32,framerate=30/1 ! fakesink name=arrived sync=false"
+#define VA_YUY2_TRIAL                                                                                                    \
+	"videotestsrc num-buffers=2 ! video/x-raw,format=NV12,width=64,height=64,framerate=30/1 ! "                      \
+	"vapostproc ! video/x-raw(memory:VAMemory),format=NV12,width=32,height=32 ! "                                    \
+	"vapostproc ! video/x-raw,format=YUY2,width=32,height=32 ! fakesink name=arrived sync=false"
 
 struct stream;
 
@@ -113,6 +116,7 @@ struct plan {
 	const char *source;
 	bool effects;
 	bool gpu;
+	bool gpu_finishes;
 	bool framed;
 	const char *turn_options;
 	const char *turn;
@@ -129,6 +133,7 @@ struct stream {
 	GstElement *pipeline;
 	GstElement *hal;
 	GstElement *post;
+	GstElement *balance;
 	GstElement *fitted;
 	GstElement *turn;
 	GstElement *feed;
@@ -143,6 +148,7 @@ struct stream {
 	struct framer *framer;
 	struct fence sight;
 	bool gpu;
+	bool gpu_finishes;
 	bool can_frame;
 	struct denoiser *denoiser;
 	GstVideoInfo frame_info;
@@ -262,14 +268,15 @@ static void apply_choices(struct stream *s)
 {
 	struct choices choices = in_effect(&s->choices);
 	const double *v = choices.value;
+	GstElement *look = s->balance ? s->balance : s->post;
 	if (s->turn)
 		gst_util_set_object_arg(G_OBJECT(s->turn), "video-direction", turn_direction(s));
 	set_number(s->hal, "ev", v[SETTING_EXPOSURE]);
 	set_number(s->hal, "wdr-level", WDR_NEUTRAL + v[SETTING_SHADOWS]);
 	apply_warmth(s->hal, v[SETTING_WARMTH]);
-	set_number(s->post, "saturation", v[SETTING_SATURATION] / 100);
-	set_number(s->post, "contrast", v[SETTING_CONTRAST] / 100);
-	set_number(s->post, "brightness", s->gpu ? v[SETTING_BRIGHTNESS] : v[SETTING_BRIGHTNESS] / CPU_BRIGHTNESS_SCALE);
+	set_number(look, "saturation", v[SETTING_SATURATION] / 100);
+	set_number(look, "contrast", v[SETTING_CONTRAST] / 100);
+	set_number(look, "brightness", s->balance ? v[SETTING_BRIGHTNESS] / CPU_BRIGHTNESS_SCALE : v[SETTING_BRIGHTNESS]);
 	set_number(s->post, "skin-tone", SKIN_TONE_OFF + SKIN_TONE_SPAN * v[SETTING_SKIN] / 100);
 	g_atomic_int_set(&s->denoise_percent, (gint)v[SETTING_DENOISE]);
 	set_number(s->post, "sharpen", sharpen_for(v[SETTING_SHARPNESS]));
@@ -348,12 +355,22 @@ static bool element_exists(const char *name)
 	return true;
 }
 
-static bool va_works(void)
+static bool picture_arrived(GstElement *trial)
 {
-	if (!element_exists("vapostproc") || !element_exists("vacompositor"))
+	GstElement *sink = named(trial, "arrived");
+	GstSample *last = NULL;
+	g_object_get(sink, "last-sample", &last, NULL);
+	gst_object_unref(sink);
+	if (!last)
 		return false;
+	gst_sample_unref(last);
+	return true;
+}
+
+static bool trial_works(const char *description)
+{
 	GError *error = NULL;
-	GstElement *trial = gst_parse_launch(VA_TRIAL, &error);
+	GstElement *trial = gst_parse_launch(description, &error);
 	if (error) {
 		g_error_free(error);
 		if (trial)
@@ -364,7 +381,7 @@ static bool va_works(void)
 	if (gst_element_set_state(trial, GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE) {
 		GstBus *bus = gst_element_get_bus(trial);
 		GstMessage *end = gst_bus_timed_pop_filtered(bus, VA_TRIAL_TIMEOUT, GST_MESSAGE_EOS | GST_MESSAGE_ERROR);
-		works = end && GST_MESSAGE_TYPE(end) == GST_MESSAGE_EOS;
+		works = end && GST_MESSAGE_TYPE(end) == GST_MESSAGE_EOS && picture_arrived(trial);
 		if (end)
 			gst_message_unref(end);
 		gst_object_unref(bus);
@@ -372,6 +389,26 @@ static bool va_works(void)
 	gst_element_set_state(trial, GST_STATE_NULL);
 	gst_object_unref(trial);
 	return works;
+}
+
+static bool va_works(void)
+{
+	return element_exists("vapostproc") && element_exists("vacompositor") && trial_works(VA_TRIAL);
+}
+
+static bool va_adjusts_colour(void)
+{
+	GstElement *post = gst_element_factory_make("vapostproc", NULL);
+	if (!post)
+		return false;
+	bool adjusts = g_object_class_find_property(G_OBJECT_GET_CLASS(post), "saturation") != NULL;
+	gst_object_unref(post);
+	return adjusts;
+}
+
+static bool va_finishes(void)
+{
+	return va_adjusts_colour() && trial_works(VA_YUY2_TRIAL);
 }
 
 static bool hal_available(void)
@@ -593,7 +630,8 @@ static char *mode_caps(const struct mode *mode)
 				   mode->interval_den, mode->interval_num);
 }
 
-static char *usb_source(const char *device, const struct mode *mode, int width, int height, bool effects, bool gpu)
+static char *usb_source(const char *device, const struct mode *mode, int width, int height, bool effects, bool gpu,
+			bool gpu_finishes)
 {
 	bool jpeg = is_jpeg(mode->format);
 	bool va = gpu && jpeg && element_exists("vajpegdec");
@@ -609,7 +647,9 @@ static char *usb_source(const char *device, const struct mode *mode, int width, 
 		source = g_strdup_printf("v4l2src device=\"%s\" ! %s", device, caps);
 	} else {
 		const char *to_yuy2 = !jpeg ? "videoconvertscale add-borders=true"
-					  : va  ? "jpegparse ! vajpegdec ! vapostproc add-borders=true"
+					  : va && gpu_finishes
+						? "jpegparse ! vajpegdec ! vapostproc add-borders=true"
+					  : va  ? "jpegparse ! vajpegdec ! vapostproc ! video/x-raw,format=NV12 ! videoconvertscale add-borders=true"
 						: "jpegparse ! jpegdec ! videoconvertscale add-borders=true";
 		source = g_strdup_printf("v4l2src device=\"%s\" ! %s ! %s ! video/x-raw,format=YUY2,width=%d,height=%d", device,
 					 caps, to_yuy2, width, height);
@@ -635,20 +675,22 @@ static char *pipeline_description(const struct plan *p)
 	const char *plain = "camera";
 	GString *description = g_string_new(p->source);
 	if (p->effects && p->gpu) {
+		const char *look = p->gpu_finishes ? "" : "vapostproc ! video/x-raw,format=NV12 ! videobalance name=balance ! ";
+		const char *written = p->gpu_finishes ? "vapostproc" : "videoconvertscale";
 		char *framed_size = p->framed ? g_strdup_printf(",width=%d,height=%d", p->width, p->height) : g_strdup("");
 		g_string_append_printf(description,
 			" ! vapostproc name=turn %svideo-direction=%s ! "
 			"video/x-raw(memory:VAMemory),format=NV12,width=%d,height=%d,pixel-aspect-ratio=1/1 ! tee name=camera "
-			"camera. ! %s ! vapostproc name=post%s ! video/x-raw(memory:VAMemory),format=NV12%s ! tee name=looked "
-			"looked. ! %s ! vapostproc ! video/x-raw,format=YUY2,width=%d,height=%d ! %s",
+			"camera. ! %s ! vapostproc name=post%s ! video/x-raw(memory:VAMemory),format=NV12%s ! %stee name=looked "
+			"looked. ! %s ! %s ! video/x-raw,format=YUY2,width=%d,height=%d ! %s",
 			p->turn_options, p->turn, p->work_width, p->work_height, branch,
-			p->framed ? " disable-passthrough=true" : "", framed_size, branch, p->width, p->height, out);
+			p->framed ? " disable-passthrough=true" : "", framed_size, look, branch, written, p->width, p->height, out);
 		g_free(framed_size);
 	} else if (p->effects) {
 		g_string_append_printf(description,
 			" ! videoflip name=turn video-direction=%s ! videoconvertscale add-borders=true ! "
 			"video/x-raw,format=I420,width=%d,height=%d,pixel-aspect-ratio=1/1 ! tee name=camera "
-			"camera. ! %s ! videobalance name=post ! tee name=looked "
+			"camera. ! %s ! videobalance name=balance ! tee name=looked "
 			"looked. ! %s ! videoconvertscale ! video/x-raw,format=YUY2,width=%d,height=%d ! %s",
 			p->turn, p->work_width, p->work_height, branch, branch, p->width, p->height, out);
 	} else if (p->preview_socket) {
@@ -669,7 +711,7 @@ static char *pipeline_description(const struct plan *p)
 			"looked. ! %s name=look_branch ! valve name=look_gate drop=true ! %s ! stack.sink_1 "
 			"%s name=stack start-time-selection=first sink_1::ypos=%d ! "
 			"video/x-raw,format=NV12,width=%d,height=%d,framerate=%s ! "
-			"shmsink name=preview socket-path=\"%s\" wait-for-connection=false sync=false async=false",
+			"shmsink name=preview socket-path=\"%s\" wait-for-connection=false enable-last-sample=false sync=false async=false",
 			plain, branch, picture, branch, picture, p->gpu ? "vacompositor" : "compositor", PREVIEW_HEIGHT,
 			PREVIEW_WIDTH, 2 * PREVIEW_HEIGHT, p->rate, p->preview_socket);
 		g_free(picture);
@@ -1424,6 +1466,7 @@ int main(int argc, char **argv)
 	bool hal = options.kind == BUILTIN && hal_available();
 	s.source_name = options.kind == LINK ? "remote" : options.kind == USB ? "v4l2" : hal ? "intel" : "libcamera";
 	s.gpu = va_works();
+	s.gpu_finishes = s.gpu && va_finishes();
 	fprintf(stderr, "mars-camera-stream %s: %s\n", options.camera,
 		s.gpu ? "drawing on the GPU (VA-API)" : "drawing on the processor: VA-API can't turn and stack pictures here");
 
@@ -1479,7 +1522,8 @@ int main(int argc, char **argv)
 		fprintf(stderr, "mars-camera-stream %s: %c%c%c%c %dx%d at %.2f fps, written as %dx%d\n", options.camera,
 			(int)(fourcc & 0xff), (int)(fourcc >> 8 & 0xff), (int)(fourcc >> 16 & 0xff), (int)(fourcc >> 24), pick.best.width,
 			pick.best.height, pick.best.fps, s.width, s.height);
-		source = usb_source(options.device, &pick.best, s.width, s.height, s.choices.effects, s.gpu);
+		source = usb_source(options.device, &pick.best, s.width, s.height, s.choices.effects, s.gpu,
+				    s.gpu_finishes);
 		effects = s.choices.effects;
 		capture_width = pick.best.width;
 		capture_height = pick.best.height;
@@ -1497,6 +1541,7 @@ int main(int argc, char **argv)
 		.source = source,
 		.effects = effects,
 		.gpu = s.gpu,
+		.gpu_finishes = s.gpu_finishes,
 		.framed = framed,
 		.turn_options = turn_options,
 		.turn = turn_direction(&s),
@@ -1521,13 +1566,15 @@ int main(int argc, char **argv)
 	g_free(description);
 	s.hal = named(s.pipeline, "hal");
 	s.post = named(s.pipeline, "post");
+	s.balance = named(s.pipeline, "balance");
 	s.fitted = named(s.pipeline, "fitted");
 	s.turn = named(s.pipeline, "turn");
 	s.feed = named(s.pipeline, "feed");
 	s.plain_gate = named(s.pipeline, "plain_gate");
 	s.look_gate = named(s.pipeline, "look_gate");
-	if (s.post && !s.gpu)
-		fprintf(stderr, "mars-camera-stream %s: skin tone and sharpness need VA-API; left out\n", options.camera);
+	if (s.balance)
+		fprintf(stderr, "mars-camera-stream %s: this graphics chip can't adjust or write the picture; the processor does, "
+				"without skin tone and sharpness\n", options.camera);
 	name_libcamera_sensor(&s, options.camera);
 	set_preview_perms(&s);
 	if (s.framer)

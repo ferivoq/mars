@@ -7,171 +7,96 @@ SettingsPage {
     readonly property var link: linkTopic.data
     readonly property bool known: link.present !== undefined
     readonly property bool present: !!link.present
-    readonly property var devices: link.devices ?? []
-    readonly property var pairing: link.pairing ?? null
-    readonly property bool paired: pairing !== null && pairing.ended === "paired"
-    property bool pairedFolded: false
-    readonly property var livePairing: paired && pairedFolded ? null : pairing
-    readonly property var setup: link.setup ?? null
-    readonly property bool settingUp: setup !== null && setup.state !== "off"
-    readonly property bool groupDead: present && link.group?.state === "error"
-    readonly property bool pairingShown: livePairing !== null
-    readonly property bool cardOpen: livePairing !== null && ((livePairing.rows ?? []).length > 0 || livePairing.asking !== null || livePairing.ended !== "")
-    property var shownPairing: ({})
+    readonly property var drawn: (arrangementTopic.data.paired ?? []).concat(arrangementTopic.data.devices ?? [])
+    readonly property var devices: (link.devices ?? []).map(device => pictured(device))
+    readonly property bool listed: present && !!link.devices
+    readonly property var keys: (link.devices ?? []).map(device => device.key)
+    readonly property var chosen: devices.find(device => device.key === picked) ?? null
+    readonly property bool anyAway: devices.some(device => device.link === "")
+    readonly property bool looking: devices.some(device => device.look === "looking")
+    readonly property var preferences: link.preferences ?? null
+    readonly property alias pageMenu: menu
+    property string picked
+    property var keysBefore: []
 
-    function call(verb: string, args: var): void {
-        run(verb, args, null)
+    function pictured(device: var): var {
+        const looks = drawn.find(entry => entry.id === device.key)
+        return Object.assign({}, device, {
+            status: device.link !== "" ? Format.linkWay(device.link) : Format.lookWords(device.look) || "Not nearby",
+            screen: looks?.screen ?? null,
+            face: looks?.face ?? null
+        })
     }
-    function remove(item: Item, device: var): void {
-        menu.confirm(item, "Remove", `Remove “${device.name}”? It has to be paired again to connect.`, () => page.call("link.forget", { key: device.key }))
-    }
-    function wantSetup(): void {
-        setupAsk.choose(true, (wanted, done) => page.run("link.setup", {}, done))
-    }
-
-    onLivePairingChanged: if (livePairing !== null) shownPairing = livePairing
-    onPairedChanged: {
-        pairedFolded = false
-        if (paired)
-            pairedHold.restart()
-        else
-            pairedHold.stop()
-    }
-    onVisibleChanged: {
-        if (visible)
+    function pick(key: string): void {
+        if (key === picked)
             return
-        if (pairing !== null)
-            call("link.cancel", {})
+        leavingDevice()
+        picked = key
     }
+    function rename(key: string, name: string): void {
+        page.run("link.rename", { key: key, name: name }, (ok, reply) => page.renamed(key, ok ? "" : Format.failure(reply)))
+    }
+    function followKeys(): void {
+        if (!listed)
+            return
+        const added = keysBefore.length > 0 ? keys.find(key => !keysBefore.includes(key)) : undefined
+        if (added !== undefined)
+            pick(added)
+        else if (!keys.includes(picked))
+            pick(keys[0] ?? "")
+        keysBefore = keys
+    }
+    signal leavingDevice()
+    signal renamed(string key, string failure)
+
+    onKeysChanged: followKeys()
+    onListedChanged: followKeys()
+    onVisibleChanged: if (!visible) stage.leave()
 
     Topic { id: linkTopic; name: "link" }
-    HeldPick { id: setupAsk; inEffect: page.settingUp }
-    RowAccordion {
-        id: accordion
-        box: page.scroller
+    Topic { id: arrangementTopic; name: "arrangement" }
+    Topic { id: wifiTopic; name: "wifi" }
+
+    titleTrail: Button {
+        objectName: "link.rescan"
+        visible: page.present && page.anyAway && !stage.pairing
+        enabled: !page.looking
+        filled: true
+        rounded: true
+        glyph: Tokens.glyphRefresh
+        text: page.looking ? "Scanning…" : "Rescan nearby devices"
+        onClicked: page.run("link.look", {}, null)
+    }
+    head: PhonesStage {
+        id: stage
+        page: page
+        width: parent.width
+        visible: page.present
     }
     aside: Menu { id: menu }
-    Pending { id: opening; active: page.livePairing !== null && !page.cardOpen }
-    Timer {
-        id: pairedHold
-        interval: Tokens.pairedHoldMs
-        onTriggered: page.pairedFolded = true
-    }
-
-    component PhoneRow: SettingsRow {
-        id: phoneRow
-        required property var modelData
-        objectName: "link.device." + modelData.name
-        size: "tall"
-        lead: Tokens.glyphPhone
-        title: modelData.name
-        titleLines: 2
-        readonly property bool away: modelData.link === ""
-        readonly property bool opensLinks: modelData.opens_links
-        readonly property string look: away ? modelData.look ?? "" : ""
-        sub: away ? Format.lookWords(look) || "Not nearby" : `Connected · ${Format.linkName(modelData.link)}`
-        subDot: away ? "" : "on"
-        clickable: true
-        expanded: accordion.opened === modelData.key
-        onClicked: accordion.toggle(phoneRow, modelData.key)
-        detail: Component {
-            SettingsRow {
-                nested: true
-                title: "Open shared links"
-                sub: phoneRow.opensLinks ? "Right away" : "After you press Open in a notification"
-                trail: Component {
-                    Switch {
-                        checked: phoneRow.opensLinks
-                        act: (on, done) => page.run("link.open_links", { key: phoneRow.modelData.key, on: on }, done)
-                    }
-                }
-            }
-        }
-        trail: Component {
-            Row {
-                spacing: Tokens.controlGap
-                GlyphButton {
-                    objectName: "link.look." + phoneRow.modelData.name
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: phoneRow.away
-                    filled: true
-                    glyph: Tokens.glyphRefresh
-                    turning: phoneRow.look === "looking"
-                    tip: "Look again"
-                    onClicked: page.call("link.look", { key: phoneRow.modelData.key })
-                }
-                Button {
-                    id: removeButton
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Remove…"
-                    filled: true
-                    onClicked: page.remove(removeButton, phoneRow.modelData)
-                }
-            }
-        }
-    }
 
     listShown: page.known
 
-    Gap {}
     EmptyState {
         visible: !page.present
         glyph: Tokens.glyphPhones
-        text: "mars-link isn't running, so phones and tablets can't connect."
+        text: "Mars Link isn’t running, so phones and tablets can’t connect."
     }
-    SettingsGroup {
-        visible: page.present && page.devices.length > 0
-        Repeater {
-            model: page.devices
-            PhoneRow {}
+    Repeater {
+        model: page.picked === "" ? [] : [page.picked]
+        PhoneSettings {
+            page: page
+            width: parent?.width ?? 0
+            visible: page.present && page.chosen !== null && !stage.pairing
+            device: page.chosen ?? ({})
         }
     }
-    Txt {
+    AllPhonesGroup {
+        page: page
         width: parent.width
-        visible: page.present && page.devices.length === 0
-        horizontalAlignment: Text.AlignHCenter
-        role: "empty"
-        text: "No phones or tablets yet"
-    }
-    Gap { visible: page.groupDead }
-    SettingsGroup {
-        visible: page.groupDead
-        SettingsRow {
-            objectName: "link.group"
-            lead: Tokens.glyphWifi
-            title: "Direct Wi-Fi link is off"
-            sub: page.link.group?.detail ?? ""
-            subTone: "attention"
-        }
-    }
-    Gap { visible: page.present }
-    SettingsGroup {
-        visible: page.present
-        SettingsRow {
-            objectName: "link.pair"
-            title: "Pair a Phone or Tablet…"
-            titleColor: page.pairingShown ? Theme.alpha(Theme.accent, Tokens.disabledAlpha) : Theme.accent
-            clickable: !page.pairingShown
-            busy: opening.shown
-            onClicked: page.call("link.pair", {})
-            detail: pairingCard
-            detailChevron: false
-            expanded: page.cardOpen
-        }
-    }
-
-    Component {
-        id: pairingCard
-        PhonePairing {
-            pairing: page.shownPairing
-            setup: page.setup
-            settingUp: page.settingUp
-            askedForSetup: setupAsk.holding
-            onAnswered: accept => page.call("link.answer", { accept: accept })
-            onCancelled: page.call("link.cancel", {})
-            onNewCode: page.call("link.pair", {})
-            onSetupWanted: page.wantSetup()
-            onSetupNotWanted: page.call("link.setup_stop", {})
-        }
+        visible: page.present && page.preferences !== null
+        preferences: page.preferences ?? ({})
+        group: page.link.group ?? ({})
+        canHost: !!wifiTopic.data.can_host
     }
 }

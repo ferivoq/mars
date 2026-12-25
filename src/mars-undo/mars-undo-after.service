@@ -4,6 +4,8 @@ After=local-fs.target
 ConditionPathExists=|/var/lib/mars-boot/undone
 ConditionPathExists=|/var/lib/mars-boot/undo-missing
 ConditionPathExists=|/var/lib/mars-boot/undoing
+ConditionPathExists=|/var/lib/mars-boot/kernels-owed
+ConditionPathExists=|/var/lib/mars-boot/windows-first
 
 [Service]
 Type=oneshot

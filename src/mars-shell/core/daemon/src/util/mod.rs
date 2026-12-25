@@ -16,6 +16,7 @@ pub mod desktop;
 pub mod dynamic_library;
 pub mod exec_line;
 pub mod expiring;
+pub mod extension_unit;
 pub mod file_chooser;
 pub mod file_manager;
 pub mod file_mode;
@@ -32,15 +33,21 @@ pub mod idle_inhibitor;
 pub mod installed_package;
 pub mod jobs;
 pub mod kept_lines;
+pub mod le_name;
 pub mod libarchive;
 pub mod machine_sleep;
 pub mod memory_info;
 pub mod method_calls;
 pub mod name_owner;
+pub mod named_presets;
 pub mod objmgr;
+pub mod offered_record;
+pub mod online;
 pub mod package_energy;
 pub mod pci;
 pub mod peer_pidfd;
+pub mod permission;
+pub mod phone_number;
 pub mod pidfd_pid;
 pub mod process_name;
 pub mod process_stat;
@@ -50,6 +57,7 @@ pub mod requester;
 pub mod root_socket;
 pub mod saved_prefs;
 pub mod shell_words;
+pub mod shown_text;
 pub mod state_file_watch;
 pub mod steam;
 pub mod sysfs;
@@ -76,7 +84,7 @@ mod which;
 
 pub use first_this_login::first_this_login;
 pub use held_or_restart::held_or_restart;
-pub use mars_ext::util::{age, inotify, lines, py};
+pub use mars_ext::util::{age, date_words, inotify, lines, py};
 pub use mars_ext::util::{
     mono, ms_since_epoch, now_ms, now_s, now_whole_s, process_exit, readable_fd, reaped_when_done,
     remove_if_present, send_if_listening, sleep_until, spawn_detached, spawn_in_own_session,

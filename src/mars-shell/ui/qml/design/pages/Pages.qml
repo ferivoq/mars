@@ -12,6 +12,9 @@ Item {
     implicitHeight: extentOf(currentPage)
 
     readonly property Page currentPage: find(current)
+    readonly property Page host: hostOf(parent)
+    readonly property bool folded: host !== null && host.holdsNested && host.barShown
+    readonly property ScrollBox scroller: folded ? scrollerWithin(host) : null
     readonly property Page leavingPage: _from !== "" ? find(_from) : null
     function find(name: string): Page {
         for (let i = 0; i < holder.children.length; ++i) {
@@ -21,11 +24,29 @@ Item {
         }
         return null
     }
+    function hostOf(item: Item): Page {
+        for (let each = item; each; each = each.parent) {
+            const page = each as Page
+            if (page)
+                return page
+        }
+        return null
+    }
+    function scrollerWithin(outer: Page): ScrollBox {
+        for (let each = parent; each && each !== outer; each = each.parent) {
+            const box = each as ScrollBox
+            if (box)
+                return box
+        }
+        return null
+    }
     function extentOf(page: Page): real {
-        return page ? page.implicitHeight + (page.title !== "" ? Tokens.navHeight : 0) : 0
+        return page ? page.implicitHeight + (page.barShown ? Tokens.navHeight : 0) : 0
     }
     function backNameOf(page: Page): string {
-        return page.backTo === "main" ? mainName : find(page.backTo).backName
+        if (page.backTo !== "main")
+            return find(page.backTo).backName
+        return folded ? host.backName : mainName
     }
     function shownShare(x: real): real {
         return Tokens.unit(1 - Math.abs(x) / Tokens.pageShift)
@@ -36,6 +57,7 @@ Item {
     property int _dir: 1
     property real _inFrom: 0
     property real _outFrom: 0
+    property real _outLift: 0
 
     function _onScreen(name: string): bool {
         return name === current || name === _from
@@ -48,6 +70,8 @@ Item {
         _go(name, true)
     }
     function stepBack(): bool {
+        if (currentPage && currentPage.nested && currentPage.nested.stepBack())
+            return true
         if (current === "main")
             return false
         _go(currentPage.backTo, false)
@@ -60,9 +84,25 @@ Item {
         _go(name, forward)
     }
     function startAt(name: string): void {
+        const page = find(name)
         if (name !== "main")
-            find(name).backTo = "main"
+            page.backTo = "main"
         _jump(name)
+        _sendHome(page)
+        if (scroller)
+            scroller.toTop()
+    }
+    function _sendHome(page: Page): void {
+        if (page && page.nested)
+            page.nested.startAt("main")
+    }
+    function _turnScroll(outgoing: Page, incoming: Page, deeper: bool): void {
+        if (!scroller || !outgoing || !incoming)
+            return
+        const left = scroller.viewTop
+        outgoing.keptScroll = left
+        scroller.toOffset(deeper ? 0 : incoming.keptScroll)
+        _outLift = scroller.viewTop - left
     }
     function _go(name: string, forward: bool): void {
         if (name === current)
@@ -75,6 +115,7 @@ Item {
         const passing = _from
         _from = current
         current = name
+        _turnScroll(outgoing, incoming, forward)
         if (passing !== "" && passing !== name)
             pageLeft(passing)
         if (Tokens.reducedMotion) {
@@ -90,6 +131,15 @@ Item {
         _slide = 1
         current = name
         gone.forEach(page => pageLeft(page))
+    }
+
+    onPageLeft: name => _sendHome(find(name))
+
+    Binding {
+        when: pages.folded
+        target: pages.host
+        property: "nested"
+        value: pages
     }
 
     NumberAnimation {
@@ -128,6 +178,10 @@ Item {
                 target: entry.page; property: "x"
                 value: entry.page.name === pages.current ? pages._inFrom * (1 - pages._slide)
                      : entry.page.name === pages._from ? pages._outFrom + (-pages._dir * Tokens.pageShift - pages._outFrom) * pages._slide : 0
+            }
+            property Binding lifted: Binding {
+                target: entry.page; property: "y"
+                value: entry.page.name === pages._from ? pages._outLift : 0
             }
             property Binding faded: Binding { target: entry.page; property: "opacity"; value: pages.shownShare(entry.page.x) }
             property Binding sized: Binding { target: entry.page; property: "width"; value: pages.width }

@@ -43,12 +43,8 @@ Contract: `core/INTERFACE.md` section 3.1l `files`. The picker window itself is 
   find", not "There's no": an unreadable folder or two names differing only by case also end here).
   A server address (`sftp://…`, answered with `address`) shows one "Connect to" row and Enter
   hands it to `connects`, which only the explorer sets; the picker shows no such row.
-  `showChosen` must clear both the query and the pending field edit even when the folder is
-  already open. An `explorer.show` can reuse a searching window without calling `goTo`, and
-  `goTo` itself keeps the search on a plain visit to the current folder. A targeted selection
-  needs the folder's rows and keys in both cases.
-  `goToFile` reveals once the row lists and `fileCount` has caught up (`onFileCountChanged`): the
-  chosen row arrives one binding before the count, and a reveal tried then is refused.
+  `showChosen` clears search and edits even in the current folder. A plain visit keeps them.
+  `goToFile` waits for `onFileCountChanged`: the row arrives one binding before the count.
   The empty-space tap keeps the default `DragThreshold` policy: a press that moves still moves
   the picker's window.
   Closing it focuses the list, not the browser scope: the scope's remembered focus item is the
@@ -61,33 +57,77 @@ Contract: `core/INTERFACE.md` section 3.1l `files`. The picker window itself is 
   the view.
 - Core always sends Pinned, even empty (its pin hint needs it); save and folder modes start
   with a Recent section, the folders picks were last answered in. The ui adds no sections.
-- The columns view follows one `files.folder` topic per crumb. The current folder's column
-  uses the same topic name as the list view, so the hub shares it and row indices match the
-  browser's `rows`. Columns are kept in a ListModel synced by common prefix, so opening a
-  folder adds or drops columns at the end and never rebuilds the ones before it. Every column
-  is full: one shared width (`FileBrowser.columnWidth`, per picker session) unless its
-  `ColumnGrip` gave it its own; Alt-drag sets the shared width, a double-click fits the longest
-  name through `ColumnFit` (C++, measures only then). The strip and the preview after the
-  deepest column scroll sideways in one Flickable: a new column or preview scrolls the end into
-  view, otherwise only a hidden focused column moves it. It glides (`GLIDE`) only while the
-  folder a click in a column opened is shown (`clickedInto`, cleared by a key or by any move
-  to another folder); keys, other navigation and a window resize jump.
-- One click picks in columns: a folder opens as the next column with focus held in the
-  clicked column (`held`), a file goes to its column and is chosen. Up/Down move in the
-  focused column (opening folders as they pass), Right enters the newest column, Left goes
-  back. Double-click opens files only. `FolderView.key()` is how a view takes keys first.
-- A right-click on a row of an earlier column picks it as a click on a file there does (its
-  column becomes the folder, the row is chosen, a folder shows as the preview) and opens its
-  menu once the folder's `files.place` state is in (`menuOnArrival`), so what the menu
-  enables (`canChange`) is that folder's. It opens only while that row is still the one chosen,
-  and after the columns are laid out and slid, since a menu keeps the point it opened at.
-- Rows in every column drag. One in an earlier column lifts alone and isn't chosen
-  (`FileCarry.choosable`), so the columns stay as they are during the drag. A drop on an
+- `folder` is where the choice lives, in every view: `rows`, `chosen`, the cursor and `canChange`
+  are its, so rename, Shift, Ctrl+A, Delete and drags need no word about the view. In columns one
+  chosen folder is also shown open as the next column: `opened` (derived from the choice, never
+  set). `target` is `opened` or else `folder`: what the breadcrumb, title, sidebar, search, paste,
+  New folder and a save act on (`targetState`, `targetCanChange`, `targetArchive`). The view once
+  moved `folder` into a clicked folder and kept the clicked column on the side: every key then
+  acted on the wrong column, and each click made the window forget and reload its place.
+- A move never empties what the window already knows: until core answers `files.place`,
+  `placeState` is `expectedPlace` (crumbs cut or grown by one, the same view and rights),
+  `crumbs` changes only when its content does, and `RowChoice.holding` keeps the chosen rows. An
+  empty state in between blinks the path bar, every column's marks and the preview.
+- The columns view follows one `files.folder` topic per `trail` entry (`crumbs` and `opened`), the
+  same topics the browser follows, so the hub shares them and row indices match. Columns are kept
+  in a ListModel synced by common prefix; the first that differs is given its new path in place,
+  so the ones before it are never rebuilt. `arrange` runs once per event loop turn (`arranging`),
+  since a move changes several properties on the way. Every column is full: one shared width
+  (`FileBrowser.columnWidth`, per picker session) unless its `ColumnGrip` gave it its own;
+  Alt-drag sets the shared width, a double-click fits the longest name through `ColumnFit` (C++,
+  measures only then).
+- Beside the active column the strip keeps one slot (`besideActive`), as wide for the preview as
+  for a column, so going between files and folders slides nothing. It scrolls only when that slot
+  or the active column is out of view: it glides (`GLIDE`) after a tap, keys and other moves jump.
+  Mouse drags never scroll the strip; they lift files.
+- One click opens a folder in columns; Up/Down step as in a list, Right enters the open column,
+  Left chooses the folder just left in its own column. Double-click opens files only. A click on an
+  earlier or open column's empty space goes to that folder. `FolderView.key()` is how a view
+  takes keys first.
+- A right-click in another column than the active one goes there first and opens its menu once the
+  folder's `files.place` state is in (`menuOnArrival`), so what the menu enables is that folder's.
+  It opens only while that choice still stands, and after the columns are laid out and slid, since
+  a menu keeps the point it opened at.
+- Rows in every view drag, and lifting one never changes the choice: a chosen row takes the whole
+  choice along, any other lifts alone. Choosing it would close the opened column, often the very
+  folder the drag is headed for. The columns follow a change through `BeforeFrame`, in the frame
+  that draws it: a zero timer runs a frame late, with the preview beside the column it replaces. A drop on an
   earlier column's empty space goes into that column's folder; the deepest column's falls
   through to the body's drop target, like the other views.
-- Rows are chosen by path (`chosen`), the keyboard cursor by index, both held by `RowChoice`
-  (C++). A row chosen from outside the shown folder (Just now) is kept by `chooseRow`, so the
-  preview and accept still see it. Delegates ask `isChosen(path)` (`RowChoice.has`, a hash;
+- The browser owns the drag (`LiftedFiles`): Qt parents a drag to the item that starts it, and a
+  folder opened under it destroys the row it was lifted from. `DragPeek` opens the folder a drag
+  rests on, also one that refuses the files, as the way on may lead through it. After one opens
+  the pointer must move before the next does, or a still hand falls through several; until then a
+  drop goes into the opened folder, not into a row that appeared under the pointer.
+- A press on an unchosen row's picture or name, or anywhere on a chosen row, lifts; elsewhere it
+  arms the selection box (`BoxDraw`, only with `multiple`, so there a picker's blank list draws
+  and doesn't move the window). Empty space clears the choice on click, not on press: the box
+  starts from the choice before it. While `drawing`, `opened` and the preview slot stand still
+  and `chosenFiles` waits for the release; `chosen` is live.
+- `history` (`FileHistory` over C++ `PlaceHistory`) notes what the browser shows after each event,
+  so nothing calls it to record a move. A change that isn't the user's goes through
+  `history.unrecorded(() => ...)`; a reply touches only its own paths (`letGo`, `RowChoice.replace`), as
+  the user may have moved on. `place()` and `restore()` are the one record of where the browser is;
+  a restored choice loses what is no longer listed once the rows are in (`finishReturn`). A
+  drag looks into a folder with `history.peekAt(path)` and must end with `history.endPeek(stays)`.
+  Arrowing through one folder's columns is one step (`RowChoice.madeByStep`). The mouse's side buttons are taken
+  by one handler above the whole browser, under `PathJump`.
+- `chosen` holds only what is lit, as Delete, Cut and drags act on it: a path without a row (a
+  restored choice, a new file, a hit the list let go) is only wanted, inside `RowChoice`, and chosen
+  when its row comes, unless the user chose something first. A renamed file is its old row, while that
+  row stands unchanged, until the new one comes. A row is a path's own only when its whole path matches.
+- Rows are chosen by path (`chosen`); the keyboard cursor and the start of a Shift range are paths
+  too, so rows arriving above or a new order don't move them. All are held by `RowChoice` (C++,
+  `tests/rowchoicecheck.cpp`); a choice from anywhere (a column, a reply) starts a range.
+  Shift keeps the rows picked before that start, and a shrinking range lets go of its own only.
+  Ctrl+arrows move the cursor alone (`roam`) and Ctrl+Space toggles the row under it, as Ctrl+click
+  does; `roaming` rings that row until the next plain choice, since the cursor may then be on a
+  row that isn't chosen, or on one of many that are. Alt+Up goes to the parent folder, and only
+  Enter opens: Ctrl+Down once did, and launched apps by accident.
+  Escape in the list clears the choice where `escapeClearsChoice` (the explorer), before a search.
+  A tap gives the keyboard to the list, not the row, and so does a view switch.
+  A row the list hasn't shown yet (Just now, another column) is kept by `chooseRow` until it has, so
+  the preview and accept see it. Delegates ask `isChosen(path)` (`RowChoice.has`, a hash;
   reading `chosen.length` makes the binding follow changes), never `chosen.indexOf` or a JS
   `Set`: both scan, and with thousands chosen a scan per visible row froze each change.
   Ctrl+A is `chooseAll()` in C++ (10k paths through JS cost ~200 ms). `FileCarry.paths` (the whole selection as URLs) is made
@@ -138,6 +178,12 @@ Contract: `core/INTERFACE.md` section 3.1l `files`. The picker window itself is 
   (`details.animated`) play through `AnimatedImage` while on screen (`OnScreen.shown`).
 - A photo's EXIF (`details.photo`) adds Taken, Camera, Lens and Exposure to the pane's
   Information and to Properties, both from `Format.photoFacts`, so the two never differ.
+- `FileLook.shown` is the file whose contents are drawn, `file` the one asked for; they differ until
+  the first answer, at most for `Pending`'s wait, so stepping doesn't flash the glyph.
+- `FileShow` reads `text.height`, not `implicitHeight`: the first read of a Text's implicit size lays
+  it out and signals inside the binding.
+- `FileBrowser.measurable(row)` alone says which folder may be measured, and only the explorer has
+  `measuresFolders`.
 - Text: the preview column shows the first `pickerPeekLines` of the peek, like a thumbnail; Quick
   Look (`FileLook.whole`) asks for up to 256 KiB and shows it as one selectable `ReadText` in a
   `ScrollBox`, the case Qt's TextEdit draws large text for (only the blocks in view), with a
@@ -207,7 +253,7 @@ Contract: `core/INTERFACE.md` section 3.1l `files`. The picker window itself is 
   places only when it `carries` (the explorer). The picker lifts and never carries, so a row
   drags onto the Pinned section or out to another app, while a drop from elsewhere still falls
   through to the card's `DropArea` and is picked; a row dropped back on its own picker is ignored.
-  A press that moves on blank card moves the window.
+  A press that moves on blank card moves the window (not on the list of a `multiple` one).
 - Save box notes, one line, most urgent first: a refusal; a typed path (`~/x/a.txt`, `/tmp/a`,
   or `sub/a` under the folder) resolves its folder part with `files.resolve` and says Saves in
   “x” or There's no folder ~/x; Enter or Save then moves the folder there and saves the last
@@ -264,9 +310,8 @@ Contract: `core/INTERFACE.md` section 3.1l `files`. The picker window itself is 
   `fileVerbs` it is the picker's menu (Open/Choose, Preview, Rename, Pin, New folder, Trash,
   Delete Forever…). The explorer sets `fileVerbs` to its `ExplorerMenu` (the verbs: open, cut,
   paste, trash with undo, Open with, Properties…) and the same function adds its entries, by
-  view (Trash, other views, archive, folder). For a single search result or Recents row,
-  Show in Folder uses the same `goToFile` as Go to Path. Only the explorer offers it, outside
-  archives and special views such as the Trash. A folder's menu offers New file beside New folder
+  view (Trash, other views, archive, folder). Show in Folder uses `goToFile` on a search result
+  or Recents row. A folder's menu offers New file beside New folder
   (explorer only): a plain "New text file" while `files.templates/all` is empty, else a "New file"
   list of "Text file" and the templates. Every label and hint comes from one builder and
   the `keys` table; `Menu.keyed` makes a hinted choice. `hiddenEntry` and `keyed` also serve the
@@ -276,7 +321,7 @@ Contract: `core/INTERFACE.md` section 3.1l `files`. The picker window itself is 
   its folder (`FileCarry`, never chosen) and, unless it is the current folder, takes drops. A
   right-click on the preview pane is the chosen files' menu; its `MouseArea` keeps presses from
   the body's, which would clear the choice.
-- Tab walks sidebar (`PlacesSide` is a `RowGroup`), path bar (Up, crumbs, view buttons, New
+- Tab walks sidebar (`PlacesSide` is a `RowGroup`), path bar (Back, Forward, Up, crumbs, view buttons, New
   folder, search), list (`BrowserBody`, the default), footer; Shift+Tab out of the list or the
   sidebar leaves it whole. The Menu key and Shift+F10 open the file menu at the cursor row
   (else the first chosen row, else the folder's menu) through `showMenu`, as a right-click does;

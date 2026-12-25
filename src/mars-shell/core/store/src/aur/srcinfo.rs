@@ -79,6 +79,11 @@ pub(crate) fn parsed(text: &str, package: &str, arch: &str) -> SourceInfo {
     }
 }
 
+#[must_use]
+pub(crate) fn version_of(text: &str) -> String {
+    parsed(text, "", "").version
+}
+
 fn section_named(key: &str, value: &str, package: &str) -> Section {
     match key {
         BASE_KEY => Section::Base,

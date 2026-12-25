@@ -366,16 +366,32 @@ pub(super) fn first_anchor(
 }
 
 #[must_use]
+pub(super) fn dropped(
+    layout: &Layout,
+    size: Size,
+    dropped_at: Point,
+    others: &[&Placed],
+) -> Option<(Rect, Anchor)> {
+    let neighbours = screens_and_devices(layout, others.iter().copied());
+    let landed = Rect {
+        at: geometry::snap(size, dropped_at, &rects_of(&neighbours)),
+        size,
+    };
+    anchor_of(landed, &neighbours).map(|anchor| (landed, anchor))
+}
+
+#[must_use]
 pub(super) fn dropped_anchor(
     layout: &Layout,
     size: Size,
     dropped_at: Point,
     others: &[&Placed],
 ) -> Option<Anchor> {
+    dropped(layout, size, dropped_at, others).map(|(_, anchor)| anchor)
+}
+
+#[must_use]
+pub(super) fn kept_anchor(layout: &Layout, rect: Rect, others: &[&Placed]) -> Option<Anchor> {
     let neighbours = screens_and_devices(layout, others.iter().copied());
-    let landed = Rect {
-        at: geometry::snap(size, dropped_at, &rects_of(&neighbours)),
-        size,
-    };
-    anchor_of(landed, &neighbours)
+    anchor_of(rect, &neighbours).or_else(|| dropped_anchor(layout, rect.size, rect.at, others))
 }

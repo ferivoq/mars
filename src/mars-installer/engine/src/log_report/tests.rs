@@ -27,6 +27,7 @@ fn alice() -> PrivateWords {
         full_names: ["Alice Example".to_owned()].into(),
         hosts: ["alice-laptop".to_owned()].into(),
         wifi: ["Home".to_owned()].into(),
+        ..PrivateWords::default()
     }
 }
 
@@ -160,6 +161,32 @@ fn a_header_too_long_for_the_budget_drops_its_oldest_stderr_lines() {
     assert!(!summary.contains("\n  0 "));
     assert!(summary.contains("step 49 ran"));
     assert!(!summary.contains("step 48 ran"));
+}
+
+#[test]
+fn a_name_inside_an_engine_wire_name_is_left_alone() {
+    let private = PrivateWords {
+        users: ["machine".to_owned()].into(),
+        hosts: ["tool".to_owned(), "mars".to_owned()].into(),
+        ..PrivateWords::default()
+    };
+    let log = "failed: machine_packages tool_failed by machine on mars-root".to_owned();
+    let report = LogReport::new(&facts(log), &private, None);
+    assert_eq!(
+        report.text,
+        "failed: machine_packages tool_failed by <user> on mars-root"
+    );
+}
+
+#[test]
+fn a_wifi_profile_named_in_hex_names_no_network() {
+    let private = PrivateWords {
+        wifi: ["Café".to_owned()].into(),
+        ..PrivateWords::default()
+    };
+    let log = "reading /var/lib/iwd/=436166c3a9.psk for Café".to_owned();
+    let report = LogReport::new(&facts(log), &private, None);
+    assert_eq!(report.text, "reading /var/lib/iwd/<wifi>.psk for <wifi>");
 }
 
 #[test]

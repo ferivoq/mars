@@ -1,3 +1,5 @@
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
 use serde_json::{Value, json};
@@ -305,6 +307,7 @@ fn a_command_as_an_app_gets_a_scope_named_after_its_program() {
         project[0].argv,
         ["xdg-terminal-exec", "--dir=/tmp/project", "-e", SHELL]
     );
+    assert_eq!(project[0].cwd.as_deref(), Some(Path::new("/tmp/project")));
     let shell_unknown = plan(
         "spawn.cmd",
         &json!({"argv": [], "terminal": true, "folder": "/tmp/project"}),
@@ -475,6 +478,52 @@ fn the_chosen_terminal_starts_alone_as_its_entry_and_names_the_scope_of_a_comman
     assert_eq!(with_chosen_terminal(btop.clone(), None), btop);
     let app = request_of(planned("spawn.app", &json!({"desktop_id": "a.desktop"})).unwrap());
     assert_eq!(with_chosen_terminal(app.clone(), chosen()), app);
+}
+
+#[test]
+fn a_terminal_starts_in_a_folder_of_any_name() {
+    let in_folder = |folder: &str| {
+        launched(
+            "spawn.cmd",
+            &json!({"argv": [], "terminal": true, "folder": folder}),
+            &AppIndex::default(),
+        )
+        .unwrap()
+        .remove(0)
+    };
+    for folder in ["/t/two words", "/t/-e", "/t/$(reboot); 'x'", "/t/a=b"] {
+        let launch = in_folder(folder);
+        let named = format!("--dir={folder}");
+        assert_eq!(
+            launch.argv,
+            ["xdg-terminal-exec", named.as_str(), "-e", SHELL]
+        );
+        assert_eq!(launch.cwd.as_deref(), Some(Path::new(folder)));
+    }
+    for (folder, bytes) in [
+        ("/t/two\nlines", &b"/t/two\nlines"[..]),
+        ("/t/equals=", &b"/t/equals="[..]),
+        ("\0/t/caf%E9 5%25", &b"/t/caf\xe9 5%"[..]),
+    ] {
+        let launch = in_folder(folder);
+        assert_eq!(
+            launch.argv,
+            ["xdg-terminal-exec", "-e", SHELL],
+            "{folder:?}"
+        );
+        assert_eq!(
+            launch.cwd.as_deref(),
+            Some(Path::new(OsStr::from_bytes(bytes)))
+        );
+    }
+    for folder in ["t/project", "", "\0t/caf%E9"] {
+        let args = json!({"argv": [], "terminal": true, "folder": folder});
+        assert_eq!(
+            planned("spawn.cmd", &args).unwrap_err().code,
+            "bad_request",
+            "{folder:?}"
+        );
+    }
 }
 
 #[test]

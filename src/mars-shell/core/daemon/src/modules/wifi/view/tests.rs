@@ -1,9 +1,10 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde_json::{Map, Value, json};
 
 use super::read::DEFAULT_IFNAME;
 use crate::modules::wifi::uplink::Uplink;
+use crate::util::objmgr::Objects;
 
 use super::*;
 
@@ -23,6 +24,7 @@ fn joined_to_home() -> Read {
         device: Some("/net/connman/iwd/0/3".into()),
         adapter: None,
         adapter_on: true,
+        can_host: true,
         ifname: DEFAULT_IFNAME.into(),
         scanning: false,
         connected: Some(home.into()),
@@ -58,4 +60,23 @@ fn live_servers_are_plain_addresses_while_the_shown_line_stays_as_read() {
 fn the_hotspot_outranks_a_cable_in_the_bar() {
     let sharing = bar(None, true, &HashMap::new(), Uplink::Cable);
     assert_eq!(sharing["tooltip"], "Personal Hotspot is on");
+}
+
+fn with_card_modes(modes: &Value) -> Objects {
+    serde_json::from_value(json!({
+        "/net/connman/iwd/0": {ADAPTER: {"Powered": true, "SupportedModes": modes}},
+        "/net/connman/iwd/0/3": {DEVICE: {
+            "Name": "wlan0", "Powered": true, "Mode": "station", "Adapter": "/net/connman/iwd/0",
+        }},
+    }))
+    .unwrap()
+}
+
+#[test]
+fn only_a_card_that_can_be_an_access_point_can_host() {
+    let can_host = |objects: Option<&Objects>| read(objects, &BTreeMap::new()).can_host;
+    assert!(can_host(Some(&with_card_modes(&json!(["station", "ap"])))));
+    assert!(!can_host(Some(&with_card_modes(&json!(["station"])))));
+    assert!(!can_host(Some(&Objects::new())));
+    assert!(!can_host(None));
 }

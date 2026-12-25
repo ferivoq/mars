@@ -79,8 +79,8 @@ void Keypad::strike(const Key &key, bool held)
 
 void Keypad::pressShift()
 {
-    const bool doubled = m_sinceShiftPressed.isValid()
-                         && m_sinceShiftPressed.durationElapsed() < m_doublePressInterval;
+    const bool doubled = m_sinceShiftPressed.isValid() &&
+                         m_sinceShiftPressed.durationElapsed() < m_doublePressInterval;
     m_sinceShiftPressed.start();
     if (doubled && m_shift != Locked)
         setShift(Locked);

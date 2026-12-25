@@ -30,6 +30,14 @@ impl Toasts {
         self.oldest_first.push(Toast { note, deadline });
     }
 
+    pub(super) fn update(&mut self, note: &Note) -> bool {
+        let Some(shown) = self.note_mut(note.id) else {
+            return false;
+        };
+        *shown = note.clone();
+        true
+    }
+
     #[must_use]
     pub(super) fn len(&self) -> usize {
         self.oldest_first.len()

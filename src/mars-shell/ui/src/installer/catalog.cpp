@@ -44,6 +44,7 @@ QVariantMap zoneEntry(const QVariantMap &listed, const QDateTime &now)
     return {{u"id"_s, id},
             {u"city"_s, city},
             {u"country"_s, countryName(listed.value(u"country_code"_s).toString())},
+            {u"names"_s, listed.value(u"names"_s)},
             {u"offset"_s, ZoneClock::offsetText(QTimeZone(id.toUtf8()).offsetFromUtc(now))}};
 }
 

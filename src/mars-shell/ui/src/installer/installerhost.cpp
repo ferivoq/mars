@@ -17,9 +17,8 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-constexpr QLatin1StringView kSoftwareRenderers[] = {QLatin1StringView("llvmpipe"),
-                                                    QLatin1StringView("softpipe"),
-                                                    QLatin1StringView("swrast")};
+constexpr QLatin1StringView kSoftwareRenderers[] = {
+    QLatin1StringView("llvmpipe"), QLatin1StringView("softpipe"), QLatin1StringView("swrast")};
 
 constexpr QStringView kMemoryInfo = u"/proc/meminfo";
 constexpr QStringView kProcessorInfo = u"/proc/cpuinfo";
@@ -108,12 +107,11 @@ void InstallerHost::watch(QQuickWindow *window)
 
 void InstallerHost::powerOff()
 {
-    QDBusMessage call = QDBusMessage::createMethodCall(
-        u"org.freedesktop.login1"_s, u"/org/freedesktop/login1"_s,
-        u"org.freedesktop.login1.Manager"_s, u"PowerOff"_s);
+    QDBusMessage call =
+        QDBusMessage::createMethodCall(u"org.freedesktop.login1"_s, u"/org/freedesktop/login1"_s,
+                                       u"org.freedesktop.login1.Manager"_s, u"PowerOff"_s);
     call << false;
-    auto *watcher =
-        new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(call), this);
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(call), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this,
             [this](QDBusPendingCallWatcher *finished) {
                 const QDBusPendingReply<> reply = *finished;

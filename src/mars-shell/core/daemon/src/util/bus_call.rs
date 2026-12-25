@@ -24,6 +24,10 @@ pub enum CallError {
     Remote { name: String, text: String },
     #[error("no answer within {} s", .0.as_secs())]
     TimedOut(Duration),
+    #[error("Permission denied")]
+    NotPermitted,
+    #[error("No password was entered in time")]
+    PasswordNotEntered,
     #[error("{0}")]
     Bus(zbus::Error),
 }
@@ -33,13 +37,19 @@ impl CallError {
     pub fn short_name(&self) -> &str {
         match self {
             CallError::Remote { name, .. } => name.rsplit('.').next().unwrap_or_default(),
-            CallError::TimedOut(_) | CallError::Bus(_) => "",
+            CallError::TimedOut(_)
+            | CallError::NotPermitted
+            | CallError::PasswordNotEntered
+            | CallError::Bus(_) => "",
         }
     }
 
     #[must_use]
     pub fn is_denied(&self) -> bool {
-        DENIED.contains(&self.short_name())
+        matches!(
+            self,
+            CallError::NotPermitted | CallError::PasswordNotEntered
+        ) || DENIED.contains(&self.short_name())
     }
 }
 

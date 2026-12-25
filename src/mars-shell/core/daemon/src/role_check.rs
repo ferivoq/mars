@@ -2,6 +2,7 @@ use mars_core_proto::Role;
 use tokio::fs;
 
 use crate::options::Profile;
+use crate::util::extension_unit::names_an_extension_unit;
 use crate::util::viewers;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,8 +34,6 @@ impl RoleCheck {
     }
 }
 
-const EXTENSION_UNIT: &str = "/mars-ext@";
-
 async fn runs_in_an_extension_unit(pid: u32) -> bool {
     match fs::read_to_string(format!("/proc/{pid}/cgroup")).await {
         Ok(cgroups) => names_an_extension_unit(&cgroups),
@@ -43,10 +42,6 @@ async fn runs_in_an_extension_unit(pid: u32) -> bool {
             true
         }
     }
-}
-
-fn names_an_extension_unit(cgroups: &str) -> bool {
-    cgroups.lines().any(|line| line.contains(EXTENSION_UNIT))
 }
 
 #[cfg(test)]

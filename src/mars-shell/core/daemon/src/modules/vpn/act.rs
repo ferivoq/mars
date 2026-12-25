@@ -9,6 +9,7 @@ use super::error::VpnError;
 use super::model::{self, Files, Paths};
 use super::one_change::OneChange;
 use super::root_helper;
+use super::trusted_networks;
 use super::tunnel::{self, Started};
 use super::warp;
 use crate::mailbox::{Cmd, CmdError, Reply};
@@ -36,6 +37,7 @@ enum Work {
     Tunnel,
     Killswitch,
     Quick,
+    Trust,
     AsksPassword,
 }
 
@@ -79,9 +81,8 @@ impl Action {
         match self {
             Action::Up(_) | Action::Down | Action::Toggle | Action::Pick(_) => Work::Tunnel,
             Action::Killswitch(_) => Work::Killswitch,
-            Action::Auto(_) | Action::AutoPlace(_) | Action::Lan(_) | Action::Trust { .. } => {
-                Work::Quick
-            }
+            Action::Auto(_) | Action::AutoPlace(_) | Action::Lan(_) => Work::Quick,
+            Action::Trust { .. } => Work::Trust,
             Action::Remove(_) => Work::AsksPassword,
         }
     }
@@ -119,7 +120,8 @@ impl Action {
     }
 
     fn run_blocking(self, paths: &Paths, one_change: &OneChange) -> Result<(), VpnError> {
-        let _turn = (self.work() != Work::AsksPassword).then(|| one_change.wait_turn());
+        let _turn = (!matches!(self.work(), Work::Trust | Work::AsksPassword))
+            .then(|| one_change.wait_turn());
         match self {
             Action::Up(Some(place)) => tunnel::connect_to(paths, &place, Started::ByHand),
             Action::Down => tunnel::disconnect(paths),
@@ -132,7 +134,9 @@ impl Action {
             Action::Auto(on) => tunnel::set_auto(paths, on),
             Action::AutoPlace(place) => tunnel::set_auto_place(paths, &place),
             Action::Lan(on) => tunnel::set_lan(paths, on),
-            Action::Trust { ssid, trusted } => tunnel::set_trusted(paths, &ssid, trusted),
+            Action::Trust { ssid, trusted } => {
+                trusted_networks::set(paths, &ssid, trusted, one_change)
+            }
             Action::Remove(names) => remove(paths, &names, one_change),
         }
     }
@@ -238,7 +242,7 @@ impl Activity {
         let busy = match work {
             Work::Tunnel => self.busy.is_some(),
             Work::Killswitch => self.killswitch_busy,
-            Work::Quick | Work::AsksPassword => false,
+            Work::Quick | Work::Trust | Work::AsksPassword => false,
         };
         if busy {
             return cmd.reply.err(CmdError::new(
@@ -255,7 +259,7 @@ impl Activity {
                 self.killswitch_busy = true;
                 self.error = None;
             }
-            Work::Quick | Work::AsksPassword => {}
+            Work::Quick | Work::Trust | Work::AsksPassword => {}
         }
         let paths = paths.clone();
         let finished = self.finished.clone();
@@ -282,7 +286,7 @@ impl Activity {
         match done.work {
             Work::Tunnel => self.busy = None,
             Work::Killswitch => self.killswitch_busy = false,
-            Work::Quick | Work::AsksPassword => {}
+            Work::Quick | Work::Trust | Work::AsksPassword => {}
         }
         let Err(error) = done.outcome else {
             return (done.reply, Ok(json!({})));
@@ -295,7 +299,7 @@ impl Activity {
             Work::Tunnel | Work::Killswitch => {
                 self.error = Some(Expiring::lasting(text.clone(), ERROR_LASTS));
             }
-            Work::Quick => {}
+            Work::Quick | Work::Trust => {}
         }
         let code = if matches!(error, VpnError::Cancelled) {
             "cancelled"

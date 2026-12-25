@@ -31,15 +31,16 @@ void Concentric::unlink()
     m_links.clear();
 }
 
-Concentric::Concentric(QQuickItem *item)
-    : QObject(item)
-    , m_item(item)
+Concentric::Concentric(QQuickItem *item) : QObject(item), m_item(item)
 {
     if (auto *box = qobject_cast<RoundedBox *>(item))
         box->followCorners(this);
 }
 
-Concentric::~Concentric() { std::erase(nestedItems(), this); }
+Concentric::~Concentric()
+{
+    std::erase(nestedItems(), this);
+}
 
 Concentric *Concentric::qmlAttachedProperties(QObject *object)
 {
@@ -102,9 +103,15 @@ void Concentric::setBounds(const QRectF &bounds)
     Q_EMIT boundsChanged();
 }
 
-qreal Concentric::largest() const { return std::ranges::max(m_corners); }
+qreal Concentric::largest() const
+{
+    return std::ranges::max(m_corners);
+}
 
-qreal Concentric::defaultLargest() const { return std::ranges::max(m_defaultCorners); }
+qreal Concentric::defaultLargest() const
+{
+    return std::ranges::max(m_defaultCorners);
+}
 
 qreal Concentric::radiusAtDefault() const
 {

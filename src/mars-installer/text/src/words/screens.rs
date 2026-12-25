@@ -241,9 +241,9 @@ pub(crate) mod account {
     pub(crate) const TITLE: &str = "Who will use this computer?";
     pub(crate) const LINE: &str = "Your name and password sign you in and unlock the screen.";
     pub(crate) const FULL_NAME: &str = "Your name";
-    pub(crate) const FULL_NAME_HINT: &str = "Alice Martin";
+    pub(crate) const FULL_NAME_HINT: &str = "Marsian";
     pub(crate) const USER_NAME: &str = "Account name";
-    pub(crate) const USER_NAME_HINT: &str = "alice";
+    pub(crate) const USER_NAME_HINT: &str = "marsian";
     pub(crate) const PASSWORD: &str = "Password";
     pub(crate) const REPEAT: &str = "Repeat it";
     pub(crate) const MISMATCH: &str = "The passwords don't match.";
@@ -331,12 +331,12 @@ pub(crate) mod wifi {
 
 pub(crate) mod zone {
     pub(crate) const TITLE: &str = "Where are you?";
-    pub(crate) const SEARCH: &str = "Search a city, country or UTC offset";
+    pub(crate) const SEARCH: &str = "Search a country, state, city or time zone";
     pub(crate) const NOUN: &str = "places";
 
     #[must_use]
     pub(crate) fn line(time: &str, day: &str, city: &str) -> String {
-        format!("It's {time} on {day} in {city}. Search for your city if that's wrong.")
+        format!("It's {time} on {day} in {city}. Search for your country if that's wrong.")
     }
 
     #[must_use]
@@ -411,6 +411,7 @@ pub(crate) mod finish {
     pub(crate) const KEPT: &str = "Kept";
     pub(crate) const HINT: &str =
         "If it stops again, try another USB port, or write the stick again.";
+    pub(crate) const CLOCK_HINT: &str = "Set today's date in the computer's firmware settings (often F2 or Del as it starts), then start from this USB stick again.";
 
     #[must_use]
     pub(crate) fn checks(encrypted: bool) -> &'static str {

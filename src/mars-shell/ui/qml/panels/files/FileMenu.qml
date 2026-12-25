@@ -36,17 +36,18 @@ Item {
     }
     function placeGroups(): list<var> {
         if (picking)
-            return [browser.canChange ? [newFolderEntry()] : []]
+            return [browser.targetCanChange ? [newFolderEntry()] : []]
         if (inTrash)
             return [[["Empty Trash…", () => verbs.askToEmpty(), allowed(browser.fileCount > 0)]]]
         if (away)
             return []
-        if (packed)
-            return [[["Extract all to…", () => verbs.extractTo([browser.archive.path])]],
-                    editing ? [newFolderEntry(), pasteEntry(browser.folder)] : [],
+        if (browser.targetArchive)
+            return [[["Extract all to…", () => verbs.extractTo([browser.targetArchive.path])]],
+                    browser.targetArchiveWritable ? [newFolderEntry(), pasteEntry(browser.target)] : [],
                     [hiddenEntry()]]
-        return [[newFolderEntry(), newFileEntry(), pasteEntry(browser.folder), copyPathEntry([])],
-                [hiddenEntry(), propertiesEntry([browser.folder])]]
+        return [[newFolderEntry(), newFileEntry(), pasteEntry(browser.target), copyPathEntry([])],
+                browser.target !== "" && !browser.searching ? [terminalEntry(browser.target)] : [],
+                [hiddenEntry(), propertiesEntry([browser.target])]]
     }
 
     function opening(file: var, files: list<var>): list<var> {
@@ -61,6 +62,8 @@ Item {
             out.push([keyed("Open in New Window", "newWindow"), () => verbs.openInNewWindows(files)])
         if (files.length === 1 && file.kind !== "folder")
             out.push(openWithEntry(file))
+        if (files.length === 1 && file.kind === "folder" && !packed)
+            out.push(terminalEntry(file.path))
         if (files.length === 1 && !packed && (browser.searching || browser.folder === "") && Shell.pathWithin(file.path, "/"))
             out.push(["Show in Folder", () => browser.goToFile(Shell.parentPath(file.path), file.path)])
         return out
@@ -114,7 +117,7 @@ Item {
         return files.length === 1 && file.kind === "folder" ? [pinEntry(file.path)] : []
     }
     function crumbChoices(path: string): list<var> {
-        if (path === "" || packed && path.startsWith(browser.archive.path))
+        if (path === "" || browser.targetArchive && path.startsWith(browser.targetArchive.path))
             return []
         if (!browsing)
             return picking ? [pinEntry(path)] : []
@@ -137,13 +140,13 @@ Item {
         return allowed(browser.folder === "" || browser.searching || browser.canChange)
     }
 
-    function newFolderEntry(): var { return [keyed("New folder", "newFolder"), () => browser.newFolder(), allowed(browser.canChange)] }
+    function newFolderEntry(): var { return [keyed("New folder", "newFolder"), () => browser.newFolder(), allowed(browser.targetCanChange)] }
     function newFileEntry(): var {
         if (verbs.templates.length === 0)
-            return ["New text file", () => browser.newFile(""), allowed(browser.canChange)]
+            return ["New text file", () => browser.newFile(""), allowed(browser.targetCanChange)]
         return ["New file", ["New file", () => [["Text file", () => browser.newFile("")], null]
                                                 .concat(verbs.templates.map(template => [template.name, () => browser.newFile(template.path)]))],
-                allowed(browser.canChange)]
+                allowed(browser.targetCanChange)]
     }
     function renameEntry(): var {
         const count = browser.chosen.length
@@ -157,6 +160,7 @@ Item {
     }
     function deleteForeverEntry(ask: var): var { return [keyed("Delete Forever…", "deleteForever"), ask, "danger"] }
     function propertiesEntry(paths: list<string>): var { return [keyed("Properties", "properties"), () => verbs.openProperties(paths)] }
+    function terminalEntry(folder: string): var { return ["Open in Terminal", () => verbs.openTerminal(folder)] }
     function hiddenEntry(): var {
         return [keyed("Show hidden files", "hidden"), () => browser.showHidden(!browser.hiddenShown), marked(browser.hiddenShown)]
     }

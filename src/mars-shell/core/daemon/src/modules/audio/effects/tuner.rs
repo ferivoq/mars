@@ -1,3 +1,4 @@
+use std::mem;
 use std::path::PathBuf;
 
 use serde_json::{Map, Value, json};
@@ -13,9 +14,10 @@ use super::response;
 use super::saved::{Saved, Tuning};
 use crate::args;
 use crate::mailbox::CmdError;
+use crate::util::named_presets::PresetError;
 use crate::util::xdg;
 
-const VERBS: [&str; 10] = [
+const VERBS: [&str; 12] = [
     "audio.effects.preset",
     "audio.effects.set",
     "audio.effects.insert",
@@ -23,8 +25,10 @@ const VERBS: [&str; 10] = [
     "audio.effects.move",
     "audio.effects.output",
     "audio.effects.save",
+    "audio.effects.update",
+    "audio.effects.rename",
     "audio.effects.forget",
-    "audio.effects.arrange",
+    "audio.effects.undo",
     "audio.effects.bypass",
 ];
 const MIC_BOOST_MOST_DB: f64 = 24.0;
@@ -35,9 +39,16 @@ pub(in super::super) struct Defaults<'names> {
     pub input: Option<&'names str>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Loses {
+    Something,
+    Nothing,
+}
+
 pub(in super::super) struct Tuner {
     saved_at: PathBuf,
     saved: Saved,
+    before_loss: Option<Saved>,
     output: Chain,
     input: Chain,
     bypassed: Option<u32>,
@@ -97,6 +108,73 @@ fn with_output_settings(mut tuning: Tuning, args: &Value) -> Tuning {
     tuning
 }
 
+fn changed(
+    saved: &mut Saved,
+    before_loss: Option<&Saved>,
+    verb: &str,
+    args: &Value,
+) -> Result<Loses, CmdError> {
+    match verb {
+        "audio.effects.save" => {
+            let device = args::filled_text(args, "device")?;
+            saved.save_preset(args::text(args, "name")?, device)?;
+            Ok(Loses::Nothing)
+        }
+        "audio.effects.update" => {
+            let device = args::filled_text(args, "device")?;
+            let name = args::filled_text(args, "name")?;
+            saved.update_preset(name, device)?;
+            Ok(Loses::Something)
+        }
+        "audio.effects.rename" => {
+            let name = args::filled_text(args, "name")?;
+            saved.rename_preset(name, args::text(args, "to")?)?;
+            Ok(Loses::Nothing)
+        }
+        "audio.effects.forget" => {
+            saved.forget_preset(args::filled_text(args, "name")?)?;
+            Ok(Loses::Something)
+        }
+        "audio.effects.undo" => {
+            *saved = before_loss.cloned().ok_or(PresetError::NothingToUndo)?;
+            Ok(Loses::Nothing)
+        }
+        _ => {
+            let device = args::filled_text(args, "device")?;
+            let earlier = saved.tuning(device);
+            let drops_edits = verb == "audio.effects.preset" && saved.shown_preset(&earlier).edited;
+            let tuning = tuned(saved, verb, args, earlier)?;
+            saved.keep(device.to_string(), tuning);
+            Ok(if drops_edits {
+                Loses::Something
+            } else {
+                Loses::Nothing
+            })
+        }
+    }
+}
+
+fn tuned(saved: &Saved, verb: &str, args: &Value, tuning: Tuning) -> Result<Tuning, CmdError> {
+    match verb {
+        "audio.effects.preset" => {
+            let preset = args::filled_text(args, "name")?;
+            let rack = saved
+                .preset_rack(preset)
+                .ok_or_else(|| CmdError::not_found(format!("no preset {preset}")))?;
+            Ok(Tuning {
+                preset: preset.to_string(),
+                rack,
+                ..tuning
+            })
+        }
+        "audio.effects.output" => Ok(with_output_settings(tuning, args)),
+        other => Ok(Tuning {
+            rack: edited_rack(&tuning.rack, other, args)?,
+            ..tuning
+        }),
+    }
+}
+
 impl Tuner {
     pub(in super::super) fn load() -> Tuner {
         let dir = sound_dir();
@@ -104,6 +182,7 @@ impl Tuner {
         Tuner {
             saved: Saved::load(&saved_at),
             saved_at,
+            before_loss: None,
             output: Chain::new(Direction::Output, &dir),
             input: Chain::new(Direction::Input, &dir),
             bypassed: None,
@@ -118,69 +197,17 @@ impl Tuner {
         args: &Value,
         model: &Model,
     ) -> Result<(), CmdError> {
-        match verb {
-            "audio.effects.bypass" => return self.bypass(args, model).await,
-            "audio.effects.forget" => {
-                let name = args::filled_text(args, "name")?;
-                if !self.saved.forget_preset(name) {
-                    return Err(CmdError::not_found(format!(
-                        "no preset of yours named {name}"
-                    )));
-                }
-            }
-            "audio.effects.arrange" => {
-                let preset = args::filled_text(args, "preset")?;
-                let before = args.get("before").and_then(Value::as_str);
-                if !self.saved.place_preset(preset, before) {
-                    return Err(CmdError::not_found(format!(
-                        "no preset {preset}, or none to put it before"
-                    )));
-                }
-            }
-            "audio.effects.save" => {
-                let device = args::filled_text(args, "device")?;
-                let name = args::filled_text(args, "name")?.trim().to_string();
-                if name.parse::<Preset>().is_ok() {
-                    return Err(CmdError::bad_request(format!(
-                        "{name} is a built-in preset"
-                    )));
-                }
-                let mut tuning = self.saved.tuning(device);
-                self.saved.keep_preset(name.clone(), tuning.rack.clone());
-                tuning.preset = name;
-                self.saved.keep(device.to_string(), tuning);
-            }
-            _ => {
-                let device = args::filled_text(args, "device")?;
-                let tuning = self.tuned(verb, args, self.saved.tuning(device))?;
-                self.saved.keep(device.to_string(), tuning);
-            }
+        if verb == "audio.effects.bypass" {
+            return self.bypass(args, model).await;
         }
-        self.saved.save(&self.saved_at).map_err(|e| {
+        let mut next = self.saved.clone();
+        let loses = changed(&mut next, self.before_loss.as_ref(), verb, args)?;
+        next.save(&self.saved_at).map_err(|e| {
             CmdError::new("failed", format!("saving {}: {e}", self.saved_at.display()))
-        })
-    }
-
-    fn tuned(&self, verb: &str, args: &Value, tuning: Tuning) -> Result<Tuning, CmdError> {
-        match verb {
-            "audio.effects.preset" => {
-                let preset = args::filled_text(args, "name")?;
-                let rack = self
-                    .saved
-                    .preset_rack(preset)
-                    .ok_or_else(|| CmdError::not_found(format!("no preset {preset}")))?;
-                Ok(Tuning {
-                    preset: preset.to_string(),
-                    rack,
-                    ..tuning
-                })
-            }
-            "audio.effects.output" => Ok(with_output_settings(tuning, args)),
-            other => Ok(Tuning {
-                rack: edited_rack(&tuning.rack, other, args)?,
-                ..tuning
-            }),
-        }
+        })?;
+        let before = mem::replace(&mut self.saved, next);
+        self.before_loss = (loses == Loses::Something).then_some(before);
+        Ok(())
     }
 
     async fn bypass(&mut self, args: &Value, model: &Model) -> Result<(), CmdError> {
@@ -251,9 +278,10 @@ impl Tuner {
 
     fn device_state(&self, device: &str) -> Value {
         let tuning = self.saved.tuning(device);
+        let shown = self.saved.shown_preset(&tuning);
         json!({
-            "preset": tuning.preset,
-            "edited": self.saved.edited(&tuning),
+            "preset": shown.name,
+            "edited": shown.edited,
             "balance": tuning.balance,
             "loud": tuning.loud,
             "loudest": tuning.loudest(),
@@ -293,7 +321,7 @@ impl Tuner {
             "devices": devices,
             "presets": Preset::ALL,
             "own_presets": self.saved.own_presets(),
-            "preset_order": self.saved.preset_order(),
+            "undoable": self.before_loss.is_some(),
             "ranges": rack::ranges(),
             "curve_range": [response::LOWEST, response::HIGHEST],
             "transfer_range": [response::QUIETEST_IN, 0.0],

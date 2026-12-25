@@ -1,0 +1,93 @@
+---
+import { Icon } from "~/ui/Icon";
+import MarsMark from "~/ui/MarsMark.astro";
+import Stage from "../Stage.astro";
+import StageHint from "../StageHint.astro";
+import Window from "./Window.astro";
+import Editor from "./windows/Editor.astro";
+import Files from "./windows/Files.astro";
+import Player from "./windows/Player.astro";
+import Terminal from "./windows/Terminal.astro";
+
+const count = 4;
+const workspaces = Array.from({ length: count }, (_, index) => index + 1);
+---
+
+<Stage class="@container select-none">
+	<div
+		data-swipe
+		class="group absolute inset-0 cursor-grab touch-pan-y outline-none active:cursor-grabbing"
+	>
+		<div
+			class="absolute inset-0 bg-[radial-gradient(120%_90%_at_45%_35%,var(--color-ground-deep),var(--color-space)_70%)]"
+		>
+		</div>
+		<canvas
+			data-wall
+			aria-hidden="true"
+			class="absolute inset-0 size-full opacity-0 transition-opacity duration-300"
+		></canvas>
+		<div class="absolute inset-x-0 top-14 bottom-0 overflow-hidden">
+			<div
+				data-track
+				class="grid h-full grid-flow-col auto-cols-[100cqw] will-change-transform"
+			>
+				<div class="relative">
+					<Window left={4} top={6} width={47} height={50}><Terminal /></Window>
+					<Window left={55} top={12} width={40} height={64}><Files /></Window>
+				</div>
+				<div class="relative">
+					<Window left={8} top={6} width={84} height={74}><Editor /></Window>
+				</div>
+				<div class="relative">
+					<Window left={54} top={58} width={40} height={22}><Player /></Window>
+				</div>
+				<div></div>
+			</div>
+		</div>
+		<div
+			class="squircle absolute inset-x-3 top-3 z-10 flex h-9 items-center gap-3 rounded-[10px] bg-glass px-3 ring-1 ring-dust/10 ring-inset"
+		>
+			<MarsMark size={16} />
+			<fieldset
+				data-dots
+				class="relative flex items-center"
+				aria-label={`Workspace 1 of ${count}. Use the arrow keys to move.`}
+			>
+				{
+					workspaces.map((number) => (
+						<button
+							type="button"
+							aria-label={`Workspace ${number}`}
+							aria-current={number === 1 ? "true" : "false"}
+							class="relative flex h-6 w-3.5 items-center justify-center"
+						>
+							<span class="size-1.5 rounded-full bg-dust/35" />
+						</button>
+					))
+				}
+				<span
+					data-pill
+					aria-hidden="true"
+					class="pointer-events-none absolute left-[-3px] h-1.5 w-5 rounded-full bg-sky"
+				></span>
+			</fieldset>
+			<span
+				data-clock
+				class="absolute left-1/2 -translate-x-1/2 text-[0.75rem] font-medium text-dust tabular-nums"
+			></span>
+		</div>
+		<StageHint>
+			<Icon name="grab" size={15} class="text-sky" />
+			Drag sideways
+		</StageHint>
+	</div>
+</Stage>
+
+<script>
+	import { startSwipe } from "./swipe";
+
+	for (const stage of document.querySelectorAll<HTMLElement>("[data-swipe]")) {
+		startSwipe(stage);
+	}
+</script>

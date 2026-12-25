@@ -1,4 +1,6 @@
 name = "HP ZBook Ultra G3a 16: panel"
+part = "Screen"
+summary = "It doesn’t flicker while the computer is busy."
 why = """
 Under memory load the 2880x1800 panel at 120 Hz flickers in horizontal lines because the display
 engine runs out of data; amdgpu's dcdebugmask 0x2 turns off memory stutter, which ends it.

@@ -278,6 +278,12 @@
       session++;
     }
 
+    let resized = 0;
+    addEventListener('resize', () => {
+      clearTimeout(resized);
+      resized = setTimeout(() => emit('configreloaded>>'), 250);
+    });
+
     globalThis.marsDesktopChanged = changed;
     accept(QUERY_PORT, serveQuery);
     accept(EVENT_PORT, follow);

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use super::super::filter::PickFilter;
-use super::super::memory::Memory;
+use super::super::memory::{Memory, SortedIn};
 use super::super::naming;
 use super::{Pick, absolute};
 use crate::hub::Hub;
@@ -184,7 +184,7 @@ impl Request {
             "name": name,
             "width": remembered.and_then(|app| app.width),
             "height": remembered.and_then(|app| app.height),
-            "order": memory.order(),
+            "order": memory.order(SortedIn::Picker),
             "hidden": memory.hidden_shown(),
         })
     }

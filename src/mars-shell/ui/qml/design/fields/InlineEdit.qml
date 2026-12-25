@@ -12,12 +12,14 @@ QtObject {
     property bool mono: false
     property int maxLength: 0
     property bool staysOpen: false
+    property bool leaveCancels: false
     property string was: ""
     property bool editing: false
     property bool waiting: false
     property bool _leaving: false
     readonly property Field field: inlineField
     readonly property int unlimitedLength: 32767
+    property bool wasLeft: false
     signal done()
     signal failed(string why)
     signal edited()
@@ -28,6 +30,7 @@ QtObject {
         was = text
         inlineField.text = text
         inlineField.error = false
+        wasLeft = false
         editing = true
         if (row)
             row.editing = true
@@ -52,6 +55,32 @@ QtObject {
             return
         }
         settle(answer)
+    }
+    function left(): void {
+        wasLeft = wasLeft || !waiting
+        if (!leaveCancels)
+            save(true)
+        else
+            Qt.callLater(edit.cancelIfElsewhere)
+    }
+    function clickedAway(): void {
+        wasLeft = wasLeft || !waiting
+        if (!leaveCancels)
+            save(true)
+        else if (!waiting)
+            cancel()
+    }
+    function cancelIfElsewhere(): void {
+        if (waiting || !inlineField.Window.active || rowHolds(inlineField.Window.activeFocusItem))
+            return
+        cancel()
+    }
+    function rowHolds(focused: Item): bool {
+        for (let at = focused; at !== null; at = at.parent) {
+            if (at === row)
+                return true
+        }
+        return false
     }
     function resolve(why: string): void {
         if (!waiting)
@@ -91,8 +120,14 @@ QtObject {
 
     onRowChanged: if (!row) cancel()
 
+    property ClickAway _away: ClickAway {
+        from: edit.row ?? inlineField
+        watching: edit.editing
+        onClicked: edit.clickedAway()
+    }
     property Field _field: Field {
         id: inlineField
+        objectName: edit.objectName
         kind: "inline"
         parent: edit.editing ? edit.slot : null
         textAlign: edit.textAlign
@@ -106,7 +141,7 @@ QtObject {
             inlineField.error = false
             edit.edited()
         }
-        onFocusedChanged: if (!focused && edit.editing) edit.save(true)
+        onFocusedChanged: if (!focused && edit.editing) edit.left()
         onKeyPressed: event => {
             if (event.key === Qt.Key_Escape) {
                 edit.cancel()
