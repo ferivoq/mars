@@ -22,7 +22,7 @@ SettingsPage {
         return mars.changes ? `Version ${mars.version}, with local changes` : `Version ${mars.version}`
     }
     function when(ms: var): string {
-        return ms ? Format.shortDate(new Date(ms), "d MMM yyyy") : ""
+        return ms ? Format.shortDate(new Date(ms), Format.dayYearPattern) : ""
     }
     function shown(facts: var): var {
         return facts.filter(fact => fact.value !== "")

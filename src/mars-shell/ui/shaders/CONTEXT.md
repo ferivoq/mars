@@ -147,3 +147,8 @@ batch's z order, so a material's vertex shader uses locations 0-6 only.
   out = fill * inner + border * (cover - inner), premultiplied.
 - `appicon.frag`: an app's icon from the amounts of three inks over a tile that runs from
   `tileTop` to `tileBottom` (src/design/CONTEXT.md, "App icons").
+- `daylight.frag`: Settings' world map: a round dot for each lit pixel of `land` (one pixel a dot,
+  1-bit, its rows spanning `landLatitudes`, the map `latitudes`, both north then south in degrees;
+  longitudes -180 to 180), from `nightColor` to `dayColor` by the sun's height at the dot.
+  `sunAt` is where the sun stands overhead (longitude, latitude, in radians). Light begins a
+  little below the horizon and is full about 10° above it, so the edge of day reads as dusk.

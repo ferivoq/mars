@@ -75,6 +75,7 @@ set_source_files_properties(
     qml/design/base/Format.qml
     qml/design/base/ListKeys.qml
     qml/design/base/EmojiAsk.qml
+    qml/design/base/KeyboardWords.qml
     qml/design/base/StorePlanning.qml
     qml/design/base/StoreShots.qml
     qml/design/motion/DepthHandoff.qml
@@ -279,6 +280,8 @@ qt_add_resources(mars-ui "feels" PREFIX "/" FILES feels.json)
 qt_add_resources(mars-ui "printers" PREFIX "/printers" BASE qml/design/parts/printers FILES
     qml/design/parts/printers/laser.png qml/design/parts/printers/inkjet.png
     qml/design/parts/printers/printer.png)
+qt_add_resources(mars-ui "map" PREFIX "/map" BASE qml/design/parts/settings FILES
+    qml/design/parts/settings/land.png)
 qt_add_resources(mars-ui "fonts" PREFIX "/" FILES fonts/NunitoBlack-Digits.ttf fonts/MarsIcons.ttf
     fonts/PromptSymbols-Regular.ttf fonts/PromptSymbols-Bold.ttf)
 
@@ -331,6 +334,7 @@ qt_add_shaders(mars-ui "shaders"
         shaders/recolour.frag
         shaders/flow.frag
         shaders/planet.frag
+        shaders/daylight.frag
 )
 
 if(EMSCRIPTEN)

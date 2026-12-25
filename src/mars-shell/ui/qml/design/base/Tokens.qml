@@ -851,6 +851,27 @@ QtObject {
     readonly property int settingsWidth: 1180
     readonly property int pickListHeight: 320
     readonly property int shortPickListHeight: 180
+    readonly property int inRowPickListHeight: 236
+    readonly property size worldMapDots: Qt.size(144, 58)
+    readonly property real worldMapAspect: 144 / 62
+    readonly property int worldMapNorth: 80
+    readonly property int worldMapSouth: -58
+    readonly property int worldMapLandNorth: 78
+    readonly property int worldMapLandSouth: -56
+    readonly property real worldMapDotRadius: 0.36
+    readonly property real worldMapDayWarmth: 0.35
+    readonly property real worldMapNightAlpha: 0.2
+    readonly property real worldMapNearDegrees: 7
+    readonly property real worldMapGroundAlpha: 0.4
+    readonly property real worldMapRimAlpha: 0.85
+    readonly property int mapPin: 13
+    readonly property int mapPointedPin: 10
+    readonly property int mapPinRim: 3
+    readonly property int mapTagGap: 6
+    readonly property int turnedClockText: textSized(46)
+    readonly property int turnedClockDragStep: 14
+    readonly property int turnedClockWheelStep: 40
+    readonly property int turnedClockStepRoom: 20
     readonly property int settingsHeight: 860
     readonly property size settingsMin: Qt.size(900, 520)
     readonly property real settingsMostOfOutput: 0.9

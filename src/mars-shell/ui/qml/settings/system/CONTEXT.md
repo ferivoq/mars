@@ -24,13 +24,17 @@ About and Play are in `../CONTEXT.md`, About's Update History below.
   your work first." The password ask is core's polkit agent; a refusal is core's line under
   the list.
 
-- Date & Language (`system/RegionPage.qml`, core `region`, INTERFACE 3.25b): `region.read` when
-  the page is made (and on reconnect) fills network time, which the topic doesn't carry until
-  then. Time zone, Language and Formats each open into a search over a catalog fetched on first
-  open and kept for the page's life; only the first `matchesShown` matches are made, so typing
-  never makes hundreds of rows. A time zone or network time change may bring the password ask;
-  a language change makes missing locales (seconds each), then brings the password ask, while
-  its row stays busy.
+- Date & Language (`system/RegionPage.qml`, core `region`, INTERFACE 3.25b) follows `region.page`
+  only while shown, because core works it out only then.
+  - A row's list is searched in core, one request at a time with only the newest
+    query waiting (`NewestCall`). It holds at most 60 cities, so typing never makes hundreds of rows.
+  - The map picks a city only while Time zone is open. Otherwise a click opens that row, so a stray
+    click never changes the zone.
+  - With network time off, the clock's turned minutes stay in the page until Set Clock sends them
+    as a distance (region/CONTEXT.md says why). Turning past midnight moves the day.
+  - The samples under Formats come from Qt's own locale data, so they can be shown before that
+    locale is made. A locale only glibc has shows its paper size alone.
+  - "Cities from GeoNames" under the city search is the credit CC BY 4.0 asks for: keep it.
 
 - Extensions (`ExtensionsPage`, core `ext` and `ext.status`, INTERFACE 3.25i) is one list, whatever
   an extension does: those that stopped or need you first, then by name. The order is held while a

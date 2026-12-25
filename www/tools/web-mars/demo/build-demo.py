@@ -17,11 +17,16 @@ def patch(name, **values):
     T[name]['data'].update(values)
 
 
-put('region', {'time_zone': 'UTC', 'time_zone_city': '', 'time_zone_offset': 'UTC', 'ntp': True,
-               'ntp_available': True, 'hours24': True, 'language': 'en_US.UTF-8',
-               'language_name': 'English (United States)', 'formats': 'en_US.UTF-8',
-               'formats_name': 'English (United States)'})
-R['region.read'] = {'t': 'ok', 'data': {}}
+put('region', {'time_zone': 'UTC', 'time_zone_city': 'UTC', 'hours24': True, 'week_start': 'monday',
+               'month_first': False})
+put('region.page', {'city': None, 'offset': 0, 'ntp': True, 'ntp_available': True, 'last_check': None,
+                    'windows_found': False, 'windows_time': False,
+                    'language': {'id': 'en_US.UTF-8', 'name': 'English (United States)', 'paper': 'Letter'},
+                    'formats': {'id': 'en_US.UTF-8', 'country_code': 'US', 'country': 'United States',
+                                'paper': 'Letter', 'same_as_language': True},
+                    'waits_for_sign_out': None})
+for verb in ('cities', 'city_at', 'languages', 'countries'):
+    R[f'region.{verb}'] = {'t': 'err', 'code': 'unavailable', 'msg': 'This list is in the real Mars'}
 R['about.read'] = {'t': 'ok', 'data': {
     'os': {'name': 'Mars', 'version': 'rolling'}, 'mars': None, 'device': 'A browser tab',
     'processor': 'WebAssembly', 'cores': 1, 'graphics': ['WebGL 2'], 'memory_bytes': 268435456,

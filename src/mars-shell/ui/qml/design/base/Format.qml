@@ -5,17 +5,35 @@ import QtQuick
 QtObject {
     id: format
 
-    readonly property string datePattern: "ddd d MMM"
     readonly property Topic regionTopic: Topic { name: "region" }
+    readonly property string timeZone: regionTopic.data.time_zone ?? ""
+    readonly property string zoneCity: regionTopic.data.time_zone_city ?? ""
+    readonly property bool monthFirst: regionTopic.data.month_first ?? false
+    readonly property int firstWeekday: Math.max(0, weekdayNames.indexOf(regionTopic.data.week_start ?? "monday"))
+    readonly property var weekdayNames: ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+    readonly property string datePattern: monthFirst ? "ddd MMM d" : "ddd d MMM"
+    readonly property string dayPattern: monthFirst ? "MMM d" : "d MMM"
+    readonly property string dayYearPattern: monthFirst ? "MMM d, yyyy" : "d MMM yyyy"
+    readonly property string longDayPattern: monthFirst ? "MMMM d" : "d MMMM"
+    readonly property string longDayYearPattern: monthFirst ? "MMMM d, yyyy" : "d MMMM yyyy"
+    readonly property string weekdayPattern: monthFirst ? "dddd, MMMM d" : "dddd d MMMM"
+    readonly property string weekdayYearPattern: monthFirst ? "dddd, MMMM d, yyyy" : "dddd d MMMM yyyy"
+    readonly property string clockDayPattern: monthFirst ? "%a %b %-d" : "%a %-d %b"
+    readonly property string clockWeekdayPattern: monthFirst ? "%A, %B %-d" : "%A %-d %B"
     readonly property bool hours24: regionTopic.data.hours24 ?? true
     readonly property string timePattern: hours24 ? "HH:mm" : "h:mm AP"
     readonly property string clockPattern: hours24 ? "%H:%M" : "%-I:%M"
     readonly property string barClockPattern: hours24 ? "%H:%M" : "%-I:%M %p"
     readonly property real dayMs: 86400000
+    readonly property real minuteMs: 60000
+    readonly property int noon: 12
+    readonly property int samplePrice: 1500
     readonly property real hourMs: 3600000
     readonly property real gibibyte: 1073741824
     readonly property int dateFromDays: 7
     readonly property int namesAtMost: 3
+
+    onTimeZoneChanged: Clock.readAgain()
 
     function barClock(minute: real): string {
         return Clock.format(barClockPattern, minute).trim()
@@ -139,10 +157,10 @@ QtObject {
         return shortDate(new Date(Date.now() - seconds * 1000), "MMM yyyy")
     }
     function shortDate(when: date, otherYear: string): string {
-        return Qt.formatDate(when, when.getFullYear() === new Date().getFullYear() ? "d MMM" : otherYear)
+        return Qt.formatDate(when, when.getFullYear() === new Date().getFullYear() ? dayPattern : otherYear)
     }
     function longDate(when: date): string {
-        return Qt.formatDate(when, when.getFullYear() === new Date().getFullYear() ? "d MMMM" : "d MMMM yyyy")
+        return Qt.formatDate(when, when.getFullYear() === new Date().getFullYear() ? longDayPattern : longDayYearPattern)
     }
     function longDateTime(when: date): string {
         return `${longDate(when)}, ${timeOfDay(when)}`
@@ -181,6 +199,35 @@ QtObject {
     function timeOfDay(when: date): string {
         return Qt.formatTime(when, timePattern)
     }
+    function wallClock(minute: real, offset: int): var {
+        const wall = new Date((minute + offset) * minuteMs)
+        return { date: new Date(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate(), noon),
+                 hour: wall.getUTCHours(), minute: wall.getUTCMinutes() }
+    }
+    function hourDigits(hour: int, twentyFour: bool): string {
+        return twentyFour ? two(hour) : String(hour % noon || noon)
+    }
+    function halfOfDay(hour: int, twentyFour: bool): string {
+        return twentyFour ? "" : hour < noon ? "AM" : "PM"
+    }
+    function timeOf(wall: var, twentyFour: bool): string {
+        return `${hourDigits(wall.hour, twentyFour)}:${two(wall.minute)} ${halfOfDay(wall.hour, twentyFour)}`.trim()
+    }
+    function timeAt(minute: real, offset: int): string {
+        return timeOf(wallClock(minute, offset), hours24)
+    }
+    function leftToRight(foreign: string): string {
+        return `\u200E\u2068${foreign}\u2069`
+    }
+    function sampleOf(localeId: string, paper: string): string {
+        void Clock.day
+        const name = localeId.split(/[.@]/)[0]
+        const locale = Qt.locale(name)
+        const known = locale.name === name
+        const date = known ? new Date().toLocaleDateString(locale, Locale.LongFormat) : ""
+        const price = known ? samplePrice.toLocaleCurrencyString(locale) : ""
+        return [date, price, paper !== "" ? `${paper} paper` : ""].filter(part => part !== "").map(leftToRight).join(", ")
+    }
     function day(when: date): string {
         const diff = -daysBack(when)
         return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff === -1 ? "Yesterday" : Qt.formatDate(when, datePattern)
@@ -213,7 +260,7 @@ QtObject {
         const back = daysBack(when)
         return back === 0 ? `Today ${timeOfDay(when)}` : back === 1 ? `Yesterday ${timeOfDay(when)}`
              : back < dateFromDays ? `${Qt.formatDate(when, "ddd")} ${timeOfDay(when)}`
-             : shortDate(when, "d MMM yyyy")
+             : shortDate(when, dayYearPattern)
     }
     function dayGroup(ms: real): string {
         const back = daysBack(new Date(ms))

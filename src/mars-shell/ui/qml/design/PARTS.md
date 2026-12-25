@@ -53,7 +53,7 @@ The numbers sit in each file.
 ## Pick lists and the session sheet (clipboard, session)
 
 - `PickRow.glyphLead`: the clipboard's narrower glyph column (21 + 11 px, rows 41 px);
-  the launcher's are 28 + 12. `ChoiceTile`: the pointer chooses.
+  the launcher's are 28 + 12. `leadless` has no such column. `ChoiceTile`: the pointer chooses.
 - `RoundImage.natural`: shown at the picture's own size (a thumbnail core already fitted); nothing until it has loaded.
 - `RoundImage.sourceSize`: the decode size, by default its box at the screen's scale; set it to share one decode between boxes of different sizes (the Store's screenshots).
 
@@ -235,7 +235,9 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
 - `Format` (singleton) is where text for a time comes from: `clock` (m:ss, h:mm:ss from an hour),
   `duration` ("30 min", "2 h 5 min", "7 days"), `ago`, `day` (Today / Tomorrow / Yesterday, else
   "ddd d MMM"), `timeOfDay`, `dateTime`, `longDate` ("3 December", the year only when
-  it isn't this one) and `longDateTime` ("3 December, 14:20"). Time of day is 24-hour unless the `region` topic's
+  it isn't this one) and `longDateTime` ("3 December, 14:20"). The day and the month swap
+  ("December 3") when the topic's `month_first` says so: take `datePattern` and its siblings, never
+  a pattern of your own. Time of day is 24-hour unless the `region` topic's
   `hours24` is off (`Format.hours24`, `timePattern`); the bar and lock clocks (`Clock.format`)
   take `clockPattern`; the bar's own time is `barClock` (AM/PM in 12-hour, the lock never shows it:
   the lock's copy of the bar text uses it, and the glass clock grows from the digits' centre). The
@@ -266,6 +268,14 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   `dragged`, `dropped`, in `frame`'s coordinates), pressed with Enter or Space (`activated`) and
   faded while held; `pops` makes a chip spring in (`poppedId` on the tray picks which; `popped` says it is done). `BarLeavingChip` is the chip that shrinks and fades from a point to another (`from`, `to`, `gone`). `targeting` outlines the card as a drop target and `hovered` turns it to the
   accent. `CarryChip.dragged` reports the pointer's `x` and `y` along its frame.
+- `DaylightMap` (parts/settings) is the dotted world map with today's daylight (its shader:
+  ui/shaders/CONTEXT.md): a pin at `home`, a tag over `pointed`; it reports places in degrees.
+- `TurnedClock` / `TurnedNumber` (parts/settings) are the big clock of Date & Language; while `turnable`,
+  scrolling, dragging or the arrow keys on the hours or minutes emit `turned(minutes)`, and the owner keeps the time.
+- `FoundList` (parts/settings) is a search field over a list of fixed height, for rows found elsewhere: the
+  owner answers `query` with `rows` and says which query they answer (`rowsFor`), so Enter waits for the
+  answer to what is typed. `subOf` and `captionOf` are asked per row shown, so a text that
+  changes each minute, or costs something to make, never rebuilds the list.
 - `BarGround` is one of the bar's faces, drawn by `bar/BarPlaces` for each row of
   `BarLayout.faces`: a `GlassFace`, or a plain fill while square and solid. A bar drawn over a
   picture (the Items editor, the Theme preview) passes that picture as `BarPlaces.backdrop` with

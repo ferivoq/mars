@@ -10,11 +10,12 @@ ListRow {
     property string caption
     property alias below: under.data
     property bool glyphLead: false
+    property bool leadless: false
 
-    readonly property int leadSize: glyphLead ? 21 : 28
+    readonly property int leadSize: leadless ? 0 : glyphLead ? 21 : 28
     readonly property int textGap: glyphLead ? 11 : 12
     readonly property int belowGap: 6
-    readonly property real textX: leadSize + textGap
+    readonly property real textX: leadless ? 0 : leadSize + textGap
 
     Item {
         id: head
@@ -22,6 +23,7 @@ ListRow {
         height: Math.max(pick.leadSize, texts.implicitHeight)
 
         Lead {
+            visible: !pick.leadless
             anchors.verticalCenter: parent.verticalCenter
             lead: pick.lead
             size: pick.leadSize

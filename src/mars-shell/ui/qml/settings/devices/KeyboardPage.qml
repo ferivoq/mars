@@ -8,9 +8,8 @@ SettingsPage {
     readonly property alias pageMenu: rowMenu
     readonly property var layouts: input.layouts ?? []
     readonly property bool severalLayouts: layouts.length > 1
-    readonly property bool roomForLayouts: layouts.length < mostLayouts
+    readonly property bool roomForLayouts: layouts.length < KeyboardWords.mostLayouts
     readonly property string switchWith: input.switch_with ?? ""
-    readonly property int mostLayouts: 4
     readonly property real defaultSensitivity: input.sensitivity_default ?? 0
 
     function set(change: var, then: var): void {
@@ -94,7 +93,7 @@ SettingsPage {
             visible: page.severalLayouts
             title: "Switch layouts with"
             pickMenu: rowMenu
-            pickOptions: [["Alt + Space", "alt_space"], ["Alt + Shift", "alt_shift"], ["Ctrl + Shift", "ctrl_shift"], ["Caps Lock", "caps"]]
+            pickOptions: KeyboardWords.switchKeys
             pickChosen: page.switchWith
             onPickMade: key => page.set({ switch_with: key }, null)
         }

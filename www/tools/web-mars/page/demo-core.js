@@ -965,7 +965,7 @@
         return {};
       },
       'handlers.set_role': () => ({}),
-      'region.set': (args) => { publish('region', args, true); return {}; },
+      'region.set': (args) => { publish('hours24' in args || 'week_start' in args ? 'region' : 'region.page', args, true); return {}; },
       'users.set_name': ({ name }) => { update('users/all', (u) => ({ ...u, me: { ...u.me, full_name: name } })); return {}; },
       'users.set_picture': async () => {
         const picked = await hooks.chooseFile('image/*');
