@@ -154,6 +154,13 @@ impl NodeHandle {
             .map_err(|_| Stopped)
     }
 
+    pub async fn set_name(&self, name: String) -> Result<(), Stopped> {
+        self.events
+            .send(HubEvent::Command(Command::SetName(name)))
+            .await
+            .map_err(|_| Stopped)
+    }
+
     pub async fn start_pairing(&self) -> Result<Result<String, PairingUnavailable>, Stopped> {
         self.ask(Command::StartPairing).await
     }

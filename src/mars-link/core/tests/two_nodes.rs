@@ -250,6 +250,18 @@ async fn link_by_cable(laptop: &Side, device: &Side, laptop_end: Carrier, device
 }
 
 #[tokio::test(flavor = "current_thread")]
+async fn a_new_name_is_the_one_the_next_device_gets() {
+    let mut laptop = start("renamed", "laptop", None);
+    let device = start("renamed", "tab", None);
+    laptop
+        .handle
+        .set_name("Study Desk".to_owned())
+        .await
+        .unwrap();
+    assert_eq!(pair(&mut laptop, &device).await.name, "Study Desk");
+}
+
+#[tokio::test(flavor = "current_thread")]
 async fn a_device_joins_from_the_code_links_and_both_sides_send() {
     let mut laptop = start("join", "Test laptop", Some(test_group()));
     let mut device = start("join", "Test tablet", None);

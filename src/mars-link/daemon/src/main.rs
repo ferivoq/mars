@@ -21,6 +21,7 @@ mod group_state;
 mod group_unit;
 mod hash;
 mod hold_release;
+mod laptop_name;
 mod marker;
 mod media;
 mod network_events;
@@ -60,6 +61,7 @@ use mars_link_proto::DirectGroup;
 use tokio::signal::unix::SignalKind;
 use tokio::signal::unix::signal;
 use tokio::sync::mpsc;
+use tokio::sync::watch;
 
 use crate::bus::BUS_NAME;
 use crate::bus::LinkService;
@@ -75,6 +77,7 @@ use crate::features::FeatureParts;
 use crate::features::Features;
 use crate::files::FileTransfers;
 use crate::group_unit::GroupUnit;
+use crate::laptop_name::LaptopName;
 use crate::marker::Marker;
 use crate::media::Media;
 use crate::network_events::NetworkEvents;
@@ -88,7 +91,6 @@ use crate::setup::SetupParts;
 use crate::sound::Sound;
 use crate::systemd::Systemd;
 
-const FALLBACK_LAPTOP_NAME: &str = "Laptop";
 const LONGEST_BETWEEN_ROUNDS: Duration = Duration::from_secs(30);
 const PLUGGED_QUEUE: usize = 4;
 const STATE_DIR: &str = ".local/state/mars-link";
@@ -163,10 +165,10 @@ fn options() -> anyhow::Result<Options> {
 )]
 async fn run(options: Options) -> anyhow::Result<()> {
     let Options { state_dir, radios } = options;
-    let name = laptop_name();
+    let name = LaptopName::read();
     let (node, handle, notices) = Node::start(NodeConfig {
         state_dir: state_dir.clone(),
-        name: name.clone(),
+        name: name.now(),
         direct_group: own_direct_group(radios, &state_dir),
         longest_between_rounds: LONGEST_BETWEEN_ROUNDS,
     })?;
@@ -175,7 +177,7 @@ async fn run(options: Options) -> anyhow::Result<()> {
     let (reach, setup, following) = reach_and_setup(
         system.clone(),
         &handle,
-        name,
+        name.changes(),
         &state_dir,
         preferences.clone(),
     )
@@ -267,6 +269,7 @@ async fn run(options: Options) -> anyhow::Result<()> {
     let _bluetooth_channel = radios
         .on()
         .then(|| tokio::spawn(bluetooth_channel::listen(handle.clone())));
+    let _naming = system.map(|system| tokio::spawn(name.follow(system, handle.clone())));
     let _watching = tokio::spawn(forward_network_changes(handle));
     run_until_stopped(node).await?;
     tokio::join!(
@@ -302,7 +305,7 @@ async fn run_until_stopped(node: Node) -> anyhow::Result<()> {
 async fn reach_and_setup(
     system: Option<zbus::Connection>,
     node: &NodeHandle,
-    laptop: String,
+    laptop: watch::Receiver<String>,
     state_dir: &Path,
     preferences: Preferences,
 ) -> (Reach, Setup, Option<Following>) {
@@ -391,11 +394,4 @@ fn user_name() -> String {
         .ok()
         .flatten()
         .map_or_else(|| "nobody".to_owned(), |user| user.name)
-}
-
-fn laptop_name() -> String {
-    nix::unistd::gethostname()
-        .ok()
-        .and_then(|name| name.into_string().ok())
-        .unwrap_or_else(|| FALLBACK_LAPTOP_NAME.to_owned())
 }

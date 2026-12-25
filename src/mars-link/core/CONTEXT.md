@@ -245,7 +245,8 @@ Two halves, one per role; both end in the same `add_pair` (store, beacon ports, 
   the laptop joins the group first and pairs over it). The first message sealed with the secret raises
   `PairingRequest`; strangers and wrong secrets are dropped silently and the window stays open.
   `answer_pairing(true)` stores the pair, with the address it came from as the first place to
-  beacon. The name sent back is the one given to `Node::start` (the daemon passes the hostname).
+  beacon. The name sent back is the one given to `Node::start`, or since then to
+  `NodeHandle::set_name`.
   The request's `description` is the device's bytes as given (proto CONTEXT.md, empty from an
   old app). While a request waits, its connection is watched: the device closing it (the person
   backed out, the app died) ends the window (`PairingEnded`), so a later Pair can't store a

@@ -9,14 +9,18 @@ Subfolders keep their own CONTEXT.md: `setup/`, `files/` (with app updates), `me
 `sound/`, `cameras/`, `universal/`, `notifications/` (a device's notifications on the desktop), `calls/` (a device's call, served as `org.mars.Inbox.Phone`).
 
 - `main.rs`: state in `~/.local/state/mars-link` (the root helper reads the group's settings
-  from there, so no `XDG_STATE_HOME`); starts the node with the hostname as the name sent to
-  devices. One daemon per state folder (`single_instance.rs`, a `flock` on `daemon.lock`): a
+  from there, so no `XDG_STATE_HOME`); starts the node with the computer's name
+  (`laptop_name.rs`) as the one sent to devices. One daemon per state folder (`single_instance.rs`, a `flock` on `daemon.lock`): a
   second one with the same identity would knock every link off, so it exits at once and the
   service's restart retries until the first is gone. `--state DIR` (tests) also turns the radios off (`Radios::Off`): no USB
   switching, no group (none in pairing codes or sent over links either), no marker, no clipboard,
   nothing outside the process. `reach_and_setup` builds the reach, the setup and, with a system
   bus, the marker; the reach is followed once the bus name is ours. The service runs with the graphical
   session (`graphical-session.target`): the clipboard needs Wayland.
+- `laptop_name.rs`: the name set in Settings > About (`PRETTY_HOSTNAME` in `/etc/machine-info`),
+  else the hostname. Read from the files, so nothing starts hostnamed; its `PropertiesChanged`
+  says when to read again, and the node and the setup page take the new name at once. A device
+  hears it only while it pairs: one paired before a rename keeps the old name.
 - `network_events.rs`: rtnetlink's link and IPv4 address groups; each change calls
   `networks_changed`. Links too: the group's script gives `ap0` its address before bringing it
   up, and the core skips interfaces that are down, so the address event alone left the group

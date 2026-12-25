@@ -126,6 +126,7 @@ impl Hub {
             Command::SetDirectGroupInterface(interface) => {
                 self.set_direct_group_interface(interface);
             }
+            Command::SetName(name) => self.name = name,
         }
     }
 

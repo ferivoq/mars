@@ -106,4 +106,5 @@ pub(crate) enum Command {
     },
     JoinReaching(oneshot::Sender<bool>),
     SetDirectGroupInterface(Option<String>),
+    SetName(String),
 }
