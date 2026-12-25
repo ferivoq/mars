@@ -14,7 +14,7 @@ struct SPlacement {
 };
 
 std::expected<SPlacement, std::string> placementFor(const std::string& appClass, const PHLWORKSPACE& ws);
-std::expected<CBox, std::string> floatingBox(const SPlacement& plan, const PHLWORKSPACE& ws);
+std::expected<CBox, std::string> floatingBox(const SPlacement& plan, const PHLWORKSPACE& ws, const std::vector<CBox>& otherCards);
 void rememberSize(const std::string& appClass, const Vector2D& size);
 void forgetSizes();
 

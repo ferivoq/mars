@@ -107,7 +107,7 @@ namespace mars_float {
     }
 
     void rememberPlace(const PHLWINDOW& w) {
-        if (!w->mapped() || !floatedByMode(w) || !w->isFloating() || isFullscreen(w) || !onFloatingWorkspace(w))
+        if (!w->mapped() || !floatedByMode(w) || !w->isFloating() || isFullscreen(w) || !onFloatingWorkspace(w) || whereItStepped(w))
             return;
         const auto AREA = usableArea(w);
         if (!AREA)

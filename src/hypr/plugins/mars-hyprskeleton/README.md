@@ -28,7 +28,9 @@ Read from the window rules for the app's class on the focused workspace:
   memory, 64 classes, gone on unload), else 60% x 65% of the work area. On a mars-float desk it
   goes where mars-float will put the window: the app's remembered spot from mars-float's
   `float-places` file, else the middle of the usable area, a step down and right of the newest
-  window of the same app on the workspace (one rule for both: `../shared/mars_hypr/float_place.hpp`). Elsewhere: the move rule, else the middle.
+  window of the same app on the workspace, and further steps while it would hide a window (one rule
+  for both: `../shared/mars_hypr/float_place.hpp`). Other launch cards count as windows, so apps
+  opened together don't stack their cards. Elsewhere: the move rule, else the middle.
 - When the window lands somewhere else, the card glides to the window's real box while it fades
   out (`mismatch` on the event socket).
 

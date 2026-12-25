@@ -82,6 +82,9 @@ window rule `mars-floating-layout` in `hypr/.config/hypr/window-choices.lua`. Re
   button press, touch or pen tip (`stackPressed`), which also covers what Hyprland's raise
   misses: a press on a subsurface, and every touch. Of the reasons only `WENT_TO` counts as
   going to a window; `KEYBIND` is also what a fallback focus after a close or a move passes.
+- **What a new window could hide** (`showingParts`) is read from the window list, back to front.
+  Pinned windows are drawn above it whatever the list says, so they only cover. A window under a
+  filled one (`isBlockedByFullscreen`) is not drawn, though the list can still have it above.
 - **A window moved to a workspace is not raised there**, so `stackArrived` does it.
 - **`window.moveToWorkspace` fires mid-move** and `window.fullscreen` mid-change; both are
   handled a moment later (`later()`), as is the drag end (a button release is seen before
@@ -102,6 +105,9 @@ window rule `mars-floating-layout` in `hypr/.config/hypr/window-choices.lua`. Re
   and it records the new mode before acting so events raised while acting see it.
 - The tag `mars-float-floated` is the record of what Floating floated: it lives on the
   window, follows it between workspaces and survives a plugin reload.
+- `g_stepped` (`placement.cpp`): windows opened a step or more off their own spot, with the box they
+  got. While the box is the same, closing one stores nothing, so an app's spot doesn't creep. Not
+  kept across a plugin reload: a window stepped before it stores its spot as any other.
 - Remembered spots are kept only for tagged windows, so dialogs, which share their app's
   class, never overwrite the main window's spot.
 

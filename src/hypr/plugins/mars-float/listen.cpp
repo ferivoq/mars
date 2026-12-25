@@ -4,6 +4,7 @@
 #include "minimize.hpp"
 #include "modes.hpp"
 #include "motion.hpp"
+#include "placement.hpp"
 #include "stacking.hpp"
 #include "windows.hpp"
 
@@ -79,6 +80,7 @@ namespace mars_float {
 
         void onClosed(const PHLWINDOW& w) {
             rememberPlace(w);
+            forgetStep(w);
             controls::forget(w);
             forgetClosed(w);
             unwatch(w);
@@ -163,6 +165,7 @@ namespace mars_float {
 
     void stopListening() {
         dropExpected();
+        forgetSteps();
         controls::stop();
         if (g_listening && g_listening->dueTimer)
             g_pEventLoopManager->removeTimer(g_listening->dueTimer);

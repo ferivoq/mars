@@ -134,6 +134,14 @@ PHLWORKSPACE workspaceNamed(const std::string& name) {
     return MON->m_activeSpecialWorkspace ? MON->m_activeSpecialWorkspace : MON->m_activeWorkspace;
 }
 
+std::vector<CBox> floatingCards(const PHLWORKSPACE& ws, const SP<SCard>& except) {
+    std::vector<CBox> boxes;
+    for (const auto& r : g_reservations)
+        if (const auto CARD = r.card.lock(); r.floating && CARD && CARD != except && CARD->workspace.lock() == ws)
+            boxes.push_back(CARD->box.copy().expand(-borderSize()));
+    return boxes;
+}
+
 std::expected<SPlace, std::string> placeFor(const SLaunch& launch) {
     const auto WS = workspaceNamed(launch.workspace);
     if (!WS || !WS->m_monitor)
@@ -151,7 +159,7 @@ std::expected<SPlace, std::string> placeFor(const SLaunch& launch) {
         place.plan = *FOUND;
     }
     if (place.plan.floating) {
-        const auto BOX = floatingBox(place.plan, WS);
+        const auto BOX = floatingBox(place.plan, WS, floatingCards(WS, nullptr));
         if (!BOX)
             return std::unexpected(BOX.error());
         place.floatBox = *BOX;
@@ -364,7 +372,7 @@ void refreshFloating() {
         if (AREA == r.floatArea)
             continue;
         r.floatArea    = AREA;
-        const auto BOX = floatingBox(*r.floating, WS);
+        const auto BOX = floatingBox(*r.floating, WS, floatingCards(WS, CARD));
         if (!BOX) {
             r.lost = lost = true;
             continue;

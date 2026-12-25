@@ -50,6 +50,7 @@ namespace mars_float {
     inline const std::string FLOATED_TAG = "mars-float-floated";
     inline const std::string LAYOUT_RULE = "mars-floating-layout";
 
+    namespace float_place = mars_hypr::float_place;
     using mars_hypr::float_place::CASCADE_STEP_PX;
     using mars_hypr::float_place::clampInto;
 
