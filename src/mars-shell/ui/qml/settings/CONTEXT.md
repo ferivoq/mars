@@ -229,10 +229,21 @@ Its parts are in `system/play/`: `PlayFacts` (what the two topics mean, in words
 ## About
 
 `about.read` (modules/about/CONTEXT.md) is asked each time the page is made and on reconnect;
-no topic, nothing polled. The hero (`AboutHero`) is the bar's Mars mark, the OS name and the
-dotfiles commit (os-release's version when there is no repo). Memory is shown in GiB as "GB"
-(installed memory is sold that way), storage in decimal GB as disks are. Copy puts every shown
-line, "Label: value", on the clipboard (`clipboard.copy`, logged as Commands' copy is).
+nothing is polled. `history` gives the time of the last update and `arrangement` the screens.
+
+- `AboutFacts` turns the answers into rows (`SettingsFactRow`): a fact that couldn't be read
+  has no row. The hero (`AboutHero`) is the mark, the OS name, its version and when it was
+  updated, with the commit under it only in a dev prefix. Memory is shown in GiB as "GB"
+  (installed memory is sold that way), storage in decimal GB as disks are.
+- Copy (`CopyWordsButton`) puts every shown line, "Label: value", on the clipboard and says
+  "Copied" only once core has it.
+- `ComputerNameRow` edits in place. The password prompt is core's; dismissing it puts the old name
+  back without an error. A failure keeps what was typed and is said on the row; Escape
+  clears it, and it stays after a click away, which ends the edit.
+- `ReportProblem` is the sheet, `ReportState` its core side. Changing a choice or the words asks
+  core for the text again, so what is read is what is sent. A late answer of an earlier opening
+  is dropped. The form scrolls as a
+  whole where the window is too low for it, so its buttons stay. A click beside the sheet closes it only while nothing is typed.
 
 ## Camera, Arrangement, Phones & Tablets, Keyboard & Mouse, Drivers
 

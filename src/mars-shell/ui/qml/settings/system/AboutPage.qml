@@ -5,120 +5,116 @@ SettingsPage {
     id: page
 
     readonly property bool coreConnected: Core.connected
+    readonly property bool seen: OnScreen.shown
     property var about: null
-    readonly property string version: !about ? "" : about.mars ? marsVersion(about.mars) : (about.os.version ?? "")
-    readonly property var hardware: about ? hardwareFacts(about) : []
-    readonly property var software: about ? softwareFacts(about) : []
 
     function read(): void {
-        if (!coreConnected)
+        if (!coreConnected || !seen)
             return
         run("about.read", {}, (ok, reply) => {
             if (ok)
                 page.about = reply
         })
     }
-    function marsVersion(mars: var): string {
-        return mars.changes ? `Version ${mars.version}, with local changes` : `Version ${mars.version}`
-    }
-    function when(ms: var): string {
-        return ms ? Format.shortDate(new Date(ms), Format.dayYearPattern) : ""
-    }
-    function shown(facts: var): var {
-        return facts.filter(fact => fact.value !== "")
-    }
-    function hardwareFacts(about: var): var {
-        const cores = about.cores > 0 ? `, ${Format.count(about.cores, "core", "cores")}` : ""
-        return shown([
-            { label: "Model", value: about.device ?? "" },
-            { label: "Processor", value: `${about.processor}${cores}` },
-            { label: "Graphics", value: about.graphics.join(", ") },
-            { label: "Memory", value: Format.memory(about.memory_bytes) },
-            { label: "Storage", value: Format.storage(about.disk.free, about.disk.total) }
-        ])
-    }
-    function softwareFacts(about: var): var {
-        return shown([
-            { label: "Mars updated", value: when(about.mars?.deployed) },
-            { label: "Kernel", value: about.kernel ?? "" },
-            { label: "Hyprland", value: about.hyprland ?? "" }
-        ])
-    }
-    function copyText(): string {
-        const facts = hardware.concat(software).map(fact => `${fact.label}: ${fact.value}`)
-        return [`${about.os.name ?? ""} ${version}`.trim()].concat(facts).join("\n")
-    }
-    function copy(): void {
-        Core.call("clipboard.copy", { text: copyText() }, Core.logged("settings: copy about"))
+    function rename(name: string, then: var): void {
+        Core.call("about.rename", { name: name }, (ok, reply) => {
+            if (ok)
+                page.about = Object.assign({}, page.about, { name: reply.name })
+            then(ok, reply)
+        })
     }
 
     titled: false
-    Component.onCompleted: read()
+    listShown: about !== null
+    onSeenChanged: read()
     onCoreConnectedChanged: read()
 
     Topic { id: historyTopic; name: "history" }
+    Topic { id: screensTopic; name: page.seen ? "arrangement" : "" }
     UpdateHistoryState {
         id: historyState
         told: historyTopic.data
+    }
+    AboutFacts {
+        id: facts
+        about: page.about
+        updated: historyTopic.data.updated ?? (page.about?.mars.deployed ?? 0) / 1000
+        screens: (screensTopic.data.things ?? []).filter(screen => screen.use !== "off")
     }
     aside: [
         Menu { id: restartMenu },
         ConfirmDialog { id: undoQuestion },
         UpdateHistory {
             id: historySheet
+            objectName: "about.historySheet"
             history: historyState
             asking: undoQuestion
             menu: restartMenu
-        }
+        },
+        ReportProblem { id: report }
     ]
 
-    component FactsGroup: SettingsGroup {
-        id: group
-        required property var facts
-        visible: facts.length > 0
-        Repeater {
-            model: group.facts
-            SettingsRow {
-                required property var modelData
-                title: modelData.label
-                sub: modelData.value
+    component Facts: Repeater {
+        SettingsFactRow {
+            id: factRow
+            required property var modelData
+            title: modelData.title
+            fact: modelData.fact
+            about: modelData.about ?? ""
+            below: modelData.used === undefined ? null : usedBar
+            Component {
+                id: usedBar
+                LevelBar { value: factRow.modelData.used; color: Theme.accent }
             }
         }
     }
 
     head: AboutHero {
         visible: page.about !== null
-        name: page.about ? page.about.os.name ?? "" : ""
-        version: page.version
-        updated: historyState.updatedWords
-        trail: Component {
-            CopyButton {
-                onCopy: page.copy()
-            }
-        }
+        name: facts.name
+        version: facts.version
+        build: facts.checkout
     }
     SettingsGroup {
-        visible: historyState.known
         UndoingRow {
             history: historyState
             menu: restartMenu
             run: page.run
             onRestartFailed: problem => page.showFailure("session.reboot", problem)
         }
+        Facts { model: facts.software }
         SettingsRow {
+            visible: historyState.known
+            objectName: "about.history"
             title: "Update History…"
+            sub: "See past updates, or undo one"
             clickable: true
+            focusable: true
             onClicked: historySheet.show()
         }
     }
-    FactsGroup {
-        facts: page.hardware
-    }
     Header {
-        visible: page.software.length > 0
-        text: "Software"
+        text: "This computer"
+        trail: Component { CopyWordsButton { objectName: "about.copy"; words: facts.text } }
     }
-    FactsGroup {
-        facts: page.software
+    SettingsGroup {
+        ComputerNameRow {
+            visible: name !== ""
+            name: page.about?.name ?? ""
+            rename: page.rename
+        }
+        Facts { model: facts.computer }
+    }
+    Header { text: "Help" }
+    SettingsGroup {
+        SettingsRow {
+            objectName: "about.report"
+            title: "Report a Problem…"
+            sub: "Mars collects the details. You check them before anything is sent."
+            subLines: 2
+            clickable: true
+            focusable: true
+            onClicked: report.begin()
+        }
     }
 }

@@ -8,6 +8,8 @@ SettingsSubpage {
     required property bool canType
     signal typeAsked(int usage)
 
+    readonly property string examplesHeading: "Examples"
+
     name: "command"
     title: command.summary
 
@@ -19,7 +21,7 @@ SettingsSubpage {
     }
 
     Header {
-        text: "Examples"
+        text: page.examplesHeading
         above: Tokens.groupGap
     }
     SettingsGroup {

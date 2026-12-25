@@ -1076,10 +1076,18 @@
           const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
           if (name) gpu = gpuName(name);
         } catch {}
-        return { os: { name: 'Mars', version: 'rolling' }, mars: null, device: 'This browser tab', processor: 'WebAssembly',
-                 cores: navigator.hardwareConcurrency || 1, graphics: [gpu], memory_bytes: (navigator.deviceMemory || 8) * 1073741824,
+        return { os: { name: 'Mars', version: '1.0 Beta' }, mars: { version: 'web', changes: false, deployed: null }, name: null,
+                 device: { name: 'This browser tab', is_board: false }, firmware: null,
+                 processor: { name: 'WebAssembly', maker: null, cores: navigator.hardwareConcurrency || 1 },
+                 graphics: [{ name: gpu, maker: null, built_in: false }], memory_bytes: (navigator.deviceMemory || 8) * 1073741824,
                  disk: { total, free }, kernel: 'Your browser', hyprland: 'Mars web' };
       },
+      'about.report': () => ({ computer: 'Mars web, in a browser tab', errors: '', whole_log: true }),
+      'about.report_text': ({ said, computer }) => {
+        const text = [`What happened\n${said || '(nothing written yet)'}`, computer ? `This computer\n${computer}` : ''].filter(Boolean).join('\n\n');
+        return { text, body: text, link: `https://github.com/marsian83/mars/issues/new?body=${encodeURIComponent(text)}` };
+      },
+      'about.report_save': () => ({ path: '/home/visitor/Downloads/mars-report.txt', name: 'mars-report.txt', folder: 'Downloads' }),
       'hypr.overview': () => overviewModel(),
       'hypr.focus_window': ({ address }) => {
         const found = (desktopWindows().windows ?? []).find((w) => w.address === address);

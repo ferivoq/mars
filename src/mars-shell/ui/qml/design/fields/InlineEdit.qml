@@ -19,6 +19,7 @@ QtObject {
     property bool _leaving: false
     readonly property Field field: inlineField
     readonly property int unlimitedLength: 32767
+    property bool wasLeft: false
     signal done()
     signal failed(string why)
     signal edited()
@@ -29,6 +30,7 @@ QtObject {
         was = text
         inlineField.text = text
         inlineField.error = false
+        wasLeft = false
         editing = true
         if (row)
             row.editing = true
@@ -55,12 +57,14 @@ QtObject {
         settle(answer)
     }
     function left(): void {
+        wasLeft = wasLeft || !waiting
         if (!leaveCancels)
             save(true)
         else
             Qt.callLater(edit.cancelIfElsewhere)
     }
     function clickedAway(): void {
+        wasLeft = wasLeft || !waiting
         if (!leaveCancels)
             save(true)
         else if (!waiting)
@@ -123,6 +127,7 @@ QtObject {
     }
     property Field _field: Field {
         id: inlineField
+        objectName: edit.objectName
         kind: "inline"
         parent: edit.editing ? edit.slot : null
         textAlign: edit.textAlign

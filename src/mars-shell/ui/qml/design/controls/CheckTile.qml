@@ -11,6 +11,8 @@ Item {
 
     readonly property int pad: Tokens.gap
 
+    opacity: enabled ? 1 : Tokens.disabledAlpha
+
     implicitHeight: Math.max(check.implicitHeight, body.childrenRect.height) + 2 * pad
     activeFocusOnTab: true
     Accessible.role: pickOne ? Accessible.RadioButton : Accessible.CheckBox

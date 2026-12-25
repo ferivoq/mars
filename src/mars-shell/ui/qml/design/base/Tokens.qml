@@ -356,6 +356,7 @@ QtObject {
     readonly property int heroInset: 8
     readonly property int heroEnd: 4
     readonly property int copiedMs: 1400
+    readonly property int typingPauseMs: 250
     readonly property int dictationWidth: 600
     readonly property int dictationHeight: 720
     readonly property int appSide: 20

@@ -30,6 +30,8 @@ QtObject {
     readonly property int samplePrice: 1500
     readonly property real hourMs: 3600000
     readonly property real gibibyte: 1073741824
+    readonly property real terabyte: 1e12
+    readonly property real oneTerabyteRounded: 0.995 * terabyte
     readonly property int dateFromDays: 7
     readonly property int namesAtMost: 3
 
@@ -137,7 +139,12 @@ QtObject {
         return `${Math.round(celsius)} °C`
     }
     function storage(free: real, total: real): string {
-        return `${bytes(free)} free of ${bytes(total)}`
+        return `${driveSize(free)} free of ${driveSize(total)}`
+    }
+    function driveSize(count: real): string {
+        if (count <= 0)
+            return "0 GB"
+        return count >= oneTerabyteRounded ? `${Number((count / terabyte).toFixed(1))} TB` : bytes(count)
     }
     function memory(installed: real): string {
         return `${Math.round(installed / gibibyte)} GB`

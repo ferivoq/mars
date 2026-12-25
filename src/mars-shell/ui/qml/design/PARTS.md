@@ -229,6 +229,10 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   row grown to fit it; `leadDimmed` fades the picture alone. `ExtensionAbout` is what opens under
   such a row, in line with its words: what it is for, what it can do through Mars, its buttons
   (its children) and its size.
+- `SettingsRow.subLines` lets the line under the title wrap where the row is narrow (1 unless
+  given). `SettingsFactRow` is a row that only tells: a dim title, the `fact` at the right, what
+  it is `about` under that; both wrap rather than cut. `CopyWordsButton` copies `words` and says
+  "Copied" once core has them, or "Couldn’t copy" with `failed` (`CopyButton` is the glyph alone).
 - `SettingsRow.titleRole` names the title's `Txt` role (`strong` while `titleStrong`).
   `FontRow` is a font's row in Settings > Fonts: its name (or the words given) at `specimen` size
   in its own face, loaded from `source` once `near`, led by a `RadioDot`; while `chosen` it is

@@ -57,6 +57,7 @@ Item {
     property string subDot: ""
     property bool detailChevron: true
     property int titleLines: 1
+    property int subLines: 1
     property int titleElide: Text.ElideRight
     property string tip
     property bool faded: false
@@ -119,7 +120,7 @@ Item {
         }
         return false
     }
-    readonly property real bodyHeight: Math.max(roomy && size !== "short" ? Tokens.roomyRow : size === "tall" ? heightTall : size === "short" ? heightShort : heightNormal, texts.implicitHeight + (roomy ? 2 * Tokens.roomyRowRoom : titleLines > 1 ? wrappedTitleRoom : 0), fitsTrail ? tail.trailHeight + 2 * Tokens.roomyRowRoom : 0, leadTall > 0 ? leadTall + 2 * leadRoom : 0)
+    readonly property real bodyHeight: Math.max(roomy && size !== "short" ? Tokens.roomyRow : size === "tall" ? heightTall : size === "short" ? heightShort : heightNormal, texts.implicitHeight + (roomy ? 2 * Tokens.roomyRowRoom : titleLines > 1 || subLines > 1 ? wrappedTitleRoom : 0), fitsTrail ? tail.trailHeight + 2 * Tokens.roomyRowRoom : 0, leadTall > 0 ? leadTall + 2 * leadRoom : 0)
     width: parent ? parent.width : implicitWidth
     implicitHeight: bodyHeight + sep + belowHeight + detailBox.implicitHeight
     opacity: faded && fadeTrail ? fadedOpacity : 1
@@ -207,6 +208,7 @@ Item {
         subDot: row.subDot
         subDotGap: row.subDotGap
         subNum: row.subNum
+        subLines: row.subLines
         subTone: row.subTone
     }
 

@@ -4,9 +4,8 @@ Settings pages under the System heading. Activity's notes are in `activity/CONTE
 About and Play are in `../CONTEXT.md`, About's Update History below.
 
 - Update History (`UpdateHistory.qml`, core `history`, the undo points mars-undo keeps): About
-  follows the topic; its hero's "Updated" line is the topic's `updated` (the last system
-  update), and the Software facts call the deploy date "Mars updated" so the two don't read as
-  one. The "Update History…" row opens the list, a `WindowDialog` as Arrangement's
+  follows the topic; its hero's "updated yesterday" is the topic's `updated` (the last system
+  update), else when setup.sh last ran. The "Update History…" row opens the list, a `WindowDialog` as Arrangement's
   Advanced is. The words for every row, question and state live once in `UpdateHistoryState`,
   as `SecureBootState` does for Secure Boot. Rows come in core's order (newest first), kept per
   point number (`KeyOrder`), so a publish (pacman's lock, a re-read) never remakes a row under

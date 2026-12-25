@@ -14,7 +14,6 @@ QtObject {
     readonly property list<string> pointKeys: points.map(point => String(point.n))
     readonly property var armedPoint: armed ? (told.points ?? []).find(point => point.n === undoing.n) ?? null : null
     readonly property bool redoing: armedPoint?.kind === "undid"
-    readonly property string updatedWords: told.updated ? `Updated ${Format.longDate(at(told.updated))}` : ""
     readonly property string armedWords: armedWordsNow()
     readonly property string blockedWords: blockedWordsNow()
     readonly property string keepAction: redoing ? "Don't Redo" : "Don't Undo"

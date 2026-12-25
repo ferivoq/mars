@@ -28,8 +28,10 @@ put('region.page', {'city': None, 'offset': 0, 'ntp': True, 'ntp_available': Tru
 for verb in ('cities', 'city_at', 'languages', 'countries'):
     R[f'region.{verb}'] = {'t': 'err', 'code': 'unavailable', 'msg': 'This list is in the real Mars'}
 R['about.read'] = {'t': 'ok', 'data': {
-    'os': {'name': 'Mars', 'version': 'rolling'}, 'mars': None, 'device': 'A browser tab',
-    'processor': 'WebAssembly', 'cores': 1, 'graphics': ['WebGL 2'], 'memory_bytes': 268435456,
+    'os': {'name': 'Mars', 'version': '1.0 Beta'}, 'mars': {'version': 'web', 'changes': False, 'deployed': None},
+    'name': None, 'device': {'name': 'A browser tab', 'is_board': False}, 'firmware': None,
+    'processor': {'name': 'WebAssembly', 'maker': None, 'cores': 1},
+    'graphics': [{'name': 'WebGL 2', 'maker': None, 'built_in': False}], 'memory_bytes': 268435456,
     'disk': {'total': 0, 'free': 0}, 'kernel': None, 'hyprland': None}}
 put('users/all', {'me': {'uid': 1000, 'name': 'visitor', 'full_name': 'Visitor', 'picture': '', 'admin': True},
                   'others': []})

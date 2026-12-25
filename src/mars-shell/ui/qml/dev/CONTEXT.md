@@ -10,7 +10,7 @@ compositor focus). Registered as the panel `hands`, so the dev core's front door
 (`contentItem`, and `surfaces` when a panel has more). `OBJ` may be `@PANEL`: whatever has the
 keyboard in that panel's window (`key @calendar Left`). An app process (Settings) takes the
 same words as `open apphands VERB ARGS...` through `AppHands` (it reads them off `core.front`),
-searching its own window; there `@app` is whatever has the keyboard in it.
+searching its own window, dialogs included; there `@app` is whatever has the keyboard in it.
 
 - `click OBJ [X Y]`, `rclick`, `ctrlclick`, `shiftclick`: a press and release; X Y in the item,
   default its middle.
