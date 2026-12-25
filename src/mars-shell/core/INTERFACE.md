@@ -4292,9 +4292,10 @@ State `inbox.accounts {installed, accounts: [{name, unit, glyph, tint, sub, sub_
 ### 3.25c `users`
 Settings > Users through accounts-daemon (modules/users/CONTEXT.md). Nothing runs while no
 `users/*` topic is followed.
-- State `users/all {me: {uid, name, full_name, picture, admin}, others: [same], unavailable?: s}`:
+- State `users/all {me: {uid, name, full_name, picture, home, admin, last_sign_in}, others: [same], unavailable?: s}`:
   `name` the user name, `picture` accounts-daemon's copy of the picture (a path, "" when none;
-  the path stays the same when the picture changes), `admin` account type Administrator.
+  the path stays the same when the picture changes), `home` the home folder, `admin` account type Administrator. `last_sign_in` is Unix
+  seconds, null when the sign-in log has none.
   `others` are the other non-system accounts by user name. Read on open and again on each
   change accounts-daemon signals while followed. Without accounts-daemon: `me` null,
   `unavailable` its error.
@@ -4302,19 +4303,22 @@ Settings > Users through accounts-daemon (modules/users/CONTEXT.md). Nothing run
   wait). A dismissed or refused ask is `denied`; accounts-daemon's other errors `failed`.
 - `users.set_name {name}` → `{}`: your full name (trimmed).
 - `users.set_picture {path?}` → `{path: s|null}`: without `path` core opens the file chooser
-  (Pictures, jpg/png); `null` when cancelled. Also copied to `~/.face`. Over 1 MB, core
-  shrinks it (480 px longest side) before handing it to accounts-daemon.
+  (Pictures, jpg/png); `null` when cancelled. Also copied to `~/.face`. Over 1 MB, or a
+  photo stored turned, core shrinks it (480 px longest side) and turns it upright before handing it to accounts-daemon.
 - `users.password {old, new}` → `{}`: runs `passwd` for you, so PAM checks `old` and the
   system's rules check `new`; the login keyring follows if it had the old password.
   `wrong_password` when PAM says `old` is wrong, `refused` with passwd's reason ("BAD PASSWORD: …"), `bad_request` for an empty `new`.
 - `users.add {full_name, name, password, admin}` → `{name}`: `name` must match
   `^[a-z_][a-z0-9_-]{0,31}$` (`bad_request`); the password is hashed (yescrypt) in core. If
   the password can't be set, the new account is removed again and the answer is `failed`.
-- `users.remove {uid}` → `{}`: the home folder stays.
+- `users.set_password {uid, password}` → `{}`: a new password for someone who forgot theirs,
+  hashed in core. What their old one locked (the login keyring) stays locked.
+- `users.remove {uid, delete_files?}` → `{}`: the home folder stays unless `delete_files` is true.
+  `refused` while they are signed in, or when the folder to delete isn't only theirs.
 - `users.set_admin {uid, on}` → `{}`.
-- `remove` and `set_admin` are for others only: your own uid, or leaving no administrator, is
-  `refused`; an unknown uid `not_found`. They run one at a time, each checking right before
-  its call.
+- `set_password`, `remove` and `set_admin` are for others only: your own uid, or leaving no administrator, is
+  `refused`; an unknown uid `not_found`. `remove` and `set_admin` run one at a time, each checking
+  right before its call.
 - The passwords never reach a topic, a reply, an error or the log (cmdlog redacts them).
 
 ### 3.25d `firewall` (Settings > Firewall)

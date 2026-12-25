@@ -2,11 +2,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use mars_picture::{Channels, Picture, PictureError, Size};
+use mars_picture::{Channels, Orientation, Picture, PictureError, Size};
 
 use crate::util::xdg;
 
-pub(super) const ACCOUNTS_DAEMON_LIMIT: u64 = 1_048_576;
+const ACCOUNTS_DAEMON_LIMIT: usize = 1_048_576;
 const LONGEST_SIDE: usize = 480;
 const SCALED_NAME: &str = "mars-account-picture";
 const WITH_ALPHA: &str = "png";
@@ -14,9 +14,16 @@ const WITHOUT_ALPHA: &str = "jpg";
 
 static SCALED: AtomicU64 = AtomicU64::new(0);
 
-pub(super) fn scaled_down(chosen: &Path) -> Result<PathBuf, PictureError> {
-    let picture = Picture::decoded(&fs::read(chosen)?)?;
-    let small = picture.resized(fitting(picture.width, picture.height));
+pub(super) fn copy_to_give(chosen: &Path) -> Result<Option<PathBuf>, PictureError> {
+    let data = fs::read(chosen)?;
+    let orientation = Orientation::of(&data);
+    if data.len() <= ACCOUNTS_DAEMON_LIMIT && orientation == Orientation::Upright {
+        return Ok(None);
+    }
+    let picture = Picture::decoded(&data)?;
+    let small = picture
+        .resized(fitting(picture.width, picture.height))
+        .turned(orientation);
     let extension = if small.channels == Channels::Rgba {
         WITH_ALPHA
     } else {
@@ -25,7 +32,7 @@ pub(super) fn scaled_down(chosen: &Path) -> Result<PathBuf, PictureError> {
     let number = SCALED.fetch_add(1, Ordering::Relaxed);
     let path = xdg::runtime().join(format!("{SCALED_NAME}-{number}.{extension}"));
     small.save(&path)?;
-    Ok(path)
+    Ok(Some(path))
 }
 
 fn fitting(width: usize, height: usize) -> Size {

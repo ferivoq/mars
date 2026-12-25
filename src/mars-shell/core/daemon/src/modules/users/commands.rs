@@ -1,10 +1,12 @@
+use std::io;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
-use super::accounts::{Accounts, NewAccount, People, Person};
+use super::accounts::{Accounts, HomeFolder, NewAccount, People, Person};
 use super::crypt;
 use super::password::{self, NewPassword, PasswordError};
 use super::picture;
@@ -36,6 +38,7 @@ pub(super) async fn answer(hub: Hub, accounts: Accounts, admin_turn: Arc<Mutex<(
         "users.set_name" => set_full_name(&accounts, &args).await,
         "users.set_picture" => set_picture(&hub, &accounts, &args).await,
         "users.password" => change_password(&mut args).await,
+        "users.set_password" => set_password(&accounts, &mut args).await,
         "users.add" => add(&accounts, &mut args).await,
         "users.remove" => {
             let _turn = admin_turn.lock().await;
@@ -78,13 +81,13 @@ async fn set_picture(hub: &Hub, accounts: &Accounts, args: &Value) -> Result<Val
         .me()
         .await
         .map_err(|error| CmdError::from(&error))?;
-    let scaled = scaled_to_fit(&chosen).await?;
-    let given = scaled.as_deref().unwrap_or(&chosen);
+    let copy = copy_to_give(&chosen).await?;
+    let given = copy.as_deref().unwrap_or(&chosen);
     let set = picture_set(accounts, &me, given).await;
-    if let Some(scaled) = &scaled
-        && let Err(error) = tokio::fs::remove_file(scaled).await
+    if let Some(copy) = &copy
+        && let Err(error) = tokio::fs::remove_file(copy).await
     {
-        log::warn!("users: can't remove {}: {error}", scaled.display());
+        log::warn!("users: can't remove {}: {error}", copy.display());
     }
     set?;
     Ok(json!({"path": file}))
@@ -106,21 +109,12 @@ async fn picture_set(accounts: &Accounts, me: &Person, picture: &Path) -> Result
     Ok(())
 }
 
-async fn scaled_to_fit(chosen: &Path) -> Result<Option<PathBuf>, CmdError> {
-    let failed =
-        |error: String| CmdError::new(FAILED, format!("making the picture smaller: {error}"));
-    let bytes = tokio::fs::metadata(chosen)
-        .await
-        .map_err(|error| failed(error.to_string()))?
-        .len();
-    if bytes <= picture::ACCOUNTS_DAEMON_LIMIT {
-        return Ok(None);
-    }
+async fn copy_to_give(chosen: &Path) -> Result<Option<PathBuf>, CmdError> {
+    let failed = |error: String| CmdError::new(FAILED, format!("preparing the picture: {error}"));
     let chosen = chosen.to_path_buf();
-    tokio::task::spawn_blocking(move || picture::scaled_down(&chosen))
+    tokio::task::spawn_blocking(move || picture::copy_to_give(&chosen))
         .await
         .map_err(|error| failed(error.to_string()))?
-        .map(Some)
         .map_err(|error| failed(error.to_string()))
 }
 
@@ -160,13 +154,33 @@ async fn change_password(args: &mut Value) -> Result<Value, CmdError> {
     Ok(json!({}))
 }
 
-async fn add(accounts: &Accounts, args: &mut Value) -> Result<Value, CmdError> {
+async fn hashed_password(args: &mut Value) -> Result<String, CmdError> {
     let password = secret_arg(args, "password")?;
     if password.is_empty() {
-        return Err(CmdError::bad_request(
-            "a new account needs a password".into(),
-        ));
+        return Err(CmdError::bad_request("the password is empty".into()));
     }
+    tokio::task::spawn_blocking(move || crypt::yescrypt_hash(&password))
+        .await
+        .map_err(|error| CmdError::new(FAILED, format!("hashing the password: {error}")))?
+        .map_err(|error| CmdError::new(FAILED, error.to_string()))
+}
+
+async fn set_password(accounts: &Accounts, args: &mut Value) -> Result<Value, CmdError> {
+    let hashed = hashed_password(args).await?;
+    let people = accounts
+        .people()
+        .await
+        .map_err(|error| CmdError::from(&error))?;
+    let person = other_person(&people, args)?;
+    accounts
+        .set_password(&person.path, &hashed)
+        .await
+        .map_err(|error| CmdError::from(&error))?;
+    Ok(json!({}))
+}
+
+async fn add(accounts: &Accounts, args: &mut Value) -> Result<Value, CmdError> {
+    let hashed = hashed_password(args).await?;
     let name = text_arg(args, "name")?;
     if !is_user_name(name) {
         return Err(CmdError::bad_request(format!(
@@ -181,10 +195,6 @@ async fn add(accounts: &Accounts, args: &mut Value) -> Result<Value, CmdError> {
             .and_then(Value::as_bool)
             .unwrap_or_default(),
     };
-    let hashed = tokio::task::spawn_blocking(move || crypt::yescrypt_hash(&password))
-        .await
-        .map_err(|error| CmdError::new(FAILED, format!("hashing the password: {error}")))?
-        .map_err(|error| CmdError::new(FAILED, error.to_string()))?;
     let path = accounts
         .create(&account)
         .await
@@ -213,8 +223,22 @@ async fn remove(accounts: &Accounts, args: &Value) -> Result<Value, CmdError> {
             "The last administrator can't be removed".into(),
         ));
     }
+    let signed_in = accounts
+        .signed_in(person)
+        .await
+        .map_err(|error| CmdError::from(&error))?;
+    if signed_in {
+        return Err(CmdError::new(
+            REFUSED,
+            format!("{} is signed in. They have to sign out first", person.name),
+        ));
+    }
+    let home = home_folder(args);
+    if home == HomeFolder::Deleted {
+        check_home_is_theirs(&people, person).await?;
+    }
     accounts
-        .remove(person)
+        .remove(person, home)
         .await
         .map_err(|error| CmdError::from(&error))?;
     Ok(json!({}))
@@ -241,6 +265,37 @@ async fn set_admin(accounts: &Accounts, args: &Value) -> Result<Value, CmdError>
         .await
         .map_err(|error| CmdError::from(&error))?;
     Ok(json!({}))
+}
+
+async fn check_home_is_theirs(people: &People, person: &Person) -> Result<(), CmdError> {
+    let owner = match tokio::fs::metadata(&person.home).await {
+        Ok(found) => found.uid(),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => {
+            return Err(CmdError::new(
+                FAILED,
+                format!("looking at {}: {error}", person.home),
+            ));
+        }
+    };
+    if owner != person.uid || people.home_holds_another(person) {
+        return Err(CmdError::new(
+            REFUSED,
+            format!(
+                "{} isn't only theirs, so it can't be deleted. Keep their files instead",
+                person.home
+            ),
+        ));
+    }
+    Ok(())
+}
+
+fn home_folder(args: &Value) -> HomeFolder {
+    if args.get("delete_files").and_then(Value::as_bool) == Some(true) {
+        HomeFolder::Deleted
+    } else {
+        HomeFolder::Kept
+    }
 }
 
 fn other_person<'a>(people: &'a People, args: &Value) -> Result<&'a Person, CmdError> {
@@ -303,5 +358,17 @@ mod tests {
         let old = secret_arg(&mut args, "old").unwrap();
         assert_eq!(old.as_bytes(), b"one");
         assert_eq!(args["old"], Value::Null);
+    }
+
+    #[test]
+    fn files_go_only_when_asked_in_so_many_words() {
+        assert_eq!(home_folder(&json!({"uid": 1001})), HomeFolder::Kept);
+        for (asked, home) in [
+            (json!(false), HomeFolder::Kept),
+            (json!("yes"), HomeFolder::Kept),
+            (json!(true), HomeFolder::Deleted),
+        ] {
+            assert_eq!(home_folder(&json!({"delete_files": asked})), home);
+        }
     }
 }
