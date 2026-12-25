@@ -1,5 +1,6 @@
 #include "listen.hpp"
 #include "controls/hold.hpp"
+#include "expected.hpp"
 #include "minimize.hpp"
 #include "modes.hpp"
 #include "motion.hpp"
@@ -91,6 +92,8 @@ namespace mars_float {
 
         void listenToEvents(std::vector<CHyprSignalListener>& events) {
             auto& bus = Event::bus()->m_events;
+            events.push_back(bus.window.create.listen(when("a window being made", [](PHLWINDOW w) { expectFloating(w); })));
+            events.push_back(bus.window.openEarly.listen(when("a window about to open", [](PHLWINDOW w) { confirmFloating(w); })));
             events.push_back(bus.window.open.listen(when("a window opening", [](PHLWINDOW w) { onOpened(w); })));
             events.push_back(bus.window.close.listen(when("a window closing", [](PHLWINDOW w) { onClosed(w); })));
             events.push_back(bus.window.destroy.listen(when("a window going away", [](PHLWINDOWREF w) { unwatch(w); })));
@@ -137,6 +140,7 @@ namespace mars_float {
     }
 
     void stopListening() {
+        dropExpected();
         controls::stop();
         if (g_listening && g_listening->dueTimer)
             g_pEventLoopManager->removeTimer(g_listening->dueTimer);

@@ -68,8 +68,12 @@ namespace mars_hypr::float_place {
         return std::nullopt;
     }
 
+    inline bool coversAll(const Vector2D& size, const CBox& area) {
+        return size.x >= area.w && size.y >= area.h;
+    }
+
     inline CBox arrivalBox(const CBox& area, const Vector2D& size, const std::optional<SPlace>& remembered, const std::optional<CBox>& newest) {
-        CBox box = remembered ? CBox{area.pos() + remembered->offset, remembered->size} : CBox{area.middle() - size / 2.0, size};
+        CBox box = remembered && !coversAll(remembered->size, area) ? CBox{area.pos() + remembered->offset, remembered->size} : CBox{area.middle() - size / 2.0, size};
         if (newest)
             box = CBox{newest->pos() + Vector2D{CASCADE_STEP_PX, CASCADE_STEP_PX}, box.size()};
         return clampInto(box, area);

@@ -2,6 +2,7 @@
 #include "common.hpp"
 #include "choice.hpp"
 #include "controls/hold.hpp"
+#include "expected.hpp"
 #include "listen.hpp"
 #include "minimize.hpp"
 #include "modes.hpp"
@@ -56,6 +57,7 @@ namespace mars_float {
 
         void stopAfterError() {
             dropLater();
+            dropExpected();
             controls::hideAll();
             restoreEveryMinimized();
         }

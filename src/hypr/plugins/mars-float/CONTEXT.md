@@ -60,6 +60,15 @@ window rule `mars-floating-layout` in `hypr/.config/hypr/window-choices.lua`. Re
   that spot with its open animation. The workspace a window opens on may not have emitted
   `createdLate` yet (`ready()` runs at the end of `mapWindow`), so `modeOf` falls back to
   what the option chooses for a workspace it has no entry for.
+- **The rule can't match before a window is mapped.** The first configure is sent on the
+  initial commit, when the window has no workspace yet, so the rule's `workspace = "s[false]"`
+  fails and Hyprland predicts a tile's size: the whole work area on an empty workspace. The rule
+  keeps that match (without it, special workspaces would float too). Instead `expectFloating` sets
+  the target floating at `window.create`, which Hyprland reads as "let the app choose".
+  `mapWindow` never sets it back, so `confirmFloating` does at `window.openEarly` (the workspace
+  is settled, the layout has not seen the window) when the window turned out to tile;
+  `static_.floating` says there whether a rule floated it, exec rules included. X11 windows bring
+  their own size and are left alone.
 - **`window.moveToWorkspace` fires mid-move** and `window.fullscreen` mid-change; both are
   handled a moment later (`later()`), as is the drag end (a button release is seen before
   Hyprland ends the drag).
