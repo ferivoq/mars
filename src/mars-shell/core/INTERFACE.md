@@ -572,10 +572,15 @@ Glyphs are sent as Nerd Font code points.
   (also when a window ended while the settings module restarted), never when one started before
   this core is found, so two changes read together still differ. Modules that hold something for the window (a tried theme, an arrangement
   trial, a pairing) undo it when `generation` changes, or when `open` reads false at their start.
-- `settings.commands {}` → `{groups: [{name, commands: [{name, summary, runs, usages: [{usage,
-  description}]}]}]}`, reading: the terminal commands for the Learn > Commands page, read each
-  time from the scripts in `$MARS_PREFIX/lib/mars/bin` and the aliases in
-  `~/.oh-my-zsh/custom/*.zsh` (modules/CONTEXT.md, "settings").
+- `settings.commands {}` → `{groups: [{name, commands: [{name, summary, search, runs, usages: [{usage,
+  pieces: [{text, blank: b}], description}], sample: {command, prints: [[{text, tint: "plain"|"blue"|
+  "green"|"dim"}]], ends_in}}]}], keys: [{caps: [s], does}], zsh: b}`, reading: the terminal commands
+  for the Learn > Commands page, read each time from the scripts in `$MARS_PREFIX/lib/mars/bin` and
+  the alias files in `$MARS_PREFIX/share/mars/zsh` (modules/settings/CONTEXT.md). `zsh`: the
+  person's shell is a zsh that loads our setup, so a command can be typed for them.
+- `settings.type_command {command, usage: i, token?: s}` *acts* → `{}`: opens a terminal with that usage (its
+  position in `usages`) typed up to its first blank, not run. `bad_request` for a command or a usage
+  that isn't listed, `unavailable` when `zsh` is false.
 
 ### 3.1c `sounds`
 - State `sounds.catalog {events: [{id, label, kind: "alert"|"typing", group: "notifications"|"system",

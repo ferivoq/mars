@@ -1,8 +1,10 @@
+use std::env;
 use std::fs;
 use std::path::Path;
 
 const PASSWD: &str = "/etc/passwd";
 const PASSWD_UNDER_ROOT: &str = "etc/passwd";
+const SHELL_VARIABLE: &str = "SHELL";
 const REAL_NAME_END: char = ',';
 
 pub struct Accounts {
@@ -36,6 +38,14 @@ impl Accounts {
     pub fn group_name(&self, gid: u32) -> Option<&str> {
         name_of(&self.groups, gid)
     }
+}
+
+#[must_use]
+pub fn users_shell() -> Option<String> {
+    env::var(SHELL_VARIABLE)
+        .ok()
+        .filter(|shell| !shell.is_empty())
+        .or_else(|| login_shell(rustix::process::getuid().as_raw()))
 }
 
 #[must_use]

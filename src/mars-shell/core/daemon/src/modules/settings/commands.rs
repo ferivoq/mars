@@ -5,11 +5,30 @@ use std::path::Path;
 use serde::Serialize;
 use tokio::fs;
 
+use super::learn_block::{Block, INDENT, Sample, Usage, uncommented};
+use crate::mailbox::CmdError;
+use crate::util;
+
+const COMMENT: char = '#';
 const ALIASES: &str = "zsh";
 const ALIASES_EXTENSION: &str = "zsh";
-const TAG: &str = "learn:";
-const INDENT: &str = "  ";
-const COLUMN_GAP: &str = "  ";
+const KEYS_TAG: &str = "learn-keys:";
+const KEYS_GAP: &str = "  ";
+const KEYS_JOINED_BY: char = '+';
+const GROUPS: [&str; 6] = [
+    "Files",
+    "Apps and updates",
+    "This computer",
+    "Phone and dictation",
+    "When the screen stays dark",
+    "For scripts",
+];
+
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Learned {
+    pub groups: Vec<Group>,
+    pub keys: Vec<TerminalKey>,
+}
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
 pub(super) struct Group {
@@ -21,49 +40,61 @@ pub(super) struct Group {
 struct Command {
     name: String,
     summary: String,
+    search: String,
     runs: String,
     usages: Vec<Usage>,
+    sample: Sample,
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
-struct Usage {
-    usage: String,
-    description: String,
+pub(super) struct TerminalKey {
+    caps: Vec<String>,
+    does: String,
 }
 
-struct Tag<'a> {
-    group: &'a str,
-    summary: &'a str,
-}
-
-impl<'a> Tag<'a> {
-    fn of(text: &'a str) -> Option<Tag<'a>> {
-        let (group, summary) = text.trim().strip_prefix(TAG)?.split_once(':')?;
-        Some(Tag {
-            group: group.trim(),
-            summary: summary.trim(),
-        })
+impl Learned {
+    #[must_use]
+    pub(super) fn typed(&self, name: &str, usage: usize) -> Option<String> {
+        self.groups
+            .iter()
+            .flat_map(|group| &group.commands)
+            .find(|command| command.name == name)
+            .and_then(|command| command.usages.get(usage))
+            .map(Usage::typed)
     }
 }
 
+impl TerminalKey {
+    fn all_in(text: &str) -> Vec<TerminalKey> {
+        text.lines()
+            .map(uncommented)
+            .skip_while(|line| line.trim() != KEYS_TAG)
+            .skip(1)
+            .map_while(|line| line.strip_prefix(INDENT)?.trim().split_once(KEYS_GAP))
+            .map(|(keys, does)| TerminalKey {
+                caps: keys.split(KEYS_JOINED_BY).map(String::from).collect(),
+                does: does.trim().to_string(),
+            })
+            .collect()
+    }
+}
+
+#[derive(Clone, Copy)]
 struct Alias<'a> {
     name: &'a str,
     runs: &'a str,
-    tag: Option<Tag<'a>>,
 }
 
 impl<'a> Alias<'a> {
     fn of(line: &'a str) -> Option<Alias<'a>> {
         let (name, value) = line.trim().strip_prefix("alias ")?.split_once('=')?;
-        let (runs, after) = match value.chars().next() {
-            Some(quote @ ('\'' | '"')) => value[1..].split_once(quote)?,
-            _ => value.split_once(char::is_whitespace).unwrap_or((value, "")),
-        };
-        let tag = after.trim().strip_prefix('#').and_then(Tag::of);
+        let quoted = ['\'', '"']
+            .into_iter()
+            .find_map(|quote| value.strip_prefix(quote)?.split(quote).next());
+        let runs = quoted.or_else(|| value.split_whitespace().next())?;
         Some(Alias {
             name: name.trim(),
             runs,
-            tag,
         })
     }
 
@@ -77,49 +108,39 @@ struct TextFile {
     text: String,
 }
 
-struct Block<'a> {
-    tag: Tag<'a>,
-    lines: Vec<&'a str>,
+struct Found<'a> {
+    group: &'a str,
+    command: Command,
 }
 
-impl<'a> Block<'a> {
-    fn of(text: &'a str) -> Option<Block<'a>> {
-        let mut lines = text
-            .lines()
-            .map(|line| line.strip_prefix('#').unwrap_or(line));
-        let tag = lines.by_ref().find_map(Tag::of)?;
-        let lines = lines
-            .take_while(|line| line.starts_with(INDENT) && !line.trim().is_empty())
-            .collect();
-        Some(Block { tag, lines })
-    }
-
-    fn usages(&self, names: &[&str]) -> Vec<Usage> {
-        let mut usages: Vec<Usage> = Vec::new();
-        for line in &self.lines {
-            let text = line.trim();
-            if let Some(last) = usages.last_mut()
-                && !names.iter().any(|name| starts_with_word(text, name))
-            {
-                last.description = format!("{} {text}", last.description).trim().to_string();
-                continue;
-            }
-            let (usage, description) = text.split_once(COLUMN_GAP).unwrap_or((text, ""));
-            usages.push(Usage {
-                usage: usage.trim_end().to_string(),
-                description: description.trim().to_string(),
-            });
+impl<'a> Found<'a> {
+    fn of(names: &[&str], runs: &str, block: &Block<'a>) -> Found<'a> {
+        let usages = block.usages(names);
+        let sample = block.sample.clone().unwrap_or_else(|| Sample {
+            command: usages[0].line.clone(),
+            ..Sample::default()
+        });
+        Found {
+            group: block.group,
+            command: Command {
+                name: names[0].to_string(),
+                summary: block.summary.to_string(),
+                search: block.search.to_string(),
+                runs: block.runs.unwrap_or(runs).to_string(),
+                usages,
+                sample,
+            },
         }
-        usages
     }
 }
 
-fn starts_with_word(text: &str, word: &str) -> bool {
-    text.strip_prefix(word)
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+pub(super) async fn read() -> Result<Learned, CmdError> {
+    read_files()
+        .await
+        .map_err(|error| CmdError::new("failed", format!("commands: {error}")))
 }
 
-pub(super) async fn read() -> io::Result<Vec<Group>> {
+async fn read_files() -> io::Result<Learned> {
     let alias_folder = mars_prefix::share().join(ALIASES);
     let script_folder = mars_prefix::scripts();
     let (alias_files, scripts) = tokio::join!(
@@ -131,7 +152,9 @@ pub(super) async fn read() -> io::Result<Vec<Group>> {
         .map(|file| file.text)
         .collect::<Vec<_>>()
         .join("\n");
-    Ok(listed(&aliases, &scripts?))
+    Ok(learned(&aliases, &scripts?, |program| {
+        util::which(program).is_some()
+    }))
 }
 
 async fn texts_in(folder: &Path, extension: Option<&str>) -> io::Result<Vec<TextFile>> {
@@ -160,188 +183,115 @@ async fn texts_in(folder: &Path, extension: Option<&str>) -> io::Result<Vec<Text
     Ok(files)
 }
 
-fn listed(aliases: &str, scripts: &[TextFile]) -> Vec<Group> {
-    let aliases: Vec<Alias> = aliases.lines().filter_map(Alias::of).collect();
-    let blocks: Vec<(&TextFile, Block)> = scripts
+struct Tagged<'a> {
+    script: &'a str,
+    block: Block<'a>,
+}
+
+fn learned(aliases: &str, scripts: &[TextFile], installed: impl Fn(&str) -> bool) -> Learned {
+    let tagged: Vec<Tagged> = scripts
         .iter()
-        .filter_map(|script| Some((script, Block::of(&script.text)?)))
+        .filter_map(|script| {
+            Some(Tagged {
+                script: &script.name,
+                block: Block::first_in(&script.text)?,
+            })
+        })
         .collect();
-    let mut covered: HashSet<&str> = HashSet::new();
-    let mut found: Vec<(&str, Command)> = Vec::new();
-    for alias in &aliases {
-        let script = blocks
-            .iter()
-            .find(|(script, _)| script.name == alias.program());
-        if let Some((script, block)) = script {
-            covered.insert(&script.name);
-            let mut names = vec![script.name.as_str()];
-            names.extend(
-                aliases
-                    .iter()
-                    .filter(|a| a.program() == script.name)
-                    .map(|a| a.name),
-            );
-            found.push((
-                block.tag.group,
-                command(
-                    alias.name,
-                    script.name.clone(),
-                    &block.tag,
-                    block.usages(&names),
-                ),
-            ));
-        } else if let Some(tag) = &alias.tag {
-            found.push((
-                tag.group,
-                command(alias.name, alias.runs.to_string(), tag, vec![]),
-            ));
-        }
-    }
-    for (script, block) in &blocks {
-        if !covered.contains(script.name.as_str()) {
-            let usages = block.usages(&[&script.name]);
-            found.push((
-                block.tag.group,
-                command(&script.name, String::new(), &block.tag, usages),
-            ));
-        }
-    }
-    gathered(found)
-}
-
-fn command(name: &str, runs: String, tag: &Tag, usages: Vec<Usage>) -> Command {
-    Command {
-        name: name.to_string(),
-        summary: tag.summary.to_string(),
-        runs,
-        usages,
+    let AliasFiles { mut found, covered } = AliasFiles::read(aliases, &tagged, installed);
+    let uncovered = tagged
+        .iter()
+        .filter(|tagged| !tagged.block.unlisted && !covered.contains(tagged.script));
+    found.extend(uncovered.map(|tagged| Found::of(&[tagged.script], "", &tagged.block)));
+    Learned {
+        groups: grouped(found),
+        keys: TerminalKey::all_in(aliases),
     }
 }
 
-fn gathered(found: Vec<(&str, Command)>) -> Vec<Group> {
-    let mut groups: Vec<Group> = Vec::new();
-    for (group, command) in found {
-        match groups.iter_mut().find(|g| g.name == group) {
-            Some(existing) => existing.commands.push(command),
+#[derive(Default)]
+struct AliasFiles<'a> {
+    found: Vec<Found<'a>>,
+    covered: HashSet<&'a str>,
+}
+
+impl<'a> AliasFiles<'a> {
+    fn read(text: &'a str, scripts: &[Tagged<'a>], installed: impl Fn(&str) -> bool) -> Self {
+        let aliases: Vec<Alias> = text.lines().filter_map(Alias::of).collect();
+        let mut files = AliasFiles::default();
+        let mut above: Option<Block> = None;
+        let mut lines = text.lines();
+        while let Some(line) = lines.next() {
+            if let Some(block) = Block::starting_at(line, lines.clone()) {
+                above = files.keep_unless_a_program(block, &installed);
+            } else if let Some(alias) = Alias::of(line) {
+                files.add(alias, above.take(), &aliases, scripts);
+            } else if !line.starts_with(COMMENT) {
+                above = None;
+            }
+        }
+        files
+    }
+
+    fn keep_unless_a_program(
+        &mut self,
+        block: Block<'a>,
+        installed: impl Fn(&str) -> bool,
+    ) -> Option<Block<'a>> {
+        let Some(program) = block.program else {
+            return Some(block);
+        };
+        if installed(program) && !block.unlisted {
+            self.found.push(Found::of(&[program], "", &block));
+        }
+        None
+    }
+
+    fn add(
+        &mut self,
+        alias: Alias<'a>,
+        above: Option<Block<'a>>,
+        aliases: &[Alias<'a>],
+        scripts: &[Tagged<'a>],
+    ) {
+        let program = alias.program();
+        if let Some(Tagged { script, block }) = scripts.iter().find(|each| each.script == program) {
+            self.covered.insert(script);
+            if !block.unlisted {
+                let others = aliases.iter().filter(|other| other.program() == *script);
+                let names: Vec<&str> = [alias.name, script]
+                    .into_iter()
+                    .chain(others.map(|other| other.name))
+                    .collect();
+                self.found.push(Found::of(&names, script, block));
+            }
+        } else if let Some(block) = above.filter(|block| !block.unlisted) {
+            self.found
+                .push(Found::of(&[alias.name], alias.runs, &block));
+        }
+    }
+}
+
+fn grouped(found: Vec<Found>) -> Vec<Group> {
+    let mut groups: Vec<Group> = GROUPS
+        .iter()
+        .map(|name| Group {
+            name: (*name).to_string(),
+            commands: Vec::new(),
+        })
+        .collect();
+    for Found { group, command } in found {
+        match groups.iter_mut().find(|known| known.name == group) {
+            Some(known) => known.commands.push(command),
             None => groups.push(Group {
                 name: group.to_string(),
                 commands: vec![command],
             }),
         }
     }
+    groups.retain(|group| !group.commands.is_empty());
     groups
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn script(name: &str, text: &str) -> TextFile {
-        TextFile {
-            name: name.into(),
-            text: text.into(),
-        }
-    }
-
-    fn usage(usage: &str, description: &str) -> Usage {
-        Usage {
-            usage: usage.into(),
-            description: description.into(),
-        }
-    }
-
-    #[test]
-    fn a_tagged_script_lists_its_usage_lines_until_the_block_ends() {
-        let power = script(
-            "mars-power",
-            "#!/bin/sh\n# Battery and power.\n# learn: Power: Modes and the charge limit\n\
-             #   mars-power mode NAME   low-power | quiet\n\
-             #                          | balanced\n\
-             #   mars-power full-once   charge to 100% once\n\
-             # Also, for scripts:\n\
-             #   mars-power raw   not listed\n",
-        );
-        let groups = listed("", &[power]);
-        assert_eq!(groups.len(), 1);
-        assert_eq!(groups[0].name, "Power");
-        let command = &groups[0].commands[0];
-        assert_eq!(command.name, "mars-power");
-        assert_eq!(command.summary, "Modes and the charge limit");
-        assert_eq!(
-            command.usages,
-            vec![
-                usage("mars-power mode NAME", "low-power | quiet | balanced"),
-                usage("mars-power full-once", "charge to 100% once"),
-            ]
-        );
-    }
-
-    #[test]
-    fn a_docstring_block_reads_as_a_comment_block_does() {
-        let log = script(
-            "mars-sleep-log",
-            "#!/usr/bin/env python3\n\"\"\"What each sleep cost.\n\n\
-             learn: Power: What each sleep cost\n  mars-sleep-log     the last 15\n  mars-sleep-log N   the last N\n\n\"\"\"\n",
-        );
-        let usages = &listed("", &[log])[0].commands[0].usages;
-        assert_eq!(
-            *usages,
-            vec![
-                usage("mars-sleep-log", "the last 15"),
-                usage("mars-sleep-log N", "the last N")
-            ]
-        );
-    }
-
-    #[test]
-    fn an_alias_of_a_tagged_script_takes_its_place_under_the_alias_name() {
-        let update = script(
-            "mars-update",
-            "# learn: Everyday: Update everything\n#   update   pull, upgrade, set up\n",
-        );
-        let groups = listed("alias update=mars-update\n", &[update]);
-        let commands = &groups[0].commands;
-        assert_eq!(commands.len(), 1);
-        assert_eq!(commands[0].name, "update");
-        assert_eq!(commands[0].runs, "mars-update");
-        assert_eq!(
-            commands[0].usages,
-            vec![usage("update", "pull, upgrade, set up")]
-        );
-    }
-
-    #[test]
-    fn a_tagged_alias_is_listed_with_what_it_runs() {
-        let aliases = "alias ls='eza -lh --icons=auto'  # learn: Everyday: List files\n\
-                       alias open='xdg-open'\n";
-        let groups = listed(aliases, &[]);
-        assert_eq!(
-            groups,
-            vec![Group {
-                name: "Everyday".into(),
-                commands: vec![Command {
-                    name: "ls".into(),
-                    summary: "List files".into(),
-                    runs: "eza -lh --icons=auto".into(),
-                    usages: vec![],
-                }],
-            }]
-        );
-    }
-
-    #[test]
-    fn groups_keep_the_order_they_first_appear_in() {
-        let aliases = "alias cat='bat'  # learn: Everyday: Show a file\n";
-        let scripts = [
-            script("mars-game", "# learn: Games: Start a game\n"),
-            script("mars-restart-app", "# learn: Everyday: Restart an app\n"),
-            script("mars-osd", "# The volume pop-up\n"),
-        ];
-        let groups = listed(aliases, &scripts);
-        let names: Vec<(&str, usize)> = groups
-            .iter()
-            .map(|g| (g.name.as_str(), g.commands.len()))
-            .collect();
-        assert_eq!(names, vec![("Everyday", 2), ("Games", 1)]);
-    }
-}
+mod tests;

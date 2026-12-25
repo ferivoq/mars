@@ -18,10 +18,11 @@ use super::handlers::ChosenTerminal;
 use crate::hub::Hub;
 use crate::mailbox::{Cmd, CmdError};
 use crate::module::{BoxFuture, Ctx, Module};
+use crate::util::accounts;
 use adopting::adopt;
 use chosen_terminal::in_chosen_terminal;
 use opening::open;
-use planning::{plan, users_shell};
+use planning::plan;
 use request::{Asked, Program, Request};
 use starting::start_all;
 
@@ -56,7 +57,7 @@ fn handle(ctx: &Ctx, cmd: Cmd, terminal: &Arc<Mutex<ChosenTerminal>>) {
     if let Err(error) = ctx.acting() {
         return cmd.reply.err(error);
     }
-    let asked = match plan(&cmd.verb, &cmd.args, users_shell) {
+    let asked = match plan(&cmd.verb, &cmd.args, accounts::users_shell) {
         Ok(asked) => asked,
         Err(error) => return cmd.reply.err(error),
     };
