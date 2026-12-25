@@ -49,7 +49,8 @@ LAPTOP_CHASSIS = {8, 9, 10, 11, 14, 30, 31, 32}
 DISPLAY_CLASS = "0x03"
 WHEN_KEYS = {"driver", "module", "pci", "pci_driver", "usb", "dmi", "cpu", "laptop",
              "display_chips"}
-FIX_KEYS = {"name", "why", "links", "packages", "until_kernel", "after_install", "when", "unless"}
+FIX_KEYS = {"name", "part", "summary", "why", "links", "packages", "until_kernel", "after_install",
+            "when", "unless"}
 
 
 class FixError(Exception):
@@ -260,7 +261,7 @@ def load(folder):
         unknown = set(fix) - FIX_KEYS
         if unknown:
             raise FixError(f"{where}: {', '.join(sorted(unknown))} is not a fix key")
-        for key in ("name", "why"):
+        for key in ("name", "part", "summary", "why"):
             if not isinstance(fix.get(key), str) or not fix[key].strip():
                 raise FixError(f"{where}: {key} is missing")
         whens = fix.get("when")

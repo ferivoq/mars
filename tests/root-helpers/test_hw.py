@@ -2,6 +2,7 @@ import os
 import subprocess
 import tempfile
 import textwrap
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -79,7 +80,7 @@ class Hw(unittest.TestCase):
 
     def fix(self, fix_id: str, body: str):
         (self.fixes / f"{fix_id}.toml").write_text(
-            'name = "A fix"\nwhy = "Because."\n' + textwrap.dedent(body))
+            'name = "A fix"\npart = "Speakers"\nsummary = "They play."\nwhy = "Because."\n' + textwrap.dedent(body))
 
     def hw(self, *args, fixes=None):
         out = subprocess.run(
@@ -288,7 +289,7 @@ class Hw(unittest.TestCase):
                 self.assertIn("bad.toml", out.stderr)
 
     def test_an_id_with_capitals_or_dots_is_refused(self):
-        (self.fixes / "Bad.Id.toml").write_text('name = "x"\nwhy = "y"\n[[when]]\nlaptop = false\n')
+        (self.fixes / "Bad.Id.toml").write_text('name = "x"\npart = "x"\nsummary = "x."\nwhy = "y"\n[[when]]\nlaptop = false\n')
         self.assertEqual(self.hw("matches").returncode, 1)
 
     def test_every_fix_in_the_repo_reads_and_has_its_files(self):
@@ -298,6 +299,25 @@ class Hw(unittest.TestCase):
             with self.subTest(fix=toml.stem):
                 self.assertTrue((FILES / toml.stem).is_dir() or "packages" in toml.read_text(),
                                 f"{toml.stem}: no files/{toml.stem} and no packages")
+
+    def test_a_fix_without_the_words_settings_shows_is_refused(self):
+        whole = {"name": "A fix", "part": "Speakers", "summary": "They play.", "why": "Because."}
+        for missing in whole:
+            with self.subTest(missing=missing):
+                keys = "".join(f'{key} = "{text}"\n' for key, text in whole.items() if key != missing)
+                (self.fixes / "bad.toml").write_text(keys + "[[when]]\nlaptop = false\n")
+                out = self.hw("matches")
+                self.assertEqual(out.returncode, 1)
+                self.assertIn(missing, out.stderr)
+
+    def test_the_words_settings_shows_are_short_and_plain(self):
+        for toml in FIXES.glob("*.toml"):
+            with self.subTest(fix=toml.stem):
+                fix = tomllib.loads(toml.read_text())
+                self.assertLessEqual(len(fix["part"]), 32)
+                self.assertNotRegex(fix["part"], r"[.\n]")
+                self.assertLessEqual(len(fix["summary"]), 100)
+                self.assertRegex(fix["summary"], r"^[^\n']+\.$")
 
     def test_the_galaxy_book_fix_fits_only_where_its_driver_is_bound(self):
         self.assertEqual(self.hw("matches", fixes=FIXES).stdout, "")

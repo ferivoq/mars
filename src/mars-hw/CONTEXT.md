@@ -5,7 +5,10 @@ only where the fix's match fits (docs/adr/0003). Words: GLOSSARY.md.
 
 ## Layout
 
-- `fixes/ID.toml`: one fix. `name`, `why` (what breaks without it, in a few sentences), `links`
+- `fixes/ID.toml`: one fix. `name`, `part` and `summary` (what Settings > Drivers shows for an
+  installed fix: the part's everyday name in a few words, then one short sentence on what works
+  because of it, for someone who knows no module names; no model name, `’` for an apostrophe),
+  `why` (what breaks without it, in a few sentences), `links`
   (the upstream bug, driver or wiki page), `packages` (Arch packages it needs: the package's
   depends), `until_kernel` (the kernel that made it unneeded), `after_install` (a program under
   the prefix and its arguments, run after install, upgrade and every checkout apply, never in a
