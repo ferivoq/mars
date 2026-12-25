@@ -85,6 +85,7 @@ members = [
     "ctl",
     "bench",
     "picture",
+    "places",
     "recolour",
     "depth",
     "cleanup",
@@ -195,6 +196,7 @@ mars-driver-catalog = { path = "drivercat" }
 mars-pacman = { path = "pacman" }
 mars-power-state = { path = "power-state" }
 mars-picture = { path = "picture" }
+mars-places = { path = "places" }
 mars-wallpaper-collections = { path = "collections" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
@@ -204,6 +206,7 @@ log = "0.4.35"
 env_logger = { version = "0.11.11", default-features = false, features = ["auto-color", "humantime"] }
 tokio = { version = "1.54.1", features = ["rt", "net", "time", "signal", "io-util", "sync", "macros", "process"] }
 rustix = { version = "1.1.6", features = ["fs", "process", "net", "time", "event", "param", "rand", "mm"] }
+unicode-normalization = { version = "0.1.25", default-features = false, features = ["std"] }
 zbus = { version = "5.19.0", default-features = false, features = ["tokio"] }
 futures-util = { version = "0.3.34", default-features = false }
 regex = "1.13.1"

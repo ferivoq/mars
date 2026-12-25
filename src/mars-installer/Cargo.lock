@@ -734,9 +734,9 @@ dependencies = [
 name = "mars-install-proto"
 version = "0.1.0"
 dependencies = [
+ "mars-places",
  "serde",
  "serde_json",
- "unicode-normalization",
  "zeroize",
 ]
 
@@ -760,12 +760,12 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "crc32fast",
- "jiff",
  "mars-core-proto",
  "mars-efi",
  "mars-image-writer",
  "mars-install-proto",
  "mars-installd",
+ "mars-places",
  "miniz_oxide",
  "object",
  "rustix",
@@ -790,6 +790,7 @@ dependencies = [
  "jiff",
  "mars-core-proto",
  "mars-install-proto",
+ "mars-places",
  "qrcodegen",
  "ratatui",
  "serde",
@@ -799,6 +800,13 @@ dependencies = [
  "tokio",
  "zbus",
  "zeroize",
+]
+
+[[package]]
+name = "mars-places"
+version = "0.1.0"
+dependencies = [
+ "unicode-normalization",
 ]
 
 [[package]]

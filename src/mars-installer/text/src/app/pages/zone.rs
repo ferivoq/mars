@@ -2,7 +2,7 @@ use jiff::Timestamp;
 use mars_install_proto::Answer;
 use mars_install_proto::Request;
 use mars_install_proto::ZoneRank;
-use mars_install_proto::plain_name;
+use mars_places::plain_name;
 
 use crate::app::flow::Flow;
 use crate::app::pending::Pending;

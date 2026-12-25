@@ -18,13 +18,13 @@ uuid.workspace = true
 rustix.workspace = true
 mars-efi.workspace = true
 mars-image-writer.workspace = true
+mars-places.workspace = true
 zeroize.workspace = true
 zbus.workspace = true
 miniz_oxide.workspace = true
 object = { version = "0.37", default-features = false, features = ["read_core", "pe", "std"] }
 zxcvbn = { version = "3.1.2", default-features = false }
 unicode-normalization.workspace = true
-jiff.workspace = true
 mars-core-proto = { path = "../../mars-shell/core/proto" }
 
 [features]

@@ -3,11 +3,10 @@ use std::io;
 use std::path::Path;
 use std::path::PathBuf;
 
-use jiff::Timestamp;
 use mars_install_proto::CatalogTheme;
+use mars_places::Tables;
 
 use super::keyboards;
-use super::places::Places;
 use super::zones;
 use crate::answers::AnswerRules;
 use crate::answers::utf8_locales;
@@ -59,9 +58,9 @@ impl CatalogSources {
             keyboards: keyboards::keyboards(&xkb_rules, &model_map, &self.keymaps_dir),
             zones: zones::zones(
                 &zone_table,
+                &zone_links,
                 &self.zoneinfo_dir,
-                &Places::shipped(&zone_links),
-                Timestamp::now(),
+                &Tables::read(),
             ),
             locales: utf8_locales(&supported),
             themes,

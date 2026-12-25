@@ -12,7 +12,8 @@ The pieces below come from other projects and keep their own licences.
 | JetBrains Mono, the glyphs the terminal prompt previews draw | `src/mars-shell/ui/fonts/PromptSymbols-*.ttf` | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | OFL-1.1 ([text](src/mars-shell/ui/fonts/JetBrainsMono-OFL.txt)) |
 | Camera kernel drivers | `src/mars-camera/kernel` (a submodule) | [mars-camera-dkms](https://github.com/marsian83/mars-camera-dkms) | GPL-2.0 |
 | Bibata Modern cursor drawings (the SVGs) and the click spots in `shapes.toml`, read from its Classic release | `theme/pointers/bibata-modern/` | [Bibata_Cursor](https://github.com/ful1e5/Bibata_Cursor) v2.0.7, commit 35ccfe209a808e40d6c2ca60a46cbe4faf68b690 | GPL-3.0 |
-| States, cities and countries of each time zone | `src/mars-installer/engine/places/*.tsv` | [GeoNames](https://www.geonames.org) | CC BY 4.0 |
+| Cities, states and countries, with their time zones and languages | `src/mars-shell/core/places/tables/*.tsv` | [GeoNames](https://www.geonames.org) | CC BY 4.0 |
+| The land on Settings' world map | `src/mars-shell/ui/qml/design/parts/settings/land.png` | [Natural Earth](https://www.naturalearthdata.com) | Public domain |
 | Installer pieces, ported to Rust: the image writer and seal, the firmware entry restore, the disk cipher choice, and their tests | `src/mars-installer/writer/` (image, seal, write and their tests), `src/mars-installer/efi/src/restore.rs`, `src/mars-installer/engine/src/steps/luks_cipher.rs` | Anton Hvornum | MIT |
 
 ## Pillow

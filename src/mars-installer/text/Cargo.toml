@@ -11,6 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 mars-install-proto.workspace = true
+mars-places.workspace = true
 mars-core-proto = { path = "../../mars-shell/core/proto" }
 serde_json.workspace = true
 zeroize.workspace = true

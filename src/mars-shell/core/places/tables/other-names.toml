@@ -45,11 +45,40 @@ VN = ["Vietnam"]
 "Asia/Tehran" = ["IRST"]
 "Europe/Istanbul" = ["TRT"]
 
-[cities]
-"America/New_York" = ["NYC"]
-"America/Los_Angeles" = ["LA"]
-"Asia/Ho_Chi_Minh" = ["Saigon"]
-"Asia/Kolkata" = ["Bombay", "Madras", "Bangalore", "Poona", "Baroda", "Cochin", "Trivandrum", "Mysore", "Gurgaon", "Allahabad"]
-"Asia/Shanghai" = ["Peking", "Canton"]
-"Europe/Istanbul" = ["Constantinople"]
-"Europe/Moscow" = ["Leningrad"]
+[cities."America/Los_Angeles"]
+"Los Angeles" = ["LA"]
+
+[cities."America/New_York"]
+"New York City" = ["NYC"]
+
+[cities."Asia/Ho_Chi_Minh"]
+"Ho Chi Minh City" = ["Saigon", "HCMC"]
+
+[cities."Asia/Kolkata"]
+Bengaluru = ["Bangalore"]
+Chennai = ["Madras"]
+Gurugram = ["Gurgaon"]
+Kochi = ["Cochin"]
+Kolkata = ["Calcutta"]
+Mumbai = ["Bombay"]
+Mysuru = ["Mysore"]
+Prayagraj = ["Allahabad"]
+Pune = ["Poona"]
+Thiruvananthapuram = ["Trivandrum"]
+Vadodara = ["Baroda"]
+
+[cities."Asia/Shanghai"]
+Beijing = ["Peking"]
+Guangzhou = ["Canton"]
+
+[cities."Asia/Yangon"]
+Yangon = ["Rangoon"]
+
+[cities."Europe/Istanbul"]
+Istanbul = ["Constantinople"]
+
+[cities."Europe/Kyiv"]
+Kyiv = ["Kiev"]
+
+[cities."Europe/Moscow"]
+"Saint Petersburg" = ["Leningrad"]

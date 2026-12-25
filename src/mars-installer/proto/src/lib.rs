@@ -98,7 +98,6 @@ pub use unfinished::UnfinishedInstall;
 pub use unfinished::UnfinishedStage;
 pub use zone_names::ZoneNames;
 pub use zone_names::ZoneRank;
-pub use zone_names::plain_name;
 
 pub const PROTO: u32 = 2;
 pub const ROLES: [&str; 3] = ["gui", "text", "test"];

@@ -1,0 +1,6379 @@
+# Written by generate from GeoNames (https://www.geonames.org), CC BY 4.0.
+# names, state, latitude, longitude, zone where it isn't the state's; most people first
+Shanghai	CN.23	31.2	121.5
+Chongqing	CN.33	29.6	106.6
+Chengdu	CN.32	30.7	104.1
+Beijing|Peking	CN.22	39.9	116.4
+Guangzhou|Canton	CN.30	23.1	113.2
+Shenzhen	CN.30	22.5	114.1
+Kinshasa	CD.06	-4.3	15.3
+Istanbul|Constantinople	TR.34	41	28.9
+Lagos	NG.05	6.5	3.4
+Ho Chi Minh City|Saigon|HCMC	VN.79	10.8	106.6
+Tianjin	CN.28	39.1	117.2
+Wuhan	CN.12	30.6	114.3
+Lahore	PK.04	31.6	74.4
+Xi’an	CN.26	34.3	108.9
+Mumbai|Bombay	IN.16	19.1	72.9
+São Paulo	BR.27	-23.5	-46.6
+Mexico City	MX.09	19.4	-99.1
+Hangzhou	CN.02	30.3	120.2
+Karachi	PK.05	24.9	67
+Delhi	IN.07	28.7	77.2
+Moscow	RU.48	55.8	37.6
+Dhaka	BD.81	23.7	90.4
+Seoul	KR.11	37.6	127
+Harbin	CN.08	45.8	126.7
+Tokyo	JP.40	35.7	139.7
+Dongguan	CN.30	23	113.7
+Cairo	EG.11	30.1	31.2
+Hefei	CN.01	31.9	117.3
+Johannesburg	ZA.06	-26.2	28
+Weifang	CN.25	36.7	119.1
+Nanjing	CN.04	32.1	118.8
+Shenyang	CN.19	41.8	123.4
+Foshan	CN.30	23	113.1
+London	GB.ENG	51.5	-0.1
+New York City|NYC	US.NY	40.7	-74
+Jakarta	ID.04	-6.2	106.8
+Bengaluru|Bangalore	IN.19	13	77.6
+Jinan	CN.25	36.7	117
+Hanoi	VN.01	21	105.8
+Taipei	TW.04	25.1	121.5
+Lima	PE.LMA	-12	-77
+Bogotá	CO.34	4.6	-74.1
+Dalian	CN.19	38.9	121.6
+Hong Kong	HK.	22.3	114.2	33
+Baghdad	IQ.07	33.3	44.4
+Wuzhong	CN.21	38	106.2
+Qingdao	CN.25	36.1	120.4
+Tehran	IR.26	35.7	51.4
+Yantai	CN.25	37.5	121.4
+Hyderabad	IN.40	17.4	78.5
+Rio de Janeiro	BR.21	-22.9	-43.2
+Suzhou	CN.04	31.3	120.6
+Puxi	CN.23	31.2	121.5
+Zhengzhou	CN.09	34.8	113.6
+Ahmedabad	IN.09	23	72.6
+Abidjan	CI.93	5.4	-4
+Nanning	CN.16	22.8	108.3
+Kunming	CN.29	25	102.7
+Shijiazhuang	CN.10	38	114.5
+Changchun	CN.05	43.9	125.3
+Pudong	CN.23	31.2	121.5
+Sydney	AU.02	-33.9	151.2
+Singapore	SG.	1.3	103.9	58
+Melbourne	AU.07	-37.8	145
+Dar es Salaam	TZ.23	-6.8	39.3
+Saint Petersburg|Leningrad	RU.66	59.9	30.3
+Taiyuan	CN.24	37.9	112.6
+Alexandria	EG.06	31.2	29.9
+Bangkok	TH.40	13.8	100.5
+Kano	NG.29	12	8.5
+Santiago	CL.12	-33.5	-70.6
+Cape Town	ZA.11	-33.9	18.4
+Peshawar	PK.03	34	71.6
+Zibo	CN.25	36.8	118.1
+Jeddah	SA.14	21.5	39.2
+Chennai|Madras	IN.25	13.1	80.3
+Kolkata|Calcutta	IN.28	22.6	88.4
+Xiamen	CN.07	24.5	118.1
+Surat	IN.09	21.2	72.8
+Yangzhou	CN.04	32.4	119.4
+Huai'an	CN.04	33.6	119
+Guiyang	CN.18	26.6	106.7
+Yangon|Rangoon	MM.17	16.8	96.2
+Bao'an	CN.30	22.6	113.9
+Kabul	AF.13	34.5	69.2
+Nairobi	KE.05	-1.3	36.8
+Wuxi	CN.04	31.6	120.3
+Giza	EG.08	30	31.2
+Lanzhou	CN.15	36.1	103.8
+Bamako	ML.01	12.6	-8
+Riyadh	SA.10	24.7	46.7
+Fuzhou	CN.07	26.1	119.3
+Ürümqi	CN.13	43.8	87.6
+New Taipei City	TW.03	25.1	121.5
+New Territories	HK.00	22.4	114.1	33
+Chattogram	BD.84	22.3	91.8
+Addis Ababa	ET.44	9	38.7
+Zaozhuang	CN.25	34.9	117.6
+Zhongshan	CN.30	22.5	113.4
+Shantou	CN.30	23.4	116.7
+Los Angeles|LA	US.CA	34.1	-118.2
+Faisalabad	PK.04	31.4	73.1
+Dubai	AE.03	25.1	55.3
+Yokohama	JP.19	35.4	139.7
+Ningbo	CN.02	29.9	121.5
+Nanhai	CN.30	23	113.1
+Casablanca	MA.06	33.6	-7.6
+Ibadan	NG.32	7.4	3.9
+Puyang	CN.02	29.5	119.9
+Ankara	TR.68	39.9	32.9
+Shiyan	CN.12	32.6	110.8
+Hohhot	CN.20	40.8	111.7
+Berlin	DE.16	52.5	13.4
+Tangshan	CN.10	39.6	118.2
+Rawalpindi	PK.04	33.6	73
+Lüliang	CN.24	37.5	111.1
+Durban	ZA.02	-29.9	31
+Anshan	CN.19	41.1	123
+Changzhou	CN.04	31.8	120
+Busan	KR.10	35.1	129
+Madrid	ES.29	40.4	-3.7
+Pyongyang	KP.12	39	125.8
+Pune|Poona	IN.16	18.5	73.9
+Datong	CN.24	40.1	113.3
+Bursa	TR.16	40.2	29.1
+Changsha	CN.11	28.2	113
+Quezon City	PH.NCR	14.6	121.1
+Jaipur	IN.24	26.9	75.8
+Huainan	CN.01	32.6	117
+Surabaya	ID.08	-7.2	112.8
+Incheon	KR.12	37.5	126.7
+Haikou	CN.31	20	110.3
+Caracas	VE.25	10.5	-66.9
+Kyiv|Kiev	UA.12	50.5	30.5
+İzmir	TR.35	38.4	27.1
+Huizhou	CN.30	23.1	114.4
+Buenos Aires	AR.07	-34.6	-58.4
+Yinchuan	CN.21	38.5	106.3
+Taichung	TW.04	24.1	120.7
+Kanpur	IN.36	26.5	80.3
+Toronto	CA.08	43.7	-79.4
+Quito	EC.18	-0.2	-78.5
+Brisbane	AU.04	-27.5	153
+Luanda	AO.20	-8.8	13.2
+Baotou	CN.20	40.7	109.8
+Osaka	JP.32	34.7	135.5
+Linyi	CN.25	35.1	118.3
+Baoding	CN.10	38.9	115.5
+Kaohsiung	TW.02	22.6	120.3
+Brooklyn	US.NY	40.7	-73.9
+Guayaquil	EC.10	-2.2	-79.9
+Belo Horizonte	BR.15	-19.9	-43.9
+Minhang	CN.23	31.1	121.4
+Bazhong	CN.32	31.9	106.7
+Salvador	BR.05	-13	-38.5
+Abuja	NG.11	9.1	7.5
+Gazipur	BD.81	24	90.4
+Chicago	US.IL	41.9	-87.7
+Wenzhou	CN.02	28	120.7
+Bekasi	ID.30	-6.2	107
+Dakar	SN.01	14.7	-17.4
+Haiphong	VN.31	20.9	106.7
+Yunfu	CN.30	22.9	112
+Navi Mumbai	IN.16	19	73
+Mogadishu	SO.02	2	45.3
+Kumasi	GH.02	6.7	-1.6
+Bandung	ID.30	-6.9	107.6
+Gujranwala	PK.04	32.2	74.2
+Medan	ID.26	3.6	98.7
+Lucknow	IN.36	26.8	80.9
+Xining	CN.06	36.6	101.8
+Ouagadougou	BF.03	12.4	-1.5
+Nagpur	IN.16	21.1	79.1
+Fortaleza	BR.06	-3.7	-38.5
+Cali	CO.29	3.4	-76.5
+Perth	AU.08	-32	115.9
+Daegu	KR.15	35.9	128.6
+Algiers	DZ.01	36.7	3.1
+Nanchang	CN.03	28.7	115.9
+Baku	AZ.09	40.4	49.9
+Nagoya	JP.01	35.2	136.9
+Rome	IT.07	41.9	12.5
+Queens	US.NY	40.7	-73.8
+Houston	US.TX	29.8	-95.4
+Mashhad	IR.42	36.3	59.6
+Shaoxing	CN.02	30	120.6
+Nantong	CN.04	32	120.9
+Baoshan	CN.23	31.4	121.5
+Kowloon	HK.00	22.3	114.2	33
+Gaziantep	TR.83	37.1	37.4
+Lubumbashi	CD.14	-11.7	27.5
+Manaus	BR.04	-3.1	-60
+Lusaka	ZM.09	-15.4	28.3
+Brasília	BR.07	-15.8	-47.9
+Zhuhai	CN.30	22.3	113.6
+Santo Domingo	DO.34	18.5	-69.9
+Lomé	TG.24	6.1	1.2
+Multan	PK.04	30.2	71.5
+Havana	CU.02	23.1	-82.4
+Depok	ID.30	-6.4	106.8
+Ordos	CN.20	39.6	109.8
+Paris	FR.11	48.9	2.3
+Coimbatore	IN.25	11	77
+Qingyang	CN.15	35.7	107.6
+Port Harcourt	NG.50	4.8	7
+Pretoria	ZA.06	-25.7	28.2
+Córdoba	AR.05	-31.4	-64.2
+Mbuji-Mayi	CD.04	-6.1	23.6
+Aleppo	SY.09	36.2	37.2
+Kunshan	CN.04	31.4	121
+Al Mawşil al Jadīdah	IQ.15	36.3	43.1
+Zunyi	CN.18	27.7	106.9
+La Paz	BO.04	-16.5	-68.2
+Lianyungang	CN.04	34.6	119.2
+Medellín	CO.02	6.2	-75.6
+Puning	CN.30	23.3	116.2
+Indore	IN.35	22.7	75.8
+Brazzaville	CG.12	-4.3	15.3
+Tashkent	UZ.13	41.3	69.2
+Ganzhou	CN.03	25.8	114.9
+Almaty	KZ.02	43.3	76.9
+Khartoum	SD.29	15.6	32.5
+Hamburg	DE.04	53.6	10
+Sapporo	JP.12	43.1	141.3
+Songjiang	CN.23	31	121.2
+Accra	GH.01	5.6	-0.2
+Curitiba	BR.18	-25.4	-49.3
+Sanaa	YE.26	15.4	44.2
+Conakry	GN.04	9.5	-13.7
+Tangerang	ID.33	-6.2	106.6
+Tijuana	MX.02	32.5	-117
+Hyderabad	PK.05	25.4	68.4
+Beirut	LB.04	33.9	35.5
+Jieyang	CN.30	23.5	116.4
+Jilin	CN.05	43.8	126.6
+Jiading	CN.23	31.4	121.2
+Bucharest	RO.10	44.4	26.1
+Camayenne	GN.04	9.5	-13.7
+Kakamega	KE.20	0.3	34.8
+Shangqiu	CN.09	34.4	115.7
+Nanchong	CN.32	30.8	106.1
+Tainan	TW.04	23	120.2
+Kaduna	NG.23	10.5	7.4
+Omdurman	SD.29	15.6	32.5
+Davao	PH.11	7.1	125.6
+Thāne	IN.16	19.2	73
+Iztapalapa	MX.09	19.4	-99.1
+Diyarbakır	TR.21	37.9	40.2
+Santa Cruz de la Sierra	BO.08	-17.8	-63.2
+Vadodara|Baroda	IN.09	22.3	73.2
+Adana	TR.81	37	35.3
+Nanyang	CN.09	33	112.5
+Abu Dhabi	AE.01	24.5	54.4
+Palembang	ID.32	-2.9	104.7
+Sharjah	AE.06	25.3	55.4
+Bhopal	IN.35	23.3	77.4
+Jiangmen	CN.30	22.6	113.1
+Benin City	NG.37	6.3	5.6
+Jiangyin	CN.04	31.9	120.3
+Fuyang	CN.01	32.9	115.8
+Montréal	CA.10	45.5	-73.6
+Bayan Nur	CN.20	40.7	107.4
+Chengtangcun	CN.25	35.1	117.2
+Maracaibo	VE.23	10.6	-71.6
+Chaozhou	CN.30	23.7	116.6
+Minsk	BY.04	53.9	27.6
+Budapest	HU.05	47.5	19
+Qingyuan	CN.30	23.7	113
+Tai’an	CN.25	36.2	117.1
+Rasapūdipalem	IN.02	17.7	83.3
+Pimpri-Chinchwad	IN.16	18.6	73.8
+Caloocan	PH.NCR	14.6	121
+Warsaw	PL.78	52.2	21
+Soweto	ZA.06	-26.3	27.9
+Semarang	ID.07	-7	110.4
+Puebla	MX.21	19	-98.2
+Vienna	AT.09	48.2	16.4
+Barcelona	ES.56	41.4	2.2
+Patna	IN.34	25.6	85.1
+Mosul	IQ.15	36.3	43.1
+Kallakurichi	IN.25	11.7	79
+Kampala	UG.C	0.3	32.6
+Changshu	CN.04	31.6	120.7
+Rabat	MA.04	34	-6.8
+Recife	BR.30	-8.1	-34.9
+Phoenix	US.AZ	33.4	-112.1
+Suzhou	CN.01	33.6	117
+Ecatepec de Morelos	MX.15	19.6	-99
+Lu’an	CN.01	31.7	116.5
+Valencia	VE.07	10.2	-68
+Ludhiana	IN.23	30.9	75.9
+Yancheng	CN.04	33.4	120.2
+Novosibirsk	RU.53	55	82.9
+Erbil	IQ.11	36.2	44
+Fukuoka	JP.07	33.6	130.4
+Taizhou	CN.04	32.5	119.9
+Daqing	CN.08	46.6	125
+Kisangani	CD.30	0.5	25.2
+Manila	PH.NCR	14.6	121
+Wuhu	CN.01	31.4	118.4
+Santiago de Querétaro	MX.22	20.6	-100.4
+Dazhou	CN.32	31.2	107.5
+León de los Aldama	MX.11	21.1	-101.7
+Makkah	SA.14	21.4	39.8
+Philadelphia	US.PA	40	-75.2
+Phnom Penh	KH.22	11.6	104.9
+Guilin	CN.16	25.3	110.3
+Damascus	SY.13	33.5	36.3
+Quetta	PK.02	30.2	67
+Zhaoqing	CN.30	23	112.5
+Onitsha	NG.25	6.1	6.8
+Mianyang	CN.32	31.5	104.7
+Auckland	NZ.E7	-36.8	174.8
+Isfahan	IR.28	32.7	51.7
+Wanzhou	CN.33	30.8	108.4
+Astana	KZ.05	51.2	71.4
+Harare	ZW.10	-17.8	31.1
+Monrovia	LR.14	6.3	-10.8
+Putian	CN.07	25.4	119
+Kawasaki	JP.19	35.5	139.7
+Goiânia	BR.29	-16.7	-49.3
+San Antonio	US.TX	29.4	-98.5
+Kobe	JP.13	34.7	135.2
+Jinzhou	CN.19	41.1	121.1
+Stockholm	SE.26	59.3	18.1
+Ciudad Juárez	MX.06	31.7	-106.5	187
+Cần Thơ	VN.92	10	105.8
+Munich	DE.02	48.1	11.6
+Khulna	BD.82	22.8	89.6
+Belém	BR.16	-1.5	-48.5
+Yekaterinburg	RU.71	56.9	60.6
+Porto Alegre	BR.23	-30	-51.2
+Manhattan	US.NY	40.8	-74
+Nashik	IN.16	20	73.8
+Taizhou	CN.02	28.7	121.4
+Asunción	PY.22	-25.3	-57.6
+Yiwu	CN.02	29.3	120.1
+Zapopan	MX.14	20.7	-103.4
+Makassar	ID.38	-5.1	119.4
+Adelaide	AU.05	-34.9	138.6
+Quanzhou	CN.07	24.9	118.6
+Madurai	IN.25	9.9	78.1
+Jinhua	CN.02	29.1	119.6
+Kyoto	JP.22	35	135.8
+Cixi	CN.02	30.2	121.2
+Changde	CN.11	29	111.7
+Kuala Lumpur	MY.14	3.1	101.7
+Kayseri	TR.38	38.7	35.5
+Kaifeng	CN.09	34.8	114.3
+Karaj	IR.44	35.8	51
+Kathmandu	NP.3	27.7	85.3
+Daejeon	KR.19	36.4	127.4
+Hanjishart	IN.12	34.4	74.3
+Baoji	CN.26	34.4	107.2
+Suqian	CN.04	33.9	118.3
+Liuzhou	CN.16	24.3	109.4
+Tirunelveli	IN.25	8.7	77.7
+Konya	TR.71	37.9	32.5
+Zhangjiagang	CN.04	31.9	120.5
+Agra	IN.36	27.2	78
+South Tangerang	ID.33	-6.3	106.7
+Tabriz	IR.33	38.1	46.3
+Kharkiv	UA.07	50	36.3
+Xinyang	CN.09	32.1	114.1
+Jinjiang	CN.07	24.8	118.6
+Faridabad	IN.10	28.4	77.3
+Bozhou	CN.01	33.9	115.8
+Qujing	CN.29	25.5	103.8
+San Diego	US.CA	32.7	-117.2
+Gwangju	KR.18	35.2	126.9
+Zhanjiang	CN.30	21.2	110.4
+Fushun	CN.19	41.9	123.9
+Rājkot	IN.09	22.3	70.8
+Luoyang	CN.09	34.7	112.4
+Guadalajara	MX.14	20.7	-103.3
+The Bronx	US.NY	40.8	-73.9
+Guankou	CN.11	28.2	113.6
+Huế	VN.46	16.5	107.6
+Milan	IT.09	45.5	9.2
+Najafgarh	IN.07	28.6	77
+Lianjiang	CN.30	21.6	110.3
+N'Djamena	TD.21	12.1	15
+Handan	CN.10	36.6	114.5
+Bannu	PK.03	33	70.6
+Yichang	CN.12	30.7	111.3
+Antananarivo	MG.11	-18.9	47.5
+Heze	CN.25	35.2	115.5
+Guarulhos	BR.27	-23.5	-46.5
+Abobo	CI.93	5.4	-4
+Jamshedpur	IN.38	22.8	86.2
+Douala	CM.05	4	9.7
+Antalya	TR.07	36.9	30.7
+Tbilisi	GE.51	41.7	44.8
+Basrah	IQ.02	30.5	47.8
+Dallas	US.TX	32.8	-96.8
+Saitama	JP.34	35.9	139.7
+Niamey	NE.08	13.5	2.1
+Liupanshui	CN.18	26.6	104.8
+Taguig	PH.NCR	14.5	121.1
+Maoming	CN.30	21.7	110.9
+Calgary	CA.01	51.1	-114.1
+Tripoli	LY.77	32.9	13.2
+Madinah	SA.05	24.5	39.6
+Yaoundé	CM.11	3.9	11.5
+Batam	ID.37	1.1	104
+Qinzhou	CN.16	22	108.7
+Luohe	CN.09	33.6	114
+Xiangyang	CN.12	32	112.1
+Yangjiang	CN.30	21.9	112
+Yixing	CN.04	31.4	119.8
+Pimpri	IN.16	18.6	73.8
+Da Nang	VN.48	16.1	108.2
+Amman	JO.16	32	35.9
+Budta	PH.14	7.2	124.4
+Belgrade	RS.SE	44.8	20.5
+Biên Hòa	VN.75	10.9	106.8
+Kananga	CD.23	-5.9	22.4
+Qingpu	CN.23	31.2	121.1
+Montevideo	UY.10	-34.9	-56.2
+Xuchang	CN.09	34	113.9
+Kalyān	IN.16	19.2	73.1
+Zigong	CN.32	29.3	104.8
+Nizhniy Novgorod	RU.51	56.3	44
+Jepara	ID.07	-6.6	110.7
+Maputo	MZ.11	-26	32.6
+Xuzhou	CN.04	34.2	117.3
+Dammam	SA.06	26.4	50.1
+Ra’s Bayrūt	LB.04	33.9	35.5
+Neijiang	CN.32	29.6	105.1
+Shiraz	IR.07	29.6	52.5
+Heshan	CN.11	28.6	112.3
+Dombivali	IN.16	19.2	73.1
+Kazan	RU.73	55.8	49.1
+Jining	CN.25	35.4	116.6
+Barquisimeto	VE.13	10.1	-69.4
+Shubrā al Khaymah	EG.12	30.1	31.3
+Putuo	CN.23	31.3	121.4
+Port-au-Prince	HT.11	18.5	-72.3
+Suwon	KR.13	37.3	127
+Liaocheng	CN.25	36.5	116
+Jinzhong	CN.24	37.7	112.8
+Callao	PE.07	-12.1	-77.1
+Meerut	IN.36	29	77.7
+Virār	IN.16	19.5	72.8
+Nowrangapur	IN.21	19.2	82.5
+Karbala	IQ.12	32.6	44
+Changzhi	CN.24	36.2	113.1
+Tianshui	CN.15	34.6	105.7
+Sadr City	IQ.07	33.4	44.5
+Yangpu	CN.23	31.3	121.5
+Mombasa	KE.37	-4.1	39.7
+Mandalay	MM.08	22	96.1
+Srinagar	IN.12	34.1	74.8
+Barranquilla	CO.04	11	-74.8
+Chelyabinsk	RU.13	55.2	61.4
+Mérida	MX.31	21	-89.6
+Hiroshima	JP.11	34.4	132.4
+Santiago de los Caballeros	DO.25	19.5	-70.7
+Shymkent	KZ.1537272	42.3	69.6
+Weinan	CN.26	34.5	109.5
+Ghāziābād	IN.36	28.7	77.4
+Matola	MZ.04	-26	32.5
+Dhanbad	IN.38	23.8	86.4
+Arequipa	PE.04	-16.4	-71.5
+Hong Kong Island	HK.00	22.3	114.2	33
+Fes	MA.03	34	-5
+Gustavo Adolfo Madero	MX.09	19.5	-99.1
+Nouakchott	MR.	18.1	-16	158
+Jiaxing	CN.02	30.8	120.8
+Aurangabad	IN.16	19.9	75.3
+Zhongwei	CN.21	37.5	105.2
+Omsk	RU.54	55	73.4
+Pikine	SN.01	14.8	-17.4
+Pekanbaru	ID.37	0.5	101.4
+Panjin	CN.19	41.1	122.1
+Prague	CZ.52	50.1	14.4
+Varanasi	IN.36	25.3	83
+Jiujiang	CN.03	29.7	116
+Samara	RU.65	53.2	50.1
+Aba	NG.45	5.1	7.4
+Amritsar	IN.23	31.6	74.9
+Birmingham	GB.ENG	52.5	-1.9
+Copenhagen	DK.17	55.7	12.6
+Sofia	BG.42	42.7	23.3
+Anyang	CN.09	36.1	114.4
+Yerevan	AM.11	40.2	44.5
+Luohu District	CN.30	22.5	114.1
+Vijayawada	IN.02	16.5	80.6
+Fengxiang	CN.23	30.9	121.5
+Bijie	CN.18	27.3	105.3
+Monterrey	MX.19	25.7	-100.3
+Kigali	RW.12	-1.9	30.1
+Rostov-on-Don	RU.61	47.2	39.7
+Zhuzhou	CN.11	27.8	113.2
+Rui’an	CN.02	27.8	120.7
+Malingao	PH.12	7.2	124.5
+Touba	SN.03	14.9	-15.9
+Ufa	RU.08	54.7	56
+Ranchi	IN.38	23.3	85.3
+Zoucheng	CN.25	35.4	117
+Shangrao	CN.03	28.5	117.9
+Lilongwe	MW.C	-14	33.8
+Huaibei	CN.01	34	116.8
+Maiduguri	NG.27	11.8	13.2
+Xuhui	CN.23	31.2	121.4
+Meishan	CN.32	30	103.8
+Mwanza	TZ.12	-2.5	32.9
+Wuchang	CN.12	30.5	114.3
+Ulsan	KR.21	35.5	129.3
+Sendai	JP.24	38.3	140.9
+Krasnoyarsk	RU.91	56	92.9
+Fuzhou	CN.03	28	116.3
+Bandar Lampung	ID.15	-5.4	105.3
+Guigang	CN.16	23.1	109.6
+Oslo	NO.12	59.9	10.7
+Jabalpur	IN.35	23.2	80
+Ilorin	NG.30	8.5	4.5
+Aden	YE.02	12.8	45
+Bogor	ID.30	-6.6	106.8
+Ciudad Nezahualcoyotl	MX.15	19.4	-99
+Hengyang	CN.11	26.9	112.6
+Prayagraj|Allahabad	IN.36	25.4	81.8
+Trujillo	PE.13	-8.1	-79
+Visakhapatnam	IN.02	17.7	83.2
+Goyang-si	KR.13	37.7	126.8
+Yulin	CN.16	22.6	110.1
+Jodhpur	IN.24	26.3	73
+Gwalior	IN.35	26.2	78.2
+Jingzhou	CN.12	30.4	112.2
+Gqeberha	ZA.05	-34	25.6
+Voronezh	RU.86	51.7	39.2
+Xinxiang	CN.09	35.2	113.8
+Yichun	CN.03	27.8	114.4
+Jos	NG.49	9.9	8.9
+Sokoto	NG.51	13.1	5.2
+Tangier	MA.01	35.8	-5.8
+Xianyang	CN.26	34.3	108.7
+Mexicali	MX.02	32.6	-115.5
+Pointe-Noire	CG.15	-4.8	11.9
+Maceió	BR.02	-9.7	-35.7
+Campinas	BR.27	-22.9	-47.1
+Sanya	CN.31	18.3	109.5
+Rangpur	BD.87	25.7	89.3
+Kirkuk	IQ.13	35.5	44.4
+Ashgabat	TM.S	38	58.4
+Shaoguan	CN.30	24.8	113.6
+Howrah	IN.28	22.6	88.3
+Raipur	IN.37	21.2	81.6
+Changwon	KR.20	35.2	128.7
+Longyan	CN.07	25.1	117
+Köln	DE.07	50.9	7
+Dublin	IE.L	53.3	-6.2
+Tiruchirappalli	IN.25	10.8	78.7
+Yongzhou	CN.11	26.4	111.6
+Brussels	BE.BRU	50.9	4.3
+Zamboanga	PH.09	6.9	122.1
+Ottawa	CA.08	45.4	-75.7
+Huzhou	CN.02	30.9	120.1
+Xinyi	CN.30	22.4	110.9
+Volgograd	RU.84	48.7	44.5
+Khartoum North	SD.29	15.6	32.5
+Edmonton	CA.01	53.6	-113.5
+Wuwei	CN.15	37.9	102.6
+Jacksonville	US.FL	30.3	-81.7
+Fort Worth	US.TX	32.7	-97.3
+Yishui	CN.25	35.8	118.6
+Hanzhong	CN.26	33.1	107
+Hezhou	CN.16	24.4	111.6
+Pest	HU.05	47.5	19.1
+Kota	IN.24	25.2	75.8
+Shivaji Nagar	IN.16	18.5	73.9
+Zhu Cheng City	CN.25	36	119.4
+Dongying	CN.25	37.5	118.5
+Luzhou	CN.32	28.9	105.4
+San Jose	US.CA	37.3	-121.9
+Sholapur	IN.16	17.7	75.9
+Marrakesh	MA.07	31.6	-8
+Guatemala City	GT.07	14.6	-90.5
+Meizhou	CN.30	24.3	116.1
+Yueyang	CN.11	29.4	113.1
+Laiwu	CN.25	36.2	117.7
+Lviv	UA.15	49.8	24
+Esenyurt	TR.34	41	28.7
+Perm	RU.90	58	56.3
+Zaria	NG.23	11.1	7.7
+Kennedy	CO.34	4.6	-74.1
+Chiba	JP.04	35.6	140.1
+Pingdingshan	CN.09	33.7	113.3
+Ciudad Guayana	VE.06	8.4	-62.6
+Sargodha	PK.04	32.1	72.7
+Dnipro	UA.04	48.5	35
+Austin	US.TX	30.3	-97.7
+Managua	NI.10	12.1	-86.3
+Bengbu	CN.01	32.9	117.4
+Salé	MA.04	34.1	-6.8
+Jerusalem	IL.06	31.8	35.2
+Chandigarh	IN.05	30.7	76.8
+Feicheng	CN.25	36.2	116.8
+Cebu City	PH.07	10.3	123.9
+Sanhe	CN.10	40	117.1
+Guli	CN.02	28.9	120
+Tiruppur	IN.25	11.1	77.4
+Guwahati	IN.03	26.2	91.7
+Xiangtan	CN.11	27.9	112.9
+Linfen	CN.24	36.1	111.5
+Victoria	HK.HCW	22.3	114.1
+Zhenjiang	CN.04	32.2	119.5
+Enugu	NG.47	6.4	7.5
+Rosario	AR.21	-32.9	-60.6
+Sulţānah	SA.05	24.5	39.6
+Huludao	CN.19	40.8	120.8
+Hubballi	IN.19	15.3	75.1
+Padang	ID.24	-0.9	100.4
+Kitakyushu	JP.07	33.9	130.9
+Taiz	YE.25	13.6	44
+Setagaya	JP.40	35.6	139.6
+Kingston	JM.17	18	-76.8
+Jing’an	CN.23	31.2	121.4
+Baoshan	CN.29	25.1	99.2
+Chihuahua	MX.06	28.6	-106.1
+Nay Pyi Taw	MM.18	19.7	96.1
+Eskişehir	TR.26	39.8	30.5
+Mysuru|Mysore	IN.19	12.3	76.6
+Chengde	CN.10	41	118
+Salem	IN.25	11.7	78.2
+São Luís	BR.13	-2.5	-44.3
+Seongnam-si	KR.13	37.4	127.1
+Cartagena	CO.35	10.4	-75.5
+Antipolo	PH.40	14.6	121.1
+Columbus	US.OH	40	-83
+Sialkot	PK.04	32.5	74.5
+Charlotte	US.NC	35.2	-80.8
+Laibin	CN.16	23.7	109.2
+Warri	NG.36	5.5	5.8
+Naples	IT.04	40.9	14.3
+Xiaogan	CN.12	30.9	113.9
+Wuchuan	CN.30	21.5	110.8
+Odesa	UA.17	46.5	30.7
+Campo Grande	BR.11	-20.4	-54.6
+Ziyang	CN.32	30.1	104.6
+Bobo-Dioulasso	BF.09	11.2	-4.3
+Bahawalpur	PK.04	29.4	71.7
+Quzhou	CN.02	29	118.9
+Blantyre	MW.S	-15.8	35
+Donetsk	UA.05	48	37.8
+Abū Ghurayb	IQ.07	33.3	44.2
+Bishkek	KG.01	42.9	74.6
+Qom	IR.39	34.6	50.9
+Krasnodar	RU.38	45	39
+Natal	BR.22	-5.8	-35.2
+Pingxiang	CN.03	27.6	113.9
+Malang	ID.08	-8	112.6
+Cancún	MX.23	21.2	-86.8
+Indianapolis	US.IN	39.8	-86.2
+Gurugram|Gurgaon	IN.10	28.5	77
+Bhubaneswar	IN.21	20.3	85.8
+El Alto	BO.04	-16.5	-68.2
+Zhoushan	CN.02	30	122.2
+Qiqihar	CN.08	47.3	124
+Mulenvos	AO.20	-8.9	13.3
+Sulaymaniyah	IQ.05	35.6	45.4
+Marseille	FR.93	43.3	5.4
+Bhiwandi	IN.16	19.3	73.1
+Soshanguve	ZA.06	-25.5	28.1
+Laiyang	CN.25	37	120.7
+Daye	CN.12	30.1	115
+Teresina	BR.20	-5.1	-42.8
+Ankang	CN.26	32.7	109
+Jalandhar	IN.23	31.3	75.6
+Rotterdam	NL.11	51.9	4.5
+Langfang	CN.10	39.5	116.7
+Lhasa	CN.14	29.6	91.1
+Duque de Caxias	BR.21	-22.8	-43.3
+Viana	AO.20	-8.9	13.4
+Jiaozuo	CN.09	35.2	113.2
+Samarinda	ID.14	-0.5	117.1
+Benxi	CN.19	41.3	123.8
+Rohini	IN.07	28.7	77.1
+Wanxian	CN.33	30.8	108.4
+Guang’an	CN.32	30.5	106.6
+Johor Bahru	MY.01	1.5	103.8
+Arifwala	PK.04	30.3	73.1
+Pasig City	PH.NCR	14.6	121.1
+Cheongju-si	KR.05	36.6	127.5
+Kanayannur	IN.13	10	76.3
+Tegucigalpa	HN.08	14.1	-87.2
+Bucheon-si	KR.13	37.5	126.8
+Thanh Hóa	VN.38	19.8	105.8
+Turin	IT.12	45.1	7.7
+Al Ain City	AE.01	24.2	55.8
+Libreville	GA.01	0.4	9.5
+Saratov	RU.67	51.5	46
+Ulan Bator	MN.20	47.9	106.9
+Weihai	CN.25	37.5	122.1
+Takeo	KH.19	11	104.8
+Nova Iguaçu	BR.21	-22.8	-43.5
+Cochabamba	BO.02	-17.4	-66.2
+Ahvaz	IR.15	31.3	48.7
+Vientiane	LA.24	18	102.6
+São Bernardo do Campo	BR.27	-23.7	-46.6
+Zhabei	CN.23	31.3	121.5
+Shangyu	CN.02	30	120.9
+Xinyu	CN.03	27.8	114.9
+Pietermaritzburg	ZA.02	-29.6	30.4
+Yibin	CN.32	28.8	104.6
+Naucalpan de Juárez	MX.15	19.5	-99.2
+Kampung Baru Subang	MY.12	3.1	101.5
+Bouaké	CI.90	7.7	-5
+Taicang	CN.04	31.4	121.1
+San Francisco	US.CA	37.8	-122.4
+Sakai	JP.32	34.6	135.5
+Jiaojiang	CN.02	28.7	121.5
+Valencia	ES.60	39.5	-0.4
+Jinshan	CN.23	30.8	121.3
+Chenzhou	CN.11	25.8	113
+João Pessoa	BR.17	-7.1	-34.9
+Bukavu	CD.12	-2.5	28.8
+Kraków	PL.77	50.1	19.9
+Dandong	CN.19	40.1	124.4
+Barcelona	VE.02	10.1	-64.7
+Bangui	CF.18	4.4	18.6
+Hermosillo	MX.26	29.1	-111
+Bhayandar	IN.16	19.3	72.9
+Culiacán	MX.25	24.8	-107.4
+Petaling Jaya	MY.12	3.1	101.6
+Anqing	CN.01	30.5	117
+Oran	DZ.09	35.7	-0.6
+Freetown	SL.04	8.5	-13.2
+San Pedro Sula	HN.06	15.5	-88
+Narela	IN.07	28.9	77.1
+Xingtai	CN.10	37.1	114.5
+Niigata	JP.29	37.9	139
+Muscat	OM.06	23.6	58.4
+Zarqa	JO.17	32.1	36.1
+Çankaya	TR.68	39.9	32.9
+Küçükçekmece	TR.34	41	28.8
+Hamamatsu	JP.37	34.7	137.7
+Kolwezi	CD.22	-10.7	25.5
+Vinh	VN.40	18.7	105.7
+Thiruvananthapuram|Trivandrum	IN.13	8.5	76.9
+Zhaotong	CN.29	27.3	103.7
+Hondlon	CN.20	40.6	109.8
+Panzhihua	CN.32	26.6	101.7
+Chuzhou	CN.01	32.3	118.3
+Seattle	US.WA	47.6	-122.3
+Port Said	EG.19	31.3	32.3
+Cúcuta	CO.21	7.9	-72.5
+Homs	SY.11	34.7	36.7
+Xuancheng	CN.01	31	118.8
+Ibb	YE.23	14	44.2
+Tasikmalaya	ID.30	-7.3	108.2
+Nampula	MZ.06	-15.1	39.3
+Bujumbura	BI.24	-3.4	29.4
+Tyumen	RU.78	57.2	65.5
+Erzurum	TR.25	39.9	41.3
+Anshun	CN.18	26.2	105.9
+Dodoma	TZ.03	-6.2	35.7
+Rajshahi	BD.83	24.4	88.6
+Dera Ismail Khan	PK.03	31.8	70.9
+Sorocaba	BR.27	-23.5	-47.5
+Wuzhou	CN.16	23.5	111.3
+Ipoh	MY.07	4.6	101.1
+Qinhuangdao	CN.10	39.9	119.6
+Benghazi	LY.69	32.1	20.1
+Uberlândia	BR.15	-18.9	-48.3
+Alīgarh	IN.36	27.9	78.1
+Shaoyang	CN.11	27.2	111.5
+Malatya	TR.44	38.4	38.3
+Winnipeg	CA.03	49.9	-97.1
+Ōta	JP.40	35.6	139.7
+Andijon	UZ.01	40.8	72.4
+Bareilly	IN.36	28.4	79.4
+Buraydah	SA.08	26.3	44
+Hegang	CN.08	47.3	130.3
+Morelia	MX.16	19.7	-101.2
+Riga	LV.25	56.9	24.1
+Zhuanghe	CN.19	39.7	123
+Amsterdam	NL.07	52.4	4.9
+Cagayan de Oro	PH.10	8.5	124.6
+Ma’anshan	CN.01	31.7	118.5
+Shah Alam	MY.12	3.1	101.5
+Bağcılar	TR.34	41	28.9
+Shizuishan	CN.21	39	106.4
+Kumamoto	JP.21	32.8	130.7
+Oyo	NG.32	7.9	3.9
+Serang	ID.33	-6.1	106.2
+Torreón	MX.07	25.5	-103.4
+Deyang	CN.32	31.1	104.4
+Abeokuta	NG.16	7.2	3.3
+Al Ḩudaydah	YE.08	14.8	43
+Yangquan	CN.24	37.9	113.6
+Akure	NG.48	7.3	5.2
+Denver	US.CO	39.7	-105
+Osasco	BR.27	-23.5	-46.8
+Kikolo	AO.20	-8.8	13.3
+Maianga	AO.20	-8.8	13.2
+São José dos Campos	BR.27	-23.2	-45.9
+Álvaro Obregón	MX.09	19.4	-99.2
+Aihara	JP.19	35.6	139.3
+Evaton	ZA.06	-26.5	27.9
+Valenzuela	PH.NCR	14.7	121
+Muzaffarābād	PK.06	34.4	73.5
+Okayama	JP.31	34.6	133.9
+San Luis Potosí	MX.24	22.2	-101
+Aguascalientes	MX.01	21.9	-102.3
+General Santos	PH.12	6.1	125.2
+Zhumadian	CN.09	33	114
+Morādābād	IN.36	28.8	78.8
+Sagamihara	JP.19	35.6	139.2
+Qingshan	CN.20	40.7	109.9
+Mississauga	CA.08	43.6	-79.7
+Namangan	UZ.06	41	71.7
+Zaporizhzhya	UA.26	47.9	35.1
+Zanzibar	TZ.25	-6.2	39.2
+Saltillo	MX.07	25.4	-101
+Latakia	SY.02	35.5	35.8
+Subang Jaya	MY.12	3	101.6
+Warangal	IN.40	18	79.6
+Paranaque City	PH.NCR	14.5	121
+Tolyatti	RU.65	53.5	49.3
+Santo Domingo Oeste	DO.37	18.5	-70
+Battagram	PK.03	34.7	73
+Dhārāvi	IN.16	19.1	72.9
+Santo Domingo Este	DO.37	18.5	-69.8
+Suez	EG.15	30	32.5
+Ribeirão Preto	BR.27	-21.2	-47.8
+Agadir	MA.09	30.4	-9.6
+Edogawe	JP.40	35.7	139.9
+Sarajevo	BA.01	43.8	18.4
+Balikpapan	ID.14	-1.3	116.8
+Adachi	JP.40	35.8	139.8
+Changning	CN.23	31.2	121.4
+Bauchi	NG.46	10.3	9.8
+Shizuoka	JP.37	35	138.4
+Tunis	TN.36	36.8	10.2
+Zhangjiakou	CN.10	40.8	114.9
+Washington	US.DC	38.9	-77
+Nashville	US.TN	36.2	-86.8
+Fuxin	CN.19	42	121.7
+Ta’if	SA.14	21.3	40.4
+Changsha	CN.30	22.4	112.7
+Huangshi	CN.12	30.2	115
+Liaoyang	CN.19	41.3	123.2
+Hlaingthaya	MM.17	16.9	96.1
+Beira	MZ.05	-19.8	34.8
+Hongkou	CN.23	31.2	121.5
+Zaragoza	ES.52	41.7	-0.9
+Sevilla	ES.51	37.4	-6
+Baise	CN.16	23.9	106.6
+Pontianak	ID.11	-0	109.3
+Situbondo	ID.08	-7.7	114
+Agege	NG.05	6.6	3.3
+Binzhou	CN.25	37.4	118
+Oklahoma City	US.OK	35.5	-97.5
+Yuncheng	CN.24	35	111
+Dezhou	CN.25	37.4	116.4
+Dushanbe	TJ.04	38.5	68.8
+Cotonou	BJ.14	6.4	2.4
+El Paso	US.TX	31.8	-106.5	70
+Gorakhpur	IN.36	26.8	83.4
+Guadalupe	MX.19	25.7	-100.3
+Wrocław	PL.72	51.1	17
+Denpasar	ID.02	-8.7	115.2
+Guntur	IN.02	16.3	80.5
+Katsina	NG.24	13	7.6
+Sanmenxia	CN.09	34.8	111.2
+E’zhou	CN.12	30.4	114.9
+Madīnat an Naşr	EG.11	30.1	31.3
+Camama	AO.20	-8.9	13.3
+Tabuk	SA.19	28.4	36.6
+Kitwe	ZM.08	-12.8	28.2
+Bulawayo	ZW.09	-20.1	28.6
+Mudanjiang	CN.08	44.5	129.6
+Aracaju	BR.28	-10.9	-37.1
+Joinville	BR.26	-26.3	-48.8
+Athens	GR.ESYE31	38	23.7
+Zagreb	HR.21	45.8	16
+Leshan	CN.32	29.6	103.8
+Santo André	BR.27	-23.7	-46.5
+Vancouver	CA.02	49.2	-123.1
+Rizhao	CN.25	35.4	119.5
+Helsinki	FI.01	60.2	24.9
+Cheonan	KR.17	36.8	127.2
+Acapulco de Juárez	MX.12	16.8	-99.9
+Dongcun	CN.25	36.8	121.2
+Banjarmasin	ID.12	-3.3	114.6
+Puducherry	IN.22	11.9	79.8
+Suining	CN.32	30.5	105.6
+Brampton	CA.08	43.7	-79.8
+Huangpu	CN.23	31.2	121.5
+Golfe	AO.20	-8.9	13.3
+Puyang	CN.09	35.8	115
+Soacha	CO.33	4.6	-74.2
+Boston	US.MA	42.4	-71.1
+Tlalnepantla	MX.15	19.5	-99.2
+Jājmau	IN.36	26.4	80.4
+Portland	US.OR	45.5	-122.7
+Calumbo	AO.19	-9.1	13.4
+Tlaquepaque	MX.14	20.6	-103.3
+Frankfurt am Main	DE.05	50.1	8.7
+Macau	MO.02	22.2	113.5	200
+Palermo	IT.15	38.1	13.4
+Izhevsk	RU.80	56.9	53.2
+Colombo	LK.36	6.9	79.8
+Maturín	VE.16	9.7	-63.2
+Amravati	IN.16	20.9	77.8
+Lingyuan	CN.19	41.2	119.4
+Detroit	US.MI	42.3	-83
+Mingguang	CN.01	32.8	118
+Osogbo	NG.42	7.8	4.6
+Honchō	JP.04	35.7	140
+Bikaner	IN.24	28	73.3
+Jaboatão dos Guararapes	BR.30	-8.1	-35
+Hoji ya Henda	AO.20	-8.8	13.3
+Las Vegas	US.NV	36.2	-115.1
+New South Memphis	US.TN	35.1	-90.1
+Hwaseong-si	KR.13	37.2	126.8
+Gold Coast	AU.04	-28	153.4
+Łódź	PL.74	51.8	19.5
+Jeonju	KR.03	35.8	127.1
+Chongming	CN.23	31.6	121.7
+Al Aḩmadī	KW.04	29.1	48.1
+Cuenca	EC.02	-2.9	-79
+Chisinau	MD.57	47	28.9
+Likasi	CD.14	-11	26.7
+Jambi City	ID.05	-1.6	103.6
+Hebi	CN.09	35.7	114.3
+Comilla	BD.84	23.5	91.2
+Tshikapa	CD.18	-6.4	20.8
+Chunian	PK.04	31	74
+Kochi|Cochin	IN.13	9.9	76.3
+Memphis	US.TN	35.1	-90
+Jingmen	CN.12	31	112.2
+Barnaul	RU.04	53.4	83.7
+Piura	PE.20	-5.2	-80.7
+Siping	CN.05	43.2	124.4
+Bhilai	IN.37	21.2	81.4
+Ndola	ZM.08	-13	28.6
+Contagem	BR.15	-19.9	-44.1
+Ulyanovsk	RU.81	54.3	48.4
+Djibouti	DJ.07	11.6	43.1
+Glasgow	GB.SCT	55.9	-4.3
+Panshan	CN.19	41.2	122
+Louisville	US.KY	38.3	-85.8	206
+Irkutsk	RU.20	52.3	104.3
+Ansan-si	KR.13	37.3	126.8
+Al Mansurah	EG.01	31	31.4
+Kermanshah	IR.13	34.3	47.1
+Jiaozhou	CN.25	36.3	120
+Düsseldorf	DE.07	51.2	6.8
+Suizhou	CN.12	31.7	113.4
+Villa Nueva	GT.07	14.5	-90.6
+Khabarovsk	RU.30	48.5	135.1
+Cuiabá	BR.14	-15.6	-56.1
+Arusha	TZ.26	-3.4	36.7
+Feira de Santana	BR.05	-12.3	-39
+Las Piñas	PH.NCR	14.5	121
+Chizhou	CN.01	30.7	117.5
+Coyoacán	MX.09	19.3	-99.2
+Stuttgart	DE.01	48.8	9.2
+Ya'an	CN.32	30	103
+Cuttack	IN.21	20.5	85.9
+Borivli	IN.16	19.2	72.9
+Chiclayo	PE.14	-6.8	-79.9
+Yaroslavl	RU.88	57.6	39.9
+Gothenburg	SE.28	57.7	12
+Kawaguchi	JP.34	35.8	139.7
+Bukit Rahman Putra	MY.12	3.2	101.6
+Jhang Sadr	PK.04	31.3	72.3
+Ha'il	SA.13	27.5	41.7
+Bhavnagar	IN.09	21.8	72.2
+Benoni	ZA.06	-26.2	28.3
+Vladivostok	RU.59	43.1	131.9
+Tuxtla	MX.05	16.8	-93.1
+Kryvyy Rih	UA.04	47.9	33.4
+Sanming	CN.07	26.2	117.6
+Islamabad	PK.08	33.7	73
+Sāngli	IN.16	16.9	74.6
+Jamnagar	IN.09	22.5	70.1
+Lubango	AO.09	-14.9	13.5
+Pokhara	NP.4	28.3	84
+Shuangyashan	CN.08	46.7	131.1
+Borama	SO.21	9.9	43.2
+Pallabi	BD.81	23.8	90.4
+Luancheng	CN.10	37.9	114.6
+Makhachkala	RU.17	43	47.5
+Anyang-si	KR.13	37.4	126.9
+Huambo	AO.08	-12.8	15.7
+Samarkand	UZ.10	39.7	67
+Mengzi	CN.29	23.4	103.4
+Kagoshima	JP.18	31.6	130.6
+Mukalla	YE.04	14.5	49.1
+Rasht	IR.08	37.3	49.6
+Mar del Plata	AR.01	-38	-57.6
+Essen	DE.07	51.5	7
+Al Maḩallah al Kubrá	EG.05	31	31.2
+Málaga	ES.51	36.7	-4.4
+Shekhupura	PK.04	31.7	74
+Yingkou	CN.19	40.7	122.2
+Zhangzhou	CN.07	24.5	117.7
+Reynosa	MX.28	26.1	-98.3
+Thuận An	VN.79	10.9	106.7
+Dortmund	DE.07	51.5	7.5
+Suginami	JP.14	36.2	140.3
+Baltimore	US.MD	39.3	-76.6
+Itabashi	JP.40	35.7	139.7
+New Kingston	JM.08	18	-76.8
+Pelentong	MY.01	1.5	103.8
+Cimahi	ID.30	-6.9	107.5
+Londrina	BR.18	-23.3	-51.2
+Bucaramanga	CO.26	7.1	-73.1
+Genoa	IT.08	44.4	8.9
+Hachiōji	JP.40	35.7	139.3
+Malacca	MY.04	2.2	102.2
+Nha Trang	VN.56	12.2	109.2
+Kerman	IR.29	30.3	57.1
+Orūmīyeh	IR.01	37.6	45.1
+Bahçelievler	TR.34	41	28.9
+Tanta	EG.05	30.8	31
+Jammu	IN.12	32.7	74.9
+Iskandar Puteri	MY.01	1.4	103.6
+Calamba	PH.40	14.2	121.2
+Tlalpan	MX.09	19.3	-99.2
+Herāt	AF.11	34.3	62.2
+Dongsheng	CN.20	39.8	110
+Gujrat	PK.04	32.6	74.1
+Tomsk	RU.75	56.5	85
+Ümraniye	TR.34	41	29.1
+Shihezi	CN.13	44.3	86	0
+South Boston	US.MA	42.3	-71
+Nakuru	KE.39	-0.3	36.1
+Hamilton	CA.08	43.3	-79.8
+Irbid	JO.18	32.6	35.9
+Manchester	GB.ENG	53.5	-2.2
+Kota Bharu	MY.03	6.1	102.2
+Surrey	CA.02	49.1	-122.8
+Meknes	MA.03	33.9	-5.5
+Puente Alto	CL.12	-33.6	-70.6
+Nyala	SD.49	12	24.9
+Xinmin	CN.19	42	122.8
+Dresden	DE.13	51.1	13.7
+Orenburg	RU.55	51.8	55.1
+Albuquerque	US.NM	35.1	-106.7
+Bokāro	IN.38	23.7	86.2
+Asmara	ER.05	15.3	38.9
+Sukkur	PK.05	27.7	68.9
+Milwaukee	US.WI	43	-87.9
+Chợ Lớn	VN.79	10.8	106.7
+Wenchang	CN.31	19.6	110.8
+Gombe	NG.55	10.3	11.2
+Ile-Ife	NG.42	7.5	4.6
+Hamhŭng	KP.03	39.9	127.5
+Kemerovo	RU.29	55.4	86.1
+Nasiriyah	IQ.09	31.1	46.3
+Bloemfontein	ZA.03	-29.1	26.2
+Sheffield	GB.ENG	53.4	-1.5
+Santiago de Cuba	CU.15	20	-75.8
+Cuautitlán Izcalli	MX.15	19.6	-99.2
+Benguela	AO.01	-12.6	13.4
+Chuxiong	CN.29	25	101.5
+Balbala	DJ.07	11.6	43.1
+Huaihua	CN.11	27.6	110
+Sishui	CN.25	35.6	117.3
+Muntinlupa	PH.40	14.4	121
+Bình Thạnh	VN.79	10.8	106.7
+Zahedan	IR.04	29.5	60.9
+Banqiao	TW.03	25	121.5
+Nanded	IN.16	19.2	77.3
+Kozhikode	IN.13	11.2	75.8
+Ulanqab	CN.20	41	113.1
+Ajegunle	NG.05	6.5	3.3
+Cabinda	AO.03	-5.6	12.2
+Pristina	XK.10097360	42.7	21.2
+Ogbia	NG.52	4.7	6.3
+Jiamusi	CN.08	46.8	130.3
+Korla	CN.13	41.8	86.2	0
+Kolhāpur	IN.16	16.7	74.2
+Porto Velho	BR.24	-8.8	-63.9
+San Miguel de Tucumán	AR.24	-26.8	-65.2
+Kuantan	MY.06	3.8	103.3
+Sevastopol	UA.20	44.6	33.5
+Nellore	IN.02	14.4	80
+Mirpur Model Thana	BD.81	23.8	90.4
+Bremen	DE.03	53.1	8.8
+Wanning	CN.31	18.8	110.4
+Owerri	NG.28	5.5	7
+Kota Kuala Muda	MY.02	5.6	100.4
+Sungai Petani	MY.02	5.6	100.5
+Xinzhou	CN.24	38.4	112.7
+Kotō	JP.21	32.8	130.7
+Kalaburagi	IN.19	17.3	76.8
+Tucson	US.AZ	32.2	-110.9
+Selayang Baru Utara	MY.12	3.3	101.7
+Vilnius	LT.65	54.7	25.3
+Ajmer	IN.24	26.5	74.6
+Pingdu	CN.25	36.8	119.9
+Fresno	US.CA	36.7	-119.8
+Mbeya	TZ.09	-8.9	33.5
+Juiz de Fora	BR.15	-21.8	-43.4
+Jebel Ali	AE.03	25	55.1
+Calabar	NG.22	5	8.3
+Oujda	MA.02	34.7	-1.9
+Novokuznetsk	RU.29	53.8	87.1
+Ryazan’	RU.62	54.6	39.7
+Ji’an	CN.03	27.1	115
+Sahiwal	PK.04	30.7	73.1
+Mersin	TR.32	36.8	34.6
+Nilüfer	TR.16	40.2	28.9
+Leeds	GB.ENG	53.8	-1.5
+Poznań	PL.86	52.4	16.9
+Aqsu	CN.13	41.2	80.3	0
+Ebute Ikorodu	NG.05	6.6	3.5
+Ananindeua	BR.16	-1.4	-48.4
+Tanggu	CN.28	39	117.6
+Pasir Gudang	MY.01	1.5	103.9
+Astrakhan	RU.07	46.3	48
+Okara	PK.04	30.8	73.5
+Nansana	UG.C	0.4	32.5
+Kimhae	KR.20	35.2	128.9
+Ar Raqqah	SY.04	36	39
+Québec	CA.10	46.8	-71.2
+Cuauhtémoc	MX.09	19.4	-99.1
+Shangluo	CN.26	33.9	109.9
+Himeji	JP.13	34.8	134.7
+Ibagué	CO.28	4.4	-75.2
+Antwerp	BE.VLG	51.2	4.4
+Assiut	EG.17	27.2	31.2
+Hamadān	IR.09	34.8	48.5
+Qionghai	CN.31	19.2	110.5
+Aparecida de Goiânia	BR.29	-16.8	-49.2
+Cangzhou	CN.10	38.3	116.9
+Mohammadpur	BD.83	24.9	88.5
+Surakarta	ID.07	-7.6	110.8
+Yuanping	CN.24	38.7	112.8
+San Salvador	SV.10	13.7	-89.2
+Beihai	CN.16	21.5	109.1
+Van	TR.65	38.5	43.4
+Sacramento	US.CA	38.6	-121.5
+Thủ Đức	VN.79	10.8	106.8
+Üsküdar	TR.34	41	29
+Penza	RU.57	53.2	45
+Kandahār	AF.23	31.6	65.7
+Mazār-e Sharīf	AF.30	36.7	67.1
+Hengshui	CN.10	37.7	115.7
+Dehradun	IN.39	30.3	78
+Erode	IN.25	11.3	77.7
+Lyon	FR.84	45.7	4.8
+Salta	AR.17	-24.8	-65.4
+Serra	BR.08	-20.1	-40.3
+Esenler	TR.34	41	28.9
+Daxing’anling	CN.08	52.3	124.7
+Qui Nhon	VN.52	13.8	109.2
+Al Fayyum	EG.04	29.3	30.8
+Durgapur	IN.28	23.5	87.3
+Utsunomiya	JP.38	36.6	139.9
+Victoria de Durango	MX.10	24	-104.7
+Belford Roxo	BR.21	-22.8	-43.4
+Lisbon	PT.14	38.7	-9.1
+Rahim Yar Khan	PK.04	28.4	70.3
+Ulhasnagar	IN.16	19.2	73.2
+Guangyuan	CN.32	32.4	105.8
+Loni	IN.36	28.8	77.3
+Siliguri	IN.28	26.7	88.4
+Nuremberg	DE.02	49.5	11.1
+Niterói	BR.21	-22.9	-43.1
+Ujjain	IN.35	23.2	75.8
+Hannover	DE.06	52.4	9.7
+Edinburgh	GB.SCT	56	-3.2
+Macapá	BR.03	0	-51.1
+Xianning	CN.12	29.8	114.3
+Toulouse	FR.76	43.6	1.4
+Thembisa	ZA.06	-26	28.2
+Carrefour	HT.11	18.5	-72.4
+Matsuyama	JP.05	33.8	132.8
+Bilimora	IN.09	20.8	73
+Kasur	PK.04	31.1	74.5
+Atlanta	US.GA	33.7	-84.4
+Heroica Matamoros	MX.28	25.9	-97.5
+Makati City	PH.NCR	14.6	121
+Buda	HU.05	47.5	19
+Mianzhu, Deyang, Sichuan	CN.32	31.3	104.2
+Tonghua	CN.05	41.7	125.9
+Naberezhnyye Chelny	RU.73	55.7	52.4
+Lipetsk	RU.43	52.6	39.6
+Kikwit	CD.20	-5	18.8
+Florianópolis	BR.26	-27.6	-48.5
+Banan	CN.33	29.4	106.5
+Newcastle	AU.02	-32.9	151.8
+Tuen Mun	HK.NTM	22.4	114
+Zhangye	CN.15	38.9	100.5
+Kirov	RU.33	58.6	49.7
+Kashgar	CN.13	39.5	76	0
+Mukim Pulai	MY.01	1.5	103.7
+Najrān	SA.16	17.5	44.1
+Karol Bāgh	IN.07	28.7	77.2
+Zhoukou	CN.09	33.6	114.6
+Leipzig	DE.13	51.3	12.4
+Pingliang	CN.15	35.5	106.7
+Kalininskiy	RU.66	60	30.4
+Duisburg	DE.07	51.4	6.8
+Āsansol	IN.28	23.7	87
+Arāk	IR.34	34.1	49.7
+Maipú	CL.12	-33.5	-70.8
+Homyel'	BY.02	52.4	31
+Aktobe	KZ.04	50.3	57.2
+Kota Kinabalu	MY.16	6	116.1
+Jalalpur Pirwala	PK.04	29.5	71.2
+Kampung Larkin Lama	MY.01	1.5	103.7
+Kota Damansara	MY.12	3.2	101.6
+Talatona	AO.20	-8.9	13.2
+Mangaluru	IN.19	12.9	74.9
+Zhucheng	CN.25	36	119.4
+Santa Marta	CO.38	11.2	-74.2
+Matsudo	JP.04	35.8	139.9
+Hāthazāri	BD.84	22.5	91.8
+Lapu-Lapu City	PH.07	10.3	123.9
+Karagandy	KZ.12	49.8	73.1
+Loudi	CN.11	27.7	112
+Liverpool	GB.ENG	53.4	-3
+Ichikawa	JP.04	35.7	139.9
+Sha Tin	HK.NST	22.4	114.2
+Dera Ghazi Khan	PK.04	30	70.6
+Hecun	CN.10	36.5	114.1
+Higashiosaka	JP.32	34.7	135.6
+Pindi Bhattian	PK.04	31.9	73.3
+Cheboksary	RU.16	56.1	47.2
+Pohang	KR.14	36	129.4
+Shanwei	CN.30	22.8	115.3
+Montería	CO.12	8.8	-75.9
+Ruiru	KE.22	-1.1	37
+Valledupar	CO.10	10.5	-73.3
+Belagavi	IN.19	15.9	74.5
+Ajman	AE.02	25.4	55.5
+Jianshui	CN.29	24.3	101.2
+Sancaktepe	TR.34	41	29.2
+Port Sudan	SD.36	19.6	37.2
+Toluca	MX.15	19.3	-99.7
+Ciudad López Mateos	MX.15	19.5	-99.2
+Al Khuşūş	EG.12	30.2	31.3
+Jeju City	KR.01	33.5	126.5
+Gdańsk	PL.82	54.4	18.6
+Miami	US.FL	25.8	-80.2
+Omaha	US.NE	41.3	-95.9
+Nishinomiya	JP.13	34.7	135.3
+Masina	CD.06	-4.4	15.4
+Sahāranpur	IN.36	30	77.5
+Vellore	IN.25	12.9	79.1
+Donghe	CN.20	40.6	110
+Kurashiki	JP.31	34.6	133.8
+Campos dos Goytacazes	BR.21	-21.8	-41.3
+Angeles City	PH.03	15.2	120.6
+Bhātpāra	IN.28	22.9	88.4
+Jijiga	ET.52	9.3	42.8
+Tula	RU.76	54.2	37.6
+Najaf	IQ.17	32	44.3
+Raleigh	US.NC	35.8	-78.6
+Imus	PH.40	14.4	120.9
+Xichang	CN.32	27.9	102.3
+Malegaon	IN.16	20.5	74.5
+Zaoyang	CN.12	32.1	112.8
+São José do Rio Preto	BR.27	-20.8	-49.4
+Caxias do Sul	BR.23	-29.2	-51.2
+Karabağlar	TR.35	38.4	27.1
+Okene	NG.41	7.6	6.2
+Uijeongbu-si	KR.13	37.7	127
+Bristol	GB.ENG	51.5	-2.6
+East London	ZA.05	-33	27.9
+Chéngguān Qū	CN.14	29.6	91
+Yazd	IR.40	31.9	54.4
+Hargeysa	SO.20	9.6	44.1
+Ōita	JP.30	33.2	131.6
+Jincheng	CN.24	35.5	112.8
+Hongjiang	CN.11	27.1	110
+Modīnagar	IN.36	28.8	77.6
+Taoyuan	TW.04	25	121.3
+Eldoret	KE.52	0.5	35.3
+Kansas City	US.MO	39.1	-94.6
+Yan’an	CN.26	36.6	109.5
+Kaliningrad	RU.23	54.7	20.5
+Skopje	MK.F6	42	21.4
+Kupang	ID.18	-10.2	123.6
+Vereeniging	ZA.06	-26.7	27.9
+The Hague	NL.11	52.1	4.3
+Long Beach	US.CA	33.8	-118.2
+Gaya	IN.34	24.8	85
+Iloilo	PH.06	10.7	122.6
+Shouguang	CN.25	36.9	118.7
+Jingdezhen	CN.03	29.3	117.2
+Murcia	ES.31	38	-1.1
+Mesa	US.AZ	33.4	-111.8
+Halifax	CA.07	44.6	-63.6
+Morogoro	TZ.10	-6.8	37.7
+Marikina City	PH.NCR	14.6	121.1
+Kenitra	MA.04	34.3	-6.6
+Seeb	OM.06	23.7	58.2
+Cilegon	ID.33	-6	106.1
+Mykolayiv	UA.16	47	32
+Fukuyama	JP.11	34.5	133.4
+Staten Island	US.NY	40.6	-74.1
+Nanping	CN.07	26.6	118.2
+Pereira	CO.24	4.8	-75.7
+Ciudad Apodaca	MX.19	25.8	-100.2
+São João de Meriti	BR.21	-22.8	-43.4
+Ambattur	IN.25	13.1	80.2
+Kanazawa	JP.15	36.6	136.6
+Gonder	ET.46	12.6	37.5
+Mandaluyong City	PH.NCR	14.6	121
+Mixco	GT.07	14.6	-90.6
+Paju	KR.13	37.8	126.8
+Jardim Presidente Dutra	BR.27	-23.4	-46.4
+Longshan	CN.05	42.9	125.1
+Ikare	NG.48	7.5	5.8
+Nova Vida	AO.20	-8.9	13.2
+Vũng Tàu	VN.79	10.3	107.1
+Maracay	VE.04	10.2	-67.6
+Tamale	GH.06	9.4	-0.8
+Heyuan	CN.30	23.7	114.7
+Dĩ An	VN.79	10.9	106.8
+Kira	UG.C	0.4	32.6
+Esna	EG.23	25.3	32.6
+Huangshan	CN.01	29.7	118.3
+Ḩamāh	SY.10	35.1	36.8
+Jalgaon	IN.16	21	75.6
+Kurnool	IN.02	15.8	78
+Yola	NG.35	9.2	12.5
+Tieling	CN.19	42.3	123.8
+Rạch Giá	VN.91	10	105.1
+Amagasaki	JP.13	34.7	135.4
+Manado	ID.31	1.5	124.8
+Santo Domingo de los Colorados	EC.26	-0.3	-79.2
+Ţarţūs	SY.14	34.9	35.9
+Mek'ele	ET.53	13.5	39.5
+Nazrēt	ET.51	8.6	39.3
+Colorado Springs	US.CO	38.8	-104.8
+Huancayo	PE.12	-12.1	-75.2
+Al Hillah	IQ.06	32.5	44.4
+Mbandaka	CD.02	0	18.3
+Malanje	AO.12	-9.5	16.3
+Namp’o	KP.14	38.7	125.4
+Ciudad General Escobedo	MX.19	25.8	-100.3
+Bacolod City	PH.06	10.7	123
+Virginia Beach	US.VA	36.9	-76
+Wafangdian	CN.19	39.6	122
+Mansilingan	PH.06	10.6	123
+Kahama	TZ.15	-3.8	32.6
+Hsinchu	TW.04	24.8	121
+Katsushika	JP.40	35.7	139.8
+Bornova	TR.35	38.5	27.2
+Rāmgundam	IN.40	18.8	79.5
+Batman	TR.76	37.9	41.1
+Yongji	CN.24	34.9	110.4
+Lishui	CN.02	28.5	119.9
+Udaipur	IN.24	24.6	73.7
+Warder	ET.52	7	45.3
+Bắc Giang	VN.24	21.3	106.2
+Eslamshahr	IR.26	35.6	51.2
+Juba	SS.01	4.9	31.6
+Muratpaşa	TR.07	36.9	30.8
+Wenshan City	CN.29	23.4	104.3
+Şanlıurfa	TR.63	37.2	38.8
+Kursk	RU.41	51.7	36.2
+Maheshtala	IN.28	22.5	88.3
+Nam Định	VN.37	20.4	106.2
+Constantine	DZ.04	36.4	6.6
+Patiāla	IN.23	30.3	76.4
+Boksburg	ZA.06	-26.2	28.3
+Basuo	CN.31	19.1	108.7
+Campina Grande	BR.17	-7.2	-35.9
+Ensenada	MX.02	31.9	-116.6
+Elazığ	TR.23	38.7	39.2
+Jundiaí	BR.27	-23.2	-46.9
+Xochimilco	MX.09	19.3	-99.1
+Shyamnagar	IN.28	22.8	88.4
+Dasmariñas	PH.40	14.3	120.9
+Zhangjiajie	CN.11	29.1	110.5
+Mataram	ID.17	-8.6	116.1
+Korhogo	CI.87	9.5	-5.6
+Piracicaba	BR.27	-22.7	-47.6
+Fujisawa	JP.19	35.3	139.5
+Bissau	GW.11	11.9	-15.6
+Zhongxiang	CN.12	31.2	112.6
+Sandakan	MY.16	5.8	118.1
+Mawlamyine	MM.13	16.5	97.6
+Laval	CA.10	45.6	-73.7
+Palma	ES.07	39.6	2.7
+Montes Claros	BR.15	-16.7	-43.9
+Sunch’ŏn	KP.15	39.4	125.9
+Sultangazi	TR.34	41.1	28.9
+Uyo	NG.21	5.1	7.9
+Bei’an	CN.08	48.3	126.6
+Davangere	IN.19	14.5	75.9
+Macheng	CN.12	31.2	115
+Ado-Ekiti	NG.54	7.6	5.2
+Manizales	CO.37	5.1	-75.5
+Masan	KR.18	35.1	126.8
+Buôn Ma Thuột	VN.66	12.7	108
+Stavropol	RU.70	45	42
+Shuozhou	CN.24	39.3	112.4
+Kashiwa	JP.04	35.9	140
+Ogbomoso	NG.32	8.1	4.2
+Tel Aviv	IL.05	32.1	34.8
+Buenaventura	CO.29	3.6	-77
+Welkom	ZA.03	-28	26.7
+Sham Shui Po	HK.KSS	22.3	114.2
+Machida	JP.40	35.5	139.5
+Venustiano Carranza	MX.09	19.4	-99.1
+Zagazig	EG.14	30.6	31.5
+Vinnytsya	UA.23	49.2	28.5
+Ismailia	EG.07	30.6	32.3
+Ningde	CN.07	26.7	119.5
+Akola	IN.16	20.7	77
+Kima Kieza	AO.20	-8.8	13.3
+Cusco	PE.08	-13.5	-72
+Jiuquan	CN.15	39.7	98.5
+Veracruz	MX.30	19.2	-96.1
+East Jerusalem	PS.WE	31.8	35.2
+Bryansk	RU.10	53.3	34.3
+Maltepe	TR.34	40.9	29.2
+Sumgayit	AZ.54	40.6	49.7
+Tando Bago	PK.05	24.8	69
+Kuala Terengganu	MY.13	5.3	103.1
+Toyota	JP.01	35.1	137.2
+Matadi	CD.08	-5.8	13.5
+Al Kharj	SA.10	24.2	47.3
+Wong Tai Sin	HK.KWT	22.4	114.2
+Mandaluyong	PH.NCR	14.6	121
+Minna	NG.31	9.6	6.5
+Xalapa de Enríquez	MX.30	19.5	-96.9
+Rajpur Sonarpur	IN.28	22.4	88.4
+Bratislava	SK.02	48.1	17.1
+Taman Petaling	MY.14	3.2	101.6
+Shinagawa	JP.05	33.6	133
+Al Ḩasakah	SY.01	36.5	40.7
+Luxor	EG.28	25.7	32.6
+London	CA.08	43	-81.2
+Awasa	ET.SI	7.1	38.5
+Chimoio	MZ.10	-19.1	33.5
+Tando Allahyar	PK.05	25.5	68.7
+Daloa	CI.96	6.9	-6.5
+Bogura	BD.83	24.9	89.4
+Barra da Tijuca	BR.21	-23	-43.4
+Dingxi	CN.15	35.6	104.6
+Bamenda	CM.07	6	10.1
+Tver	RU.77	56.9	35.9
+Thái Nguyên	VN.19	21.6	105.8
+Boa Vista	BR.25	2.8	-60.7
+Rio Branco	BR.01	-10	-67.8
+Oakland	US.CA	37.8	-122.3
+Christchurch	NZ.E9	-43.5	172.6
+Korba	IN.37	22.3	82.7
+Takamatsu	JP.17	34.3	134.1
+Kowloon City	HK.KKC	22.3	114.2
+Santos	BR.27	-24	-46.3
+Tirana	AL.50	41.3	19.8
+Petrolina	BR.30	-9.4	-40.5
+Mauá	BR.27	-23.7	-46.5
+San Juan	PR.127	18.5	-66.1
+Alor Setar	MY.02	6.1	100.4
+Tongchuan	CN.26	34.9	109
+Pasay	PH.NCR	14.5	121
+Nuevo Laredo	MX.28	27.5	-99.5
+Toyama	JP.42	36.7	137.2
+Tétouan	MA.01	35.6	-5.4
+Zürich	CH.ZH	47.4	8.6
+Beylikdüzü	TR.34	41	28.6
+Việt Trì	VN.25	21.3	105.4
+Azcapotzalco	MX.09	19.5	-99.2
+Tampa	US.FL	27.9	-82.5
+Bunamwaya	UG.C	0.3	32.6
+Magnitogorsk	RU.13	53.4	59
+Tulsa	US.OK	36.2	-96
+Jhānsi	IN.36	25.5	78.6
+Tseung Kwan O	HK.NSK	22.3	114.2
+Ciudad Bolívar	VE.06	8.1	-63.5
+Kampung Kangkar Teberau	MY.01	1.5	103.8
+Koumassi	CI.93	5.3	-4
+San Nicolás de los Garza	MX.19	25.7	-100.3
+Guyuan	CN.21	36	106.3
+Wandsbek	DE.04	53.6	10.1
+Minneapolis	US.MN	45	-93.3
+Jayapura	ID.36	-2.5	140.7
+Thoothukudi	IN.25	8.8	78.1
+Ardabīl	IR.32	38.2	48.3
+Ballari	IN.19	15.1	76.9
+Chaoyang	CN.19	41.6	120.5
+Gaza	PS.GZ	31.5	34.5
+Maringá	BR.18	-23.4	-51.9
+Yokosuka	JP.19	35.3	139.7
+Kom Ombo	EG.16	24.5	32.9
+Saltivka	UA.07	50	36.3
+Nagasaki	JP.27	32.8	129.9
+Gujangbagh	CN.13	37.1	79.9	0
+Tonalá	MX.14	20.6	-103.2
+Zhijiang	CN.12	30.4	111.8
+Panama City	PA.08	9	-79.5
+Uvira	CD.12	-3.4	29.1
+Hirakata	JP.32	34.8	135.6
+Ivanovo	RU.21	57	41
+Cumaná	VE.19	10.5	-64.2
+Newcastle	ZA.02	-27.8	29.9
+Gumi	KR.14	36.1	128.3
+Brno	CZ.78	49.2	16.6
+Jixi	CN.08	45.3	131
+Diadema	BR.27	-23.7	-46.6
+Kuching	MY.11	1.6	110.3
+Gifu	JP.09	35.4	136.8
+Caruaru	BR.30	-8.3	-36
+Tongling	CN.01	30.9	117.8
+Tarlac City	PH.03	15.5	120.6
+Toyonaka	JP.32	34.8	135.5
+Kassala	SD.52	15.5	36.4
+Miyazaki	JP.25	31.9	131.4
+Lekki	NG.05	6.4	3.5
+Antofagasta	CL.03	-23.7	-70.4
+Wah Cantt	PK.04	33.8	72.8
+Bhāgalpur	IN.34	25.2	87
+Agartala	IN.26	23.8	91.3
+Bida	NG.31	9.1	6
+Dayrah	AE.03	25.3	55.3
+West Jerusalem	IL.06	31.8	35.2
+Bunia	CD.17	1.6	30.3
+Antakya	TR.31	36.2	36.2
+Quận Mười	VN.79	10.8	106.7
+Sunshine Coast	AU.04	-26.7	153.1
+Kisumu	KE.26	-0.1	34.8
+Luhansk	UA.14	48.6	39.3
+Bengkulu	ID.03	-3.8	102.3
+Barinas	VE.05	8.6	-70.2
+Hancheng	CN.26	35.5	110.4
+Vitória da Conquista	BR.05	-14.9	-40.8
+Wichita	US.KS	37.7	-97.3
+Al Hoceïma	MA.01	35.3	-3.9
+Szczecin	PL.87	53.4	14.6
+Delmas	HT.11	18.5	-72.3
+Liaozhong	CN.19	41.5	122.7
+Vila Velha	BR.08	-20.3	-40.3
+Bologna	IT.05	44.5	11.3
+Sejong	KR.22	36.6	127.3
+Cazenga	AO.20	-8.8	13.3
+Samsun	TR.55	41.3	36.3
+Tallinn	EE.01	59.4	24.8
+Tanga	TZ.18	-5.1	39.1
+El Obeid	SD.56	13.2	30.2
+Lobito	AO.01	-12.4	13.5
+Saurimo	AO.18	-9.7	20.4
+Bauru	BR.27	-22.3	-49.1
+Bello	CO.02	6.3	-75.6
+Pasto	CO.20	1.2	-77.3
+Gaomi	CN.25	36.4	119.8
+Santa Fe	AR.21	-31.6	-60.7
+San-Pédro	CI.76	4.7	-6.6
+Gauriganj	IN.36	26.2	81.7
+Makurdi	NG.26	7.7	8.5
+Palu	ID.21	-0.9	119.9
+Takoradi	GH.09	4.9	-1.8
+Samut Prakan	TH.42	13.6	100.6
+Arlington	US.TX	32.7	-97.1
+Khamis Mushait	SA.11	18.3	42.7
+Ambato	EC.19	-1.2	-78.6
+Heliopolis	EG.11	30.1	31.4
+Carapicuíba	BR.27	-23.5	-46.8
+Ojo de Agua	MX.15	19.7	-99
+Windhoek	NA.21	-22.6	17.1
+Abomey-Calavi	BJ.09	6.4	2.4
+Bochum	DE.07	51.5	7.2
+Suita	JP.32	34.8	135.5
+Benito Juárez	MX.09	19.4	-99.2
+Sector 3	RO.10	44.4	26.2
+Chak Jhumra	PK.04	31.6	73.2
+Kahramanmaraş	TR.46	37.6	36.9
+Chongzuo	CN.16	22.4	107.4
+Grajaú	BR.27	-23.8	-46.7
+Okazaki	JP.01	35	137.2
+Xico	MX.15	19.3	-98.9
+Iztacalco	MX.09	19.4	-99.1
+Kākināda	IN.02	17	82.2
+Betim	BR.15	-20	-44.2
+Las Palmas de Gran Canaria	ES.53	28.1	-15.4
+Cotabato	PH.14	7.2	124.2
+Bawshar	OM.06	23.6	58.4
+Latur	IN.16	18.4	76.6
+Tanzhou	CN.30	22.3	113.5
+Wellington	NZ.G2	-41.3	174.8
+Mazatlán	MX.25	23.2	-106.4
+Nizhny Tagil	RU.71	57.9	60
+Irapuato	MX.11	20.7	-101.4
+Ichinomiya	JP.01	35.3	136.8
+Aswān	EG.16	24.1	32.9
+Savar	BD.81	23.8	90.3
+Iaşi	RO.23	47.2	27.6
+Krugersdorp	ZA.06	-26.1	27.8
+Pānihāti	IN.28	22.7	88.4
+Shibganj	BD.83	25	89.3
+Caucaia	BR.06	-3.7	-38.7
+Iquitos	PE.16	-3.7	-73.3
+Toyohashi	JP.01	34.8	137.4
+Hechuan	CN.33	30	106.3
+Pétionville	HT.11	18.5	-72.3
+Utrecht	NL.09	52.1	5.1
+Rajamahendravaram	IN.02	17	81.8
+Cariacica	BR.08	-20.3	-40.4
+Yogyakarta	ID.10	-7.8	110.4
+Dhule	IN.16	20.9	74.8
+Yanzhou	CN.25	35.6	116.8
+Minato	JP.43	34.2	135.2
+Puchong	MY.12	3	101.6
+Ondo	NG.48	7.1	4.8
+Pingyin	CN.25	36.3	116.4
+Rohtak	IN.10	28.9	76.6
+Bhawana	PK.04	31.6	72.6
+Rustenburg	ZA.10	-25.7	27.2
+Bakersfield	US.CA	35.4	-119
+Xuanhua	CN.10	40.6	115.1
+Emalahleni	ZA.07	-25.9	29.2
+Bafoussam	CM.08	5.5	10.4
+Thủ Dầu Một	VN.79	11	106.7
+Takasaki	JP.10	36.3	139
+Seremban	MY.05	2.7	101.9
+Miguel Hidalgo	MX.09	19.4	-99.2
+Nagano	JP.26	36.6	138.2
+Tawau	MY.16	4.2	117.9
+Cardiff	GB.WLS	51.5	-3.2
+Dachang	CN.23	31.3	121.4
+Đống Đa	VN.01	21	105.8
+Chitungwiza	ZW.10	-18	31.1
+Fenghuang	CN.11	27.9	109.6
+Puerto La Cruz	VE.02	10.2	-64.6
+Umuahia	NG.45	5.5	7.5
+Uşak	TR.64	38.7	29.4
+Bharatpur	NP.3	27.7	84.4
+Itaquaquecetuba	BR.27	-23.5	-46.3
+Natore	BD.83	24.4	89
+6th of October City	EG.08	29.8	31.1
+Leicester	GB.ENG	52.6	-1.1
+Desna	UA.12	50.5	30.7
+Cascavel	BR.18	-25	-53.5
+Sector 6	RO.10	44.4	26
+Canberra	AU.01	-35.3	149.1
+Avellaneda	AR.01	-34.7	-58.4
+Praia Grande	BR.27	-24	-46.4
+Nara-shi	JP.28	34.7	135.8
+Florence	IT.16	43.8	11.2
+Ahilyanagar	IN.16	19.1	74.7
+Kollam	IN.13	8.9	76.6
+Huanggang	CN.12	30.5	114.9
+Bradford	GB.ENG	53.8	-1.8
+Sukabumi	ID.30	-6.9	106.9
+Bilāspur	IN.37	22.1	82.2
+Malabon	PH.NCR	14.7	120.9
+Franca	BR.27	-20.5	-47.4
+Cleveland	US.OH	41.5	-81.7
+Iseyin	NG.32	8	3.6
+Etobicoke	CA.08	43.6	-79.6
+Gboko	NG.26	7.3	9
+Yenagoa	NG.52	4.9	6.3
+Samba	AO.20	-8.9	13.2
+Olinda	BR.30	-8	-34.9
+Pyeongtaek	KR.13	37	127.1
+Petare	VE.15	10.5	-66.8
+Bến Cát	VN.79	11.2	106.6
+Anqiu	CN.25	36.4	119.2
+Alanya	TR.07	36.5	32
+Larkana	PK.05	27.6	68.2
+Al Qadarif	SD.39	14	35.4
+Hrodna	BY.03	53.7	23.8
+Cibinong	ID.30	-6.5	106.9
+Nawabshah	PK.05	26.2	68.4
+New Orleans	US.LA	30	-90.1
+Keelung	TW.04	25.1	121.7
+Malmö	SE.27	55.6	13
+Jizhou	CN.10	37.6	115.6
+Manukau City	NZ.E7	-37	174.9
+Maradi	NE.04	13.5	7.1
+Burewala	PK.04	30.2	72.7
+Ataşehir	TR.34	41	29.1
+Blumenau	BR.26	-26.9	-49.1
+Nanqiao	CN.23	30.9	121.4
+Mingora	PK.03	34.8	72.4
+Santarém	BR.16	-2.4	-54.7	193
+Wuppertal	DE.07	51.3	7.1
+Ulan-Ude	RU.11	51.8	107.6
+Huocheng	CN.13	44.1	80.9
+Ijebu Ode	NG.16	6.8	3.9
+Maseru	LS.14	-29.3	27.5
+Bhilwara	IN.24	25.3	74.6
+Aurora	US.CO	39.7	-104.8
+Viciebsk	BY.07	55.2	30.2
+Sultanbeyli	TR.34	41	29.3
+Taraz	KZ.17	42.9	71.4
+Yangsan	KR.20	35.3	129
+Dniprovskyi	UA.12	50.5	30.6
+San Jose del Monte	PH.03	14.8	121
+Abū al-Kahṣīb	IQ.02	30.4	47.9
+Gwangmyeong	KR.13	37.5	126.9
+Zanjan	IR.36	36.7	48.5
+Neiva	CO.16	2.9	-75.3
+Iwaki	JP.08	37	140.9
+Vladimir	RU.83	56.1	40.4
+Tete	MZ.08	-16.2	33.6
+Bacoor	PH.40	14.5	120.9
+Uberaba	BR.15	-19.7	-47.9
+Wakayama	JP.43	34.2	135.2
+Brahmapur	IN.21	19.3	84.8
+Fengshan	TW.02	22.6	120.4
+Fatih	TR.34	41	28.9
+Misratah	LY.72	32.4	15.1
+Cuíto	AO.02	-12.4	16.9
+Benito Juarez	MX.09	19.4	-99.2
+Qyzylorda	KZ.14	44.9	65.5
+Sinjhoro	PK.05	26	68.8
+Kawagoe	JP.34	35.9	139.5
+Takatsuki	JP.32	34.8	135.6
+Muzaffarpur	IN.34	26.1	85.4
+Tapachula de Córdova y Ordóñez	MX.05	14.9	-92.3
+Lhoka	CN.14	29.2	91.8
+Villahermosa	MX.27	18	-92.9
+Setapak	MY.12	3.2	101.7
+Mahilioŭ	BY.06	53.9	30.3
+Bandar Abbas	IR.11	27.2	56.3
+Yunusobod	UZ.13	41.4	69.3
+Ras Al Khaimah	AE.05	25.8	55.9
+Cabimas	VE.23	10.4	-71.5
+Kendari	ID.22	-4	122.5
+Honolulu	US.HI	21.3	-157.9
+Anaheim	US.CA	33.8	-117.9
+Tarsus	TR.32	36.9	34.9
+Bahir Dar	ET.46	11.6	37.4
+Diepsloot	ZA.06	-25.9	28
+Pengze	CN.03	29.9	116.5
+Punāsa	IN.35	22.2	76.4
+Xilinhot	CN.20	43.9	116.1
+São José dos Pinhais	BR.18	-25.5	-49.2
+Quelimane	MZ.09	-17.9	36.9
+Arkhangel’sk	RU.06	64.5	40.6
+Muzaffarnagar	IN.36	29.5	77.7
+Hulunbuir	CN.20	49.2	119.8
+Dumai	ID.37	1.7	101.4
+Shinjuku	JP.40	35.7	139.7
+Sikasso	ML.06	11.3	-5.7
+Sanandaj	IR.16	35.3	47
+Chita	RU.93	52	113.5
+San Pedro	PH.40	14.4	121
+Alicante	ES.60	38.3	-0.5
+Bimbo	CF.17	4.3	18.4
+Kalemyo	MM.10	23.2	94.1
+Belfast	GB.NIR	54.6	-5.9
+Long Bien	VN.01	21	105.9
+Camagüey	CU.05	21.4	-77.9
+Bilbao	ES.59	43.3	-2.9
+Ambon	ID.28	-3.7	128.2
+Brest	BY.01	52.1	23.7
+Ribeirão das Neves	BR.15	-19.8	-44.1
+Chifeng	CN.20	42.3	119
+Central Coast	AU.02	-33.4	151.4
+Corrientes	AR.06	-27.5	-58.8
+Hŭngnam	KP.03	39.8	127.6
+Gwagwalada	NG.11	8.9	7.1
+Avadi	IN.25	13.1	80.1
+Yunlong	CN.04	34.3	117.3
+Koshigaya	JP.34	35.9	139.8
+Coventry	GB.ENG	52.4	-1.5
+Belgorod	RU.09	50.6	36.6
+Toamasina	MG.31	-18.1	49.4
+Logan City	AU.04	-27.6	153.1
+Ōtsu	JP.35	35	135.9
+Kosti	SD.41	13.2	32.7
+Qitaihe	CN.08	45.8	131
+Doha	QA.01	25.3	51.5
+Kadapa	IN.02	14.5	78.8
+Nakano	JP.40	35.7	139.7
+Cirebon	ID.30	-6.7	108.6
+Turmero	VE.04	10.2	-67.5
+Tokorozawa	JP.34	35.8	139.5
+Cabanatuan City	PH.03	15.5	121
+Pizhou	CN.04	34.3	118
+Darnytsya	UA.12	50.4	30.7
+Dire Dawa	ET.48	9.6	41.9
+Annaba	DZ.37	36.9	7.8
+Nice	FR.93	43.7	7.3
+Iligan	PH.10	8.2	124.2
+Soledad	CO.04	10.9	-74.8
+Temara	MA.04	33.9	-6.9
+Paulista	BR.30	-7.9	-34.9
+Obalende	NG.05	6.4	3.4
+Kukatpally	IN.40	17.5	78.4
+Laixi	CN.25	36.9	120.5
+Dihok	IQ.08	36.9	43
+Kaluga	RU.25	54.5	36.3
+Bắc Từ Liêm	VN.01	21.1	105.7	22
+Celaya	MX.11	20.5	-100.8
+Serekunda	GM.01	13.4	-16.7
+Kafrul	BD.81	23.8	90.4
+Karşıyaka	TR.35	38.5	27.1
+Ḩadā’iq al Qubbah	EG.11	30.1	31.3
+Port-Vladimir	RU.49	69.4	33.1
+Makiyivka	UA.05	48	37.9
+West Raleigh	US.NC	35.8	-78.7
+Cuernavaca	MX.17	18.9	-99.2
+Markham	CA.08	43.9	-79.3
+São Vicente	BR.27	-24	-46.4
+Kaesŏng	KP.19	38	126.6
+Tungi	BD.81	23.9	90.4
+Krasnogvargeisky	RU.66	60	30.5
+Randburg	ZA.06	-26.1	28
+Safi	MA.07	32.3	-9.2
+Simferopol	UA.11	45	34.1
+Lublin	PL.75	51.3	22.6
+Pelotas	BR.23	-31.8	-52.3
+San José	CR.08	9.9	-84.1
+Orlando	US.FL	28.5	-81.4
+Viña del Mar	CL.01	-33	-71.6
+Qazvin	IR.38	36.3	50
+Asahikawa	JP.12	43.8	142.4
+Kāmārhāti	IN.28	22.7	88.4
+Tepic	MX.18	21.5	-104.9
+Wŏnju	KR.06	37.4	127.9
+Wad Medani	SD.38	14.4	33.5
+Quận Mười Một	VN.79	10.8	106.6
+Nukus	UZ.09	42.5	59.6
+Konak	TR.35	38.4	27.1
+Maebashi	JP.10	36.4	139.1
+Kita	JP.40	35.8	139.7
+Ciudad Victoria	MX.28	23.7	-99.1	65
+Soledad de Graciano Sánchez	MX.24	22.2	-100.9	12
+Kochi	JP.20	33.5	133.5
+Bielefeld	DE.07	52	8.5
+Blida	DZ.20	36.5	2.8
+Kwai Chung	HK.NKT	22.4	114.1
+Mandaue City	PH.07	10.3	123.9
+Ganja	AZ.20	40.7	46.4
+Khorramshahr	IR.15	30.4	48.2
+Bonn	DE.07	50.7	7.1
+Mathura	IN.36	27.5	77.7
+Hechi	CN.16	24.7	108.1
+Bydgoszcz	PL.73	53.1	18
+Smolensk	RU.69	54.8	32.1
+Oral	KZ.07	51.2	51.4
+Khorramabad	IR.23	33.5	48.4
+Soyapango	SV.10	13.7	-89.1
+Tongshan	CN.04	34.2	117.2
+Guédiawaye	SN.01	14.8	-17.4
+Plovdiv	BG.51	42.2	24.8
+Ciudad Obregón	MX.26	27.5	-109.9
+Wŏnsan	KP.09	39.2	127.4
+Brent	GB.ENG	51.6	-0.3
+Pavlodar	KZ.11	52.3	77
+Chānda	IN.16	20	79.3
+Canoas	BR.23	-29.9	-51.2
+Kōriyama	JP.08	37.4	140.4
+Sochi	RU.38	43.6	39.7
+Aksaray	TR.75	38.4	34
+Vijayapura	IN.19	16.8	75.7
+Chipata	ZM.03	-13.6	32.6
+Chongjin	KP.17	41.8	129.8
+Yanji	CN.05	42.9	129.5
+Roodepoort	ZA.06	-26.2	27.9
+Pucallpa	PE.25	-8.4	-74.6
+Mogi das Cruzes	BR.27	-23.5	-46.2
+Córdoba	ES.51	37.9	-4.8
+Birkenhead	GB.ENG	53.4	-3
+Nantes	FR.52	47.2	-1.6
+Ilesa	NG.42	7.6	4.7
+Pekalongan	ID.07	-6.9	109.7
+Bhatara	BD.81	23.8	90.5
+Espoo	FI.01	60.2	24.7
+Kikuyu	KE.22	-1.2	36.7
+Kluang	MY.01	2	103.3
+Lincang	CN.29	23.9	100.1
+Nottingham	GB.ENG	53	-1.2
+Ramiros	AO.20	-9.1	13
+Al ‘Amārah	IQ.14	31.8	47.1
+Volzhsky	RU.84	48.8	44.8
+Vaughan	CA.08	43.8	-79.5
+Xingyi	CN.18	25.1	104.9
+Shivamogga	IN.19	13.9	75.6
+Alwar	IN.24	27.6	76.6
+Uíge	AO.15	-7.6	15.1
+Taubaté	BR.27	-23	-45.6
+Ixtapaluca	MX.15	19.3	-98.9
+Osh	KG.08	40.5	72.8
+Portoviejo	EC.14	-1.1	-80.5
+Villavicencio	CO.19	4.1	-73.6
+Man’gyŏngdae-ri	KP.12	39	125.7
+Camaçari	BR.05	-12.7	-38.3
+San Miguelito	PA.08	9.1	-79.5
+Shāhjānpur	IN.36	27.9	79.9
+Lexington	US.KY	38	-84.5
+Tantou	CN.30	22.8	113.8
+Suzano	BR.27	-23.5	-46.3
+Anápolis	BR.29	-16.3	-49
+Kaech’ŏn	KP.15	39.7	125.9
+Jūnāgadh	IN.09	21.5	70.5
+Islington	GB.ENG	51.5	-0.1
+Hoa Lư	VN.37	20.3	106
+Holguín	CU.12	20.9	-76.3
+Öskemen	KZ.15	50	82.6
+Tsuen Wan	HK.NTW	22.4	114.1
+Zinder	NE.07	13.8	9
+Saransk	RU.46	54.2	45.2
+Al Diwaniyah	IQ.04	32	44.9
+Varna	BG.61	43.2	27.9
+Hafizabad	PK.04	32.1	73.7
+Marne La Vallée	FR.11	48.8	2.6
+Palangkaraya	ID.13	-2.2	113.9
+Damanhur	EG.03	31	30.5
+Chiniot	PK.04	31.7	73
+Popayán	CO.09	2.4	-76.6
+Reading	GB.ENG	51.5	-1
+Geita	TZ.28	-2.9	32.2
+Constanţa	RO.14	44.2	28.6
+New Delhi	IN.07	28.6	77.2
+Thessaloníki	GR.ESYE12	40.6	22.9
+Thiès	SN.07	14.8	-16.9
+Naha	JP.47	26.2	127.7
+Riverside	US.CA	34	-117.4
+Baicheng	CN.05	45.6	122.8
+Chimbote	PE.02	-9.1	-78.6
+Bari	IT.13	41.1	16.9
+Barueri	BR.27	-23.5	-46.9
+Corpus Christi	US.TX	27.8	-97.4
+Thrissur	IN.13	10.5	76.2
+Cherepovets	RU.85	59.1	37.9
+Eloy Alfaro	EC.10	-2.2	-79.8
+Hamburg-Nord	DE.04	53.6	10
+Al-Kut	IQ.16	32.5	45.8
+Muar	MY.01	2	102.6
+Şişli	TR.34	41.1	29
+Lexington-Fayette	US.KY	38	-84.5
+Maroua	CM.12	10.6	14.3
+Kingston upon Hull	GB.ENG	53.7	-0.3
+Preston	GB.ENG	53.8	-2.7
+Lianshan	CN.19	40.8	120.9
+Denizli	TR.20	37.8	29.1
+Ikeja	NG.05	6.6	3.3
+Al Qāhirah al Jadīdah	EG.00	30	31.4	19
+New Cairo	EG.11	30	31.5
+Vitória	BR.08	-20.3	-40.3
+Palmira	CO.29	3.5	-76.3
+Vologda	RU.85	59.2	39.9
+Iligan City	PH.12	8.2	124.4
+Catania	IT.15	37.5	15.1
+Jardim Angela	BR.27	-23.7	-46.8
+Nizāmābād	IN.40	18.7	78.1
+Cincinnati	US.OH	39.1	-84.5
+Percut	ID.26	3.6	98.9
+Coatzacoalcos	MX.30	18.1	-94.4
+Santa Ana	US.CA	33.7	-117.9
+Sariwŏn-si	KP.07	38.5	125.8
+Botshabelo	ZA.03	-29.3	26.7
+Butuan	PH.13	8.9	125.5
+Shahrīār	IR.26	35.7	51.1
+Qods	IR.26	35.7	51.1
+Gia Lâm	VN.01	21	105.9
+Kurgan	RU.40	55.4	65.3
+Tampico	MX.28	22.3	-97.9	65
+Akowonjo	NG.05	6.6	3.3
+Cabuyao	PH.40	14.3	121.1
+Tabora	TZ.17	-5	32.8
+Kasugai	JP.01	35.2	137
+An Nhơn	VN.52	13.9	109.1
+Alimosho	NG.05	6.6	3.3
+Ciudad Benito Juárez	MX.19	25.6	-100.1
+Münster	DE.07	52	7.6
+Mannheim	DE.01	49.5	8.5
+Karawang	ID.30	-6.3	107.3
+Akita	JP.02	39.7	140.1
+Tumkūr	IN.19	13.3	77.1
+Chinju	KR.20	35.2	128.1
+Parbhani	IN.16	19.3	76.8
+Hisar	IN.10	29.2	75.7
+Iksan	KR.03	35.9	127
+Fīrozābād	IN.36	27.2	78.4
+Palmas	BR.31	-10.2	-48.3
+Vladikavkaz	RU.68	43	44.7
+Port-de-Paix	HT.03	19.9	-72.8
+Damietta	EG.20	31.4	31.8
+Posadas	AR.14	-27.4	-55.9
+Parauapebas	BR.16	-6.1	-49.9
+Brakpan	ZA.06	-26.2	28.4
+Stockton	US.CA	38	-121.3
+Juazeiro do Norte	BR.06	-7.2	-39.3
+Yokkaichi	JP.23	35	136.6
+Kulti	IN.28	23.7	86.8
+Tláhuac	MX.09	19.3	-99
+Sapele	NG.36	5.9	5.7
+Kashan	IR.28	34	51.4
+Kāshān	IR.28	34	51.4
+Pittsburgh	US.PA	40.4	-80
+Armenia	CO.23	4.5	-75.7
+Santa Catarina	MX.19	25.7	-100.5
+Sumbawanga	TZ.24	-8	31.6
+Orël	RU.56	53	36.1
+Akashi	JP.13	34.7	135
+Hai Bà Trưng	VN.01	21	105.8
+Kurume	JP.07	33.3	130.5
+Graz	AT.06	47.1	15.4
+Saint Paul	US.MN	44.9	-93.1
+Nghi Sơn	VN.38	19.3	105.8
+Karnāl	IN.10	29.7	77
+Changyi	CN.25	36.9	119.4
+Ciudad del Este	PY.01	-25.5	-54.7
+Rosetta	EG.03	31.4	30.4
+Barddhamān	IN.28	23.3	87.9
+Toshima	JP.40	35.8	139.7
+Kediri	ID.08	-7.8	112
+Solwezi	ZM.06	-12.2	26.4
+Hamburg-Mitte	DE.04	53.5	10
+Augsburg	DE.02	48.4	10.9
+South Dublin	IE.L	53.3	-6.3
+Valladolid	ES.55	41.7	-4.7
+Miri	MY.11	4.4	114
+Xinyi	CN.04	34.4	118.3
+Mardan	PK.03	34.2	72
+Surgut	RU.32	61.3	73.4
+Swansea	GB.WLS	51.6	-3.9
+San Pablo	PH.40	14.1	121.3
+Newcastle upon Tyne	GB.ENG	55	-1.6
+Gundupālaiyam	IN.22	11.9	79.8
+Várzea Grande	BR.14	-15.6	-56.1
+Gatineau	CA.10	45.5	-75.7
+Batikent	TR.68	40	32.7
+Biñan	PH.40	14.3	121.1
+Malir Cantonment	PK.05	24.9	67.2
+Mérida	VE.14	8.6	-71.2
+Winejok	SS.05	9	27.6
+Yangshuo	CN.16	24.8	110.5
+Linqu	CN.25	36.5	118.5
+Uruapan	MX.16	19.4	-102.1
+Pātan	NP.3	27.7	85.3
+Fergana	UZ.03	40.4	71.8
+Bahía Blanca	AR.01	-38.7	-62.3
+Santol	PH.03	15.2	120.6
+Kaolack	SN.10	14.2	-16.1
+Jember	ID.08	-8.2	113.7
+Aomori	JP.03	40.8	140.7
+Bārāsat	IN.28	22.7	88.5
+Mulugu	IN.40	18.2	79.9
+Foz do Iguaçu	BR.18	-25.5	-54.6
+Bihār Sharīf	IN.34	25.2	85.5
+Zaxo	IQ.08	37.1	42.7
+Tegal	ID.07	-6.9	109.1
+Grozny	RU.12	43.3	45.7
+Boma	CD.08	-5.9	13.1
+Bāli	IN.28	22.6	88.3
+Pu'er	CN.29	22.8	101
+Rāmpur	IN.36	28.8	79
+Darbhanga	IN.34	26.2	85.9
+Panipat	IN.10	29.4	77
+Białystok	PL.81	53.1	23.2
+Mwene	CD.22	-9.8	22.9
+São José	BR.26	-27.6	-48.6
+Rufisque	SN.01	14.7	-17.3
+Murmansk	RU.49	69	33.1
+Tirupati	IN.02	13.6	79.4
+Southend-on-Sea	GB.ENG	51.5	0.7
+Petrópolis	BR.21	-22.5	-43.2
+Guarujá	BR.27	-24	-46.3
+Itajaí	BR.26	-26.9	-48.7
+Lincoln	US.NE	40.8	-96.7
+Phu Quoc	VN.91	10.2	104
+Baiyin	CN.15	36.5	104.2
+Fukushima	JP.08	37.8	140.5
+Bergen	NO.46	60.4	5.3
+Greater Noida	IN.36	28.5	77.5
+Noida	IN.36	28.6	77.3
+Tambov	RU.72	52.7	41.4
+Vigo	ES.58	42.2	-8.7
+Aizawl	IN.31	23.7	92.7
+Banjarbaru	ID.12	-3.4	114.8
+Thanh Xuân	VN.01	21	105.8
+Al Hufūf	SA.06	25.4	49.6
+Cholula	MX.21	19.1	-98.3
+Gandhinagar	IN.09	23.2	72.7
+Semey	KZ.12510143	50.4	80.3
+Cầu Giấy	VN.01	21	105.8
+Dindigul	IN.25	10.4	78
+Ponta Grossa	BR.18	-25.1	-50.2
+Gaozhou	CN.30	21.9	110.9
+Kamoke	PK.04	32	74.2
+Limeira	BR.27	-22.6	-47.4
+Thanjavur	IN.25	10.8	79.1
+Kariega	ZA.05	-33.8	25.4
+Adıyaman	TR.02	37.8	38.3
+Al Mubarraz	SA.06	25.4	49.6
+Resistencia	AR.03	-27.5	-59
+Atyrau	KZ.06	47.1	51.9
+Morioka	JP.16	39.7	141.2
+Sector 2	RO.10	44.5	26.1
+Xiuying	CN.31	20	110.3
+San Cristóbal	VE.20	7.8	-72.2
+Cileungsi	ID.30	-6.4	107
+Karīmnagar	IN.40	18.4	79.1
+Victoria	CA.02	48.4	-123.4
+Anchorage	US.AK	61.2	-149.9
+Dewas	IN.35	23	76.1
+Batna	DZ.03	35.6	6.2
+Kaunas	LT.57	54.9	23.9
+Sonīpat	IN.10	29	77
+Machala	EC.08	-3.3	-80
+Wiesbaden	DE.05	50.1	8.2
+Meads	US.KY	38.4	-82.7
+Kabwe	ZM.02	-14.4	28.4
+Sinŭiju	KP.11	40.1	124.4
+Meguro	JP.40	35.6	139.7
+Sector 4	RO.10	44.4	26.1
+Sumida	JP.40	35.7	139.8
+Ibaraki	JP.32	34.8	135.6
+Bắc Ninh	VN.24	21.2	106.1
+Ichalkaranji	IN.16	16.7	74.5
+Marienthal	DE.04	53.6	10.1
+Phú Mỹ	VN.79	10.6	107.1
+Ceilândia	BR.07	-15.8	-48.1
+Katowice	PL.83	50.3	19
+Adapazarı	TR.54	40.8	30.4
+Cluj-Napoca	RO.13	46.8	23.6
+Gunpo	KR.13	37.4	126.9
+Songea	TZ.14	-10.7	35.6
+Butembo	CD.11	0.1	29.3
+Tacna	PE.23	-18	-70.3
+Tin Shui Wai	HK.NYL	22.5	114
+Long Xuyên	VN.91	10.4	105.4
+Bathinda	IN.23	30.2	74.9
+Henderson	US.NV	36	-115
+Jālna	IN.16	19.8	75.9
+Sekondi	GH.09	4.9	-1.7
+São Gonçalo	BR.21	-22.8	-43.1
+Kyengera	UG.C	0.3	32.5
+Greensboro	US.NC	36.1	-79.8
+Haifa	IL.04	32.8	35
+Århus	DK.18	56.2	10.2
+Dengzhou	CN.09	32.7	112.1
+Artux	CN.13	39.7	76.2
+Chuncheon	KR.06	37.9	127.7
+Alto Barinas	VE.05	8.6	-70.2
+Mbour	SN.07	14.4	-17
+Brighton	GB.ENG	50.8	-0.1
+Karlsruhe	DE.01	49	8.4
+Port Moresby	PG.20	-9.5	147.2
+Minya	EG.10	28.1	30.8
+Plano	US.TX	33	-96.7
+Marabá	BR.16	-5.4	-49.1
+Ichihara	JP.04	35.5	140.1
+Qibao	CN.23	31.2	121.4
+Kirāri Sulemānnagar	IN.07	28.7	77.1
+Cainta	PH.40	14.6	121.1
+Satna	IN.35	24.6	80.8
+Geelong	AU.07	-38.1	144.4
+Chernihiv	UA.02	51.5	31.3
+Xinyuan	CN.13	43.4	83.2	0
+Chapecó	BR.26	-27.1	-52.6
+Ba Vì	VN.01	21.1	105.4
+Valparaíso	CL.01	-33	-71.6
+Ica	PE.11	-14.1	-75.7
+Purnia	IN.34	25.8	87.5
+Newark	US.NJ	40.7	-74.2
+Itagüí	CO.02	6.2	-75.6
+Villa Nicolás Romero	MX.15	19.6	-99.3
+Gebze	TR.41	40.8	29.4
+Lichinga	MZ.07	-13.3	35.2
+Narsingdi	BD.81	23.9	90.7
+Zeytinburnu	TR.34	41	28.9
+Ostrava	CZ.85	49.8	18.3
+Sfax	TN.32	34.7	10.8
+Zumpango	MX.15	19.8	-99.1
+Merkezefendi	TR.20	37.8	29
+Madison	US.WI	43.1	-89.4
+Bukhara	UZ.02	39.8	64.4
+Wollongong	AU.02	-34.4	150.9
+Volta Redonda	BR.21	-22.5	-44.1
+St. Louis	US.MO	38.6	-90.2
+Poltava	UA.18	49.6	34.6
+Sumaré	BR.27	-22.8	-47.3
+Brāhmanbāria	BD.84	24	91.1
+Efon-Alaaye	NG.54	7.7	4.9
+Binjai	ID.26	3.6	98.5
+Pematangsiantar	ID.26	3	99.1
+Petrozavodsk	RU.28	61.8	34.3
+Enshi	CN.12	30.3	109.5
+Taganrog	RU.61	47.2	38.9
+Santa Teresa del Tuy	VE.15	10.2	-66.7
+Quảng Ngãi	VN.51	15.1	108.8
+Qarshi	UZ.08	38.9	65.8
+Tanghe	CN.09	32.7	112.8
+Demra	BD.81	23.7	90.5
+San Francisco Coacalco	MX.15	19.6	-99.1
+Sincelejo	CO.27	9.3	-75.4
+Kasangati	UG.C	0.4	32.6
+Khomeynī Shahr	IR.28	32.7	51.5
+Kostroma	RU.37	57.8	40.9
+Imphal	IN.17	24.8	93.9
+Gagnoa	CI.95	6.1	-6
+Bedok New Town	SG.04	1.3	103.9	58
+Ulu Bedok	SG.00	1.3	103.9	58
+Owo	NG.48	7.2	5.6
+Suncheon	KR.16	35	127.5
+Fangchenggang	CN.16	21.8	108.4
+Komsomolsk-on-Amur	RU.30	50.6	137
+Abbottabad	PK.03	34.1	73.2
+Kaili	CN.18	26.6	108
+Hakodate	JP.12	41.8	140.7
+Yamoussoukro	CI.81	6.8	-5.3
+Bab Ezzouar	DZ.01	36.7	3.2
+Strasbourg	FR.44	48.6	7.7
+Klein	US.TX	30	-95.5
+Saugor	IN.35	23.8	78.7
+Neihu	TW.04	25.1	121.6
+Tsu	JP.23	34.7	136.5
+Xingning	CN.30	24.1	115.7
+Linxia Chengguanzhen	CN.15	35.6	103.2
+Khmelnytskyi	UA.09	49.4	27
+Kushinagar	IN.36	26.7	83.9
+Saddiqabad	PK.04	28.3	70.1
+Loja	EC.12	-4	-79.2
+Tai Po	HK.NTP	22.5	114.2
+Isfara	TJ.03	40.1	70.6
+Luena	AO.14	-11.8	19.9
+Taboão da Serra	BR.27	-23.6	-46.8
+Istaravshan	TJ.03	39.9	69
+Turpan	CN.13	42.9	89.2	0
+Rourkela	IN.21	22.2	84.9
+Yao	JP.32	34.6	135.6
+Banī Suwayf	EG.18	29.1	31.1
+Imperatriz	BR.13	-5.5	-47.5
+Nagar Naluākot	BD.81	24.2	90.8
+Guantánamo	CU.10	20.1	-75.2
+Baguio	PH.15	16.4	120.6
+Ar Rayyān	QA.06	25.3	51.4
+Polokwane	ZA.09	-23.9	29.5
+Ljubljana	SI.61	46.1	14.5
+Jalālābād	AF.18	34.4	70.5
+Deir ez-Zor	SY.07	35.3	40.1
+Gijón	ES.34	43.5	-5.7
+Santa Maria	BR.23	-29.7	-53.8
+Parnamirim	BR.22	-5.9	-35.3
+Hafar Al-Batin	SA.06	28.4	46
+Kakogawachō-honmachi	JP.13	34.8	134.8
+Sector 5	RO.10	44.4	26.1
+Quận Sáu	VN.79	10.7	106.6
+Capao Redondo	BR.27	-23.7	-46.8
+Mỹ Tho	VN.82	10.4	106.4
+Mito	JP.14	36.4	140.4
+Derby	GB.ENG	52.9	-1.5
+Petaẖ Tiqva	IL.02	32.1	34.9
+Dessie	ET.46	11.1	39.6
+Hạ Long	VN.22	21	107.1
+Gelsenkirchen	DE.07	51.5	7.1
+Longling County	CN.29	24.6	98.7
+Cherkasy	UA.01	49.4	32.1
+Malolos	PH.03	14.8	120.8
+Southampton	GB.ENG	50.9	-1.4
+Kapar	MY.12	3.1	101.4
+Çorum	TR.19	40.5	35
+Ghulja	CN.13	43.9	81.3
+Eimsbüttel	DE.04	53.6	10
+Merlo	AR.01	-34.7	-58.7
+Yeosu	KR.16	34.8	127.7
+Durg	IN.37	21.2	81.3
+Fuling	CN.33	29.7	107.4
+Mokpo	KR.16	34.8	126.4
+Birgañj	NP.2	27	84.9
+Yoshkar-Ola	RU.45	56.6	47.9
+Russeifa	JO.17	32	36
+Banda Aceh	ID.01	5.5	95.3
+Shibīn al Kawm	EG.09	30.6	31
+Mirpur Khas	PK.05	25.5	69
+Sengkang New Town	SG.02	1.4	103.9	58
+Floridablanca	CO.26	7.1	-73.1
+Tokushima	JP.39	34.1	134.6
+Sterlitamak	RU.08	53.6	56
+Anantapur	IN.02	14.7	77.6
+Gyeongsan-si	KR.14	35.8	128.7
+Sohag	EG.24	26.6	31.7
+Nagaoka	JP.29	37.5	138.8
+Sapopemba	BR.27	-23.6	-46.5
+Saint-Marc	HT.06	19.1	-72.7
+Governador Valadares	BR.15	-18.9	-41.9
+Eixample	ES.56	41.4	2.2
+São Carlos	BR.27	-22	-47.9
+Bagerhat	BD.82	22.7	89.8
+Az-Zuhūr	EG.19	31.3	32.3
+Hà Tĩnh	VN.42	18.3	105.9
+Saskatoon	CA.11	52.1	-106.7
+Chengzhong	CN.12	30.9	113.6
+Djelfa	DZ.22	34.7	3.3
+Chula Vista	US.CA	32.6	-117.1
+Shimonoseki	JP.45	34	130.9
+Toledo	US.OH	41.7	-83.6
+Ulanhot	CN.20	46.1	122.1
+Kibaha	TZ.02	-6.8	38.9
+Hulan Ergi	CN.08	47.2	123.6
+Tampines Estate	SG.00	1.4	103.9	58
+Bordeaux	FR.75	44.8	-0.6
+Aachen	DE.07	50.8	6.1
+Gent	BE.VLG	51	3.7
+Gravataí	BR.23	-29.9	-51
+Cité Soleil	HT.11	18.6	-72.3
+Mantampay	PH.10	8.2	124.2
+Ratlām	IN.35	23.3	75
+Nogales	MX.26	31.3	-110.9
+El Daein	SD.60	11.5	26.1
+Dezful	IR.15	32.4	48.4
+Donghai	CN.30	22.9	115.6
+Gunsan	KR.03	36	126.7
+Mossoró	BR.22	-5.2	-37.3
+Macaé	BR.21	-22.4	-41.8
+Rānipet	IN.25	12.9	79.3
+Porto-Novo	BJ.16	6.5	2.6
+Chernivtsi	UA.03	48.3	25.9
+Jersey City	US.NJ	40.7	-74.1
+Manta	EC.14	-0.9	-80.7
+Reno	US.NV	39.5	-119.8
+Bégoua	CF.17	4.5	18.5
+Riobamba	EC.06	-1.7	-78.7
+Sivas	TR.58	39.7	37
+Dourados	BR.11	-22.2	-54.8
+Rondonópolis	BR.14	-16.5	-54.6
+Wolverhampton	GB.ENG	52.6	-2.1
+Huayin	CN.26	34.6	110.1
+Pasarkemis	ID.30	-6.2	106.5
+Fanling	HK.NNO	22.5	114.1
+Chiayi City	TW.04	23.5	120.4
+Dongtai	CN.04	32.9	120.3
+Fuchū	JP.40	35.7	139.5
+Jurong Town	SG.05	1.3	103.7	58
+Marāgheh	IR.33	37.4	46.2
+Marāgheh	IR.42	35.8	59.6
+Quilmes	AR.01	-34.7	-58.3
+Fukui-shi	JP.06	36.1	136.2
+Lal Bahadur Nagar	IN.40	17.3	78.6
+Mönchengladbach	DE.07	51.2	6.4
+Bagong Silang	PH.NCR	14.8	121
+Zhytomyr	UA.27	50.3	28.7
+Karamay	CN.13	45.6	84.9	0
+Sacomã	BR.27	-23.6	-46.6
+Arrah	IN.34	25.6	84.7
+Tongliao	CN.20	43.6	122.3
+Bariadi	TZ.31	-2.8	34
+Antsirabe	MG.12	-19.9	47
+Chandler	US.AZ	33.3	-111.8
+Yei	SS.01	4.1	30.7
+Chilanzar	UZ.13	41.3	69.2
+Tampere	FI.06	61.5	23.8
+Mahajanga	MG.41	-15.7	46.3
+Minato City	JP.40	35.7	139.8
+Fort Wayne	US.IN	41.1	-85.1
+Plymouth	GB.ENG	50.4	-4.1
+Nianbo	CN.06	36.5	102.4
+Baranagar	IN.28	22.6	88.4
+Skardu	PK.07	35.3	75.6
+Marawi City	PH.14	8	124.3
+Tampines New Town	SG.00	1.3	103.9	58
+Embu das Artes	BR.27	-23.6	-46.9
+Qo‘qon	UZ.03	40.5	70.9
+Jardim Sao Luis	BR.27	-23.7	-46.7
+Tacloban	PH.08	11.2	125
+Rishon LeTsiyyon	IL.02	32	34.8
+São José de Ribamar	BR.13	-2.6	-44.1
+Changle	CN.25	36.7	118.8
+Gajuwaka	IN.02	17.7	83.2
+Srīpur	BD.81	24.2	90.5
+Jining	CN.20	41	113.1
+North Shore	NZ.E7	-36.8	174.8
+Hiratsuka	JP.19	35.3	139.3
+Stoke-on-Trent	GB.ENG	53	-2.2
+Buffalo	US.NY	42.9	-78.9
+Verona	IT.20	45.4	11
+Ðà Lạt	VN.68	11.9	108.4
+San Salvador de Jujuy	AR.10	-24.2	-65.3
+Durham	US.NC	36	-78.9
+Shiqi	CN.30	22.5	113.4
+Etāwah	IN.36	26.8	79
+Gasteiz / Vitoria	ES.59	42.8	-2.7
+Rugao	CN.04	32.4	120.6
+Gómez Palacio	MX.10	25.6	-103.5
+St. Petersburg	US.FL	27.8	-82.7
+L'Hospitalet de Llobregat	ES.56	41.4	2.1
+Gdynia	PL.82	54.5	18.5
+Cilacap	ID.07	-7.7	109
+Irvine	US.CA	33.7	-117.8
+Kitchener	CA.08	43.4	-80.5
+Suicheng	CN.04	33.9	117.9
+Nada	CN.31	19.5	109.6
+Latina	ES.29	40.4	-3.7
+Los Mochis	MX.25	25.8	-109
+Bratsk	RU.20	56.1	101.6
+Pachuca de Soto	MX.13	20.1	-98.7
+Chingola	ZM.08	-12.5	27.9
+Sumy	UA.21	50.9	34.8
+Milton Keynes	GB.ENG	52	-0.8
+Indaiatuba	BR.27	-23.1	-47.2
+Laredo	US.TX	27.5	-99.5
+Juazeiro	BR.05	-9.4	-40.5
+Vila Flor	AO.20	-9	13.3
+Germiston	ZA.06	-26.2	28.2
+Ñuñoa	CL.12	-33.4	-70.6
+Parakou	BJ.10	9.3	2.6
+Isiro	CD.16	2.8	27.6
+Sari	IR.35	36.6	53.1
+Tarakan	ID.42	3.3	117.6
+Kenema	SL.01	7.9	-11.2
+Oaxaca	MX.20	17.1	-96.7
+Al Madīnah	IQ.02	31	47.3
+Mossamedes	AO.13	-15.2	12.2
+Hobart	AU.06	-42.9	147.3
+Ikot Ekpene	NG.21	5.2	7.7
+Woodlands	SG.03	1.4	103.8	58
+Hanam	KR.13	37.5	127.2
+Mueang Nonthaburi	TH.38	13.9	100.5
+Muridke	PK.04	31.8	74.3
+Saint-Louis	SN.14	16	-16.5
+Batu Caves	MY.12	3.2	101.7
+Novo Hamburgo	BR.23	-29.7	-51.1
+Jurong West	SG.00	1.4	103.7	58
+Singkawang	ID.11	0.9	109
+Cox’s Bāzār	BD.84	21.4	92
+Carabanchel	ES.29	40.4	-3.7
+Cotia	BR.27	-23.6	-46.9
+Marg‘ilon	UZ.03	40.5	71.7
+Ambarnath	IN.16	19.2	73.2
+Godomè	BJ.09	6.4	2.3
+Naihāti	IN.28	22.9	88.4
+Braşov	RO.09	45.6	25.6
+Xuân Lộc	VN.75	10.9	107.2
+Richards Bay	ZA.02	-28.8	32
+Qina	EG.23	26.2	32.7
+Bharatpur	IN.24	27.2	77.5
+Vantaa	FI.01	60.3	25
+Porto	PT.17	41.1	-8.6
+Kiel	DE.10	54.3	10.1
+El Fasher	SD.55	13.6	25.3
+Thiès Nones	SN.07	14.8	-17
+Suihua	CN.08	46.6	127
+Los Teques	VE.15	10.3	-67
+Santiago del Estero	AR.22	-27.8	-64.3
+Sétif	DZ.12	36.2	5.4
+Begusarai	IN.34	25.4	86.1
+Borūjerd	IR.23	33.9	48.8
+Qarchak	IR.26	35.4	51.6
+Afyonkarahisar	TR.03	38.8	30.5
+İskenderun	TR.31	36.6	36.2
+Santiago de Surco	PE.15	-12.1	-77
+Maracanaú	BR.06	-3.9	-38.6
+Ota	NG.16	6.7	3.2
+Thika	KE.05	-1	37.1
+San Fernando	PH.03	15	120.7
+Menongue	AO.CBG	-14.7	17.7
+Ḩayy Khildā	JO.16	32	35.8
+Jacareí	BR.27	-23.3	-46
+Jimma	ET.51	7.7	36.8
+Timişoara	RO.36	45.8	21.2
+Santa Clara	CU.16	22.4	-80
+Iwo	NG.42	7.6	4.2
+A Coruña	ES.58	43.4	-8.4
+Libertad	PH.13	8.9	125.5
+Altona	DE.04	53.5	9.9
+La Paz	MX.03	24.1	-110.3
+Colonia del Valle	MX.09	19.4	-99.2
+Kelar	IQ.05	34.6	45.3
+Niš	RS.SE	43.3	21.9
+Singa	SD.58	13.1	33.9
+San Bernardo	CL.12	-33.6	-70.7
+Sōka	JP.34	35.8	139.8
+Mzuzu	MW.N	-11.5	34
+Navotas	PH.NCR	14.7	121
+Tiruvottiyūr	IN.25	13.2	80.3
+Cidade Ademar	BR.27	-23.7	-46.7
+Burnaby	CA.02	49.3	-123
+Lubbock	US.TX	33.6	-101.9
+Palermo	AR.07	-34.6	-58.4
+Thị Trấn Đông Triều	VN.22	21.1	106.5
+Thuqbah	SA.06	26.3	50.2
+Yamagata	JP.44	38.2	140.4
+Tehuacán	MX.21	18.5	-97.4
+Guarenas	VE.15	10.5	-66.6
+Laferrere	AR.01	-34.8	-58.6
+Montpellier	FR.76	43.6	3.9
+Jimeta	NG.35	9.3	12.5
+Częstochowa	PL.83	50.8	19.1
+Gāndhīdhām	IN.09	23.1	70.1
+Beibei	CN.33	29.8	106.4
+Insein	MM.17	16.9	96.1
+City of Westminster	GB.ENG	51.5	-0.1
+Gilbert	US.AZ	33.4	-111.8
+Chemnitz	DE.13	50.8	12.9
+Paraná	AR.08	-31.7	-60.5
+San Miguel	SV.09	13.5	-88.2
+Shijie	CN.30	23.1	113.8
+Chitato	AO.17	-7.3	20.7
+Orsk	RU.55	51.2	58.5
+Beykoz	TR.34	41.1	29.1
+Vanderbijlpark	ZA.06	-26.7	27.8
+Coro	VE.11	11.4	-69.7
+Americana	BR.27	-22.7	-47.3
+Hami	CN.13	42.8	93.5	0
+Gaborone	BW.14	-24.7	25.9
+Al ‘Āshir min Ramaḑān	EG.14	30.3	31.7
+Mau	IN.36	25.9	83.6
+Puerto Montt	CL.14	-41.5	-72.9
+Northampton	GB.ENG	52.2	-0.9
+Juliaca	PE.21	-15.5	-70.1
+Fuji	JP.37	35.2	138.7
+Gyeongju	KR.14	35.8	129.2
+Águas Lindas de Goiás	BR.29	-15.8	-48.3
+Sinfra	CI.92	6.6	-5.9
+Kaliakair	BD.81	24.1	90.2
+Syktyvkar	RU.34	61.7	50.8
+Gorgān	IR.37	36.8	54.4
+Nizhnevartovsk	RU.32	60.9	76.6
+Shahkot	PK.04	31.6	73.5
+Groningen	NL.04	53.2	6.6
+Biratnagar	NP.1	26.5	87.3
+Braunschweig	DE.06	52.3	10.5
+Valera	VE.21	9.3	-70.6
+Sīkar	IN.24	27.6	75.1
+Bago	MM.16	17.3	96.5
+Magdeburg	DE.14	52.1	11.6
+Baruta	VE.15	10.4	-66.9
+Puente de Vallecas	ES.29	40.4	-3.7
+Magé	BR.21	-22.7	-43
+Trabzon	TR.61	41	39.7
+Tri-Cities	US.WA	46.2	-119.2
+Jessore	BD.82	23.2	89.2
+Manisa	TR.45	38.6	27.4
+Arapiraca	BR.02	-9.8	-36.7
+Rivne	UA.19	50.6	26.2
+Padangsidempuan	ID.26	1.4	99.3
+Probolinggo	ID.08	-7.8	113.2
+Sabzevar	IR.42	36.2	57.7
+Musaffah	AE.01	24.4	54.5
+Brasilandia	BR.27	-23.4	-46.7
+Sasebo	JP.27	33.2	129.7
+Angarsk	RU.20	52.6	103.9
+Mar’ino	RU.48	55.6	37.7
+Ramagundam	IN.40	18.8	79.5
+Hāpur	IN.36	28.7	77.8
+Chigasaki	JP.19	35.3	139.4
+Toli-Toli	ID.21	1	120.8
+Chōfu	JP.40	35.7	139.5
+Berbera	SO.20	10.4	45
+Jiyuan	CN.09	35.1	112.6
+Yamato	JP.19	35.5	139.5
+Man	CI.78	7.4	-7.6
+Bahawalnagar	PK.04	30	73.3
+Novorossiysk	RU.38	44.7	37.8
+Tsukuba	JP.14	36.1	140.1
+Arica	CL.16	-18.5	-70.3
+Peñalolén	CL.12	-33.5	-70.5
+Rio Verde	BR.29	-17.8	-50.9
+Laohekou	CN.12	32.4	111.7
+Hải Dương	VN.31	20.9	106.3
+Winston-Salem	US.NC	36.1	-80.2
+Farrukhābād	IN.36	27.4	79.6
+Matsumoto	JP.26	36.2	138
+Alappuzha	IN.13	9.5	76.3
+Itapevi	BR.27	-23.5	-46.9
+Katihar	IN.34	25.5	87.6
+Ciudad Ojeda	VE.23	10.2	-71.3
+Gucun	CN.23	31.3	121.4
+Glendale	US.AZ	33.5	-112.2
+Xiulin	CN.12	29.7	112.4
+Navegantes	AO.01	-12.6	13.4
+Bunkyo	JP.19	35.5	139.4
+Itaboraí	BR.21	-22.7	-42.9
+Klang	MY.12	3	101.4
+Almendares	CU.02	23.1	-82.4
+Golestān	IR.26	35.5	51.2
+Vyhurivshchyna-Troyeshchyna	UA.12	50.5	30.6
+Khimki	RU.47	55.9	37.4
+Horlivka	UA.05	48.3	38
+Nacala	MZ.06	-14.6	40.7
+Obolon	UA.12	50.5	30.5
+Xiantao	CN.12	30.4	113.4
+Nalchik	RU.22	43.5	43.6
+Hachinohe	JP.03	40.5	141.5
+Sete Lagoas	BR.15	-19.5	-44.2
+Osan	KR.13	37.2	127.1
+Fuencarral	ES.29	40.5	-3.7
+Lille	FR.32	50.6	3.1
+Neyagawa	JP.32	34.8	135.6
+Ormoc	PH.08	11	124.6
+Cabo Frio	BR.21	-22.9	-42
+Magdalena Contreras	MX.09	19.3	-99.2
+Nāgarpur	BD.81	24.1	89.9
+Kasulu	TZ.05	-4.6	30.1
+Ivano-Frankivsk	UA.06	48.9	24.7
+Ngaoundéré	CM.10	7.3	13.6
+Balıkesir	TR.10	39.6	27.9
+Temuco	CL.04	-38.7	-72.6
+Norfolk	US.VA	36.8	-76.3
+Krefeld	DE.07	51.3	6.6
+Halle (Saale)	DE.14	51.5	12
+Sri Ganganagar	IN.24	29.9	73.9
+Marília	BR.27	-22.2	-49.9
+Amarapura	MM.08	21.9	96
+Kilamba	AO.20	-8.8	13.3
+Āmol	IR.35	36.5	52.4
+Freiburg	DE.01	48	7.9
+Athlone	ZA.11	-34	18.5
+Batangas	PH.40	13.8	121.1
+Al Jubayl	SA.06	27	49.6
+Tŏkch’ŏn	KP.15	39.8	126.3
+Oldham	GB.ENG	53.5	-2.1
+Pathein	MM.03	16.8	94.7
+Hialeah	US.FL	25.9	-80.3
+Kunri	PK.05	25.2	69.6
+Sylhet	BD.86	24.9	91.9
+Paarl	ZA.11	-33.7	19
+Garland	US.TX	32.9	-96.6
+Podgorica	ME.16	42.4	19.3
+Scottsdale	US.AZ	33.5	-111.9
+Hortolândia	BR.27	-22.9	-47.2
+Irving	US.TX	32.8	-96.9
+Centurion	ZA.06	-25.9	28.2
+Qingzhou	CN.25	36.7	118.5
+Pākdasht	IR.26	35.5	51.7
+Kajang	MY.12	3	101.8
+Campo Limpo	BR.27	-23.6	-46.8
+Yuci	CN.24	37.7	112.7
+Sant Martí	ES.56	41.4	2.2
+Eindhoven	NL.06	51.4	5.5
+Boise	US.ID	43.6	-116.2
+Batumi	GE.04	41.6	41.6
+Rewa	IN.35	24.5	81.3
+Yakutsk	RU.63	62	129.7
+Bole	CN.13	44.9	82.1	0
+Muzaffargarh	PK.04	30.1	71.2
+Chesapeake	US.VA	36.8	-76.3
+Uluberiya	IN.28	22.5	88.1
+Ipatinga	BR.15	-19.5	-42.5
+Dali	CN.29	25.6	100.2
+Najafābād	IR.28	32.6	51.4
+Thành Phố Bà Rịa	VN.79	10.5	107.2
+Georgetown	GY.12	6.8	-58.2
+Xiangxiang	CN.11	27.7	112.5
+Kismayo	SO.09	-0.4	42.5
+North Las Vegas	US.NV	36.2	-115.1
+Elche	ES.60	38.3	-0.7
+Presidente Prudente	BR.27	-22.1	-51.4
+Sivakasi	IN.25	9.4	77.8
+Kindu	CD.10	-2.9	25.9
+Digri	PK.05	25.2	69.1
+Nizhnekamsk	RU.73	55.6	51.8
+Karur	IN.25	11	78.1
+Lubuklinggau	ID.32	-3.3	102.9
+Craiova	RO.17	44.3	23.8
+Rāichūr	IN.19	16.2	77.4
+Pallāvaram	IN.25	13	80.2
+Danlí	HN.07	14	-86.6
+Yongkang	TW.04	23	120.3
+Bo	SL.03	8	-11.7
+Granada	ES.51	37.2	-3.6
+Ooty	IN.25	11.4	76.7
+Saga	JP.33	33.2	130.3
+Magugpo Poblacion	PH.11	7.4	125.8
+Dzerzhinsk	RU.51	56.2	43.5
+Pemba	MZ.01	-13	40.5
+Geoje	KR.20	34.8	128.7
+Teluk Intan	MY.07	4	101
+Singida	TZ.16	-4.8	34.7
+Kigoma	TZ.05	-4.9	29.6
+Colombo	BR.18	-25.3	-49.2
+Fremont	US.CA	37.5	-122
+Kampong Baharu Cheras Batu Sebelas	MY.12	3	101.8
+Viamão	BR.23	-30.1	-51
+Jiayuguan	CN.15	39.8	98.3
+Abadan	IR.15	30.3	48.3
+Taytay	PH.40	14.6	121.1
+Phổ Yên	VN.19	21.4	105.9
+Neuquén	AR.15	-39	-68.1
+Divinópolis	BR.15	-20.1	-44.9
+Türkmenabat	TM.04	39.1	63.6
+Shibuya	JP.40	35.7	139.7
+Sơn Tây	VN.01	21.1	105.5
+Ninh Hòa	VN.56	12.5	109.1
+Pasir Mas	MY.03	6	102.1
+Purwokerto	ID.07	-7.4	109.2
+José C. Paz	AR.01	-34.5	-58.8
+Marka	SO.14	1.7	44.8
+Pāli	IN.24	25.8	73.3
+Atani	NG.25	6	6.7
+Mariupol	UA.05	47.1	37.5
+Ḩalwān	EG.11	29.8	31.3
+Bnei Brak	IL.05	32.1	34.8
+Huanren	CN.19	41.3	125.4
+Changzheng	CN.23	31.2	121.4
+Kasukabe	JP.34	36	139.7
+Paris 15 Vaugirard	FR.11	48.8	2.3
+Windsor	CA.08	42.3	-83
+Hosūr	IN.25	12.7	77.8
+Spokane	US.WA	47.7	-117.4
+Tripoli	LB.09	34.4	35.8
+Longueuil	CA.10	45.5	-73.5
+Ordu	TR.52	41	37.9
+San Fernando de Apure	VE.03	7.9	-67.5
+Croix-des-Bouquets	HT.11	18.6	-72.2
+Lucena	PH.40	13.9	121.6
+Yishun New Town	SG.03	1.4	103.8	58
+Vizianagaram	IN.02	18.1	83.4
+Ashdod	IL.01	31.8	34.6
+Jinchang	CN.15	38.5	102.2
+Phan Thiết	VN.68	10.9	108.1
+Şabyā	SA.17	17.1	42.6
+Netanya	IL.02	32.3	34.9
+Ciudad Lineal	ES.29	40.4	-3.7
+Meycauayan	PH.03	14.7	121
+Aliayabiagba	NG.05	6.5	3.3
+Bexley	GB.ENG	51.4	0.1
+Nassau	BS.23	25.1	-77.3
+San Lorenzo	PY.06	-25.3	-57.5
+Rennes	FR.53	48.1	-1.7
+Mohammedia	MA.06	33.7	-7.4
+Guatire	VE.15	10.5	-66.5
+Tanjung Pinang	ID.40	0.9	104.5
+Hougang New Town	SG.00	1.4	103.9	58
+Baton Rouge	US.LA	30.4	-91.2
+Criciúma	BR.26	-28.7	-49.4
+Sosnowiec	PL.83	50.3	19.1
+Diez de Octubre	CU.02	23.1	-82.4
+Turkistan	KZ.10	43.3	68.3
+Klerksdorp	ZA.10	-26.9	26.7
+Upper West Side	US.NY	40.8	-74
+Staryy Oskol	RU.09	51.3	37.8
+Ageo	JP.34	36	139.6
+Gusau	NG.57	12.2	6.7
+Neue Neustadt	DE.14	52.1	11.6
+Kamyanske	UA.04	48.5	34.6
+Radom	PL.78	51.4	21.1
+Paya Terubong	MY.09	5.4	100.3
+Richmond	US.VA	37.6	-77.5
+Chang-hua	TW.04	24.1	120.6
+Changhua	TW.04	24.1	120.6
+Điện Bàn	VN.48	15.9	108.3
+Takarazuka	JP.13	34.8	135.4
+Nzérékoré	GN.N	7.8	-8.8
+Regina	CA.11	50.5	-104.6
+Cà Mau	VN.96	9.2	105.2
+Shrīrāmpur	IN.28	22.8	88.3
+Fendou	CN.08	46.6	124.9
+Pangkalpinang	ID.35	-2.1	106.1
+Huanggang	CN.30	23.7	117
+Quthbullapur	IN.40	17.5	78.5
+Mubi	NG.35	10.3	13.3
+Varāmīn	IR.26	35.3	51.6
+Sector 1	RO.10	44.5	26
+Batu	ID.08	-7.9	112.5
+Somerset West	ZA.11	-34.1	18.8
+Luton	GB.ENG	51.9	-0.4
+Ternopil	UA.22	49.6	25.6
+Bitung	ID.31	1.4	125.1
+Mymensingh	BD.H	24.8	90.4
+Blagoveshchensk	RU.05	50.3	127.5
+Nadiād	IN.09	22.7	72.9
+Kumba	CM.09	4.6	9.4
+Košice	SK.03	48.7	21.3
+Kremenchuk	UA.18	49.1	33.4
+Jingling	CN.12	30.6	113.1
+Nāgercoil	IN.25	8.2	77.4
+Sucre	BO.01	-19	-65.3
+Mutare	ZW.01	-19	32.7
+Ōta	JP.10	36.3	139.4
+Karāwalnagar	IN.07	28.7	77.3
+Puerto Vallarta	MX.14	20.6	-105.2
+Minamirinkan	JP.19	35.5	139.4
+Cork	IE.M	51.9	-8.5
+Atsugi	JP.19	35.4	139.4
+Heihe	CN.08	50.2	127.5
+Mango	IN.38	22.8	86.2
+Sinop	BR.14	-11.9	-55.5
+Paramaribo	SR.16	5.9	-55.2
+Klungkung	ID.02	-8.5	115.4
+Narayanganj	BD.81	23.6	90.5
+NIA Valencia	PH.10	7.9	125.1
+Tongchuanshi	CN.26	35.1	109.1
+Concepción	CL.06	-36.8	-73
+Ramadi	IQ.01	33.4	43.3
+Paradise	US.NV	36.1	-115.1
+Tacoma	US.WA	47.3	-122.4
+Mainz	DE.08	50	8.3
+Velikiy Novgorod	RU.52	58.5	31.3
+Sungai Buloh	MY.12	3.2	101.6
+Puerto Princesa	PH.41	9.7	118.7
+Palhoça	BR.26	-27.6	-48.7
+Xintai	CN.25	35.9	117.8
+El Tigre	VE.02	8.9	-64.3
+Sandton	ZA.06	-26.1	28.1
+Haeju	KP.06	38	125.7
+Formosa	AR.09	-26.2	-58.2
+Ikire	NG.42	7.4	4.2
+Jiexiu	CN.24	37	111.9
+La Ceiba	HN.01	15.8	-86.8
+Tilburg	NL.06	51.6	5.1
+Ba Dinh	VN.01	21	105.8
+Murwāra	IN.35	23.8	80.4
+Moshi	TZ.06	-3.4	37.3
+Kanchipuram	IN.25	12.8	79.7
+Sousse	TN.23	35.8	10.6
+Tuluá	CO.29	4.1	-76.2
+Soyo	AO.16	-6.1	12.4
+Sóc Trăng	VN.92	9.6	106
+Kankan	GN.K	10.4	-9.3
+Shakhty	RU.61	47.7	40.2
+Mbarara	UG.W	-0.6	30.6
+Luziânia	BR.29	-16.3	-48
+Olongapo	PH.03	14.8	120.3
+Ibarra	EC.11	0.3	-78.1
+Banja Luka	BA.02	44.8	17.2
+Rufisque est	SN.01	14.7	-17.3
+Neyshābūr	IR.42	36.2	58.8
+Sāveh	IR.34	35	50.4
+Wuxue	CN.12	29.9	115.6
+Chí Linh	VN.31	21.1	106.3	22
+Campeche	MX.04	19.8	-90.5
+Quận Ba	VN.79	10.8	106.7
+Singrauli	IN.35	24.2	82.7
+Fuencarral-El Pardo	ES.29	40.5	-3.7
+Shevchenkivskyi	UA.12	50.5	30.5
+Mirzāpur	IN.36	25.1	82.6
+Oviedo	ES.34	43.4	-5.8
+Bandar Seri Alam	MY.01	1.5	103.9
+Sorong	ID.PD	-0.9	131.3
+Messina	IT.15	38.2	15.6
+Dehiwala-Mount Lavinia	LK.36	6.8	79.9
+Kropyvnytskyi	UA.10	48.5	32.3
+Kharagpur	IN.28	22.3	87.3
+Kabinda	CD.21	-6.1	24.5
+Jacobabad	PK.05	28.3	68.4
+Tunduma	TZ.32	-9.3	32.8
+Binangonan	PH.40	14.5	121.2
+Oberhausen	DE.07	51.5	6.9
+Chon Buri	TH.46	13.4	101
+Santa Luzia	BR.15	-19.8	-43.9
+Prokop’yevsk	RU.29	53.9	86.7
+Samambaia	BR.07	-15.9	-48.1
+Erfurt	DE.15	51	11
+Esmeraldas	EC.09	1	-79.7
+Terrassa	ES.56	41.6	2
+Barking	GB.ENG	51.5	0.1
+Wuhai	CN.20	39.7	106.8
+Valparaíso de Goiás	BR.29	-16.1	-48
+Khuzdar	PK.02	27.8	66.6
+Koutiala	ML.06	12.4	-5.5
+Eluru	IN.02	16.7	81.1
+Rāniganj	IN.40	17.4	78.5
+San Pedro de Macorís	DO.24	18.5	-69.3
+Galaţi	RO.18	45.4	28.1
+Badalona	ES.56	41.5	2.2
+Mokotów	PL.78	52.2	21
+Taiping	MY.07	4.8	100.7
+Yintai	CN.26	35.1	109.1
+Yamuna Nagar	IN.10	30.1	77.3
+Cabo de Santo Agostinho	BR.30	-8.3	-35
+Arakawa	JP.40	35.7	139.8
+Jamaica	US.NY	40.7	-73.8
+Buenavista	MX.15	19.6	-99.2
+Gilgit	PK.07	35.9	74.3
+Rybinsk	RU.88	58	38.8
+Santa Rosa	PH.40	14.3	121.1
+Sobral	BR.06	-3.7	-40.3
+Trondheim	NO.21	63.4	10.4
+Raurkela Industrial Township	IN.21	22.2	84.9
+Porlamar	VE.17	11	-63.9
+San Bernardino	US.CA	34.1	-117.3
+Ciudad Acuña	MX.07	29.3	-101	166
+Oulu	FI.17	65	25.5
+Bidar	IN.19	17.9	77.5
+Vykhino-Zhulebino	RU.48	55.7	37.8
+Lutsk	UA.24	50.8	25.4
+San Cristóbal de las Casas	MX.05	16.7	-92.6
+Zelenograd	RU.48	56	37.2
+Archway	GB.ENG	51.6	-0.1
+Wangsa Maju	MY.14	3.2	101.7
+Salt Lake City	US.UT	40.8	-111.9
+Biysk	RU.04	52.5	85.2
+Novi Sad	RS.VO	45.3	19.8
+Jiutepec	MX.17	18.9	-99.2
+Longgang	CN.30	22.7	114.3
+Monclova	MX.07	26.9	-101.4
+Tân An	VN.80	10.5	106.4
+Ma On Shan	HK.NST	22.4	114.2
+Commonwealth	PH.NCR	14.7	121.1
+Huntsville	US.AL	34.7	-86.6
+Jabaquara	BR.27	-23.7	-46.6
+Ziguinchor	SN.12	12.6	-16.3
+Passo Fundo	BR.23	-28.3	-52.4
+Kŭlob	TJ.02	37.9	69.8
+Citeureup	ID.30	-6.5	106.9
+Centralniy	RU.66	59.9	30.4
+Sa Dec	VN.82	10.3	105.8
+Kure	JP.11	34.2	132.6
+Shagamu	NG.16	6.8	3.6
+Linz	AT.04	48.3	14.3
+Khouribga	MA.05	32.9	-6.9
+Yingtan	CN.03	28.2	117
+Des Moines	US.IA	41.6	-93.6
+Çiğli	TR.35	38.5	27.1
+Marcory	CI.93	5.3	-4
+Gojra	PK.04	31.1	72.7
+Cartagena	ES.31	37.6	-1
+Quevedo	EC.13	-1	-79.5
+Oakville	CA.08	43.5	-79.7
+Pasuruan	ID.08	-7.6	112.9
+Naz̧arābād	IR.44	36	50.6
+Munger	IN.34	25.4	86.5
+Xilin Hot	CN.20	44	116
+Jerez de la Frontera	ES.51	36.7	-6.1
+El Jadida	MA.06	33.3	-8.5
+Zitong	CN.33	30.2	105.8
+Loa Janan	ID.14	-0.6	117.1
+Târgu Mureş	RO.27	46.5	24.6
+Fontana	US.CA	34.1	-117.4
+Rancagua	CL.08	-34.2	-70.7
+Zhubei	TW.04	24.8	121
+Mallawī	EG.10	27.7	30.8
+Cape Coast	GH.04	5.1	-1.2
+Bukit Mertajam	MY.09	5.4	100.5
+Lipa City	PH.40	13.9	121.2
+Lanús	AR.01	-34.7	-58.4
+Lübeck	DE.10	53.9	10.7
+Chāndpur	BD.84	23.2	90.7
+Luojiang	CN.32	31.3	104.5
+Sepang	MY.12	2.7	101.7
+Cobán	GT.01	15.5	-90.4
+Maricá	BR.21	-22.9	-42.8
+Cao Lãnh	VN.82	10.5	105.6
+Isesaki	JP.10	36.3	139.2
+Sabadell	ES.56	41.5	2.1
+Jaraguá	BR.27	-23.4	-46.7
+Taito	JP.40	35.7	139.8
+Nandyāl	IN.02	15.5	78.5
+Santa Cruz de Tenerife	ES.53	28.5	-16.3
+Panchkula	IN.10	30.7	76.9
+Modesto	US.CA	37.6	-121
+Panabo	PH.11	7.3	125.7
+Lijiang	CN.29	26.9	100.2
+Konibodom	TJ.03	40.3	70.4
+Hailar	CN.20	49.2	119.7
+Itaquera	BR.27	-23.5	-46.4
+Kabankalan	PH.06	10	122.8
+Abha	SA.11	18.2	42.5
+Burhānpur	IN.35	21.3	76.2
+Ternate	ID.29	0.8	127.4
+Burgas	BG.39	42.5	27.5
+Pskov	RU.60	57.8	28.3
+Morvi	IN.09	22.8	70.8
+Daliang	CN.30	22.8	113.3
+Quilicura	CL.12	-33.4	-70.7
+Beni Mellal	MA.05	32.3	-6.3
+Ashuganj City	BD.84	24	91
+Sidi Bel Abbes	DZ.30	35.2	-0.6
+Arroyo Naranjo	CU.02	23	-82.4
+Kostanay	KZ.13	53.2	63.6
+Richmond	CA.02	49.2	-123.1
+Rochester	US.NY	43.2	-77.6
+Banjar	ID.30	-7.2	107.4
+Novi Beograd	RS.SE	44.8	20.4
+Kanggye	KP.01	41	126.6
+Chungju	KR.05	37	127.9
+Anand	IN.09	22.6	73
+São Leopoldo	BR.23	-29.8	-51.1
+Bade	TW.04	24.9	121.3
+Oruro	BO.05	-18	-67.1
+Bachuan	CN.33	29.8	106.1
+La Romana	DO.12	18.4	-69
+Araçatuba	BR.27	-21.2	-50.4
+Shashamane	ET.51	7.2	38.6
+Hangu	CN.28	39.2	117.8
+Ongole	IN.02	15.5	80
+Pamplona	ES.32	42.8	-1.6
+Maryvale	US.AZ	33.5	-112.2
+Gangneung	KR.06	37.8	128.9
+Portsmouth	GB.ENG	50.8	-1.1
+Gandajika	CD.21	-6.7	24
+Gunan	CN.33	29	106.6
+Phan Rang-Tháp Chàm	VN.56	11.6	109
+Ciputat	ID.30	-6.2	106.7
+Arlington	US.VA	38.9	-77.1
+Bishoftu	ET.51	8.8	39
+Nishi-Tokyo-shi	JP.40	35.7	139.5
+Changam-ch’on	KP.03	40.6	128.8
+Bila Tserkva	UA.13	49.8	30.1
+Oxnard	US.CA	34.2	-119.2
+Ciampea	ID.30	-6.6	106.7
+Hurghada	EG.02	27.3	33.8
+Móstoles	ES.29	40.3	-3.9
+Columbus	US.GA	32.5	-85
+Mantilla	CU.02	23.1	-82.3
+Dosquebradas	CO.24	4.8	-75.7
+Toledo	PH.07	10.4	123.6
+Turku	FI.02	60.5	22.3
+Worcester	US.MA	42.3	-71.8
+Pagadian	PH.09	7.8	123.4
+Epworth	ZW.10	-17.9	31.1
+San Felipe	VE.22	10.3	-68.7
+Dinajpur	BD.87	25.6	88.6
+Hosapete	IN.19	15.3	76.4
+Việt Yên	VN.24	21.3	106.1	22
+Ifakara	TZ.10	-8.1	36.7
+Sumbe	AO.06	-11.2	13.8
+Ségou	ML.05	13.4	-6.3
+Kon Tum	VN.51	14.4	108
+Latacunga	EC.07	-0.9	-78.6
+Nāngloi Jāt	IN.07	28.7	77.1
+Kishiwada	JP.32	34.5	135.4
+Yunjinghong	CN.29	22	100.8
+Mdantsane	ZA.05	-32.9	27.8
+Bobruysk	BY.06	53.1	29.2
+Gorontalo	ID.34	0.5	123.1
+Itaim Paulista	BR.27	-23.5	-46.4
+Qā’em Shahr	IR.35	36.5	52.9
+Shikarpur	PK.05	28	68.6
+Gongheyong	CN.30	22.8	113.8
+Dhangaḍhi̇̄	NP.7	28.7	80.6
+Nanchuan	CN.33	29.2	107.1
+Córdoba	MX.30	18.9	-96.9
+Bishan	CN.33	29.6	106.2
+Biskra	DZ.19	34.9	5.7
+Xizhi	TW.03	25.1	121.7
+Yanghang	CN.23	31.4	121.4
+Gaoping	CN.32	30.8	106.1
+Mpanda	TZ.29	-6.3	31.1
+Trieste	IT.06	45.6	13.8
+Moreno Valley	US.CA	33.9	-117.2
+Secunderabad	IN.40	17.5	78.5
+Punggol	SG.02	1.4	103.9	58
+Sodo	ET.56	6.9	37.8
+Nossa Senhora do Socorro	BR.28	-10.9	-37.1
+Zliten	LY.72	32.5	14.6
+Padua	IT.20	45.4	11.9
+Karnaphuli	BD.84	22.7	92.2
+Las Tunas	CU.13	21	-77
+Matsue	JP.36	35.5	133.1
+Bayamón	PR.021	18.4	-66.2
+Gimpo-si	KR.13	37.6	126.7
+Lauro de Freitas	BR.05	-12.9	-38.3
+Deoghar	IN.38	24.5	86.7
+Fianarantsoa	MG.21	-21.5	47.1
+Vasyl'evsky Ostrov	RU.66	59.9	30.3
+Atsiaman	GH.01	5.7	-0.3
+Bandundu Province	CD.20	-3.3	17.4
+Osmaniye	TR.91	37.1	36.2
+Bābol	IR.35	36.6	52.7
+Cabo San Lucas	MX.03	22.9	-109.9
+Little Rock	US.AR	34.7	-92.3
+Çorlu	TR.59	41.2	27.8
+Madiun	ID.08	-7.6	111.5
+Iringa	TZ.04	-7.8	35.7
+Debrecen	HU.10	47.5	21.6
+Chāpra	IN.34	25.8	84.7
+Motijheel	BD.81	23.7	90.4
+Barishal	BD.85	22.7	90.4
+Richmond Hill	CA.08	43.9	-79.4
+Fayetteville	US.NC	35.1	-78.9
+Al Khums	LY.82	32.6	14.3
+Huntington Beach	US.CA	33.7	-118
+Favoriten	AT.09	48.2	16.4
+Koronadal	PH.12	6.5	124.8
+Geneva	CH.GE	46.2	6.1
+Tallahassee	US.FL	30.4	-84.3
+Swindon	GB.ENG	51.6	-1.8
+Njeru	UG.C	0.4	33.2
+Rengasdengklok	ID.30	-6.2	107.3
+Rio Claro	BR.27	-22.4	-47.6
+Cajamarca	PE.06	-7.2	-78.5
+Townsville	AU.04	-19.3	146.8
+Thanh Khê	VN.48	16.1	108.2
+La Pintana	CL.12	-33.6	-70.6
+Daşoguz	TM.03	41.8	60
+Yonkers	US.NY	40.9	-73.9
+Nawābganj	BD.83	24.6	88.3
+Glendale	US.CA	34.1	-118.3
+Dadu	PK.05	26.7	67.8
+Arba Minch	ET.56	6	37.5
+Petropavl	KZ.16	54.9	69.2
+Lhokseumawe	ID.01	5.2	97.2
+Cypress	US.TX	30	-95.7
+Khandwa	IN.35	21.8	76.4
+Aurora	US.IL	41.8	-88.3
+Puri	IN.21	19.8	85.8
+Morena	IN.35	26.5	78
+Nicosia	CY.04	35.2	33.4
+Brescia	IT.09	45.5	10.2
+Nasimshahr	IR.26	35.6	51.2
+Nasīm Shahr	IR.26	35.6	51.2
+Ugep	NG.22	5.8	8.1
+Kamina	CD.15	-8.7	25
+Yanbu	SA.05	24.1	38.1
+Nagareyama	JP.04	35.9	139.9
+Charleroi	BE.WAL	50.4	4.4
+Lạng Sơn	VN.20	21.9	106.8
+Talhar	PK.05	24.9	68.8
+Az Zāwīyah	LY.68	32.8	12.7
+Bandar Sunway	MY.12	3.1	101.6
+Bandar Utama	MY.14	3.1	101.6
+Bukit Jalil	MY.14	3	101.7
+Chakwama	NG.39	11.6	9.7
+Dajal	PK.04	29.6	70.4
+El Dibir	SO.03	11.8	51.2
+Gyānpur	IN.36	25.3	82.5
+Nyingchi	CN.14	29.6	94.4
+Qadirpur Ran	PK.04	30.3	71.7
+Salé Al Jadida	MA.04	34	-6.7
+Severnyy	RU.48	55.9	37.5
+Sumedang	ID.30	-6.9	107.9
+Yuen Long	HK.NYL	22.4	114
+Yuen Long San Hui	HK.NYL	22.4	114
+Beiliu	CN.16	22.7	110.3
+Sirjan	IR.29	29.5	55.7
+Iquique	CL.15	-20.2	-70.2
+Thuận Thanh	VN.24	21	106.1
+Balakovo	RU.67	52	47.8
+Armavir	RU.38	45	41.1
+Jaraguá do Sul	BR.26	-26.5	-49.1
+Yachiyo	JP.04	35.7	140.1
+Saidpur	BD.87	25.8	88.9
+Quận Bốn	VN.79	10.8	106.7
+Arīsh	EG.27	31.1	33.8
+Rawang	MY.12	3.3	101.6
+Dudley	GB.ENG	52.5	-2.1
+Mushin	NG.05	6.5	3.4
+Yuzhno-Sakhalinsk	RU.64	47	142.7
+Hagen	DE.07	51.4	7.5
+Salatiga	ID.07	-7.3	110.5
+Rio Grande	BR.23	-32	-52.1
+Guacara	VE.07	10.2	-67.9
+Khūy	IR.01	38.6	45
+Gliwice	PL.83	50.3	18.7
+Changji	CN.13	44	87.3	0
+Kodaira	JP.40	35.7	139.5
+Plano Piloto	BR.07	-15.8	-47.9
+Amarillo	US.TX	35.2	-101.8
+Bulandshahr	IN.36	28.4	77.9
+Lusail	QA.13	25.4	51.5
+Aberdeen	GB.SCT	57.1	-2.1
+Taranto	IT.13	40.5	17.2
+Capiatá	PY.06	-25.4	-57.4
+Zango	AO.20	-9	13.4
+Duyun	CN.18	26.3	107.5
+Naivasha	KE.39	-0.7	36.4
+Kaiyuan	CN.29	23.7	103.3
+Cachoeiro de Itapemirim	BR.08	-20.8	-41.1
+Rzeszów	PL.80	50	22
+Lengshuijiang	CN.11	27.7	111.4
+Rostock	DE.12	54.1	12.1
+Parma	IT.05	44.8	10.3
+Sibu	MY.11	2.3	111.8
+Arnavutköy	TR.34	41.2	28.7
+Itami	JP.13	34.8	135.4
+Mentougou	CN.22	39.9	116.1
+Bhind	IN.35	26.6	78.8
+Akron	US.OH	41.1	-81.5
+Talca	CL.11	-35.4	-71.6
+Kassel	DE.05	51.3	9.5
+Ciudad Madero	MX.28	22.2	-97.8	65
+Sawangan	ID.30	-6.4	106.8
+Gemena	CD.28	3.3	19.8
+Bhālswa Jahangirpur	IN.07	28.7	77.2
+Lushui	CN.29	25.8	98.9
+Bīrjand	IR.41	32.9	59.2
+Toruń	PL.73	53	18.6
+Almería	ES.51	36.8	-2.5
+Jijiang	CN.33	29.3	106.3
+Ahmadpur East	PK.04	29.1	71.3
+Huánuco	PE.10	-9.9	-76.2
+Higashihiroshima	JP.11	34.4	132.7
+İzmit	TR.41	40.8	29.9
+Reims	FR.44	49.3	4
+Hanfeng	CN.33	31.2	108.4
+Vancouver	US.WA	45.6	-122.7
+Birmingham	US.AL	33.5	-86.8
+Itabuna	BR.05	-14.8	-39.3
+Laayoune	EH.	27.1	-13.2	243
+Khammam	IN.40	17.2	80.1
+Middelburg	ZA.07	-25.8	29.5
+Icheon-si	KR.13	37.3	127.4
+Khirdalan	AZ.01	40.4	49.8
+Phra Pradaeng	TH.42	13.7	100.5
+Moundou	TD.08	8.6	16.1
+Sambhal	IN.36	28.6	78.6
+Bhiwāni	IN.10	28.8	76.1
+Engels	RU.67	51.5	46.1
+Ciudad Lázaro Cárdenas	MX.16	18	-102.2
+Mocuba	MZ.09	-16.8	37
+Hetauda	NP.3	27.4	85
+Durrës	AL.42	41.3	19.5
+Fengcheng	CN.19	40.5	124.1
+Suzuka	JP.23	34.9	136.6
+Hub	PK.02	25	66.9
+La Plata	AR.01	-34.9	-58
+Janakpur	NP.2	26.7	85.9
+Kamirenjaku	JP.40	35.7	139.6
+Panvel	IN.16	19	73.1
+Peicheng	CN.04	34.7	116.9
+Maharagama	LK.36	6.8	79.9
+Montgomery	US.AL	32.4	-86.3
+Liège	BE.WAL	50.6	5.6
+Kumagaya	JP.34	36.1	139.4
+Guri-si	KR.13	37.6	127.1
+Ambāla	IN.10	30.4	76.8
+Grand Rapids	US.MI	43	-85.7
+Prato	IT.16	43.9	11.1
+Kumarapalayam	IN.25	11.4	77.7
+Butwāl	NP.5	27.7	83.5
+Dhirkot	PK.06	34	73.6
+Kayes	ML.03	14.4	-11.4
+Bontang	ID.14	0.1	117.5
+Kafr ash Shaykh	EG.21	31.1	30.9
+Tébessa	DZ.33	35.4	8.1
+Kuala Kubu Baharu	MY.12	3.6	101.7
+Karuri	KE.22	-1.2	36.8
+Karuri	KE.38	-0.7	37.2
+Manéah	GN.D	9.7	-13.4
+Severodvinsk	RU.06	64.6	39.8
+Kowloon City Centre	HK.KKC	22.3	114.2
+Matuga	KE.28	-4.2	39.6
+Düzce	TR.93	40.8	31.2
+Nnewi	NG.25	6	6.9
+Yamaguchi	JP.45	34.2	131.5
+Alcalá de Henares	ES.29	40.5	-3.4
+Başakşehir	TR.34	41.1	28.8
+Ezhou	CN.12	30.4	114.8
+Zhengding	CN.10	38.1	114.6
+Būkān	IR.01	36.5	46.2
+Taguatinga	BR.07	-15.8	-48.1
+Braga	PT.04	41.6	-8.4
+Garhi Khairo	PK.05	28.1	68
+Luanshya	ZM.08	-13.1	28.4
+Padalarang	ID.30	-6.8	107.5
+Bang Khae	TH.40	13.7	100.4
+Bago City	PH.06	10.5	122.8
+Yongchuan	CN.33	29.4	105.9
+Uji	JP.22	34.9	135.8
+Machilīpatnam	IN.02	16.2	81.1
+Hepu	CN.16	21.7	109.2
+Aihui	CN.08	50	127.5
+Hyesan	KP.13	41.4	128.2
+Bayamo	CU.09	20.4	-76.6
+Kielce	PL.84	50.9	20.6
+Pār Naogaon	BD.83	24.8	88.9
+Fuding	CN.07	27.3	120.2
+Castanhal	BR.16	-1.3	-47.9
+Cidade Tiradentes	BR.27	-23.6	-46.4
+Zabrze	PL.83	50.3	18.8
+Hamilton	NZ.G1	-37.8	175.3
+Bojnūrd	IR.43	37.5	57.3
+Surulere	NG.05	6.5	3.4
+Humen	CN.30	22.8	113.7
+H̱olon	IL.05	32	34.8
+Benfica	AO.20	-8.9	13.2
+Hat Yai	TH.68	7	100.5
+Haicheng	CN.19	40.9	122.7
+Curug	ID.33	-6.3	106.6
+Barrancabermeja	CO.26	7.1	-73.9
+Zlatoust	RU.13	55.2	59.7
+Angren	UZ.14	41	70.1
+Mukono	UG.C	0.4	32.8
+Ciudad del Carmen	MX.04	18.6	-91.8
+Khairpur Mir’s	PK.05	27.5	68.8
+Business Bay	AE.03	25.2	55.3
+Khujand	TJ.03	40.3	69.6
+Peoria	US.AZ	33.6	-112.2
+Ashaiman	GH.01	5.7	-0
+Tanjungbalai	ID.26	3	99.8
+Providence	US.RI	41.8	-71.4
+Mahesāna	IN.09	23.6	72.4
+Knoxville	US.TN	36	-83.9	5
+Rangel	AO.20	-8.8	13.3
+Fuenlabrada	ES.29	40.3	-3.8
+Hino	JP.40	35.7	139.4
+Jhelum	PK.04	32.9	73.7
+Mahbūbnagar	IN.40	16.7	78
+Beipiao	CN.19	41.8	120.8
+Pak Kret	TH.38	13.9	100.5
+Cẩm Phả	VN.22	21	107.3
+Al Fallūjah	IQ.01	33.3	43.8
+Pravyi Bereh	UA.05	47.1	37.6
+Jinshanlu	CN.13	47.9	88.1	0
+Ise-Ekiti	NG.54	7.5	5.4
+Nova Friburgo	BR.21	-22.3	-42.5
+Guarapuava	BR.18	-25.4	-51.5
+Kofu	JP.46	35.7	138.6
+Numazu	JP.37	35.1	138.9
+Santa Bárbara d'Oeste	BR.27	-22.8	-47.4
+Jōetsu	JP.29	37.1	138.2
+Planaltina	BR.07	-15.6	-47.6
+Sunrise Manor	US.NV	36.2	-115.1
+Sambalpur	IN.21	21.5	84
+Syzran	RU.65	53.2	48.5
+Danshui	TW.03	25.2	121.4
+Bytom	PL.83	50.3	18.9
+Mwene-Ditu	CD.21	-7	23.5
+Ilhéus	BR.05	-14.8	-39
+Panalanoy	PH.08	11.3	125
+Ciudad de Las Heras	AR.13	-32.9	-68.8
+Guixi	CN.33	30.3	107.3
+Odawara	JP.19	35.3	139.2
+Labuan Bajo	ID.18	-8.5	119.9
+Anjō	JP.01	35	137.1
+Boyeros	CU.02	23	-82.4
+George	ZA.11	-34	22.5
+Tottori-shi	JP.41	35.5	134.2
+Leganés	ES.29	40.3	-3.8
+Acarigua	VE.18	9.6	-69.2
+Hosa’ina	ET.55	7.5	37.9
+Sai Mai	TH.40	13.9	100.6
+Yawnghwe	MM.11	20.7	96.9
+Mabalacat City	PH.03	15.2	120.6
+Riohacha	CO.17	11.5	-72.9
+Laizhou	CN.25	37.2	119.9
+Pilsen	CZ.87	49.7	13.4
+Grand Prairie	US.TX	32.7	-97
+Sorsogon	PH.05	13	124
+Ait Melloul	MA.09	30.3	-9.5
+Sutton	GB.ENG	51.4	-0.2
+Shreveport	US.LA	32.5	-93.8
+Choa Chu Kang New Town	SG.03	1.4	103.7	58
+Getafe	ES.29	40.3	-3.7
+Quận Năm	VN.79	10.8	106.7
+Bhusawal	IN.16	21	75.8
+Miraflores	PE.15	-12.1	-77
+Alvorada	BR.23	-30	-51.1
+Chilpancingo	MX.12	17.6	-99.5
+Donaustadt	AT.09	48.2	16.5
+Pinar del Río	CU.01	22.4	-83.7
+Huixing	CN.33	29.7	106.6
+Kırıkkale	TR.79	39.8	33.5
+Burlington	CA.08	43.4	-79.8
+Pābna	BD.83	24	89.2
+Brownsville	US.TX	25.9	-97.5
+Changyuan	CN.33	29.4	105.6
+Cienfuegos	CU.08	22.1	-80.4
+Beersheba	IL.01	31.3	34.8
+Dixinn	GN.04	9.6	-13.7
+El Oued	DZ.43	33.4	6.9
+Overland Park	US.KS	39	-94.7
+Raebareli	IN.36	26.2	81.2
+Shangri-La	CN.29	27.8	99.7
+Springs	ZA.06	-26.2	28.4
+Newport News	US.VA	37	-76.4
+Yangcheng	CN.33	30	106.3
+Mopti	ML.04	14.5	-4.2
+Khuraybat as Sūq	JO.16	31.9	35.9
+Zawiya	LY.68	32.8	12.7
+Zamora de Hidalgo	MX.16	20	-102.3
+Haridwar	IN.39	29.9	78.2
+Ad-Damazin	SD.42	11.8	34.4
+Dunhuang	CN.15	40.2	94.7
+Jing’an	CN.30	22.2	113.3
+Le Havre	FR.28	49.5	0.1
+Verhunskyi	UA.14	48.6	39.4
+Phusro	IN.38	23.8	86
+Donostia / San Sebastián	ES.59	43.3	-2
+Poza Rica de Hidalgo	MX.30	20.5	-97.5
+Bilbeis	EG.14	30.4	31.6
+Roxas City	PH.06	11.6	122.8
+Paris 20 Ménilmontant	FR.11	48.9	2.4
+Kütahya	TR.43	39.4	30
+Palopo	ID.38	-3	120.2
+Potsdam	DE.11	52.4	13.1
+Modena	IT.05	44.6	10.9
+Bolu	TR.14	40.7	31.6
+Sopāra	IN.16	19.4	72.8
+Toyokawa	JP.01	34.8	137.4
+Adoni	IN.02	15.6	77.3
+Izumi	JP.32	34.5	135.4
+Santa Anita - Los Ficus	PE.15	-12.1	-77
+Paltan	BD.81	23.7	90.4
+Ivory Park	ZA.06	-26	28.2
+Al Qāmishlī	SY.01	37.1	41.2
+Abakan	RU.31	53.7	91.4
+Pemalang	ID.07	-6.9	109.4
+Breda	NL.06	51.6	4.8
+Langsa	ID.01	4.5	98
+Vĩnh Châu	VN.92	9.3	106
+Baishan	CN.05	41.9	126.4
+Sūjāngarh	IN.24	27.7	74.5
+Linhares	BR.08	-19.4	-40.1
+Castelló de la Plana	ES.60	40	-0
+Tachikawa	JP.40	35.7	139.4
+Cergy-Pontoise	FR.11	49	2.1
+Unaizah	SA.08	26.1	44
+Mobile	US.AL	30.7	-88
+St Helens	GB.ENG	53.5	-2.7
+Fort Lauderdale	US.FL	26.1	-80.1
+Lembang	ID.30	-6.8	107.6
+Paris 18 Buttes-Montmartre	FR.11	48.9	2.3
+Sants-Montjuïc	ES.56	41.4	2.2
+Oradea	RO.05	47	21.9
+Araguaína	BR.31	-7.2	-48.2
+Saarbrücken	DE.09	49.2	7
+Bunda	TZ.08	-2	33.9
+Skikda	DZ.31	36.9	6.9
+Tirmiz	UZ.12	37.2	67.3
+Singosari	ID.08	-7.9	112.7
+Porto Seguro	BR.05	-16.4	-39.1
+Cúa	VE.15	10.2	-66.9
+Sirsa	IN.10	29.5	75
+Kamensk-Ural’skiy	RU.71	56.4	61.9
+Cidade Dutra	BR.27	-23.7	-46.7
+Reggio Calabria	IT.03	38.1	15.7
+Dinapur Nizamat	IN.34	25.6	85.1
+Santa Clarita	US.CA	34.4	-118.5
+Carletonville	ZA.06	-26.4	27.4
+Dubréka	GN.D	9.8	-13.5
+Metro	ID.15	-5.1	105.3
+Banhā	EG.12	30.5	31.2
+Bahraigh	IN.36	27.6	81.6
+Ash Shaţrah	IQ.09	31.4	46.2
+Quarto Oggiaro	IT.09	45.5	9.1
+Tsing Yi Town	HK.NKT	22.4	114.1
+Monywa	MM.10	22.1	95.1
+Dessalines	HT.06	19.3	-72.5
+Mwala	KE.31	-1.4	37.5
+Kāraikkudi	IN.25	10.1	78.8
+Araure	VE.18	9.6	-69.2
+Barra Mansa	BR.21	-22.5	-44.2
+Sultan Pur Majra	IN.07	28.7	77.1
+Zhenping	CN.09	33	112.2
+Anda	CN.08	46.4	125.3
+Paris 13 Gobelins	FR.11	48.8	2.4
+Petropavlovsk-Kamchatsky	RU.92	53.1	158.6
+Wādī as Sīr	JO.16	32	35.8
+Fardīs	IR.26	35.8	51
+Chattanooga	US.TN	35	-85.3	5
+Guna	IN.35	24.6	77.3
+Odense	DK.21	55.4	10.4
+Sacaba	BO.02	-17.4	-66
+Quetzaltenango	GT.13	14.8	-91.5
+Gongzhuling	CN.05	43.5	124.8
+Chandannagar	IN.28	22.9	88.4
+Baharampur	IN.28	24.1	88.3
+Ploieşti	RO.30	45	26
+Berazategui	AR.01	-34.8	-58.2
+Shahuwadi	IN.16	16.9	73.9
+Madanapalle	IN.02	13.6	78.5
+Tangail	BD.81	24.2	89.9
+Shulin	TW.03	25	121.4
+Edirne	TR.22	41.7	26.6
+Kyaukpyu	MM.01	19.4	93.6
+Nepean	CA.08	45.3	-75.7
+Phúc Yên	VN.25	21.2	105.7
+Pingwu County	CN.32	32.4	104.5
+Yasenevo	RU.48	55.6	37.5
+Shivpuri	IN.35	25.4	77.7
+Yangju	KR.13	37.8	127.1
+Borshchahivka	UA.12	50.4	30.4
+Praga Południe	PL.78	52.2	21.1
+Pirituba	BR.27	-23.5	-46.7
+Kasama	ZM.05	-10.2	31.2
+Surendranagar	IN.09	22.7	71.6
+Alexandra	ZA.06	-26.1	28.1
+Obuase	GH.02	6.2	-1.7
+Desnyanskyi	UA.02	51.5	31.3
+Novozavodskyi	UA.02	51.5	31.3
+Ibirité	BR.15	-20	-44.1
+Legaspi	PH.05	13.1	123.7
+Phú Quốc	VN.91	10.3	104
+Podolsk	RU.47	55.4	37.6
+Purwakarta	ID.30	-6.6	107.4
+Jizzax	UZ.15	40.1	67.8
+Ferraz de Vasconcelos	BR.27	-23.5	-46.4
+Ila Orangun	NG.42	8	4.9
+Thị Trấn Đại Từ	VN.19	21.6	105.6	22
+Neyveli	IN.25	11.6	79.5
+Angra dos Reis	BR.21	-23	-44.3
+Qianjiang	CN.12	30.4	112.9
+Hamm	DE.07	51.7	7.8
+Si Racha	TH.46	13.2	100.9
+Tiaret	DZ.13	35.4	1.3
+La Rioja	AR.12	-29.4	-66.9
+Silchar	IN.03	24.8	92.8
+Amadora	PT.14	38.8	-9.2
+Cuautitlán	MX.15	19.7	-99.2
+Ipswich	GB.ENG	52.1	1.2
+Toliara	MG.51	-23.4	43.7
+Paris 19 Buttes-Chaumont	FR.11	48.9	2.4
+Saki	NG.32	8.7	3.4
+Chlef	DZ.41	36.2	1.3
+Fontanar	CU.02	23	-82.4
+Seogwipo	KR.01	33.3	126.6
+Concepcion	PH.03	15.3	120.7
+East Flatbush	US.NY	40.7	-73.9
+Spring Valley	US.NV	36.1	-115.2
+Livingstone	ZM.07	-17.8	25.9
+Potchefstroom	ZA.10	-26.7	27.1
+Santa Rosa	US.CA	38.4	-122.7
+Ciudad Camilo Cienfuegos	CU.02	23.2	-82.3
+Paris 13e Arrondissement	FR.11	48.8	2.4
+Sambizanga	AO.20	-8.8	13.3
+Proddatūr	IN.02	14.8	78.5
+Sittwe	MM.01	20.1	92.9
+Dundo	AO.17	-7.4	20.8
+Basel	CH.BS	47.6	7.6
+Meiktila	MM.08	20.9	95.9
+Gulu	UG.N	2.8	32.3
+Nijmegen	NL.03	51.8	5.9
+Idkū	EG.03	31.3	30.3
+Uppsala	SE.21	59.9	17.6
+Hugli	IN.28	22.9	88.4
+Hashtsāl	IN.07	28.6	77.1
+Bragança Paulista	BR.27	-23	-46.5
+Bet Shemesh	IL.06	31.7	35
+Teresópolis	BR.21	-22.4	-43
+San Luis Río Colorado	MX.26	32.5	-114.8
+Santa Ana	SV.11	14	-89.6
+Eugene	US.OR	44.1	-123.1
+Nador	MA.02	35.2	-2.9
+Al Muharraq	BH.15	26.3	50.6
+Bielsko-Biala	PL.83	49.8	19
+Marsá Maţrūḩ	EG.22	31.4	27.2
+Almere Stad	NL.16	52.4	5.2
+Burgos	ES.55	42.3	-3.7
+Gijang	KR.10	35.2	129.2
+Lander	VE.15	10.2	-66.7
+Saint-Étienne	FR.84	45.4	4.4
+Amroha	IN.36	28.9	78.5
+Narashino	JP.04	35.7	140
+Béjaïa	DZ.18	36.8	5.1
+Zhenzhou	CN.04	32.3	119.2
+Tempe	US.AZ	33.4	-111.9
+Xindi	CN.12	29.8	113.5
+Oceanside	US.CA	33.2	-117.4
+Bella Vista	DO.34	18.5	-69.9
+Fengcheng	CN.33	29.8	107.1
+Salem	US.OR	44.9	-123
+Wigan	GB.ENG	53.5	-2.6
+Garden Grove	US.CA	33.8	-117.9
+Karaman	TR.78	37.2	33.2
+Oshawa	CA.08	43.9	-78.8
+Siverek	TR.63	37.8	39.3
+Rancho Cucamonga	US.CA	34.1	-117.6
+Cape Coral	US.FL	26.6	-81.9
+Tân Châu	VN.91	10.8	105.2
+Teluknaga	ID.30	-6.1	106.6
+Jiutai	CN.05	44.2	125.8
+Chhindwāra	IN.35	22.1	78.9
+Itu	BR.27	-23.3	-47.3
+Senador Canedo	BR.29	-16.7	-49.1
+Khānaqīn	IQ.10	34.3	45.4
+Naga	PH.05	13.6	123.2
+Tomakomai	JP.12	42.6	141.6
+Tambaram	IN.25	12.9	80.1
+San Miguel de Allende	MX.11	20.9	-100.7
+Cianjur	ID.30	-6.8	107.1
+Pamulang	ID.30	-6.3	106.7
+Hitachi	JP.14	36.6	140.7
+Timon	BR.13	-5.1	-42.8
+Bhetia	IN.38	22.8	86.1
+Pathānkot	IN.23	32.3	75.7
+Tando Adam	PK.05	25.8	68.7
+Badlapur	IN.16	19.2	73.3
+Cikupa	ID.30	-6.2	106.5
+Puerto Cabello	VE.07	10.5	-68
+Latkrabang	TH.40	13.7	100.7
+Sakura	JP.04	35.7	140.2
+Ube	JP.45	33.9	131.3
+Daule	EC.10	-1.9	-80
+Bayjī	IQ.18	34.9	43.5
+Cuddalore	IN.25	11.8	79.8
+Santander	ES.39	43.5	-3.8
+Tlemcen	DZ.15	34.9	-1.3
+Shimla	IN.11	31.1	77.2
+Shāhīn Shahr	IR.28	32.9	51.6
+Croydon	GB.ENG	51.4	-0.1
+Myeik	MM.12	12.4	98.6
+East New York	US.NY	40.7	-73.9
+Khān Yūnis	PS.GZ	31.3	34.3
+Dharān	NP.1	26.8	87.3
+Albacete	ES.54	39	-1.9
+Mülheim	DE.07	51.4	6.9
+Bata	GQ.08	1.9	9.8
+Kamakura	JP.19	35.3	139.5
+Chicoloapan de Juárez	MX.15	19.4	-98.9
+Gadag-Betageri	IN.19	15.4	75.6
+Izumo	JP.36	35.4	132.8
+Licheng	CN.30	23.3	113.8
+São Caetano do Sul	BR.27	-23.6	-46.6
+Pindamonhangaba	BR.27	-22.9	-45.5
+Gadag	IN.19	15.4	75.6
+Lang'ata	KE.05	-1.4	36.7
+Ongata Rongai	KE.19	-1.4	36.8
+Tunja	CO.36	5.5	-73.4
+Lages	BR.26	-27.8	-50.3
+Quillacollo	BO.02	-17.4	-66.3
+Alcorcón	ES.29	40.3	-3.8
+Gisenyi	RW.14	-1.7	29.3
+Poços de Caldas	BR.15	-21.8	-46.6
+Isparta	TR.33	37.8	30.6
+Warrington	GB.ENG	53.4	-2.6
+Klaipėda	LT.58	55.7	21.1
+Ramat Gan	IL.05	32.1	34.8
+Walsall	GB.ENG	52.6	-2
+Herne	DE.07	51.5	7.2
+Lyublino	RU.48	55.7	37.8
+Mansfield	GB.ENG	53.1	-1.2
+Reggio nell'Emilia	IT.05	44.7	10.6
+Barreiras	BR.05	-12.2	-45
+Kēng Tung	MM.11	21.6	99.9
+Sioux Falls	US.SD	43.5	-96.7
+Prizren	XK.10097361	42.2	20.7
+Dongling	CN.19	41.8	123.6
+Ungaran	ID.07	-7.1	110.4
+Urayasu	JP.04	35.7	139.9
+Long Khánh	VN.75	10.9	107.2
+Dagupan	PH.01	16	120.3
+Ontario	US.CA	34.1	-117.7
+Watthana	TH.40	13.7	100.6
+Verāval	IN.09	20.9	70.4
+Navsari	IN.09	20.9	72.9
+Imabari	JP.05	34.1	133
+Mansa	ZM.04	-11.2	28.9
+Fort Collins	US.CO	40.6	-105.1
+Bảo Lộc	VN.68	11.5	107.8
+Kulim	MY.02	5.4	100.6
+Oshodi	NG.05	6.6	3.3
+Bahadurgarh	IN.10	28.7	76.9
+Haldia	IN.28	22.1	88.1
+Temirtau	KZ.12	50.1	73
+East Helsinki	FI.01	60.2	25.1
+Parnaíba	BR.20	-2.9	-41.8
+Carolina	PR.031	18.4	-66
+Rāiganj	IN.28	25.6	88.1
+Malāyer	IR.09	34.3	48.8
+Springfield	US.MO	37.2	-93.3
+Sunderland	GB.ENG	54.9	-1.4
+Takaoka	JP.42	36.8	137
+Baranovichi	BY.01	53.1	26
+Malda	IN.28	25	88.1
+Guadalupe	MX.32	22.7	-102.5
+Nishio	JP.01	34.9	137.1
+San Luis	AR.19	-33.3	-66.3
+Ouargla	DZ.50	31.9	5.3
+Olsztyn	PL.85	53.8	20.5
+Kipushi	CD.14	-11.8	27.3
+Yuen Long Kau Hui	HK.NYL	22.4	114
+Jaunpur	IN.36	25.8	82.7
+Khlong Sam Wa	TH.40	13.9	100.7
+Harburg	DE.04	53.5	10
+Chūō	JP.40	35.7	139.8
+Mufulira	ZM.08	-12.5	28.2
+Deoli	IN.07	28.5	77.2
+Jaffna	LK.38	9.7	80
+Arad	RO.02	46.2	21.3
+Chetumal	MX.23	18.5	-88.3
+Bharūch	IN.09	21.7	73
+Gurúè	MZ.09	-15.5	37
+San Miguel	AR.01	-34.5	-58.7
+Hirosaki	JP.03	40.6	140.5
+Chalco de Díaz Covarrubias	MX.15	19.3	-98.9
+Toulon	FR.93	43.1	5.9
+Vila Andrade	BR.27	-23.6	-46.7
+Hoshiārpur	IN.23	31.5	75.9
+Calabozo	VE.12	8.9	-67.4
+Jabālyā	PS.GZ	31.5	34.5
+Cuauhtémoc	MX.06	28.4	-106.9
+Araraquara	BR.27	-21.8	-48.2
+Yopal	CO.32	5.3	-72.4
+Ituzaingó	AR.06	-27.6	-56.7
+Mahābād	IR.01	36.8	45.7
+Piranshahr	IR.01	36.7	45.1
+Florencia	CO.08	1.6	-75.6
+Tây Hồ	VN.01	21.1	105.8
+Moratuwa	LK.36	6.8	79.9
+Angers	FR.52	47.5	-0.6
+Ilford	GB.ENG	51.6	0.1
+Hasilpur	PK.04	29.7	72.5
+Rio das Ostras	BR.21	-22.5	-41.9
+Horta-Guinardó	ES.56	41.4	2.2
+Pátra	GR.ESYE23	38.2	21.7
+Rutchenkivskyi	UA.05	48	37.7
+Đồng Xoài	VN.75	11.5	106.9
+Jamālpur	BD.H	24.9	89.9
+Kushiro	JP.12	43	144.4
+Berezniki	RU.90	59.4	56.8
+Awka	NG.25	6.2	7.1
+Volgodonsk	RU.61	47.5	42.2
+Hollywood	US.CA	34.1	-118.3
+Oyama	JP.38	36.3	139.8
+Ijero-Ekiti	NG.54	7.8	5.1
+Jīnd	IN.10	29.3	76.3
+Miass	RU.13	55	60.1
+Fortechnyi	UA.10	48.5	32.3
+Tuguegarao	PH.02	17.6	121.7
+Carúpano	VE.19	10.7	-63.3
+Kumbakonam	IN.25	11	79.4
+Plumbon	ID.30	-6.7	108.5
+Darmstadt	DE.05	49.9	8.7
+Mary	TM.05	37.6	61.8
+Novocherkassk	RU.61	47.4	40.1
+Elk Grove	US.CA	38.4	-121.4
+Ashkelon	IL.01	31.7	34.6
+Mohali	IN.23	30.7	76.7
+Reẖovot	IL.02	31.9	34.8
+Sampit	ID.13	-2.5	112.9
+Clarksville	US.TN	36.5	-87.4
+Wan Chai	HK.HWC	22.3	114.2
+Linköping	SE.16	58.4	15.6
+Iwata	JP.37	34.7	137.8
+Kamalia	PK.04	30.7	72.6
+Pembroke Pines	US.FL	26	-80.2
+Maicao	CO.17	11.4	-72.2
+Obihiro	JP.12	42.9	143.2
+Fatehpur	IN.36	25.9	80.8
+Osnabrück	DE.06	52.3	8.1
+Calama	CL.03	-22.5	-68.9
+Nou Barris	ES.56	41.4	2.2
+Nepalgunj	NP.5	28.1	81.6
+Comitán	MX.05	16.2	-92.1
+Ocumare del Tuy	VE.15	10.1	-66.8
+Niiza	JP.34	35.8	139.6
+Greater Sudbury	CA.08	46.5	-81
+Khobar	SA.06	26.3	50.2
+Songcheng	CN.07	26.9	120
+Deer Valley	US.AZ	33.7	-112.1
+Bang Khun Thian	TH.40	13.7	100.4
+Murfreesboro	US.TN	35.8	-86.4
+Bushehr	IR.22	29	50.8
+Dar Bouazza	MA.06	33.5	-7.8
+Tonk	IN.24	26.2	75.8
+Saqqez	IR.16	36.2	46.3
+Béchar	DZ.38	31.6	-2.2
+Tam Kỳ	VN.48	15.6	108.5
+Gölbaşı	TR.68	39.8	32.8
+Francisco Morato	BR.27	-23.3	-46.7
+Bima	ID.17	-8.5	118.7
+Mu-se	MM.11	24	97.9
+Shahrud	IR.25	36.4	55
+Udupi	IN.19	13.3	74.7
+Banjaran	ID.30	-7	107.6
+Thenali	IN.02	16.2	80.6
+Mthatha	ZA.05	-31.6	28.8
+Hengshan	CN.08	45.2	130.9
+Slough	GB.ENG	51.5	-0.6
+Bocoio	AO.01	-12.5	14.1
+Neukölln	DE.16	52.5	13.4
+Port Saint Lucie	US.FL	27.3	-80.4
+Sītāpur	IN.36	27.6	80.7
+Alandur	IN.25	13	80.2
+Zenica	BA.01	44.2	17.9
+Lajeado	BR.27	-23.5	-46.4
+Solingen	DE.07	51.2	7.1
+Itapetininga	BR.27	-23.6	-48.1
+Ðông Hà	VN.44	16.8	107.1
+Corona	US.CA	33.9	-117.6
+Ḩawallī	KW.08	29.3	48
+Musoma	TZ.08	-1.5	33.8
+Inisa	NG.42	7.8	4.3
+Nazran	RU.19	43.2	44.8
+Ilagan	PH.02	17.1	121.9
+Port-Gentil	GA.08	-0.7	8.8
+Bhadrāvati	IN.19	13.8	75.7
+Hadano	JP.19	35.4	139.2
+Santana de Parnaíba	BR.27	-23.4	-46.9
+Piraeus	GR.ESYE31	37.9	23.6
+Vapi	IN.09	20.4	72.9
+Bournemouth	GB.ENG	50.7	-1.9
+Pedreira	BR.27	-23.7	-46.6
+Sidon	LB.06	33.6	35.4
+Caxias	BR.13	-4.9	-43.4
+‘Ibrī	OM.09	23.2	56.5
+Jomvu	KE.37	-4	39.6
+Garissa	KE.16	-0.5	39.6
+Moga	IN.23	30.8	75.2
+Peterborough	GB.ENG	52.6	-0.2
+Piedecuesta	CO.26	7	-73
+Tongzhou	CN.22	39.9	116.7
+Ludwigshafen am Rhein	DE.08	49.5	8.4
+Lat Krabang	TH.40	13.7	100.8
+Büyükçekmece	TR.34	41	28.6
+Şalālah	OM.08	17	54.1
+Rāj-Nāndgaon	IN.37	21.1	81
+Aydın	TR.09	37.8	27.8
+Envigado	CO.02	6.2	-75.6
+Itapecerica da Serra	BR.27	-23.7	-46.8
+Al-Junaynah	SD.47	13.5	22.4
+Anbu	CN.30	23.4	116.7
+McKinney	US.TX	33.2	-96.6
+Mostaganem	DZ.07	35.9	0.1
+Chirchiq	UZ.14	41.5	69.6
+Bandar-e Māhshahr	IR.15	30.6	49.2
+Floridsdorf	AT.09	48.2	16.4
+Leverkusen	DE.07	51	7
+Pandi	PH.03	14.9	121
+Capas	PH.03	15.3	120.6
+Ning’er	CN.29	23	101
+Haarlem	NL.07	52.4	4.6
+Arnhem	NL.03	52	5.9
+Nkongsamba	CM.05	5	9.9
+El Vigía	VE.14	8.6	-71.7
+Araucária	BR.18	-25.6	-49.4
+Robertsonpet	IN.19	13	78.3
+Kitale	KE.50	1	35
+Suleja	NG.31	9.2	7.2
+Pouso Alegre	BR.15	-22.2	-45.9
+Taza	MA.03	34.2	-4
+Oxford	GB.ENG	51.8	-1.3
+Al Maţarīyah	EG.01	31.2	32
+Kunduz	AF.24	36.7	68.9
+Fengcheng	CN.04	34.7	116.6
+Trảng Bàng	VN.80	11	106.4
+Unnāo	IN.36	26.5	80.5
+Hortaleza	ES.29	40.5	-3.6
+N'dalatando	AO.05	-9.3	14.9
+Budaun	IN.36	28	79.1
+Ōgaki	JP.09	35.4	136.6
+Newport	GB.WLS	51.6	-3
+Coquimbo	CL.07	-30	-71.3
+Baubau	ID.22	-5.5	122.6
+Đưc Trọng	VN.68	11.7	108.4
+Blitar	ID.08	-8.1	112.2
+Alagoinhas	BR.05	-12.1	-38.4
+KwaDukuza	ZA.02	-29.3	31.3
+Miyakonojō	JP.25	31.7	131.1
+Madhyamgram	IN.28	22.7	88.4
+Lancaster	US.CA	34.7	-118.1
+Rubtsovsk	RU.04	51.5	81.2
+Tacheng	CN.13	46.7	83	0
+Kindia	GN.D	10.1	-12.9
+Tauranga	NZ.E8	-37.7	176.2
+Kalemie	CD.29	-5.9	29.2
+Chatuchak	TH.40	13.8	100.6
+San Juan de los Morros	VE.12	9.9	-67.4
+Sayama	JP.34	35.9	139.4
+Sullana	PE.20	-4.9	-80.7
+'s-Hertogenbosch	NL.06	51.7	5.3
+Szeged	HU.06	46.3	20.1
+Malakal	SS.07	9.5	31.7
+Chittoor	IN.02	13.2	79.1
+Toledo	BR.18	-24.7	-53.7
+Salamanca	MX.11	20.6	-101.2
+Ban Khlong Prawet	TH.40	13.7	100.7
+La Gi	VN.68	10.7	107.8
+Anderlecht	BE.BRU	50.8	4.3
+Mytishchi	RU.47	55.9	37.7
+Delegación Cuajimalpa de Morelos	MX.09	19.4	-99.3
+Hebron	PS.WE	31.5	35.1
+Camaragibe	BR.30	-8	-35
+Mogi Guaçu	BR.27	-22.4	-46.9
+Mejicanos	SV.10	13.7	-89.2
+Trà Vinh	VN.86	9.9	106.3
+Parepare	ID.38	-4	119.6
+Jāmuria	IN.28	23.7	87.1
+Koudougou	BF.06	12.3	-2.4
+Nyzhnodniprovsk	UA.04	48.5	35.1
+Taunggyi	MM.11	20.8	97
+Dhamār	YE.11	14.5	44.4
+Ash Sharqāt	IQ.18	35.5	43.2
+Dubai Investments Park	AE.03	25	55.2
+Uzhhorod	UA.25	48.6	22.3
+Dijon	FR.27	47.3	5
+Salavat	RU.08	53.4	55.9
+Ede	NG.42	7.7	4.4
+Sukrah	TN.38	36.9	10.2
+Manzanillo	MX.08	19.1	-104.3
+Jalapa	GT.10	14.6	-90
+Paech’ŏn-ŭp	KP.06	38	126.3
+Cary	US.NC	35.8	-78.8
+Skudai	MY.01	1.5	103.7
+Tahoua	NE.06	14.9	5.3
+Alexandria	US.VA	38.8	-77
+Tuxtepec	MX.20	18.1	-96.1
+Puthia	BD.83	24.4	88.8
+Newton	CA.02	49.1	-122.8
+Paris 16 Passy	FR.11	48.9	2.3
+Zhicheng	CN.12	30.3	111.5
+Ang Mo Kio New Town	SG.02	1.4	103.8	58
+Limuru	KE.22	-1.1	36.6
+San Miguel del Padrón	CU.02	23.1	-82.3
+Tarija	BO.09	-21.5	-64.7
+Patos de Minas	BR.15	-18.6	-46.5
+Oldenburg	DE.06	53.1	8.2
+Paris 17 Batignolles-Monceau	FR.11	48.9	2.3
+Matsusaka	JP.23	34.6	136.5
+Catamarca	AR.02	-28.5	-65.8
+Tochigi	JP.38	36.4	139.7
+Bibirevo	RU.48	55.9	37.6
+Khoroshëvo-Mnevniki	RU.48	55.8	37.5
+Bordj Bou Arreridj	DZ.39	36.1	4.8
+Dīla	ET.56	6.4	38.3
+Jaigaon	IN.28	26.8	89.4
+Atibaia	BR.27	-23.1	-46.6
+Batāla	IN.23	31.8	75.2
+Grenoble	FR.84	45.2	5.7
+Sāmarrā’	IQ.18	34.2	43.9
+Tempe Junction	US.AZ	33.4	-111.9
+Palmdale	US.CA	34.6	-118.1
+George Town	MY.09	5.4	100.3
+El Achir	DZ.39	36.1	4.6
+Hayward	US.CA	37.7	-122.1
+Orai	IN.36	26	79.5
+Thốt Nốt	VN.92	10.3	105.5
+Gweru	ZW.02	-19.4	29.8
+Abaetetuba	BR.16	-1.7	-48.9
+Centro Habana	CU.02	23.1	-82.4
+Panguíla	AO.19	-8.7	13.4
+Bukit Batok New Town	SG.00	1.4	103.8	58
+Chom Thong	TH.40	13.7	100.5
+Gol’yanovo	RU.48	55.8	37.8
+Sunggal	ID.26	3.6	98.6
+Admiralteisky	RU.66	59.9	30.3
+Salzburg	AT.05	47.8	13
+Diourbel	SN.03	14.6	-16.2
+Ueda	JP.26	36.4	138.3
+Aberdeen	HK.HSO	22.2	114.2
+Salinas	US.CA	36.7	-121.7
+San Blas-Canillejas	ES.29	40.4	-3.6
+Cuautla	MX.17	18.8	-99
+Perbaungan	ID.26	3.6	99
+Nong Chok	TH.40	13.9	100.9
+Ussuriysk	RU.59	43.8	132
+Arif Wala	PK.02	26.3	66.3
+Nanpiao	CN.19	41.1	120.7
+Livorno	IT.16	43.5	10.3
+Río Cuarto	AR.05	-33.1	-64.4
+Harar	ET.50	9.3	42.1
+Tiraspol	MD.58	46.8	29.6
+Enfield Town	GB.ENG	51.7	-0.1
+Westonaria	ZA.06	-26.3	27.6
+Lizhi	CN.33	29.7	107.4
+Hitachi-Naka	JP.14	36.4	140.5
+Saharsa	IN.34	25.9	86.6
+Qalyub	EG.12	30.2	31.2
+Escuintla	GT.06	14.3	-90.8
+Marbella	ES.51	36.5	-4.9
+Ereğli	TR.71	37.5	34
+Batu Pahat	MY.01	1.9	102.9
+Sitiawan	MY.07	4.2	100.7
+Mariveles	PH.03	14.4	120.5
+San Pablo de las Salinas	MX.15	19.7	-99.1
+Lampang	TH.06	18.3	99.5
+York	GB.ENG	54	-1.1
+Bạc Liêu	VN.96	9.3	105.7
+Juja	KE.22	-1.1	37
+Fès al Bali	MA.03	34.1	-5
+Nek’emtē	ET.51	9.1	36.5
+Örebro	SE.15	59.3	15.2
+Al Miqdādīyah	IQ.10	34	44.9
+Katsuta	JP.14	36.4	140.5
+Malabo	GQ.04	3.8	8.8
+Vidisha	IN.35	23.5	77.8
+Tuy Hòa	VN.66	13.1	109.3
+Yizhou	CN.16	24.5	108.7
+Xinqiao	CN.23	31.1	121.3
+Sunnyvale	US.CA	37.4	-122
+Tema	GH.01	5.7	-0
+Yichun	CN.08	47.7	128.9
+Đức Phổ	VN.51	14.8	109
+San Martin Texmelucan de Labastida	MX.21	19.3	-98.4
+Ar Ramthā	JO.18	32.6	36
+Hanumāngarh	IN.24	29.6	74.3
+São Mateus	BR.27	-23.6	-46.5
+Zemun	RS.SE	44.8	20.4
+Telford	GB.ENG	52.7	-2.4
+Kisi	NG.32	9.1	3.9
+Nilópolis	BR.21	-22.8	-43.4
+Villa Canales	GT.07	14.5	-90.5
+Guyong	PH.03	14.8	121
+Settat	MA.06	33	-7.6
+Brusque	BR.26	-27.1	-48.9
+Paço do Lumiar	BR.13	-2.5	-44.1
+Jampur	PK.04	29.6	70.6
+Port Louis	MU.18	-20.2	57.5
+Kawanishi	JP.13	34.8	135.4
+Thānesar	IN.10	30	76.8
+Kajansi	UG.C	0.2	32.5
+Al Ḩawāmidīyah	EG.08	29.9	31.2
+Hassan	IN.19	13	76.1
+Lianghu	CN.02	30	120.9
+Tetuán de las Victorias	ES.29	40.5	-3.7
+Birendranagar	NP.6	28.6	81.6
+Kishangarh	IN.24	26.6	74.9
+Dalūpura	IN.07	28.6	77.3
+Guangshui	CN.12	31.6	114
+Saint-Denis	RE.RE	-20.9	55.5
+Brăila	RO.08	45.3	28
+Lyubertsy	RU.47	55.7	37.9
+Bumba	CD.25	2.2	22.5
+Rudrapur	IN.39	29	79.4
+La Serena	CL.07	-29.9	-71.3
+Miskolc	HU.04	48.1	20.8
+Abū Kabīr	EG.14	30.7	31.7
+Fu’an	CN.07	27.1	119.6
+Kitengela	KE.19	-1.5	37
+Frisco	US.TX	33.2	-96.8
+Zhaodong	CN.08	46.1	126
+Wujiaqu	CN.13	44.2	87.5
+Shomolu	NG.05	6.5	3.4
+Janzūr	LY.81	32.8	13
+Xai-Xai	MZ.02	-25.1	33.6
+Springfield	US.MA	42.1	-72.6
+Nalgonda	IN.40	17.1	79.3
+Katabi	UG.C	0.1	32.5
+Gwangyang	KR.16	34.9	127.7
+Kovrov	RU.83	56.4	41.3
+Viranşehir	TR.63	37.2	39.8
+Noda	JP.04	35.9	139.9
+San Cristóbal	DO.33	18.4	-70.1
+East Chattanooga	US.TN	35.1	-85.2	5
+Limassol	CY.05	34.7	33
+Kariya	JP.01	35	137
+Pasadena	US.TX	29.7	-95.2
+Mīt Ghamr	EG.01	30.7	31.3
+Sanshui	CN.30	23.2	112.9
+Jackson	US.MS	32.3	-90.2
+Parelheiros	BR.27	-23.8	-46.7
+Enschede	NL.15	52.2	6.9
+Boshan	CN.25	36.5	117.8
+Hazāribāgh	IN.38	24	85.4
+Yangchun	CN.30	22.2	111.8
+Souk Ahras	DZ.52	36.3	8
+Musanze	RW.13	-1.5	29.6
+Medinīpur	IN.28	22.4	87.3
+Andong	KR.14	36.6	128.7
+Bālurghāt	IN.28	25.2	88.8
+Pomona	US.CA	34.1	-117.8
+Valle de La Pascua	VE.12	9.2	-66
+Kreuzberg	DE.16	52.5	13.4
+Chincha Alta	PE.11	-13.4	-76.1
+Cairns	AU.04	-16.9	145.8
+Fyzābād	IN.36	26.8	82.2
+Thị Trấn Thuận Châu	VN.14	21.4	103.7
+Dinapore	IN.34	25.6	85
+Dingzhou	CN.10	38.5	115
+Kansas City	US.KS	39.1	-94.6
+As Samawah	IQ.03	31.3	45.3
+Porbandar	IN.09	21.6	69.6
+Sinp’o	KP.03	40	128.2
+Pengpu	CN.23	31.3	121.4
+Wazirabad	PK.04	32.4	74.1
+Washington Heights	US.NY	40.9	-73.9
+Lakewood	US.CO	39.7	-105.1
+Baqubah	IQ.10	33.8	44.6
+Simele	IQ.08	36.9	42.9
+Sumayl	IQ.08	36.9	42.8
+Neuss	DE.07	51.2	6.7
+Chenghua	CN.30	23.5	116.8
+Songnim-ni	KP.07	38.8	125.6
+Bānda	IN.36	25.5	80.3
+Cần Giuộc	VN.80	10.6	106.7
+Balvanera	AR.07	-34.6	-58.4
+Longfeng	CN.08	46.5	125.1
+Beining	CN.19	41.6	121.8
+Strogino	RU.48	55.8	37.4
+Gonbad-e Kāvūs	IR.37	37.3	55.2
+Etwatwa	ZA.06	-26.1	28.5
+Higashimurayama	JP.40	35.8	139.5
+Garanhuns	BR.30	-8.9	-36.5
+Amsterdam Nieuw-West	NL.07	52.4	4.8
+Hindupur	IN.02	13.8	77.5
+Stavanger	NO.14	59	5.7
+Bintulu	MY.11	3.2	113
+Poole	GB.ENG	50.7	-2
+Akhmīm	EG.24	26.6	31.7
+Kohat	PK.03	33.6	71.4
+Regensburg	DE.02	49	12.1
+Layyah	PK.04	31	70.9
+Girga	EG.24	26.3	31.9
+Koforidua	GH.05	6.1	-0.3
+Bukit Merah Estate	SG.00	1.3	103.8	58
+Logroño	ES.27	42.5	-2.5
+Beāwar	IN.24	26.1	74.3
+Sykhiv	UA.15	49.8	24.1
+Shujaabad	PK.04	29.9	71.3
+Escondido	US.CA	33.1	-117.1
+Ṣuwayliḥ	JO.02	32	35.8
+Erzincan	TR.24	39.7	39.5
+Kırşehir	TR.40	39.1	34.2
+Zarichnyi	UA.21	50.9	34.8
+La Laguna	ES.53	28.5	-16.3
+Kokshetau	KZ.03	53.3	69.4
+Eminabad	PK.04	32	74.3
+Anantnag	IN.12	33.7	75.2
+Kukichūō	JP.34	36.1	139.7
+Badajoz	ES.57	38.9	-7
+Serilingampalle	IN.40	17.5	78.3
+Malatia-Sebastia	AM.11	40.2	44.4
+Talcahuano	CL.06	-36.7	-73.1
+Chillán	CL.18	-36.6	-72.1
+Jaranwala	PK.04	31.3	73.4
+Kỳ Anh	VN.42	18.1	106.3
+Nong Khaem	TH.40	13.7	100.3
+Piedras Negras	MX.07	28.7	-100.5	166
+Kızıltepe	TR.72	37.2	40.6
+Astoria	US.NY	40.8	-73.9
+Musashino	JP.40	35.7	139.6
+Paranaguá	BR.18	-25.5	-48.5
+Balashikha	RU.47	55.8	37.9
+Raigarh	IN.37	21.9	83.4
+Gloucester	CA.08	45.4	-75.6
+Vryheid	ZA.02	-27.8	30.8
+Bandar Tasik Puteri	MY.12	3.3	101.5
+Bercham	MY.07	4.6	101.1
+Dili	TL.DI	-8.6	125.6
+Gimcheon	KR.14	36.1	128.1
+Malkajgiri	IN.40	17.4	78.5
+Setia Alam	MY.12	3.1	101.5
+Tordher	PK.03	34	72.3
+Zhulebino	RU.48	55.7	37.9
+Shāntipur	IN.28	23.2	88.4
+Chishtian	PK.04	29.8	72.9
+Playa del Carmen	MX.23	20.6	-87.1
+Santa Rita	BR.17	-7.1	-35
+Split	HR.15	43.5	16.4
+Ursynów	PL.78	52.2	21.1
+Hollywood	US.FL	26	-80.1
+Madrid Centro	ES.29	40.4	-3.7
+Iguatemi	BR.27	-23.6	-46.4
+Harunabad	PK.04	29.6	73.1
+Shūnan	JP.45	34.1	131.8
+Agadez	NE.01	17	8
+Burnley	GB.ENG	53.8	-2.2
+Watampone	ID.38	-4.5	120.3
+Sabha	LY.75	27	14.4
+Disūq	EG.21	31.1	30.6
+Cagliari	IT.14	39.2	9.1
+Borough Park	US.NY	40.6	-74
+Harrow	GB.ENG	51.6	-0.3
+Berrechid	MA.06	33.3	-7.6
+Queimados	BR.21	-22.7	-43.6
+Tambacounda	SN.05	13.8	-13.7
+Huddersfield	GB.ENG	53.6	-1.8
+Ārabī	ET.52	10	42.5
+Kerch	UA.11	45.4	36.5
+Saguenay	CA.10	48.4	-71.1
+Prenzlauer Berg	DE.16	52.5	13.4
+Fazenda Rio Grande	BR.18	-25.7	-49.3
+Komaki	JP.01	35.3	136.9
+Marvdasht	IR.07	29.9	52.8
+Melitopol	UA.26	46.8	35.4
+Dunhua	CN.05	43.4	128.2
+Bhuj	IN.09	23.3	69.7
+Arganzuela	ES.29	40.4	-3.7
+Jyväskylä	FI.13	62.2	25.7
+Yonago	JP.41	35.4	133.3
+Ruqi	SO.21	10	43.4
+Rimini	IT.05	44.1	12.6
+Coquitlam	CA.02	49.3	-122.8
+Aḍ-Ḍawāḥy	EG.19	31.2	32.3
+Arar	SA.15	31	41
+Valencia	US.CA	34.4	-118.6
+Moreno	AR.01	-34.6	-58.8
+Tama	JP.40	35.6	139.5
+Rockford	US.IL	42.3	-89.1
+El Limón	VE.04	10.3	-67.6
+Kalaban-Koro	ML.01	12.6	-8
+Nîmes	FR.76	43.8	4.4
+Dundee	GB.SCT	56.5	-3
+Bārākpur	IN.28	22.8	88.4
+Sao Rafael	BR.27	-23.6	-46.5
+Sujiatun	CN.19	41.7	123.3
+Astanajapura	ID.30	-6.8	108.6
+Ciudad Delicias	MX.06	28.2	-105.5
+Siguiri	GN.K	11.4	-9.2
+Kamsar	GN.B	10.7	-14.6
+Mbanza Kongo	AO.16	-6.3	14.2
+East Hampton	US.VA	37	-76.3
+Honggang	CN.08	46.4	124.9
+Sarrià-Sant Gervasi	ES.56	41.4	2.1
+Kiambu	KE.22	-1.2	36.8
+Clermont-Ferrand	FR.84	45.8	3.1
+Joliet	US.IL	41.5	-88.1
+Barrie	CA.08	44.4	-79.7
+Bang Kapi	TH.40	13.8	100.6
+Yima	CN.09	34.7	111.9
+Savannah	US.GA	32.1	-81.1
+Paterson	US.NJ	40.9	-74.2
+Salamanca	ES.29	40.4	-3.7
+Kolomna	RU.47	55.1	38.8
+Hājīpur	IN.34	25.7	85.2
+Rafsanjān	IR.29	30.4	56
+Hòa Thành	VN.80	11.3	106.1
+Mestre	IT.20	45.5	12.2
+As Sālimīyah	KW.08	29.3	48.1
+Bridgeport	US.CT	41.2	-73.2
+Shevchenko	UA.18	49.6	34.5
+Kuntsevo	RU.48	55.7	37.4
+Kragujevac	RS.SE	44	20.9
+Aktau	KZ.09	43.7	51.2
+Nusantara	ID.14	-1	116.7
+Balcón de la Lisa	CU.02	23.1	-82.4
+Sasarām	IN.34	24.9	84
+Bohuniya	UA.27	50.3	28.6
+Iruma	JP.34	35.8	139.4
+Renca	CL.12	-33.4	-70.7
+Naperville	US.IL	41.8	-88.1
+Manama	BH.16	26.2	50.6
+Colima	MX.08	19.2	-103.7
+Bhimavaram	IN.02	16.5	81.5
+Lárisa	GR.ESYE14	39.6	22.4
+Nakhodka	RU.59	42.8	132.9
+Debre Birhan	ET.46	9.7	39.5
+Cacuaco	AO.20	-8.8	13.4
+Aix-en-Provence	FR.93	43.5	5.4
+Cam Ranh	VN.56	11.9	109.2
+Jalalpur Jattan	PK.04	32.6	74.2
+Matanzas	CU.03	23	-81.6
+Beed	IN.16	19	75.8
+Khasnahzān	IQ.11	36.2	44.1
+Taozhou	CN.01	30.9	119.4
+Saint-Quentin-en-Yvelines	FR.11	48.8	2
+Bandar Bukit Raja	MY.12	3.1	101.4
+Blackburn	GB.ENG	53.8	-2.5
+Rosemont–La Petite-Patrie	CA.10	45.5	-73.6
+Colina	CL.12	-33.2	-70.7
+Burāri	IN.07	28.8	77.2
+Ruda Śląska	PL.83	50.3	18.9
+Nouadhibou	MR.08	20.9	-17
+Puerto Plata	DO.18	19.8	-70.7
+Urdaneta	PH.01	16	120.6
+Chamberí	ES.29	40.4	-3.7
+Krishnanagar	IN.28	23.4	88.5
+Xinji	CN.10	37.9	115.2
+Jutiapa	GT.11	14.3	-89.9
+Chitradurga	IN.19	14.2	76.4
+Bueng Kum	TH.40	13.8	100.7
+Cambridge	GB.ENG	52.2	0.1
+Kampung Pasir Gudang Baru	MY.01	1.5	103.9
+Kampung Sungai Glugur	MY.09	5.4	100.3
+Dibrugarh	IN.03	27.5	94.9
+Médéa	DZ.06	36.3	2.8
+Taishan	CN.30	22.3	112.8
+El Eulma	DZ.12	36.2	5.7
+Pécs	HU.02	46.1	18.2
+Giá Rai	VN.96	9.2	105.5
+Abohar	IN.23	30.1	74.2
+Tiruvannamalai	IN.25	12.2	79.1
+Teixeira de Freitas	BR.05	-17.5	-39.7
+Gainesville	US.FL	29.7	-82.3
+Concordia	AR.08	-31.4	-58
+Botucatu	BR.27	-22.9	-48.4
+Fujieda	JP.37	34.9	138.3
+Spanish Town	JM.10	18	-77
+Blackpool	GB.ENG	53.8	-3
+Urganch	UZ.05	41.6	60.6
+Bukoba	TZ.19	-1.3	31.8
+Kaithal	IN.10	29.8	76.4
+Ingombota	AO.20	-8.8	13.2
+Brest	FR.53	48.4	-4.5
+Basildon	GB.ENG	51.6	0.5
+Franco da Rocha	BR.27	-23.3	-46.7
+Salamanca	ES.55	41	-5.7
+Villeray–Saint-Michel–Parc-Extension	CA.10	45.6	-73.6
+Mesquite	US.TX	32.8	-96.6
+Ashikaga	JP.38	36.3	139.4
+Huyện Lâm Hà	VN.68	11.8	108.2
+Acheng	CN.08	45.5	127
+Kelowna	CA.02	49.9	-119.5
+Umarkot	PK.05	25.4	69.7
+León	NI.08	12.4	-86.9
+Kakamigahara	JP.09	35.4	136.9
+Le Mans	FR.52	48	0.2
+Lodhran	PK.04	29.5	71.6
+Campo Largo	BR.18	-25.5	-49.5
+Trois-Rivières	CA.10	46.3	-72.5
+Hailin	CN.08	44.6	129.4
+Amsterdam-Zuid	NL.07	52.3	4.9
+Tsuchiura	JP.14	36.1	140.2
+Elektrostal’	RU.47	55.8	38.5
+Balasore	IN.21	21.5	86.9
+Yong’an	CN.33	31	109.5
+Paris 11e Arrondissement	FR.11	48.9	2.4
+Kampong Pasir Ris	SG.00	1.4	103.9	58
+Huelva	ES.51	37.3	-6.9
+Navoiy	UZ.07	40.1	65.4
+Syracuse	US.NY	43	-76.1
+Pinetown	ZA.02	-29.8	30.9
+Teshi Old Town	GH.01	5.6	-0.1
+Biryulëvo	RU.48	55.6	37.7
+Orekhovo-Borisovo	RU.48	55.6	37.7
+Kusatsu	JP.35	35	136
+Amsterdam-West	NL.07	52.4	4.9
+Nanjin	CN.33	30	106.3
+Guelph	CA.08	43.5	-80.3
+Qianjiang	CN.33	29.5	108.8
+Ramna Maidan	BD.81	23.7	90.4
+Godhra	IN.09	22.8	73.6
+Khemisset	MA.04	33.8	-6.1
+Çanakkale	TR.17	40.2	26.4
+Torrance	US.CA	33.8	-118.3
+Três Lagoas	BR.11	-20.8	-51.7
+San Jose	PH.41	12.4	121.1
+Ladysmith	ZA.02	-28.6	29.8
+Lévis	CA.10	46.8	-71.2
+Cachoeirinha	BR.27	-23.5	-46.7
+Heidelberg	DE.01	49.4	8.7
+Fresnillo	MX.32	23.2	-102.9
+Touggourt	DZ.TG	33.1	6.1
+Shillong	IN.18	25.6	91.9
+Surprise	US.AZ	33.6	-112.3
+Norwich	GB.ENG	52.6	1.3
+Tịnh Biên	VN.91	10.6	104.9
+Moriguchi	JP.32	34.7	135.6
+Amiens	FR.32	49.9	2.3
+Cai Lậy	VN.82	10.4	106.1
+Rewāri	IN.10	28.2	76.6
+Basirhat City	IN.28	22.7	88.9
+Kuz’minki	RU.48	55.7	37.8
+Novyye Kuz’minki	RU.48	55.7	37.8
+Aalborg	DK.19	57	9.9
+La Trinidad	PH.15	16.5	120.6
+Ghardaïa	DZ.45	32.5	3.7
+Timika	ID.PT	-4.6	136.7
+Pyatigorsk	RU.70	44	43.1
+Teófilo Otoni	BR.15	-17.9	-41.5
+Mbanza-Ngungu	CD.08	-5.3	14.9
+Mercier–Hochelaga-Maisonneuve	CA.10	45.6	-73.5
+Okinawa	JP.47	26.3	127.8
+Middlesbrough	GB.ENG	54.6	-1.2
+Shahrisabz	UZ.08	39.1	66.8
+Moro	PK.05	26.7	68
+Ch’ŏngdan-ŭp	KP.06	38	125.9
+Sant Andreu	ES.56	41.4	2.2
+Rybnik	PL.83	50.1	18.5
+Saïda	DZ.10	34.8	0.2
+Metairie Terrace	US.LA	30	-90.2
+Tuzla	BA.01	44.5	18.7
+Kovpakivskyi	UA.21	50.9	34.8
+eMbalenhle	ZA.07	-26.5	29.1
+Trindade	BR.29	-16.6	-49.5
+Khanpur	PK.04	28.6	70.7
+Columbia	US.SC	34	-81
+Inezgane	MA.09	30.4	-9.5
+Puerto Cortez	HN.06	15.8	-87.9
+Pasadena	US.CA	34.1	-118.1
+Kāsipur	BD.81	23.6	90.5
+Toowoomba	AU.04	-27.6	152
+Paderborn	DE.07	51.7	8.8
+Misato, Saitama	JP.34	35.8	139.9
+Chhatarpur	IN.35	24.9	79.6
+Kimberley	ZA.08	-28.7	24.8
+Alto Hospicio	CL.15	-20.3	-70.1
+Ciego de Ávila	CU.07	21.8	-78.8
+Samālūţ	EG.10	28.3	30.7
+Chertanovo Yuzhnoye	RU.48	55.6	37.6
+Jieshou	CN.01	33.3	115.4
+Maykop	RU.01	44.6	40.1
+Attock City	PK.04	33.8	72.4
+Kisaran	ID.26	3	99.6
+Mojokerto	ID.08	-7.5	112.4
+Facatativá	CO.33	4.8	-74.4
+Masai	MY.01	1.5	103.9
+Punto Fijo	VE.11	11.7	-70.2
+Myingyan	MM.08	21.5	95.4
+Kamālshahr	IR.44	35.9	50.9
+Mandsaur	IN.35	24.1	75.1
+Zheleznodorozhnyy	RU.47	55.7	38
+Chas	IN.38	23.6	86.2
+Jahrom	IR.07	28.5	53.6
+Tours	FR.24	47.4	0.7
+Pālanpur	IN.09	24.2	72.4
+Bondoukou	CI.92	8	-2.8
+Chichicastenango	GT.14	14.9	-91.1
+Tarragona	ES.56	41.1	1.2
+Cachoeirinha	BR.23	-30	-51.1
+Tobruk	LY.79	32.1	24
+Sinch’ŏn-ŭp	KP.06	38.4	125.5
+Abbotsford	CA.02	49.1	-122.3
+Circoiscrizione II	IT.12	45.1	7.6
+Bolton	GB.ENG	53.6	-2.4
+Yushu	CN.06	33	97
+Piteşti	RO.03	44.9	24.9
+Fukayachō	JP.34	36.2	139.3
+Potosí	BO.07	-19.6	-65.8
+Usera	ES.29	40.4	-3.7
+Limoges	FR.75	45.8	1.2
+Cangaiba	BR.27	-23.5	-46.5
+Salto	BR.27	-23.2	-47.3
+Asaka	JP.34	35.8	139.6
+Ghazni	AF.08	33.6	68.4
+Orange	US.CA	33.8	-117.9
+Wola	PL.78	52.2	21
+Sanhe	CN.33	29.9	107.7
+Īlām	IR.10	33.6	46.4
+Shimotoda	JP.34	35.8	139.7
+Comodoro Rivadavia	AR.04	-45.9	-67.5
+Kampung Sungai Ara	MY.09	5.3	100.3
+Fullerton	US.CA	33.9	-117.9
+Killeen	US.TX	31.1	-97.7
+Norilsk	RU.91	69.4	88.2
+Lleida	ES.56	41.6	0.6
+Coimbra	PT.07	40.2	-8.4
+Mtwara	TZ.11	-10.3	40.2
+Manjhand	PK.05	25.9	68.2
+Beni	CD.11	0.5	29.5
+Debre Mark’os	ET.46	10.3	37.7
+Norzagaray	PH.03	14.9	121
+Qeładizê	IQ.05	36.2	45.1
+Vila Curuca	BR.27	-23.5	-46.4
+Nigel	ZA.06	-26.4	28.5
+Shengavit	AM.11	40.2	44.5
+Catacamas	HN.15	14.9	-85.9
+Buea	CM.09	4.2	9.2
+Shuizhai	CN.30	23.9	115.8
+Al’met’yevsk	RU.73	54.9	52.3
+Motherwell	ZA.05	-33.8	25.6
+Paris 12e Arrondissement	FR.11	48.8	2.4
+McAllen	US.TX	26.2	-98.2
+Lakhīmpur	IN.36	27.9	80.8
+Ishinomaki	JP.24	38.4	141.3
+Mpumalanga	ZA.02	-29.8	30.6
+Mian Channun	PK.04	30.4	72.4
+Ji Paraná	BR.24	-10.9	-62
+Zaanstad	NL.07	52.5	4.8
+Kabin Buri	TH.74	14	101.7
+Kuwana	JP.23	35.1	136.7
+Ayacucho	PE.05	-13.2	-74.2
+Torbat-e Ḩeydarīyeh	IR.42	35.3	59.2
+Chamartín	ES.29	40.5	-3.7
+Shanhaiguan	CN.10	40	119.8
+Şaḩam	OM.11	24.2	56.9
+Abéché	TD.12	13.8	20.8
+Peristéri	GR.ESYE31	38	23.7
+Amersfoort	NL.09	52.2	5.4
+Darwin	AU.03	-12.5	130.8
+Jeongeup	KR.03	35.6	126.9
+Bellevue	US.WA	47.6	-122.2
+Korolev	RU.47	55.9	37.8
+Valsād	IN.09	20.6	72.9
+Shinyanga	TZ.15	-3.7	33.4
+Sollentuna	SE.26	59.4	18
+Al Hindīyah	IQ.12	32.5	44.2
+Yaizu	JP.37	34.9	138.3
+Payakumbuh	ID.24	-0.2	100.6
+Damoh	IN.35	23.8	79.4
+Āsela	ET.51	8	39.1
+Haldwani	IN.39	29.2	79.5
+Irewe	NG.05	6.4	3.1
+Batang	ID.07	-6.5	110.7
+Gbongan	NG.42	7.5	4.4
+Gama	BR.07	-16	-48.1
+Siem Reap	KH.24	13.4	103.9
+Anaco	VE.02	9.4	-64.5
+Purwodadi	ID.07	-7.1	110.9
+Koga	JP.14	36.2	139.7
+Yuepu	CN.23	31.4	121.4
+Hābra	IN.28	22.8	88.7
+Sidoarjo	ID.08	-7.4	112.7
+Kyivskyi	UA.05	48	37.8
+Şabāḩ as Sālim	KW.09	29.3	48.1
+Balneário Camboriú	BR.26	-27	-48.6
+Plaza de la Revolución	CU.02	23.1	-82.4
+Lausanne	CH.VD	46.5	6.6
+Choloma	HN.06	15.6	-88
+Barcarena	BR.16	-1.5	-48.6
+Kairouan	TN.03	35.7	10.1
+Stockport	GB.ENG	53.4	-2.2
+Budapest XI. kerület	HU.05	47.5	19
+Huadian	CN.05	43	126.7
+Crato	BR.06	-7.2	-39.4
+Kousséri	CM.12	12.1	15
+Weru	ID.30	-6.7	108.5
+Al-'Ubūr	EG.12	30.2	31.5
+Kolpino	RU.66	59.8	30.6
+Itapipoca	BR.06	-3.5	-39.6
+Conselheiro Lafaiete	BR.15	-20.7	-43.8
+Belgrano	AR.07	-34.6	-58.5
+Sarh	TD.17	9.1	18.4
+Gingoog	PH.10	8.8	125.1
+San Juan del Río	MX.22	20.4	-100
+Sekondi-Takoradi	GH.09	4.9	-1.8
+Liuzhi	CN.18	26.2	105.4
+Altamira	BR.16	-3.2	-52.2	193
+Naga	PH.07	10.2	123.8
+Fuyu	CN.05	45.2	124.8
+Wūdān	CN.20	42.9	119
+Vespasiano	BR.15	-19.7	-43.9
+Whitby	CA.08	43.9	-78.9
+Metairie	US.LA	30	-90.2
+Chaohu	CN.01	31.6	117.9
+Kolār	IN.19	13.1	78.1
+Bizerte	TN.18	37.3	9.9
+Táriba	VE.20	7.8	-72.2
+Ejigbo	NG.42	7.9	4.3
+Santa Cruz do Sul	BR.23	-29.7	-52.4
+Ksar El Kebir	MA.01	35	-5.9
+Paris 11 Popincourt	FR.11	48.9	2.4
+Dabou	CI.82	5.3	-4.4
+Bukit Panjang New Town	SG.05	1.4	103.8	58
+Sao Lucas	BR.27	-23.6	-46.5
+Paris 12 Reuilly	FR.11	48.8	2.4
+Bertoua	CM.04	4.6	13.7
+Jacmel	HT.13	18.2	-72.5
+Srikakulam	IN.02	18.3	83.9
+Candelaria	PH.40	13.9	121.4
+Araruama	BR.21	-22.9	-42.3
+Vĩnh Long	VN.86	10.3	106
+Praia	CV.14	14.9	-23.5
+Resende	BR.21	-22.5	-44.4
+Liangping	CN.33	30.7	107.8
+Kirdāsah	EG.08	30	31.1
+Ponce	PR.113	18	-66.6
+Doilungdêqên	CN.14	29.7	91
+Jieshi	CN.30	22.8	115.8
+Hejiang	CN.32	28.8	105.8
+Pasir Puteh	MY.03	5.8	102.4
+Mandya	IN.19	12.5	76.9
+Xiayang	CN.23	31.1	121.1
+Nor Nork	AM.11	40.2	44.6
+Bhisho	ZA.05	-32.8	27.4
+Freguesia do Ó	BR.27	-23.5	-46.7
+Subang	ID.30	-6.6	107.8
+Madhurampur Dehri	IN.34	25	84.2
+Negombo	LK.36	7.2	79.8
+Irákleion	GR.ESYE43	35.3	25.1
+Hampton	US.VA	37	-76.3
+Wuyishan	CN.07	27.8	118
+Miramar	US.FL	26	-80.2
+Jiashan	CN.02	30.8	120.9
+Jiagedaqi	CN.20	50.4	124.1
+Bilqās	EG.01	31.2	31.4
+Odintsovo	RU.47	55.7	37.3
+Rangkasbitung	ID.33	-6.4	106.2
+Foggia	IT.13	41.5	15.6
+Antsiranana	MG.71	-12.3	49.3
+Kānchrāpāra	IN.28	23	88.4
+San Juan Sacatepéquez	GT.07	14.7	-90.6
+Minoh	JP.32	34.8	135.5
+Funtua	NG.24	11.5	7.3
+St. Catharines	CA.08	43.2	-79.2
+Dawei	MM.12	14.1	98.2
+Igboho	NG.32	8.8	3.8
+Gunungsitoli	ID.26	1.3	97.6
+Apeldoorn	NL.03	52.2	6
+Cidade Lider	BR.27	-23.6	-46.5
+Marīvān	IR.16	35.5	46.2
+Phủ Lý	VN.37	20.5	105.9
+Divo	CI.95	5.8	-5.4
+Huinong	CN.21	39.2	106.8
+Ebina	JP.19	35.4	139.4
+Larache	MA.01	35.2	-6.2
+Varginha	BR.15	-21.6	-45.4
+Paris 14 Observatoire	FR.11	48.8	2.3
+Van Nuys	US.CA	34.2	-118.4
+Būsh	EG.18	29.1	31.1
+Mlolongo	KE.31	-1.4	36.9
+Guarapari	BR.08	-20.7	-40.5
+Tương Mai	VN.01	21	105.9
+San José del Cabo	MX.03	23.1	-109.7
+West Valley City	US.UT	40.7	-112
+Kisarazu	JP.04	35.4	139.9
+Gejiu	CN.29	23.4	103.2
+Bacău	RO.04	46.6	26.9
+Saaba	BF.03	12.4	-1.4
+Mingaladon	MM.17	16.9	96.1
+Dimāpur	IN.20	25.9	93.7
+Sasolburg	ZA.03	-26.8	27.8
+Cheras	MY.14	3.1	101.7
+Tasek Glugor	MY.09	5.5	100.5
+Osorno	CL.14	-40.6	-73.1
+Amsterdam-Oost	NL.07	52.4	4.9
+Araras	BR.27	-22.4	-47.4
+Tumxuk	CN.13	39.9	79.1	0
+Kushtia	BD.82	23.9	89.1
+Pitalito	CO.16	1.9	-76.1
+Baliuag	PH.03	15	120.9
+Hoàn Kiếm	VN.01	21	105.9
+Isahaya	JP.27	32.8	130
+San Juan	PH.40	14.6	121.1
+Dayton	US.OH	39.8	-84.2
+Cẩm Phả Mines	VN.22	21	107.3	22
+Petapa	GT.07	14.5	-90.6
+Māler Kotla	IN.23	30.5	75.9
+Buguma	NG.50	4.7	6.9
+Itaituba	BR.16	-4.3	-56	193
+Ahuntsic-Cartierville	CA.10	45.6	-73.7
+Pyay	MM.16	18.8	95.2
+Shiqiao	CN.30	22.9	113.4
+Rabak	SD.41	13.2	32.7
+Tây Ninh	VN.80	11.3	106.1
+Le Vieux-Longueuil	CA.10	45.5	-73.5
+Tyre	LB.06	33.3	35.2
+Kutaisi	GE.66	42.3	42.7
+Andīmeshk	IR.15	32.5	48.4
+Siwān	IN.34	26.2	84.4
+Madrid	CO.33	4.7	-74.3
+Angono	PH.40	14.5	121.2
+Cartago	CO.29	4.7	-75.9
+Shahreẕā	IR.28	32	51.9
+Hinthada	MM.03	17.6	95.5
+Apucarana	BR.18	-23.6	-51.5
+Cap-Haïtien	HT.09	19.8	-72.2
+Baturaja	ID.32	-4.1	104.2
+Inazawa	JP.01	35.2	136.8
+Rodriguez	PH.40	14.8	121.2
+Kalol	IN.09	23.2	72.5
+Mīāndoāb	IR.01	37	46.1
+São Mateus	BR.08	-18.7	-39.9
+Laghouat	DZ.25	33.8	2.9
+Nevinnomyssk	RU.70	44.6	41.9
+San Mateo	PH.40	14.7	121.1
+Ţahţā	EG.24	26.8	31.5
+San Juan	PH.NCR	14.6	121
+Sibiu	RO.33	45.8	24.1
+Olathe	US.KS	38.9	-94.8
+El Geneina Fort	SD.47	13.5	22.5
+Ikirun	NG.42	7.9	4.7
+Shenglilu	CN.33	29.4	105.9
+San Nicolás de los Arroyos	AR.01	-33.3	-60.2
+Léogâne	HT.11	18.5	-72.6
+Vila Jacui	BR.27	-23.5	-46.5
+Adiwerna	ID.07	-6.9	109.1
+Cametá	BR.16	-2.2	-49.5
+Al Qurnah	IQ.02	31	47.4
+Abakaliki	NG.53	6.3	8.1
+Vitória de Santo Antão	BR.30	-8.1	-35.3
+Marianao	CU.02	23.1	-82.4
+Warren	US.MI	42.5	-83
+Cizre	TR.80	37.3	42.2
+Circoiscrizione VIII	IT.12	45	7.7
+Bānkura	IN.28	23.2	87.1
+İnegol	TR.16	40.1	29.5
+Ebetsu	JP.12	43.1	141.6
+Anyama	CI.93	5.5	-4.1
+Jiawang	CN.04	34.4	117.4
+Singaraja	ID.02	-8.1	115.1
+Pātan	IN.09	23.9	72.1
+Würzburg	DE.02	49.8	10
+Barysaw	BY.05	54.2	28.5
+Đồng Hới	VN.44	17.5	106.6
+Randfontein	ZA.06	-26.2	27.7
+Pervouralsk	RU.71	56.9	59.9
+Gondā City	IN.36	27.1	82
+Madīnat Ḩamad	BH.19	26.1	50.5
+Ōme	JP.40	35.8	139.2
+Sinnūris	EG.04	29.4	30.9
+Votorantim	BR.27	-23.5	-47.4
+Milagro	EC.10	-2.1	-79.6
+Jaú	BR.27	-22.3	-48.6
+Thandwe	MM.01	18.5	94.4
+Thornton	US.CO	39.9	-105
+Valdivia	CL.17	-39.8	-73.2
+Olmaliq	UZ.14	40.8	69.6
+Okrika	NG.50	4.7	7.1
+High Wycombe	GB.ENG	51.6	-0.7
+Carrollton	US.TX	33	-96.9
+Talisay	PH.07	10.2	123.8
+Gao	ML.09	16.3	-0
+Dhaulpur	IN.24	26.7	77.9
+Tarime	TZ.08	-1.4	34.4
+Kentron	AM.11	40.2	44.5
+Milton	CA.08	43.5	-79.9
+M'Sila	DZ.27	35.7	4.5
+Narita	JP.04	35.8	140.3
+Franceville	GA.02	-1.6	13.6
+Puqi	CN.12	29.7	113.9
+Tondabayashichō	JP.32	34.5	135.6
+Sandachō	JP.13	34.9	135.2
+Gondiā	IN.16	21.5	80.2
+Dunedin	NZ.F7	-45.9	170.5
+Kislovodsk	RU.70	43.9	42.7
+Kyauktan	MM.17	16.6	96.3
+Schaerbeek	BE.BRU	50.9	4.4
+Hoofddorp	NL.07	52.3	4.7
+Machiques	VE.23	10.1	-72.6
+Palakkad	IN.13	10.8	76.7
+Silifke	TR.32	36.4	33.9
+Charleston	US.SC	32.8	-79.9
+Langley	CA.02	49.1	-122.7
+Midland	US.TX	32	-102.1
+Fujinomiya	JP.37	35.2	138.6
+Mingala Tangnyunt	MM.17	16.8	96.2
+Innsbruck	AT.07	47.3	11.4
+Bragança	BR.16	-1.1	-46.8
+Kingston	CA.08	44.2	-76.5
+Wugang	CN.11	26.7	110.6
+Gloucester	GB.ENG	51.9	-2.2
+Kabal	PK.03	34.8	72.3
+Waco	US.TX	31.5	-97.1
+Cerro	CU.02	23.1	-82.4
+Zama	JP.19	35.5	139.4
+Manokwari	ID.39	-0.9	134.1
+Valinhos	BR.27	-23	-47
+Dimitrovgrad	RU.81	54.2	49.6
+Zhalantun	CN.20	48	122.7
+Bettiah	IN.34	26.8	84.5
+Maijdi	BD.84	22.9	91.1
+São Félix do Xingu	BR.16	-6.6	-52
+San Pedro Garza García	MX.19	25.7	-100.4
+Sapucaia do Sul	BR.23	-29.8	-51.1
+Kombolcha	ET.46	11.1	39.7
+Muricay	PH.09	7.8	123.5
+Sterling Heights	US.MI	42.6	-83
+Surat Thani	TH.60	9.1	99.3
+Fürth	DE.02	49.5	11
+Ferrara	IT.05	44.8	11.6
+Quận Đức Thịnh	VN.00	10.3	105.7	22
+Isidro Casanova	AR.01	-34.7	-58.6
+Ōmuta	JP.07	33	130.4
+Villa Mercedes	CL.06	-37.4	-72
+Fuji	CN.32	29.1	105.4
+Palwal	IN.10	28.1	77.3
+Bielany	PL.78	52.3	20.9
+Dawukou	CN.21	39	106.4
+Bulaon	PH.03	15.1	120.7
+Garut	ID.30	-7.2	107.9
+Ajdabiya	LY.83	30.8	20.2
+Abiko	JP.04	35.9	140
+Kadoma	JP.32	34.7	135.6
+Majie	CN.29	25	102.6
+Bhakkar	PK.04	31.6	71.1
+Rio Pequeno	BR.27	-23.6	-46.8
+Kāshmar	IR.42	35.2	58.5
+Jijel	DZ.24	36.8	5.8
+Martapura	ID.12	-3.4	114.9
+Villeurbanne	FR.84	45.8	4.9
+Hải Châu	VN.48	15.9	108.1
+Limbe	CM.09	4	9.2
+Rānīganj	IN.28	23.6	87.1
+Hepo	CN.30	23.4	115.8
+Iranshahr	IR.04	27.2	60.7
+Soubré	CI.76	5.8	-6.6
+Onomichi	JP.11	34.4	133.2
+Denton	US.TX	33.2	-97.1
+Etah	IN.36	27.6	78.7
+Pīlibhīt	IN.36	28.6	79.8
+Shangzhi	CN.08	45.2	128
+Kharkiv Tractor Plant Microdistrict	UA.07	49.9	36.4
+Lashio	MM.11	22.9	97.7
+Novomoskovsk	RU.76	54	38.3
+Matsubara	JP.32	34.6	135.6
+Abengourou	CI.94	6.7	-3.5
+Al Bāb	SY.09	36.4	37.5
+Shuangcheng	CN.08	45.4	126.3
+Circoiscrizione III	IT.12	45.1	7.6
+Exeter	GB.ENG	50.7	-3.5
+Ho	GH.08	6.6	0.5
+Narowal	PK.04	32.1	74.9
+Lào Cai	VN.15	22.5	104
+Al Ajaylat	LY.67	32.8	12.4
+Udon Thani	TH.76	17.4	102.8
+Baḥarkah	IQ.11	36.3	44
+Bayan Lepas	MY.09	5.3	100.3
+Petrogradka	RU.66	60	30.3
+Rajapalayam	IN.25	9.5	77.6
+Zipaquirá	CO.33	5	-74
+Jīroft	IR.29	28.7	57.7
+Cedar Rapids	US.IA	42	-91.6
+Dongyang	CN.02	29.3	120.2
+Nantou	CN.30	22.7	113.3
+Botad	IN.09	22.2	71.7
+Nablus	PS.WE	32.2	35.3
+New Haven	US.CT	41.3	-72.9
+Arcahaie	HT.11	18.8	-72.5
+Jiazi	CN.30	22.9	116.1
+Foumban	CM.08	5.7	10.9
+Roseville	US.CA	38.8	-121.3
+Quilpué	CL.01	-33	-71.4
+Rawson	AR.18	-31.6	-68.5
+Sīdī Ḥusayn	TN.36	36.8	10.1
+Kati	ML.07	12.7	-8.1
+Kembangan	SG.00	1.3	103.9	58
+Seri Kembangan	MY.12	3	101.7
+Colchester	GB.ENG	51.9	0.9
+Umeå	SE.23	63.8	20.3
+Din Daeng	TH.40	13.8	100.6
+Chaman	PK.02	30.9	66.5
+Sennar	SD.58	13.6	33.6
+Masaya	NI.11	12	-86.1
+Visalia	US.CA	36.3	-119.3
+Nankana Sahib	PK.04	31.5	73.7
+Aley	LB.05	33.8	35.6
+Caála	AO.08	-12.9	15.6
+Dongxing	CN.16	21.6	108
+Ramenki	RU.48	55.7	37.5
+San Martin	PE.20	-5.2	-80.7
+Sonārgaon	BD.81	23.6	90.6
+Tottenham	GB.ENG	51.6	-0.1
+Tychy	PL.83	50.1	19
+Zugló	HU.05	47.5	19.1
+Cambridge	CA.08	43.4	-80.3
+Mardin	TR.72	37.3	40.7
+Pingxiang	CN.16	22.1	106.8
+Zwolle	NL.15	52.5	6.1
+Baidoa	SO.04	3.1	43.6
+Sầm Sơn	VN.38	19.7	105.9	22
+Santo António	CN.30	22.2	113.5	200
+Lugazi	UG.C	0.4	32.9
+Salford	GB.ENG	53.5	-2.3
+Mandi Bahauddin	PK.04	32.6	73.5
+Tokat	TR.60	40.3	36.6
+Erebuni	AM.11	40.1	44.5
+Ô Môn	VN.92	10.1	105.6
+Gapan	PH.03	15.3	120.9
+Deoria	IN.36	26.5	83.8
+Bayambang	PH.01	15.8	120.5
+Mianwali	PK.04	32.6	71.5
+Bat Yam	IL.05	32	34.8
+Coral Springs	US.FL	26.3	-80.3
+Sherbrooke	CA.10	45.4	-71.9
+Al Bayḑā’	LY.63	32.8	21.8
+Jardim Helena	BR.27	-23.5	-46.4
+Sabará	BR.15	-19.9	-43.8
+Acilia-Castel Fusano-Ostia Antica	IT.07	41.8	12.3
+Charlottenburg	DE.16	52.5	13.3
+Thousand Oaks	US.CA	34.2	-118.8
+Columbia	US.MO	39	-92.3
+Colatina	BR.08	-19.5	-40.6
+Győr	HU.09	47.7	17.6
+Copiapó	CL.05	-27.4	-70.3
+Kokubunji	JP.40	35.7	139.5
+Quibdó	CO.11	5.7	-76.7
+Guelmim	MA.10	29	-10.1
+Charallave	VE.15	10.2	-66.9
+Shahr-e Kord	IR.03	32.3	50.9
+Malambo	CO.04	10.9	-74.8
+Tatuí	BR.27	-23.4	-47.9
+Iwakuni	JP.45	34.2	132.2
+Leiyang	CN.11	26.4	112.9
+Białołeka	PL.78	52.3	21
+Cadiz	PH.06	10.9	123.3
+Carnot	CF.19	4.9	15.9
+Zacatecas	MX.32	22.8	-102.6
+Elizabeth	US.NJ	40.7	-74.2
+Zyablikovo	RU.48	55.6	37.8
+Daur	PK.05	26.5	68.3
+Bingöl	TR.12	38.9	40.5
+Copacabana	BR.21	-23	-43.2
+Sātkhira	BD.82	22.7	89.1
+Parung	ID.30	-6.4	106.7
+Palo Negro	VE.04	10.2	-67.5
+Stamford	US.CT	41.1	-73.5
+Idlib	SY.12	35.9	36.6
+Moanda	CD.08	-5.9	12.4
+Sīnah	IQ.08	36.8	43
+Ōsaki	JP.24	38.6	141
+Magelang	ID.07	-7.5	110.2
+Concord	US.CA	38	-122
+Leiria	PT.13	39.7	-8.8
+Puno	PE.21	-15.8	-70
+Kamyshin	RU.84	50.1	45.4
+Shuanglonghu	CN.33	29.7	106.6
+Nimach	IN.24	24.5	74.9
+Kafr ad Dawwār	EG.03	31.1	30.1
+Águas Claras	BR.07	-15.8	-48
+Bosque Saúde	BR.27	-23.6	-46.6
+Novocheboksarsk	RU.16	56.1	47.5
+Besançon	FR.27	47.2	6
+Thành phố Sông Công	VN.19	21.5	105.8	22
+Rosario	PH.40	13.6	121.2
+Khardah	IN.28	22.7	88.4
+Sakakah	SA.20	30	40.2
+Khenifra	MA.05	32.9	-5.7
+Al Manāqil	SD.38	14.2	33
+Rustavi	GE.68	41.6	45
+Jose Bonifacio	BR.27	-23.6	-46.4
+Manzanillo	CU.09	20.3	-77.1
+Yavatmāl	IN.16	20.4	78.1
+Hālīsahar	IN.28	22.9	88.4
+Serpukhov	RU.47	54.9	37.4
+Rionegro	CO.02	6.2	-75.4
+Shache	CN.13	38.4	77.2	0
+Siheungdong	KR.11	37.5	126.9
+Khanna	IN.23	30.7	76.2
+Koidu	SL.01	8.6	-11
+Norman	US.OK	35.2	-97.4
+Mosquera	CO.33	4.7	-74.2
+Ivanovskoye	RU.48	55.8	37.8
+Orekhovo-Borisovo Severnoye	RU.48	55.6	37.7
+Bento Gonçalves	BR.23	-29.2	-51.5
+Buôn Hồ	VN.66	13	108.3
+Chũ	VN.24	21.4	106.6
+Västerås	SE.25	59.6	16.6
+Seto	JP.01	35.2	137.1
+Alhambra	US.AZ	33.5	-112.1
+Titāgarh	IN.28	22.7	88.4
+Newcastle under Lyme	GB.ENG	53	-2.2
+Opole	PL.79	50.7	17.9
+Worcester	ZA.11	-33.6	19.4
+Elbląg	PL.85	54.2	19.4
+Gaojing	CN.23	31.3	121.5
+Sirajganj	BD.83	24.5	89.7
+Jequié	BR.05	-13.9	-40.1
+Płock	PL.78	52.5	19.7
+Siguatepeque	HN.04	14.6	-87.8
+Wałbrzych	PL.72	50.8	16.3
+Mykilska Borshchahivka	UA.12	50.4	30.4
+Yevlakh	AZ.68	40.6	47.2
+Al Manzalah	EG.01	31.2	31.9
+Wau	SS.09	7.7	28
+Songnan	CN.23	31.4	121.5
+Södermalm	SE.26	59.3	18.1
+Athens	US.GA	34	-83.4
+Amaigbo	NG.45	5.8	7.8
+Vila Mariana	BR.27	-23.6	-46.6
+Chiang Mai	TH.02	18.8	99
+Lafia	NG.56	8.5	8.5
+Jiangyou	CN.32	31.8	104.7
+Cikampek	ID.30	-6.4	107.5
+Mustafābād	IN.07	28.7	77.3
+Tengyue	CN.29	25	98.5
+Shajing	CN.30	22.7	113.8
+Jinfeng	CN.03	28.2	116.6
+Sancti Spíritus	CU.14	21.9	-79.4
+Mataró	ES.56	41.5	2.4
+Barretos	BR.27	-20.6	-48.6
+Kent	US.WA	47.4	-122.2
+Pakokku	MM.15	21.3	95.1
+Murom	RU.83	55.6	42
+Daska	PK.04	32.3	74.4
+Sertãozinho	BR.27	-21.1	-48
+Hāthras	IN.36	27.6	78.1
+Pulong Santa Cruz	PH.40	14.3	121.1
+Klaten	ID.07	-7.7	110.6
+Khasavyurt	RU.17	43.2	46.6
+Neftekamsk	RU.08	56.1	54.3
+Villaverde	ES.29	40.4	-3.7
+Simi Valley	US.CA	34.3	-118.8
+Bayawan	PH.07	9.4	122.8
+Shakargarh	PK.04	32.3	75.2
+Jorhat	IN.03	26.8	94.2
+Santa Cruz	PH.NCR	14.6	121
+La Victoria	VE.04	10.2	-67.3
+Pakpattan	PK.04	30.3	73.4
+Jingzhi	CN.25	36.3	119.4
+Danshui	CN.30	22.8	114.5
+Circoiscrizione V	IT.12	45.1	7.7
+Solihull	GB.ENG	52.4	-1.8
+East Los Angeles	US.CA	34	-118.2
+Lalitpur	IN.36	24.7	78.4
+Jombang	ID.08	-7.5	112.2
+Maxixe	MZ.03	-23.9	35.3
+Nakhon Ratchasima	TH.27	15	102.1
+Chinandega	NI.03	12.6	-87.1
+Al Jadīd	LY.75	27.1	14.4
+Lambaré	PY.06	-25.3	-57.6
+Iizuka	JP.07	33.6	130.7
+Hua Hin	TH.57	12.6	100
+San Carlos del Zulia	VE.23	9	-71.9
+Vilkhivskyi	UA.14	48.5	39.3
+Rafaḩ	PS.GZ	31.3	34.2
+Ampang	MY.14	3.1	101.8
+Guntakal	IN.02	15.2	77.4
+Ālā'ĕr	CN.13	40.5	81.3
+Santa Clara	US.CA	37.4	-122
+Pithampur	IN.35	22.6	75.7
+Paseh	ID.30	-7.1	107.8
+Mothīhāri	IN.34	26.6	84.9
+Koganei	JP.40	35.7	139.5
+Retiro	ES.29	40.4	-3.7
+Nossa Senhora de Fátima	CN.30	22.2	113.5	200
+Sunset Park	US.NY	40.6	-74
+Topeka	US.KS	39	-95.7
+Orléans	CA.08	45.5	-75.5
+Paek'ak	KP.15	39.5	125.6
+Huicheng	CN.30	23	116.3
+Puerto Ayacucho	VE.01	5.7	-67.6
+Gashua	NG.44	12.9	11
+Les Cayes	HT.12	18.2	-73.7
+Salerno	IT.04	40.7	14.8
+Savannakhet	LA.20	16.6	104.8
+Munūf	EG.09	30.5	30.9
+Watford	GB.ENG	51.7	-0.4
+Guará	BR.07	-15.8	-48
+Giresun	TR.28	40.9	38.4
+Xiazhen	CN.25	34.8	117.1
+Chaeryŏng-ni	KP.15	38.7	125.2
+Kastamonu	TR.37	41.4	33.8
+Kanhangad	IN.13	12.3	75.1
+‘Ajlūn	JO.20	32.3	35.8
+Derince	TR.41	40.8	29.8
+Sukawati	ID.02	-8.5	115
+Jagdalpur	IN.37	19.1	82
+Kuopio	FI.11	62.9	27.7
+Bang Sue	TH.40	13.8	100.5
+Mailsi	PK.04	29.8	72.2
+Los Ángeles	CL.06	-37.5	-72.4
+Haimen	CN.30	23.2	116.6
+Karabük	TR.89	41.2	32.6
+Ntuzuma	ZA.02	-29.7	30.9
+Tsuruoka	JP.44	38.7	139.8
+Saint Peters	GB.ENG	51.4	1.4
+Barbacena	BR.15	-21.2	-43.8
+Uruma	JP.47	26.4	127.9
+Debre Tabor	ET.46	11.8	38
+Sakiet ed Daier	TN.32	34.8	10.8
+Nzega	TZ.17	-4.2	33.2
+Abilene	US.TX	32.4	-99.7
+Ban Samae Dam	TH.40	13.6	100.4
+Shahecheng	CN.10	36.9	114.5
+Kumbo	CM.07	6.2	10.7
+Ottawa South	CA.08	45.4	-75.7
+Az Zulfī	SA.10	26.3	44.8
+Bălţi	MD.60	47.8	27.9
+Dokri	PK.05	27.4	68.1
+Tyoply Stan	RU.48	55.6	37.5
+Willemstad	CW.	12.1	-68.9	268
+Sultan Kudarat	PH.14	7.2	124.3
+Jagādhri	IN.10	30.2	77.3
+Huixquilucan	MX.15	19.4	-99.4
+Arapongas	BR.18	-23.4	-51.4
+Semnan	IR.25	35.6	53.4
+León	ES.55	42.6	-5.6
+San Francisco de Macorís	DO.06	19.3	-70.3
+Yushu	CN.05	44.8	126.5
+Yuanlin	TW.04	24	120.6
+Santa Tecla	SV.05	13.7	-89.3
+Sorriso	BR.14	-12.5	-55.7
+Ciudad Valles	MX.24	22	-99	12
+Ouahigouya	BF.10	13.6	-2.4
+Poblacion	PH.NCR	14.4	121
+Kashihara-shi	JP.28	34.5	135.8
+Ashmūn	EG.09	30.3	31
+Ağrı	TR.04	39.7	43
+Leeuwarden	NL.02	53.2	5.8
+Bến Tre	VN.86	10.2	106.4
+Monza	IT.09	45.6	9.3
+New Mirpur City	PK.06	33.1	73.8
+Chía	CO.33	4.9	-74.1
+Olanchito	HN.18	15.5	-86.6
+Koreatown	US.CA	34.1	-118.3
+Targówek	PL.78	52.3	21
+Lecheng	CN.30	25.1	113.4
+Nancun	CN.25	36.5	120.1
+Marand	IR.33	38.4	45.8
+As Sinbillāwayn	EG.01	30.9	31.5
+Crawley	GB.ENG	51.1	-0.2
+Rudnyy	KZ.13	53	63.1
+Magangué	CO.35	9.2	-74.8
+Itaguaí	BR.21	-22.9	-43.8
+Bemowo	PL.78	52.3	20.9
+Metz	FR.44	49.1	6.2
+Jiupu	CN.19	41.1	123
+Dārjiling	IN.28	27	88.3
+Baoshan	CN.08	46.6	131.4
+Salvaleón de Higüey	DO.10	18.6	-68.7
+Butanta	BR.27	-23.6	-46.7
+Thaton	MM.13	16.9	97.4
+Budapest III. kerület	HU.05	47.5	19
+Kurichchi	IN.25	11	77
+Lumajang	ID.08	-8.1	113.2
+Ise	JP.23	34.5	136.7
+Hagonoy	PH.03	14.8	120.7
+Samandağ	TR.31	36.1	36
+Caraguatatuba	BR.27	-23.6	-45.4
+Birigui	BR.27	-21.3	-50.3
+Pinsk	BY.01	52.1	26.1
+Telde	ES.53	28	-15.4
+Indramayu	ID.30	-6.3	108.3
+Relizane	DZ.51	35.7	0.6
+Bordj el Kiffan	DZ.01	36.7	3.2
+Manas	KG.03	40.9	73
+Kirishima	JP.18	31.7	130.8
+Orizaba	MX.30	18.9	-97.1
+Luoyang	CN.30	23.2	114.3
+Toba Tek Singh	PK.04	31	72.5
+Honmachi	JP.21	32.5	130.6
+Wolfsburg	DE.06	52.4	10.8
+Niihama	JP.05	34	133.3
+Umuarama	BR.18	-23.8	-53.3
+Jiaohe	CN.05	43.7	127.3
+Igarassu	BR.30	-7.8	-34.9
+Tsaritsyno	RU.48	55.6	37.7
+Dos Hermanas	ES.51	37.3	-5.9
+Ajapnyak	AM.11	40.2	44.5
+Tabuk	PH.15	17.4	121.4
+Dam Dam	IN.28	22.6	88.4
+Hoima	UG.W	1.4	31.4
+Wuda	CN.20	39.5	106.7
+Az Zubayr	IQ.02	30.4	47.7
+Schöneberg	DE.16	52.5	13.3
+Beppu	JP.30	33.3	131.5
+Hardoī	IN.36	27.4	80.1
+Behbahān	IR.15	30.6	50.2
+Itatiba	BR.27	-23	-46.8
+Huangzhou	CN.12	30.4	114.8
+Sheepshead Bay	US.NY	40.6	-73.9
+Puruliya	IN.28	23.3	86.4
+Ubon Ratchathani	TH.75	15.2	104.8
+Virginia	ZA.03	-28.1	26.9
+Brits	ZA.10	-25.6	27.8
+Recklinghausen	DE.07	51.6	7.2
+Zhoucun	CN.25	36.8	117.8
+Cherkessk	RU.27	44.2	42
+Haveli Lakha	PK.04	30.5	73.7
+Al Maḩmūdīyah	IQ.07	33.1	44.4
+Maastricht	NL.05	50.8	5.7
+Amherst	US.NY	43	-78.8
+Tekirdağ	TR.59	41	27.5
+Shahr-e Ṣadrā	IR.07	29.8	52.5
+Victorville	US.CA	34.5	-117.3
+Burton upon Trent	GB.ENG	52.8	-1.6
+Calumpit	PH.03	14.9	120.8
+Lat Phrao	TH.40	13.8	100.6
+Göttingen	DE.06	51.5	9.9
+Titiwangsa	MY.14	3.2	101.7
+Phasi Charoen	TH.40	13.7	100.4
+Presnenskiy	RU.48	55.8	37.6
+Veshnyaki	RU.48	55.7	37.8
+Zābol	IR.04	31	61.5
+Kaya	BF.05	13.1	-1.1
+Xiangcheng	CN.29	25.5	100.6
+Dharmavaram	IN.02	14.4	77.7
+Gokalpur	IN.07	28.7	77.3
+Ādīgrat	ET.53	14.3	39.5
+Kotamobagu	ID.31	0.7	124.3
+Carora	VE.13	10.2	-70.1
+Vallejo	US.CA	38.1	-122.3
+Bhadreswar	IN.28	22.8	88.3
+Dorūd	IR.23	33.5	49.1
+Bern	CH.BE	46.9	7.4
+San Pedro de la Paz	CL.06	-36.8	-73.1
+Nagaon	IN.03	26.4	92.7
+Lahti	FI.07	61	25.7
+Vejalpur	IN.09	22.7	73.6
+Longshui	CN.33	29.6	105.8
+Siracusa	IT.15	37.1	15.3
+Mubende	UG.C	0.6	31.4
+Stara Zagora	BG.59	42.4	25.6
+Ondjiva	AO.07	-17.1	15.7
+Alberton	ZA.06	-26.3	28.1
+Gràcia	ES.56	41.4	2.2
+Chikmagalūr	IN.19	13.3	75.8
+Ekibastuz	KZ.11	51.7	75.3
+Algeciras	ES.51	36.1	-5.5
+Lafayette	US.LA	30.2	-92
+Lianhe	CN.08	47.1	129.3
+Chico	US.CA	39.7	-121.8
+Bhadrak	IN.21	21.1	86.5
+Bagé	BR.23	-31.3	-54.1
+North Stamford	US.CT	41.1	-73.5
+Bergamo	IT.09	45.7	9.7
+Ruse	BG.53	43.8	26
+Sawai Madhopur	IN.24	26	76.3
+Chơn Thành	VN.75	11.4	106.6
+Ambikāpur	IN.37	23.1	83.2
+Eunápolis	BR.05	-16.4	-39.6
+Apalit	PH.03	15	120.8
+Hartford	US.CT	41.8	-72.7
+Bukittinggi	ID.24	-0.3	100.4
+Dolisie	CG.07	-4.2	12.7
+Zyuzino	RU.48	55.7	37.6
+Ejido	VE.14	8.5	-71.2
+Berkeley	US.CA	37.9	-122.3
+Nova Lima	BR.15	-20	-43.8
+Plaridel	PH.03	14.9	120.9
+West Palm Beach	US.FL	26.7	-80.1
+Kashiwara	JP.28	34.5	135.8
+Uruguaiana	BR.23	-29.8	-57.1
+Ikoma	JP.28	34.7	135.7
+Heilbronn	DE.01	49.1	9.2
+El Mourouj	TN.27	36.7	10.2
+Ţūz Khūrmātū	IQ.18	34.9	44.6
+Trento	IT.17	46.1	11.1
+Shahdad Kot	PK.05	27.8	67.9
+Catchiungo	AO.08	-12.6	16.2
+Ingolstadt	DE.02	48.8	11.4
+Toa Payoh New Town	SG.00	1.3	103.8	58
+Lichuan	CN.12	30.3	108.8
+Bukit Bintang	MY.14	3.1	101.7
+La Concepción	VE.23	10.6	-71.8
+Ulm	DE.01	48.4	10
+Mandoli	IN.07	28.7	77.3
+San Carlos	VE.08	9.7	-68.6
+Włocławek	PL.73	52.6	19.1
+Allentown	US.PA	40.6	-75.5
+Satara	IN.16	17.7	74
+Bao'an Centre	CN.30	22.6	113.9
+Charsadda	PK.03	34.1	71.7
+Fernando de la Mora	PY.06	-25.3	-57.5
+Chūru	IN.24	28.3	75
+Perugia	IT.18	43.1	12.4
+Gangāpur	IN.24	26.5	76.7
+Zhujing	CN.23	30.9	121.2
+Bồ Đề	VN.01	21.1	105.9
+Guelma	DZ.23	36.5	7.4
+Cabudwaaq	SO.05	6.2	46.2
+Cheremushky	UA.17	46.4	30.7
+Dubai Marina	AE.03	25.1	55.1
+Gereida	SD.49	11.3	25.1
+International City	AE.03	25.2	55.4
+Nabatîyé et Tahta	LB.07	33.4	35.5
+Orekhovo-Zuyevo	RU.47	55.8	39
+Rustaq	OM.02	23.4	57.4
+Solntsevo	RU.48	55.6	37.4
+Zhaoyuan	CN.25	37.4	120.4
+Madhyapur Thimi	NP.3	27.7	85.4
+Saint-Louis-de-Terrebonne	CA.10	45.7	-73.8
+Evansville	US.IN	38	-87.6	14
+Bonon	CI.96	6.9	-6
+Bottrop	DE.07	51.5	6.9
+Ghotki	PK.05	28	69.3
+Kwekwe	ZW.02	-18.9	29.8
+Malindi	KE.23	-3.2	40.1
+Ban I Chang	TH.52	13.7	99.9
+Rize	TR.53	41	40.5
+Almirante Tamandaré	BR.18	-25.3	-49.3
+Palm Bay	US.FL	28	-80.6
+Ann	MM.01	19.8	94
+Leiden	NL.11	52.2	4.5
+Thon Buri	TH.40	13.7	100.5
+Ajax	CA.08	43.9	-79
+Bergedorf	DE.04	53.5	10.2
+Sambrial	PK.04	32.5	74.4
+Pescara	IT.01	42.5	14.2
+Modakeke	NG.42	7.4	4.3
+Nobeoka	JP.25	32.6	131.7
+Silang	PH.40	14.2	121
+Amanfrom	GH.01	5.5	-0.4
+Marituba	BR.16	-1.4	-48.3
+Moḩammad Shahr	IR.44	35.8	50.9
+Paulo Afonso	BR.05	-9.4	-38.2
+Īẕeh	IR.15	31.8	49.9
+Nazilli	TR.09	37.9	28.3
+Daitō	JP.32	34.7	135.6
+Hòa Cường	VN.48	16	108.2
+Lira	UG.N	2.2	32.9
+Pforzheim	DE.01	48.9	8.7
+Salihli	TR.45	38.5	28.1
+Arabkir	AM.11	40.2	44.5
+Port Dickson	MY.05	2.5	101.8
+Berkane	MA.02	34.9	-2.3
+Catanduva	BR.27	-21.1	-49
+Dordrecht	NL.11	51.8	4.7
+Battambang	KH.29	13.1	103.2
+Offenbach	DE.05	50.1	8.8
+Kitami	JP.12	43.8	143.9
+Vĩnh Yên	VN.25	21.3	105.6
+Madhavaram	IN.25	13.1	80.2
+Cagua	VE.04	10.2	-67.5
+Fujairah	AE.04	25.1	56.3
+Mandimba	MZ.07	-14.4	35.7
+Reykjavík	IS.39	64.1	-21.9
+Dohad	IN.09	22.8	74.3
+Cheltenham	GB.ENG	51.9	-2.1
+Huaraz	PE.02	-9.5	-77.5
+Santa Coloma de Gramenet	ES.56	41.5	2.2
+Santana	BR.03	-0	-51.2
+Araxá	BR.15	-19.6	-46.9
+Piraquara	BR.18	-25.4	-49.1
+Barshi	IN.16	18.2	75.7
+Bắc Quang	VN.08	22.5	104.9	22
+Xunchang	CN.32	28.5	104.7
+Hưng Yên	VN.33	20.6	106.1
+Miramar	MX.28	22.4	-97.9	65
+Bremerhaven	DE.03	53.6	8.6
+Queenstown	ZA.05	-31.9	26.9
+Nanbin	CN.33	30	108.1
+Bandar-e Anzalī	IR.08	37.5	49.5
+Khlong Luang	TH.39	14.1	100.6
+Ādilābād	IN.40	19.7	78.5
+Fargo	US.ND	46.9	-96.8
+Brugge	BE.VLG	51.2	3.2
+Jhunjhunūn	IN.24	28.1	75.4
+Iguala de la Independencia	MX.12	18.3	-99.5
+Sarandi	BR.18	-23.4	-51.9
+Zomba	MW.S	-15.4	35.3
+Sepatan	ID.30	-6.1	106.6
+Malita	PH.11	6.4	125.6
+Zielona Góra	PL.76	51.9	15.5
+Luodian	CN.23	31.4	121.3
+Jetpur	IN.09	21.8	70.6
+Tsentralno-Miskyi	UA.05	48.3	38
+Uppal Kalan	IN.40	17.4	78.6
+São Lourenço da Mata	BR.30	-8	-35
+Maghāghah	EG.10	28.6	30.8
+Pita Kotte	LK.36	6.9	79.9
+Guiguinto	PH.03	14.8	120.9
+Gudivāda	IN.02	16.4	81
+Setúbal	PT.19	38.5	-8.9
+Torrejón de Ardoz	ES.29	40.5	-3.5
+Aizu-Wakamatsu	JP.08	37.5	139.9
+Bama	NG.27	11.5	13.7
+Ilobu	NG.42	7.8	4.5
+Manolo Fortich	PH.10	8.4	124.9
+Itabira	BR.15	-19.6	-43.2
+Kiến An	VN.31	20.8	106.6
+Jandira	BR.27	-23.5	-46.9
+Guaratinguetá	BR.27	-22.8	-45.2
+San Rafael	AR.13	-34.6	-68.3
+Shaoshan	CN.11	27.9	112.5
+Troparëvo	RU.48	55.7	37.5
+Bārān	IN.24	25.1	76.5
+Narmadapuram	IN.35	22.7	77.7
+Amreli	IN.09	21.6	71.2
+Nakhon Pathom	TH.53	13.8	100
+Kakegawa	JP.37	34.8	138
+Manfalūţ	EG.17	27.3	31
+Handa	JP.01	34.9	136.9
+Wushan	CN.33	31.1	109.9
+Friedrichshain	DE.16	52.5	13.5
+Abomey	BJ.18	7.2	2
+Sokodé	TG.22	9	1.1
+Araguari	BR.15	-18.6	-48.2
+Tarnów	PL.77	50	21
+Bangkok Noi	TH.40	13.8	100.5
+Jalingo	NG.43	8.9	11.4
+Raposo Tavares	BR.27	-23.6	-46.8
+Saanich	CA.02	48.5	-123.4
+Ibanda	UG.W	-0.1	30.5
+Bairro da Penha	BR.27	-23.4	-46.3
+Nyíregyháza	HU.18	48	21.7
+Sano	JP.38	36.3	139.6
+Karatsu	JP.33	33.4	130
+Achinsk	RU.91	56.3	90.5
+Pudukkottai	IN.25	10.4	78.8
+Shunyi	CN.22	40.1	116.6
+Rotherham	GB.ENG	53.4	-1.4
+Ciudad de Villa de Álvarez	MX.08	19.3	-103.7
+Banyuwangi	ID.08	-8.2	114.4
+Rouiba	DZ.01	36.7	3.3
+Tebingtinggi	ID.26	3.3	99.2
+Tigwav	HT.11	18.4	-72.9
+Narasaraopet	IN.02	16.2	80
+Lisala	CD.25	2.2	21.5
+Badin	PK.05	24.7	68.8
+Banfora	BF.02	10.6	-4.8
+Punta Arenas	CL.10	-53.2	-70.9
+Kadoma	ZW.05	-18.3	29.9
+Midsayap	PH.12	7.2	124.5
+Camboriú	BR.26	-27	-48.7
+Pyin Oo Lwin	MM.08	22	96.5
+Clearwater	US.FL	28	-82.8
+Himamaylan	PH.06	10.1	122.9
+Independence	US.MO	39.1	-94.4
+Heroica Guaymas	MX.26	27.9	-110.9
+Kedungwuni	ID.07	-7	109.6
+Ilebo	CD.18	-4.3	20.6
+Kristiansand	NO.42	58.1	8
+Longjing	CN.05	42.8	129.4
+Kroonstad	ZA.03	-27.7	27.2
+Remscheid	DE.07	51.2	7.2
+Billings	US.MT	45.8	-108.5
+Möng Yang	MM.11	21.8	99.7
+Čačak	RS.SE	43.9	20.3
+Ann Arbor	US.MI	42.3	-83.7
+Los Baños	PH.40	14.2	121.2
+Duekoué	CI.78	6.7	-7.3
+Higashikurume	JP.40	35.8	139.5
+Rishra	IN.28	22.7	88.3
+Pinhais	BR.18	-25.4	-49.2
+Kyzyl	RU.79	51.7	94.4
+Cadiz	ES.51	36.5	-6.3
+Dąbrowa Górnicza	PL.83	50.3	19.2
+Passos	BR.15	-20.7	-46.6
+Fāqūs	EG.14	30.7	31.8
+Tacurong	PH.12	6.7	124.7
+Hōfu	JP.45	34	131.6
+Gabela	AO.06	-10.9	14.4
+Serangoon	SG.00	1.4	103.9	58
+Serangoon New Town	SG.00	1.4	103.9	58
+Funza	CO.33	4.7	-74.2
+Merauke	ID.PS	-8.5	140.4
+Baripāda	IN.21	21.9	86.7
+Kōnosu	JP.34	36.1	139.5
+Soreang	ID.30	-7	107.5
+Smolyanskyi	UA.05	48	37.7
+Noord	NL.07	52.4	4.9
+Dinaig	PH.14	7.2	124.2
+Manp’o	KP.01	41.2	126.3
+Muktsar	IN.23	30.5	74.5
+El Monte	US.CA	34.1	-118
+Tubarão	BR.26	-28.5	-49
+Forlì	IT.05	44.2	12
+Azamgarh	IN.36	26.1	83.2
+Santa Maria	BR.07	-16	-48
+Masaka	UG.C	-0.3	31.7
+Cờ Đỏ	VN.92	10.1	105.4
+Taldykorgan	KZ.12510144	45	78.4
+Moncloa-Aravaca	ES.29	40.4	-3.7
+Gulin	CN.32	28	105.8
+Al Majaz	AE.06	25.3	55.4
+Thung Khru	TH.40	13.6	100.5
+Barnāla	IN.23	30.4	75.5
+Yelahanka	IN.19	13.1	77.6
+Pattaya	TH.46	12.9	100.9
+Chittorgarh	IN.24	24.9	74.6
+Chenggu	CN.26	33.1	107.3
+Harlem	US.NY	40.8	-73.9
+Orléans	FR.24	47.9	1.9
+Rouen	FR.28	49.4	1.1
+Tinsukia	IN.03	27.5	95.4
+Westminster	US.CO	39.8	-105
+Dasha	CN.30	23.1	113.4
+Yakeshi	CN.20	49.3	120.7
+Ipiranga	BR.27	-23.6	-46.6
+Makumbako	TZ.30	-8.8	34.8
+Khargone	IN.35	21.8	75.6
+Mariara	VE.07	10.3	-67.7
+Digos	PH.11	6.7	125.4
+Tshilenge	CD.22	-11	22.9
+Aïn Beïda	DZ.29	35.8	7.4
+Andīsheh	IR.26	35.7	51.3
+Shahre Jadide Andisheh	IR.26	35.7	51
+Breves	BR.16	-1.7	-50.5
+Alcobendas	ES.29	40.5	-3.6
+Kissidougou	GN.F	9.2	-10.1
+San Tung Chung Hang	HK.NIS	22.3	113.9
+Taganskiy	RU.48	55.7	37.7
+Round Rock	US.TX	30.5	-97.7
+Noginsk	RU.47	55.9	38.4
+Tinaquillo	VE.08	9.9	-68.3
+Wilmington	US.NC	34.2	-77.9
+Cavite City	PH.40	14.5	120.9
+Campo Grande	BR.27	-23.7	-46.7
+East Harlem	US.NY	40.8	-73.9
+Formosa	BR.29	-15.5	-47.3
+Tandil	AR.01	-37.3	-59.1
+Zoetermeer	NL.11	52.1	4.5
+São Gonçalo do Amarante	BR.22	-5.8	-35.3
+Sri Jayewardenepura Kotte	LK.36	6.9	79.9
+Nasushiobara	JP.38	37	140.1
+Várzea Paulista	BR.27	-23.2	-46.8
+Baisha	CN.33	29.1	106.1
+Banī Mazār	EG.10	28.5	30.8
+Taunsa	PK.04	30.7	70.7
+Urasoe	JP.47	26.3	127.7
+Santana	BR.27	-23.5	-46.6
+Yelets	RU.43	52.6	38.5
+Suan Luang	TH.40	13.7	100.7
+Parla	ES.29	40.2	-3.8
+Mỹ Hào	VN.33	20.9	106.1
+Anliu	CN.30	23.7	115.7
+Ribeirão Pires	BR.27	-23.7	-46.4
+Recanto das Emas	BR.07	-15.9	-48.1
+Chunga	ZM.09	-15.3	28.3
+Bīshah	SA.11	20	42.6
+Novo-Peredelkino	RU.48	55.6	37.3
+Baidyabāti	IN.28	22.8	88.3
+Okigwe	NG.28	5.8	7.4
+Ar Rifā‘	BH.17	26.1	50.6
+Kasese	UG.W	0.2	30.1
+Tianfu	CN.25	37.3	122.1
+Arvada	US.CO	39.8	-105.1
+Otaru	JP.12	43.2	141
+Tayabas	PH.40	14	121.6
+Inkisi	CD.08	-5.1	15.1
+Iriga City	PH.05	13.4	123.4
+Thornhill	CA.08	43.8	-79.4
+Vacoas	MU.17	-20.3	57.5
+Beaumont	US.TX	30.1	-94.1
+Vlorë	AL.51	40.5	19.5
+Sanxia	TW.03	24.9	121.4
+Provo	US.UT	40.2	-111.7
+Tucuruí	BR.16	-3.8	-49.7
+Bastī	IN.36	26.8	82.7
+Peoria	US.IL	40.7	-89.6
+Ezeiza	AR.01	-34.9	-58.5
+Lasnamäe	EE.01	59.4	24.9
+Xiva	UZ.05	41.4	60.4
+Amasya	TR.05	40.7	35.8
+Mendoza	AR.13	-32.9	-68.8
+Balkh	AF.30	36.8	66.9
+Cubatão	BR.27	-23.9	-46.4
+Mingshui	CN.25	36.7	117.5
+Vila Medeiros	BR.27	-23.5	-46.6
+Phong Điền	VN.46	16.6	107.4
+Nova Serrana	BR.15	-19.9	-45
+Wang Thonglang	TH.40	13.8	100.6
+Carlsbad	US.CA	33.2	-117.4
+Mandera	KE.33	3.9	41.9
+Qiaotou	CN.06	36.9	101.7
+Gyumri	AM.07	40.8	43.8
+Silopi	TR.80	37.2	42.5
+Gangavati	IN.19	15.4	76.5
+Ambur	IN.25	12.8	78.7
+Tangará da Serra	BR.14	-14.6	-57.5
+Gorzów Wielkopolski	PL.76	52.7	15.2
+Simões Filho	BR.05	-12.8	-38.4
+Giridih	IN.38	24.2	86.3
+Phool Nagar	PK.04	31.2	73.9
+Quezon	PH.10	7.7	125.1
+Aryanah	TN.38	36.9	10.2
+Tungipara	BD.81	22.9	89.9
+Ichinoseki	JP.16	38.9	141.1
+Khenchela	DZ.47	35.4	7.1
+Khon Kaen	TH.22	16.4	102.8
+Odessa	US.TX	31.8	-102.4
+Catalão	BR.29	-18.2	-47.9
+Tando Muhammad Khan	PK.05	25.1	68.5
+Springfield	US.IL	39.8	-89.6
+Somaroboro	ZA.07	-25.3	28.8
+Guadalajara de Buga	CO.29	3.9	-76.3
+Pamanukan	ID.30	-6.3	107.8
+Codó	BR.13	-4.5	-43.9
+Pardīs	IR.26	35.7	51.8
+Pleiku	VN.52	14	108
+Downey	US.CA	33.9	-118.1
+Lower Hutt	NZ.G2	-41.2	174.9
+Yuyao	CN.02	30.1	121.1
+Hatsukaichi	JP.11	34.4	132.3
+Rānyah	IQ.05	36.3	44.9
+Tung Chung	HK.NIS	22.3	113.9
+Salto	UY.15	-31.4	-58
+Korolyov	UA.27	50.2	28.7
+Siirt	TR.74	37.9	41.9
+Zhaozhou	CN.08	45.7	125.3
+Ochakovo-Matveyevskoye	RU.48	55.7	37.4
+Villa Lugano	AR.07	-34.7	-58.5
+Punta Cardón	VE.11	11.7	-70.2
+Akishima	JP.40	35.7	139.4
+Itacoatiara	BR.04	-3.1	-58.4
+Chililabombwe	ZM.08	-12.4	27.8
+Rivière-des-Prairies–Pointe-aux-Trembles	CA.10	45.6	-73.6
+Worthing	GB.ENG	50.8	-0.4
+Navojoa	MX.26	27.1	-109.4
+Offa	NG.30	8.1	4.7
+Tobolsk	RU.78	58.2	68.3
+Tōkai	JP.01	35	136.9
+Wardha	IN.16	20.7	78.6
+Wansheng	CN.33	29	106.9
+Pattoki	PK.04	31	73.9
+Wayaobu	CN.26	37.1	109.7
+Hikone	JP.35	35.2	136.2
+Nagahama	JP.35	35.4	136.3
+Pingshan	CN.30	23	114.7
+Songyuan	CN.05	45.1	124.8
+Maba	CN.30	24.7	113.6
+Fujimino	JP.34	35.9	139.5
+Doncaster	GB.ENG	53.5	-1.1
+Bình Thủy	VN.92	10.1	105.7
+Dumaguete	PH.07	9.3	123.3
+Budapest XIII. kerület	HU.05	47.5	19.1
+Nippes	DE.07	51	7
+Jaén	ES.51	37.8	-3.8
+Chengqiao	CN.23	31.6	121.4
+Chorzów	PL.83	50.3	19
+Porz am Rhein	DE.07	50.9	7.1
+Louga	SN.13	15.6	-16.2
+Elmhurst	US.NY	40.7	-73.9
+Hoàng Mai	VN.40	19.3	105.7
+Yaritagua	VE.22	10.1	-69.1
+Shahdadpur	PK.05	25.9	68.6
+Itumbiara	BR.29	-18.4	-49.2
+Khwisero	KE.20	0.2	34.6
+Costa Mesa	US.CA	33.6	-117.9
+Jauharabad	PK.04	32.3	72.3
+Miami Gardens	US.FL	25.9	-80.2
+Bagrām	AF.40	35	69.3
+Chesterfield	GB.ENG	53.2	-1.4
+North Peoria	US.IL	40.7	-89.6
+Shchyolkovo	RU.47	55.9	38
+Al Fashn	EG.18	28.8	30.9
+Fairfield	US.CA	38.2	-122
+Guanabacoa	CU.02	23.1	-82.3
+Hammanskraal	ZA.10	-25.4	28.3
+Ōshū	JP.16	39.1	141.2
+Taourirt	MA.02	34.4	-2.9
+Ţalkhā	EG.01	31.1	31.4
+Neili	TW.04	25	121.3
+Vihari	PK.04	30	72.4
+Taonan	CN.05	45.3	122.8
+Youkaichi	JP.35	35.1	136.2
+Kazo	JP.34	36.1	139.6
+Santa Lucía Cotzumalguapa	GT.06	14.3	-91
+Jönköping	SE.08	57.8	14.2
+City of Port Phillip	AU.07	-37.8	144.9
+Tadepalligudem	IN.02	16.8	81.5
+Haikou	CN.29	24.8	102.6
+Lansing	US.MI	42.7	-84.6
+Chanduasi	IN.36	28.5	78.8
+Bagaha	IN.34	27.1	84.1
+Nefteyugansk	RU.32	61.1	72.6
+Reutlingen	DE.01	48.5	9.2
+Bushwick	US.NY	40.7	-73.9
+Upata	VE.06	8	-62.4
+Shaowu	CN.07	27.3	117.5
+Mengmao	CN.29	24	97.9
+Lawang	ID.08	-7.8	112.7
+Bouskoura	MA.06	33.4	-7.7
+Satu Mare	RO.32	47.8	22.9
+Itanhaém	BR.27	-24.2	-46.8
+Kaiyuan	CN.19	42.5	124
+Kisii	KE.25	-0.7	34.8
+Petržalka	SK.02	48.1	17.1
+Kāzerūn	IR.07	29.6	51.7
+Ermelino Matarazzo	BR.27	-23.5	-46.5
+Achalpur	IN.16	21.3	77.5
+Planaltina	BR.29	-15.5	-47.6
+Guanare	VE.18	9	-69.7
+Wuzhishan	CN.31	18.8	109.5
+Gravesend	US.NY	40.6	-74
+Rochester	US.MN	44	-92.5
+Gondal	IN.09	22	70.8
+Chichawatni	PK.04	30.5	72.7
+Farīdpur	BD.81	23.6	89.8
+Apopa	SV.10	13.8	-89.2
+Carmona	PH.40	14.3	121.1
+Laoag	PH.01	18.2	120.6
+Elgin	US.IL	42	-88.3
+Dharashiv	IN.16	18.2	76
+Xigang	CN.21	38.6	106.3
+Chóngfú	CN.02	30.5	120.4
+Taipa	MO.11875159	22.2	113.6
+Port Blair	IN.01	11.7	92.7
+Minatitlán	MX.30	18	-94.6
+Esuk Oron	NG.21	4.8	8.3
+Atbara	SD.53	17.7	34
+Vicenza	IT.20	45.5	11.5
+Ciudad Guzmán	MX.14	19.7	-103.5
+Ballarat	AU.07	-37.6	143.8
+Tocoa	HN.03	15.7	-86
+West Jordan	US.UT	40.6	-111.9
+Bagalkot	IN.19	16.2	75.7
+Lomas de Zamora	AR.01	-34.8	-58.4
+Yeoju	KR.13	37.3	127.6
+Dūmā	SY.08	33.6	36.4
+Winterthur	CH.ZH	47.5	8.7
+Novokuybyshevsk	RU.65	53.1	49.9
+Bou Saâda	DZ.27	35.2	4.2
+Abnūb	EG.17	27.3	31.2
+Qūchān	IR.42	37.1	58.5
+Manacapuru	BR.04	-3.3	-60.6
+Kuningan	ID.30	-7	108.5
+Suriāpet	IN.40	17.1	79.6
+Kandy	LK.29	7.3	80.6
+Zefta	EG.05	30.7	31.2
+Bangaon	IN.28	23	88.8
+Inglewood	US.CA	34	-118.4
+Kilis	TR.90	36.7	37.1
+Terrebonne	CA.10	45.7	-73.6
+Kyimyindine	MM.17	16.8	96.1
+Set Ka Lay	MM.17	16.8	96.1
+Chelmsford	GB.ENG	51.7	0.5
+Marzahn	DE.16	52.5	13.6
+Chiquimula	GT.04	14.8	-89.5
+Cileunyi	ID.30	-6.9	107.8
+Ashoknagar Kalyangarh	IN.28	22.9	88.6
+Mongu	ZM.01	-15.2	23.1
+Mulhouse	FR.44	47.8	7.3
+Al Fqih Ben Çalah	MA.05	32.5	-6.7
+Pulilan	PH.03	14.9	120.8
+Beau Bassin-Rose Hill	MU.17	-20.2	57.5
+Tuscaloosa	US.AL	33.2	-87.6
+Sogamoso	CO.36	5.7	-72.9
+Mbale	UG.E	1.1	34.2
+Sainte-Foy	CA.10	46.8	-71.3
+Sainte-Foy–Sillery–Cap-Rouge	CA.10	46.8	-71.3
+Montreuil	FR.11	48.9	2.4
+Terni	IT.18	42.6	12.6
+Deesa	IN.09	24.3	72.2
+Navadwīp	IN.28	23.4	88.4
+Maran	MY.06	3.6	102.8
+Nandurbar	IN.16	21.4	74.2
+Kasuga	JP.07	33.5	130.5
+Nsukka	NG.47	6.9	7.4
+Nguru	NG.44	12.9	10.5
+Mabopane	ZA.06	-25.5	28.1
+Namur	BE.WAL	50.5	4.9
+Cambé	BR.18	-23.3	-51.3
+Encheng	CN.30	22.2	112.3
+Herzliya	IL.05	32.2	34.8
+Turhal	TR.60	40.4	36.1
+Gò Vấp	VN.79	10.8	106.7
+Richardson	US.TX	32.9	-96.7
+Bokhtar	TJ.02	37.8	68.8
+Hadejia	NG.39	12.5	10
+Zhuji	CN.02	29.7	120.2
+Perpignan	FR.76	42.7	2.9
+Lowell	US.MA	42.6	-71.3
+Lavras	BR.15	-21.2	-45
+São Pedro da Aldeia	BR.21	-22.8	-42.1
+East Independence	US.MO	39.1	-94.4
+Caen	FR.28	49.2	-0.4
+Açailândia	BR.13	-4.9	-47.5
+Kyivskyi	UA.18	49.6	34.5
+Borāzjān	IR.22	29.3	51.2
+Gresham	US.OR	45.5	-122.4
+Yenangyaung	MM.15	20.5	94.9
+Antioch	US.CA	38	-121.8
+Manzini	SZ.03	-26.5	31.4
+Paulínia	BR.27	-22.8	-47.2
+St. John's	CA.05	47.6	-52.7
+Delicias	ES.52	41.6	-0.9
+Masindi	UG.W	1.7	31.7
+Matsutō	JP.15	36.5	136.6
+Cambridge	US.MA	42.4	-71.1
+Kuchlagh	PK.02	30.4	66.9
+Sultānpur	IN.36	26.3	82.1
+Delhi Cantonment	IN.07	28.6	77.1
+Bayugan	PH.13	8.8	125.8
+Firozpur	IN.23	30.9	74.6
+High Point	US.NC	36	-80
+Datun	CN.04	34.8	116.9
+Manchester	US.NH	43	-71.5
+Bāneh	IR.16	36	45.9
+Gulshan	BD.81	23.8	90.4
+Geylang	SG.00	1.3	103.9	58
+Kresek	ID.30	-6.1	106.4
+Bender	MD.62	46.8	29.5
+Mbombela	ZA.07	-25.5	31
+Rodenkirchen	DE.07	50.9	7
+Sembawang Estate	SG.00	1.5	103.8	58
+Gabès	TN.29	33.9	10.1
+Orkney	ZA.10	-27	26.7
+Qingnian	CN.25	36.8	115.7
+Temecula	US.CA	33.5	-117.1
+An Nu‘mānīyah	IQ.16	32.6	45.4
+Kufa	IQ.17	32.1	44.4
+Lucapa	AO.17	-8.4	20.7
+Mendip	GB.ENG	51.2	-2.6
+Noyabrsk	RU.87	63.2	75.4
+Qal‘at Sukkar	IQ.09	31.9	46.1
+Ressano Garcia	MZ.04	-25.4	32
+Sengerema	TZ.12	-2.7	32.6
+Bataysk	RU.61	47.1	39.8
+Pisa	IT.16	43.7	10.4
+Linshui	CN.10	36.4	114.2
+Kamagaya	JP.04	35.8	140
+Sutton Coldfield	GB.ENG	52.6	-1.8
+Hailun	CN.08	47.4	126.9
+Maramag	PH.10	7.8	125
+Kecskemét	HU.01	46.9	19.7
+Seversk	RU.75	56.6	84.9
+Ciamis	ID.30	-7.3	108.4
+Murrieta	US.CA	33.6	-117.2
+Brovary	UA.13	50.5	30.8
+Santo Antônio de Jesus	BR.05	-13	-39.3
+Lak Si	TH.40	13.9	100.6
+Wakefield	GB.ENG	53.7	-1.5
+Centennial	US.CO	39.6	-104.9
+Shilong	CN.30	23.1	113.8
+Richmond	US.CA	37.9	-122.3
+Corona	US.NY	40.7	-73.9
+Thới Lai	VN.92	10.1	105.6
+Vilhena	BR.24	-12.7	-60.1
+Pandit Deen Dayal Upadhyaya Nagar	IN.36	25.3	83.1
+Dchira El Jihadia	MA.09	30.4	-9.5
+Didao	CN.08	45.3	130.8
+Arsuz	TR.31	36.4	35.9
+Pelabuhanratu	ID.30	-7	106.6
+Marugame	JP.17	34.3	133.8
+Arzamas	RU.51	55.4	43.8
+Habikino	JP.32	34.6	135.6
+Phalaborwa	ZA.09	-23.9	31.1
+Walthamstow	GB.ENG	51.6	-0
+Pueblo	US.CO	38.3	-104.6
+Guaianases	BR.27	-23.5	-46.4
+Ijebu-Igbo	NG.16	7	4
+Sergiyev Posad	RU.47	56.3	38.1
+Talisay	PH.06	10.7	123
+San Juan	AR.18	-31.5	-68.5
+Sehore	IN.35	23.2	77.1
+Jianchang	CN.03	27.6	116.6
+Hulan	CN.08	45.9	126.6
+Matagalpa	NI.12	12.9	-85.9
+Khlong Toei	TH.40	13.7	100.6
+Leninsk-Kuznetsky	RU.29	54.7	86.2
+Kamyanets-Podilskyi	UA.09	48.7	26.6
+Kiryū	JP.10	36.4	139.3
+Handeni	TZ.18	-5.4	38
+Balombo	AO.01	-12.4	14.8
+Thunder Bay	CA.08	48.4	-89.3
+Iwatsuki	JP.34	36	139.7
+Pearland	US.TX	29.6	-95.3
+Dehui	CN.05	44.5	125.7
+Pangkalanbuun	ID.13	-2.7	111.6
+Waterbury	US.CT	41.6	-73.1
+Greeley	US.CO	40.4	-104.7
+Boulogne-Billancourt	FR.11	48.8	2.2
+Baia Mare	RO.25	47.7	23.6
+Kalisz	PL.86	51.8	18.1
+Warīsān	AE.03	25.2	55.4
+Coronel Fabriciano	BR.15	-19.5	-42.6
+Mascara	DZ.26	35.4	0.1
+Maranguape	BR.06	-3.9	-38.7
+Uromi	NG.37	6.7	6.3
+Katumba	TZ.09	-9.2	33.6
+Móng Cái	VN.22	21.5	108
+Vila Maria	BR.27	-23.5	-46.6
+Kanpur Cantonment	IN.36	26.5	80.4
+Komatsu	JP.15	36.4	136.5
+West Covina	US.CA	34.1	-117.9
+Enterprise	US.NV	36	-115.2
+Bānsbāria	IN.28	23	88.4
+Girón	CO.26	7.1	-73.2
+Baghlān	AF.03	36.1	68.7
+Muriaé	BR.15	-21.1	-42.4
+Hanjia	CN.33	29.3	108.2
+Trincomalee	LK.37	8.6	81.2
+La Cité-Limoilou	CA.10	46.8	-71.2
+Santiago	PH.02	16.7	121.5
+Taibai	CN.33	30.8	108.4
+Vedado	CU.02	23.1	-82.4
+Dagenham	GB.ENG	51.5	0.2
+Xuyong	CN.32	28.2	105.4
+North Charleston	US.SC	32.9	-80
+Sohar	OM.11	24.3	56.7
+Nehe	CN.08	48.5	124.9
+Abu Gharaq	IQ.06	32.5	44.3
+Oktyabrsky	RU.08	54.5	53.5
+Tadpatri	IN.02	14.9	78
+Birnin Kebbi	NG.40	12.5	4.2
+Santa Cruz	PH.40	14.3	121.4
+Everett	US.WA	48	-122.2
+An Nuhūd	SD.62	12.7	28.4
+Ŭllyul	KP.06	38.5	125.2
+Hadera	IL.04	32.4	34.9
+Rijeka	HR.12	45.3	14.4
+Douliu	TW.04	23.7	120.5
+Luis Eduardo Magalhães	BR.05	-12.1	-45.8
+Catbalogan	PH.08	11.8	124.9
+College Station	US.TX	30.6	-96.3
+As Salţ	JO.02	32	35.7
+Mishima	JP.37	35.1	138.9
+Baía Farta	AO.01	-12.6	13.2
+Jalpāiguri	IN.28	26.5	88.7
+Jalai Nur	CN.20	49.5	117.7
+Tajimi	JP.09	35.3	137.1
+Castelar	AR.01	-34.7	-58.6
+Pompano Beach	US.FL	26.2	-80.1
+Coronel	CL.06	-37	-73.1
+Bacabal	BR.13	-4.2	-44.8
+Novo Gama	BR.29	-16.1	-48
+Dusit	TH.40	13.8	100.5
+Pishin	PK.02	30.6	67
+Mandurah	AU.08	-32.5	115.7
+Basingstoke	GB.ENG	51.3	-1.1
+Bandırma	TR.10	40.4	28
+Maidstone	GB.ENG	51.3	0.5
+Tieli	CN.08	47	128
+Umm Qaşr	IQ.02	30	47.9
+Butterworth	MY.09	5.4	100.4
+Shaping	CN.30	22.8	113
+Labé	GN.L	11.3	-12.3
+Chālūs	IR.35	36.7	51.4
+Koszalin	PL.87	54.2	16.2
+Bolzano	IT.17	46.5	11.3
+South Fulton	US.GA	33.6	-84.7
+Ubá	BR.15	-21.1	-42.9
+Sherpur	BD.H	25	90
+Obninsk	RU.25	55.1	36.6
+Circoiscrizione VI	IT.12	45.1	7.7
+Girardot City	CO.33	4.3	-74.8
+Koblenz	DE.08	50.4	7.6
+Itaperuna	BR.21	-21.2	-41.9
+Siegen	DE.07	50.9	8
+Hirnytskyi	UA.05	48	38
+Mangalagiri	IN.02	16.4	80.6
+Taquara	BR.21	-22.9	-43.4
+Thohoyandou	ZA.09	-22.9	30.5
+As Suwayq	OM.11	23.8	57.4
+Norwalk	US.CA	33.9	-118.1
+Yên Vinh	VN.40	18.7	105.7
+Mitrovicë	XK.10097358	42.9	20.9
+Yevpatoriya	UA.11	45.2	33.4
+Pati	ID.07	-6.8	111
+Elista	RU.24	46.3	44.3
+Dera Murad Jamali	PK.02	28.5	68.2
+Taungoo	MM.16	18.9	96.4
+Bedford	GB.ENG	52.1	-0.5
+Bagong Silangan	PH.NCR	14.7	121.1
+Kangnyŏng	KP.06	37.9	125.5
+Catia La Mar	VE.26	10.6	-67
+Boulder	US.CO	40	-105.3
+Anning	CN.29	24.9	102.5
+Ituiutaba	BR.15	-19	-49.5
+Rayong	TH.47	12.7	101.3
+Sirte	LY.76	31.2	16.6
+Kotri	PK.05	25.4	68.3
+Cherëmushki	RU.48	55.7	37.6
+Broken Arrow	US.OK	36.1	-95.8
+Daly City	US.CA	37.7	-122.5
+Cikarang	ID.30	-6.3	107.2
+Arlit	NE.01	18.7	7.4
+Bahārestān	IR.28	32.5	51.8
+Ba Đồn	VN.44	17.8	106.4
+Ranebennur	IN.19	14.6	75.6
+Longjiang	CN.08	47.3	123.2
+Hwado	KR.13	37.7	127.3
+Buhe	CN.12	30.3	112.2
+Hammamet	TN.19	36.4	10.6
+Pindiga	NG.55	10	11
+Berdyansk	UA.26	46.8	36.8
+Toufen	TW.04	24.7	120.9
+Mīāneh	IR.33	37.4	47.7
+Dakhla	EH.CE	23.7	-16	243
+Paniqui	PH.03	15.7	120.6
+Novotroitsk	RU.55	51.2	58.3
+Bergisch Gladbach	DE.07	51	7.1
+Rangamati	BD.84	22.6	92.2
+Alchevsk	UA.14	48.5	38.8
+Sơn La	VN.14	21.3	103.9	16
+Mingachevir	AZ.33	40.8	47.1
+Legnica	PL.72	51.2	16.2
+Drammen	NO.04	59.7	10.2
+Pare	ID.08	-7.8	112.2
+Tokoza	ZA.06	-26.4	28.1
+Balsas	BR.13	-7.5	-46
+Sydney	CA.07	46.1	-60.2	276
+Derbent	RU.17	42.1	48.3
+Xinghua	CN.04	32.9	119.8
+Khurja	IN.36	28.3	77.9
+Mati	PH.11	7	126.2
+Arjawinangun	ID.30	-6.6	108.4
+Le Plateau-Mont-Royal	CA.10	45.5	-73.6
+Funchal	PT.10	32.7	-16.9
+Kishanganj	IN.34	26.1	88
+Yautepec	MX.17	18.9	-99.1
+Jataí	BR.29	-17.9	-51.7
+Sergeli	UZ.13	41.2	69.2
+Azare	NG.46	11.7	10.2
+Nantou	TW.04	23.9	120.7
+Ipojuca	BR.30	-8.4	-35.1
+Lahad Datu	MY.16	5	118.3
+Vila Prudente	BR.27	-23.6	-46.6
+Subulussalam	ID.01	2.7	97.9
+Paragominas	BR.16	-3	-47.4
+Bukama	CD.15	-9.2	25.9
+Ponnāni	IN.13	10.8	75.9
+Tanza	PH.NCR	14.7	120.9
+Inzai	JP.04	35.8	140.2
+Bhairab Bāzār	BD.81	24.1	91
+Hindaun	IN.24	26.7	77
+Jamālpur	IN.34	25.3	86.5
+Abū Tīj	EG.17	27	31.3
+Coatepeque	GT.13	14.7	-91.9
+Baraki	DZ.01	36.7	3.1
+Robāţ Karīm	IR.26	35.5	51.1
+'Ākra	IQ.15	36.7	43.9
+Sandy Springs	US.GA	33.9	-84.4
+Burbank	US.CA	34.2	-118.3
+Taling Chan	TH.40	13.8	100.5
+San Justo	AR.01	-34.7	-58.6
+Hòa Bình	VN.25	20.8	105.3
+Saint-Paul	RE.RE	-21	55.3
+Ourense	ES.58	42.3	-7.9
+Nāgaur	IN.24	27.2	73.7
+Riacho Fundo II	BR.07	-15.9	-48
+Green Bay	US.WI	44.5	-88
+Mityana	UG.C	0.4	32
+Jizan	SA.17	16.9	42.6
+Texcoco de Mora	MX.15	19.5	-98.9
+Bang Bon	TH.40	13.7	100.4
+Nikopol	UA.04	47.6	34.4
+Santa Maria	US.CA	35	-120.4
+San Francisco De Borja	PE.15	-12.1	-77
+Yidu	CN.25	36.8	118.4
+Nancy	FR.44	48.7	6.2
+Kuala Krai	MY.03	5.5	102.2
+Zhonghe	CN.33	28.5	109
+Universal City	US.CA	34.1	-118.4
+Puyang Chengguanzhen	CN.09	35.7	115
+Ikeda	JP.32	34.8	135.4
+Waterloo	CA.08	43.5	-80.5
+Ambala Sadar	IN.10	30.3	76.9
+Chinautla	GT.07	14.7	-90.5
+Salzgitter	DE.06	52.2	10.4
+Ville-Marie	CA.10	45.5	-73.6
+Moratalaz	ES.29	40.4	-3.6
+Bhiwadi	IN.24	28.2	76.9
+Būndi	IN.24	25.4	75.6
+Miryalaguda	IN.40	16.9	79.6
+Daxing	CN.22	39.7	116.3
+Artur Alvim	BR.27	-23.5	-46.5
+Assis	BR.27	-22.7	-50.4
+Santa Cruz do Capibaribe	BR.30	-8	-36.2
+Yezhou	CN.12	30.6	109.7
+Hidalgo del Parral	MX.06	26.9	-105.7
+Saijō	JP.05	33.9	133.2
+Jena	DE.15	50.9	11.6
+Wichita Falls	US.TX	33.9	-98.5
+Brantford	CA.08	43.1	-80.3
+Gera	DE.15	50.9	12.1
+Tuyên Quang	VN.08	21.8	105.2
+Ottakring	AT.09	48.2	16.3
+Al Fāw	IQ.02	30	48.5
+Angoche	MZ.06	-16.2	39.9
+Depok	ID.10	-7.8	110.4
+Toride	JP.14	35.9	140.1
+Mostar	BA.01	43.3	17.8
+Mazyr	BY.02	52	29.2
+Kamloops	CA.02	50.7	-120.3
+Mazabuka	ZM.07	-15.9	27.7
+Lakeland	US.FL	28	-81.9
+Pozniaky	UA.12	50.4	30.6
+Zhezqazghan	KZ.12510145	47.8	67.7
+Pailou	CN.33	30.8	108.4
+Lo Prado	CL.12	-33.4	-70.7
+Tizi Ouzou	DZ.14	36.7	4
+Pulandian	CN.19	39.4	122
+Helsingborg	SE.27	56	12.7
+Abreu e Lima	BR.30	-7.9	-34.9
+Kot Addu	PK.04	30.5	71
+Bouaflé	CI.96	7	-5.7
+Kara	TG.23	9.6	1.2
+Clovis	US.CA	36.8	-119.7
+Kafue	ZM.09	-15.8	28.2
+Campo Mourão	BR.18	-24	-52.4
+Salaqi	CN.20	40.5	110.5
+Kalulushi	ZM.08	-12.8	28.1
+Lewisville	US.TX	33	-97
+Oued Zem	MA.05	32.9	-6.6
+Izmaylovo	RU.48	55.8	37.8
+Kiselëvsk	RU.29	54	86.7
+Soyībug	IN.12	34.1	74.7
+Weldiya	ET.46	11.8	39.6
+Jishu	CN.05	44.3	126.8
+El Kelaa des Srarhna	MA.07	32.1	-7.4
+Séguéla	CI.97	8	-6.7
+Ourinhos	BR.27	-23	-49.9
+Totonicapán	GT.21	14.9	-91.4
+Ad-Damir	SD.53	17.6	34
+Jagtiāl	IN.40	18.8	78.9
+Woking	GB.ENG	51.3	-0.6
+Roorkee	IN.39	29.9	77.9
+Edéa	CM.05	3.8	10.1
+Yuxi	CN.29	24.4	102.5
+Lincoln	GB.ENG	53.2	-0.5
+Poá	BR.27	-23.5	-46.3
+Bashan	CN.03	27.8	116.1
+Nkpor	NG.25	6.2	6.8
+Berbérati	CF.04	4.3	15.8
+Sangla Hill	PK.04	31.7	73.4
+Tongren	CN.06	35.5	102
+Tyler	US.TX	32.4	-95.3
+Male	MV.38	4.2	73.5
+El Cajon	US.CA	32.8	-117
+Mandaqui	BR.27	-23.5	-46.6
+Piacenza	IT.05	45.1	9.7
+Gardez	AF.36	33.6	69.2
+Zhanaozen	KZ.09	43.3	52.9
+Gangu Chengguanzhen	CN.15	34.7	105.3
+Teziutlan	MX.21	19.8	-97.4
+Kolda	SN.11	12.9	-14.9
+Vila Matilde	BR.27	-23.5	-46.5
+Udgīr	IN.16	18.4	77.1
+San Mateo	US.CA	37.6	-122.3
+Viseu	PT.22	40.7	-7.9
+Nagda	IN.35	23.5	75.4
+Moers	DE.07	51.5	6.6
+Brandon	US.FL	27.9	-82.3
+Buzău	RO.11	45.1	26.8
+Reus	ES.56	41.2	1.1
+Prabumulih	ID.32	-3.4	104.2
+Itabaiana	BR.28	-10.7	-37.4
+Francistown	BW.13	-21.2	27.5
+Isehara	JP.19	35.4	139.3
+Queluz	PT.14	38.8	-9.3
+Betūl	IN.35	21.9	77.9
+Chikushino-shi	JP.07	33.5	130.5
+Akademicheskoe	RU.42	60	30.4
+Turgutlu	TR.45	38.5	27.7
+Lida	BY.03	53.9	25.3
+Taitung	TW.04	22.8	121.1
+Kalynivskyi	UA.05	48	37.9
+San	ML.05	13.3	-4.9
+Jahānābād	IN.34	25.2	85
+Lethbridge	CA.01	49.7	-112.8
+Cursino	BR.27	-23.6	-46.6
+Velikiye Luki	RU.60	56.3	30.5
+Kashipur	IN.39	29.2	79
+Rialto	US.CA	34.1	-117.4
+West Bromwich	GB.ENG	52.5	-2
+Ghazīpur	IN.36	25.6	83.6
+Tanjung Pandan	ID.35	-2.7	107.6
+Ikere-Ekiti	NG.54	7.5	5.2
+Hildesheim	DE.06	52.2	10
+Kharian	PK.04	32.8	73.9
+Bendigo	AU.07	-36.8	144.3
+Rantauprapat	ID.26	2.1	99.8
+Chumakivskyi	UA.05	48	37.9
+Amaravati	IN.02	16.5	80.5
+Bogorodskoye	RU.48	55.8	37.7
+Nkayi	CG.01	-4.2	13.3
+Pārsābād	IR.32	39.6	47.9
+Lahān	NP.2	26.7	86.5
+Liberec	CZ.83	50.8	15.1
+Nagapattinam	IN.25	10.8	79.8
+Qurayyat	SA.20	31.3	37.3
+Buxar	IN.34	25.6	84
+Portmore	JM.10	18	-76.9
+Santa Rosa	AR.11	-36.6	-64.3
+Palma Soriano	CU.15	20.2	-76
+Pushkino	RU.47	56	37.8
+Khushāb	PK.04	32.3	72.4
+Lafiagi	NG.30	8.9	5.4
+Caieiras	BR.27	-23.4	-46.7
+Xincheng	CN.13	41.7	82.9	0
+Lyon 03	FR.84	45.8	4.9
+Pasrur	PK.04	32.3	74.7
+Belawan	ID.26	3.8	98.7
+Pano Aqil	PK.05	27.9	69.1
+Piatra Neamţ	RO.28	46.9	26.3
+Cabudare	VE.13	10	-69.3
+Erlangen	DE.02	49.6	11
+Tepexpan	MX.15	19.6	-98.9
+Tivaouane	SN.07	15	-16.8
+Entebbe	UG.C	0.1	32.5
+Davenport	US.IA	41.5	-90.6
+Darnah	LY.70	32.8	22.6
+Dayrūţ	EG.17	27.6	30.8
+Whalley	CA.02	49.2	-122.9
+Edison	US.NJ	40.5	-74.4
+Skhidni Kvartaly	UA.14	48.6	39.4
+Curicó	CL.11	-35	-71.2
+Kangsŏn	KP.15	38.9	125.6
+La Vega	DO.30	19.2	-70.5
+Shāhzādpur	BD.83	24.2	89.6
+Tulancingo	MX.13	20.1	-98.4
+Perdizes	BR.27	-23.5	-46.7
+Yono	JP.34	35.9	139.6
+Apatzingán	MX.16	19.1	-102.4
+Ciutat Vella	ES.56	41.4	2.2
+Hillsboro	US.OR	45.5	-123
+Mormugao	IN.33	15.4	73.8
+Seoni	IN.35	22.1	79.6
+Shabqadar	PK.03	34.2	71.6
+Mitte	DE.16	52.5	13.4
+Sabanalarga	CO.04	10.6	-74.9
+Jishou	CN.11	28.3	109.7
+Ngong	KE.19	-1.4	36.7
+Francisco Beltrão	BR.18	-26.1	-53.1
+Artëm	RU.59	43.4	132.2
+Sebeta	ET.51	8.9	38.6
+Tsuyama	JP.31	35.1	134
+Limerick	IE.M	52.7	-8.6
+Aurangābād	IN.34	24.8	84.4
+Lampa	CL.12	-33.3	-70.9
+Sungai Penuh	ID.05	-2.1	101.4
+Ukhta	RU.34	63.6	53.7
+Japeri	BR.21	-22.6	-43.7
+Nakhon Si Thammarat	TH.64	8.4	100
+Putatan	PH.NCR	14.4	121.1
+Kani	JP.09	35.4	137.1
+Shuifu	CN.29	28.6	104.4
+Ōnojō	JP.07	33.5	130.5
+Kot Radha Kishan	PK.04	31.2	74.1
+Al Jumayl	LY.67	32.9	12.1
+Brateyevo	RU.48	55.6	37.8
+Maldonado	UY.09	-34.9	-55
+Shchukino	RU.48	55.8	37.5
+Venlo	NL.05	51.4	6.2
+Mairiporã	BR.27	-23.3	-46.6
+Novara	IT.12	45.4	8.6
+Shūshtar	IR.15	32	48.8
+Wilmersdorf	DE.16	52.5	13.3
+Al-Musayab	IQ.06	32.8	44.3
+Pôr do Sol	BR.07	-15.9	-48.1
+Parintins	BR.04	-2.6	-56.7
+Hedong	CN.30	23.9	115.8
+Hinganghāt	IN.16	20.5	78.8
+Zonguldak	TR.85	41.5	31.8
+Iğdır	TR.88	39.9	44
+Kawachi-Nagano	JP.32	34.4	135.6
+Eastbourne	GB.ENG	50.8	0.3
+Dhamtari	IN.37	20.7	81.5
+Delta	CA.02	49.1	-123.1
+Orsha	BY.07	54.5	30.4
+Worcester	GB.ENG	52.2	-2.2
+Las Cruces	US.NM	32.3	-106.8
+Székesfehérvár	HU.08	47.2	18.4
+Lagarto	BR.28	-10.9	-37.6
+Kindrativskyi	UA.05	48.3	38.1
+Bath	GB.ENG	51.4	-2.4
+Sidi Slimane	MA.04	34.3	-5.9
+Leme	BR.27	-22.2	-47.4
+Iida	JP.26	35.5	137.8
+Los Puertos de Altagracia	VE.23	10.7	-71.5
+South Bend	US.IN	41.7	-86.3
+Kansk	RU.91	56.2	95.7
+Chilliwack	CA.02	49.2	-122
+Queenstown Estate	SG.00	1.3	103.8	58
+Argenteuil	FR.11	48.9	2.2
+Khanty-Mansiysk	RU.32	61	69
+Isulan	PH.12	6.6	124.6
+Itaim Bibi	BR.27	-23.6	-46.7
+Mbaké	SN.03	14.8	-15.9
+Pavlohrad	UA.04	48.5	35.9
+Simmering	AT.09	48.2	16.4
+Burayu	ET.51	9	38.7
+Chilakalūrupet	IN.02	16.1	80.2
+Malappuram	IN.13	11	76.1
+Ébolowa	CM.14	2.9	11.2
+Dartmouth	CA.07	44.7	-63.6
+Orihuela	ES.60	38.1	-0.9
+Kallang	SG.00	1.3	103.9	58
+Sangju	KR.14	36.4	128.2
+Perling	MY.01	1.5	103.7
+Albany	US.NY	42.7	-73.8
+São Cristóvão	BR.28	-11	-37.2
+Medina Estates	GH.01	5.7	-0.2
+Chakwal	PK.04	32.9	72.9
+Ngã Bảy	VN.92	9.8	105.8
+Gillingham	GB.ENG	51.4	0.5
+Suruç	TR.63	37	38.4
+Huacheng	CN.30	24.1	115.6
+Ocaña	CO.21	8.2	-73.4
+Hồng Ngự	VN.82	10.8	105.3
+Daoukro	CI.81	7.1	-4
+Tokuyama	JP.45	34	131.8
+Ţimā	EG.24	26.9	31.4
+Donghae City	KR.06	37.5	129.1
+Standerton	ZA.07	-26.9	29.2
+Kanoya	JP.18	31.4	130.8
+Mokopane	ZA.09	-24.2	29
+Dikirnis	EG.01	31.1	31.6
+New Bedford	US.MA	41.6	-70.9
+Lāhījān	IR.08	37.2	50
+Leuven	BE.VLG	50.9	4.7
+Mezhdurechensk	RU.29	53.7	88.1
+Bānswāra	IN.24	23.5	74.4
+Jolo	PH.14	6.1	121
+Novyye Cherëmushki	RU.48	55.7	37.6
+Ryazanskiy	RU.48	55.7	37.8
+Elbasan	AL.43	41.1	20.1
+Pechersk	UA.12	50.4	30.5
+Ijok	MY.12	3.3	101.4
+Vista	US.CA	33.2	-117.2
+Davie	US.FL	26.1	-80.2
+Errachidia	MA.08	31.9	-4.4
+Twifu Praso	GH.04	5.6	-1.6
+Red Deer	CA.01	52.3	-113.8
+Solikamsk	RU.90	59.7	56.7
+El Progreso	HN.18	15.4	-87.8
+Chirmiri	IN.37	23.2	82.4
+Barra do Piraí	BR.21	-22.5	-43.8
+Chikusei	JP.14	36.3	140
+Sungailiat	ID.35	-1.9	106.1
+Arezzo	IT.16	43.5	11.9
+Újpest	HU.05	47.6	19.1
+Calasiao	PH.01	16	120.4
+Glazov	RU.80	58.1	52.7
+Rosarito	MX.02	32.4	-117
+Ahar	IR.33	38.5	47.1
+Kallithéa	GR.ESYE31	38	23.7
+Juan Díaz	PA.08	9	-79.4
+Yên Bái	VN.15	21.7	104.9
+Grogol	ID.07	-7.6	110.8
+Nāḩiyat al Iskandarīyah	IQ.06	32.9	44.3
+Puerto Barrios	GT.09	15.7	-88.6
+Bakwa	CD.16	4.1	27.4
+Chinatown	US.CA	37.8	-122.4
+Itārsi	IN.35	22.6	77.8
+Votuporanga	BR.27	-20.4	-50
+Si Maha Phot	TH.74	14	101.5
+Hà Tiên	VN.91	10.4	104.5
+Oleksiyivka	UA.07	50	36.2
+Los Rastrojos	VE.13	10	-69.2
+Masjed Soleymān	IR.15	31.9	49.3
+Vasco da Gama	IN.33	15.4	73.8
+Torbat-e Jām	IR.42	35.2	60.6
+Thākurgaon	BD.87	26	88.5
+Barakaldo	ES.59	43.3	-3
+Oleksandrivskyi	UA.05	48	37.8
+Ermelo	ZA.07	-26.5	30
+Klagenfurt am Wörthersee	AT.02	46.6	14.3
+Linxi	CN.10	39.7	118.4
+Tiébo	SN.03	14.6	-16.2
+Gangtok	IN.29	27.3	88.6
+Datia	IN.35	25.7	78.5
+Sakado	JP.34	36	139.4
+Sakata	JP.44	38.9	139.9
+Ust’-Ilimsk	RU.20	58	102.7
+Girona	ES.56	42	2.8
+Renton	US.WA	47.5	-122.2
+Chust	UZ.06	41	71.2
+Kalmunai	LK.37	7.4	81.8
+Udine	IT.06	46.1	13.2
+Xinzhai	CN.25	36.4	118.6
+Phagwāra	IN.23	31.2	75.8
+Izumisano	JP.32	34.4	135.3
+Trier	DE.08	49.8	6.6
+Ginowan	JP.47	26.3	127.8
+Inda Silasē	ET.53	14.1	38.3
+Negara	ID.02	-8.4	114.6
+Caçapava	BR.27	-23.1	-45.7
+Qaşr Bin Ghashīr	LY.77	32.7	13.2
+Renala Khurd	PK.04	30.9	73.6
+Punta Cana	DO.10	18.6	-68.4
+Roanoke	US.VA	37.3	-79.9
+Airoli	IN.16	19.2	73
+Alamar	CU.02	23.2	-82.3
+Alasia	NG.05	6.5	3.2
+Bandar Mahkota Cheras	MY.12	3.1	101.8
+Becontree	GB.ENG	51.6	0.1
+Colonia Lindavista	MX.15	19.5	-99.1
+Jaffa	IL.05	32.1	34.8
+Kangding	CN.32	30	102
+Model Town	PK.04	31.5	74.3
+Nyagatare	RW.11	-1.3	30.3
+P’yŏngsŏng	KP.15	39.2	125.9
+Raja Jang	PK.04	31.2	74.3
+Sabt Alalayah	SA.11	19.6	42
+Sakiet ez Zit	TN.32	34.8	10.8
+Sentul	MY.14	3.2	101.7
+Seri Manjung	MY.07	4.2	100.7
+Shahrak-e Pardīsān	IR.39	34.6	50.8
+Sino-Singapore Tianjin Eco-city	CN.28	39.2	117.8
+Subotica	RS.VO	46.1	19.7
+Suifenhe	CN.08	44.4	131.1
+Sumedang Utara	ID.30	-6.8	107.9
+Tekstil’shchiki	RU.48	55.7	37.7
+Tājūrā’	LY.77	32.9	13.4
+Yanjia	CN.33	29.8	107
+Thimphu	BT.20	27.5	89.6
+Bridgetown	BB.08	13.1	-59.6
+Río Gallegos	AR.20	-51.6	-69.3
+Nouméa	NC.02	-22.3	166.4
+Magadan	RU.44	59.6	150.8
+Nasinu	FJ.01	-18.1	178.5
+Fort-de-France	MQ.MQ	14.6	-61.1
+Moncton	CA.04	46.1	-64.8
+Melilla	ES.ML	35.3	-2.9
+Luxembourg	LU.LU	49.6	6.1
+Moroni	KM.02	-11.7	43.3
+Chaguanas	TT.CHA	10.5	-61.4
+Belize City	BZ.01	17.5	-88.2
+Bandar Seri Begawan	BN.02	4.9	114.9
+Cayenne	GF.GF	4.9	-52.3
+Ushuaia	AR.23	-54.8	-68.3
+Honiara	SB.14	-9.4	159.9
+Mamoudzou	YT.97611	-12.8	45.2
+Les Abymes	GP.GP	16.3	-61.5
+São Tomé	ST.02	0.3	6.7
+Saint John’s	AG.04	17.1	-61.8
+Saint Croix	VI.010	17.7	-64.7
+Saipan	MP.110	15.2	145.8
+Coyhaique	CL.02	-45.6	-72.1
+Dededo Village	GU.DD	13.5	144.8
+Benjamin Constant	BR.04	-4.4	-70	269
+Famagusta	CY.01	35.1	33.9
+Apia	WS.10	-13.8	-171.8
+Tarawa	KI.01	1.3	173
+Arawa	PG.07	-6.2	155.6
+Port-Vila	VU.18	-17.7	168.3
+Monaco	MC.00	43.7	7.4
+San Pawl il-Baħar	MT.52	36	14.4	270
+Juneau	US.AK	58.3	-134.4	305
+Ulaangom	MN.19	50	92.1
+Oranjestad	AW.00	12.5	-70	285
+Faaa	PF.01	-17.6	-149.6
+George Town	KY.10346796	19.3	-81.4
+Whitehorse	CA.12	60.7	-135.1
+Ojinaga	MX.06	29.6	-104.5	293
+Saint Helier	JE.3237864	49.2	-2.1
+Gibraltar	GI.00	36.1	-5.4	309
+Douglas	IM.9782170	54.1	-4.5
+Majuro	MH.190	7.1	171.4
+Gros Islet	LC.06	14.1	-61
+Kingstown	VC.04	13.2	-61.2
+Providenciales	TC.	21.8	-72.3	308
+Victoria	SC.26	-4.6	55.5
+Nuku‘alofa	TO.02	-21.1	-175.2
+Fort St. John	CA.02	56.2	-120.9	313
+Mandan	US.ND	46.8	-100.9	314
+Andorra la Vella	AD.07	42.5	1.5
+Mezcales	MX.18	20.7	-105.3	304
+Ponta Delgada	PT.23	37.7	-25.7
+Broken Hill	AU.02	-32	141.5	316
+Swift Current	CA.11	50.3	-107.8	317
+Roseau	DM.04	15.3	-61.4
+Saint Peter Port	GG.6417228	49.5	-2.5
+Anadyr	RU.15	64.7	177.5
+Jasper	US.IN	38.4	-86.9	321
+Nuuk	GL.07	64.2	-51.7
+Avarua	CK.11695425	-21.2	-159.8
+Tórshavn	FO.ST	62	-6.8
+Basseterre	KN.03	17.3	-62.7
+Pago Pago	AS.010	-14.3	-170.7
+Mariehamn	AX.211	60.1	19.9
+Kralendijk	BQ.BO	12.2	-68.3
+Road Town	VG.00	18.4	-64.6	329
+Saint George's	GD.03	12.1	-61.8
+Palikir	FM.02	6.9	158.2
+Funafuti	TV.FUN	-8.5	179.2
+Saint-Pierre	PM.97502	46.8	-56.2
+Gustavia	BL.00	17.9	-62.9	334
+Marigot	MF.00	18.1	-63.1	335
+Vaduz	LI.11	47.1	9.5
+San Marino	SM.07	43.9	12.4
+Longyearbyen	SJ.21	78.2	15.6
+Stanley	FK.00	-51.7	-57.9	339
+The Valley	AI.11205396	18.2	-63.1
+Philipsburg	SX.	18	-63	341
+Flying Fish Cove	CX.00	-10.4	105.7	342
+Mata-Utu	WF.98613	-13.3	-176.2
+Yaren	NR.14	-0.6	166.9
+Brades	MS.03	16.8	-62.2
+Hamilton	BM.03	32.3	-64.8
+Kingston	NF.00	-29.1	168	347
+Vatican City	VA.	41.9	12.5	348
+Jamestown	SH.02	-15.9	-5.7
+Alofi	NU.00	-19.1	-169.9	350
+West Island	CC.	-12.2	96.8	351
+Adamstown	PN.	-25.1	-130.1	352
+Port-aux-Français	TF.03	-49.3	70.2
+Grytviken	GS.00	-54.3	-36.5	354
+Ngerulmud	PW.07	7.5	134.6

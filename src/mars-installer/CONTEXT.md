@@ -112,9 +112,8 @@ set and `rustfmt.toml` here are copies of that workspace's.
 - `catalog` holds `{layout, variant, name, console_keymap}` keyboards and
   `{id, country_code, names}` zones, most people first. `names` is what a search finds a zone by, in
   plain form (`plain_name`), in the order matches rank: `countries`, `codes` (IST; only typed whole),
-  `states`, `partial_states` (mostly in another zone), `cities`. They come from
-  `engine/places` (GeoNames; its `generate` rewrites the tables, `other-names.toml` adds names
-  by hand) and tzdata's links, which hold former names such as Asia/Calcutta. The GUI ranks with its
+  `states`, `partial_states` (mostly in another zone), `cities`. They come from the shell's city
+  list (`src/mars-shell/core/places`, its CONTEXT.md) and tzdata's links, which hold former names such as Asia/Calcutta. The GUI ranks with its
   own copy of `ZoneNames::rank` in `InstallZone.qml`; a `keyboard` or `timezone` answer must be one of them (the keymap must be that keyboard's
   `console_keymap`). `log_targets` is sent to everyone again each time the list is made: after each
   scan and whenever the disks in use change (the plan's disk, an unlocked Mars, the unfinished

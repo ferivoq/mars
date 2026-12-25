@@ -11,7 +11,7 @@ use jiff::tz::TimeZone;
 use mars_install_proto::EngineMsg;
 use mars_install_proto::PROTO;
 use mars_install_proto::ZoneNames;
-use mars_install_proto::plain_name;
+use mars_places::plain_name;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use serde_json::Value;

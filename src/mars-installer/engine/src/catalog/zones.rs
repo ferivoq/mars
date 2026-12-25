@@ -1,28 +1,83 @@
 use std::collections::BTreeMap;
-use std::fs;
+use std::collections::HashMap;
+use std::collections::HashSet;
 use std::path::Path;
 
-use jiff::Timestamp;
-use jiff::ToSpan;
-use jiff::tz::TimeZone;
 use mars_install_proto::CatalogZone;
 use mars_install_proto::ZoneNames;
-use mars_install_proto::plain_name;
+use mars_places::Tables;
+use mars_places::Zone;
+use mars_places::plain_name;
 
-use super::places::Places;
 use crate::answers::zone_exists;
 
 const UTC: &str = "UTC";
 const NO_COUNTRY: &str = "";
-const HOURS_TO_THE_OTHER_SEASON: i64 = 183 * 24;
 
 #[must_use]
 pub(super) fn zones(
     zone_table: &str,
+    zone_links: &str,
     zoneinfo_dir: &Path,
-    places: &Places<'_>,
-    now: Timestamp,
+    tables: &Tables,
 ) -> Vec<CatalogZone> {
+    let by_id = country_of_each_zone(zone_table);
+    let former_ids = mars_places::former_ids(zone_links);
+    let known: HashMap<&str, (usize, &Zone)> = tables
+        .zones
+        .iter()
+        .enumerate()
+        .map(|(position, zone)| (zone.id, (position, zone)))
+        .collect();
+    let cities = city_names_by_zone(tables);
+    let mut listed: Vec<(&str, &str)> = by_id
+        .iter()
+        .map(|(id, country_code)| (*id, *country_code))
+        .filter(|(id, _)| zone_exists(zoneinfo_dir, id))
+        .collect();
+    listed.sort_by_key(|(id, _)| known.get(id).map_or(usize::MAX, |(position, _)| *position));
+    listed
+        .into_iter()
+        .map(|(id, country_code)| {
+            let former = former_ids
+                .get(id)
+                .into_iter()
+                .flatten()
+                .copied()
+                .filter(|former| !by_id.contains_key(former));
+            let zone = known.get(id).map(|(_, zone)| *zone);
+            let of_zone = |names: fn(&Zone) -> &Vec<&'static str>| {
+                plain(
+                    zone.into_iter()
+                        .flat_map(|zone| names(zone).iter().copied()),
+                )
+            };
+            let country = tables.country(country_code);
+            CatalogZone {
+                id: id.to_owned(),
+                country_code: country_code.to_owned(),
+                names: ZoneNames {
+                    countries: plain(
+                        country
+                            .into_iter()
+                            .flat_map(|country| country.names.iter().copied()),
+                    ),
+                    codes: of_zone(|zone| &zone.codes),
+                    states: of_zone(|zone| &zone.states),
+                    partial_states: of_zone(|zone| &zone.partial_states),
+                    cities: plain(
+                        [city_of(id), id]
+                            .into_iter()
+                            .chain(former.flat_map(|former| [city_of(former), former]))
+                            .chain(cities.get(id).into_iter().flatten().copied()),
+                    ),
+                },
+            }
+        })
+        .collect()
+}
+
+fn country_of_each_zone(zone_table: &str) -> BTreeMap<&str, &str> {
     let mut by_id: BTreeMap<&str, &str> = zone_table
         .lines()
         .filter(|line| !line.starts_with('#'))
@@ -34,49 +89,18 @@ pub(super) fn zones(
         })
         .collect();
     by_id.insert(UTC, NO_COUNTRY);
-    let mut listed: Vec<(&str, &str)> = by_id
-        .iter()
-        .map(|(id, country_code)| (*id, *country_code))
-        .filter(|(id, _)| zone_exists(zoneinfo_dir, id))
-        .collect();
-    listed.sort_by_key(|(id, _)| places.position(id));
-    listed
-        .into_iter()
-        .map(|(id, country_code)| {
-            let former_ids = places
-                .former_ids(id)
-                .iter()
-                .copied()
-                .filter(|former| !by_id.contains_key(former));
-            let place = places.place(id);
-            let codes = place.map_or(&[][..], |place| &place.codes);
-            CatalogZone {
-                id: id.to_owned(),
-                country_code: country_code.to_owned(),
-                names: ZoneNames {
-                    countries: plain(places.country(country_code).iter().copied()),
-                    codes: plain(
-                        clock_codes(zoneinfo_dir, id, now)
-                            .iter()
-                            .map(String::as_str)
-                            .chain(codes.iter().copied()),
-                    ),
-                    states: plain(place.iter().flat_map(|place| place.states.iter().copied())),
-                    partial_states: plain(
-                        place
-                            .iter()
-                            .flat_map(|place| place.partial_states.iter().copied()),
-                    ),
-                    cities: plain(
-                        [city_of(id), id]
-                            .into_iter()
-                            .chain(former_ids.flat_map(|former| [city_of(former), former]))
-                            .chain(place.iter().flat_map(|place| place.cities.iter().copied())),
-                    ),
-                },
-            }
-        })
-        .collect()
+    by_id
+}
+
+fn city_names_by_zone(tables: &Tables) -> HashMap<&str, Vec<&str>> {
+    let mut cities: HashMap<&str, Vec<&str>> = HashMap::new();
+    for city in &tables.cities {
+        cities
+            .entry(city.zone)
+            .or_default()
+            .extend(city.all_names());
+    }
+    cities
 }
 
 fn city_of(id: &str) -> &str {
@@ -84,26 +108,10 @@ fn city_of(id: &str) -> &str {
 }
 
 fn plain<'name>(names: impl Iterator<Item = &'name str>) -> Vec<String> {
-    let mut plain: Vec<String> = Vec::new();
-    for name in names.map(plain_name) {
-        if !plain.contains(&name) {
-            plain.push(name);
-        }
-    }
-    plain
-}
-
-fn clock_codes(zoneinfo_dir: &Path, id: &str, now: Timestamp) -> Vec<String> {
-    let Some(zone) = fs::read(zoneinfo_dir.join(id))
-        .ok()
-        .and_then(|rules| TimeZone::tzif(id, &rules).ok())
-    else {
-        return Vec::new();
-    };
-    [now, now + HOURS_TO_THE_OTHER_SEASON.hours()]
-        .into_iter()
-        .map(|when| zone.to_offset_info(when).abbreviation().to_owned())
-        .filter(|code| code.chars().all(char::is_alphabetic))
+    let mut seen = HashSet::new();
+    names
+        .map(plain_name)
+        .filter(|name| seen.insert(name.clone()))
         .collect()
 }
 
@@ -123,21 +131,15 @@ XX\t+0000+00000\tAtlantis/Capital
 L Asia/Kolkata Asia/Calcutta
 L America/Argentina/Buenos_Aires America/Buenos_Aires
 ";
-    const INDIA_RULES: &[u8] = b"TZif2\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x01\0\0\0\x04\0\0\0\0\0\0IST\0TZif2\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x01\0\0\0\x04\0\0\x4d\x58\0\0IST\0\nIST-5:30\n";
 
     fn listed() -> Vec<CatalogZone> {
         let dir = tempfile::tempdir().unwrap();
-        for (zone, rules) in [
-            ("America/Argentina/Buenos_Aires", &b"TZif2\0\0\0"[..]),
-            ("Asia/Kolkata", INDIA_RULES),
-            ("UTC", &b"TZif2\0\0\0"[..]),
-        ] {
+        for zone in ["America/Argentina/Buenos_Aires", "Asia/Kolkata", "UTC"] {
             let path = dir.path().join(zone);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, rules).unwrap();
+            fs::write(path, b"TZif2\0\0\0").unwrap();
         }
-        let now = "2026-12-22T14:00:00Z".parse().unwrap();
-        zones(ZONE_TABLE, dir.path(), &Places::shipped(ZONE_LINKS), now)
+        zones(ZONE_TABLE, ZONE_LINKS, dir.path(), &Tables::read())
     }
 
     #[test]

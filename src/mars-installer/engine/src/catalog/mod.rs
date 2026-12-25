@@ -1,6 +1,5 @@
 mod catalog_sources;
 mod keyboards;
-mod places;
 mod themes;
 mod zones;
 

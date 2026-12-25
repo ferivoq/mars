@@ -1,7 +1,7 @@
+use mars_places::Closeness;
+use mars_places::closest;
 use serde::Deserialize;
 use serde::Serialize;
-use unicode_normalization::UnicodeNormalization;
-use unicode_normalization::char::is_combining_mark;
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -27,26 +27,13 @@ pub enum ZoneRank {
     City(Closeness),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Closeness {
-    Whole,
-    Start,
-    LaterWord,
-}
-
 impl ZoneNames {
     #[must_use]
     pub fn rank(&self, plain_query: &str) -> Option<ZoneRank> {
         if plain_query.is_empty() {
             return None;
         }
-        let closest = |names: &[String]| {
-            names
-                .iter()
-                .filter_map(|name| closeness(name, plain_query))
-                .min()
-        };
-        closest(&self.countries)
+        closest(&self.countries, plain_query)
             .map(ZoneRank::Country)
             .or_else(|| {
                 self.codes
@@ -54,44 +41,16 @@ impl ZoneNames {
                     .any(|code| code == plain_query)
                     .then_some(ZoneRank::Code)
             })
-            .or_else(|| closest(&self.states).map(ZoneRank::State))
-            .or_else(|| closest(&self.partial_states).map(ZoneRank::PartialState))
-            .or_else(|| closest(&self.cities).map(ZoneRank::City))
+            .or_else(|| closest(&self.states, plain_query).map(ZoneRank::State))
+            .or_else(|| closest(&self.partial_states, plain_query).map(ZoneRank::PartialState))
+            .or_else(|| closest(&self.cities, plain_query).map(ZoneRank::City))
     }
-}
-
-fn closeness(name: &str, query: &str) -> Option<Closeness> {
-    if let Some(rest) = name.strip_prefix(query) {
-        return Some(if rest.is_empty() {
-            Closeness::Whole
-        } else {
-            Closeness::Start
-        });
-    }
-    name.match_indices(' ')
-        .any(|(space, _)| name[space + 1..].starts_with(query))
-        .then_some(Closeness::LaterWord)
-}
-
-#[must_use]
-pub fn plain_name(name: &str) -> String {
-    let letters: String = name
-        .nfkd()
-        .filter(|letter| !is_combining_mark(*letter) && !matches!(letter, '\'' | '’' | '.'))
-        .map(|letter| {
-            if letter.is_alphanumeric() {
-                letter
-            } else {
-                ' '
-            }
-        })
-        .flat_map(char::to_lowercase)
-        .collect();
-    letters.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]
 mod tests {
+    use mars_places::plain_name;
+
     use super::*;
 
     fn names(of: &[&str]) -> Vec<String> {
@@ -144,15 +103,5 @@ mod tests {
         );
         assert_eq!(india().rank("olkata"), None);
         assert_eq!(india().rank(""), None);
-    }
-
-    #[test]
-    fn plain_names_drop_accents_case_and_punctuation() {
-        assert_eq!(plain_name("São Paulo"), "sao paulo");
-        assert_eq!(plain_name("St. John's"), "st johns");
-        assert_eq!(
-            plain_name("America/Port-au-Prince"),
-            "america port au prince"
-        );
     }
 }

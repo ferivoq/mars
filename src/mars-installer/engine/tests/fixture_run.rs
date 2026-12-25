@@ -513,6 +513,7 @@ async fn the_catalog_is_the_engine_s_own_lists() {
         json!([{"id": "Europe/Berlin", "country_code": "DE",
         "names": {
             "countries": ["germany"],
+            "codes": ["cet", "cest"],
             "states": catalog["zones"][0]["names"]["states"],
             "cities": catalog["zones"][0]["names"]["cities"],
         }}])
