@@ -1607,7 +1607,7 @@ client follows `activity`; nothing runs otherwise. Which rows exist (and their p
 looked at again every 3 s and after each command. activity/CONTEXT.md has where each number
 comes from.
 
-- State `activity {summary, energy, groups}`:
+- State `activity {summary, energy, groups, kept_busy}`:
   - `summary`: `cpu {model, cores, threads, percent}`, `memory {total_bytes, used_bytes}`
     (used = total - available), `gpu {name, busy_percent, memory_bytes}`, `npu {name}?`,
     `disk {model, total_bytes, used_bytes}` (the root filesystem), `battery {percent,
@@ -1619,6 +1619,9 @@ comes from.
     charge limit when one is set); each is null otherwise. `meters` lists what this machine has
     (`package`, `battery`); `measured` says whether this tick had a reading.
   - `groups`: `[{id: "mars" | "apps" | "system", rows: [Row]}]`, rows unsorted.
+  - `kept_busy`: `{id, seconds}` of the app row that is the busiest of all and has used a whole
+    CPU thread or more for at least 20 s, else null. `seconds` is the work seen since somebody
+    started looking, without its pauses, so never more than the real time.
 - Row `{id, kind: "feature" | "core" | "shell" | "app" | "system", name, glyph, icon, page?,
   cpu_percent, memory_bytes, gpu_percent, gpu_memory_bytes, energy_w?, energy_level: "none" |
   "low" | "medium" | "high", energy_since_open_percent, state: "on" | "off" | "always",
@@ -3005,8 +3008,9 @@ xdg-desktop-portal-hyprland runs (core/sharepick). No topic.
 - Commands `store.open {page?}`, `store.close`, `store.toggle` → `{}`, as `settings.*` (3.1a); the
   front door's `open|close|toggle store [PAGE]` sends them. Events `store.events`: `store.raise`,
   `store.close`. State `store.page {page, opens}`, core's own: every `store.open` names its
-  `page` ("" when none, and for every `store.toggle`; the window knows `today`, `installed` and
-  `extensions`, which Settings > Extensions' Get Extensions opens)
+  `page` ("" when none, and for every `store.toggle`; the window knows `today`, `installed`,
+  `extensions`, which Settings > Extensions' Get Extensions opens, and `app:ID`, the page of the
+  app or `pkg:NAME` with that id)
   and counts `opens`, as `settings.page` does (the undo notification opens Installed this way,
   `undone.note_answered`). `store.page_taken {opens}` → `{}`: the window took that page, so core
   names "" again (only while `opens` is still the last), and a window started later without a
@@ -4584,10 +4588,12 @@ after `history.undo_to` or `history.cancel` finishes; nothing polls (modules/his
 ### 3.25i `ext` (the installed extensions)
 Each installed extension's own topics and verbs, passed between clients and the extension's
 program (modules/ext/CONTEXT.md). Its manifest names them; nothing else of its is reachable.
-- Topic `ext` (state): `{installed: [{id, surface, name, summary, on, unit, slice, package,
+- Topic `ext` (state): `{installed: [{id, surface, name, summary, line, devices, on, unit, slice, package,
   parts: [{name, surface, file, layer}], uses: {topics: [s], commands: [s], hooks: [{point,
   KEY: [s]}]}}]}`, the installed extensions as read at core start, with each UI part's whole QML
-  path. `summary` is the manifest's (`""` when it has none). `unit` (`mars-ext@ID.service`) and
+  path. `summary` is the manifest's (`""` when it has none), and so are
+  its `line` (the few words under its name in a list) and `devices` (what it controls, "Galaxy Buds";
+  only a `wake = "devices"` manifest may name them). `unit` (`mars-ext@ID.service`) and
   `slice` (`app-mars\x2dextensions-ID.slice`) carry the id with its dashes escaped as `systemd-escape` does
   (`my-notes` is `my\x2dnotes`); `package` is `mars-ext-ID`. `on: false` for one switched off: its program doesn't
   run and the ui loads none of its parts, which are listed all the same. `layer` is `bar`,
@@ -4605,6 +4611,24 @@ program (modules/ext/CONTEXT.md). Its manifest names them; nothing else of its i
   then ends its connection and stops its `unit` and socket, on connects as at core start. Its
   settings are kept; its topics are emptied as at any connection's end.
   `bad_request` for an id that isn't installed.
+- Topic `ext.status` (state): `{ID: {stopped: b, line: {text, needs_you: b, button: {label, verb} |
+  null} | null}}`, only for the extensions with something to say now. `stopped` once a run ended or
+  didn't start 4 times in a row, until one has stayed up for 30 s; core goes on trying all the
+  while. Never for a `wake = "triggers"` one, which ends after each run. Published at most every 250
+  ms, the newest only. `line` is what the running extension publishes as its own topic `status` (a
+  `state` in its `[topics]`): `text` shows in place of its `line` in Settings > Extensions,
+  `needs_you` moves it to the top there, and `button` runs its own `verb`, one its manifest's
+  `commands` names (else there is no button). `text` is cut at 80 characters and `label` at 24, each
+  to one line; a value with no `text` says nothing. Kept apart from `ext`, whose every change makes
+  mars-ui build the extensions' panels again.
+- `ext.restart {id}` *acts* → `{}`: Start Again. Ends the extension's connection, stops its unit and
+  socket, forgets their failures and connects again at once; answered before the program has
+  started. A first run that fails says `stopped` again at once. `unavailable` for one that is off,
+  `bad_request` for one that isn't installed.
+- `ext.open {id}` *acts* → `{}`: shows the extension: its `panel` part (the ui event `ui.open
+  {panel: "ext.ID.NAME", args: []}`), else the controls of its first connected device in the
+  Bluetooth panel (`{panel: "bluetooth", args: [DEVICE_ID]}`). `unavailable` for one that is off or
+  whose devices aren't connected, `bad_request` for one with neither part or not installed.
 - Topics `ext.ID.NAME`, state or list as the manifest's `[topics]` says, published by the
   extension (`ready: false` until it first does). When its connection ends, whatever ended it,
   core publishes each one it had published as empty (`{}` for a state, `[]` for a list), so no
