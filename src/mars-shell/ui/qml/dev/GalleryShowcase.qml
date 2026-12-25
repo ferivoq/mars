@@ -47,8 +47,10 @@ Glass {
         Marquee {
             maxWidth: 300
             running: true
+            hovered: sampleHover.hovered
             text: "A song with a title far too long for its place in the bar · An Artist"
             font.pixelSize: Tokens.secondary
+            HoverHandler { id: sampleHover }
         }
         Grow {
             id: grow

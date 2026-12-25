@@ -301,7 +301,7 @@ qt_add_shaders(mars-ui "shaders"
     DEFINES ${corner_shape}
     FILES
         shaders/shadow.frag
-        shaders/edgefade.frag
+        shaders/marquee.frag
         shaders/pill.frag
         shaders/tint.frag
         shaders/appicon.frag

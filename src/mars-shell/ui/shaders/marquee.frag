@@ -9,6 +9,9 @@ layout(std140, binding = 0) uniform buf {
     float fade;
     float span;
     float fadeLeft;
+    float slid;
+    float lineSpan;
+    float loop;
 };
 layout(binding = 1) uniform sampler2D source;
 
@@ -18,5 +21,7 @@ void main()
     float edge = min(0.5 * span, fade);
     float l = mix(1.0, clamp(x / edge, 0.0, 1.0), clamp(fadeLeft, 0.0, 1.0));
     float r = clamp((span - x) / edge, 0.0, 1.0);
-    fragColor = texture(source, qt_TexCoord0) * (l * r * qt_Opacity);
+    float lineX = mod(x + slid, loop);
+    vec4 ink = lineX < lineSpan ? texture(source, vec2(lineX / lineSpan, qt_TexCoord0.y)) : vec4(0.0);
+    fragColor = ink * (l * r * qt_Opacity);
 }

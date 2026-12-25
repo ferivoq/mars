@@ -64,8 +64,9 @@ batch's z order, so a material's vertex shader uses locations 0-6 only.
   drawn separately in fg, so a label turns colour exactly at the pill's edge, rounded ends
   included. `pill` is (x0, y0, x1, y1)
   in the item's px.
-- `edgefade.frag`: the marquee's ends fade over `fade` px through an alpha mask, so what is
-  behind shows through. The left end fades only once the text has moved (`fadeLeft`).
+- `marquee.frag`: the line's ends fade over `fade` px through an alpha mask, so what is
+  behind shows through. The left end fades only once the text has moved (`fadeLeft`). It also
+  slides the line, by `slid` px round a loop, so the line's own layer is drawn once.
 - `fadeedges.frag`: the same mask along y, both ends The top
   `hold` px are hidden before the top fade starts: what a page pins there covers them.
 - `seekbar.frag`: a capsule line, the played part over the

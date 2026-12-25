@@ -4,7 +4,7 @@ Numbers here were measured from the original GTK shell unless the note says othe
 Other notes: MOTION.md (PanelSlot memory, elastic, gestures, wheels, Pager, Zoomable, Expand, Parallax), PARTS.md
 (Now Playing, conversation, pick lists, lens, overview, call stage, lock screen, Settings parts,
 Store, Keypad keys, Activity's gauges, split bars and sortable columns), surfaces/CONTEXT.md (Glass, Popover, Sheet, Lightbox, Detach, AppWindow, Menu,
-cards fitting their content).
+cards fitting their content), scroll/CONTEXT.md (Marquee).
 
 ## Folders
 
@@ -128,9 +128,6 @@ Marquee stops and elides, the rest start at full size or jump.
   place once within half a pixel and slow, as the springs' tail would keep it up ~300 ms longer.
   The compositor's blur stays on while entering and leaving until half faded (BlurArea reads
   `blurGate`).
-- The Marquee is the one motion not on the frame clock: constant speed reads as text moving past
-  (a spring wouldn't). It steps whole device pixels on a timer (~45 a second at scale 1.6),
-  timed from the clock, and only while running and on screen.
 
 ## Status tones
 
