@@ -28,8 +28,8 @@ bool step(double &value, double &speed, double target, double k, double c, doubl
         speed += (k * (target - value) - c * speed) * h;
         value += speed * h;
     }
-    if (std::abs(target - value) < settledDistance
-        && std::abs(speed) < settledDistance * kSettledSpeedPerDistance) {
+    if (std::abs(target - value) < settledDistance &&
+        std::abs(speed) < settledDistance * kSettledSpeedPerDistance) {
         value = target;
         speed = 0;
         return false;

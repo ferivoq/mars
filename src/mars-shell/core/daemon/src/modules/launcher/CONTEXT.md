@@ -63,7 +63,8 @@ Each Thing carries an `Act`: core commands of the module that owns the change. W
 `display.brightness`, night light `display.nightlight {on: not now}`, VPN `vpn.up/down`, power
 profiles `power.mode`, the hotspot `hotspot.power`, Do Not Disturb `notify.dnd`, media control
 `media.control`, the session verbs `session.*`, a panel's show and `open inbox SERVICE CHAT`
-`ui.open`, an Inbox account `ui.open {panel: messages, args: [SERVICE]}`, cancelling a timer `launcher.cancel_timer`. Steps run in order, each only after the
+`ui.open`, an Inbox account `ui.open {panel: messages, args: [SERVICE]}`, a call `inbox.call_start
+{service, chat}` or `inbox.call_number {number}`, cancelling a timer `launcher.cancel_timer`. Steps run in order, each only after the
 one before worked (Bluetooth on, then connect); a failed connect posts "Couldn't connect NAME"
 with the error.
 A verb not known answers `unknown`/`unavailable` and nothing happens (logged).
@@ -113,12 +114,14 @@ doesn't.
   beside core's own binary: a dev core's timers ring into that dev core. One whose core isn't
   running is lost to that core until a core re-arms it.
 - The length counts from Enter, not from typing (`set_timer`'s due is used only without one).
-- `launcher.ring` takes the entry off, plays `alarm-clock-elapsed` through `sounds.play` (the
-  chosen sound theme's) and shows a critical
-  notification (`suppress-sound`, so it doesn't ring twice) through `notify-send --wait` in a
-  shell: Snooze
-  runs `mars-core-ctl … launcher.snooze`, which sets a new one 5 minutes on. An id already gone
-  (cancelled as it came due) does nothing.
+- `launcher.ring` takes the entry off, sounds `alarm-clock-elapsed` (the chosen sound theme's)
+  and shows a critical notification (`suppress-sound`, so it doesn't ring twice) through
+  `notify-send --wait` in a shell. A timer or alarm rings over and over (`sounds.ring`, which
+  ends by itself after 2 minutes) and has a Stop button; a reminder plays once.
+- Once the notification is closed (Stop, Snooze or dismissed) the shell calls `launcher.quiet
+  {id}`, which stops the sound when no other one is still ringing. Snooze then runs
+  `launcher.snooze`, which sets a new one 5 minutes on. An id already gone (cancelled as it came
+  due) does nothing.
 - At the module's start a core that may act sets again every pending timer systemd doesn't list
   (a reboot); one past due rings a second later.
 - A timer systemd-run refuses is posted as "Couldn't set NAME" and answered `failed`; it stays
@@ -296,6 +299,19 @@ Arithmetic is worked out here with CPython's number rules, which the goldens pin
   window's switcher shows, and the only views the window can open on. Any other account's row and
   "Connect Telegram" (an app with no account) open the Accounts page. "Connect" is in the title
   shown but not in what is matched: typing "connect" is about networks and devices.
+- Calls: a recent chat whose `inbox.recent` row says `calls` (its app calls, not a group) gives
+  "Call NAME" beside "Message NAME"; while `inbox.phone.on`, each number of an
+  `inbox.phone_people` person gives a "Call NAME" row (sub "LABEL · NUMBER", matched by name and
+  digits). Call rows weigh 0.8, below apps for a bare name; "call", "dial" and "ring" are the
+  `call` verb and "message" the `message` verb, so "call X" drops the message row and lifts the call.
+  These things are `needs_name`: a verb alone ("message", "call") lists none of them.
+- A typed number (dial.rs) reads the raw text, since NUMBER takes 1-3 digit words as a level:
+  "call/dial/ring NUMBER" (3+ digits, `*`, `#`, `,` and `;` allowed) scores just above the calculator,
+  and only while the phone is on. A bare number needs a phone's shape (`parse_bare`): 10-15
+  digits, or `+` and 7-15, no `.` and no `*#,;`, so dates, IP addresses, decimals and 1,000,000
+  stay sums; it scores just below the calculator. The verb words are things.rs's VERBS (the
+  `call` verb), and `util::phone_number` is the one parser for typed text and `tel:` links; Lens
+  shares its 10-15 digit length (`has_phone_length`).
 - "Activity" (panels.rs) is not in the goldens' world: its Thing runs `settings.open {page: "activity"}`
   through the act runner, and the goldens' world leaves it out (`settings::things` under test).
   "quit <app>" is not offered: the launcher has no verb on a running app besides focusing it.

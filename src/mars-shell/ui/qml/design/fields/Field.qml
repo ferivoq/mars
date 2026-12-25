@@ -16,11 +16,15 @@ FocusScope {
     property alias validator: textInput.validator
     property alias readOnly: textInput.readOnly
     property alias input: textInput
+    property string actionGlyph
+    property string actionTip
     property real textAlign: 0
     property real textSize: big ? Tokens.heroText : Tokens.body
     property bool error: false
     property real radius: Tokens.controlCorner(height)
     readonly property bool focused: textInput.activeFocus
+    readonly property bool masked: password && !revealed
+    readonly property bool dotted: masked && textInput.preeditText === ""
     readonly property bool hero: kind === "hero"
     readonly property bool bare: kind === "bare"
     readonly property bool big: hero || bare
@@ -38,6 +42,7 @@ FocusScope {
     signal keyPressed(var event)
     signal keyReleased(var event)
     signal cleared()
+    signal actionAsked()
 
     function setText(t: string): void {
         textInput.text = t
@@ -63,7 +68,7 @@ FocusScope {
         color: Theme.alpha(Theme.fg, field.focused && !field.inline ? Tokens.fillFocus : Tokens.fill)
         border.width: field.edge
         border.color: field.inline && field.error ? Theme.red
-                    : field.focused || field.inline ? Theme.alpha(Theme.accent, Tokens.focusAlpha) : Theme.alpha(Theme.accent, 0)
+                    : field.focused ? Theme.alpha(Theme.accent, Tokens.focusAlpha) : Theme.alpha(Theme.accent, 0)
         Behavior on color { ColorAnimation { duration: Tokens.stateMs } }
         Behavior on border.color { ColorAnimation { duration: Tokens.stateMs } }
     }
@@ -82,7 +87,7 @@ FocusScope {
     Item {
         id: box
         x: field.search ? lens.x + lens.width + (field.hero ? Tokens.heroIconGap : Tokens.iconGap) : field.pad
-        width: (tail.visible ? tail.x - Tokens.iconGap : field.width - field.pad) - x
+        width: (action.visible ? action.x - Tokens.iconGap : field.actionEnd) - x
         height: parent.height
         clip: true
 
@@ -105,15 +110,15 @@ FocusScope {
             focus: true
             verticalAlignment: TextInput.AlignVCenter
             horizontalAlignment: field.textAlign > 0.5 ? TextInput.AlignRight : field.textAlign === 0.5 ? TextInput.AlignHCenter : TextInput.AlignLeft
-            color: Theme.fg
+            color: Theme.alpha(Theme.fg, field.dotted ? 0 : 1)
             selectionColor: Tokens.selection
-            selectedTextColor: Theme.fg
+            selectedTextColor: color
             font.family: field.mono ? Tokens.fontMono : Tokens.fontText
             font.pixelSize: Tokens.zoomedText(field.textSize, TextZoom.factor)
             font.weight: Tokens.weight
             renderType: Text.NativeRendering
             Accessible.name: field.accessibleName
-            echoMode: field.password && !field.revealed ? TextInput.Password : TextInput.Normal
+            echoMode: field.masked ? TextInput.Password : TextInput.Normal
             passwordCharacter: "●"
             passwordMaskDelay: 0
             selectByMouse: true
@@ -130,7 +135,40 @@ FocusScope {
                 rect: textInput.cursorRectangle
                 on: textInput.activeFocus && textInput.selectedText === "" && !textInput.readOnly
             }
+            Loader {
+                active: field.password
+                visible: field.dotted
+                sourceComponent: FieldDots {
+                    input: textInput
+                    mark: textInput.passwordCharacter
+                }
+            }
             HoverHandler { cursorShape: Qt.IBeamCursor }
+        }
+    }
+
+    readonly property real actionEnd: tail.visible ? tail.x - Tokens.iconGap : width - pad
+
+    Item {
+        id: action
+        objectName: field.objectName + ".action"
+        visible: field.actionGlyph !== ""
+        x: field.actionEnd - width
+        width: Tokens.iconSize
+        height: parent.height
+        Accessible.role: Accessible.Button
+        Accessible.name: field.actionTip
+        Accessible.onPressAction: field.actionAsked()
+        Glyph {
+            anchors.centerIn: parent
+            font.pixelSize: Tokens.iconSize
+            text: field.actionGlyph
+            color: Theme.alpha(Theme.fg, Tokens.iconAlpha)
+        }
+        TipHover { text: field.actionTip; cursorShape: Qt.PointingHandCursor }
+        TapHandler {
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: field.actionAsked()
         }
     }
 

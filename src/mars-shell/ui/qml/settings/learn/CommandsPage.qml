@@ -5,67 +5,85 @@ SearchedGroups {
     id: page
 
     readonly property bool coreConnected: Core.connected
+    readonly property var nothing: ({ name: "", summary: "", runs: "", usages: [], sample: { command: "", prints: [], ends_in: "" } })
+    property bool canType: false
+    property var opened: nothing
 
     function searchText(command: var): string {
         const usages = command.usages.map(usage => `${usage.usage} ${usage.description}`).join(" ")
-        return `${command.name} ${command.runs} ${command.summary} ${usages}`.toLowerCase()
+        return `${command.name} ${command.summary} ${command.runs} ${command.search} ${usages}`
+    }
+    function commandItems(commands: var): var {
+        return commands.map(command => ({ title: command.summary, caps: [], command: command, search: page.searchText(command) }))
+    }
+    function keyItems(keys: var): var {
+        return keys.map(key => ({ title: key.does, caps: key.caps, command: null, search: `${key.does} ${key.caps.join("+")} keys` }))
     }
     function readCommands(): void {
-        if (!coreConnected)
-            return
-        run("settings.commands", {}, (ok, reply) => {
-            if (ok)
-                page.groups = reply.groups.map(group => ({
-                    name: group.name,
-                    items: group.commands.map(command => Object.assign({ search: page.searchText(command) }, command))
-                }))
-        })
+        if (coreConnected)
+            run("settings.commands", {}, (ok, reply) => {
+                if (ok)
+                    page.show(reply)
+            })
     }
-    function copy(text: string): void {
-        Core.call("clipboard.copy", { text: text }, Core.logged("settings: copy"))
+    function show(reply: var): void {
+        canType = reply.zsh
+        const listed = reply.groups.map(group => ({ name: group.name, items: page.commandItems(group.commands) }))
+        groups = reply.zsh ? listed.concat([{ name: "Keys in the terminal", items: keyItems(reply.keys) }]) : listed
+        showOpened([].concat(...listed.map(group => group.items.map(item => item.command))))
+    }
+    function showOpened(commands: var): void {
+        if (opened.name === "")
+            return
+        opened = commands.find(command => command.name === opened.name) ?? nothing
+        if (opened.name === "")
+            stepBack()
+    }
+    function open(command: var): void {
+        opened = command
+        enterFromList(commandPage)
     }
 
-    emptyText: "No commands"
+    emptyHeading: `No commands for “${typedWords}”`
+    emptyText: "Try another word, such as files or battery."
     Component.onCompleted: readCommands()
     onCoreConnectedChanged: readCommands()
+
+    InFlight { id: typing }
+
+    subpages: CommandPage {
+        id: commandPage
+        command: page.opened
+        canType: page.canType
+        onTypeAsked: usage => typing.run(`${page.opened.name} ${usage}`,
+                                         done => page.launch("settings.type_command", { command: page.opened.name, usage: usage }, done))
+    }
 
     row: SettingsRow {
         id: row
         required property var modelData
-        readonly property var usages: modelData.usages.length > 0 ? modelData.usages
-                                    : [{ usage: modelData.name, description: "" }]
+        readonly property bool command: modelData.command !== null
+        objectName: command ? "commands." + modelData.command.name : ""
         visible: page.matches(modelData)
-        title: modelData.summary
-        clickable: true
-        expanded: page.accordion.opened === modelData.name
-        onClicked: page.accordion.toggle(row, modelData.name)
-        trail: Component {
-            Keycap { text: row.modelData.name }
-        }
-        detail: Component {
-            Column {
-                id: lines
-                padding: Tokens.pad
-                spacing: Tokens.usageGap
-                Txt {
-                    width: lines.width - 2 * lines.padding
-                    visible: row.modelData.runs !== ""
-                    role: "caption"
-                    wrapMode: Text.Wrap
-                    textFormat: Text.PlainText
-                    text: `Runs ${row.modelData.runs}`
-                }
-                Repeater {
-                    model: row.usages
-                    CommandUsage {
-                        required property var modelData
-                        width: lines.width - 2 * lines.padding
-                        code: modelData.usage
-                        description: modelData.description
-                        onCopy: page.copy(modelData.usage)
-                    }
-                }
+        title: modelData.title
+        clickable: command
+        focusable: command
+        chevron: command
+        onClicked: page.open(modelData.command)
+        trail: command ? commandName : keyCaps
+        spokenTrail: command ? modelData.command.name : ""
+
+        Component {
+            id: commandName
+            Txt {
+                mono: true
+                role: "body"
+                text: row.modelData.command.name
             }
+        }
+        Component {
+            id: keyCaps
+            KeyCombos { combos: [row.modelData.caps] }
         }
     }
 }

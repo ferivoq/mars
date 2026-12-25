@@ -5,11 +5,10 @@ Item {
     id: face
 
     required property var wallpaper
+    required property LockNotes notes
     property string output: ""
     property rect barTime
     property real startAt: 0
-    property string busyText
-    property string busyIcon
     property string failure
     property string secret
     property bool checking: false
@@ -40,7 +39,6 @@ Item {
     readonly property real lineAlpha: 0.62
     readonly property real liftDepth: 0.32
     readonly property real failureAlpha: 0.86
-    readonly property real markGap: 0.5
     readonly property size vignetteReach: Qt.size(1.2, 0.95)
     readonly property point vignetteCenter: Qt.point(0.5, 0.46)
     readonly property real vignetteClear: 0.36
@@ -159,7 +157,7 @@ Item {
             depth: face.liftDepth
             Txt {
                 id: date
-                text: Clock.format("%A %-d %B", Clock.minute)
+                text: Clock.format(Format.clockWeekdayPattern, Clock.minute)
                 color: Theme.alpha("white", face.dateAlpha)
                 size: face.height * Tokens.lockDateShare
             }
@@ -199,7 +197,7 @@ Item {
 
     Extra {
         from: Tokens.lockLineFrom
-        wanted: face.busyText !== ""
+        wanted: face.notes.hasLine
         x: (face.width - width) / 2
         y: face.height * Tokens.lockLineTop
         width: line.implicitWidth
@@ -208,30 +206,34 @@ Item {
         Lift {
             anchors.fill: parent
             depth: face.liftDepth
-            Row {
+            LockLine {
                 id: line
                 opacity: face.lineAlpha
-                spacing: busy.font.pixelSize * face.markGap
-                CoffeeCup {
-                    visible: face.busyIcon === ""
-                    anchors.verticalCenter: parent.verticalCenter
-                    size: Math.round(busy.font.pixelSize)
-                    color: "white"
-                }
-                ThemeIcon {
-                    visible: face.busyIcon !== ""
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: face.busyIcon
-                    size: Math.round(busy.font.pixelSize)
-                }
-                Txt {
-                    id: busy
-                    width: Math.min(implicitWidth, face.width * Tokens.lockLineWidest)
-                    elide: Text.ElideRight
-                    text: face.busyText
-                    color: "white"
-                    size: face.height * Tokens.lockLineShare
-                }
+                notes: face.notes
+                textSize: face.height * Tokens.lockLineShare
+                widest: face.width * Tokens.lockLineWidest
+            }
+        }
+    }
+
+    Extra {
+        from: Tokens.lockLineFrom
+        wanted: face.notes.ownText !== ""
+        x: (face.width - width) / 2
+        y: face.height * Tokens.lockOwnTop
+        width: ownText.width
+        height: ownText.implicitHeight
+
+        Lift {
+            anchors.fill: parent
+            depth: face.liftDepth
+            Txt {
+                id: ownText
+                width: Math.min(implicitWidth, face.width * Tokens.lockLineWidest)
+                elide: Text.ElideRight
+                text: face.notes.ownText
+                color: Theme.alpha("white", face.dateAlpha)
+                size: face.height * Tokens.lockOwnShare
             }
         }
     }

@@ -1,0 +1,114 @@
+---
+import desktop from "~/assets/images/screens/desktop.webp";
+import { release } from "~/data/release";
+import { actionVariants } from "~/ui/action";
+import Container from "~/ui/Container.astro";
+import { cn } from "~/ui/cn";
+import Heading from "~/ui/Heading.astro";
+import { Icon } from "~/ui/Icon";
+import Kicker from "~/ui/Kicker.astro";
+import Lede from "~/ui/Lede.astro";
+import Screenshot from "~/ui/Screenshot.astro";
+
+const keys: [string, string][] = [
+	["Alt Space", "Find anything"],
+	["Alt Enter", "Open a terminal"],
+	["Alt W", "Close a window"],
+	["Alt 0–4", "Change workspace"],
+	["Esc", "Get your pointer back"],
+];
+---
+
+<section
+	id="live"
+	class="scroll-mt-8 border-t border-hairline pt-16 sm:pt-20"
+>
+	<Container>
+		<div class="grid gap-6 pb-10 lg:grid-cols-12">
+			<div class="flex flex-col gap-6 lg:col-span-7">
+				<Kicker>Try it here</Kicker>
+				<Heading class="max-w-[16ch]">
+					Have a look around before you install.
+				</Heading>
+			</div>
+			<Lede class="self-end lg:col-span-5">
+				A browser version of the Mars shell, running on sample data. It's
+				slower, skips blur, camera and video, and has bugs of its own. But
+				every panel, app and setting is more or less the same code your
+				desktop runs.
+			</Lede>
+		</div>
+
+		<div
+			data-live
+			class="squircle relative mx-auto aspect-[16/10] w-full max-w-[80rem] overflow-hidden rounded-card bg-space-2 shadow-[0_40px_120px_-30px_rgb(0_0_0/0.8)]"
+		>
+			<Screenshot
+				image={desktop}
+				alt="The Mars desktop: a thin bar along the top, over a dark orange view of Olympus Mons"
+				sizes="(min-width: 85rem) 80rem, 100vw"
+				class="absolute inset-0 size-full object-cover object-top"
+			/>
+							<div data-cover class="absolute inset-0 flex items-center [[hidden]]:hidden justify-center bg-space/25 p-6">
+					<button
+						type="button"
+						data-start
+						class={cn(
+							actionVariants({ tone: "sky" }),
+							"pointer-coarse:hidden",
+						)}
+					>
+						<Icon name="play" size={18} />
+						Start Mars
+					</button>
+					<p class="hidden max-w-[18rem] text-center text-[1.0625rem] leading-7 text-balance text-dust pointer-coarse:block">
+						Mars wants a keyboard and a pointer. Open this page on a
+						computer to start it.
+					</p>
+				</div>
+			<template data-demo>
+				<iframe
+					src={release.tryUrl}
+					title="Mars, running in this page"
+					allow="fullscreen; clipboard-write; autoplay"
+					class="absolute inset-0 size-full border-0"></iframe>
+			</template>
+			<div class="squircle pointer-events-none absolute inset-0 rounded-card ring-1 ring-hairline ring-inset" />
+		</div>
+
+		<div class="mx-auto flex min-h-9 max-w-[80rem] flex-wrap items-center gap-x-7 gap-y-3 pt-5 pb-4 text-[0.875rem] text-dust-2 pointer-coarse:hidden">
+			{keys.map(([key, what]) => (
+				<p class="flex items-center gap-2">
+					<kbd class="rounded-small bg-dust/[0.06] px-2 py-0.5 font-mono text-[0.75rem] text-dust ring-1 ring-hairline ring-inset">
+						{key}
+					</kbd>
+					{what}
+				</p>
+			))}
+			<div class="ml-auto flex items-center gap-3">
+				<button
+					type="button"
+					data-stop
+					disabled
+					class={cn(actionVariants({ tone: "ghost", size: "sm" }), "disabled:invisible")}
+				>
+					Stop
+				</button>
+				<a
+					href={release.tryUrl}
+					class={actionVariants({ tone: "ghost", size: "sm" })}
+				>
+					Open full page
+					<Icon name="arrowRight" size={16} />
+				</a>
+			</div>
+		</div>
+	</Container>
+</section>
+
+<script>
+	import { followDemo } from "./demo";
+
+	const frame = document.querySelector<HTMLElement>("[data-live]");
+	if (frame) followDemo(frame);
+</script>

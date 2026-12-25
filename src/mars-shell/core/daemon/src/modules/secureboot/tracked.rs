@@ -152,6 +152,7 @@ impl Tracked {
         let fwupd_failure = self.fwupd_failure.as_deref().filter(|_| fwupd_unsigned);
         json!({
             "read": self.known != Known::Unread,
+            "listed": self.listed(),
             "applies": self.seen.is_some(),
             "state": self.seen.map(|seen| seen.state).unwrap_or_default(),
             "other_os": self.seen.is_some_and(|seen| seen.other_os),
@@ -164,6 +165,14 @@ impl Tracked {
             "unavailable": unavailable,
             "firmware_setup": self.firmware.is_some_and(|firmware| firmware.opens_setup),
         })
+    }
+
+    fn listed(&self) -> bool {
+        match self.known {
+            Known::Unread => self.firmware.is_some_and(Firmware::has_secure_boot),
+            Known::Read => self.seen.is_some(),
+            Known::Unavailable(_) => true,
+        }
     }
 
     fn take(&mut self, read: Result<StateRead, CmdError>) {

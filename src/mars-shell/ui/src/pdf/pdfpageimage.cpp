@@ -20,7 +20,8 @@ constexpr double kPointsPerInch = 72.0;
 constexpr double kUnaskedScale = 2.0;
 constexpr int kLongestSide = 8192;
 
-struct PageAsked {
+struct PageAsked
+{
     QString path;
     int index = -1;
 };
@@ -64,7 +65,8 @@ QImage paintedPage(OpenPdf &pdf, int index, const QSize &asked)
         return {};
     const poppler::rectf box = page->page_rect(poppler::crop_box);
     QSizeF size(box.width(), box.height());
-    if (page->orientation() == poppler::page::landscape || page->orientation() == poppler::page::seascape)
+    if (page->orientation() == poppler::page::landscape ||
+        page->orientation() == poppler::page::seascape)
         size.transpose();
     if (size.isEmpty())
         return {};
@@ -102,7 +104,8 @@ private:
     void paint()
     {
         const std::shared_ptr<OpenPdf> pdf = PdfShelf::instance().opened(m_asked.path);
-        m_picture = pdf && !pdf->document->is_locked() ? paintedPage(*pdf, m_asked.index, m_size) : QImage();
+        m_picture = pdf && !pdf->document->is_locked() ? paintedPage(*pdf, m_asked.index, m_size)
+                                                       : QImage();
         if (m_picture.isNull())
             m_error = u"page %1 of %2 can't be drawn"_s.arg(m_asked.index + 1).arg(m_asked.path);
     }
@@ -130,7 +133,8 @@ QUrl PdfPageImageProvider::sourceOf(const QString &path, int index, qint64 modif
 {
     const QByteArray encoded =
         path.toUtf8().toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
-    return QUrl(u"image://%1/%2/%3/%4"_s.arg(kProvider).arg(modified).arg(index).arg(QString::fromLatin1(encoded)));
+    return QUrl(u"image://%1/%2/%3/%4"_s.arg(kProvider).arg(modified).arg(index).arg(
+        QString::fromLatin1(encoded)));
 }
 
 QQuickImageResponse *PdfPageImageProvider::requestImageResponse(const QString &id,

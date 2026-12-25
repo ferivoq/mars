@@ -11,6 +11,8 @@ from pathlib import Path
 
 USAGE = """usage: tools/rig up [WIDTHxHEIGHT]            a dev core and an offscreen mars-ui for this slot
        tools/rig down                         stop them
+       tools/rig app NAME                     a window of its own (settings) beside them, on the same bus;
+                                              its front door is `send open apphands ...`
        tools/rig send WORD...                 words to the rig's front door (open hands click NAME)
        tools/rig shot OBJ FILE.png            OBJ (an objectName, or @PANEL) drawn into a picture
        tools/rig clip OBJ FILE.mp4 MS [WORD...]
@@ -20,9 +22,9 @@ run it in a slot: eval "$(tools/slot env N)" first"""
 
 SCREEN = "1800x1125"
 PROBE = "rig-probe"
-START_SECONDS = 90
+START_SECONDS = 240
 STOP_SECONDS = 5
-SHOT_SECONDS = 10
+SHOT_SECONDS = 30
 LEFT_OUT = ("WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "DBUS_SESSION_BUS_ADDRESS")
 OFFSCREEN = {"QSG_RENDER_LOOP": "basic", "QT_QUICK_BACKEND": "rhi", "QSG_RHI_BACKEND": "opengl"}
 
@@ -79,11 +81,15 @@ def up(args):
     (rig / "screens.json").write_text(json.dumps(screens))
     env = {key: value for key, value in os.environ.items() if key not in LEFT_OUT}
     env["MARS_RIG_USER_RUNTIME_DIR"] = os.environ["XDG_RUNTIME_DIR"]
-    env["XDG_RUNTIME_DIR"] = str(rig)
     env["MARS_RIG_UI"] = str(ui_binary())
     env["MARS_RIG_CORE"] = core_binary()
     session = subprocess.Popen(
-        ["dbus-run-session", "--", sys.executable, "-I", str(Path(__file__).resolve()), "session"],
+        [
+            "systemd-run", "--user", "--scope", "--collect", "--quiet", "--slice=background.slice", f"--unit={scope_name()}",
+            f"--property=TimeoutStopSec={STOP_SECONDS}", "--",
+            "env", f"XDG_RUNTIME_DIR={rig}",
+            "dbus-run-session", "--", sys.executable, "-I", str(Path(__file__).resolve()), "session",
+        ],
         env=env,
         start_new_session=True,
         stdin=subprocess.DEVNULL,
@@ -110,15 +116,65 @@ def hands_answer(rig):
     return f"hands: nothing called '{PROBE}'" in log_since(rig, 0)
 
 
-def session():
-    rig = Path(os.environ["XDG_RUNTIME_DIR"])
+def offscreen(rig):
     qml = Path(os.environ["TREE"]) / "src" / "mars-shell" / "ui" / "qml"
-    env = {
-        **os.environ,
+    return {
         **OFFSCREEN,
         "QT_QPA_PLATFORM": f"offscreen:configfile={rig / 'screens.json'}",
         "MARS_UI_QML_DIR": str(qml),
     }
+
+
+def app(args):
+    if len(args) != 1 or not args[0].isidentifier():
+        sys.exit(USAGE)
+    rig, name = rig_dir(), args[0]
+    if session_pid(rig) is None:
+        sys.exit("the rig is not up: tools/rig up")
+    scope = f"mars-rig-{slot_setting('SLOT')}-app-{name}.scope"
+    stop_scopes(scope)
+    log = rig / f"app-{name}.log"
+    inside = {**offscreen(rig), "XDG_RUNTIME_DIR": str(rig), "DBUS_SESSION_BUS_ADDRESS": (rig / "bus").read_text()}
+    window = subprocess.Popen(
+        [
+            "systemd-run", "--user", "--scope", "--collect", "--quiet", "--slice=background.slice", f"--unit={scope}",
+            f"--property=TimeoutStopSec={STOP_SECONDS}", "--",
+            "env", *(f"{key}={value}" for key, value in inside.items()),
+            str(ui_binary()), "--app", name, "--profile", "dev", "--socket", str(rig / "core" / "core.sock"),
+        ],
+        env={key: value for key, value in os.environ.items() if key not in LEFT_OUT},
+        start_new_session=True,
+        stdin=subprocess.DEVNULL,
+        stdout=open(log, "w"),
+        stderr=subprocess.STDOUT,
+    )
+    deadline = time.monotonic() + START_SECONDS
+    while time.monotonic() < deadline:
+        if window.poll() is not None:
+            sys.exit(f"{name} stopped while starting: see {log}")
+        send(["open", "apphands", "find", PROBE])
+        if f"hands: nothing called '{PROBE}'" in log.read_text(errors="replace"):
+            print(f"{name} up, its log is {log}")
+            return
+        time.sleep(0.3)
+    stop_scopes(scope)
+    sys.exit(f"{name} took over {START_SECONDS} s to start: see {log}")
+
+
+def session():
+    try:
+        run_session()
+    finally:
+        user = {**os.environ, "XDG_RUNTIME_DIR": os.environ["MARS_RIG_USER_RUNTIME_DIR"]}
+        user.pop("DBUS_SESSION_BUS_ADDRESS", None)
+        subprocess.run(["systemctl", "--user", "stop", "--no-block", *scopes()], env=user, stderr=subprocess.DEVNULL)
+
+
+def run_session():
+    launcher = os.getppid()
+    rig = Path(os.environ["XDG_RUNTIME_DIR"])
+    env = {**os.environ, **offscreen(rig)}
+    (rig / "bus").write_text(os.environ["DBUS_SESSION_BUS_ADDRESS"])
     core = subprocess.Popen(
         [os.environ["MARS_RIG_CORE"], "--profile", "dev", "--dir", str(rig / "core")],
         env=env,
@@ -137,7 +193,7 @@ def session():
         stderr=subprocess.STDOUT,
     )
     signal.pthread_sigmask(signal.SIG_BLOCK, [signal.SIGTERM])
-    while core.poll() is None and ui.poll() is None:
+    while core.poll() is None and ui.poll() is None and os.getppid() == launcher:
         if signal.sigtimedwait([signal.SIGTERM], 0.5):
             break
     for child in (ui, core):
@@ -150,17 +206,29 @@ def session():
             child.kill()
 
 
+def scope_name():
+    return f"mars-rig-{slot_setting('SLOT')}.scope"
+
+
+def scopes():
+    return [f"mars-rig-{slot_setting('SLOT')}-app-*.scope", scope_name()]
+
+
+def stop_scopes(*names):
+    subprocess.run(["systemctl", "--user", "stop", *names], stderr=subprocess.DEVNULL)
+
+
 def down():
     rig = rig_dir()
     pid = session_pid(rig)
-    if pid is None:
-        return
-    os.killpg(pid, signal.SIGTERM)
-    deadline = time.monotonic() + 2 * STOP_SECONDS
-    while session_pid(rig) is not None and time.monotonic() < deadline:
-        time.sleep(0.1)
-    if session_pid(rig) is not None:
-        os.killpg(pid, signal.SIGKILL)
+    if pid is not None:
+        os.killpg(pid, signal.SIGTERM)
+        deadline = time.monotonic() + 2 * STOP_SECONDS
+        while session_pid(rig) is not None and time.monotonic() < deadline:
+            time.sleep(0.1)
+        if session_pid(rig) is not None:
+            os.killpg(pid, signal.SIGKILL)
+    stop_scopes(*scopes())
     (rig / "session.pid").unlink(missing_ok=True)
 
 
@@ -242,6 +310,8 @@ def main():
         up(args)
     elif command == "down":
         down()
+    elif command == "app":
+        app(args)
     elif command == "send" and args:
         send(args)
     elif command == "shot":

@@ -58,6 +58,25 @@ fn a_sent_message_shows_at_once_and_becomes_the_daemons(ui: &mut Follow) {
     assert_eq!(refused.code, "bad_request");
 }
 
+fn a_private_reply_quotes_the_groups_message(ui: &mut Follow) {
+    let sent = ui
+        .client
+        .call(
+            "inbox.send",
+            alice(
+                &json!({"text": "I do", "reply_to": "m1", "group": "trek@demo",
+                          "quoted": "Who has the tent?"}),
+            ),
+        )
+        .unwrap()
+        .unwrap();
+    let id = sent["result"].as_str().unwrap().to_string();
+    ui.until(5, "the daemon's private reply", |f| {
+        f.ids(THREAD).last() == Some(&id)
+    });
+    assert_eq!(ui.row(THREAD, &id)["quoted"], "Who has the tent?");
+}
+
 fn a_reaction_and_mark_read_reach_the_daemon(ui: &mut Follow) {
     ui.client
         .call(
@@ -180,6 +199,7 @@ fn the_demo_daemon_is_acted_on() {
     let mut ui = Follow::new(&core, Role::Ui, &[THREAD, CHAT, PEEK, "inbox.status"]);
     opening_reads_fetches_and_says_it_is_viewed(&mut ui);
     a_sent_message_shows_at_once_and_becomes_the_daemons(&mut ui);
+    a_private_reply_quotes_the_groups_message(&mut ui);
     a_reaction_and_mark_read_reach_the_daemon(&mut ui);
     found_chats_follow_pins_and_messages_and_no_other_chat_joins(&mut ui);
     let _whatsapp = status_is_viewed_and_muted(&mut ui, &setup);
@@ -189,6 +209,10 @@ fn the_demo_daemon_is_acted_on() {
         ("MarkRead", r#"("alice@demo",)"#),
         ("Viewing", r#"("alice@demo",)"#),
         ("SendText", r#"("alice@demo", "On my way", "", true)"#),
+        (
+            "ReplyPrivately",
+            r#"("alice@demo", "I do", "trek@demo", "m1", true)"#,
+        ),
         ("React", r#"("alice@demo", "m8", "🎉")"#),
         ("MarkRead", r#"("trek@demo",)"#),
         ("ViewStatus", r#"("p2",)"#),

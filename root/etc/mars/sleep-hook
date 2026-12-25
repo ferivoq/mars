@@ -54,19 +54,22 @@ deep_sleep_counter() {
 # its power on purpose (the lock screen unlocks with it the moment the lid opens); only its
 # daemon is restarted on waking (restart_fprintd).
 state=/run/mars-sleep
-# Bluetooth's on/off (the Bluetooth panel's switch) is BlueZ's Powered, not rfkill: only an
-# adapter that's on is blocked, and it's switched on again if unblocking alone doesn't
+# Bluetooth is switched with BlueZ's Powered, as the Bluetooth panel does, never with rfkill:
+# systemd-rfkill keeps a block across restarts, so a sleep the laptop never woke from would leave
+# Bluetooth blocked on every start after it.
 powered() {
-  busctl get-property org.bluez "/org/bluez/$1" org.bluez.Adapter1 Powered 2>/dev/null | grep -q true
+  busctl --timeout=2 get-property org.bluez "/org/bluez/$1" org.bluez.Adapter1 Powered 2>/dev/null | grep -q true
+}
+set_powered() {
+  busctl --timeout=2 set-property org.bluez "/org/bluez/$1" org.bluez.Adapter1 Powered b "$2" 2>/dev/null
 }
 radios_off() {
   mkdir -p $state
-  for r in /sys/class/rfkill/rfkill*; do
-    [ "$(cat "$r/type" 2>/dev/null)" = bluetooth ] && [ "$(cat "$r/soft")" = 0 ] || continue
-    hci=$(cat "$r/name")
-    powered "$hci" && echo "$hci" >> $state/bluetooth
+  for adapter in /sys/class/bluetooth/hci*; do
+    hci=${adapter##*/}
+    case $hci in *:*) continue ;; esac
+    powered "$hci" && echo "$hci" >> $state/bluetooth && set_powered "$hci" false
   done
-  [ -e $state/bluetooth ] && rfkill block bluetooth
   for dev in /sys/bus/usb/devices/*; do
     [ "$(cat "$dev/idVendor" 2>/dev/null):$(cat "$dev/idProduct" 2>/dev/null)" = 05e3:0747 ] || continue
     for b in /sys/block/sd*; do
@@ -85,14 +88,13 @@ radios_off() {
 radios_back() {
   [ -e $state/ports ] && while read -r p; do echo 0 > "$p/disable"; done < $state/ports
   if [ -e $state/bluetooth ]; then
-    rfkill unblock bluetooth
-    # BlueZ powers it back itself; if it hasn't within ~1 s, ask (the wake waits on this)
+    # an adapter that lost power in the sleep is back on the bus a moment after waking (the wake
+    # waits on this, so ~1 s at most; BlueZ powers one that comes later by itself)
     while read -r hci; do
       for _ in 1 2 3 4 5; do
-        powered "$hci" && break
+        set_powered "$hci" true && break
         sleep 0.2
       done
-      powered "$hci" || busctl set-property org.bluez "/org/bluez/$hci" org.bluez.Adapter1 Powered b true
     done < $state/bluetooth
   fi
   rm -rf $state

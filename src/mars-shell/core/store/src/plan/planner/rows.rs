@@ -41,16 +41,21 @@ pub(super) fn aur_rows<'plan>(
     change: &'plan Change,
     dbs: &'plan PackageDbs,
 ) -> impl Iterator<Item = PackageRow> + 'plan {
-    plan.builds.iter().map(move |build| PackageRow {
-        name: build.package.clone(),
-        source: AUR_SOURCE,
-        from: dbs
+    let updates_apps = matches!(change, Change::UpdateAll);
+    plan.builds.iter().map(move |build| {
+        let from = dbs
             .installed(&build.package)
-            .map(|package| package.version.to_string()),
-        to: Some(build.version.clone()),
-        reason: row_reason(change.is_target(&build.package), false),
-        download: 0,
-        installed_delta: 0,
+            .map(|package| package.version.to_string());
+        let is_update = updates_apps && from.is_some();
+        PackageRow {
+            name: build.package.clone(),
+            source: AUR_SOURCE,
+            from,
+            to: Some(build.version.clone()),
+            reason: row_reason(change.is_target(&build.package), is_update),
+            download: 0,
+            installed_delta: 0,
+        }
     })
 }
 

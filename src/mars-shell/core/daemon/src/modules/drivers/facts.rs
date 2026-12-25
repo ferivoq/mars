@@ -5,21 +5,26 @@ use std::sync::Arc;
 use super::attached::{self, Attached};
 use super::catalog::Catalog;
 use super::configured_repos::ConfiguredRepos;
+use super::graphics::Graphics;
 use super::installed::{self, Installed};
+use super::listed_only::{self, ListedOnly};
 use super::machine::{self, Machine};
+use super::makers;
 use super::microcode;
 use super::nvidia;
 use super::out_of_tree;
 use super::places::Places;
 use super::repo_packages::RepoPackages;
-use super::trial_file::TrialState;
-use crate::modules::about::hardware;
+use super::trial_file::{TrialStage, TrialState};
+use crate::modules::about;
+use crate::modules::about::hardware_fixes::{self, HardwareFix};
 use crate::util::fingerprint_readers::KnownReaders;
 use crate::util::pci;
 
 #[derive(Debug, Default)]
 pub(super) struct Loaded {
     pub(super) nvidia: bool,
+    pub(super) nvidia_from_elsewhere: bool,
     pub(super) nvidia_version: Option<String>,
     pub(super) wl: bool,
 }
@@ -44,7 +49,11 @@ pub(super) struct Facts {
     pub(super) catalog: Catalog,
     pub(super) attached: Vec<Attached>,
     pub(super) known_readers: Arc<KnownReaders>,
+    pub(super) graphics: Graphics,
+    pub(super) listed_only: Vec<ListedOnly>,
     pub(super) repo: Arc<RepoPackages>,
+    pub(super) is_laptop: bool,
+    pub(super) fixes: Vec<HardwareFix>,
     repos: Option<Arc<ConfiguredRepos>>,
 }
 
@@ -78,21 +87,22 @@ impl Facts {
             catalog_packages,
             kept.repo,
         );
+        let loaded = loaded(places, &machine, &installed);
         Facts {
+            is_laptop: about::is_laptop(&places.system("/")),
+            fixes: hardware_fixes::installed(&places.system("/"), places.share()),
             known_readers: KnownReaders::read(&places.system("/"), kept.known_readers),
             repo,
             repos,
+            graphics: Graphics::read(places, &machine),
+            listed_only: listed_only::read(places),
             names: pci_names(places, &machine),
             wl_devices: wl_devices(places, &machine),
             catalog,
             attached,
             installed,
             trial: TrialState::read(&places.state_folder()),
-            loaded: Loaded {
-                nvidia: machine::module_loaded(places, nvidia::MODULE),
-                nvidia_version: machine::module_version(places, nvidia::MODULE),
-                wl: machine::module_loaded(places, out_of_tree::WL_MODULE),
-            },
+            loaded,
             missing_firmware,
             online,
             machine,
@@ -110,18 +120,33 @@ impl Facts {
 
     #[must_use]
     pub(super) fn cpu_name(&self) -> String {
-        hardware::without_trademarks(&self.machine.cpu_model)
+        about::without_trademarks(&self.machine.cpu_model)
     }
 
     #[must_use]
-    pub(super) fn trial_bound(&self) -> bool {
-        self.trial.bound(|address| {
+    pub(super) fn trial_stage(&self) -> Option<TrialStage> {
+        self.trial.stage(|address| {
             self.machine
                 .functions
                 .iter()
                 .find(|function| function.address == address)
                 .and_then(|function| function.driver.clone())
         })
+    }
+}
+
+fn loaded(places: &Places, machine: &Machine, installed: &Installed) -> Loaded {
+    let nvidia = machine::module_loaded(places, nvidia::MODULE);
+    let by_mars = !nvidia::PACKAGES
+        .installed_module_packages(installed)
+        .is_empty();
+    Loaded {
+        nvidia,
+        nvidia_from_elsewhere: nvidia
+            && !by_mars
+            && machine::has_module_file(places, &machine.running_release, nvidia::MODULE),
+        nvidia_version: machine::module_version(places, nvidia::MODULE),
+        wl: machine::module_loaded(places, out_of_tree::WL_MODULE),
     }
 }
 
@@ -143,7 +168,7 @@ fn pci_names(places: &Places, machine: &Machine) -> HashMap<String, String> {
             let name = function.id.name_in(&pci_names)?;
             Some((
                 function.address.clone(),
-                hardware::marketing_name(&name).to_string(),
+                makers::with_maker(function.id.vendor, about::marketing_name(&name)),
             ))
         })
         .collect()

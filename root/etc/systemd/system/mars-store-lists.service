@@ -1,0 +1,33 @@
+# pacman's package lists on a machine that lacks one: a new install starts with none, and until
+# they are there a plain "pacman -S" finds nothing. mars-core starts it when the Store opens; the person at the
+# seat may without a password (polkit-1/rules.d/50-mars-store-lists.rules). It takes no input: the
+# servers are the ones in root's pacman.conf, and it installs nothing.
+[Unit]
+Description=mars store: download the package lists a new machine lacks
+StartLimitIntervalSec=1min
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/bin/bash -c 'for repo in $$(pacman-conf --repo-list); do [ -e "/var/lib/pacman/sync/$$repo.db" ] || exit 0; done; exit 1'
+ExecStart=/usr/bin/pacman -Sy --noconfirm
+TimeoutStartSec=5min
+# store-helper stops it before a job: on SIGTERM pacman dies and leaves its lock, on SIGINT it takes it away
+KillSignal=SIGINT
+# gpg writes its lock and trust files beside the keyring as it checks a list's signature
+ProtectSystem=strict
+ReadWritePaths=/var/lib/pacman /var/cache/pacman /var/log /etc/pacman.d/gnupg
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+NoNewPrivileges=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native

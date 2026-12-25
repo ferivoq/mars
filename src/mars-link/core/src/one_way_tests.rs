@@ -15,6 +15,7 @@ use crate::carrier::LinkKind;
 use crate::hub::DeviceView;
 use crate::hub::Notice;
 use crate::hub::Rig;
+use crate::networks::Interfaces;
 use crate::networks::LocalNetwork;
 use crate::node::Node;
 use crate::node::NodeConfig;
@@ -26,6 +27,7 @@ use crate::store::Store;
 use crate::subnets::KnownSubnets;
 
 const WAIT: Duration = Duration::from_secs(10);
+const LONGEST_BETWEEN_ROUNDS: Duration = Duration::from_secs(30);
 const BLUETOOTH_BUFFER: usize = 4096;
 const MAIN_PLACE: &str = "main network";
 
@@ -69,6 +71,7 @@ fn seeded(name: &str, me: &Identity, peer: &Identity, secret: [u8; 32]) -> (Path
     let pair = Pair {
         key: peer.public(),
         name: name.to_owned(),
+        given_name: None,
         secret: PairSecret::from_bytes(secret),
         last_accepted: None,
         last_address: None,
@@ -83,6 +86,7 @@ fn start(state: PathBuf, rig: Rig) -> Side {
         state_dir: state.clone(),
         name: "test".to_owned(),
         direct_group: None,
+        longest_between_rounds: LONGEST_BETWEEN_ROUNDS,
     };
     let (mut node, handle, notices) = Node::start(config).unwrap();
     node.rig(rig);
@@ -91,6 +95,13 @@ fn start(state: PathBuf, rig: Rig) -> Side {
         notices,
         running: tokio::spawn(node.run()),
         state,
+    }
+}
+
+fn only(network: LocalNetwork) -> Interfaces {
+    Interfaces {
+        networks: vec![network],
+        ..Interfaces::default()
     }
 }
 
@@ -115,7 +126,7 @@ fn start_main(state: PathBuf) -> Side {
     start(
         state,
         Rig {
-            networks: Some(Vec::new()),
+            interfaces: Some(Interfaces::default()),
             place: Some(MAIN_PLACE.to_owned()),
             deaf: true,
         },
@@ -137,7 +148,7 @@ fn start_guest_on(state: PathBuf, guest_network: LocalNetwork) -> Side {
     start(
         state,
         Rig {
-            networks: Some(vec![guest_network]),
+            interfaces: Some(only(guest_network)),
             place: Some("guest network".to_owned()),
             deaf: false,
         },
@@ -168,6 +179,19 @@ async fn looking_now_announces_without_waiting_out_the_backoff() {
     time::sleep(Duration::from_secs(7)).await;
     let guest = start_guest(guest_state);
     main.handle.look_now().await.unwrap();
+
+    time::timeout(Duration::from_secs(4), both_linked(&main, &guest))
+        .await
+        .expect("main announced at once instead of at its next round, 14 s after it started");
+}
+
+#[tokio::test]
+async fn a_nearby_device_is_announced_to_without_waiting_out_the_backoff() {
+    let (main_state, guest_state) = one_way_pair("nearby");
+    let main = start_main(main_state);
+    time::sleep(Duration::from_secs(7)).await;
+    let guest = start_guest(guest_state);
+    main.handle.nearby(guest.handle.public_key()).await.unwrap();
 
     time::timeout(Duration::from_secs(4), both_linked(&main, &guest))
         .await
@@ -244,7 +268,7 @@ fn start_unreachable_main(state: PathBuf, deaf: bool) -> Side {
     start(
         state,
         Rig {
-            networks: Some(vec![unreachable]),
+            interfaces: Some(only(unreachable)),
             place: Some(MAIN_PLACE.to_owned()),
             deaf,
         },

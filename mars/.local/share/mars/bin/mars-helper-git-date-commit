@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # learn: Git: Commit with a date some minutes back
+#   unlisted
 #   gctm MINUTES "message" [git flags...]      commit, dated MINUTES ago
 #   gctm -a MINUTES "message" [git flags...]   stage everything first
 

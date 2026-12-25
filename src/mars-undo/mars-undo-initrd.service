@@ -2,8 +2,9 @@
 Description=Undo the last update
 DefaultDependencies=no
 ConditionPathExists=/etc/initrd-release
-Requires=dev-mapper-root.device
-After=dev-mapper-root.device systemd-hibernate-resume.service
+# the device of root=, encrypted or not
+Requires=initrd-root-device.target
+After=initrd-root-device.target systemd-hibernate-resume.service
 Before=sysroot.mount initrd-root-fs.target
 
 [Service]

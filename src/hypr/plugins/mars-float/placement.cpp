@@ -5,6 +5,13 @@ namespace mars_float {
 
     namespace {
 
+        struct SStepped {
+            PHLWINDOWREF window;
+            CBox         box;
+        };
+
+        std::vector<SStepped> g_stepped;
+
         bool placesWindow(const SP<Desktop::Rule::CWindowRule>& rule) {
             using namespace Desktop::Rule;
             const auto& EFFECTS = rule->effectsSet();
@@ -37,9 +44,26 @@ namespace mars_float {
             return;
 
         const auto& CLASS = w->metadata().appID();
-        const auto  BOX   = mars_hypr::float_place::arrivalBox(*AREA, goalBox(w).size(), places::find(CLASS),
-                                                               mars_hypr::float_place::newestOfClass(CLASS, w->m_workspace, w));
+        const auto  SPOT  = float_place::preferredBox(*AREA, goalBox(w).size(), places::find(CLASS));
+        const auto  BOX   = float_place::arrivalBox(*AREA, SPOT, float_place::newestOfClass(CLASS, w->m_workspace, w),
+                                                    float_place::showingParts(*AREA, w->m_workspace, w, {}));
         g_layoutManager->setTargetGeom(BOX, TARGET);
+        forgetStep(w);
+        if (BOX.pos() != SPOT.pos())
+            g_stepped.push_back({.window = w, .box = goalBox(w)});
+    }
+
+    bool whereItStepped(const PHLWINDOW& w) {
+        return std::ranges::any_of(g_stepped, [&](const SStepped& s) { return s.window == w && s.box == goalBox(w); });
+    }
+
+    void forgetStep(const PHLWINDOW& w) {
+        std::erase_if(g_stepped, [&](const SStepped& s) { return s.window.expired() || s.window == w; });
+    }
+
+    void forgetSteps() {
+        g_stepped.clear();
+        g_stepped.shrink_to_fit();
     }
 
 }

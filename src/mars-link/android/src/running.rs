@@ -4,6 +4,7 @@ use std::sync::Mutex;
 use std::sync::OnceLock;
 use std::sync::mpsc as std_mpsc;
 use std::thread;
+use std::time::Duration;
 
 use mars_link_core::Node;
 use mars_link_core::NodeConfig;
@@ -21,6 +22,7 @@ use crate::audio;
 use crate::audio::Lanes;
 use crate::requests;
 
+const LONGEST_BETWEEN_ROUNDS: Duration = Duration::from_mins(5);
 const FRAME_QUEUE: usize = 16;
 
 pub(crate) static RUNNING: OnceLock<Running> = OnceLock::new();
@@ -124,6 +126,7 @@ fn run(state_dir: PathBuf, name: String, ready: &std_mpsc::Sender<Result<Started
             state_dir,
             name,
             direct_group: None,
+            longest_between_rounds: LONGEST_BETWEEN_ROUNDS,
         })
     };
     match started {

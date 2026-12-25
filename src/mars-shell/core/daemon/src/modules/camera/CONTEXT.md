@@ -34,8 +34,8 @@ one `ok` (`ok\t0|1`, the off value, for `on`/`off`) / `err\tWORDS` line.
 ## Choices: settings.toml, pushed to the service
 
 - settings.toml `[camera]` holds the shared presets (`[camera.presets."NAME"]`, `order`) and a
-  table per camera, `[camera.cameras."KEY"]` (`preset`, `fps`, `mirror`, `effects`, `framing`,
-  `[...values]`). A camera key can hold dots (a USB serial, a port path), so the per-camera table
+  table per camera, `[camera.cameras."KEY"]` (`preset`, `mirror`, `effects`, `framing`,
+  `low_light`, `[...values]`). A camera key can hold dots (a USB serial, a port path), so the per-camera table
   is written whole as one entry of `camera.cameras` (`Entry::Table`), never by a dotted table
   name.
 - The service keeps its own copy per camera (`/var/lib/mars-camera/conf/KEY`) and applies it
@@ -46,7 +46,7 @@ one `ok` (`ok\t0|1`, the off value, for `on`/`off`) / `err\tWORDS` line.
   doesn't follow logind: a session that becomes active again is caught by the reconnection (the
   service refuses an inactive one, so at most 5 s late) or by that retry. A camera with no table is left at the service's defaults (effects on for the
   builtin camera and phones, Auto framing for the builtin camera alone).
-- Mirror, Effects and Auto framing are the per-camera flags (`flag.rs`, the one list): one word
+- Mirror, Effects, Auto framing and Low light are the per-camera flags (`flag.rs`, the one list): one word
   each for the settings.toml key, the `set` field, the `camera.set` argument and the topic's
   `flags`; settings.toml's reader takes every boolean in a camera's table and leaves the meaning
   to `Flag`. Mirror has core's own default (off for every kind), so it is always written and
@@ -54,6 +54,17 @@ one `ok` (`ok\t0|1`, the off value, for `on`/`off`) / `err\tWORDS` line.
   are the service's: with no choice they are neither written nor sent, and shown as the service's
   default for the camera's kind (Effects on for all but USB, Auto framing for the builtin alone);
   `Flag::unchosen` must follow the service's own.
+- Low light is core's alone: the service gets its parts (`denoise=100`, `fps=15`, shadows lifted
+  to at least 60), and only while Effects isn't switched off. `exposure=0` is always sent, since
+  the service keeps the last value it was given. The sensor may not slow down for `fps`
+  (src/mars-camera/README.md, "The frame rate the sensor really runs at").
+- Choices from before Low light still read: `fps = 15` turns it on until it is chosen, an
+  `exposure` step counts as 10 of brightness, a stored `denoise` is dropped. Both are read for a
+  built-in camera only (`is_builtin_key`), since they never did anything on another, and
+  `exposure` in own presets too. A camera whose
+  preset is no longer built in (Extra warm, Cool, Less grain) keeps its picture and shows none.
+- Own presets follow `util/named_presets.rs`. `camera.undo` writes back the entries the last
+  losing command replaced; any other change drops it, so it never undoes across one.
 - Whether Auto framing runs comes from the service: the 10th field of its `camera` line, the
   effective state (`on`, `off` (also while effects are off), `unavailable` while the stream
   can't load its face finder), absent from a service older than the field, which reads as
@@ -83,15 +94,6 @@ persisted there; its default is the builtin camera, else the first). `camera.sel
 `notify.post` with one key, so repeats replace each other instead of piling up. Only an acting
 core posts it (a dev core next to the real one would post it twice). With several cameras it
 names the one opened.
-
-## Power, only while on and followed
-
-Nothing runs on a timer while the selected camera isn't live or nobody follows the `camera` topic
-(`Hub::subscribed`: the Settings page or the Inbox's viewfinder). While both hold, every 2 s, the whole
-package's watts from RAPL (`util::package_energy::read_once`, the same socket and zones as
-Activity's meter) over the time between the two replies. It is the laptop's draw, not the
-camera's share. The stream's CPU and memory aren't read: it runs as `mars-camera`, and that
-user's `/proc` isn't readable from the session.
 
 ## Who uses each camera (`in_use.rs`, `util::viewers::UseBoard`)
 

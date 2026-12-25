@@ -106,7 +106,7 @@ _Avoid_: sticky, favourite
 
 **Archived**:
 A chat moved out of the main list (a mail thread out of the inbox). It stays reachable under
-Archived.
+Archived, and notifies only for what names or answers you.
 _Avoid_: hidden (hidden from All is something else), done
 
 **Hidden from All**:

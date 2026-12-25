@@ -55,8 +55,11 @@ The authentication agent (INTERFACE 3.5, 2.9). The sheet is `ui/qml/polkit`.
   before PAM starts. The ui going mid-conversation gives it 30 s to come back (the row stays
   for its snapshot); after that everything is dismissed, which PAM counts as a failed login,
   logged as an error.
-- `message` falls back to "A program needs your permission to continue.";
-  `program` is `command_line`, else `program`, else null (pkexec doesn't always send them;
+- `message` falls back to "A program needs your permission to continue.". For Mars's printer
+  actions `naming.rs` puts the address or name from `command_line` in it. Any program can run
+  pkexec with its own argument and the helper checks it only after the password, so only one
+  short word of printable ASCII is quoted; anything else keeps the policy's message.
+- `program` is `command_line`, else `program`, else null (pkexec doesn't always send them;
   the action id is `action`); `as_other` is the user's
   name when it isn't mine.
 - `requester` is the process in polkitd's `polkit.subject-pid` detail (polkit 128 adds it, with

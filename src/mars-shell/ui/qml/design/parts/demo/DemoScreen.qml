@@ -26,6 +26,7 @@ Item {
         width - 2 * gapsOut, height - (scene.bar ? barHeight : 0) - 2 * gapsOut)
     readonly property var tileTable: Scripts.tiles(split.value, splitY.value)
     readonly property var occupied: scene.windows.filter(window => window.shown).map(window => window.ws)
+    readonly property point dockCentre: Qt.point(dockItem.x + dockItem.width / 2, dockItem.y + dockItem.height / 2)
     readonly property point zoomOrigin: spot(scene.pointer ?? [0.5, 0.5])
 
     function spot(fraction: var): point {
@@ -104,6 +105,8 @@ Item {
                 typed: screen.scene.focus === index ? screen.scene.typed : 0
                 marked: screen.scene.marked
                 dented: windowState.dented
+                sunk: windowState.sunk
+                sinkBy: Qt.point(screen.dockCentre.x + windowState.ws * screen.pitch - (place.x + place.width / 2), screen.dockCentre.y - (place.y + place.height / 2))
                 onDentedChanged: if (dented) dentAt = mapFromItem(pointer, 0, 0)
                 z: (windowState.tile === "fullscreen" ? 4 : 0) + (windowState.lifted ? 2 : 0) + (focused ? 1 : 0)
             }
@@ -118,6 +121,7 @@ Item {
         workspace: screen.scene.ws
         occupied: screen.occupied
         recording: screen.scene.recording
+        pulse: screen.scene.pulse
     }
 
     DemoSelection {
@@ -183,6 +187,12 @@ Item {
         x: screen.width - width - screen.hang * 2
         y: screen.height - height - screen.hang * 2
     }
+    DemoDock {
+        id: dockItem
+        shown: screen.scene.dock
+        x: (screen.width - width) / 2
+        y: screen.height - height - screen.hang * 2
+    }
     DemoNote {
         kind: screen.scene.pill ? "listening" : ""
         origin: Qt.point(0.5, 1)
@@ -216,6 +226,10 @@ Item {
         cross: screen.scene.cross
         grow: screen.scene.grow
         brisk: screen.scene.brisk
+    }
+    DemoLock {
+        anchors.fill: parent
+        shown: screen.scene.locked
     }
     Rectangle {
         anchors.fill: parent

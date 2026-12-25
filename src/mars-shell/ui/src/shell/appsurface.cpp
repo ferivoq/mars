@@ -5,15 +5,33 @@
 #include <QQuickWindow>
 #include <QScreen>
 #include <QSurfaceFormat>
+#include <QtGui/qpa/qplatformwindow_p.h>
+#include <QtWaylandClient/private/qwaylandshellsurface_p.h>
+#include <QtWaylandClient/private/qwaylandwindow_p.h>
 
 #include "backgroundeffect.h"
 #include "launch.h"
 #include "shell.h"
 #include "spring.h"
 
-AppSurface::AppSurface(QObject *parent) : SurfaceItems(parent)
+namespace {
+
+void keepAppId(QWindow *window, const QString &appId)
 {
+    using Native = QNativeInterface::Private::QWaylandWindow;
+    auto *native = window->nativeInterface<Native>();
+    if (!native)
+        return;
+    QObject::connect(native, &Native::surfaceRoleCreated, window, [window, appId] {
+        static_cast<QtWaylandClient::QWaylandWindow *>(window->handle())
+            ->shellSurface()
+            ->setAppId(appId);
+    });
 }
+
+}
+
+AppSurface::AppSurface(QObject *parent) : SurfaceItems(parent) {}
 
 AppSurface::~AppSurface()
 {
@@ -128,10 +146,13 @@ void AppSurface::setShown(bool s)
         sync();
         return;
     }
-    QMetaObject::invokeMethod(this, [this] {
-        if (!m_shown)
-            destroyWindow();
-    }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+            if (!m_shown)
+                destroyWindow();
+        },
+        Qt::QueuedConnection);
 }
 
 void AppSurface::raise(const QString &activationToken)
@@ -149,8 +170,8 @@ void AppSurface::fitToFocusedOutput(QSize wanted, QSize least, double mostShare,
     if (!screen)
         screen = QGuiApplication::primaryScreen();
     const QSize output = screen ? screen->geometry().size() : least;
-    const QSize most = QSize(int(output.width() * mostShare), int(output.height() * mostShare))
-                           .expandedTo(least);
+    const QSize most =
+        QSize(int(output.width() * mostShare), int(output.height() * mostShare)).expandedTo(least);
     const QSize fitted = wanted.expandedTo(least).boundedTo(most);
     setLimit(m_minimum.rwidth(), least.width() + room.width());
     setLimit(m_minimum.rheight(), least.height() + room.height());
@@ -196,6 +217,8 @@ void AppSurface::createWindow()
     connect(m_window, &QWindow::activeChanged, this, &AppSurface::activeChanged);
     FrameClock::attach(m_window);
     m_window->create();
+    if (!m_appId.isEmpty())
+        keepAppId(m_window, m_appId);
     if (m_blurAreasOnly)
         m_background = std::make_unique<BackgroundEffect>(m_window);
     m_window->setVisible(true);
@@ -225,10 +248,13 @@ bool AppSurface::eventFilter(QObject *o, QEvent *e)
 {
     if (o == m_window && e->type() == QEvent::Close && e->spontaneous()) {
         e->ignore();
-        QMetaObject::invokeMethod(this, [this] {
-            setShown(false);
-            Q_EMIT closed();
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            this,
+            [this] {
+                setShown(false);
+                Q_EMIT closed();
+            },
+            Qt::QueuedConnection);
         return true;
     }
     return QObject::eventFilter(o, e);

@@ -10,17 +10,19 @@ use gstreamer::prelude::*;
 use gstreamer_app as gst_app;
 use gstreamer_video as gst_video;
 
+use super::video_encoder::VideoEncoder;
+
+mod launch;
+mod parameter_sets;
+
+use parameter_sets::ParameterSets;
+
 const KILOBITS_PER_SECOND: u32 = 20_000;
 const TARGET_PERCENT: u32 = 60;
 const GOP_FRAMES: u32 = 1_024;
 const FASTEST_TARGET_USAGE: u32 = 7;
 const NANOS_PER_MICRO: u64 = 1_000;
-const SOURCE: &str = "appsrc name=frames is-live=true format=time do-timestamp=false";
-const ON_THE_GPU: &str = "vapostproc ! video/x-raw(memory:VAMemory),format=NV12";
-const ON_THE_CPU: &str = "videoconvert n-threads=4 ! video/x-raw,format=NV12";
-const ENCODING: &str = "vah264enc name=encoder \
-    ! video/x-h264,profile=high,stream-format=byte-stream,alignment=au \
-    ! appsink name=encoded sync=false emit-signals=false";
+const SOFTWARE_FRAMES_PER_SECOND: u32 = 30;
 
 #[derive(Debug, thiserror::Error)]
 pub enum EncoderError {
@@ -50,30 +52,20 @@ impl From<gst::StateChangeError> for EncoderError {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Picture {
-    Memory { format: gst_video::VideoFormat },
-    DmaBuf { drm_format: String },
+    Memory {
+        format: gst_video::VideoFormat,
+    },
+    DmaBuf {
+        drm_format: String,
+        postproc: String,
+    },
 }
 
-impl Picture {
-    fn pipeline(&self) -> String {
-        let conversion = match self {
-            Picture::Memory { .. } => ON_THE_CPU,
-            Picture::DmaBuf { .. } => ON_THE_GPU,
-        };
-        format!("{SOURCE} ! {conversion} ! {ENCODING}")
-    }
-
-    fn caps(&self, width: u32, height: u32) -> Result<gst::Caps, EncoderError> {
-        let text = match self {
-            Picture::Memory { format } => format!(
-                "video/x-raw,format={},width={width},height={height},framerate=0/1",
-                format.to_str()
-            ),
-            Picture::DmaBuf { drm_format } => format!(
-                "video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format={drm_format},width={width},height={height},framerate=0/1"
-            ),
-        };
-        Ok(gst::Caps::from_str(&text)?)
+#[must_use]
+pub fn most_frames_per_second(video_encoder: &VideoEncoder) -> Option<u32> {
+    match video_encoder {
+        VideoEncoder::Software { .. } => Some(SOFTWARE_FRAMES_PER_SECOND),
+        VideoEncoder::Va { .. } | VideoEncoder::Nvenc { .. } => None,
     }
 }
 
@@ -95,26 +87,36 @@ pub struct Encoder {
 
 impl Encoder {
     pub fn new(
+        video_encoder: &VideoEncoder,
         picture: &Picture,
         width: u32,
         height: u32,
         woken: impl Fn() + Send + Sync + 'static,
     ) -> Result<Self, EncoderError> {
         gst::init()?;
-        let pipeline = gst::parse::launch(&picture.pipeline())?
+        let pipeline = gst::parse::launch(&launch::pipeline(video_encoder, picture))?
             .downcast::<gst::Pipeline>()
             .map_err(|_| EncoderError::Gstreamer("not a pipeline".to_owned()))?;
         let frames = element(&pipeline, "frames")?
             .downcast::<gst_app::AppSrc>()
             .map_err(|_| EncoderError::Gstreamer("frames is not an appsrc".to_owned()))?;
-        frames.set_caps(Some(&picture.caps(width, height)?));
-        tune(&element(&pipeline, "encoder")?);
+        let caps = launch::caps(
+            picture,
+            width,
+            height,
+            most_frames_per_second(video_encoder),
+        );
+        frames.set_caps(Some(&gst::Caps::from_str(&caps)?));
+        if matches!(video_encoder, VideoEncoder::Va { .. }) {
+            tune(&element(&pipeline, "encoder")?);
+        }
         let sink = element(&pipeline, "encoded")?
             .downcast::<gst_app::AppSink>()
             .map_err(|_| EncoderError::Gstreamer("encoded is not an appsink".to_owned()))?;
         let (told, encoded) = mpsc::channel();
         let pushed = Pushed::default();
         let captured = Arc::clone(&pushed);
+        let mut parameter_sets = ParameterSets::default();
         sink.set_callbacks(
             gst_app::AppSinkCallbacks::builder()
                 .new_sample(move |sink| {
@@ -124,10 +126,12 @@ impl Encoder {
                         .unwrap_or_else(PoisonError::into_inner)
                         .pop_front()
                         .unwrap_or_default();
-                    if let Some(frame) = sample
+                    if let Some(mut frame) = sample
                         .buffer()
                         .and_then(|buffer| encoded_frame(buffer, captured_us))
                     {
+                        frame.access_unit =
+                            parameter_sets.in_front_of_keyframes(frame.access_unit, frame.keyframe);
                         told.send(frame).map_err(|_| gst::FlowError::Flushing)?;
                         woken();
                     }
@@ -197,8 +201,8 @@ impl Drop for Encoder {
 }
 
 #[must_use]
-pub fn importable_modifiers(drm_fourcc: &str) -> Vec<u64> {
-    let Ok(caps) = postproc_sink_caps() else {
+pub fn importable_modifiers(postproc: &str, drm_fourcc: &str) -> Vec<u64> {
+    let Ok(caps) = postproc_sink_caps(postproc) else {
         return Vec::new();
     };
     caps.iter()
@@ -217,15 +221,15 @@ pub fn importable_modifiers(drm_fourcc: &str) -> Vec<u64> {
         .collect()
 }
 
-fn postproc_sink_caps() -> Result<gst::Caps, EncoderError> {
+fn postproc_sink_caps(postproc: &str) -> Result<gst::Caps, EncoderError> {
     gst::init()?;
-    let postproc = gst::ElementFactory::make("vapostproc").build()?;
-    postproc.set_state(gst::State::Ready)?;
-    let caps = postproc
+    let element = gst::ElementFactory::make(postproc).build()?;
+    element.set_state(gst::State::Ready)?;
+    let caps = element
         .static_pad("sink")
         .map(|pad| pad.query_caps(None))
-        .ok_or_else(|| EncoderError::Gstreamer("vapostproc has no sink".to_owned()));
-    postproc.set_state(gst::State::Null).ok();
+        .ok_or_else(|| EncoderError::Gstreamer(format!("{postproc} has no sink")));
+    element.set_state(gst::State::Null).ok();
     caps
 }
 
@@ -254,3 +258,6 @@ fn encoded_frame(buffer: &gst::BufferRef, captured_us: u64) -> Option<Encoded> {
         access_unit: map.as_slice().to_vec(),
     })
 }
+
+#[cfg(test)]
+mod tests;

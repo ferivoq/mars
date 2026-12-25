@@ -1,0 +1,16 @@
+name = "PlayStation"
+summary = "Light, player lights, vibration, and turning off when idle."
+devices = "PlayStation controllers"
+wake = "devices"
+commands = ["set", "retry"]
+
+[topics]
+controllers = "state"
+
+[uses]
+topics = ["bluetooth.devices", "bluetooth-controllers", "theme"]
+
+[[ui]]
+name = "page"
+file = "PlayStationPage.qml"
+layer = "device"

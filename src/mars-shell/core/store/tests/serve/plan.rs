@@ -58,12 +58,14 @@ fn fixture(name: &str, reviewed_tree: &str) -> Fixture {
     let root = &fixture.root;
     let git = format!(
         r#"#!/bin/sh
-[ "$1" = --no-replace-objects ] && [ "$2" = -C ] || exit 1
-folder=$3
-shift 3
+[ "$GIT_NO_REPLACE_OBJECTS" = 1 ] || exit 1
+while [ "$1" = -c ]; do shift 2; done
+[ "$1" = --git-dir ] || exit 1
+folder=${{2%/.git}}
+shift 2
 case "$*" in
     "rev-parse --verify HEAD") echo {PINNED} ;;
-    "rev-parse --verify {PINNED}^{{tree}}") [ "$folder" = "$HOME/mars/store/aur/{PACKAGE}" ] && echo {TREE} ;;
+    "rev-parse --verify {PINNED}^{{tree}}") case "$folder" in */mars/store/aur/{PACKAGE}) echo {TREE} ;; esac ;;
     "ls-tree -z -l {PINNED} -- .SRCINFO") exec /usr/bin/cat "$folder/.git/metadata" ;;
     "ls-tree -z -l {PINNED} --") exec /usr/bin/cat "$folder/.git/metadata" "$folder/.git/files" ;;
     "cat-file blob "*) exec /usr/bin/cat "$folder/.git/$3" ;;

@@ -24,7 +24,9 @@ pub(super) async fn downloaded_within(
 fn told(error: &DownloadError) -> CmdError {
     match error {
         DownloadError::TooLarge(_) => CmdError::new("failed", "The picture is over 40 MB".into()),
-        DownloadError::Offline => CmdError::unavailable("Offline".into()),
+        DownloadError::Offline => CmdError::unreachable(
+            "Couldn't reach the server for this picture. Check your internet connection.".into(),
+        ),
         DownloadError::Failed => CmdError::new("failed", "Couldn't download the picture".into()),
     }
 }

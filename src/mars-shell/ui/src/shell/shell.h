@@ -30,7 +30,8 @@ class Shell : public QObject
     Q_PROPERTY(QString barOf READ barOf CONSTANT)
     Q_PROPERTY(QStringList outputs READ outputs NOTIFY outputsChanged)
     Q_PROPERTY(QStringList bareOutputs READ bareOutputs NOTIFY outputsChanged)
-    Q_PROPERTY(QString focusedOutput READ focusedOutput WRITE setFocusedOutput NOTIFY focusedOutputChanged)
+    Q_PROPERTY(
+        QString focusedOutput READ focusedOutput WRITE setFocusedOutput NOTIFY focusedOutputChanged)
     Q_PROPERTY(QStringList shown READ shownList NOTIFY shownChanged)
     Q_PROPERTY(bool gallery READ gallery CONSTANT)
     Q_PROPERTY(bool trace READ trace CONSTANT)
@@ -41,7 +42,8 @@ public:
     static Shell *instance();
     static Shell *create(QQmlEngine *, QJSEngine *);
 
-    struct Options {
+    struct Options
+    {
         QString profile = QStringLiteral("live"), output, barOf;
         bool gallery = false;
     };

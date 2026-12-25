@@ -8,12 +8,7 @@ T=$W/tree
 staged=$T/board/staged
 mkdir -p "$staged/etc/xdg/fastfetch" "$staged/usr/share/fastfetch/logos"
 cp "$SRC/root/etc/os-release" "$staged/etc/os-release"
-python3 - "$SRC/root/etc/xdg/fastfetch/config.jsonc" "$staged/etc/xdg/fastfetch/config.jsonc" <<'PY'
-import json, sys
-config = json.load(open(sys.argv[1]))
-config.setdefault("modules", ["title", "separator", "os", "kernel", "uptime", "shell", "terminal", "cpu", "memory", "disk", "locale", "break", "colors"])
-json.dump(config, open(sys.argv[2], "w"), indent=2)
-PY
+cp "$W/fastfetch.jsonc" "$staged/etc/xdg/fastfetch/config.jsonc"
 sed -e 's/\$1/\x1b[38;2;244;122;77m/g' -e 's/\$2/\x1b[38;2;185;52;27m/g' \
     "$SRC/mars/.local/share/mars/brand/mars-mark.txt" > "$staged/usr/share/fastfetch/logos/mars"
 (
@@ -28,3 +23,4 @@ PAGE=${PAGE:-$W/../page}
 node "$W/boot-check.mjs" "$OUT/images/bzImage" "$PAGE"
 cp "$OUT/images/bzImage" "$PAGE/vm/bzImage"
 ls -la "$PAGE/vm/bzImage"
+node "$W/snapshot.mjs" "$PAGE"

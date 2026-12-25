@@ -1,5 +1,6 @@
 #!/bin/sh
-# learn: Everyday: Restart an app
-#   mars-restart-app NAME   close the app (its process name) and start it again
+# learn: Apps and updates: Restart an app that’s stuck
+#   mars-restart-app NAME   Closes the app and opens it again. NAME is its process name
+#   sample: mars-restart-app spotify
 pkill -x $1
 setsid mars-app -- "$1" >/dev/null 2>&1 &

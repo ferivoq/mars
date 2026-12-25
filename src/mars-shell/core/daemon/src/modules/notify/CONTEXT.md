@@ -11,15 +11,17 @@ is what lets `tests.rs` drive the timing with made-up instants.
 
 ## Topics and files
 
-- `notify.list`: the history, newest first. `notify.toasts`: newest first; a note that is also
+- `notify.list`: the history, newest first by the time each note was posted, not by arrival. `notify.toasts`: newest first; a note that is also
   in the history is only `{id}`, a transient one (never kept) is the whole row.
-- `notify {dnd, dnd_until, server, dnd_from}`: `dnd_until` is the unix second a timed DND ends
+- `notify {dnd, dnd_until, server, dnd_from, while_locked}`: `dnd_until` is the unix second a timed DND ends
   (`notify.dnd {on: true, for_s}`, the center's hour choices), null when DND is off or on until
   turned off. Any other way of setting DND (`on` without `for_s`, the front door) clears it. The
   end is wall-clock and rechecked at least once a minute, so a suspend can't stretch it. `server` is `starting`, `owned` or `lost` (another server
   took the name). `dnd_from` is where DND last changed: `notify.dnd`'s `from` ("center" from the
   center's button), "" for a key or the front door, "saved" as read back at start. The inbox
-  follows it to ask whether to pause Slack too, and asks only when it isn't "saved".
+  follows it to ask whether to pause Slack too, and asks only when it isn't "saved". `while_locked` counts the kept
+  notes that came since the compositor locked, for the lock screen (never who sent them): a
+  replaced note counts once, one its app closes stops counting, and unlocking starts over.
 - Pictures sent as raw pixels are written to `<core dir>/notify/<id>-<n>.png` and removed once
   no note uses them.
 - DND lives in `$XDG_STATE_HOME/mars/notifications.json` as `{"dnd": bool}`, plus `until` (unix
@@ -55,6 +57,11 @@ is what lets `tests.rs` drive the timing with made-up instants.
   `NAME:VALUE`, so the same value under another hint name doesn't collide. A live `replaces_id`
   wins over the key. `notify.post`'s `key` is an `x-canonical-private-synchronous` key, so a
   `notify-send -h string:x-canonical-private-synchronous:KEY` and a post replace each other.
+- `x-mars-no-toast` (ours) files a note without a toast or a sound: news the person has had
+  elsewhere, as a phone's older notifications when it links. A toast of that note still up shows
+  the new words and keeps its time.
+- `x-mars-posted-ms` (ours) is when the note was posted, when that isn't now; a time to come is
+  taken as now. It is the row's `ts` and the note's place in the history.
 - Ids run 1, 2, ... and wrap after u32::MAX back to 1, never 0.
 - `notify.post` with `transient` is `notify-send -e`: closed when its toast goes, never kept.
 - `notify.withdraw {key}` closes the live note under a post's key as its app would (reason 3):
@@ -85,7 +92,8 @@ is what lets `tests.rs` drive the timing with made-up instants.
 - The same hold, from the `arrangement` topic: while `mirroring` and
   `choices.quiet_while_mirroring` are both true (a screen shown to others).
 - The history keeps 50; the oldest is closed with reason 1 (expired): nobody dismissed it, and
-  senders undo things on a dismissal.
+  senders undo things on a dismissal. A late note older than all 50 is the one closed, and never
+  toasts.
 
 ## Inline reply (KDE's convention, not in the specification)
 

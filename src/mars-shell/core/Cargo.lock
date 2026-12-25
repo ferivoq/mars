@@ -1163,6 +1163,7 @@ dependencies = [
  "mars-core-polkit",
  "mars-core-portal",
  "mars-core-power",
+ "mars-core-printers",
  "mars-core-proto",
  "mars-core-record",
  "mars-core-region",
@@ -1182,6 +1183,7 @@ dependencies = [
  "mars-core-tripwire",
  "mars-core-undone",
  "mars-core-users",
+ "mars-core-video-encoder",
  "mars-core-viewer",
  "mars-core-vpn",
  "mars-core-wallpaper",
@@ -1226,8 +1228,11 @@ dependencies = [
  "mars-core-hypr-socket",
  "mars-core-kit",
  "mars-prefix",
+ "mars-redaction",
  "serde_json",
  "tokio",
+ "toml_edit",
+ "zbus",
 ]
 
 [[package]]
@@ -1338,10 +1343,15 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "log",
+ "mars-core-activity",
  "mars-core-idle",
  "mars-core-kit",
  "mars-core-media",
  "mars-core-proto",
+ "mars-fetch",
+ "mars-power-state",
+ "mars-prefix",
+ "serde",
  "serde_json",
  "tokio",
  "zbus",
@@ -1546,6 +1556,9 @@ dependencies = [
  "mars-driver-catalog",
  "mars-hardware-ids",
  "mars-pacman",
+ "mars-power-state",
+ "mars-prefix",
+ "mars-redaction",
  "rustix",
  "serde_json",
  "thiserror",
@@ -1662,6 +1675,7 @@ dependencies = [
  "log",
  "mars-core-kit",
  "mars-core-proto",
+ "rustix",
  "serde",
  "serde_json",
  "tokio",
@@ -1703,11 +1717,13 @@ dependencies = [
 name = "mars-core-gamemode"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "log",
  "mars-core-handlers",
  "mars-core-kit",
  "mars-core-proto",
  "mars-core-theme-settings",
+ "mars-prefix",
  "rustix",
  "serde_json",
  "tokio",
@@ -1796,9 +1812,11 @@ name = "mars-core-idle"
 version = "0.1.0"
 dependencies = [
  "log",
+ "mars-core-hypr-socket",
  "mars-core-kit",
  "mars-core-proto",
  "mars-core-theme-settings",
+ "mars-power-state",
  "mars-prefix",
  "serde_json",
  "tokio",
@@ -1831,6 +1849,7 @@ dependencies = [
 name = "mars-core-input"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "log",
  "mars-core-hypr-socket",
  "mars-core-kit",
@@ -1839,6 +1858,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "xkbcommon",
 ]
 
 [[package]]
@@ -2007,6 +2027,7 @@ version = "0.1.0"
 dependencies = [
  "log",
  "mars-core-display",
+ "mars-core-hypr-socket",
  "mars-core-kit",
  "mars-core-proto",
  "serde_json",
@@ -2102,6 +2123,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "mars-core-printers"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "futures-util",
+ "log",
+ "mars-core-kit",
+ "mars-core-proto",
+ "serde",
+ "serde_json",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "mars-core-proto"
 version = "0.1.0"
 dependencies = [
@@ -2125,11 +2161,14 @@ dependencies = [
 name = "mars-core-region"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
  "jiff",
  "log",
  "mars-core-kit",
  "mars-core-proto",
  "mars-core-theme-settings",
+ "mars-places",
+ "quick-xml",
  "serde",
  "serde_json",
  "thiserror",
@@ -2244,6 +2283,7 @@ dependencies = [
  "mars-core-kit",
  "mars-core-proto",
  "mars-core-settings",
+ "mars-pacman",
  "mars-prefix",
  "rustix",
  "serde_json",
@@ -2358,6 +2398,20 @@ dependencies = [
  "thiserror",
  "tokio",
  "zbus",
+]
+
+[[package]]
+name = "mars-core-video-encoder"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "mars-core-kit",
+ "mars-core-proto",
+ "mars-fetch",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]
@@ -2538,6 +2592,7 @@ name = "mars-picture"
 version = "0.1.0"
 dependencies = [
  "jpeg-encoder",
+ "kamadak-exif",
  "png",
  "thiserror",
  "zune-jpeg",
@@ -2550,6 +2605,13 @@ dependencies = [
  "mars-core-proto",
  "rustix",
  "serde_json",
+]
+
+[[package]]
+name = "mars-places"
+version = "0.1.0"
+dependencies = [
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -2572,6 +2634,10 @@ dependencies = [
  "png",
  "thiserror",
 ]
+
+[[package]]
+name = "mars-redaction"
+version = "0.1.0"
 
 [[package]]
 name = "mars-share-picker"
@@ -3389,6 +3455,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "tinyvec"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+
+[[package]]
 name = "tokio"
 version = "1.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3512,6 +3584,15 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
 
 [[package]]
 name = "usvg"

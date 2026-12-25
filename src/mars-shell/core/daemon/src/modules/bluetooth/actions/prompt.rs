@@ -72,6 +72,7 @@ impl Watcher {
             let refusal = AgentError::Rejected("not a pairing or connection started here".into());
             return tell_bluez(answer, Err(refusal));
         }
+        self.acting.asked_code |= question.is_about_a_code();
         let Some(kind) = prompt_kind(question) else {
             return tell_bluez(answer, Ok(Answer::Done));
         };

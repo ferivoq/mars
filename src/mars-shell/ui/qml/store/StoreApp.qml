@@ -16,11 +16,14 @@ AppWindow {
     readonly property string query: side.query
     readonly property var categories: categoriesTopic.data.items ?? []
     readonly property var shownCategory: categories.find(category => `category:${category.id}` === place) ?? null
+    readonly property bool online: storeTopic.data.online !== false
+    readonly property bool serverUnreached: storeTopic.data.catalog?.unreached === true
     property string openedId
     property url openedIcon
     property string openedGlyph
     property string openedName
     property real pageOpens: 0
+    readonly property string appPagePrefix: "app:"
     property string pageSession: ""
     property var firmwareResult: null
 
@@ -54,6 +57,22 @@ AppWindow {
     }
     function pick(source: Item, parts: list<Item>, corner: real, id: string): void {
         aim(source, parts, corner, id)
+        expand.open()
+        expand.forceActiveFocus()
+    }
+    function openApp(id: string): void {
+        shotViewer.close()
+        side.clearSearch()
+        openedId = id
+        openedIcon = ""
+        openedGlyph = ""
+        openedName = ""
+        if (expand.shown && !expand.leaving) {
+            expand.toTop()
+            expand.open()
+            return
+        }
+        expand.prepare(null, [], 0)
         expand.open()
         expand.forceActiveFocus()
     }
@@ -122,6 +141,13 @@ AppWindow {
         return todayPage
     }
 
+    onOnlineChanged: if (online) StoreShots.fetchUnreached()
+    Timer {
+        running: app.online && StoreShots.unreached
+        repeat: true
+        interval: 60000
+        onTriggered: StoreShots.fetchUnreached()
+    }
     Topic { id: storeTopic; name: "store" }
     Topic { id: categoriesTopic; name: "store.categories" }
     Topic {
@@ -144,6 +170,8 @@ AppWindow {
             Core.call("store.page_taken", { opens: opens }, Core.logged("store: take the page asked for"))
             if (side.fixedPlaces.some(entry => entry.place === page))
                 app.go(page)
+            else if (page.startsWith(app.appPagePrefix))
+                app.openApp(page.slice(app.appPagePrefix.length))
         }
     }
     Topic {
@@ -268,9 +296,9 @@ AppWindow {
                 x: Tokens.storePageX
                 above: Tokens.storePageTop
                 width: parent.width - 2 * Tokens.storePageX
-                shown: storeTopic.ready && storeTopic.data.online === false
+                shown: storeTopic.ready && (!app.online || app.serverUnreached)
                 glyph: Tokens.glyphOffline
-                text: "Offline · showing what was saved earlier"
+                text: app.online ? "Couldn’t reach the Store’s server · trying again" : "Offline · showing what was saved earlier"
             }
             Loader {
                 id: pages

@@ -11,7 +11,7 @@ Row {
     Txt {
         height: line.height
         size: Tokens.barText
-        text: Clock.format("%a %-d %b", Clock.minute)
+        text: Clock.format(Format.clockDayPattern, Clock.minute)
     }
     Txt {
         height: line.height

@@ -7,13 +7,16 @@ Item {
     readonly property var views: host.overview.views ?? []
     readonly property var viewNamed: host.shownView
     readonly property bool findsHere: !!viewNamed.finds && !host.archived
-    readonly property bool accountView: host.view !== "you" && host.view !== "all"
+    readonly property bool accountView: isAccount(host.shownView)
     readonly property bool searching: host.query !== "" || host.archived
 
     function focusSearch(): void { search.input.forceActiveFocus() }
     function clearSearch(): void { search.text = "" }
+    function isAccount(view: var): bool {
+        return view?.account === true
+    }
     function allFilterChoices(): var {
-        return views.filter(view => view !== null && view.view !== "you" && view.view !== "all").map(view => {
+        return views.filter(view => side.isAccount(view)).map(view => {
             let shown = view.in_all
             const toggle = () => {
                 shown = !shown
@@ -29,10 +32,10 @@ Item {
         return views.map(view => view === null ? null
             : [[view.glyph, view.name, view.unread, view.picture ?? "", keysOf(view)], () => side.host.switchTo(view.view)]
                 .concat(view.view === side.host.view ? ["current"] : [])
-                .concat(view.view !== "you" && view.view !== "all" ? ["movable"] : []))
+                .concat(side.isAccount(view) ? ["movable"] : []))
     }
     function accountNames(): var {
-        return views.filter(view => view !== null && view.view !== "you" && view.view !== "all").map(view => view.view)
+        return views.filter(view => side.isAccount(view)).map(view => view.view)
     }
     function openSwitcher(): void {
         switcherShown = true
@@ -132,11 +135,17 @@ Item {
             width: parent.width - 2 * Tokens.inboxSideInset
             visible: !side.host.archived
             kind: "search"
-            placeholder: side.accountView ? `Search ${side.viewNamed.name ?? ""}` : "Search"
+            placeholder: side.host.callsView ? "Search people" : side.accountView ? `Search ${side.viewNamed.name ?? ""}` : "Search"
             onTextChanged: side.host.typed(text)
             onAccepted: side.host.findEverywhere()
             onKeyPressed: event => {
-                if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
+                const callsPage = callsLoader.item as CallsPage
+                if (callsPage && (event.key === Qt.Key_Down || event.key === Qt.Key_Up)) {
+                    callsPage.step(event.key === Qt.Key_Down ? 1 : -1)
+                    event.accepted = true
+                } else if (callsPage && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+                    event.accepted = callsPage.pickCurrent()
+                } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
                     rows.step(event.key === Qt.Key_Down ? 1 : -1)
                     event.accepted = true
                 } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && rows.current >= 0) {
@@ -176,6 +185,7 @@ Item {
     ScrollBox {
         id: list
         objectName: "inbox.chats"
+        visible: !side.host.callsView
         x: Tokens.inboxSideX
         y: heading.y + heading.height + Tokens.chatTailGap
         width: side.width - 2 * Tokens.inboxSideX
@@ -203,6 +213,19 @@ Item {
         }
     }
 
+    Loader {
+        id: callsLoader
+        x: Tokens.inboxSideX
+        y: list.y
+        width: list.width
+        height: list.height
+        active: side.host.callsView
+        sourceComponent: CallsPage {
+            phone: side.host.phone
+            query: side.host.query
+        }
+    }
+
     Column {
         id: foot
         y: side.height - height
@@ -214,7 +237,7 @@ Item {
             objectName: "inbox.me"
             x: Tokens.inboxSideX
             width: foot.width - 2 * Tokens.inboxSideX
-            visible: side.host.you !== null
+            visible: side.host.you !== null && !side.host.callsView
             row: side.host.you ?? ({})
             service: side.host.you?.service ?? ""
             onClicked: meMenu.offer(you, you.me)
@@ -232,10 +255,11 @@ Item {
                 most: footer.besideArchived
                 onClicked: side.host.showAccounts()
             }
-            Item { width: footer.width - accounts.width - archived.width - starred.width; height: 1 }
+            Item { width: footer.width - accounts.width - (archived.visible ? archived.width : 0) - starred.width; height: 1 }
             Button {
                 id: archived
                 objectName: "inbox.archived"
+                visible: !side.host.callsView
                 glyph: side.host.archived ? Tokens.glyphBack : Tokens.glyphArchive
                 text: side.host.archived ? "Back to chats" : "Archived"
                 onClicked: side.host.showArchived(!side.host.archived)

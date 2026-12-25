@@ -24,6 +24,7 @@ LayerSurface {
     signal closing()
     signal gone()
     signal keyPressed(var event)
+    signal resized()
 
     layer: LayerSurface.Overlay
     anchors: LayerSurface.AnchorTop | LayerSurface.AnchorBottom | LayerSurface.AnchorLeft | LayerSurface.AnchorRight
@@ -103,6 +104,16 @@ LayerSurface {
         if (grown !== 0)
             holdX = Tokens.unit((wasX - entrance.x) / grown)
     }
+
+    function reflow(): void {
+        if (!isOpen || floating)
+            return
+        if (hangs)
+            hang()
+        else
+            resized()
+    }
+    onSizeChanged: Qt.callLater(popover.reflow)
 
     property real hungWidth: 0
     function hang(): void {

@@ -29,9 +29,19 @@ it or must not depend on it.
 - `store.installed.firmware` is declared here like the other Installed lists and relayed the
   same way. mars-store reads it from fwupd only after the `watch_firmware` call, which core
   sends beside `catalog` only to a backend with the window, so a backend kept for Settings >
-  Drivers never starts fwupd.
-- Clients reach the backend only through `CLIENT_OPS` (mod.rs). `follow` and `watch_firmware`
-  are core's own: a client sending `follow` would take the one note stream from core (the
+  Drivers never starts fwupd. `watch_aur` goes the same way: only a backend with the window asks
+  the AUR what waits for Installed (an Update all plan asks by itself).
+- Core watches the network (`util/online.rs`) while the backend runs and tells it each change
+  (`network {online}`), so the Store's offline line and its disabled buttons follow the cable or
+  Wi-Fi, not the last download that happened to fail.
+- A new install has none of pacman's package lists: the image is built without them. Once the
+  window is open and the network up, whichever comes second, a live core looks for a configured
+  repo with no list and starts `mars-store-lists.service`, a root unit that only runs
+  `pacman -Sy` and only while a list is missing; its polkit rule lets the person at the screen start it with no password. Nothing
+  waits for it: mars-store sees the lists land, and `store-helper` stops it before a job, so the
+  two never meet at pacman's lock, and fetches fresh ones itself before each install.
+- Clients reach the backend only through `CLIENT_OPS` (mod.rs). `follow`, `network`,
+  `watch_firmware` and `watch_aur` are core's own: a client sending `follow` would take the one note stream from core (the
   backend sends notes to the last follower), freezing every `store.*` topic and the Store
   naming's view of `store.job`.
 - A backend that dies while it is wanted leaves `store {backend: failed}` and is not

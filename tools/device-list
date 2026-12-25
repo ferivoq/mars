@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# device-list          is Mars's copy of the mars-devices list the newest one? exits 1 when it isn't
+# device-list update   take the newest list and pin its commit
+set -euo pipefail
+cd "$(dirname "$0")/../mars/.local/share/mars/data/devices"
+repo=$(jq -r .repo source.json) pinned=$(jq -r .commit source.json)
+clone=$(mktemp -d); trap 'rm -rf "${clone:?}"' EXIT
+lay_out() { mkdir -p "$clone/new" && git -C "$clone" archive "$1" index.json art/generic | tar -xC "$clone/new"; }
+git clone -q --bare --filter=blob:none "https://github.com/$repo" "$clone"
+newest=$(git -C "$clone" rev-parse HEAD)
+if git -C "$clone" diff --quiet "$pinned" "$newest" -- index.json art && lay_out "$pinned" &&
+  cmp -s "$clone/new/index.json" index.json && diff -rq "$clone/new/art/generic" generic > /dev/null; then
+  echo "in sync with $repo (${pinned:0:7})"
+elif [ "${1:-}" = update ]; then
+  rm -rf "${clone:?}/new"; lay_out "$newest"
+  jq -e '.version == 1 and (.products | length > 0)' "$clone/new/index.json" > /dev/null
+  cat "$clone/new/index.json" > index.json
+  find generic -type f -delete
+  cp -r "$clone/new/art/generic/." generic/
+  printf '{"repo": "%s", "commit": "%s"}\n' "$repo" "$newest" > source.json
+  echo "updated from ${pinned:0:7} to ${newest:0:7}: commit $PWD"
+else
+  echo "behind $repo: Mars has ${pinned:0:7}, the newest is ${newest:0:7}. Run tools/device-list update" >&2
+  git -C "$clone" log --oneline "$pinned..$newest" -- index.json art >&2
+  exit 1
+fi

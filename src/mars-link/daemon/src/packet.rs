@@ -38,6 +38,15 @@ pub(crate) const CALL_ACTIVE: &str = "mars.call.active";
 pub(crate) const CALL_ENDED: &str = "mars.call.ended";
 pub(crate) const CALL_PRESSED: &str = "mars.call.pressed";
 pub(crate) const CALL_PRESS: &str = "mars.call.press";
+pub(crate) const CALL_PLACE: &str = "mars.call.place";
+pub(crate) const CALL_PLACED: &str = "mars.call.placed";
+pub(crate) const CALL_SIMS: &str = "mars.call.sims";
+pub(crate) const CALL_HISTORY_ASK: &str = "mars.call.history.ask";
+pub(crate) const CALL_HISTORY: &str = "mars.call.history";
+pub(crate) const CONTACTS_ASK: &str = "mars.contacts.ask";
+pub(crate) const CONTACTS: &str = "mars.contacts";
+pub(crate) const CONTACTS_PICTURE_ASK: &str = "mars.contacts.picture.ask";
+pub(crate) const CONTACTS_PICTURE: &str = "mars.contacts.picture";
 const FILE_OFFER: &str = mars_link_files::OFFER;
 const FILE_ANSWER: &str = mars_link_files::ANSWER;
 const FILE_ACK: &str = mars_link_files::ACK;
@@ -84,6 +93,11 @@ pub(crate) const RECEIVED: &[&str] = &[
     CALL_ENDED,
     CALL_ACTIVE,
     CALL_PRESSED,
+    CALL_PLACED,
+    CALL_SIMS,
+    CALL_HISTORY,
+    CONTACTS,
+    CONTACTS_PICTURE,
     DISPLAY_READY,
     DISPLAY_ACK,
     DISPLAY_ENDED,
@@ -108,6 +122,10 @@ pub(crate) const SENT: &[&str] = &[
     NOTIFICATION_ICON_ASK,
     NOTIFICATION_RESEND,
     CALL_PRESS,
+    CALL_PLACE,
+    CALL_HISTORY_ASK,
+    CONTACTS_ASK,
+    CONTACTS_PICTURE_ASK,
     BLUETOOTH_HELLO,
     POINTER_HERE,
     DISPLAY_START,

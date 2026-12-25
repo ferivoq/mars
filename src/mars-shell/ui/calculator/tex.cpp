@@ -29,10 +29,9 @@ struct Term
 const QSet<QString> &operatorNames()
 {
     static const QSet<QString> names{
-        u"arccos"_s, u"arcsin"_s, u"arctan"_s, u"arg"_s, u"cos"_s,  u"cosh"_s, u"cot"_s,
-        u"coth"_s,   u"det"_s,    u"dim"_s,    u"exp"_s, u"gcd"_s,  u"ln"_s,   u"max"_s,
-        u"min"_s,    u"mod"_s,    u"sec"_s,    u"sgn"_s, u"sin"_s,  u"sinh"_s, u"tan"_s,
-        u"tanh"_s};
+        u"arccos"_s, u"arcsin"_s, u"arctan"_s, u"arg"_s,  u"cos"_s, u"cosh"_s, u"cot"_s, u"coth"_s,
+        u"det"_s,    u"dim"_s,    u"exp"_s,    u"gcd"_s,  u"ln"_s,  u"max"_s,  u"min"_s, u"mod"_s,
+        u"sec"_s,    u"sgn"_s,    u"sin"_s,    u"sinh"_s, u"tan"_s, u"tanh"_s};
     return names;
 }
 
@@ -328,8 +327,9 @@ Term TexWriter::termOf(const MathStructure &node)
     case STRUCT_SYMBOLIC:
         return symbolOf(node);
     case STRUCT_UNIT: {
-        const QString prefix =
-            node.prefix() ? fromStd(node.prefix()->preferredDisplayName(true, true).name) : QString();
+        const QString prefix = node.prefix()
+                                   ? fromStd(node.prefix()->preferredDisplayName(true, true).name)
+                                   : QString();
         const QString unit =
             fromStd(node.unit()->preferredDisplayName(true, true, node.isPlural()).name);
         return {upright(prefix + unit)};
@@ -525,7 +525,8 @@ Term TexWriter::derivativeOf(const MathStructure &call)
 {
     m_laidOut = true;
     const QString variable = termOf(variableArgument(call, 1)).tex;
-    const QString order = isDefaultArgument(call, 2) ? QString() : u'^' + braced(termOf(call[2]).tex);
+    const QString order =
+        isDefaultArgument(call, 2) ? QString() : u'^' + braced(termOf(call[2]).tex);
     QString tex = u"\\frac{\\mathrm{d}"_s + order + u"}{\\mathrm{d}"_s + variable + order + u'}' +
                   operandTex(call[0]);
     if (isDefaultArgument(call, 3))

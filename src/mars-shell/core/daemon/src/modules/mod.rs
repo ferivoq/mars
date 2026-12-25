@@ -51,6 +51,7 @@ use mars_core_pointer::modules::pointer;
 use mars_core_polkit::modules::polkit;
 use mars_core_portal::modules::portal;
 use mars_core_power::modules::power;
+use mars_core_printers::modules::printers;
 use mars_core_record::modules::record;
 use mars_core_region::modules::region;
 use mars_core_secureboot::modules::secureboot;
@@ -67,6 +68,7 @@ pub(super) use mars_core_theme::modules::theme;
 use mars_core_tripwire::modules::tripwire;
 use mars_core_undone::modules::undone;
 use mars_core_users::modules::users;
+use mars_core_video_encoder::modules::video_encoder;
 use mars_core_viewer::modules::viewer;
 use mars_core_vpn::modules::vpn;
 pub(super) use mars_core_wallpaper::modules::wallpaper;
@@ -84,6 +86,12 @@ use files::renaming::ShownPlans;
 pub(super) fn mark_modules_of_off_features(opts: &Options) {
     if opts.wants("activity") && opts.may_act("activity") {
         activity::mark_modules_of_off_features();
+    }
+}
+
+pub(super) fn set_date_order(opts: &Options) {
+    if opts.wants("region") {
+        region::set_date_order();
     }
 }
 
@@ -114,7 +122,10 @@ fn every_module(hooks: &Hooks) -> Vec<Arc<dyn Module>> {
         Arc::new(dictate::Dictate),
         Arc::new(github::GitHub),
         Arc::new(wifi::Wifi),
+        Arc::new(wifi::Internet),
         Arc::new(bluetooth::Bluetooth),
+        Arc::new(bluetooth::Nearby),
+        Arc::new(bluetooth::Controllers),
         Arc::new(audio::Audio),
         Arc::new(display::Display),
         Arc::new(arrangement::Arrangement),
@@ -176,11 +187,13 @@ fn machine_modules() -> Vec<Arc<dyn Module>> {
         Arc::new(users::Users),
         Arc::new(region::Region),
         Arc::new(firewall::Firewall),
+        Arc::new(printers::Printers),
         Arc::new(secureboot::SecureBoot),
         Arc::new(history::History),
         Arc::new(about::About),
         Arc::new(startup::Startup),
         Arc::new(drivers::Drivers),
+        Arc::new(video_encoder::VideoEncoders),
     ]
 }
 

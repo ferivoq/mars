@@ -1,0 +1,2759 @@
+# Written by generate from GeoNames (https://www.geonames.org), CC BY 4.0.
+# state, name, its zones as rows of zones.tsv from 0; most people first
+AD.07	Andorra la Vella	303
+AD.08	Escaldes-Engordany	303
+AE.01	Abu Dhabi	51
+AE.02	Ajman	51
+AE.03	Dubai	51
+AE.04	Fujairah	51
+AE.05	Ras Al Khaimah	51
+AE.06	Sharjah	51
+AE.07	Umm Al Quwain	51
+AF.01	Badakhshan	74
+AF.02	Badghis	74
+AF.03	Baghlan	74
+AF.05	Bamyan	74
+AF.06	Farah	74
+AF.07	Faryab	74
+AF.08	Ghazni	74
+AF.09	Ghowr	74
+AF.10	Helmand	74
+AF.11	Herat	74
+AF.13	Kabul	74
+AF.17	Logar	74
+AF.18	Nangarhar	74
+AF.19	Nimroz	74
+AF.23	Kandahar	74
+AF.24	Kunduz	74
+AF.26	Takhar	74
+AF.30	Balkh	74
+AF.31	Jowzjan	74
+AF.32	Samangan	74
+AF.33	Sar-e Pol Province	74
+AF.34	Kunar	74
+AF.35	Laghman	74
+AF.36	Paktia	74
+AF.37	Khowst	74
+AF.40	Parwan	74
+AF.41	Daykundi	74
+AF.42	Panjshir	74
+AG.04	Saint John Parish	292
+AI.11205396	The Valley	340
+AL.40	Berat County	179
+AL.41	Dibër County	179
+AL.42	Durrës County	179
+AL.43	Elbasan County	179
+AL.44	Fier County	179
+AL.45	Gjirokastër County	179
+AL.46	Korçë County	179
+AL.47	Kukës County	179
+AL.48	Lezhë County	179
+AL.49	Shkodër County	179
+AL.50	Tirana	179
+AL.51	Vlorë County	179
+AM.01	Aragatsotn	139
+AM.02	Ararat	139
+AM.03	Armavir	139
+AM.04	Gegharkunik	139
+AM.05	Kotayk	139
+AM.06	Lori	139
+AM.07	Shirak	139
+AM.08	Syunik	139
+AM.09	Tavush	139
+AM.11	Yerevan	139
+AO.01	Benguela	35
+AO.02	Bíe	35
+AO.03	Cabinda	35
+AO.05	Cuanza Norte	35
+AO.06	Kwanza Sul	35
+AO.07	Cunene	35
+AO.08	Huambo	35
+AO.09	Huíla	35
+AO.12	Malanje	35
+AO.13	Namibe	35
+AO.14	Moxico	35
+AO.15	Uíge	35
+AO.16	Zaire	35
+AO.17	Luanda Norte	35
+AO.18	Lunda Sul	35
+AO.19	Bengo	35
+AO.20	Luanda	35
+AO.CBG	Cubango	35
+AR.01	Buenos Aires	56
+AR.02	Catamarca	228
+AR.03	Chaco	72
+AR.04	Chubut	228
+AR.05	Cordoba	72
+AR.06	Corrientes	72
+AR.07	Buenos Aires F.D.	56
+AR.08	Entre Rios	72
+AR.09	Formosa	72
+AR.10	Jujuy	237
+AR.11	La Pampa	160
+AR.12	La Rioja	260
+AR.13	Mendoza	221
+AR.14	Misiones	72
+AR.15	Neuquen	160
+AR.16	Rio Negro	160
+AR.17	Salta	160
+AR.18	San Juan	232
+AR.19	San Luis	253
+AR.20	Santa Cruz	259
+AR.21	Santa Fe	72|56
+AR.22	Santiago del Estero	72
+AR.23	Tierra del Fuego	281
+AR.24	Tucuman	216
+AS.010	Eastern District	326
+AT.02	Carinthia	107
+AT.03	Lower Austria	107
+AT.04	Upper Austria	107
+AT.05	Salzburg	107
+AT.06	Styria	107
+AT.07	Tyrol	107
+AT.08	Vorarlberg	107
+AT.09	Vienna	107
+AU.01	Australian Capital Territory	67
+AU.02	New South Wales	67|316
+AU.03	Northern Territory	263
+AU.04	Queensland	101
+AU.05	South Australia	172
+AU.06	Tasmania	239
+AU.07	Victoria	68
+AU.08	Western Australia	134
+AX.211	Mariehamn	327
+AZ.01	Abşeron	103
+AZ.02	Ağcabǝdi	103
+AZ.03	Ağdam	103
+AZ.04	Ağdaş	103
+AZ.06	Agsu District	103
+AZ.07	Shirvan	103
+AZ.08	Astara	103
+AZ.09	Baki	103
+AZ.11	Barda	103
+AZ.12	Beyləqan	103
+AZ.13	Bilasuvar District	103
+AZ.15	Jalilabad	103
+AZ.17	Shabran	103
+AZ.18	Fuzuli District	103
+AZ.20	Gǝncǝ	103
+AZ.22	Göyçay	103
+AZ.23	Hacıqabul	103
+AZ.24	İmişli	103
+AZ.25	Ismayilli District	103
+AZ.27	Kurdamir District	103
+AZ.29	Lənkəran	103
+AZ.31	Lerik District	103
+AZ.33	Mingacevir City	103
+AZ.35	Nakhchivan	103
+AZ.36	Neftçala	103
+AZ.40	Qazax	103
+AZ.42	Quba	103
+AZ.44	Qusar District	103
+AZ.45	Saatlı	103
+AZ.46	Sabirabad District	103
+AZ.48	Shaki City	103
+AZ.49	Salyan District	103
+AZ.50	Şamaxı	103
+AZ.51	Şǝmkir	103
+AZ.53	Siyǝzǝn	103
+AZ.54	Sumqayit	103
+AZ.55	Shusha	103
+AZ.57	Tartar District	103
+AZ.58	Tovuz District	103
+AZ.59	Ucar	103
+AZ.60	Xaçmaz	103
+AZ.62	Goygol Rayon	103
+AZ.68	Yevlax City	103
+AZ.70	Zaqatala District	103
+BA.01	Federation of B&H	165
+BA.02	Srpska	165
+BA.BRC	Brčko	165
+BB.08	Saint Michael	283
+BD.81	Dhaka Division	23
+BD.82	Khulna Division	23
+BD.83	Rajshahi Division	23
+BD.84	Chittagong	23
+BD.85	Barisal Division	23
+BD.86	Sylhet Division	23
+BD.87	Rangpur Division	23
+BD.H	Mymensingh Division	23
+BE.BRU	Brussels Capital	71
+BE.VLG	Flanders	71
+BE.WAL	Wallonia	71
+BF.01	Boucle du Mouhoun	96
+BF.02	Cascades Region	96
+BF.03	Centre	96
+BF.04	Centre-Est	96
+BF.05	Centre-Nord	96
+BF.06	Centre-Ouest	96
+BF.07	Centre-Sud	96
+BF.08	Est	96
+BF.09	Hauts-Bassins	96
+BF.10	Nord	96
+BF.11	Plateau-Central	96
+BF.12	Sahel	96
+BF.13	Sud-Ouest	96
+BG.38	Blagoevgrad	117
+BG.39	Burgas	117
+BG.40	Dobrich	117
+BG.41	Gabrovo	117
+BG.42	Sofia-Capital	117
+BG.43	Haskovo	117
+BG.44	Kardzhali	117
+BG.45	Kyustendil	117
+BG.46	Lovech	117
+BG.47	Montana	117
+BG.48	Pazardzhik	117
+BG.49	Pernik	117
+BG.50	Pleven	117
+BG.51	Plovdiv	117
+BG.52	Razgrad	117
+BG.53	Ruse	117
+BG.54	Shumen	117
+BG.55	Silistra	117
+BG.56	Sliven	117
+BG.57	Smolyan	117
+BG.58	Sofia	117
+BG.59	Stara Zagora	117
+BG.60	Targovishte	117
+BG.61	Varna	117
+BG.62	Veliko Tarnovo	117
+BG.63	Vidin	117
+BG.64	Vratsa	117
+BG.65	Yambol	117
+BH.15	Muharraq	211
+BH.16	Manama	211
+BH.17	Southern Governorate	211
+BH.19	Northern	211
+BI.09	Bubanza	198
+BI.10	Bururi	198
+BI.11	Cankuzo	198
+BI.12	Cibitoke	198
+BI.13	Gitega	198
+BI.15	Kayanza	198
+BI.16	Kirundo	198
+BI.19	Ngozi	198
+BI.24	Bujumbura Mairie	198
+BI.25	Bujumbura Rural	198
+BI.26	Rumonge	198
+BJ.07	Alibori	119
+BJ.08	Atakora	119
+BJ.09	Atlantique	119
+BJ.10	Borgou	119
+BJ.11	Collines	119
+BJ.12	Kouffo	119
+BJ.13	Donga	119
+BJ.14	Littoral	119
+BJ.15	Mono	119
+BJ.16	Ouémé	119
+BJ.17	Plateau	119
+BJ.18	Zou	119
+BM.03	Hamilton city	346
+BN.01	Belait	261
+BN.02	Brunei-Muara District	261
+BN.04	Tutong	261
+BO.01	Chuquisaca Department	81
+BO.02	Cochabamba	81
+BO.03	Beni Department	81
+BO.04	La Paz Department	81
+BO.05	Oruro	81
+BO.06	Pando	81
+BO.07	Potosí Department	81
+BO.08	Santa Cruz Department	81
+BO.09	Tarija Department	81
+BQ.BO	Bonaire	328
+BR.01	Acre	215
+BR.02	Alagoas	109
+BR.03	Amapá	79
+BR.04	Amazonas	120|269|193
+BR.05	Bahia	52
+BR.06	Ceará	38
+BR.07	Federal District	3
+BR.08	Espírito Santo	3|52
+BR.11	Mato Grosso do Sul	152
+BR.13	Maranhão	38
+BR.14	Mato Grosso	136
+BR.15	Minas Gerais	3
+BR.16	Pará	79|193
+BR.17	Paraíba	38
+BR.18	Paraná	3
+BR.20	Piauí	38
+BR.21	Rio de Janeiro	3
+BR.22	Rio Grande do Norte	38
+BR.23	Rio Grande do Sul	3
+BR.24	Rondônia	184
+BR.25	Roraima	230
+BR.26	Santa Catarina	3
+BR.27	São Paulo	3
+BR.28	Sergipe	109|52
+BR.29	Goiás	3
+BR.30	Pernambuco	73|52|109
+BR.31	Tocantins	209
+BS.23	New Providence	248
+BS.25	Freeport	248
+BT.06	Chukha	266
+BT.07	Tsirang District	266
+BT.15	Punakha	266
+BT.20	Thimphu District	266
+BW.01	Central	197
+BW.03	Ghanzi	197
+BW.05	Kgatleng	197
+BW.06	Kweneng	197
+BW.09	South-East	197
+BW.10	Ngwaketsi	197
+BW.11	North-West	197
+BW.13	City of Francistown	197
+BW.14	Gaborone	197
+BW.15	Jwaneng	197
+BW.16	Lobatse	197
+BW.17	Selibe Phikwe	197
+BY.01	Brest	94
+BY.02	Homyel’ Voblasc’	94
+BY.03	Grodnenskaya	94
+BY.04	Minsk City	94
+BY.05	Minsk	94
+BY.06	Mogilev	94
+BY.07	Vitebsk	94
+BZ.01	Belize District	274
+BZ.02	Cayo District	274
+BZ.04	Orange Walk District	274
+CA.01	Alberta	128
+CA.02	British Columbia	92|313|128
+CA.03	Manitoba	185
+CA.04	New Brunswick	242
+CA.05	Newfoundland and Labrador	252
+CA.07	Nova Scotia	210|276
+CA.08	Ontario	32|185
+CA.09	Prince Edward Island	210
+CA.10	Quebec	32
+CA.11	Saskatchewan	205|317
+CA.12	Yukon	306
+CA.13	Northwest Territories	128
+CD.02	Équateur	41
+CD.04	East Kasai	47
+CD.06	Kinshasa	41
+CD.08	Bas-Congo	41
+CD.10	Maniema	47
+CD.11	North Kivu	47
+CD.12	South Kivu	47
+CD.13	Bas-Uele	47
+CD.14	Haut-Katanga	47
+CD.15	Haut-Lomami	47
+CD.16	Haut-Uele	47
+CD.17	Ituri	47
+CD.18	Kasai	47
+CD.19	Kwango	41
+CD.20	Kwilu	41
+CD.21	Lomami	47
+CD.22	Lualaba	47
+CD.23	Kasai-Central	47
+CD.24	Mai-Ndombe	41
+CD.25	Mongala	41
+CD.26	Nord-Ubangi	41
+CD.27	Sankuru	47
+CD.28	Sud-Ubangi	41
+CD.29	Tanganyika	47
+CD.30	Tshopo	47
+CD.31	Tshuapa	41
+CF.01	Bamingui-Bangoran	145
+CF.02	Basse-Kotto	145
+CF.03	Haute-Kotto	145
+CF.04	Mambéré-Kadéï	145
+CF.05	Haut-Mbomou	145
+CF.06	Kémo	145
+CF.07	Lobaye	145
+CF.08	Mbomou	145
+CF.09	Nana-Mambéré	145
+CF.11	Ouaka	145
+CF.12	Ouham	145
+CF.13	Ouham-Pendé	145
+CF.15	Nana-Grébizi	145
+CF.16	Sangha-Mbaéré	145
+CF.17	Ombella-M'Poko	145
+CF.18	Bangui	145
+CF.19	Mambéré	145
+CF.20	Ouham-Fafa	145
+CF.21	Lim-Pendé	145
+CG.01	Bouenza	124
+CG.05	Lékoumou	124
+CG.06	Likouala	124
+CG.07	Niari	124
+CG.08	Plateaux	124
+CG.10	Sangha	124
+CG.12	Brazzaville	124
+CG.13	Cuvette	124
+CG.15	Pointe-Noire	124
+CH.AG	Aargau	129
+CH.AR	Appenzell Ausserrhoden	129
+CH.BE	Bern	129
+CH.BL	Basel-Landschaft	129
+CH.BS	Basel-City	129
+CH.FR	Fribourg	129
+CH.GE	Geneva	129
+CH.GR	Grisons	129
+CH.LU	Lucerne	129
+CH.NE	Neuchâtel	129
+CH.SG	Saint Gallen	129
+CH.SH	Schaffhausen	129
+CH.SO	Solothurn	129
+CH.SZ	Schwyz	129
+CH.TG	Thurgau	129
+CH.TI	Ticino	129
+CH.VD	Vaud	129
+CH.VS	Valais	129
+CH.ZG	Zug	129
+CH.ZH	Zurich	129
+CI.76	Bas-Sassandra District	45
+CI.77	Denguélé District	45
+CI.78	Montagnes	45
+CI.81	Lacs District	45
+CI.82	Lagunes District	45
+CI.87	Savanes District	45
+CI.90	Vallée du Bandama District	45
+CI.92	Zanzan District	45
+CI.93	Abidjan Autonomous District	45
+CI.94	Comoé District	45
+CI.95	Goh-Djiboua	45
+CI.96	Sassandra-Marahoue	45
+CI.97	Woroba	45
+CK.11695425	Rarotonga	323
+CL.01	Valparaiso	48
+CL.02	Aysén	289
+CL.03	Antofagasta	48
+CL.04	Araucania	48
+CL.05	Atacama	48
+CL.06	Biobio	48
+CL.07	Coquimbo Region	48
+CL.08	O'Higgins Region	48
+CL.10	Region of Magallanes	273
+CL.11	Maule Region	48
+CL.12	Santiago Metropolitan	48
+CL.14	Los Lagos Region	48
+CL.15	Tarapacá	48
+CL.16	Arica y Parinacota Region	48
+CL.17	Los Ríos Region	48
+CL.18	Ñuble	48
+CM.04	East	78
+CM.05	Littoral	78
+CM.07	North-West	78
+CM.08	West	78
+CM.09	South-West	78
+CM.10	Adamaoua	78
+CM.11	Centre	78
+CM.12	Far North	78
+CM.13	North	78
+CM.14	South	78
+CN.01	Anhui	0
+CN.02	Zhejiang	0
+CN.03	Jiangxi	0
+CN.04	Jiangsu	0
+CN.05	Jilin	0
+CN.06	Qinghai	0
+CN.07	Fujian	0
+CN.08	Heilongjiang	0
+CN.09	Henan	0
+CN.10	Hebei	0
+CN.11	Hunan	0
+CN.12	Hubei	0
+CN.13	Xinjiang	80|0
+CN.14	Tibet	0
+CN.15	Gansu	0
+CN.16	Guangxi	0
+CN.18	Guizhou	0
+CN.19	Liaoning	0
+CN.20	Inner Mongolia	0
+CN.21	Ningxia	0
+CN.22	Beijing	0
+CN.23	Shanghai	0
+CN.24	Shanxi	0
+CN.25	Shandong	0
+CN.26	Shaanxi	0
+CN.28	Tianjin	0
+CN.29	Yunnan	0
+CN.30	Guangdong	0|200
+CN.31	Hainan	0
+CN.32	Sichuan	0
+CN.33	Chongqing	0
+CO.01	Amazonas Department	24
+CO.02	Antioquia	24
+CO.03	Arauca Department	24
+CO.04	Atlántico	24
+CO.08	Caquetá	24
+CO.09	Cauca Department	24
+CO.10	Cesar Department	24
+CO.11	Chocó	24
+CO.12	Córdoba	24
+CO.14	Guaviare Department	24
+CO.16	Huila Department	24
+CO.17	La Guajira Department	24
+CO.19	Meta Department	24
+CO.20	Nariño	24
+CO.21	Norte de Santander Department	24
+CO.22	Putumayo Department	24
+CO.23	Quindío Department	24
+CO.24	Risaralda Department	24
+CO.25	San Andres y Providencia	24
+CO.26	Santander Department	24
+CO.27	Sucre Department	24
+CO.28	Tolima Department	24
+CO.29	Valle del Cauca Department	24
+CO.30	Vaupés	24
+CO.31	Vichada Department	24
+CO.32	Casanare Department	24
+CO.33	Cundinamarca	24
+CO.34	Bogota D.C.	24
+CO.35	Bolívar	24
+CO.36	Boyacá	24
+CO.37	Caldas Department	24
+CO.38	Magdalena Department	24
+CR.01	Alajuela Province	189
+CR.02	Cartago Province	189
+CR.03	Guanacaste Province	189
+CR.04	Heredia Province	189
+CR.06	Limón Province	189
+CR.07	Puntarenas Province	189
+CR.08	San José	189
+CU.01	Pinar del Río	55
+CU.02	Havana	55
+CU.03	Matanzas Province	55
+CU.04	Isla de la Juventud	55
+CU.05	Camagüey	55
+CU.07	Ciego de Ávila Province	55
+CU.08	Cienfuegos Province	55
+CU.09	Granma Province	55
+CU.10	Guantánamo Province	55
+CU.12	Holguín Province	55
+CU.13	Las Tunas Province	55
+CU.14	Sancti Spíritus Province	55
+CU.15	Santiago de Cuba Province	55
+CU.16	Villa Clara Province	55
+CU.AR	Artemisa	55
+CU.MA	Mayabeque	55
+CV.08	Sal	254
+CV.11	São Vicente	254
+CV.14	Praia	254
+CV.15	Santa Catarina	254
+CY.01	Ammochostos	280
+CY.02	Keryneia	280
+CY.03	Larnaka	223
+CY.04	Nicosia	223
+CY.05	Limassol	223
+CY.06	Pafos	223
+CZ.52	Prague	99
+CZ.78	South Moravian	99
+CZ.79	South Bohemian Region	99
+CZ.80	Vysocina	99
+CZ.81	Carlsbad Region	99
+CZ.82	Hradec Králové Region	99
+CZ.83	Liberec Region	99
+CZ.84	Olomouc Region	99
+CZ.85	Moravian-Silesian Region	99
+CZ.86	Pardubice Region	99
+CZ.87	Plzeň Region	99
+CZ.88	Central Bohemia	99
+CZ.89	Ústí nad Labem Region	99
+CZ.90	Zlín	99
+DE.01	Baden-Wurttemberg	11
+DE.02	Bavaria	11
+DE.03	Bremen	11
+DE.04	Hamburg	11
+DE.05	Hesse	11
+DE.06	Lower Saxony	11
+DE.07	North Rhine-Westphalia	11
+DE.08	Rheinland-Pfalz	11
+DE.09	Saarland	11
+DE.10	Schleswig-Holstein	11
+DE.11	Brandenburg	11
+DE.12	Mecklenburg-Vorpommern	11
+DE.13	Saxony	11
+DE.14	Saxony-Anhalt	11
+DE.15	Thuringia	11
+DE.16	State of Berlin	11
+DJ.01	Ali Sabieh	195
+DJ.04	Obock	195
+DJ.05	Tadjourah	195
+DJ.06	Dikhil	195
+DJ.07	Djibouti	195
+DJ.08	Arta	195
+DK.17	Capital Region	121
+DK.18	Central Jutland	121
+DK.19	North Denmark	121
+DK.20	Zealand	121
+DK.21	South Denmark	121
+DM.04	Saint George Parish	318
+DO.01	Azua Province	83
+DO.02	Baoruco Province	83
+DO.03	Barahona Province	83
+DO.04	Dajabón	83
+DO.06	Duarte Province	83
+DO.08	Espaillat Province	83
+DO.10	La Altagracia Province	83
+DO.12	La Romana	83
+DO.14	María Trinidad Sánchez	83
+DO.15	Monte Cristi Province	83
+DO.18	Puerto Plata	83
+DO.19	Hermanas Mirabal	83
+DO.21	Sánchez Ramírez	83
+DO.23	San Juan Province	83
+DO.24	San Pedro de Macorís	83
+DO.25	Santiago Province	83
+DO.26	Santiago Rodríguez	83
+DO.27	Valverde Province	83
+DO.28	El Seíbo	83
+DO.29	Hato Mayor Province	83
+DO.30	La Vega	83
+DO.31	Monseñor Nouel	83
+DO.32	Monte Plata Province	83
+DO.33	San Cristóbal	83
+DO.34	Nacional	83
+DO.35	Peravia	83
+DO.36	San José de Ocoa	83
+DO.37	Santo Domingo Province	83
+DZ.01	Algiers	42
+DZ.03	Batna	42
+DZ.04	Constantine	42
+DZ.06	Medea	42
+DZ.07	Mostaganem	42
+DZ.09	Oran	42
+DZ.10	Saida	42
+DZ.12	Sétif	42
+DZ.13	Tiaret	42
+DZ.14	Tizi Ouzou	42
+DZ.15	Tlemcen	42
+DZ.18	Béjaïa	42
+DZ.19	Biskra	42
+DZ.20	Blida	42
+DZ.21	Bouira	42
+DZ.22	Djelfa	42
+DZ.23	Guelma	42
+DZ.24	Jijel	42
+DZ.25	Laghouat	42
+DZ.26	Mascara	42
+DZ.27	M'Sila	42
+DZ.29	Oum el Bouaghi	42
+DZ.30	Sidi Bel Abbès	42
+DZ.31	Skikda	42
+DZ.33	Tébessa	42
+DZ.34	Adrar	42
+DZ.35	Aïn Defla	42
+DZ.36	Aïn Témouchent	42
+DZ.37	Annaba	42
+DZ.38	Béchar	42
+DZ.39	Bordj Bou Arréridj	42
+DZ.40	Boumerdes	42
+DZ.41	Chlef	42
+DZ.42	El Bayadh	42
+DZ.43	El Oued	42
+DZ.44	El Tarf	42
+DZ.45	Ghardaia	42
+DZ.47	Khenchela	42
+DZ.48	Mila	42
+DZ.49	Naama	42
+DZ.50	Ouargla	42
+DZ.51	Relizane	42
+DZ.52	Souk Ahras	42
+DZ.53	Tamanrasset	42
+DZ.54	Tindouf	42
+DZ.55	Tipaza	42
+DZ.56	Tissemsilt	42
+DZ.EM	El Menia	42
+DZ.IS	In Salah	42
+DZ.MG	El Mghair	42
+DZ.OD	Ouled Djellal	42
+DZ.TG	Touggourt	42
+DZ.TM	Timimoun	42
+EC.02	Azuay	59
+EC.03	Bolívar	59
+EC.04	Canar	59
+EC.05	Carchi	59
+EC.06	Chimborazo Province	59
+EC.07	Cotopaxi	59
+EC.08	El Oro	59
+EC.09	Esmeraldas	59
+EC.10	Guayas	59
+EC.11	Imbabura	59
+EC.12	Loja	59
+EC.13	Los Ríos	59
+EC.14	Manabí	59
+EC.15	Morona-Santiago Province	59
+EC.17	Pastaza Province	59
+EC.18	Pichincha	59
+EC.19	Tungurahua Province	59
+EC.20	Zamora Chinchipe	59
+EC.22	Sucumbíos	59
+EC.23	Napo	59
+EC.24	Orellana Province	59
+EC.25	Santa Elena	59
+EC.26	Santo Domingo de los Tsáchilas	59
+EE.01	Harjumaa	203
+EE.03	Ida-Virumaa	203
+EE.11	Pärnumaa	203
+EE.18	Tartu	203
+EE.20	Viljandimaa	203
+EG.01	Dakahlia	19
+EG.02	Red Sea	19
+EG.03	Beheira	19
+EG.04	Faiyum	19
+EG.05	Gharbia	19
+EG.06	Alexandria	19
+EG.07	Ismailia	19
+EG.08	Giza	19
+EG.09	Monufia	19
+EG.10	Minya	19
+EG.11	Cairo	19
+EG.12	Qalyubia	19
+EG.13	New Valley	19
+EG.14	Sharqia	19
+EG.15	Suez	19
+EG.16	Aswan	19
+EG.17	Asyut	19
+EG.18	Beni Suweif	19
+EG.19	Port Said	19
+EG.20	Damietta	19
+EG.21	Kafr el-Sheikh	19
+EG.22	Matruh	19
+EG.23	Qena	19
+EG.24	Sohag	19
+EG.26	South Sinai	19
+EG.27	North Sinai	19
+EG.28	Luxor	19
+ER.01	Anseba	214
+ER.02	Debub	214
+ER.03	Southern Red Sea	214
+ER.04	Gash-Barka	214
+ER.05	Maekel	214
+ER.06	Northern Red Sea	214
+ES.07	Balearic Islands	21
+ES.27	La Rioja	21
+ES.29	Madrid	21
+ES.31	Murcia	21
+ES.32	Navarre	21
+ES.34	Asturias	21
+ES.39	Cantabria	21
+ES.51	Andalusia	21
+ES.52	Aragon	21
+ES.53	Canary Islands	164
+ES.54	Castille-La Mancha	21
+ES.55	Castille and León	21
+ES.56	Catalonia	21
+ES.57	Extremadura	21
+ES.58	Galicia	21
+ES.59	Basque Country	21
+ES.60	Valencia	21
+ES.CE	Ceuta	21
+ES.ML	Melilla	286
+ET.44	Addis Ababa	44
+ET.45	Āfar	44
+ET.46	Amhara	44
+ET.47	Bīnshangul Gumuz	44
+ET.48	Dire Dawa	44
+ET.49	Gambela	44
+ET.50	Harari	44
+ET.51	Oromiya	44
+ET.52	Somali	44
+ET.53	Tigray	44
+ET.55	Central Ethiopia Regional State	44
+ET.56	South Ethiopia Regional State	44
+ET.SI	Sidama Region	44
+ET.SW	South West Ethiopia Peoples' Region	44
+FI.01	Uusimaa	105
+FI.02	Southwest Finland	105
+FI.04	Satakunta	105
+FI.05	Kanta-Häme	105
+FI.06	Pirkanmaa	105
+FI.07	Paijat-Hame	105
+FI.08	Kymenlaakso	105
+FI.09	South Karelia	105
+FI.10	South Savo	105
+FI.11	North Savo	105
+FI.12	North Karelia	105
+FI.13	Central Finland	105
+FI.14	South Ostrobothnia	105
+FI.15	Ostrobothnia	105
+FI.16	Central Ostrobothnia	105
+FI.17	North Ostrobothnia	105
+FI.18	Kainuu	105
+FI.19	Lapland	105
+FJ.01	Central	246
+FJ.03	Northern	246
+FJ.05	Western	246
+FM.02	Pohnpei State	331
+FO.ST	Streymoy	324
+FR.11	Île-de-France	28
+FR.24	Centre-Val de Loire	28
+FR.27	Bourgogne-Franche-Comté	28
+FR.28	Normandy	28
+FR.32	Hauts-de-France	28
+FR.44	Grand Est	28
+FR.52	Pays de la Loire	28
+FR.53	Brittany	28
+FR.75	New Aquitaine	28
+FR.76	Occitanie	28
+FR.84	Auvergne-Rhône-Alpes	28
+FR.93	Provence-Alpes-Côte d'Azur	28
+FR.94	Corsica	28
+GA.01	Estuaire	171
+GA.02	Haut-Ogooué	171
+GA.03	Moyen-Ogooué	171
+GA.04	Ngouni	171
+GA.05	Nyanga	171
+GA.06	Ogooué-Ivindo	171
+GA.07	Ogooué-Lolo	171
+GA.08	Ogooué-Maritime	171
+GA.09	Woleu-Ntem	171
+GB.ENG	England	13
+GB.NIR	Northern Ireland	13
+GB.SCT	Scotland	13
+GB.WLS	Wales	13
+GD.03	Saint George Parish	330
+GE.02	Abkhazia	8|157
+GE.04	Adjara	157
+GE.51	Tbilisi	157
+GE.66	Imereti	157
+GE.67	Kakheti	157
+GE.68	Kvemo Kartli	157
+GE.71	Samegrelo and Zemo Svaneti	157
+GE.72	Samtskhe-Javakheti	157
+GE.73	Shida Kartli	157
+GF.GF	Guyane	267
+GG.6417228	St Peter Port	319
+GH.01	Greater Accra	60
+GH.02	Ashanti	60
+GH.04	Central	60
+GH.05	Eastern	60
+GH.06	Northern	60
+GH.08	Volta	60
+GH.09	Western	60
+GH.10	Upper East	60
+GH.11	Upper West	60
+GH.12	Ahafo	60
+GH.13	Bono	60
+GH.14	Bono East	60
+GH.15	North East	60
+GH.16	Oti	60
+GH.17	Savannah	60
+GH.18	Western North	60
+GL.07	Sermersooq	322
+GM.01	Banjul	196
+GM.02	Lower River	196
+GM.04	Upper River	196
+GM.05	Western	196
+GM.07	North Bank	196
+GN.04	Conakry	89
+GN.B	Boké Region	89
+GN.D	Kindia	89
+GN.F	Faranah	89
+GN.K	Kankan Region	89
+GN.L	Labé Region	89
+GN.M	Mamou Region	89
+GN.N	Nzérékoré Region	89
+GP.GP	Guadeloupe	255
+GQ.04	Bioko Norte	240
+GQ.07	Kié-Ntem	240
+GQ.08	Litoral	240
+GQ.09	Wele-Nzas	240
+GQ.10	Djibloho	240
+GR.ESYE11	East Macedonia and Thrace	93
+GR.ESYE12	Central Macedonia	93
+GR.ESYE13	West Macedonia	93
+GR.ESYE14	Thessaly	93
+GR.ESYE21	Epirus	93
+GR.ESYE22	Ionian Islands	93
+GR.ESYE23	West Greece	93
+GR.ESYE24	Central Greece	93
+GR.ESYE25	Peloponnese	93
+GR.ESYE31	Attica	93
+GR.ESYE41	North Aegean	93
+GR.ESYE42	South Aegean	93
+GR.ESYE43	Crete	93
+GT.01	Alta Verapaz	86
+GT.02	Baja Verapaz	86
+GT.03	Chimaltenango	86
+GT.04	Chiquimula	86
+GT.05	El Progreso	86
+GT.06	Escuintla	86
+GT.07	Guatemala	86
+GT.08	Huehuetenango	86
+GT.09	Izabal Department	86
+GT.10	Jalapa	86
+GT.11	Jutiapa	86
+GT.12	Petén	86
+GT.13	Quetzaltenango	86
+GT.14	Quiché	86
+GT.15	Retalhuleu	86
+GT.16	Sacatepéquez	86
+GT.17	San Marcos	86
+GT.18	Santa Rosa Department	86
+GT.19	Sololá	86
+GT.20	Suchitepeque	86
+GT.21	Totonicapán	86
+GT.22	Zacapa	86
+GU.AN	Hagatna	278
+GU.DD	Dededo	278
+GU.MA	Mangilao	278
+GU.TM	Tamuning	278
+GU.YG	Yigo	278
+GW.01	Bafatá	207
+GW.10	Gabú	207
+GW.11	Bissau	207
+GY.12	Demerara-Mahaica	249
+GY.13	East Berbice-Corentyne	249
+GY.18	Upper Demerara-Berbice	249
+HK.HCW	Central and Western	33
+HK.HEA	Eastern District	33
+HK.HSO	Southern District	33
+HK.HWC	Wan Chai	33
+HK.KKC	Kowloon City	33
+HK.KKT	Kwun Tong District	33
+HK.KSS	Sham Shui Po District	33
+HK.KWT	Wong Tai Sin District	33
+HK.KYT	Yau Tsim Mong District	33
+HK.NIS	Islands	33
+HK.NKT	Kwai Tsing District	33
+HK.NNO	North District	33
+HK.NSK	Sai Kung District	33
+HK.NST	Sha Tin	33
+HK.NTM	Tuen Mun	33
+HK.NTP	Tai Po	33
+HK.NTW	Tsuen Wan	33
+HK.NYL	Yuen Long	33
+HN.01	Atlántida Department	110
+HN.02	Choluteca Department	110
+HN.03	Colón Department	110
+HN.04	Comayagua Department	110
+HN.05	Copán Department	110
+HN.06	Cortés Department	110
+HN.07	El Paraíso Department	110
+HN.08	Francisco Morazán Department	110
+HN.10	Intibucá Department	110
+HN.12	La Paz Department	110
+HN.13	Lempira Department	110
+HN.14	Ocotepeque Department	110
+HN.15	Olancho Department	110
+HN.16	Santa Bárbara Department	110
+HN.17	Valle Department	110
+HN.18	Yoro Department	110
+HR.01	Bjelovar-Bilogora	178
+HR.02	Brod-Posavina	178
+HR.03	Dubrovnik-Neretva	178
+HR.04	Istria	178
+HR.05	Karlovac	178
+HR.06	Koprivnica-Križevci	178
+HR.09	Međimurje	178
+HR.10	County of Osijek-Baranja	178
+HR.11	Požega-Slavonia	178
+HR.12	Primorje-Gorski Kotar	178
+HR.13	Šibenik-Knin	178
+HR.14	Sisak-Moslavina	178
+HR.15	Split-Dalmatia	178
+HR.16	Varaždin	178
+HR.18	Vukovar-Srijem	178
+HR.19	Zadar	178
+HR.20	Zagreb County	178
+HR.21	Zagreb	178
+HT.03	Nord-Ouest	104
+HT.06	Artibonite	104
+HT.07	Centre	104
+HT.09	Nord	104
+HT.10	Nord-Est	104
+HT.11	Ouest	104
+HT.12	Sud	104
+HT.13	Sud-Est	104
+HT.14	Grand'Anse	104
+HT.15	Nippes	104
+HU.01	Bács-Kiskun	66
+HU.02	Baranya	66
+HU.03	Bekes County	66
+HU.04	Borsod-Abaúj-Zemplén	66
+HU.05	Budapest	66
+HU.06	Csongrád	66
+HU.08	Fejér	66
+HU.09	Győr-Moson-Sopron	66
+HU.10	Hajdú-Bihar	66
+HU.11	Heves County	66
+HU.12	Komárom-Esztergom	66
+HU.14	Nógrád	66
+HU.16	Pest County	66
+HU.17	Somogy County	66
+HU.18	Szabolcs-Szatmár-Bereg	66
+HU.20	Jász-Nagykun-Szolnok	66
+HU.21	Tolna County	66
+HU.22	Vas County	66
+HU.23	Veszprém	66
+HU.24	Zala County	66
+ID.01	Aceh	9
+ID.02	Bali	54
+ID.03	Bengkulu	9
+ID.04	Jakarta	9
+ID.05	Jambi	9
+ID.07	Central Java	9
+ID.08	East Java	9
+ID.10	Yogyakarta	9
+ID.11	West Kalimantan	168|22
+ID.12	South Kalimantan	54
+ID.13	Central Kalimantan	168|9
+ID.14	East Kalimantan	54
+ID.15	Lampung	9
+ID.17	West Nusa Tenggara	54
+ID.18	East Nusa Tenggara	54
+ID.21	Central Sulawesi	54
+ID.22	Southeast Sulawesi	54
+ID.24	West Sumatra	9
+ID.26	North Sumatra	9
+ID.28	Maluku	150
+ID.29	North Maluku	150
+ID.30	West Java	9
+ID.31	North Sulawesi	54
+ID.32	South Sumatra	9
+ID.33	Banten	9
+ID.34	Gorontalo	54
+ID.35	Bangka–Belitung Islands	9
+ID.36	Papua	150
+ID.37	Riau	9
+ID.38	South Sulawesi	54
+ID.39	West Papua	150
+ID.40	Riau Islands	9
+ID.41	West Sulawesi	54
+ID.42	North Kalimantan	54
+ID.PD	Southwest Papua	150
+ID.PE	Highland Papua	150
+ID.PS	South Papua	150
+ID.PT	Central Papua	150
+IE.C	Connacht	141
+IE.L	Leinster	141
+IE.M	Munster	141
+IE.U	Ulster	141
+IL.01	Southern District	76
+IL.02	Central District	76
+IL.03	Northern District	76
+IL.04	Haifa	76
+IL.05	Tel Aviv	76
+IL.06	Jerusalem	76
+IL.WE	Judea and Samaria Area	76
+IM.9782170	Douglas	310
+IN.01	Andaman and Nicobar	1
+IN.02	Andhra Pradesh	1
+IN.03	Assam	1
+IN.05	Chandigarh	1
+IN.07	Delhi	1
+IN.09	Gujarat	1
+IN.10	Haryana	1
+IN.11	Himachal Pradesh	1
+IN.12	Jammu and Kashmir	1
+IN.13	Kerala	1
+IN.16	Maharashtra	1
+IN.17	Manipur	1
+IN.18	Meghalaya	1
+IN.19	Karnataka	1
+IN.20	Nagaland	1
+IN.21	Odisha	1
+IN.22	Puducherry	1
+IN.23	Punjab	1
+IN.24	Rajasthan	1
+IN.25	Tamil Nadu	1
+IN.26	Tripura	1
+IN.28	West Bengal	1
+IN.29	Sikkim	1
+IN.30	Arunachal Pradesh	1
+IN.31	Mizoram	1
+IN.33	Goa	1
+IN.34	Bihar	1
+IN.35	Madhya Pradesh	1
+IN.36	Uttar Pradesh	1
+IN.37	Chhattisgarh	1
+IN.38	Jharkhand	1
+IN.39	Uttarakhand	1
+IN.40	Telangana	1
+IN.41	Ladakh	1
+IN.52	Dadra and Nagar Haveli and Daman and Diu	1
+IQ.01	Anbar	29
+IQ.02	Basra	29
+IQ.03	Muthanna	29
+IQ.04	Al-Qadisiyah	29
+IQ.05	Sulaymaniyah	29
+IQ.06	Babil	29
+IQ.07	Baghdad	29
+IQ.08	Duhok	29
+IQ.09	Dhi Qar	29
+IQ.10	Diyala	29
+IQ.11	Erbil	29
+IQ.12	Karbala	29
+IQ.13	Kirkuk	29
+IQ.14	Maysan	29
+IQ.15	Nineveh	29
+IQ.16	Wasit	29
+IQ.17	Najaf	29
+IQ.18	Salah ad Din	29
+IQ.19	Halabja	29
+IR.01	West Azerbaijan	15
+IR.03	Chaharmahal and Bakhtiari	15
+IR.04	Sistan and Baluchestan	15
+IR.05	Kohgiluyeh and Boyer-Ahmad	15
+IR.07	Fars	15
+IR.08	Gilan Province	15
+IR.09	Hamadan Province	15
+IR.10	Ilam Province	15
+IR.11	Hormozgan	15
+IR.13	Kermanshah Province	15
+IR.15	Khuzestan	15
+IR.16	Kurdistan Province	15
+IR.22	Bushehr	15
+IR.23	Lorestan Province	15
+IR.25	Semnan	15
+IR.26	Tehran	15
+IR.28	Isfahan	15
+IR.29	Kerman	15
+IR.32	Ardabil Province	15
+IR.33	East Azerbaijan	15
+IR.34	Markazi	15
+IR.35	Māzandarān	15
+IR.36	Zanjan	15
+IR.37	Golestan	15
+IR.38	Qazvin Province	15
+IR.39	Qom Province	15
+IR.40	Yazd Province	15
+IR.41	South Khorasan Province	15
+IR.42	Razavi Khorasan	15
+IR.43	North Khorasan	15
+IR.44	Alborz Province	15
+IS.39	Capital Region	257
+IS.40	Northeast	257
+IS.43	Southern Peninsula	257
+IT.01	Abruzzo	25
+IT.02	Basilicate	25
+IT.03	Calabria	25
+IT.04	Campania	25
+IT.05	Emilia-Romagna	25
+IT.06	Friuli Venezia Giulia	25
+IT.07	Lazio	25
+IT.08	Liguria	25
+IT.09	Lombardy	25
+IT.10	The Marches	25
+IT.11	Molise	25
+IT.12	Piedmont	25
+IT.13	Apulia	25
+IT.14	Sardinia	25
+IT.15	Sicily	25
+IT.16	Tuscany	25
+IT.17	Trentino-Alto Adige	25
+IT.18	Umbria	25
+IT.19	Aosta Valley	25
+IT.20	Veneto	25
+JE.3237864	St Helier	307
+JM.01	Clarendon	163
+JM.04	Manchester	163
+JM.08	Saint Andrew Parish	163
+JM.09	Saint Ann Parish	163
+JM.10	Saint Catherine Parish	163
+JM.12	Saint James Parish	163
+JM.16	Westmoreland	163
+JM.17	Kingston	163
+JO.02	Balqa	108
+JO.09	Karak	108
+JO.12	Tafielah	108
+JO.15	Mafraq	108
+JO.16	Amman	108
+JO.17	Zarqa	108
+JO.18	Irbid	108
+JO.19	Ma’an	108
+JO.20	Ajloun	108
+JO.21	Aqaba	108
+JO.22	Jerash	108
+JO.23	Madaba	108
+JP.01	Aichi	2
+JP.02	Akita	2
+JP.03	Aomori	2
+JP.04	Chiba	2
+JP.05	Ehime	2
+JP.06	Fukui	2
+JP.07	Fukuoka	2
+JP.08	Fukushima	2
+JP.09	Gifu	2
+JP.10	Gunma	2
+JP.11	Hiroshima	2
+JP.12	Hokkaido	2
+JP.13	Hyōgo	2
+JP.14	Ibaraki	2
+JP.15	Ishikawa	2
+JP.16	Iwate	2
+JP.17	Kagawa	2
+JP.18	Kagoshima	2
+JP.19	Kanagawa	2
+JP.20	Kochi	2
+JP.21	Kumamoto	2
+JP.22	Kyoto	2
+JP.23	Mie	2
+JP.24	Miyagi	2
+JP.25	Miyazaki	2
+JP.26	Nagano	2
+JP.27	Nagasaki	2
+JP.28	Nara	2
+JP.29	Niigata	2
+JP.30	Oita	2
+JP.31	Okayama	2
+JP.32	Osaka	2
+JP.33	Saga	2
+JP.34	Saitama	2
+JP.35	Shiga	2
+JP.36	Shimane	2
+JP.37	Shizuoka	2
+JP.38	Tochigi	2
+JP.39	Tokushima	2
+JP.40	Tokyo	2
+JP.41	Tottori	2
+JP.42	Toyama	2
+JP.43	Wakayama	2
+JP.44	Yamagata	2
+JP.45	Yamaguchi	2
+JP.46	Yamanashi	2
+JP.47	Okinawa	2
+KE.05	Nairobi County	46
+KE.10	Baringo	46
+KE.12	Bungoma County	46
+KE.13	Busia County	46
+KE.14	Elegeyo-Marakwet	46
+KE.15	Embu County	46
+KE.16	Garissa County	46
+KE.17	Homa Bay County	46
+KE.18	Isiolo County	46
+KE.19	Kajiado County	46
+KE.20	Kakamega County	46
+KE.21	Kericho County	46
+KE.22	Kiambu County	46
+KE.23	Kilifi County	46
+KE.24	Kirinyaga County	46
+KE.25	Kisii County	46
+KE.26	Kisumu County	46
+KE.27	Kitui County	46
+KE.28	Kwale County	46
+KE.29	Laikipia	46
+KE.30	Lamu	46
+KE.31	Machakos County	46
+KE.32	Makueni County	46
+KE.33	Mandera County	46
+KE.34	Marsabit County	46
+KE.35	Meru County	46
+KE.36	Migori County	46
+KE.37	Mombasa County	46
+KE.38	Murang'A	46
+KE.39	Nakuru County	46
+KE.40	Nandi	46
+KE.41	Narok County	46
+KE.42	Nyamira county	46
+KE.43	Nyandarua County	46
+KE.44	Nyeri County	46
+KE.45	Samburu County	46
+KE.46	Siaya County	46
+KE.47	Taita Taveta	46
+KE.48	Tana River County	46
+KE.49	Tharaka - Nithi	46
+KE.50	Trans Nzoia	46
+KE.51	Turkana County	46
+KE.52	Uasin Gishu County	46
+KE.53	Vihiga County	46
+KE.54	Wajir County	46
+KE.55	West Pokot County	46
+KG.01	Bishkek	154
+KG.02	Chuy Region	154
+KG.03	Jalal-Abad Region	154
+KG.04	Naryn Region	154
+KG.06	Talas Region	154
+KG.07	Issyk-Kul	154
+KG.08	Osh Region	154
+KG.09	Batken	154
+KH.02	Kampong Cham	116
+KH.03	Kampong Chhnang	116
+KH.04	Kampong Speu Province	116
+KH.05	Kampong Thom	116
+KH.07	Kandal	116
+KH.08	Koh Kong	116
+KH.09	Kratie	116
+KH.12	Pursat	116
+KH.13	Preah Vihear	116
+KH.14	Prey Veng	116
+KH.17	Stung Treng	116
+KH.18	Svay Rieng	116
+KH.19	Takeo	116
+KH.21	Kampot	116
+KH.22	Phnom Penh	116
+KH.23	Ratanakiri	116
+KH.24	Siem Reap	116
+KH.25	Banteay Meanchey	116
+KH.26	Kep	116
+KH.27	Ŏtâr Méanchey	116
+KH.28	Preah Sihanouk	116
+KH.29	Battambang	116
+KH.30	Pailin	116
+KH.31	Tboung Khmum	116
+KI.01	Gilbert Islands	301
+KM.01	Anjouan	279
+KM.02	Grande Comore	279
+KM.03	Mohéli	279
+KN.03	Saint George Basseterre	325
+KP.01	Chagang	53
+KP.03	South Hamgyong	53
+KP.06	South Hwanghae	53
+KP.07	North Hwanghae	53
+KP.09	Kangwŏn-do	53
+KP.11	P'yŏngan-bukto	53
+KP.12	Pyongyang	53
+KP.13	Yanggang-do	53
+KP.14	Nampo	53
+KP.15	South Pyongan	53
+KP.17	North Hamgyong	53
+KP.18	Rason	53
+KP.19	Kaesong	53
+KR.01	Jeju-do	18
+KR.03	Jeollabuk-do	18
+KR.05	North Chungcheong	18
+KR.06	Gangwon-do	18
+KR.10	Busan	18
+KR.11	Seoul	18
+KR.12	Incheon	18
+KR.13	Gyeonggi-do	18
+KR.14	Gyeongsangbuk-do	18
+KR.15	Daegu	18
+KR.16	Jeollanam-do	18
+KR.17	Chungcheongnam-do	18
+KR.18	Gwangju	18
+KR.19	Daejeon	18
+KR.20	Gyeongsangnam-do	18
+KR.21	Ulsan	18
+KR.22	Sejong-si	18
+KW.02	Al Asimah	177
+KW.04	Al Aḩmadī	177
+KW.05	Al Jahra Governorate	177
+KW.07	Al Farwaniyah	177
+KW.08	Hawalli	177
+KW.09	Mubārak al Kabīr	177
+KY.10346796	George Town	299
+KY.10375968	West Bay	299
+KZ.01	Almaty Region	69
+KZ.02	Almaty	69
+KZ.03	Aqmola	69
+KZ.04	Aktobe	226
+KZ.05	Astana	69
+KZ.06	Atyrau Oblisi	241
+KZ.07	West Kazakhstan	245
+KZ.08	Baikonur	231
+KZ.09	Mangystau	251
+KZ.10	Turkistan	69
+KZ.11	Pavlodar Region	69
+KZ.12	Karaganda	69
+KZ.12510143	Abai Region	69
+KZ.12510144	Zhetysu Region	69
+KZ.12510145	Ulytau Region	69
+KZ.13	Kostanay	231
+KZ.14	Kyzylorda	233
+KZ.15	East Kazakhstan	69
+KZ.1537272	Shymkent	69
+KZ.16	North Kazakhstan	69
+KZ.17	Zhambyl	69
+LA.02	Champasak Province	183
+LA.03	Houaphan	183
+LA.07	Oudômxai	183
+LA.14	Xiangkhoang	183
+LA.15	Khammouane Province	183
+LA.16	Loungnamtha	183
+LA.17	Luang Prabang Province	183
+LA.19	Salavan Province	183
+LA.20	Savannakhet Province	183
+LA.22	Bokeo	183
+LA.23	Bolikhamsai	183
+LA.24	Vientiane Prefecture	183
+LA.26	Xékong	183
+LA.27	Vientiane	183
+LB.04	Beirut	112
+LB.05	Mount Lebanon	112
+LB.06	South Governorate	112
+LB.07	Nabatieh	112
+LB.08	Bekaa	112
+LB.09	North Lebanon	112
+LB.11	Baalbek-Hermel Governorate	112
+LC.03	Castries	298
+LC.06	Gros-Islet	298
+LI.11	Vaduz	336
+LK.29	Central Province	114
+LK.30	North Central Province	114
+LK.32	North Western Province	114
+LK.33	Sabaragamuwa Province	114
+LK.34	Southern Province	114
+LK.35	Uva Province	114
+LK.36	Western Province	114
+LK.37	Eastern Province	114
+LK.38	Northern Province	114
+LR.01	Bong County	159
+LR.09	Nimba	159
+LR.10	Sinoe County	159
+LR.11	Grand Bassa County	159
+LR.13	Maryland County	159
+LR.14	Montserrado County	159
+LR.15	Bomi County	159
+LR.17	Margibi County	159
+LR.19	Grand Gedeh County	159
+LR.20	Lofa County	159
+LS.10	Berea	220
+LS.11	Butha-Buthe	220
+LS.12	Leribe	220
+LS.13	Mafeteng District	220
+LS.14	Maseru District	220
+LS.15	Mohale's Hoek District	220
+LS.17	Qacha's Nek District	220
+LS.18	Quthing	220
+LS.19	Thaba-Tseka	220
+LT.56	Alytus	162
+LT.57	Kaunas	162
+LT.58	Klaipėda County	162
+LT.59	Marijampolė County	162
+LT.60	Panevėžys	162
+LT.61	Siauliai	162
+LT.62	Tauragė County	162
+LT.63	Telsiai	162
+LT.64	Utena	162
+LT.65	Vilnius	162
+LU.ES	Esch-sur-Alzette	275
+LU.LU	Luxembourg	275
+LV.05	Cēsis Municipality	201
+LV.06	Daugavpils	201
+LV.10	Jēkabpils Municipality	201
+LV.11	Jelgava	201
+LV.13	Jūrmala	201
+LV.16	Liepaja	201
+LV.21	Ogre	201
+LV.23	Rēzekne	201
+LV.25	Riga	201
+LV.29	Tukums Municipality	201
+LV.31	Valmiera	201
+LV.32	Ventspils	201
+LV.95	Mārupe	201
+LV.C3	Salaspils Municipality	201
+LY.63	Al Jabal al Akhdar	98
+LY.64	Al Jufrah	98
+LY.65	Al Kufrah	98
+LY.66	Al Marj	98
+LY.67	An Nuqat al Khams	98
+LY.68	Az Zawiyah	98
+LY.69	Banghazi	98
+LY.70	Darnah	98
+LY.72	Misratah	98
+LY.73	Murzuq District	98
+LY.74	Nalut	98
+LY.75	Sabha District	98
+LY.76	Surt	98
+LY.77	Tripoli	98
+LY.78	Wadi ash Shati'	98
+LY.79	Al Butnan	98
+LY.80	Jabal al Gharbi	98
+LY.81	Al Jafarah	98
+LY.82	Al Marqab	98
+LY.83	Al Wahat	98
+LY.84	Wadi al Hayat	98
+MA.01	Tanger-Tetouan-Al Hoceima	36
+MA.02	Oriental	36
+MA.03	Fes-Meknes	36
+MA.04	Rabat-Salé-Kénitra	36
+MA.05	Beni Mellal-Khenifra	36
+MA.06	Casablanca-Settat	36
+MA.07	Marrakesh-Safi	36
+MA.08	Drâa-Tafilalet	36
+MA.09	Souss-Massa	36
+MA.10	Guelmim-Oued Noun	36
+MA.11	Laayoune-Sakia El Hamra	36
+MC.00	Municipality of Monaco	294
+MD.51	Gagauzia	188
+MD.57	Chișinău Municipality	188
+MD.58	Transnistria	188
+MD.60	Bălţi	188
+MD.62	Bender Municipality	188
+MD.64	Cahul	188
+MD.67	Căuşeni	188
+MD.71	Drochia	188
+MD.73	Raionul Edineţ	188
+MD.75	Floreşti	188
+MD.77	Hînceşti	188
+MD.82	Orhei	188
+MD.85	Sîngerei	188
+MD.87	Soroca District	188
+MD.89	Strășeni	188
+MD.92	Ungheni	188
+ME.02	Bar	238
+ME.04	Bijelo Polje	238
+ME.05	Budva	238
+ME.06	Cetinje	238
+ME.08	Herceg Novi	238
+ME.12	Opština Nikšić	238
+ME.14	Pljevlja	238
+ME.16	Podgorica	238
+MG.11	Analamanga	97
+MG.12	Vakinankaratra	97
+MG.13	Itasy	97
+MG.14	Bongolava	97
+MG.21	Upper Matsiatra	97
+MG.22	Amoron'i Mania	97
+MG.24	Ihorombe	97
+MG.25	Atsimo-Atsinanana	97
+MG.26	Fitovinany Region	97
+MG.27	Vatovavy Region	97
+MG.31	Atsinanana	97
+MG.32	Analanjirofo	97
+MG.33	Alaotra Mangoro	97
+MG.41	Boeny	97
+MG.42	Sofia	97
+MG.43	Betsiboka	97
+MG.44	Melaky	97
+MG.51	Atsimo-Andrefana	97
+MG.52	Androy	97
+MG.53	Anosy	97
+MG.54	Menabe	97
+MG.71	Diana	97
+MG.72	Sava	97
+MH.190	Majuro Atoll	297
+MK.06	Bitola	169
+MK.12	Brvenica	169
+MK.18	Centar Zhupa	169
+MK.22	Delchevo	169
+MK.33	Gevgelija	169
+MK.36	Ilinden	169
+MK.43	Kichevo	169
+MK.46	Kochani	169
+MK.52	Kriva Palanka	169
+MK.59	Lipkovo	169
+MK.69	Negotino	169
+MK.84	Radovish	169
+MK.86	Resen	169
+MK.98	Shtip	169
+MK.A2	Studenichani	169
+MK.A5	Tearce	169
+MK.B4	Vinica	169
+MK.B7	Vrapchishte	169
+MK.C3	Zhelino	169
+MK.C7	Bogovinje	169
+MK.D2	Debar	169
+MK.D4	Gostivar	169
+MK.D6	Kavadarci	169
+MK.D7	Kumanovo	169
+MK.E2	Ohrid	169
+MK.E3	Prilep	169
+MK.E6	Struga	169
+MK.E7	Strumica	169
+MK.E8	Tetovo	169
+MK.F1	Veles	169
+MK.F6	Grad Skopje	169
+ML.01	Bamako	82
+ML.03	Kayes	82
+ML.04	Mopti	82
+ML.05	Ségou	82
+ML.06	Sikasso	82
+ML.07	Koulikoro	82
+ML.08	Tombouctou	82
+ML.09	Gao	82
+ML.10	Kidal	82
+ML.12070577	Ménaka	82
+MM.01	Rakhine	43
+MM.02	Chin State	43
+MM.03	Ayeyarwady	43
+MM.04	Kachin State	43
+MM.05	Kayin State	43
+MM.06	Kayah State	43
+MM.08	Mandalay Region	43
+MM.10	Sagaing Region	43
+MM.11	Shan State	43
+MM.12	Tanintharyi Region	43
+MM.13	Mon	43
+MM.15	Magway	43
+MM.16	Bago Region	43
+MM.17	Yangon	43
+MM.18	Nay Pyi Taw	43
+MN.01	Arkhangai Province	190
+MN.02	Bayankhongor	190
+MN.03	Bayan-Ölgii Province	277
+MN.06	East Aimak	190
+MN.07	East Gobi Aymag	190
+MN.09	Dzabkhan	277
+MN.10	Govi-Altai Province	277
+MN.11	Hentiy	190
+MN.12	Hovd	277
+MN.13	Khövsgöl Province	190
+MN.14	Ömnögovĭ	190
+MN.15	Övörhangay	190
+MN.16	Selenge Province	190
+MN.17	Sühbaatar	190
+MN.18	Central Aimak	190
+MN.19	Uvs Province	277
+MN.20	Ulaanbaatar	190
+MN.21	Bulgan	190
+MN.23	Darhan Uul	190
+MN.25	Orhon	190
+MO.11875159	Our Lady of Carmo	200
+MO.11875161	Saint Francis Xavier	200
+MP.110	Saipan	296
+MQ.MQ	Martinique	258
+MR.01	Hodh Ech Chargi	158
+MR.02	Hodh El Gharbi	158
+MR.03	Assaba	158
+MR.04	Gorgol	158
+MR.05	Brakna	158
+MR.06	Trarza	158
+MR.07	Adrar	158
+MR.08	Dakhlet Nouadhibou	158
+MR.10	Guidimaka	158
+MR.11	Tiris Zemmour	158
+MR.12	Inchiri	158
+MR.13	Nouakchott West	158
+MR.14	Nouakchott North	158
+MS.01	Saint Anthony	345
+MS.03	Saint Peter	345
+MU.12	Black River	222
+MU.13	Flacq	222
+MU.14	Grand Port	222
+MU.15	Moka	222
+MU.16	Pamplemousses	222
+MU.17	Plaines Wilhems	222
+MU.18	Port Louis	222
+MU.19	Rivière du Rempart	222
+MV.38	Kaafu Atoll	282
+MW.C	Central Region	135
+MW.N	Northern Region	135
+MW.S	Southern Region	135
+MX.01	Aguascalientes	12
+MX.02	Baja California	123
+MX.03	Baja California Sur	137
+MX.04	Campeche	115
+MX.05	Chiapas	115|12
+MX.06	Chihuahua	186|187|293
+MX.07	Coahuila	65|166
+MX.08	Colima	12
+MX.09	Mexico City	12
+MX.10	Durango	65
+MX.11	Guanajuato	12
+MX.12	Guerrero	12
+MX.13	Hidalgo	12
+MX.14	Jalisco	12
+MX.15	México	12
+MX.16	Michoacán	12
+MX.17	Morelos	12
+MX.18	Nayarit	137|304
+MX.19	Nuevo León	65|166
+MX.20	Oaxaca	12
+MX.21	Puebla	12
+MX.22	Querétaro	12
+MX.23	Quintana Roo	194
+MX.24	San Luis Potosí	65|12
+MX.25	Sinaloa	137
+MX.26	Sonora	156
+MX.27	Tabasco	115|12
+MX.28	Tamaulipas	166|65
+MX.29	Tlaxcala	12
+MX.30	Veracruz	12
+MX.31	Yucatán	115
+MX.32	Zacatecas	12
+MY.01	Johor	27
+MY.02	Kedah	27
+MY.03	Kelantan	27
+MY.04	Melaka	27
+MY.05	Negeri Sembilan	27
+MY.06	Pahang	27
+MY.07	Perak	27
+MY.08	Perlis	27
+MY.09	Penang	27
+MY.11	Sarawak	118
+MY.12	Selangor	27
+MY.13	Terengganu	27
+MY.14	Kuala Lumpur	27
+MY.15	Labuan	27
+MY.16	Sabah	118
+MY.17	Putrajaya	27
+MZ.01	Cabo Delgado Province	75
+MZ.02	Gaza Province	75
+MZ.03	Inhambane Province	75
+MZ.04	Maputo Province	75
+MZ.05	Sofala	75
+MZ.06	Nampula	75
+MZ.07	Niassa Province	75
+MZ.08	Tete	75
+MZ.09	Zambezia Province	75
+MZ.10	Manica	75
+MZ.11	Maputo City	75
+NA.21	Khomas Region	204
+NA.28	Zambezi Region	204
+NA.29	Erongo Region	204
+NA.30	Hardap Region	204
+NA.31	Karas Region	204
+NA.33	Ohangwena Region	204
+NA.35	Omaheke Region	204
+NA.37	Oshana Region	204
+NA.38	Oshikoto Region	204
+NA.39	Otjozondjupa Region	204
+NA.40	Kavango East	204
+NC.02	South Province	272
+NE.01	Agadez	125
+NE.02	Diffa	125
+NE.03	Dosso Region	125
+NE.04	Maradi Region	125
+NE.06	Tahoua Region	125
+NE.07	Zinder Region	125
+NE.08	Niamey	125
+NE.09	Tillabéri Region	125
+NG.05	Lagos	7
+NG.11	FCT	7
+NG.16	Ogun State	7
+NG.21	Akwa Ibom State	7
+NG.22	Cross River State	7
+NG.23	Kaduna State	7
+NG.24	Katsina State	7
+NG.25	Anambra	7
+NG.26	Benue State	7
+NG.27	Borno State	7
+NG.28	Imo State	7
+NG.29	Kano State	7
+NG.30	Kwara State	7
+NG.31	Niger State	7
+NG.32	Oyo State	7
+NG.35	Adamawa	7
+NG.36	Delta	7
+NG.37	Edo State	7
+NG.39	Jigawa State	7
+NG.40	Kebbi	7
+NG.41	Kogi State	7
+NG.42	Osun State	7
+NG.43	Taraba State	7
+NG.44	Yobe State	7
+NG.45	Abia State	7
+NG.46	Bauchi	7
+NG.47	Enugu State	7
+NG.48	Ondo State	7
+NG.49	Plateau State	7
+NG.50	Rivers State	7
+NG.51	Sokoto	7
+NG.52	Bayelsa State	7
+NG.53	Ebonyi State	7
+NG.54	Ekiti State	7
+NG.55	Gombe State	7
+NG.56	Nasarawa State	7
+NG.57	Zamfara State	7
+NI.01	Boaco Department	143
+NI.02	Carazo Department	143
+NI.03	Chinandega Department	143
+NI.04	Chontales Department	143
+NI.05	Estelí Department	143
+NI.06	Granada Department	143
+NI.07	Jinotega Department	143
+NI.08	León Department	143
+NI.09	Madriz Department	143
+NI.10	Managua Department	143
+NI.11	Masaya Department	143
+NI.12	Matagalpa Department	143
+NI.13	Nueva Segovia Department	143
+NI.15	Rivas Department	143
+NI.17	North Caribbean Coast	143
+NI.18	South Caribbean Coast	143
+NL.01	Drenthe	50
+NL.02	Friesland	50
+NL.03	Gelderland	50
+NL.04	Groningen	50
+NL.05	Limburg	50
+NL.06	North Brabant	50
+NL.07	North Holland	50
+NL.09	Utrecht	50
+NL.10	Zeeland	50
+NL.11	South Holland	50
+NL.15	Overijssel	50
+NL.16	Flevoland	50
+NO.01	Akershus	132
+NO.04	Buskerud	132
+NO.05	Finnmark	132
+NO.08	Møre og Romsdal	132
+NO.09	Nordland	132
+NO.12	Oslo	132
+NO.13	Østfold	132
+NO.14	Rogaland	132
+NO.17	Telemark	132
+NO.18	Troms	132
+NO.20	Vestfold	132
+NO.21	Trøndelag	132
+NO.34	Innlandet	132
+NO.42	Agder	132
+NO.46	Vestland	132
+NP.1	Koshi	100
+NP.2	Madhesh	100
+NP.3	Bagmati Province	100
+NP.4	Gandaki Pradesh	100
+NP.5	Lumbini Province	100
+NP.6	Karnali Pradesh	100
+NP.7	Sudurpashchim Pradesh	100
+NR.14	Yaren District	344
+NZ.E7	Auckland	106
+NZ.E8	Bay of Plenty	106
+NZ.E9	Canterbury	106
+NZ.F1	Gisborne	106
+NZ.F2	Hawke's Bay Region	106
+NZ.F3	Manawatu-Wanganui	106
+NZ.F4	Marlborough	106
+NZ.F5	Nelson Region	106
+NZ.F6	Northland	106
+NZ.F7	Otago	106
+NZ.F8	Southland	106
+NZ.F9	Taranaki Region	106
+NZ.G1	Waikato Region	106
+NZ.G2	Wellington Region	106
+NZ.TAS	Tasman District	106
+OM.01	Ad Dakhiliyah	131
+OM.02	Al Batinah South	131
+OM.04	Southeastern Governorate	131
+OM.06	Muscat	131
+OM.07	Musandam Governorate	131
+OM.08	Dhofar	131
+OM.09	Ad Dhahirah	131
+OM.10	Al Buraimi	131
+OM.11	Al Batinah North	131
+OM.12	Northeastern Governorate	131
+PA.01	Bocas del Toro Province	174
+PA.02	Chiriquí Province	174
+PA.03	Coclé	174
+PA.04	Colón	174
+PA.08	Panamá	174
+PA.10	Veraguas Province	174
+PA.13	Panamá Oeste Province	174
+PE.01	Amazonas	39
+PE.02	Ancash	39
+PE.03	Apurímac Department	39
+PE.04	Arequipa	39
+PE.05	Ayacucho	39
+PE.06	Cajamarca Department	39
+PE.07	Callao	39
+PE.08	Cuzco Department	39
+PE.09	Huancavelica	39
+PE.10	Huánuco Department	39
+PE.11	Ica	39
+PE.12	Junin	39
+PE.13	La Libertad	39
+PE.14	Lambayeque	39
+PE.15	Lima region	39
+PE.16	Loreto	39
+PE.17	Madre de Dios	39
+PE.18	Moquegua Department	39
+PE.19	Pasco	39
+PE.20	Piura	39
+PE.21	Puno	39
+PE.22	San Martín Department	39
+PE.23	Tacna	39
+PE.24	Tumbes	39
+PE.25	Ucayali	39
+PE.LMA	Lima Province	39
+PF.01	Îles du Vent	287
+PG.04	Oro Province	227
+PG.05	Southern Highlands Province	227
+PG.06	Western Province	227
+PG.07	Bougainville	302
+PG.09	Eastern Highlands Province	227
+PG.10	East New Britain Province	227
+PG.11	East Sepik Province	227
+PG.12	Madang Province	227
+PG.14	Morobe Province	227
+PG.16	Western Highlands Province	227
+PG.17	West New Britain Province	227
+PG.20	National Capital	227
+PH.01	Ilocos	10
+PH.02	Cagayan Valley	10
+PH.03	Central Luzon	10
+PH.05	Bicol Region	10
+PH.06	Western Visayas	10
+PH.07	Central Visayas	10
+PH.08	Eastern Visayas	10
+PH.09	Zamboanga Peninsula	10
+PH.10	Northern Mindanao	10
+PH.11	Davao Region	10
+PH.12	Soccsksargen	10
+PH.13	Caraga	10
+PH.14	Autonomous Region in Muslim Mindanao	10
+PH.15	Cordillera	10
+PH.40	Calabarzon	10
+PH.41	Mimaropa	10
+PH.NCR	National Capital Region	10
+PK.02	Balochistan	4
+PK.03	Khyber Pakhtunkhwa	4
+PK.04	Punjab	4
+PK.05	Sindh	4
+PK.06	Azad Kashmir	4
+PK.07	Gilgit-Baltistan	4
+PK.08	Islamabad	4
+PL.72	Lower Silesia	37
+PL.73	Kujawsko-Pomorskie	37
+PL.74	Łódź Voivodeship	37
+PL.75	Lublin	37
+PL.76	Lubusz	37
+PL.77	Lesser Poland	37
+PL.78	Mazovia	37
+PL.79	Opole Voivodeship	37
+PL.80	Subcarpathia	37
+PL.81	Podlasie	37
+PL.82	Pomerania	37
+PL.83	Silesia	37
+PL.84	Świętokrzyskie	37
+PL.85	Warmia-Masuria	37
+PL.86	Greater Poland	37
+PL.87	West Pomerania	37
+PM.97502	Saint-Pierre	333
+PR.005	Aguadilla	180
+PR.013	Arecibo	180
+PR.017	Barceloneta	180
+PR.021	Bayamón	180
+PR.025	Caguas	180
+PR.031	Carolina	180
+PR.033	Cataño	180
+PR.035	Cayey	180
+PR.053	Fajardo	180
+PR.057	Guayama	180
+PR.061	Guaynabo	180
+PR.069	Humacao	180
+PR.091	Manatí	180
+PR.097	Mayagüez	180
+PR.113	Ponce	180
+PR.127	San Juan	180
+PR.137	Toa Baja	180
+PR.139	Trujillo Alto	180
+PR.145	Vega Baja	180
+PR.153	Yauco	180
+PS.GZ	Gaza Strip	202
+PS.WE	West Bank	191|76
+PT.02	Aveiro	91
+PT.03	Beja	91
+PT.04	Braga	91
+PT.05	Bragança	91
+PT.06	Castelo Branco	91
+PT.07	Coimbra	91
+PT.08	Évora	91
+PT.09	Faro	91
+PT.10	Madeira	262
+PT.11	Guarda	91
+PT.13	Leiria	91
+PT.14	Lisbon	91
+PT.16	Portalegre	91
+PT.17	Porto	91
+PT.18	Santarém	91
+PT.19	Setúbal	91
+PT.20	Viana do Castelo	91
+PT.21	Vila Real	91
+PT.22	Viseu	91
+PT.23	Azores	315
+PW.07	Melekeok	355
+PY.01	Alto Paraná Department	126
+PY.02	Amambay Department	126
+PY.04	Caaguazú Department	126
+PY.05	Caazapá	126
+PY.06	Central Department	126
+PY.07	Concepción	126
+PY.08	Cordillera Department	126
+PY.10	Guairá	126
+PY.11	Itapúa	126
+PY.12	Misiones Department	126
+PY.13	Ñeembucú Department	126
+PY.16	Presidente Hayes	126
+PY.22	Asuncion	126
+PY.24	Boquerón Department	126
+QA.01	Baladiyat ad Dawhah	182
+QA.04	Al Khor	182
+QA.06	Baladiyat ar Rayyan	182
+QA.09	Umm Salal	182
+QA.10	Al Wakrah	182
+QA.13	Al Daayen	182
+QA.14	Al-Shahaniya	182
+RE.RE	Reunion	213
+RO.01	Alba County	61
+RO.02	Arad County	61
+RO.03	Arges	61
+RO.04	Bacău County	61
+RO.05	Bihor County	61
+RO.06	Bistrița-Năsăud County	61
+RO.07	Botoșani County	61
+RO.08	Brăila County	61
+RO.09	Brașov County	61
+RO.10	Bucharest	61
+RO.11	Buzău County	61
+RO.12	Caraș-Severin County	61
+RO.13	Cluj County	61
+RO.14	Constanța County	61
+RO.15	Covasna County	61
+RO.16	Dâmbovița County	61
+RO.17	Dolj	61
+RO.18	Galați County	61
+RO.19	Gorj County	61
+RO.20	Harghita County	61
+RO.21	Hunedoara County	61
+RO.22	Ialomița County	61
+RO.23	Iași County	61
+RO.25	Maramureş	61
+RO.26	Mehedinți County	61
+RO.27	Mureș County	61
+RO.28	Neamț County	61
+RO.29	Olt	61
+RO.30	Prahova	61
+RO.31	Sălaj County	61
+RO.32	Satu Mare County	61
+RO.33	Sibiu County	61
+RO.34	Suceava	61
+RO.35	Teleorman County	61
+RO.36	Timiș County	61
+RO.37	Tulcea County	61
+RO.38	Vaslui County	61
+RO.39	Vâlcea County	61
+RO.40	Vrancea	61
+RO.41	Călărași County	61
+RO.42	Giurgiu County	61
+RO.43	Ilfov	61
+RS.SE	Central Serbia	102
+RS.VO	Vojvodina	102
+RU.01	Adygeya Republic	8
+RU.03	Altai	192
+RU.04	Altai Krai	192
+RU.05	Amur Oblast	208
+RU.06	Arkhangelskaya	8
+RU.07	Astrakhan Oblast	225
+RU.08	Bashkortostan Republic	49
+RU.09	Belgorod Oblast	8
+RU.10	Bryansk Oblast	8
+RU.11	Buryatiya Republic	155
+RU.12	Chechnya	8
+RU.13	Chelyabinsk	49
+RU.15	Chukotka	320
+RU.16	Chuvash Republic	8
+RU.17	Dagestan	8
+RU.19	Ingushetiya Republic	8
+RU.20	Irkutsk Oblast	155
+RU.21	Ivanovo Oblast	8
+RU.22	Kabardino-Balkariya Republic	8
+RU.23	Kaliningrad Oblast	224
+RU.24	Kalmykiya Republic	8
+RU.25	Kaluga Oblast	8
+RU.27	Karachayevo-Cherkesiya Republic	8
+RU.28	Karelia	8
+RU.29	Kuzbass	153
+RU.30	Khabarovsk	149
+RU.31	Khakasiya Republic	144
+RU.32	Khanty-Mansia	49
+RU.33	Kirov Oblast	218
+RU.34	Komi	8
+RU.37	Kostroma Oblast	8
+RU.38	Krasnodar Krai	8
+RU.40	Kurgan Oblast	49
+RU.41	Kursk Oblast	8
+RU.42	Leningradskaya Oblast'	8
+RU.43	Lipetsk Oblast	8
+RU.44	Magadan Oblast	284
+RU.45	Mariy-El Republic	8
+RU.46	Mordoviya Republic	8
+RU.47	Moscow Oblast	8
+RU.48	Moscow	8
+RU.49	Murmansk	8
+RU.50	Nenets	218|8
+RU.51	Nizhny Novgorod Oblast	8
+RU.52	Novgorod Oblast	8
+RU.53	Novosibirsk Oblast	161
+RU.54	Omsk Oblast	199
+RU.55	Orenburg Oblast	49
+RU.56	Oryol oblast	8
+RU.57	Penza Oblast	8
+RU.59	Primorye	149
+RU.60	Pskov Oblast	8
+RU.61	Rostov	8
+RU.62	Ryazan Oblast	8
+RU.63	Sakha	208
+RU.64	Sakhalin Oblast	247
+RU.65	Samara Oblast	127
+RU.66	St. Petersburg	8
+RU.67	Saratov Oblast	173
+RU.68	North Ossetia–Alania	8
+RU.69	Smolensk Oblast	8
+RU.70	Stavropol Kray	8
+RU.71	Sverdlovsk Oblast	49
+RU.72	Tambov Oblast	8
+RU.73	Tatarstan Republic	8
+RU.75	Tomsk Oblast	217
+RU.76	Tula Oblast	8
+RU.77	Tver Oblast	8
+RU.78	Tyumen Oblast	49
+RU.79	Republic of Tyva	144
+RU.80	Udmurtiya Republic	127
+RU.81	Ulyanovsk	212
+RU.83	Vladimir Oblast	8
+RU.84	Volgograd Oblast	167
+RU.85	Vologda Oblast	8
+RU.86	Voronezh Oblast	8
+RU.87	Yamalo-Nenets	49
+RU.88	Yaroslavl Oblast	8
+RU.89	Jewish Autonomous Oblast	149
+RU.90	Perm Krai	49
+RU.91	Krasnoyarsk Krai	144
+RU.92	Kamchatka	256
+RU.93	Zabaykalskiy (Transbaikal) Kray	234
+RW.11	Eastern Province	138
+RW.12	Kigali	138
+RW.13	Northern Province	138
+RW.14	Western Province	138
+RW.15	Southern Province	138
+SA.02	Al Bahah Region	34
+SA.05	Medina Region	34
+SA.06	Eastern Province	34
+SA.08	Al-Qassim Region	34
+SA.10	Riyadh Region	34
+SA.11	'Asir Region	34
+SA.13	Ha'il Region	34
+SA.14	Mecca Region	34
+SA.15	Northern Borders Region	34
+SA.16	Najran Region	34
+SA.17	Jazan Region	34
+SA.19	Tabuk Region	34
+SA.20	Al Jawf Region	34
+SB.06	Guadalcanal Province	264
+SB.14	Honiara	264
+SC.26	La Rivière Anglaise	311
+SD.29	Khartoum	57
+SD.36	Red Sea	57
+SD.38	Al Jazirah	57
+SD.39	Al Qaḑārif	57
+SD.41	White Nile	57
+SD.42	Blue Nile	57
+SD.43	Northern State	57
+SD.47	Western Darfur	57
+SD.49	Southern Darfur	57
+SD.50	Southern Kordofan	57
+SD.52	Kassala	57
+SD.53	River Nile	57
+SD.55	Northern Darfur	57
+SD.56	North Kordofan	57
+SD.58	Sennar	57
+SD.60	Eastern Darfur	57
+SD.61	Central Darfur	57
+SD.62	West Kordofan	57
+SE.02	Blekinge	87
+SE.03	Gävleborg	87
+SE.05	Gotland	87
+SE.06	Halland	87
+SE.07	Jämtland	87
+SE.08	Jönköping	87
+SE.09	Kalmar	87
+SE.10	Dalarna	87
+SE.12	Kronoberg	87
+SE.14	Norrbotten	87
+SE.15	Örebro	87
+SE.16	Östergötland	87
+SE.18	Södermanland	87
+SE.21	Uppsala	87
+SE.22	Värmland	87
+SE.23	Västerbotten	87
+SE.24	Västernorrland	87
+SE.25	Västmanland	87
+SE.26	Stockholm	87
+SE.27	Skåne	87
+SE.28	Västra Götaland	87
+SH.02	Saint Helena	349
+SI.11	Urban Municipality of Celje	229
+SI.50	Urban Municipality of Koper	229
+SI.52	Urban Municipality of Kranj	229
+SI.61	Ljubljana	229
+SI.D3	Municipality of Trbovlje	229
+SI.D7	Urban Municipality of Velenje	229
+SI.J2	Urban Municipality of Maribor	229
+SI.J7	Urban Municipality of Novo Mesto	229
+SI.K7	Urban Municipality of Ptuj	229
+SJ.21	Svalbard	338
+SK.01	Banská Bystrica Region	148
+SK.02	Bratislava Region	148
+SK.03	Košice Region	148
+SK.04	Nitra Region	148
+SK.05	Prešov Region	148
+SK.06	Trenčín Region	148
+SK.07	Trnava Region	148
+SK.08	Žilina Region	148
+SL.01	Eastern Province	170
+SL.02	Northern Province	170
+SL.03	Southern Province	170
+SL.04	Western Area	170
+SL.05	North West	170
+SM.07	San Marino	337
+SN.01	Dakar	63
+SN.03	Diourbel Region	63
+SN.05	Tambacounda	63
+SN.07	Thies	63
+SN.09	Fatick	63
+SN.10	Kaolack	63
+SN.11	Kolda	63
+SN.12	Ziguinchor	63
+SN.13	Louga	63
+SN.14	Saint-Louis	63
+SN.15	Matam	63
+SN.16	Kaffrine	63
+SN.17	Kedougou	63
+SN.18	Sédhiou	63
+SO.02	Banaadir	95
+SO.03	Bari	95
+SO.04	Bay	95
+SO.05	Galguduud	44|95
+SO.06	Gedo	95
+SO.07	Hiiraan	95
+SO.08	Middle Juba	95
+SO.09	Lower Juba	95
+SO.10	Mudug	95
+SO.12	Sanaag	95
+SO.13	Middle Shabele	95
+SO.14	Lower Shabeelle	95
+SO.18	Nugaal	95
+SO.19	Togdheer	95
+SO.20	Woqooyi Galbeed	95
+SO.21	Awdal	95
+SO.22	Sool	95
+SR.16	Paramaribo District	236
+SR.19	Wanica District	236
+SS.01	Central Equatoria	175
+SS.02	Eastern Equatoria	175
+SS.03	Jonglei	175
+SS.04	Lakes	175
+SS.05	Northern Bahr al Ghazal	175
+SS.06	Unity	175
+SS.07	Upper Nile	175
+SS.08	Warrap	175
+SS.09	Western Bahr al Ghazal	175
+SS.10	Western Equatoria	175
+ST.02	São Tomé Island	291
+SV.01	Ahuachapan	147
+SV.02	Cabanas	147
+SV.03	Chalatenango Department	147
+SV.04	Cuscatlan	147
+SV.05	La Libertad Department	147
+SV.06	La Paz Department	147
+SV.07	La Union	147
+SV.08	Morazan	147
+SV.09	San Miguel Department	147
+SV.10	San Salvador Department	147
+SV.11	Santa Ana Department	147
+SV.12	San Vicente Department	147
+SV.13	Sonsonate Department	147
+SV.14	Usulutan	147
+SY.01	Al-Hasakah	62
+SY.02	Latakia	62
+SY.03	Quneitra	62
+SY.04	Raqqa	62
+SY.05	Suwayda	62
+SY.06	Daraa	62
+SY.07	Deir ez-Zor	62
+SY.08	Rif-dimashq	62
+SY.09	Aleppo	62
+SY.10	Hama	62
+SY.11	Homs	62
+SY.12	Idlib	62
+SY.13	Damascus Governorate	62
+SY.14	Tartus	62
+SZ.01	Hhohho Region	265
+SZ.03	Manzini Region	265
+TD.01	Batha	130
+TD.02	Wadi Fira	130
+TD.05	Guéra	130
+TD.06	Kanem	130
+TD.07	Lac	130
+TD.08	Logone Occidental	130
+TD.09	Logone Oriental	130
+TD.12	Ouadaï	130
+TD.13	Salamat	130
+TD.14	Tandjilé	130
+TD.15	Chari-Baguirmi	130
+TD.16	Mayo-Kebbi Est	130
+TD.17	Moyen-Chari	130
+TD.18	Hadjer-Lamis	130
+TD.19	Mandoul	130
+TD.20	Mayo-Kebbi Ouest	130
+TD.21	N’Djaména	130
+TD.22	Barh el Gazel	130
+TD.23	Borkou	130
+TD.25	Sila	130
+TD.27	Ennedi-Est	130
+TD.28	Ennedi-Ouest	130
+TF.03	Kerguelen	353
+TG.22	Centrale	133
+TG.23	Kara	133
+TG.24	Maritime	133
+TG.25	Plateaux	133
+TG.26	Savanes	133
+TH.02	Chiang Mai	16
+TH.03	Chiang Rai	16
+TH.04	Nan	16
+TH.05	Lamphun	16
+TH.06	Lampang	16
+TH.07	Phrae	16
+TH.08	Tak	16
+TH.09	Sukhothai	16
+TH.10	Uttaradit	16
+TH.11	Kamphaeng Phet	16
+TH.12	Phitsanulok	16
+TH.13	Phichit	16
+TH.14	Phetchabun	16
+TH.15	Uthai Thani	16
+TH.16	Nakhon Sawan	16
+TH.17	Nong Khai	16
+TH.18	Loei	16
+TH.20	Sakon Nakhon	16
+TH.22	Khon Kaen	16
+TH.23	Kalasin	16
+TH.24	Maha Sarakham	16
+TH.25	Roi Et	16
+TH.26	Chaiyaphum	16
+TH.27	Nakhon Ratchasima	16
+TH.28	Buriram	16
+TH.29	Surin	16
+TH.30	Si Sa Ket	16
+TH.31	Narathiwat	16
+TH.32	Chai Nat	16
+TH.33	Sing Buri	16
+TH.34	Lopburi	16
+TH.35	Ang Thong	16
+TH.36	Phra Nakhon Si Ayutthaya	16
+TH.37	Saraburi	16
+TH.38	Nonthaburi	16
+TH.39	Pathum Thani	16
+TH.40	Bangkok	16
+TH.41	Phayao	16
+TH.42	Samut Prakan	16
+TH.43	Nakhon Nayok	16
+TH.44	Chachoengsao	16
+TH.46	Chon Buri	16
+TH.47	Rayong	16
+TH.48	Chanthaburi	16
+TH.49	Trat	16
+TH.50	Kanchanaburi	16
+TH.51	Suphan Buri	16
+TH.52	Ratchaburi	16
+TH.53	Nakhon Pathom	16
+TH.54	Samut Songkhram	16
+TH.55	Samut Sakhon	16
+TH.56	Phetchaburi	16
+TH.57	Prachuap Khiri Khan	16
+TH.58	Chumphon	16
+TH.59	Ranong province	16
+TH.60	Surat Thani	16
+TH.61	Phang Nga	16
+TH.62	Phuket	16
+TH.63	Krabi	16
+TH.64	Nakhon Si Thammarat	16
+TH.65	Trang	16
+TH.66	Phatthalung	16
+TH.67	Satun	16
+TH.68	Songkhla	16
+TH.69	Pattani	16
+TH.70	Yala	16
+TH.72	Yasothon	16
+TH.73	Nakhon Phanom	16
+TH.74	Prachin Buri	16
+TH.75	Ubon Ratchathani	16
+TH.76	Udon Thani	16
+TH.77	Amnat Charoen	16
+TH.78	Mukdahan	16
+TH.79	Nong Bua Lamphu	16
+TH.80	Sa Kaeo	16
+TH.81	Bueng Kan	16
+TJ.01	Gorno-Badakhshan	146
+TJ.02	Khatlon Province	146
+TJ.03	Sughd	146
+TJ.04	Dushanbe	146
+TJ.RR	Republican Subordination	146
+TL.AL	Aileu	250
+TL.BA	Baucau	250
+TL.BO	Bobonaro	250
+TL.CO	Cova Lima	250
+TL.DI	Dili Municipality	250
+TL.ER	Ermera	250
+TL.LA	Lautém	250
+TL.LI	Liquiçá	250
+TM.01	Ahal	140
+TM.02	Balkan	140
+TM.03	Dasoguz	140
+TM.04	Lebap	140
+TM.05	Mary	140
+TM.S	Ashgabat	140
+TN.02	Kasserine Governorate	85
+TN.03	Kairouan	85
+TN.06	Jendouba Governorate	85
+TN.14	Kef Governorate	85
+TN.15	Mahdia Governorate	85
+TN.16	Monastir Governorate	85
+TN.17	Béja Governorate	85
+TN.18	Bizerte Governorate	85
+TN.19	Nabeul Governorate	85
+TN.22	Siliana Governorate	85
+TN.23	Sousse Governorate	85
+TN.27	Ben Arous Governorate	85
+TN.28	Medenine Governorate	85
+TN.29	Gabès Governorate	85
+TN.30	Gafsa	85
+TN.31	Kebili Governorate	85
+TN.32	Sfax Governorate	85
+TN.33	Sidi Bouzid Governorate	85
+TN.34	Tataouine	85
+TN.35	Tozeur Governorate	85
+TN.36	Tunis Governorate	85
+TN.37	Zaghouan Governorate	85
+TN.38	Ariana Governorate	85
+TN.39	Manouba	85
+TO.02	Tongatapu	312
+TR.02	Adıyaman Province	6
+TR.03	Afyonkarahisar Province	6
+TR.04	Ağrı	6
+TR.05	Amasya	6
+TR.07	Antalya	6
+TR.08	Artvin	6
+TR.09	Aydın	6
+TR.10	Balıkesir	6
+TR.11	Bilecik	6
+TR.12	Bingöl	6
+TR.13	Bitlis	6
+TR.14	Bolu	6
+TR.15	Burdur	6
+TR.16	Bursa Province	6
+TR.17	Canakkale	6
+TR.19	Çorum	6
+TR.20	Denizli	6
+TR.21	Diyarbakır Province	6
+TR.22	Edirne	6
+TR.23	Elazığ	6
+TR.24	Erzincan	6
+TR.25	Erzurum	6
+TR.26	Eskişehir	6
+TR.28	Giresun	6
+TR.31	Hatay	6
+TR.32	Mersin	6
+TR.33	Isparta	6
+TR.34	Istanbul	6
+TR.35	İzmir Province	6
+TR.37	Kastamonu	6
+TR.38	Kayseri	6
+TR.39	Kırklareli	6
+TR.40	Kırşehir	6
+TR.41	Kocaeli	6
+TR.43	Kütahya	6
+TR.44	Malatya	6
+TR.45	Manisa	6
+TR.46	Kahramanmaraş	6
+TR.48	Muğla	6
+TR.49	Muş	6
+TR.50	Nevşehir Province	6
+TR.52	Ordu	6
+TR.53	Rize Province	6
+TR.54	Sakarya	6
+TR.55	Samsun	6
+TR.57	Sinop	6
+TR.58	Sivas	6
+TR.59	Tekirdağ	6
+TR.60	Tokat Province	6
+TR.61	Trabzon	6
+TR.62	Tunceli	6
+TR.63	Şanlıurfa	6
+TR.64	Uşak	6
+TR.65	Van	6
+TR.66	Yozgat	6
+TR.68	Ankara	6
+TR.69	Gümüşhane Province	6
+TR.70	Hakkâri	6
+TR.71	Konya	6
+TR.72	Mardin	6
+TR.73	Niğde Province	6
+TR.74	Siirt	6
+TR.75	Aksaray	6
+TR.76	Batman	6
+TR.77	Bayburt Province	6
+TR.78	Karaman	6
+TR.79	Kırıkkale	6
+TR.80	Şırnak	6
+TR.81	Adana	6
+TR.82	Çankırı	6
+TR.83	Gaziantep	6
+TR.84	Kars Province	6
+TR.85	Zonguldak Province	6
+TR.86	Ardahan	6
+TR.87	Bartın	6
+TR.88	Iğdır	6
+TR.89	Karabük Province	6
+TR.90	Kilis	6
+TR.91	Osmaniye	6
+TR.92	Yalova	6
+TR.93	Düzce	6
+TT.01	Borough of Arima	235
+TT.03	Mayaro	235
+TT.05	Port of Spain	235
+TT.10	San Fernando	235
+TT.11	Tobago	235
+TT.CHA	Chaguanas	235
+TT.DMN	Diego Martin Regional Corporation	235
+TT.PTF	Point Fortin	235
+TT.SGE	Sangre Grande Regional Corporation	235
+TT.SJL	San Juan/Laventille	235
+TT.TUP	Tunapuna/Piarco	235
+TV.FUN	Funafuti	332
+TW.01	Fujian	31
+TW.02	Takao	31
+TW.03	Taipei	31
+TW.04	Taiwan	31
+TZ.02	Pwani	40
+TZ.03	Dodoma	40
+TZ.04	Iringa	40
+TZ.05	Kigoma	40
+TZ.06	Kilimanjaro	40
+TZ.07	Lindi	40
+TZ.08	Mara	40
+TZ.09	Mbeya	40
+TZ.10	Morogoro	40
+TZ.11	Mtwara	40
+TZ.12	Mwanza	40
+TZ.13	Pemba North	40
+TZ.14	Ruvuma	40
+TZ.15	Shinyanga	40
+TZ.16	Singida	40
+TZ.17	Tabora	40
+TZ.18	Tanga	40
+TZ.19	Kagera	40
+TZ.20	Pemba South	40
+TZ.21	Zanzibar Central/South	40
+TZ.22	Zanzibar North	40
+TZ.23	Dar es Salaam Region	40
+TZ.24	Rukwa	40
+TZ.25	Zanzibar Urban/West	40
+TZ.26	Arusha	40
+TZ.27	Manyara	40
+TZ.28	Geita	40
+TZ.29	Katavi	40
+TZ.30	Njombe	40
+TZ.31	Simiyu	40
+TZ.32	Songwe	40
+UA.01	Cherkasy	26
+UA.02	Chernihiv Oblast	26
+UA.03	Chernivtsi	26
+UA.04	Dnipropetrovsk	26
+UA.05	Donetsk	26
+UA.06	Ivano-Frankivsk	26
+UA.07	Kharkiv	26
+UA.08	Kherson	26
+UA.09	Khmelnytskyi	26
+UA.10	Kirovohrad	26
+UA.11	Crimea	176
+UA.12	Kyiv City	26
+UA.13	Kyiv Oblast	26
+UA.14	Luhansk	26
+UA.15	Lviv	26
+UA.16	Mykolaiv	26
+UA.17	Odesa	26
+UA.18	Poltava	26
+UA.19	Rivne Oblast	26
+UA.20	Sevastopol City	176
+UA.21	Sumy	26
+UA.22	Ternopil	26
+UA.23	Vinnytsia	26
+UA.24	Volyn	26
+UA.25	Zakarpattia	26
+UA.26	Zaporizhzhia	26
+UA.27	Zhytomyr Oblast	26
+UG.C	Central Region	64
+UG.E	Eastern Region	64
+UG.N	Northern Region	64
+UG.W	Western Region	64
+US.AK	Alaska	244|305
+US.AL	Alabama	14|5
+US.AR	Arkansas	14
+US.AZ	Arizona	90
+US.CA	California	20
+US.CO	Colorado	70
+US.CT	Connecticut	5
+US.DC	District of Columbia	5
+US.DE	Delaware	5
+US.FL	Florida	5|14
+US.GA	Georgia	5
+US.HI	Hawaii	181
+US.IA	Iowa	14
+US.ID	Idaho	219|20
+US.IL	Illinois	14
+US.IN	Indiana	142|14|206|321
+US.KS	Kansas	14
+US.KY	Kentucky	5|206|14
+US.LA	Louisiana	14
+US.MA	Massachusetts	5
+US.MD	Maryland	5
+US.ME	Maine	5
+US.MI	Michigan	113
+US.MN	Minnesota	14
+US.MO	Missouri	14
+US.MS	Mississippi	14
+US.MT	Montana	70
+US.NC	North Carolina	5
+US.ND	North Dakota	14|70|314
+US.NE	Nebraska	14
+US.NH	New Hampshire	5
+US.NJ	New Jersey	5
+US.NM	New Mexico	70
+US.NV	Nevada	20
+US.NY	New York	5
+US.OH	Ohio	5
+US.OK	Oklahoma	14
+US.OR	Oregon	20
+US.PA	Pennsylvania	5
+US.RI	Rhode Island	5
+US.SC	South Carolina	5
+US.SD	South Dakota	14|70
+US.TN	Tennessee	14|5
+US.TX	Texas	14|70
+US.UT	Utah	70
+US.VA	Virginia	5
+US.VT	Vermont	5
+US.WA	Washington	20
+US.WI	Wisconsin	14
+US.WV	West Virginia	5
+US.WY	Wyoming	70
+UY.01	Artigas	151
+UY.02	Canelones	151
+UY.03	Cerro Largo	151
+UY.04	Colonia	151
+UY.05	Durazno Department	151
+UY.06	Flores Department	151
+UY.07	Florida	151
+UY.08	Lavalleja	151
+UY.09	Maldonado	151
+UY.10	Montevideo Department	151
+UY.11	Paysandú Department	151
+UY.12	Río Negro Department	151
+UY.13	Rivera Department	151
+UY.14	Rocha Department	151
+UY.15	Salto Department	151
+UY.16	San José Department	151
+UY.17	Soriano	151
+UY.18	Tacuarembó Department	151
+UY.19	Treinta y Tres Department	151
+UZ.01	Andijan Region	84
+UZ.02	Bukhara	122
+UZ.03	Fergana	84
+UZ.05	Xorazm Region	122
+UZ.06	Namangan	84
+UZ.07	Navoiy Region	122
+UZ.08	Qashqadaryo	122
+UZ.09	Karakalpakstan	122
+UZ.10	Samarqand Region	122
+UZ.12	Surxondaryo Region	122
+UZ.13	Tashkent	84
+UZ.14	Tashkent Region	84
+UZ.15	Jizzakh Region	122|84
+UZ.16	Sirdaryo Region	84
+VC.04	Saint George Parish	295
+VE.01	Amazonas	30
+VE.02	Anzoátegui	30
+VE.03	Apure	30
+VE.04	Aragua	30
+VE.05	Barinas	30
+VE.06	Bolívar	30
+VE.07	Carabobo	30
+VE.08	Cojedes	30
+VE.09	Delta Amacuro	30
+VE.11	Falcón	30
+VE.12	Guárico	30
+VE.13	Lara	30
+VE.14	Mérida	30
+VE.15	Miranda	30
+VE.16	Monagas	30
+VE.17	Nueva Esparta	30
+VE.18	Portuguesa	30
+VE.19	Sucre	30
+VE.20	Táchira	30
+VE.21	Trujillo	30
+VE.22	Yaracuy	30
+VE.23	Zulia	30
+VE.25	Distrito Federal	30
+VE.26	Vargas	30
+VI.010	Saint Croix Island	288
+VI.030	Saint Thomas Island	288
+VN.01	Hanoi	16|22
+VN.04	Cao Bằng Province	16|22
+VN.08	Tuyen Quang	16|22
+VN.11	Điện Biên Province	16|22
+VN.12	Lai Châu Province	16
+VN.14	Sơn La Province	22|16
+VN.15	Lao Cai	16|22
+VN.19	Thai Nguyen	16|22
+VN.20	Lạng Sơn Province	16|22
+VN.22	Quảng Ninh	16|22
+VN.24	Bac Ninh	16|22
+VN.25	Phu Tho	16
+VN.31	Hai Phong	16|22
+VN.33	Hưng Yên Province	16|22
+VN.37	Ninh Binh	16
+VN.38	Thanh Hóa Province	16|22
+VN.40	Nghệ An Province	16|22
+VN.42	Hà Tĩnh Province	16
+VN.44	Quang Tri	16|22
+VN.46	Thừa Thiên Huế Province	16|22
+VN.48	Da Nang City	22
+VN.51	Quang Ngai	22
+VN.52	Gia Lai	22
+VN.56	Khanh Hoa	22
+VN.66	Dak Lak	22
+VN.68	Lam Dong	22
+VN.75	Dong Nai	22
+VN.79	Ho Chi Minh City (HCMC)	22
+VN.80	Tay Ninh	22
+VN.82	Dong Thap	22
+VN.86	Vinh Long	22
+VN.91	An Giang	22
+VN.92	Can Tho City	22
+VN.96	Ca Mau	22
+VU.13	Sanma	290
+VU.18	Shefa	290
+WF.98613	Uvea	343
+WS.10	Tuamasaga	300
+XK.10096138	Ferizaj	102
+XK.10096859	Gjakova	102
+XK.10097357	Gjilan	102
+XK.10097358	Mitrovica	102
+XK.10097359	Pec	102
+XK.10097360	Pristina	102
+XK.10097361	Prizren	102
+YE.01	Abyan Governorate	88
+YE.02	Aden	88
+YE.04	Muhafazat Hadramaout	88
+YE.05	Shabwah	88
+YE.08	Al Hudaydah	88
+YE.11	Dhamār	88
+YE.14	Ma’rib	88
+YE.15	Şa‘dah	88
+YE.16	Sanaa Governorate	88
+YE.19	Omran	88
+YE.20	Al Bayda	88
+YE.21	Al Jawf	88
+YE.22	Ḩajjah	88
+YE.23	Ibb Governorate	88
+YE.24	Laḩij	88
+YE.25	Ta‘izz	88
+YE.26	Amanat Alasimah	88
+YT.97608	Dzaoudzi	271
+YT.97610	Koungou	271
+YT.97611	Mamoudzou	271
+ZA.02	KwaZulu-Natal	17
+ZA.03	Free State	17
+ZA.05	Eastern Cape	17
+ZA.06	Gauteng	17
+ZA.07	Mpumalanga	17
+ZA.08	Northern Cape	17
+ZA.09	Limpopo	17
+ZA.10	North West	17
+ZA.11	Western Cape	17
+ZM.01	Western Province	77
+ZM.02	Central Province	77
+ZM.03	Eastern Province	77
+ZM.04	Luapula Province	77
+ZM.05	Northern Province	77
+ZM.06	North-Western	77
+ZM.07	Southern Province	77
+ZM.08	Copperbelt	77
+ZM.09	Lusaka Province	77
+ZM.10	Muchinga	77
+ZW.01	Manicaland	111
+ZW.02	Midlands Province	111
+ZW.03	Mashonaland Central	111
+ZW.04	Mashonaland East Province	111
+ZW.05	Mashonaland West	111
+ZW.06	Matabeleland North	111
+ZW.07	Matabeleland South Province	111
+ZW.08	Masvingo Province	111
+ZW.09	Bulawayo	111
+ZW.10	Harare	111

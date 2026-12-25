@@ -5,6 +5,7 @@ use crate::util::py;
 
 const LATEST_FOCUS: i64 = 0;
 const NEVER_FOCUSED: i64 = i64::MAX;
+const PICKER_CLASS: &str = "com.marslinux.picker";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Workspace {
@@ -44,6 +45,11 @@ pub(super) struct DeskWindow {
 }
 
 impl DeskWindow {
+    #[must_use]
+    pub(super) fn has_a_place_in_the_dock(&self) -> bool {
+        self.minimized || self.class != PICKER_CLASS
+    }
+
     fn of_client(client: &Value) -> Option<DeskWindow> {
         let address = client.get("address")?.as_str()?;
         let class = client
@@ -142,6 +148,18 @@ mod tests {
             })
         );
         assert_eq!(Workspace::of_focused_monitor(&json!([])), None);
+    }
+
+    #[test]
+    fn the_file_picker_is_in_the_dock_only_while_minimized() {
+        let window = |class: &str, minimized: bool| {
+            let mut client = client("0xa", 5, 0, minimized);
+            client["class"] = json!(class);
+            DeskWindow::of_client(&client).unwrap()
+        };
+        assert!(!window("com.marslinux.picker", false).has_a_place_in_the_dock());
+        assert!(window("com.marslinux.picker", true).has_a_place_in_the_dock());
+        assert!(window("com.marslinux.inbox", false).has_a_place_in_the_dock());
     }
 
     #[test]

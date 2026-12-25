@@ -1,9 +1,11 @@
 mod backlight;
 mod boost;
+mod brightness_change;
 mod commands;
 mod idle;
 mod kernel_notified;
 mod lights;
+mod monitors;
 mod night_light;
 mod night_setting;
 mod night_socket;
@@ -31,14 +33,15 @@ use crate::util;
 use crate::util::inotify;
 use crate::util::inotify::Inotify;
 use crate::util::xdg;
+use commands::BRIGHTNESS;
 use commands::Held;
 use commands::NIGHT_LIGHT_SET;
 use commands::answer_and_show;
+use commands::show;
 use commands::take_boost_step;
 use commands::ui_went_away;
 use kernel_notified::changed;
 use night_light::REGION;
-use state::read_off_the_loop;
 use watches::Watches;
 use watches::is_ours;
 
@@ -56,6 +59,11 @@ impl Module for Display {
     }
 
     fn latest_key(&self, verb: &str, args: &Value) -> Option<String> {
+        if verb == BRIGHTNESS
+            && let Some(screen) = args.get("screen").and_then(Value::as_str)
+        {
+            return Some(format!("{verb} {screen}"));
+        }
         if verb != NIGHT_LIGHT_SET {
             return Some(verb.to_string());
         }
@@ -81,10 +89,7 @@ async fn run(ctx: Ctx) -> anyhow::Result<()> {
     let mut region = ctx.hub.follow(&[REGION]);
     loop {
         let mut watches = Watches::open(&root, &ino);
-        ctx.state(
-            "display",
-            read_off_the_loop(&root, &runtime, held.night.shown()).await?,
-        );
+        show(&ctx, (&root, &runtime), &held).await?;
         loop {
             tokio::select! {
                 r = changed(&mut watches.backlight_changed) => if r.is_err() { break },
@@ -106,15 +111,13 @@ async fn run(ctx: Ctx) -> anyhow::Result<()> {
                 _ = region.changed_topics() => if !held.night.clock_changed(&ctx.hub) {
                     continue;
                 },
+                () = held.monitors.heard_news() => {}
                 cmd = ctx.cmd() => {
                     answer_and_show(&ctx, cmd, (&root, &runtime), &mut held).await?;
                     continue;
                 }
             }
-            ctx.state(
-                "display",
-                read_off_the_loop(&root, &runtime, held.night.shown()).await?,
-            );
+            show(&ctx, (&root, &runtime), &held).await?;
         }
         watches.close(&ino);
     }

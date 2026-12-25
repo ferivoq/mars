@@ -11,12 +11,14 @@ namespace poppler {
 class document;
 }
 
-struct PdfOutline {
+struct PdfOutline
+{
     bool locked = false;
     QVector<QSizeF> pageSizes;
 };
 
-struct OpenPdf {
+struct OpenPdf
+{
     std::mutex using_;
     std::unique_ptr<poppler::document> document;
     QDateTime modified;
@@ -34,7 +36,8 @@ public:
 private:
     static PdfOutline outlineOf(poppler::document &document);
 
-    struct Kept {
+    struct Kept
+    {
         QString path;
         std::shared_ptr<OpenPdf> pdf;
     };

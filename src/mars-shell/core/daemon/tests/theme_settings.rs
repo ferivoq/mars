@@ -1230,7 +1230,7 @@ fn a_catalog_comes_from_github_once_then_from_the_cache() {
     let offline = client
         .call("wallpaper.catalog", json!({"repo": "someone/else"}))
         .unwrap();
-    assert_eq!(offline.unwrap_err().code, "unavailable");
+    assert_eq!(offline.unwrap_err().code, "unreachable");
     let bad = client
         .call("wallpaper.catalog", json!({"repo": "../walls"}))
         .unwrap();
@@ -1511,15 +1511,15 @@ fn a_picture_of_your_own_is_kept_once_newest_first_until_removed() {
     assert_eq!(
         yours_listed(&socket),
         [
-            (kept_lake.clone(), "lake copy".to_string()),
+            (kept_lake.clone(), "a lake".to_string()),
             (kept_dunes.clone(), "dunes".to_string()),
         ],
-        "the same picture chosen again moves to the front, kept once"
+        "the same picture chosen again moves to the front, kept once under its first name"
     );
     assert_eq!(files_in(&yours_dir(&core)).len(), 2);
     let state = snap(&socket, "wallpaper");
     assert_eq!(state["origin"], file_origin(&kept_lake));
-    assert_eq!(state["name"], "lake copy");
+    assert_eq!(state["name"], "a lake");
     assert!(
         [&lake, &dunes, &lake_again]
             .iter()
@@ -1576,7 +1576,7 @@ fn removing_the_one_on_screen_keeps_it(
     assert!(!kept_dunes.exists());
     assert_eq!(
         yours_listed(socket),
-        [(kept_lake.to_path_buf(), "lake copy".to_string())]
+        [(kept_lake.to_path_buf(), "a lake".to_string())]
     );
     let state = snap(socket, "wallpaper");
     assert_eq!(state["file"], *shown);

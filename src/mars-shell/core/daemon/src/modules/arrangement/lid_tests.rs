@@ -1,6 +1,8 @@
+use serde_json::json;
+
 use super::layout_file::Lid as ShutWithOthers;
-use super::lid::{Around, OpenedLid, ShutLid, opened_lid_does, shut_lid_does};
-use crate::modules::idle::ShutAlone;
+use super::lid::{Around, ShutLid, shut_lid_does, unplugged};
+use crate::modules::idle::{PoweredBy, ShutAlone, ShutLids};
 
 const ALONE: Around = Around {
     others_lit: false,
@@ -66,13 +68,27 @@ fn alone_and_held_the_lid_locks_and_leaves_sleep_to_power() {
     }
 }
 
+const SLEEPS_ON_BATTERY_ONLY: ShutLids = ShutLids {
+    on_battery: ShutAlone::Sleep,
+    on_charger: ShutAlone::Nothing,
+};
+
 #[test]
-fn an_opened_lid_lights_a_screen_it_held_awake_or_only_darkened() {
-    assert_eq!(opened_lid_does(true, ShutAlone::Sleep), OpenedLid::ScreenOn);
-    assert_eq!(opened_lid_does(false, ShutAlone::Sleep), OpenedLid::Nothing);
-    assert_eq!(opened_lid_does(false, ShutAlone::Lock), OpenedLid::ScreenOn);
+fn each_source_has_its_own_lid() {
     assert_eq!(
-        opened_lid_does(false, ShutAlone::Nothing),
-        OpenedLid::ScreenOn
+        SLEEPS_ON_BATTERY_ONLY.while_powered_by(PoweredBy::Battery),
+        ShutAlone::Sleep
     );
+    assert_eq!(
+        SLEEPS_ON_BATTERY_ONLY.while_powered_by(PoweredBy::Charger),
+        ShutAlone::Nothing
+    );
+}
+
+#[test]
+fn only_a_supply_known_to_be_off_the_charger_is_unplugged() {
+    assert!(unplugged(Some(&json!({"ac": false}))));
+    assert!(!unplugged(Some(&json!({"ac": true}))));
+    assert!(!unplugged(Some(&json!({}))));
+    assert!(!unplugged(None));
 }

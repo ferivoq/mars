@@ -1,0 +1,29 @@
+---
+const names = [
+	"Documents",
+	"Music",
+	"Pictures",
+	"Projects",
+	"Videos",
+	"notes.md",
+];
+---
+
+<div class="flex h-full flex-col">
+	<div class="flex items-center gap-[1cqw] border-b border-dust/8 px-[1.6cqw] py-[1cqw] text-[1.1cqw] text-dust-3">
+		<span class="text-dust">Home</span>
+		<span>›</span>
+	</div>
+	<div class="grid flex-1 grid-cols-3 content-start gap-[1.4cqw] p-[1.6cqw]">
+		{names.map((name) => (
+			<div class="flex flex-col items-center gap-[0.6cqw]">
+				<span
+					class:list={["squircle aspect-[5/4] w-[70%] rounded-[0.8cqw]", name.includes(".") ? "bg-dust/15" : "bg-sky/70"]}
+				/>
+				<span class="max-w-full truncate text-[1cqw] text-dust-2">
+					{name}
+				</span>
+			</div>
+		))}
+	</div>
+</div>

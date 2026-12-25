@@ -1,13 +1,28 @@
 use std::time::Duration;
 
+use futures_util::StreamExt;
+use futures_util::stream::Select;
+use futures_util::stream::select;
+use jiff::SignedDuration;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use serde_json::{Value, json};
+use serde::Serialize;
 use tokio::fs;
 use zbus::Connection;
+use zbus::MatchRule;
+use zbus::MessageStream;
+use zbus::message::Type as MessageType;
+use zbus::zvariant::DynamicType;
 
-use crate::util::bus_call::{self, Call, CallError, Target};
+use super::last_check;
+use crate::util::bus_call;
+use crate::util::bus_call::Call;
+use crate::util::bus_call::CallError;
+use crate::util::bus_call::Target;
 use crate::util::objmgr;
+use crate::util::objmgr::PROPERTIES;
+use crate::util::permission;
+use crate::util::system_root;
 
 const SERVICE: &str = "org.freedesktop.timedate1";
 const PATH: &str = "/org/freedesktop/timedate1";
@@ -16,12 +31,34 @@ const TIMEDATE: Target<'static> = Target {
     path: PATH,
     interface: SERVICE,
 };
-const LOCAL_TIME: &str = "/etc/localtime";
+const SET_TIME_ZONE: TimeChange = TimeChange {
+    method: "SetTimezone",
+    action: "org.freedesktop.timedate1.set-timezone",
+};
+const SET_NETWORK_TIME: TimeChange = TimeChange {
+    method: "SetNTP",
+    action: "org.freedesktop.timedate1.set-ntp",
+};
+const SET_TIME: TimeChange = TimeChange {
+    method: "SetTime",
+    action: "org.freedesktop.timedate1.set-time",
+};
+const SET_HARDWARE_CLOCK: TimeChange = TimeChange {
+    method: "SetLocalRTC",
+    action: "org.freedesktop.timedate1.set-local-rtc",
+};
+const LOCAL_TIME: &str = "etc/localtime";
 const ZONE_FOLDER_END: &str = "zoneinfo/";
 const MAY_ASK_PASSWORD: bool = true;
 const PASSWORD_ANSWERED_WITHIN: Duration = Duration::from_mins(2);
-const SECONDS_PER_MINUTE: u32 = 60;
-const MINUTES_PER_HOUR: u32 = 60;
+const RELATIVE_TO_NOW: bool = true;
+const TAKE_THE_SYSTEMS_TIME: bool = false;
+const QUEUED_SIGNALS: usize = 16;
+
+struct TimeChange {
+    method: &'static str,
+    action: &'static str,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct NetworkTime {
@@ -29,9 +66,11 @@ pub(super) struct NetworkTime {
     pub available: bool,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct TimeSettings {
     pub time_zone: String,
     pub network_time: NetworkTime,
+    pub hardware_clock_is_local: bool,
 }
 
 #[derive(Clone)]
@@ -62,88 +101,99 @@ impl TimeDate {
                 on: proxy.get_property("NTP").await?,
                 available: proxy.get_property("CanNTP").await?,
             },
+            hardware_clock_is_local: proxy.get_property("LocalRTC").await?,
         })
     }
 
+    async fn changed<Body>(&self, change: &TimeChange, body: &Body) -> Result<(), CallError>
+    where
+        Body: Serialize + DynamicType,
+    {
+        permission::granted(&self.connection, change.action, PASSWORD_ANSWERED_WITHIN).await?;
+        let call = Call::may_ask_password(change.method, PASSWORD_ANSWERED_WITHIN);
+        bus_call::answered(&self.connection, &TIMEDATE, &call, body).await
+    }
+
     pub(super) async fn set_time_zone(&self, zone: &str) -> Result<(), CallError> {
-        let body = (zone, MAY_ASK_PASSWORD);
-        let call = Call::may_ask_password("SetTimezone", PASSWORD_ANSWERED_WITHIN);
-        bus_call::answered(&self.connection, &TIMEDATE, &call, &body).await
+        self.changed(&SET_TIME_ZONE, &(zone, MAY_ASK_PASSWORD))
+            .await
     }
 
     pub(super) async fn set_network_time(&self, on: bool) -> Result<(), CallError> {
-        let body = (on, MAY_ASK_PASSWORD);
-        let call = Call::may_ask_password("SetNTP", PASSWORD_ANSWERED_WITHIN);
-        bus_call::answered(&self.connection, &TIMEDATE, &call, &body).await
+        self.changed(&SET_NETWORK_TIME, &(on, MAY_ASK_PASSWORD))
+            .await
     }
 
-    pub(super) async fn zone_names(&self) -> zbus::Result<Vec<String>> {
-        self.proxy().await?.call("ListTimezones", &()).await
+    pub(super) async fn turn_clock(&self, distance: SignedDuration) -> Result<(), CallError> {
+        let microseconds = i64::try_from(distance.as_micros()).unwrap_or(i64::MAX);
+        let body = (microseconds, RELATIVE_TO_NOW, MAY_ASK_PASSWORD);
+        self.changed(&SET_TIME, &body).await
+    }
+
+    pub(super) async fn keep_hardware_clock_local(&self, local: bool) -> Result<(), CallError> {
+        let body = (local, TAKE_THE_SYSTEMS_TIME, MAY_ASK_PASSWORD);
+        self.changed(&SET_HARDWARE_CLOCK, &body).await
+    }
+
+    pub(super) async fn news(&self) -> zbus::Result<TimeNews> {
+        Ok(TimeNews {
+            changes: select(
+                changes_of(&self.connection, SERVICE, PATH).await?,
+                changes_of(&self.connection, last_check::SERVICE, last_check::PATH).await?,
+            ),
+        })
     }
 }
 
 pub(super) async fn local_time_zone() -> Option<String> {
-    let target = fs::read_link(LOCAL_TIME).await.ok()?;
+    let target = fs::read_link(system_root().join(LOCAL_TIME)).await.ok()?;
     let (_, zone) = target.to_str()?.split_once(ZONE_FOLDER_END)?;
     Some(zone.to_string())
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Zone {
-    pub id: String,
-    pub city: String,
-    pub area: String,
-    pub offset: String,
-}
-
-impl Zone {
-    #[must_use]
-    pub(super) fn at(id: &str, now: Timestamp) -> Option<Zone> {
-        let offset = TimeZone::get(id).ok()?.to_offset(now).seconds();
-        let (area, city) = id.rsplit_once('/').unwrap_or(("", id));
-        Some(Zone {
-            id: id.to_string(),
-            city: city.replace('_', " "),
-            area: area.replace('_', " ").replace('/', " · "),
-            offset: offset_words(offset),
-        })
-    }
-
-    fn into_row(self) -> Value {
-        let search =
-            format!("{} {} {} {}", self.city, self.area, self.id, self.offset).to_lowercase();
-        json!({
-            "id": self.id,
-            "city": self.city,
-            "area": self.area,
-            "offset": self.offset,
-            "search": search,
-        })
-    }
-}
-
-fn offset_words(seconds: i32) -> String {
-    if seconds == 0 {
-        return "UTC".to_string();
-    }
-    let sign = if seconds < 0 { '-' } else { '+' };
-    let minutes = seconds.unsigned_abs() / SECONDS_PER_MINUTE;
-    let hours = minutes / MINUTES_PER_HOUR;
-    match minutes % MINUTES_PER_HOUR {
-        0 => format!("UTC{sign}{hours}"),
-        past => format!("UTC{sign}{hours}:{past:02}"),
-    }
+#[must_use]
+pub(super) fn distance_to(
+    minutes_on_the_clock: i32,
+    time_zone: &str,
+    now: Timestamp,
+) -> SignedDuration {
+    let turned = SignedDuration::from_mins(minutes_on_the_clock.into());
+    let zone = TimeZone::get(time_zone).unwrap_or(TimeZone::UTC);
+    zone.to_datetime(now)
+        .checked_add(turned)
+        .and_then(|shown| shown.to_zoned(zone))
+        .map_or(turned, |wanted| wanted.timestamp().duration_since(now))
 }
 
 #[must_use]
-pub(super) fn zone_rows(names: &[String], now: Timestamp) -> Vec<Value> {
-    let mut zones: Vec<Zone> = names.iter().filter_map(|id| Zone::at(id, now)).collect();
-    zones.sort_by(|one, other| {
-        one.city
-            .cmp(&other.city)
-            .then_with(|| one.area.cmp(&other.area))
-    });
-    zones.into_iter().map(Zone::into_row).collect()
+pub(super) fn city_in(time_zone: &str) -> String {
+    let (_, city) = time_zone.rsplit_once('/').unwrap_or(("", time_zone));
+    city.replace('_', " ")
+}
+
+pub(super) struct TimeNews {
+    changes: Select<MessageStream, MessageStream>,
+}
+
+impl TimeNews {
+    pub(super) async fn next(&mut self) -> Option<()> {
+        self.changes.next().await.map(|_changed| ())
+    }
+}
+
+async fn changes_of(
+    connection: &Connection,
+    service: &'static str,
+    path: &'static str,
+) -> zbus::Result<MessageStream> {
+    let rule = MatchRule::builder()
+        .msg_type(MessageType::Signal)
+        .sender(service)?
+        .path(path)?
+        .interface(PROPERTIES)?
+        .member("PropertiesChanged")?
+        .build();
+    MessageStream::for_match_rule(rule, connection, Some(QUEUED_SIGNALS)).await
 }
 
 #[cfg(test)]
@@ -151,25 +201,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn offsets_read_as_hours_and_minutes_from_utc() {
-        assert_eq!(offset_words(0), "UTC");
-        assert_eq!(offset_words(19_800), "UTC+5:30");
-        assert_eq!(offset_words(-10_800), "UTC-3");
-        assert_eq!(offset_words(-34_200), "UTC-9:30");
+    fn the_clock_lands_on_the_time_it_shows_across_a_daylight_saving_change() {
+        let noon_before: Timestamp = "2026-03-28T11:00:00Z".parse().unwrap();
+        let two_days = 2 * 24 * 60;
+        let hours = |zone: &str| distance_to(two_days, zone, noon_before).as_hours();
+        assert_eq!(hours("Europe/Berlin"), 47);
+        assert_eq!(hours("Asia/Kolkata"), 48);
+        assert_eq!(hours("Nowhere/Known"), 48);
     }
 
     #[test]
-    fn a_zone_reads_as_its_city_under_its_area() {
-        let zone = Zone::at("America/Argentina/Buenos_Aires", Timestamp::UNIX_EPOCH).unwrap();
-        assert_eq!(zone.city, "Buenos Aires");
-        assert_eq!(zone.area, "America · Argentina");
-        assert_eq!(zone.offset, "UTC-3");
-    }
-
-    #[test]
-    fn a_zone_without_an_area_is_its_own_city() {
-        let zone = Zone::at("UTC", Timestamp::UNIX_EPOCH).unwrap();
-        assert_eq!(zone.city, "UTC");
-        assert_eq!(zone.area, "");
+    fn a_zone_is_named_after_its_city() {
+        assert_eq!(city_in("Asia/Kolkata"), "Kolkata");
+        assert_eq!(city_in("America/Argentina/Buenos_Aires"), "Buenos Aires");
+        assert_eq!(city_in("UTC"), "UTC");
     }
 }

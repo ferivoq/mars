@@ -46,11 +46,14 @@ Item {
             property color base: outline.colours[0] ?? "transparent"
             property color second: outline.colours[1] ?? base
             property color third: outline.colours[2] ?? second
+            property real edge: Tokens.deviceEdge
+            property real edgeLight: Tokens.deviceEdgeLight
             fragmentShader: "qrc:/shaders/aurora.frag.qsb"
         }
 
         RoundedBox {
             anchors.fill: parent
+            visible: !outline.painted
             topLeftRadius: outline.corners[0]
             topRightRadius: outline.corners[1]
             bottomRightRadius: outline.corners[2]

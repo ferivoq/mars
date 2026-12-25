@@ -8,9 +8,7 @@ namespace {
 constexpr auto UNEXPOSED_HOLD = 2s;
 }
 
-OnScreen::OnScreen(QQuickItem *item)
-    : QObject(item)
-    , m_item(item)
+OnScreen::OnScreen(QQuickItem *item) : QObject(item), m_item(item)
 {
     m_unexposedHold.setSingleShot(true);
     m_unexposedHold.setInterval(UNEXPOSED_HOLD);

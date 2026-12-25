@@ -133,6 +133,15 @@ impl MountTable {
         self.mount_of(&self.real_folder(folder))
     }
 
+    #[must_use]
+    pub(crate) fn tops_that_may_stall(&self) -> Vec<PathBuf> {
+        self.mounts
+            .iter()
+            .filter(|mount| MountKind::from_file_system(&mount.file_system).may_stall())
+            .map(|mount| mount.top.clone())
+            .collect()
+    }
+
     pub(crate) fn drives(&self) -> impl Iterator<Item = (&Path, DriveTrash)> {
         self.mounts
             .iter()

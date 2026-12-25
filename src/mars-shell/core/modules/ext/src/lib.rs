@@ -1,3 +1,5 @@
+#[cfg(test)]
+use mars_core_kit::options;
 use mars_core_kit::{hooks, hub, mailbox, module, util};
 
 #[path = "../../../daemon/src/modules"]

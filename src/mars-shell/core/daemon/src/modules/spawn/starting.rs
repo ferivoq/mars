@@ -8,6 +8,7 @@ use super::launches::{command_scope, launches};
 use super::opening::SHIM_GUARD;
 use super::request::{BusLaunch, Launch, Program, Request, ScopeFor};
 use super::running_terminal::running_terminal_launches;
+use super::terminal_folder::check_opens;
 use crate::hub::Hub;
 use crate::mailbox::CmdError;
 use crate::util;
@@ -26,6 +27,14 @@ pub(super) async fn installed_apps() -> Result<Arc<AppIndex>, CmdError> {
 }
 
 pub(super) async fn start_all(hub: &Hub, request: Request) -> Result<(), CmdError> {
+    let terminal_folder = match &request.program {
+        Program::Terminal { folder, .. } => folder.clone(),
+        _ => None,
+    };
+    let folder_checked = terminal_folder.is_some();
+    if let Some(folder) = terminal_folder {
+        check_opens(folder).await?;
+    }
     let apps = if matches!(
         request.program,
         Program::Entry { .. } | Program::Terminal { .. }
@@ -47,7 +56,8 @@ pub(super) async fn start_all(hub: &Hub, request: Request) -> Result<(), CmdErro
     }
     let from = request.from;
     let launches = launches(request, &apps)?;
-    if let Some(cwd) = launches.iter().find_map(|launch| launch.cwd.as_ref())
+    if !folder_checked
+        && let Some(cwd) = launches.iter().find_map(|launch| launch.cwd.as_ref())
         && !cwd.is_dir()
     {
         return Err(CmdError::bad_request(format!(

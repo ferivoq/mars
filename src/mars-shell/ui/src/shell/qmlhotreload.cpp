@@ -1,10 +1,10 @@
 #include "qmlhotreload.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
-#include <QFileInfo>
-#include <QCoreApplication>
 #include <QFile>
+#include <QFileInfo>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
 #include <cstdio>
@@ -50,8 +50,7 @@ QString mirrorModule(const QString &sourceRoot)
         qmldir.write("import Mars\n");
         for (const QString &entry : entries) {
             QStringList words = entry.split(u' ');
-            words.last() = QDir(mirror).relativeFilePath(
-                root + u"/Mars/"_s + words.last());
+            words.last() = QDir(mirror).relativeFilePath(root + u"/Mars/"_s + words.last());
             qmldir.write(words.join(u' ').toUtf8() + '\n');
         }
     }

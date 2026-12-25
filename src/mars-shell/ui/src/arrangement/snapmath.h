@@ -4,11 +4,13 @@
 
 namespace arrangement {
 
-struct Spot {
+struct Spot
+{
     double x, y;
 };
 
-struct Box {
+struct Box
+{
     double x, y, width, height;
 };
 

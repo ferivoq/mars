@@ -16,6 +16,7 @@ XML = f"""<node><interface name="{IFACE}">
   <method name="ListMessages"><arg direction="in" type="s"/><arg direction="in" type="x"/><arg direction="in" type="u"/><arg direction="out" type="aa{{sv}}"/></method>
   <method name="Send"><arg direction="in" type="s"/><arg direction="in" type="s"/><arg direction="in" type="s"/><arg direction="out" type="s"/></method>
   <method name="SendText"><arg direction="in" type="s"/><arg direction="in" type="s"/><arg direction="in" type="s"/><arg direction="in" type="b"/><arg direction="out" type="s"/></method>
+  <method name="ReplyPrivately"><arg direction="in" type="s"/><arg direction="in" type="s"/><arg direction="in" type="s"/><arg direction="in" type="s"/><arg direction="in" type="b"/><arg direction="out" type="s"/></method>
   <method name="ListArchived"><arg direction="in" type="u"/><arg direction="out" type="aa{{sv}}"/></method>
   <method name="Members"><arg direction="in" type="s"/><arg direction="out" type="a(ss)"/></method>
   <method name="Pin"><arg direction="in" type="s"/><arg direction="in" type="b"/></method>
@@ -327,6 +328,11 @@ def on_call(_c, _s, _p, _i, method, params, inv):
             return False
         GLib.timeout_add(900, tick, 2)
         GLib.timeout_add(2200, tick, 3)
+        out = V("(s)", (mid,))
+    elif method == "ReplyPrivately":
+        mid = f"s{int(time.time() * 1000)}"
+        original = next((x["text"] for x in MSGS.get(a[2], []) if x["id"] == a[3]), "")
+        add(a[0], dict(id=mid, sender="", name="", me=True, ts=clock(), kind="text", text=a[1], status=1, quoted=original))
         out = V("(s)", (mid,))
     elif method == "SendFile":
         mid = f"f{int(time.time() * 1000)}"

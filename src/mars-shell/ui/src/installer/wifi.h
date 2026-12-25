@@ -61,7 +61,8 @@ private Q_SLOTS:
 private:
     using Interfaces = QMap<QString, QVariantMap>;
     using Answered = void (InstallerWifi::*)(const QDBusMessage &);
-    struct Sighting {
+    struct Sighting
+    {
         QString network;
         qint16 strength = 0;
     };

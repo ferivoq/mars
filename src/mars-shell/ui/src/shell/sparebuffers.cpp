@@ -47,9 +47,7 @@ void SpareBuffers::releaseBeforeHiding(QQuickWindow *window)
     window->scheduleRenderJob(new SurfaceRelease(window), QQuickWindow::NoStage);
 }
 
-SpareBuffers::SpareBuffers(QQuickWindow *window)
-    : QObject(window)
-    , m_window(window)
+SpareBuffers::SpareBuffers(QQuickWindow *window) : QObject(window), m_window(window)
 {
     m_stillFor.setSingleShot(true);
     m_stillFor.setInterval(kStillAfter);

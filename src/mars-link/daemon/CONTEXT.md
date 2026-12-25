@@ -9,14 +9,18 @@ Subfolders keep their own CONTEXT.md: `setup/`, `files/` (with app updates), `me
 `sound/`, `cameras/`, `universal/`, `notifications/` (a device's notifications on the desktop), `calls/` (a device's call, served as `org.mars.Inbox.Phone`).
 
 - `main.rs`: state in `~/.local/state/mars-link` (the root helper reads the group's settings
-  from there, so no `XDG_STATE_HOME`); starts the node with the hostname as the name sent to
-  devices. One daemon per state folder (`single_instance.rs`, a `flock` on `daemon.lock`): a
+  from there, so no `XDG_STATE_HOME`); starts the node with the computer's name
+  (`laptop_name.rs`) as the one sent to devices. One daemon per state folder (`single_instance.rs`, a `flock` on `daemon.lock`): a
   second one with the same identity would knock every link off, so it exits at once and the
   service's restart retries until the first is gone. `--state DIR` (tests) also turns the radios off (`Radios::Off`): no USB
   switching, no group (none in pairing codes or sent over links either), no marker, no clipboard,
   nothing outside the process. `reach_and_setup` builds the reach, the setup and, with a system
   bus, the marker; the reach is followed once the bus name is ours. The service runs with the graphical
   session (`graphical-session.target`): the clipboard needs Wayland.
+- `laptop_name.rs`: the name set in Settings > About (`PRETTY_HOSTNAME` in `/etc/machine-info`),
+  else the hostname. Read from the files, so nothing starts hostnamed; its `PropertiesChanged`
+  says when to read again, and the node and the setup page take the new name at once. A device
+  hears it only while it pairs: one paired before a rename keeps the old name.
 - `network_events.rs`: rtnetlink's link and IPv4 address groups; each change calls
   `networks_changed`. Links too: the group's script gives `ap0` its address before bringing it
   up, and the core skips interfaces that are down, so the address event alone left the group
@@ -63,6 +67,10 @@ Subfolders keep their own CONTEXT.md: `setup/`, `files/` (with app updates), `me
   (`mars.audio.microphone`), webcam (`mars.camera.start`), extend (`mars.display.start`). The
   pointer needs nothing from the app (the cable's accessory HID or the Bluetooth route), so it is
   never listed. Before a link's `mars.capabilities` arrives every control is listed.
+- `silent` in `DeviceInfo` (listed only while true): a linked device that sent no packet within
+  3 s of an `AskDeviceInfo`; any packet, or its link ending, clears it. The link is not ended
+  for it: a sleeping phone can take that long, and core's keepalive decides when a link is dead
+  (up to 40 s, `../core/CONTEXT.md`). Devices whose app can't be asked are never silent.
 - `state_files.rs`: JSON files in the state folder, written with core's `write_private_atomic`
   (0600, `NAME.new`, fsync, rename). Mutexes are taken with core's `lock` (a poisoned one is
   used as is).
@@ -96,8 +104,11 @@ which laptop it is on and dials it (`open_cable`); the daemon answers (`accept_c
 
 ## The direct group and the marker (`reach.rs`, `group_unit.rs`, `direct_group.rs`, `marker.rs`)
 
-- `direct_group.rs`: the group's name (`DIRECT-ml-<hostname>`, Android only joins `DIRECT-xy`
-  names) and a random passphrase, made once in `group.json`. They go in every pairing code.
+- `direct_group.rs`: the group's name (`DIRECT-` and 16 random hex digits: Android only joins
+  `DIRECT-xy` names, and anyone in range reads it, so it says nothing of the laptop) and a random
+  passphrase, made once in `group.json`. They go in every pairing code. A name kept from when it
+  held the hostname (`DIRECT-ml-...`) is replaced at start, with the passphrase kept; paired
+  devices are told the new one on their next link, over any way.
 - `group_unit.rs`: `mars-link-group@USER.service` on the system bus (polkit lets the user at
   the seat start and stop their own). It runs `/usr/lib/mars/root/hotspot link USER`: the hotspot's access point
   on `ap0` with the group's name and a Wi-Fi Direct element, no NAT, nothing forwarded. Never
@@ -213,6 +224,11 @@ handshake authenticates both ends. Each accepted channel goes to `NodeHandle::ac
 Text and pictures, both ways, between the laptop and every linked device whose capabilities
 list `mars.clipboard` (an older app gets none until the laptop updates it).
 
+- With `shares_copies` off nothing copied here leaves, neither on a change nor when a link opens;
+  copies from a device still arrive, since sending one is the device's choice. Turning it off calls
+  off pictures on their way. Turning it on sends nothing copied before: the `Audience` of a copy is
+  set when it is made and kept in `clipboard.json`; a copy a restart finds and can't recognise
+  stays here.
 - Text: `mars.clipboard {text, timestamp}` (ms) on every change, and `mars.clipboard.connect
   {text, timestamp}` when a link opens, which the other side applies only if newer than its own
   change (0 means unknown and is ignored). A copy keeps the time it was made, wherever it was
@@ -275,7 +291,9 @@ change) it tells the route which devices are linked (for its advertising) and of
 reachable device's port to pointer sharing (`Universal::offer_port`: taken only when no port
 is there, so the cable wins while plugged in; `withdraw_port` removes only its own), and emits
 `PointersChanged` when the route's `Standings` change (`Bluetooth::standings`: any device's facts, which
-reachability is part of, the keyboard's registration with BlueZ, the adapter's alias). Its
+reachability is part of, the keyboard's registration with BlueZ, the adapter's alias). A device
+whose Bluetooth link just came up (`Standings::connected`) is told to the core as `nearby`,
+which looks for it on the network at once (core CONTEXT.md). Its
 packets go out over the link; `mars.bluetooth`
 on `mars.capabilities`, `mars.bluetooth.state` / `.pair` in through `features.rs`, `Forget`
 also forgets the device's Bluetooth bond.
@@ -296,10 +314,14 @@ display is on is unplaced for pointer sharing (`Pointers::set_output`, with its 
 ## D-Bus
 
 `org.mars.Link` on the session bus, object `/org/mars/Link`, interface `org.mars.Link1`:
-`Devices() -> a(ssssb)` (key, name, link: "" (not linked), "cable", "wifi_direct" (the network
+`Devices() -> a(ssssbbt)` (key, name, link: "" (not linked), "cable", "wifi_direct" (the network
 link runs through the laptop's direct group), "bluetooth" or "wifi" (any other network), last
-address, opens links), `SetOpensLinks(sb) -> b` (false for a device not paired; emits
-`DevicesChanged`),
+address, opens links, shows notifications, unix seconds last linked or 0), `SetOpensLinks(sb) -> b`
+and `SetShowsNotifications(sb) -> b` (false for a device not paired; emit `DevicesChanged`),
+`Rename(ss) -> b` (the name shown for a device, kept over a new pairing; "" is its own name again),
+`Preferences() -> (bbss)` (`preferences.json`: shares copies, direct Wi-Fi, the folder chosen for
+received files or "", Downloads/mars-link's own path) with `SetSharesCopies(b)`, `SetDirectWifi(b)`, `SetReceivedFolder(s)` ("" for
+Downloads/mars-link) and the signal `PreferencesChanged`,
 `StartPairing() -> s` (the pairing code text), `PairingClosesAt() -> t` (unix seconds the open
 window ends; 0 when none), `AnswerPairing(b) -> b` (false when no request is waiting),
 `CancelPairing()`, `Forget(s) -> b`, `Ping(s) -> b`, `LookNow()`; signals `DevicesChanged`,

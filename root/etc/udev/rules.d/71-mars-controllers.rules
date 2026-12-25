@@ -1,0 +1,6 @@
+# The person at the seat may talk to a DualSense or a DualSense Edge, over USB (0003) or
+# Bluetooth (0005), so the PlayStation extension can set its lights and vibration without root.
+# Only these models: a hidraw node of a keyboard would show what is typed.
+# uaccess is handed out by 73-seat-late.rules, so this file has to sort before it.
+SUBSYSTEM=="hidraw", KERNELS=="000[35]:054C:0CE6.*", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="000[35]:054C:0DF2.*", TAG+="uaccess"

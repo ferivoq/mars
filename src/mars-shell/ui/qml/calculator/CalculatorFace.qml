@@ -126,6 +126,7 @@ FocusScope {
 
     History {
         id: calculations
+        monthFirst: Format.monthFirst
         onInsertAsked: text => entry.insert(text)
     }
 
@@ -152,6 +153,7 @@ FocusScope {
         selectionStart: display.edit.selectionStart
         selectionEnd: display.edit.selectionEnd
         live: Engine.live
+        monthFirst: Format.monthFirst
         onChangeAsked: change => display.apply(change)
         onEvaluateAsked: expression => Engine.evaluate(expression)
         onCommitAsked: expression => Engine.commit(expression)

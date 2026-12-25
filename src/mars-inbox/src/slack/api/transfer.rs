@@ -1,15 +1,15 @@
-use std::io::{Read as _, Write as _};
+use std::io::{Read, Write as _};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail};
 
+use super::LARGEST_FILE_BYTES;
 use super::address::{host_is_internal, host_of};
 use super::agents::public_agent;
 use super::answer::{Answer, RETRY_AFTER_DEFAULT};
 use super::client::Api;
 
 const CHUNK: usize = 64 * 1024;
-const LARGEST_FILE_BYTES: u64 = 1 << 30;
 
 struct Fetch {
     url: String,
@@ -111,14 +111,28 @@ fn fetch_file(
     if total > LARGEST_FILE_BYTES {
         bail!("bigger than any file Slack keeps ({total} bytes)");
     }
-    let most = if total == 0 {
-        LARGEST_FILE_BYTES
-    } else {
-        total
-    };
     let part = fetch.to.with_extension("part");
-    let mut file = std::fs::File::create(&part)?;
-    let mut reader = response.body_mut().with_config().limit(u64::MAX).reader();
+    let reader = response
+        .body_mut()
+        .with_config()
+        .limit(LARGEST_FILE_BYTES)
+        .reader();
+    let written = write_part(&part, reader, total, progress);
+    if written.is_err() {
+        std::fs::remove_file(&part).ok();
+    }
+    written?;
+    std::fs::rename(&part, &fetch.to)?;
+    Ok(None)
+}
+
+fn write_part(
+    part: &Path,
+    mut reader: impl Read,
+    total: u64,
+    progress: &impl Fn(u64, u64) -> bool,
+) -> Result<()> {
+    let mut file = std::fs::File::create(part)?;
     let mut buffer = vec![0u8; CHUNK];
     let mut done = 0u64;
     loop {
@@ -128,20 +142,12 @@ fn fetch_file(
         }
         file.write_all(&buffer[..n])?;
         done += n as u64;
-        if done > most {
-            drop(file);
-            std::fs::remove_file(&part).ok();
-            bail!("the file kept coming past {most} bytes");
-        }
         if !progress(done, total.max(done)) {
-            drop(file);
-            std::fs::remove_file(&part).ok();
             bail!("stopped");
         }
     }
     file.sync_all()?;
-    std::fs::rename(&part, &fetch.to)?;
-    Ok(None)
+    Ok(())
 }
 
 pub(in crate::slack) async fn fetch_public(url: &str, ua: &str, limit: u64) -> Result<Vec<u8>> {

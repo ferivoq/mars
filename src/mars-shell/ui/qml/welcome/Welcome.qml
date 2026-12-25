@@ -165,7 +165,7 @@ Item {
     function linkPhone(): void {
         settingsSeen = false
         handingOff = "phone"
-        Core.call("settings.open", { page: "phones", row: "Pair a Phone or Tablet…" }, Core.logged("welcome: open pairing"))
+        Core.call("settings.open", { page: "phones" }, Core.logged("welcome: open pairing"))
     }
     function backFromHandOff(): void {
         handingOff = ""

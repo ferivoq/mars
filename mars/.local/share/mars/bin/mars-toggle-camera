@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# learn: Everyday: Turn every camera off, or back on, as the camera key does
-#   mars-toggle-camera         off when on, on when off
-#   mars-toggle-camera off     every camera off: apps reading one get black, mid-call included
-#   mars-toggle-camera on      the cameras back on
-#
+# learn: This computer: Turn every camera off or on
+#   mars-toggle-camera off     Calls see black, even one already running
+#   mars-toggle-camera on      Turn them back on
+#   sample: mars-toggle-camera off
+# Without a word it turns them off when on, and on when off.
 # The camera key runs it (XF86WebCam and the camera-access keys in bindings/media.lua; Fn+F11
 # on the Galaxy Book through mars-fn-keys). The switch is the system camera service's
 # (src/mars-camera, /run/mars-camera/control), kept across reboots until turned back on.

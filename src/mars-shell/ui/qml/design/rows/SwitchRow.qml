@@ -7,7 +7,6 @@ SettingsRow {
     required property string key
     required property var values
     required property var act
-    property bool focusable: false
 
     trail: Component {
         Switch {

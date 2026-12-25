@@ -1,0 +1,143 @@
+@theme inline {
+	--font-display: var(--font-geist);
+	--font-text: var(--font-geist);
+	--font-mono: var(--font-geist-mono);
+}
+
+@theme {
+	--color-space: #0b0909;
+	--color-space-2: #141010;
+	--color-space-3: #1e1716;
+	--color-dust: #f3e7df;
+	--color-dust-2: #cdbfb6;
+	--color-dust-3: #8f817a;
+	--color-hairline: rgb(243 231 223 / 0.12);
+	--color-sky: #f47a4d;
+	--color-sky-light: #ffb08a;
+	--color-ground: #b9341b;
+	--color-ground-deep: #5e1a0e;
+	--color-glass: rgb(26 20 19 / 0.85);
+
+	--radius-window: 12px;
+	--radius-card: 24px;
+	--radius-control: 10px;
+	--radius-small: 6px;
+
+	--animate-blink: blink 1.05s steps(1) infinite;
+	--animate-land: land 0.42s steps(6) both;
+	--animate-steam: steam 2.4s ease-in-out infinite;
+	--animate-letter-rise:
+		letter-rise var(--spring-enter) both, appear var(--spring-fade) both;
+	--animate-letter-fade: appear var(--spring-fade) both;
+	--animate-row-arrive: row-arrive var(--spring-arrive) both;
+	--animate-horizon: horizon var(--spring-enter) both;
+
+	@keyframes appear {
+		from {
+			opacity: 0;
+		}
+	}
+
+	@keyframes letter-rise {
+		from {
+			translate: 0 0.5em;
+		}
+	}
+
+	@keyframes row-arrive {
+		from {
+			opacity: 0;
+			translate: 0 -6px;
+		}
+	}
+
+	@keyframes horizon {
+		from {
+			clip-path: polygon(
+				0% -40%,
+				100% -40%,
+				100% -40%,
+				70.3% -40%,
+				62.9% -40%,
+				55.6% -40%,
+				44.5% -40%,
+				37.1% -40%,
+				29.7% -40%,
+				0% -40%
+			);
+		}
+	}
+
+	@keyframes steam {
+		0%,
+		100% {
+			opacity: 0.75;
+			translate: 0 0;
+		}
+		50% {
+			opacity: 0.2;
+			translate: 0 -5px;
+		}
+	}
+
+	@keyframes blink {
+		50% {
+			opacity: 0;
+		}
+	}
+
+	@keyframes land {
+		0% {
+			opacity: 1;
+			filter: brightness(1.9);
+			translate: 0 -0.04em;
+		}
+		100% {
+			opacity: 1;
+			filter: none;
+			translate: 0 0;
+		}
+	}
+}
+
+@utility squircle {
+	corner-shape: superellipse(2);
+}
+
+@layer base {
+	button:not(:disabled),
+	[role="button"],
+	[role="tab"] {
+		cursor: pointer;
+	}
+}
+
+@utility word-sky {
+	clip-path: polygon(
+		0% -40%,
+		100% -40%,
+		100% 62%,
+		70.3% 44.3%,
+		62.9% 40.9%,
+		55.6% 40%,
+		44.5% 40%,
+		37.1% 40.9%,
+		29.7% 44.3%,
+		0% 62%
+	);
+}
+
+@utility word-ground {
+	clip-path: polygon(
+		0% 68%,
+		29.7% 50.3%,
+		37.1% 46.9%,
+		44.5% 46%,
+		55.6% 46%,
+		62.9% 46.9%,
+		70.3% 50.3%,
+		100% 68%,
+		100% 140%,
+		0% 140%
+	);
+}

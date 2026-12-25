@@ -10,7 +10,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use tokio::task::JoinHandle;
 
 use crate::hub::Hub;
-use crate::mailbox::{Cmd, CmdError};
+use crate::mailbox::{Cmd, CmdError, UNREACHABLE};
 use crate::module::Ctx;
 use crate::options::Profile;
 use crate::util::helper::{Call, Helper, HelperError, Reply};
@@ -24,9 +24,11 @@ const STAND_IN_PROGRAM: &str = "MARS_STORE_PROGRAM";
 const SERVE: &str = "serve";
 const FOLLOW: &str = "follow";
 const CATALOG: &str = "catalog";
+const NETWORK: &str = "network";
 const FIRMWARE: &str = "firmware";
 const WATCH_FIRMWARE: &str = "watch_firmware";
-const KNOWN_CODES: [&str; 20] = [
+const WATCH_AUR: &str = "watch_aur";
+const KNOWN_CODES: [&str; 21] = [
     "auth_refused",
     "stale",
     "skipped",
@@ -43,6 +45,7 @@ const KNOWN_CODES: [&str; 20] = [
     "bad_request",
     "not_found",
     "unavailable",
+    UNREACHABLE,
     "vaur_mismatch",
     "unknown",
     "canceled",
@@ -112,6 +115,11 @@ impl Backend {
         self.catalog_shown = true;
         self.sent(ctx, CATALOG, json!({}));
         self.sent(ctx, WATCH_FIRMWARE, json!({}));
+        self.sent(ctx, WATCH_AUR, json!({}));
+    }
+
+    pub(super) fn network(&self, ctx: &Ctx, online: bool) {
+        self.sent(ctx, NETWORK, json!({ "online": online }));
     }
 
     pub(super) fn open(&self, ctx: &Ctx, topic: &str, args: &Value) {

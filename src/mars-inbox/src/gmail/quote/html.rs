@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use mail_parser::decoders::html::html_to_text;
 
 use super::tags::{Tag, tags};
@@ -20,8 +22,7 @@ const OUTLOOK_IDS: [&str; 7] = [
     "olk_src_body_section",
 ];
 
-fn mark(tags: &[Tag], index: usize, html: &str) -> Option<Mark> {
-    let tag = &tags[index];
+fn mark(tag: &Tag, end: usize, html: &str) -> Option<Mark> {
     if tag.closing {
         return None;
     }
@@ -50,11 +51,7 @@ fn mark(tags: &[Tag], index: usize, html: &str) -> Option<Mark> {
         return Some(Mark::Header);
     }
     if matches!(tag.name.as_str(), "div" | "p")
-        && header_follows(&text_from(
-            &html[..element_end(tags, index, html)],
-            tag.end,
-            HEADER_WINDOW,
-        ))
+        && header_follows(&text_from(&html[..end], tag.end, HEADER_WINDOW))
     {
         return Some(Mark::Header);
     }
@@ -126,40 +123,36 @@ fn header_follows(text: &str) -> bool {
         && rest.iter().any(|field| text.contains(field))
 }
 
-fn element_end(tags: &[Tag], open: usize, html: &str) -> usize {
-    let name = &tags[open].name;
-    let mut depth = 0;
-    for tag in &tags[open..] {
-        if &tag.name != name {
-            continue;
-        }
-        if tag.closing {
-            depth -= 1;
-            if depth == 0 {
-                return tag.end;
-            }
-        } else {
-            depth += 1;
+fn element_ends(tags: &[Tag], html: &str) -> Vec<usize> {
+    let mut ends = vec![html.len(); tags.len()];
+    let mut open: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (index, tag) in tags.iter().enumerate() {
+        let same_name = open.entry(&tag.name).or_default();
+        if !tag.closing {
+            same_name.push(index);
+        } else if let Some(opened) = same_name.pop() {
+            ends[opened] = tag.end;
         }
     }
-    html.len()
+    ends
 }
 
 pub(super) fn html_cut(html: &str) -> Option<usize> {
     let tags = tags(html);
+    let ends = element_ends(&tags, html);
     let mut regions: Vec<(usize, usize)> = Vec::new();
     let mut header = false;
-    for (index, tag) in tags.iter().enumerate() {
+    for (tag, &end) in tags.iter().zip(&ends) {
         if regions.last().is_some_and(|(_, end)| tag.start < *end) {
             continue;
         }
-        match mark(&tags, index, html) {
+        match mark(tag, end, html) {
             Some(Mark::Header) => {
                 regions.push((tag.start, html.len()));
                 header = true;
                 break;
             }
-            Some(Mark::Quote) => regions.push((tag.start, element_end(&tags, index, html))),
+            Some(Mark::Quote) => regions.push((tag.start, end)),
             None => {}
         }
     }

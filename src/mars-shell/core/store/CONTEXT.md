@@ -90,6 +90,12 @@ core.
   Flathub id, or the AUR repo's own file), and many `-bin` packages take theirs from the vendor's
   archive instead. A package that installed none (a command-line tool) has no Open button. The
   list is read on first ask and kept until the live data is read again.
+- `online` (serve.rs) is core's word on the network (`network`) and nothing else: one server that
+  doesn't answer never disables Install for apps that come from others. A catalog download the
+  server didn't answer is `catalog.unreached`, tried again after 15 s, 1 min, then every 5 min
+  (`WebRetry`). An AUR lookup that failed under an open page is asked again on the same waits,
+  which also covers one still in flight when the network came back. The network coming back starts those waits over, refreshes a stale catalog if
+  one is wanted, asks the AUR again for the open pages whose lookup failed, and publishes them.
 - The catalog is refreshed (downloaded when stale) only after core's `catalog` call, which core
   sends while the Store window runs. A backend core keeps for Settings > Drivers alone (no
   window) plans and runs jobs from live data and never downloads the catalog.
@@ -167,10 +173,21 @@ core.
 - Restart needed (`restart_rule.rs`) is the contract's proposed list; the running kernel's
   package is read from `/usr/lib/modules/$(uname -r)/pkgbase`.
 
-## AUR live data
+## AUR updates on Installed (`installed/aur_watch.rs`)
 
-See [src/aur/CONTEXT.md](src/aur/CONTEXT.md) for live app links, variants, build files and
-the optional VAUR filter.
+- `AurWatch` is the one owner of what waits in the AUR (`src/aur/CONTEXT.md`), for Installed's rows
+  and for Update all's plan. It starts with `watch_aur`, core's own call sent beside
+  `watch_firmware` only while the window runs, or with the first Update all plan; until then no
+  thread and no request exist.
+- The RPC's answer is shown at once and the marks land after the comparison, on one thread. It
+  looks again when the network is back, after a job, and, only once `watch_aur` came, 30 minutes
+  after the last look: the serve loop's own deadline, never a poll. An AUR that can't be reached
+  keeps what the last look found.
+- An Update all uses the last look unless it is older than that, failed, or a package was
+  installed, updated or removed since (told by a hash of names and versions: keeping the old
+  databases to compare would hold them in memory twice). A repo list refreshed by the plan itself
+  is no reason to look again.
+- One row for each base, as in Update all's sheet, so the two counts match.
 
 ## Firmware updates (`firmware/`)
 

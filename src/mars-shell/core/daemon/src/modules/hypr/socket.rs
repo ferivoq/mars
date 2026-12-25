@@ -9,17 +9,26 @@ use serde_json::Value;
 use tokio::io::AsyncReadExt;
 use tokio::io::AsyncWriteExt;
 use tokio::net::UnixStream;
+use tokio::sync::Semaphore;
 
 const QUERY_TIMEOUT: Duration = Duration::from_millis(500);
 const SET_CURSOR_TIMEOUT: Duration = Duration::from_secs(3);
 const RUN_AGAIN_TIMEOUT: Duration = Duration::from_secs(1);
+const WAKE_TIMEOUT: Duration = Duration::from_secs(5);
+const SCREENS_OFF: &str = r#"hl.dsp.dpms({ action = "off" })"#;
+const SCREENS_ON: &str = r#"hl.dsp.dpms({ action = "on" })"#;
+const AS_IF_USED: &str = "hl.dsp.force_idle(0)";
+const THEN_REDRAW: &str = "r/";
 const RAN: &str = "ok";
 const RELOAD: &str = "reload";
 const RUN_AGAIN_FUNCTION: &str = "mars_run_again";
 const QUERY_SOCKET: &str = ".socket.sock";
 const EVENT_SOCKET: &str = ".socket2.sock";
+const CONNECTIONS_AT_ONCE: usize = 4;
 const BATCH: &str = "[[BATCH]]";
 const BATCH_ANSWERS_APART: &str = "\n\n\n";
+
+static CONNECTIONS: Semaphore = Semaphore::const_new(CONNECTIONS_AT_ONCE);
 
 pub fn instance_dir() -> io::Result<PathBuf> {
     let signature = std::env::var("HYPRLAND_INSTANCE_SIGNATURE")
@@ -47,6 +56,7 @@ async fn request(text: &str) -> io::Result<Vec<u8>> {
 async fn request_within(text: &str, limit: Duration) -> io::Result<Vec<u8>> {
     let socket = instance_dir()?.join(QUERY_SOCKET);
     let ask = async {
+        let _connection = CONNECTIONS.acquire().await.map_err(io::Error::other)?;
         let mut stream = UnixStream::connect(socket).await?;
         stream.write_all(text.as_bytes()).await?;
         let mut answer = Vec::new();
@@ -96,9 +106,44 @@ pub async fn dispatch(code: &str) -> io::Result<String> {
     lua(LuaVerb::Dispatch, code).await
 }
 
+pub async fn light_screens() -> io::Result<String> {
+    dispatch(SCREENS_ON).await
+}
+
+pub async fn wake_screens() -> io::Result<()> {
+    let dispatch = LuaVerb::Dispatch.as_str();
+    let asked = format!("{BATCH}{dispatch} {SCREENS_ON};{THEN_REDRAW}{dispatch} {AS_IF_USED}");
+    let answer = request_within(&asked, WAKE_TIMEOUT).await?;
+    let answer = String::from_utf8_lossy(&answer);
+    if answer
+        .trim()
+        .split(BATCH_ANSWERS_APART)
+        .all(|one| one.trim() == RAN)
+    {
+        Ok(())
+    } else {
+        Err(io::Error::other(answer.trim().to_string()))
+    }
+}
+
+pub async fn darken_screens() -> io::Result<String> {
+    dispatch(SCREENS_OFF).await
+}
+
 pub async fn set_cursor(theme: &str, size: u32) -> io::Result<String> {
     let answer = request_within(&format!("setcursor {theme} {size}"), SET_CURSOR_TIMEOUT).await?;
     Ok(String::from_utf8_lossy(&answer).trim().to_string())
+}
+
+pub async fn switch_keyboard_layout(keyboard: &str, index: u64) -> io::Result<()> {
+    let answer = request(&format!("switchxkblayout {keyboard} {index}")).await?;
+    if answer.trim_ascii() == RAN.as_bytes() {
+        Ok(())
+    } else {
+        Err(io::Error::other(
+            String::from_utf8_lossy(&answer).trim().to_string(),
+        ))
+    }
 }
 
 pub async fn eval_within(code: &str, limit: Duration) -> io::Result<String> {

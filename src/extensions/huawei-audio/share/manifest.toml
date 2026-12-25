@@ -1,0 +1,16 @@
+name = "Huawei Audio"
+summary = "Noise control, equalizer, gestures and sound settings."
+devices = "Huawei and HONOR earbuds"
+wake = "devices"
+commands = ["set", "retry"]
+
+[topics]
+earbuds = "state"
+
+[uses]
+topics = ["bluetooth.devices"]
+
+[[ui]]
+name = "page"
+file = "HuaweiPage.qml"
+layer = "device"

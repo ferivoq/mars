@@ -12,6 +12,11 @@ SettingsGroup {
     signal opened(string repo)
 
     property var customThemes: ({})
+    readonly property bool unreached: drawings.unreached
+
+    function askAgain(): void {
+        drawings.askAgain()
+    }
 
     function lookOf(theme: var): var {
         return theme.id === shown.theme ? shown : { theme: theme.id, colour: theme.colours[0]?.id ?? "" }

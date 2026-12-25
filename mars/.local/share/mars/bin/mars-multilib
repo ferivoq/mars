@@ -1,9 +1,10 @@
 #!/bin/sh
-# learn: System: Turn Arch's 32-bit repository (Steam, Wine) off or on
-#   mars-multilib        whether it is on
-#   mars-multilib off    off, once nothing from it is installed
-#   mars-multilib on     on again
-# Off and on ask for an admin's password.
+# learn: Apps and updates: Turn the 32-bit repository on or off
+#   mars-multilib        See if it’s on
+#   mars-multilib on     Steam and Wine need it. Needs your password.
+#   mars-multilib off    Once nothing from it is installed. Needs your password.
+#   sample: mars-multilib
+#   prints: on
 case ${1:-status} in
   status) exec /usr/lib/mars/root/repos multilib ;;
   off | on)

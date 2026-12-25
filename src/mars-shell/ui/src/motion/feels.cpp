@@ -8,7 +8,8 @@
 
 namespace {
 
-struct FeelTable {
+struct FeelTable
+{
     QHash<QString, QPointF> springs, envelopes;
     QHash<QString, double> numbers;
 };

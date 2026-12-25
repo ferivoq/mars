@@ -1,8 +1,15 @@
 #!/usr/bin/env python3
+# learn: For scripts: Measure how much power something uses
+#   mars-power-bench LABEL     Measures for two minutes
+#   mars-power-bench --list    Everything measured so far
+#   sample: mars-power-bench video
+#   prints: measuring for 120 s…
+#   prints: video · 21 Dec 20:15 · 120 s
+#   prints:   battery      6.42 W
+#   prints:   package      2.18 W
 """Measure what the laptop draws while it does one thing, so a power change can be judged
 by numbers: run it before the change and after, same label, same activity.
 
-learn: Power: Measure what the laptop draws while it does one thing
     mars-power-bench LABEL [SECONDS] [--wait N] [--note TEXT] [--quiet]
                                        measure for SECONDS (120) after N (10), beside
                                        the last run with the same label

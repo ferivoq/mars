@@ -1,0 +1,38 @@
+---
+import Closing from "~/landing/Closing.astro";
+import SmallThings from "~/landing/details/SmallThings.astro";
+import Everything from "~/landing/Everything.astro";
+import Film from "~/landing/Film.astro";
+import Facts from "~/landing/facts/Facts.astro";
+import Hero from "~/landing/hero/Hero.astro";
+import LiveMars from "~/landing/live/LiveMars.astro";
+import Things from "~/landing/things/Things.astro";
+import Page from "~/layouts/Page.astro";
+import { structuredData } from "~/seo/structuredData";
+import SiteFooter from "~/ui/SiteFooter.astro";
+---
+
+<Page
+	title="Mars: fun and powerful Linux, built on Arch and Hyprland"
+	description="Mars is a free Linux distribution: Arch Linux and Hyprland with the desktop already made. Everything works, and it can all be changed. Try it in your browser."
+	social={{
+		title: "Mars: fun and powerful Linux",
+		description:
+			"Arch Linux and Hyprland with the desktop already made. Try it in your browser.",
+		image: "/og.png",
+		alt: "Fun and Powerful Linux for Everyone, over a dithered orange Olympus Mons",
+	}}
+	structuredData={structuredData()}
+>
+	<main>
+		<Hero />
+		<Film />
+		<LiveMars />
+		<Things />
+		<SmallThings />
+		<Everything />
+		<Facts />
+		<Closing />
+	</main>
+	<SiteFooter />
+</Page>

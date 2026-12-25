@@ -9,6 +9,20 @@ worked out before the password prompt (STORE-BUILD.plan.md contract §4).
   root. Lines starting `::` are pacman's notices on stdout, never packages. `%s` is the
   download pacman would still do (0 for a file already in its cache), so it is the plan's
   download; the installed delta comes from the sync DB's `%ISIZE%` minus the local size.
+- When pacman can't satisfy a dependency, stderr only says so in general; which package needs
+  what is in `::` lines on stdout. `broken_need.rs` reads them. The usual cause is an AUR package or a leftover that needs the old
+  version of a library.
+- Blocked Update all (`planner/blockers.rs`): when every blocker, and all that needs one
+  (`pacman -Rp`, asked again until nothing more does), is in no repo and isn't Mars's own
+  (`PartOfMars`), the plan takes them out. The rest is
+  planned by pacman against `db_without.rs`, a folder of links to the local database without them,
+  so it is a whole plan pacman has worked out, not the first one with lines dropped. The plan's
+  `removes` is `[{name, version, blocks, goes, app}]` (`goes`: `blocks` is removed by the update,
+  not updated; `app`: it has a launcher), `[]` otherwise. Any other blocked plan fails with who
+  needs what, and with advice that fits: wait for a blocker a repo has, remove one none has, or
+  choose Update all when that wasn't what was asked. Only Update all removes blockers.
+- A plan with `removes` offers no AUR updates (a chosen build could be of the package going);
+  `aur_waits` says that some are there, for the sheet.
 - Planning never touches pacman's real sync DBs: `--dbpath $XDG_CACHE_HOME/mars/store` holds
   `sync/*.db` downloaded by mars-store and `local` → `/var/lib/pacman/local`. Each `.db` comes
   from its repo's own servers, the first of three that answers (`pacman-conf --repo REPO Server`: on an installed machine
@@ -18,13 +32,12 @@ worked out before the password prompt (STORE-BUILD.plan.md contract §4).
   page answers any http address with 200, and its date of now would keep every later request a
   304. One refresh serves every plan for 5 minutes, and a lock on `sync/`
   keeps `mars-store check` and an open Store from downloading into it at once. A remove reads only
-  `local`, so it never downloads. The local link follows the same `MARS_STORE_PACMAN_DB`
-  override as the live package list so an isolated Store never plans against the host.
+  `local`, so it never downloads.
 - For an install with the VAUR filter on, all AUR builds (including dependencies) need a
   fresh version and tree match before the Store can issue a plan id. The helper still gets
   the original pinned AUR commits. See ../aur/CONTEXT.md.
-- Behind: an install whose `-Sp` list holds a package that is already installed is a partial
-  upgrade (the new app needs newer versions of installed packages). The plan becomes
+- Behind: an install whose `-Sp` list holds a package that is already installed, or that would
+  break one, is a partial upgrade (the new app needs newer versions of installed packages). The plan becomes
   `-Sup --needed -- APP` and `system_first` counts the updates in it.
 - `kind: packages` (Settings > Drivers, through core) names the packages itself (`install` or
   `remove`, never both) under its own `title`; its plan says `install` or `remove` like an
@@ -71,6 +84,21 @@ worked out before the password prompt (STORE-BUILD.plan.md contract §4).
   another AUR package, resolved the same way (deps first in `aur`, at most 12). Repo rows are
   printed twice (runtime deps alone, then with build tools): a row only the second run has is
   `build_tool`, so tools pulled in by tools count too. AUR rows carry `source: aur`, no sizes.
+- Update all offers the AUR's updates and builds none by itself: `aur_updates` (named by the app,
+  `selected` only for a routine change) with `aur` empty. The updates are `installed/aur_watch.rs`'s
+  last look, the one Installed lists, so the page and the sheet can't differ. serve puts them into
+  the plan (`planner/aur_offer.rs`): the plan thread never waits for the AUR, or one slow answer
+  would hold up every other plan. A look still running gives `aur_checking`, and `store.check_aur`
+  answers when it ends.
+- The offer is kept beside its plan (`KeptPlans`), so what `store.choose_aur` builds is the commit
+  whose changes were shown, even after a newer look. Every choice is a new plan with a new id: a
+  plan that was shown never changes under its id. A choice that leaves out an update another one
+  needs is refused, never widened: nobody gets something built that they didn't choose. Choices
+  come one for each click, so a choice with a newer one behind it is dropped (`Superseded`). Repo
+  needs are told from the system's updates by printing twice, as for an AUR install.
+- Diffs are strangers' text of any size, and core drops a backend that sends a line over 16 MiB:
+  `aur_offer/sent_files.rs` bounds a line, a file, an update and the plan, and says what is missing.
+- `local` in the private folder follows `MARS_STORE_PACMAN_DB`, so a test's plans read its packages.
 - An app may come with packages (`[[with]]` in any of `mars/.local/share/mars/store/curated/*.toml`,
   read at each plan): an install of a repo app also installs its repo companions as targets,
   and when it has an AUR companion that isn't installed yet (Steam's GE-Proton) it plans as that

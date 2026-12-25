@@ -28,7 +28,8 @@ constexpr QStringView kEngineSocket = u"/run/mars-install/engine.sock";
 constexpr QStringView kDataDir = u"/usr/share/mars";
 constexpr QStringView kRoot = u"InstallerApp";
 
-struct InstallerArguments {
+struct InstallerArguments
+{
     QString socket = kEngineSocket.toString();
     QString data = kDataDir.toString();
     bool reducedMotion = false;
@@ -36,7 +37,8 @@ struct InstallerArguments {
 
 void printUsage()
 {
-    std::fprintf(stderr, "usage: mars-ui installer [--socket PATH] [--data DIR] [--reduced-motion]\n");
+    std::fprintf(stderr,
+                 "usage: mars-ui installer [--socket PATH] [--data DIR] [--reduced-motion]\n");
 }
 
 std::optional<InstallerArguments> parseArguments(int argc, char **argv)
@@ -107,8 +109,7 @@ int installerMain(int &argc, char **argv)
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app,
         [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     QObject::connect(
-        &engine, &QQmlEngine::quit, &app, [] { QCoreApplication::exit(0); },
-        Qt::QueuedConnection);
+        &engine, &QQmlEngine::quit, &app, [] { QCoreApplication::exit(0); }, Qt::QueuedConnection);
     if (QmlHotReload::requested()) {
         QmlHotReload reload(&engine, kRoot.toString(), &app);
         if (!reload.start())

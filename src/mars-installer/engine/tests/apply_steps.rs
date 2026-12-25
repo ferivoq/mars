@@ -4,6 +4,7 @@ mod support;
 
 use std::fs;
 use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::fs::chown;
 use std::path::Path;
 use std::time::Duration;
@@ -297,7 +298,7 @@ impl ApplyRun {
         run.put("/usr/share/zoneinfo/Europe/Berlin", "TZif");
         run.put("/usr/share/mars/zsh/user-zshrc", "mars zshrc");
         run.put("/home/mars/.config/mars/settings.toml", "live");
-        for folder in ["var/lib/mars-tripwire", "home"] {
+        for folder in ["var/lib/mars-tripwire", "home", ".snapshots"] {
             fs::create_dir_all(run.root.path().join(folder)).unwrap();
         }
         run.put("/var/lib/mars-tripwire/known.json", "{}");
@@ -488,6 +489,26 @@ fn applying_the_answers_replaces_the_live_user_and_writes_every_file() {
         run.read("/home/alice/.local/state/mars/copilot-key.json"),
         "{\"version\":1,\"device\":\"at-translated-set-2-keyboard\",\"press\":[125,42,193],\"holds\":true,\"burst_ms\":3,\"default\":\"right_ctrl\"}\n"
     );
+}
+
+#[test]
+#[ignore = "it places root-owned files, so it runs only as root"]
+fn the_first_update_can_make_an_undo_point() {
+    let run = ApplyRun::new();
+    let mounted = run.root.path().join(".snapshots");
+    fs::set_permissions(&mounted, fs::Permissions::from_mode(0o755)).unwrap();
+    let (_, result) = run.apply(run.runner(), &answers(), "hunter2");
+    result.unwrap();
+    assert_eq!(
+        run.read("/etc/snapper/configs/root"),
+        include_str!("../../../mars-undo/snapper-root")
+    );
+    assert_eq!(
+        run.read("/etc/conf.d/snapper"),
+        "SNAPPER_CONFIGS=\"root\"\n"
+    );
+    let snapshots = fs::metadata(&mounted).unwrap();
+    assert_eq!(snapshots.mode() & 0o7777, 0o750);
 }
 
 #[test]

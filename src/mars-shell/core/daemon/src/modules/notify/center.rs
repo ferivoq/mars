@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::mem;
 use std::time::{Duration, Instant};
 
@@ -80,6 +81,7 @@ pub(super) struct Center {
     pub ids: NoteIds,
     waiting: Vec<Waiting>,
     sent_shown: Vec<SentShown>,
+    arrived_while_locked: Option<HashSet<u32>>,
 }
 
 impl Center {
@@ -94,6 +96,7 @@ impl Center {
             ids: NoteIds::default(),
             waiting: Vec::new(),
             sent_shown: Vec::new(),
+            arrived_while_locked: None,
         }
     }
 
@@ -130,14 +133,27 @@ impl Center {
         note.reply = reply_after_replacement(before, note.reply_error.take());
         self.history_newest_first.retain(|kept| kept.id != note.id);
         if !note.transient {
-            self.history_newest_first.insert(0, note.clone());
+            self.keep_by_time(note.clone());
             let kept = HISTORY_MAX.min(self.history_newest_first.len());
             for gone in self.history_newest_first.split_off(kept) {
                 self.closed(gone.id, CloseReason::Expired, out);
             }
         }
+        if !self.ids.is_live(note.id) {
+            self.toasts.remove(note.id);
+            return;
+        }
+        if !note.transient
+            && !replacing
+            && let Some(arrived) = &mut self.arrived_while_locked
+        {
+            arrived.insert(note.id);
+        }
+        if note.no_toast && self.toasts.update(&note) {
+            return;
+        }
         let quiet = self.dnd || self.holding_new_notes;
-        let toasted = !self.panel_open && (!quiet || note.urgency == CRITICAL);
+        let toasted = !note.no_toast && !self.panel_open && (!quiet || note.urgency == CRITICAL);
         if toasted {
             if !replacing && note.sound != Sound::Silent {
                 out.push(Out::Sound(note.sound.clone()));
@@ -148,6 +164,15 @@ impl Center {
         }
     }
 
+    fn keep_by_time(&mut self, note: Note) {
+        let place = self
+            .history_newest_first
+            .iter()
+            .position(|kept| kept.posted_epoch_s <= note.posted_epoch_s)
+            .unwrap_or(self.history_newest_first.len());
+        self.history_newest_first.insert(place, note);
+    }
+
     pub(super) fn due_waiting(&mut self, now: Instant) -> Vec<Note> {
         let (due, still_waiting): (Vec<_>, Vec<_>) = mem::take(&mut self.waiting)
             .into_iter()
@@ -156,7 +181,7 @@ impl Center {
         due.into_iter().map(|waiting| waiting.note).collect()
     }
 
-    pub(super) fn post(&mut self, post: &Post, arrived_epoch_s: f64) -> Note {
+    pub(super) fn post(&mut self, post: &Post, posted_epoch_s: f64) -> Note {
         let sync_key = post.key.map(|key| format!("{POST_SYNC_HINT}:{key}"));
         let id = self.ids.assign_live(sync_key);
         let actions = note::split_default(post.actions.to_vec());
@@ -176,7 +201,8 @@ impl Center {
             resident: false,
             picture_file: None,
             code: None,
-            arrived_epoch_s,
+            posted_epoch_s,
+            no_toast: false,
             reply: None,
             reply_error: None,
             sound: if post.silent {
@@ -255,6 +281,24 @@ impl Center {
         self.history_newest_first.retain(|note| note.id != id);
         self.toasts.remove(id);
         self.sent_shown.retain(|sent| sent.id != id);
+        self.no_longer_waits(id);
+    }
+
+    fn no_longer_waits(&mut self, id: u32) {
+        if let Some(arrived) = &mut self.arrived_while_locked {
+            arrived.remove(&id);
+        }
+    }
+
+    pub(super) fn set_locked(&mut self, locked: bool) {
+        if locked != self.arrived_while_locked.is_some() {
+            self.arrived_while_locked = locked.then(HashSet::new);
+        }
+    }
+
+    #[must_use]
+    pub(super) fn arrived_while_locked(&self) -> usize {
+        self.arrived_while_locked.as_ref().map_or(0, HashSet::len)
     }
 
     pub(super) fn close_by_app(&mut self, id: u32, now: Instant) -> Vec<Out> {
@@ -322,6 +366,7 @@ impl Center {
             .retain(|note| !gone.contains(&note.id));
         for id in gone {
             self.toasts.remove(id);
+            self.no_longer_waits(id);
             self.closed(id, CloseReason::Dismissed, &mut out);
         }
         out

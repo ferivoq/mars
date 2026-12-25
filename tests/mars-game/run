@@ -1,0 +1,4 @@
+#!/bin/sh
+# tests/mars-game/run [unittest args]: what mars-game starts a game with, run for real on made-up
+# settings, a made-up machine and a stand-in for MangoHud. Needs no Steam and no graphics.
+cd "$(dirname "$0")" && exec python3 -I -B -m unittest discover -s . -p 'test_*.py' "$@"

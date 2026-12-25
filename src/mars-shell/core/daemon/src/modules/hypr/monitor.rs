@@ -19,6 +19,7 @@ pub struct Monitor {
     pub pixel_height: u32,
     pub transform: u8,
     pub scale: f64,
+    pub refresh: f64,
     pub active_workspace: Option<i64>,
     pub reserved: [i64; 4],
 }
@@ -60,6 +61,10 @@ impl Monitor {
                     .and_then(Value::as_f64)
                     .unwrap_or(UNSCALED),
             ),
+            refresh: monitor
+                .get("refreshRate")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0),
             active_workspace: monitor
                 .pointer("/activeWorkspace/id")
                 .and_then(Value::as_i64),

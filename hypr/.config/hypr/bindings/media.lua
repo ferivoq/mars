@@ -27,10 +27,10 @@ key("media.brightness-down-fine", "ALT + XF86MonBrightnessDown", "Brightness dow
 -- that sends these leaves the stepping to the desktop.
 -- The Galaxy Book's own hotkey steps twice per press: mars-kbd-backlight-hotkey.service.
 -- Fn+F11 (camera) and Fn+F12 (Fn lock) are ACPI-only there too: mars-fn-keys.service.
-key("media.keyboard-light-up", "XF86KbdBrightnessUp", "Keyboard light up", "", "mars-osd kbd up")
-key("media.keyboard-light-down", "XF86KbdBrightnessDown", "Keyboard light down", "", "mars-osd kbd down")
+key("media.keyboard-light-up", "XF86KbdBrightnessUp", "Keyboard light up", "osd-keyboard-up", "mars-osd kbd up")
+key("media.keyboard-light-down", "XF86KbdBrightnessDown", "Keyboard light down", "osd-keyboard-down", "mars-osd kbd down")
 -- The one-key kind steps through every level, off after the brightest, as the Galaxy Book's.
-key("media.keyboard-light", "XF86KbdLightOnOff", "Keyboard light", "", "mars-osd kbd cycle", { locked = true })
+key("media.keyboard-light", "XF86KbdLightOnOff", "Keyboard light", "osd-keyboard-cycle", "mars-osd kbd cycle", { locked = true })
 
 -- Touchpad keys. Keyboards that send the key as a chord hold Ctrl+Super with it (the
 -- touchpad shortcut of another system): xkb reads it as XF86TouchpadToggle where udev's
@@ -38,21 +38,21 @@ key("media.keyboard-light", "XF86KbdLightOnOff", "Keyboard light", "", "mars-osd
 -- the firmware sends F24. restore runs on every config load, which forgets the state.
 key("touchpad.toggle", { "XF86TouchpadToggle", "CTRL + SUPER + XF86TouchpadToggle", "CTRL + SUPER + F24" },
     "Toggle touchpad", "osd-touchpad", "mars-toggle-touchpad", { locked = true })
-key("touchpad.on", "XF86TouchpadOn", "Touchpad on", "osd-touchpad", "mars-toggle-touchpad on", { locked = true })
-key("touchpad.off", "XF86TouchpadOff", "Touchpad off", "osd-touchpad", "mars-toggle-touchpad off", { locked = true })
+key("touchpad.on", "XF86TouchpadOn", "Touchpad on", "osd-touchpad-on", "mars-toggle-touchpad on", { locked = true })
+key("touchpad.off", "XF86TouchpadOff", "Touchpad off", "osd-touchpad-off", "mars-toggle-touchpad off", { locked = true })
 hl.exec_cmd("mars-toggle-touchpad restore")
 
 -- The camera key turns every camera off and on (the system camera service, src/mars-camera),
 -- as the Galaxy Book's Fn+F11 does through mars-fn-keys; the camera-access keys that say on or
 -- off set it so. Without the service it only says the camera can't be switched off.
-key("media.camera", { "XF86WebCam", "XF86CameraAccessToggle" }, "Toggle camera", "", "mars-toggle-camera",
+key("media.camera", { "XF86WebCam", "XF86CameraAccessToggle" }, "Toggle camera", "osd-camera", "mars-toggle-camera",
     { locked = true })
-key("media.camera-on", "XF86CameraAccessEnable", "Camera on", "", "mars-toggle-camera on", { locked = true })
-key("media.camera-off", "XF86CameraAccessDisable", "Camera off", "", "mars-toggle-camera off", { locked = true })
+key("media.camera-on", "XF86CameraAccessEnable", "Camera on", "osd-camera-on", "mars-toggle-camera on", { locked = true })
+key("media.camera-off", "XF86CameraAccessDisable", "Camera off", "osd-camera-off", "mars-toggle-camera off", { locked = true })
 
 -- The screens key (Fn+F7 on many laptops, a picture of a screen) opens how the screens are
 -- arranged.
-key("shell.arrange-screens", "XF86Display", "Arrange screens", "", "mars-shell open settings arrangement", {})
+key("shell.arrange-screens", "XF86Display", "Arrange screens", "open-arrangement", "mars-shell open settings arrangement", {})
 
 -- XF86RFKill (airplane mode) has no bind: the kernel's rfkill-input turns every radio off
 -- and on by itself, and a bind would flip them back.
@@ -68,6 +68,6 @@ key("media.previous", "XF86AudioPrev", "Previous track", "media-previous", "mars
 hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("mars-shell lid"), { locked = true })
 hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd("mars-shell lid"), { locked = true })
 
--- Power key -> sleep with a battery, the power menu without (mars-power-key). logind would
+-- Power key -> what Settings > Lock & Sleep says (mars-power-key). logind would
 -- power off by default; autostart.lua holds a handle-power-key inhibitor so it ignores the key.
-hl.bind("XF86PowerOff", hl.dsp.exec_cmd("mars-power-key"), { id = "media.sleep", locked = true, description = "Sleep, or the power menu without a battery", demo = "sleep" })
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd("mars-power-key"), { id = "media.sleep", locked = true, description = "Power button: sleep, or as set in Lock & Sleep", demo = "sleep" })

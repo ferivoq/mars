@@ -26,8 +26,8 @@ QImage decoded(QImageReader &reader)
 {
     const QSize own = reader.size();
     if (reader.supportsOption(QImageIOHandler::ScaledSize) && own.isValid())
-        reader.setScaledSize(own.scaled(appicon::kJudgedSide, appicon::kJudgedSide,
-                                        Qt::KeepAspectRatio));
+        reader.setScaledSize(
+            own.scaled(appicon::kJudgedSide, appicon::kJudgedSide, Qt::KeepAspectRatio));
     return appicon::squared(reader.read());
 }
 

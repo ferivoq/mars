@@ -59,6 +59,10 @@ Item {
         return chatView.group && !about.me && (about.sender ?? "") !== ""
             && !id.startsWith("sending-") && !id.startsWith("call-") && !about.opens
     }
+    function privateReply(about: var): var {
+        const offered = !!chatView.chatState.private_replies && sendable(about) && !["deleted", "notice"].includes(about.kind ?? "text")
+        return offered ? [["Reply privately", () => chatView.replyPrivately(about)]] : []
+    }
     function openSender(about: var, anchor: Item): void {
         if (!sendable(about))
             return
@@ -67,7 +71,7 @@ Item {
         menu.held = null
         menu.overChoices = senderCard
         const name = about.who ?? about.name ?? ""
-        menu.under(anchor, [[`Message ${name}`, () => chatView.openChat(about.sender)]], "")
+        menu.under(anchor, [[`Message ${name}`, () => chatView.openChat(about.sender)]].concat(privateReply(about)), "")
     }
 
     function linkChoices(link: string): var {
@@ -99,7 +103,7 @@ Item {
         const text = (about.kind ?? "text") === "text"
         const answer = !known ? []
                      : chatView.repliesOffered ? [["Reply in thread", () => chatView.openReplies(about)]]
-                     : [["Reply", () => chatView.reply(about)]]
+                     : [["Reply", () => chatView.reply(about)]].concat(privateReply(about))
         const acts = []
         if (text && about.text)
             acts.push(copy)

@@ -358,7 +358,10 @@ fn a_disk_that_reports_no_model_still_has_a_name() {
     };
     assert_eq!(named("vda", "virtio", Value::Null), "Virtual disk");
     assert_eq!(named("sdb", "sata", Value::from("  ")), "Unnamed disk");
-    assert_eq!(named("sdb", "sata", Value::from("Example HDD ")), "Example HDD");
+    assert_eq!(
+        named("sdb", "sata", Value::from("Example HDD ")),
+        "Example HDD"
+    );
 }
 
 #[test]

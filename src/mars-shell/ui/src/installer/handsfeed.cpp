@@ -11,10 +11,7 @@ constexpr qsizetype kReadChunkBytes = 4096;
 
 }
 
-HandsFeed::HandsFeed(QObject *parent)
-    : QObject(parent)
-{
-}
+HandsFeed::HandsFeed(QObject *parent) : QObject(parent) {}
 
 HandsFeed *HandsFeed::instance()
 {

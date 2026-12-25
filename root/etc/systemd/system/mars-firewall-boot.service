@@ -1,0 +1,38 @@
+[Unit]
+Description=mars firewall: every network counts as public until it is known
+Documentation=file:///usr/lib/mars/root/firewall
+# Before any network is up, as ufw's own rules are; the networks joined are told apart by
+# mars-firewall-networks.service once networkd and iwd run, which this must not wait for. networkd
+# waits for it, so it waits for as little as it can: it only reads files and loads its own table,
+# which ufw's start leaves alone, and PrivateTmp=, StateDirectory= or a lock would each add a wait
+DefaultDependencies=no
+RequiresMountsFor=/etc/ufw /var/lib/mars
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/mars/root/firewall boot
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_NET_ADMIN
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

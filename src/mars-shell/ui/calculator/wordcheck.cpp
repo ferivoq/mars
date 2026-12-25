@@ -25,8 +25,8 @@ private:
 
 void WordCheck::initTestCase()
 {
-    QVERIFY(QTest::qWaitFor([&] { return !m_engine.vocabulary()->words().isEmpty(); },
-                            kAnswerWait));
+    QVERIFY(
+        QTest::qWaitFor([&] { return !m_engine.vocabulary()->words().isEmpty(); }, kAnswerWait));
 }
 
 std::optional<Word> WordCheck::named(const QString &name) const

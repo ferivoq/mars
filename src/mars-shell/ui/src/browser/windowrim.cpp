@@ -50,8 +50,7 @@ QPainterPath squircle(const QRectF &box, qreal radius)
 
 }
 
-WindowRim::WindowRim(QQuickItem *parent)
-    : QQuickPaintedItem(parent)
+WindowRim::WindowRim(QQuickItem *parent) : QQuickPaintedItem(parent)
 {
     setAntialiasing(true);
     connect(this, &QQuickItem::widthChanged, this, [this] { update(); });

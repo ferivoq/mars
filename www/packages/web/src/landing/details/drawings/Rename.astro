@@ -1,0 +1,20 @@
+---
+const files: [string, string][] = [
+	["IMG_2041.jpg", "Lisbon 01.jpg"],
+	["IMG_2042.jpg", "Lisbon 02.jpg"],
+	["IMG_2047.jpg", "Lisbon 03.jpg"],
+];
+---
+
+<div class="flex h-full flex-col justify-center gap-1.5 px-5 font-mono text-[0.6875rem]">
+	{files.map(([from, to]) => (
+		<p class="flex items-center gap-2 truncate">
+			<span class="text-dust-3 line-through decoration-dust-3/50">
+				{from}
+			</span>
+			<span class="text-sky">→</span>
+			<span class="text-dust">{to}</span>
+		</p>
+	))}
+	<p class="mt-2 text-dust-3">…211 more · Ctrl+Z undoes all</p>
+</div>

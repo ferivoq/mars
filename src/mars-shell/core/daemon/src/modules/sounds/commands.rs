@@ -67,6 +67,10 @@ impl Runner {
                 self.asked_to_play(&cmd.args);
                 cmd.reply.ok(json!({}));
             }
+            "sounds.ring" => {
+                self.asked_to_ring(&cmd.args);
+                cmd.reply.ok(json!({}));
+            }
             "sounds.front" => self.front(&cmd.args),
             "sounds.clicks_started" => {
                 self.forget_clicks_told();
@@ -100,6 +104,14 @@ impl Runner {
         match event_arg(args) {
             Ok(event) => self.play(event),
             Err(error) => log::info!("sounds.play: {}", error.msg),
+        }
+    }
+
+    fn asked_to_ring(&mut self, args: &Value) {
+        match event_arg(args) {
+            Ok(event) if args["stop"] == true => self.player.ring_stopped(event),
+            Ok(event) => self.ring(event),
+            Err(error) => log::info!("sounds.ring: {}", error.msg),
         }
     }
 

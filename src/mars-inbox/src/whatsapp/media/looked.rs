@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use crate::media_tool::{self, CONVERT_FOR, PROBE_FOR, ffmpeg, ffprobe};
+use crate::media_tool::{self, CONVERT_FOR, PROBE_FOR, THUMBNAIL_FOR, ffmpeg, ffprobe};
 
 #[derive(Default)]
 pub(super) struct Looked {
@@ -71,8 +71,9 @@ fn first_frame_preview(path: &str) -> Option<Vec<u8>> {
             "-c:v",
             "mjpeg",
         ])
-        .args(["-q:v", "6", "pipe:1"]);
-    media_tool::run(preview, None, PROBE_FOR)
+        .args(["-q:v", "6"]);
+    media_tool::output(&mut preview, "pipe:1");
+    media_tool::run(preview, None, THUMBNAIL_FOR)
         .map(|out| out.stdout)
         .filter(|jpeg| jpeg.starts_with(b"\xFF\xD8"))
 }
@@ -83,18 +84,22 @@ pub(super) async fn make_poster(video: PathBuf, poster: PathBuf) {
             std::fs::create_dir_all(dir)?;
         }
         let mut make = ffmpeg();
-        make.args(["-v", "error", "-y", "-i"])
-            .arg(&video)
-            .args([
-                "-frames:v",
-                "1",
-                "-vf",
-                "scale='min(720,iw)':-2",
-                "-q:v",
-                "4",
-            ])
-            .arg(&poster);
-        media_tool::run(make, None, CONVERT_FOR);
+        make.args(["-v", "error", "-y", "-i"]).arg(&video).args([
+            "-frames:v",
+            "1",
+            "-vf",
+            "scale='min(720,iw)':-2",
+            "-q:v",
+            "4",
+        ]);
+        let part = poster.with_extension("part.jpg");
+        media_tool::output(&mut make, &part);
+        let made = media_tool::run(make, None, CONVERT_FOR);
+        if made.is_some_and(|made| made.status.success()) {
+            std::fs::rename(&part, &poster)?;
+        } else {
+            std::fs::remove_file(&part).ok();
+        }
         Ok::<(), std::io::Error>(())
     })
     .await

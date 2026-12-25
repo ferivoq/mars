@@ -62,6 +62,7 @@ pub struct CmdError {
 }
 
 pub const CANCELED: &str = "canceled";
+pub const UNREACHABLE: &str = "unreachable";
 
 impl CmdError {
     #[must_use]
@@ -87,6 +88,10 @@ impl CmdError {
     #[must_use]
     pub fn unavailable(msg: String) -> CmdError {
         CmdError::new("unavailable", msg)
+    }
+    #[must_use]
+    pub fn unreachable(msg: String) -> CmdError {
+        CmdError::new(UNREACHABLE, msg)
     }
     #[must_use]
     pub fn not_found(msg: String) -> CmdError {

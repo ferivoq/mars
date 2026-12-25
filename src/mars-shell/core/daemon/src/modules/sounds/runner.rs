@@ -177,6 +177,14 @@ impl Runner {
         self.player.play(Heard::Event(event), &file, volume);
     }
 
+    pub(super) fn ring(&mut self, event: EventId) {
+        let Some(file) = self.file_of(event) else {
+            return self.fetch_again_if_gone(event);
+        };
+        let volume = self.volumes.of(event.group());
+        self.player.ring(event, &file, volume);
+    }
+
     pub(super) fn play_file(&mut self, file: &Path) {
         let volume = self.volumes.of(Group::Notifications);
         self.player

@@ -24,10 +24,11 @@ impl From<Result<(), CallError>> for PairEnd {
     }
 }
 
-fn pair_failure(error_name: &str) -> Option<&'static str> {
+fn pair_failure(error_name: &str, asked_code: bool) -> Option<&'static str> {
     match error_name {
         "AuthenticationCanceled" => None,
-        "AuthenticationFailed" => Some("Pairing failed. Was the code right?"),
+        "AuthenticationFailed" if asked_code => Some("Pairing failed. Was the code right?"),
+        "AuthenticationFailed" => Some("Couldn't pair. Is it in pairing mode?"),
         "AuthenticationRejected" => Some("It turned the pairing down"),
         "AuthenticationTimeout" => Some("It didn't answer in time"),
         "ConnectionAttemptFailed" => Some("Couldn't reach it. Is it in pairing mode?"),
@@ -43,6 +44,7 @@ impl Watcher {
         self.acting.pairing = Some(device.clone());
         self.acting.pairing_again = None;
         self.acting.called_off = false;
+        self.acting.asked_code = false;
         self.acting.busy.insert(device.clone(), Busy::Pairing);
         self.acting.clear_marks(&device);
         let conn = self.conn.clone();
@@ -64,7 +66,7 @@ impl Watcher {
             }
             PairEnd::Failed(error) => {
                 log::info!("bluetooth: pair {device}: {error}");
-                pair_failure(error.short_name())
+                pair_failure(error.short_name(), self.acting.asked_code)
             }
         };
         if let Some(text) = failure {
@@ -84,6 +86,12 @@ impl Watcher {
                 log::info!("bluetooth: trust {path}: {error}");
             }
         });
+    }
+
+    pub(crate) fn cancel_pairing_of(&mut self, device: String) {
+        if self.acting.pairing == Some(device) {
+            self.cancel_pairing();
+        }
     }
 
     pub(crate) fn cancel_pairing(&mut self) {

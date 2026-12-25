@@ -2,7 +2,7 @@
 Description=mars secureboot: one request
 Documentation=file:///usr/lib/mars/root/secureboot
 CollectMode=inactive-or-failed
-RequiresMountsFor=/efi /.snapshots /var/lib/mars-boot
+RequiresMountsFor=/efi /boot /.snapshots /var/lib/mars-boot
 
 [Service]
 Type=oneshot
@@ -17,14 +17,15 @@ StandardError=journal
 # mid-write and the pacman lock the helper holds is always removed; mars-core waits a little
 # past this (PASSWORD_ASK_WITHIN in util/root_socket.rs, the same as the firewall's)
 TimeoutStartSec=6min
-# sbctl keeps its keys, GUID and list of files to sign again in /var/lib/mars-boot/sbctl (Mars's
-# /etc/sbctl/sbctl.conf puts them on the @boot-state subvolume, which an undo never rolls back;
-# apply.sh makes the folder where that subvolume is). Signing writes beside the files on the
-# ESP (/efi, the installer's automount: RequiresMountsFor mounts it before the namespace is set
-# up, readable under ProtectSystem=strict, writable through ReadWritePaths), beside mars-undo's
-# copies of the image in /var/lib/mars-boot/images, and systemd-boot's and fwupd's loader's
-# .signed copies beside theirs (fwupd's folder is optional: fwupd-efi may be missing); enrolling
-# writes the key variables in efivarfs (writable through ReadWritePaths under
+# sbctl keeps its keys, GUID and list of files to sign again in /var/lib/mars-boot/sbctl
+# (Mars's /etc/sbctl/sbctl.conf puts them on the @boot-state subvolume, which an undo never
+# rolls back; apply.sh makes the folder where that subvolume is). Signing writes beside the
+# files on the ESP (/efi, and /boot where Mars shares Windows' ESP and has a boot partition of
+# its own, the installer's automounts: RequiresMountsFor mounts them before the namespace is
+# set up, readable under ProtectSystem=strict, writable through ReadWritePaths), beside
+# mars-undo's copies of the image in /var/lib/mars-boot/images, and systemd-boot's and fwupd's
+# loader's .signed copies beside theirs (fwupd's folder is optional: fwupd-efi may be missing);
+# enrolling writes the key variables in efivarfs (writable through ReadWritePaths under
 # ProtectKernelTunables), after this clears their immutable flag (CAP_LINUX_IMMUTABLE,
 # CAP_FOWNER); this boot's id goes to /var/lib/mars-secureboot/enrolled at an enroll; the lock
 # is /run/mars-secureboot/lock, kept between requests (RuntimeDirectoryPreserve) so one request
@@ -32,19 +33,19 @@ TimeoutStartSec=6min
 # holds pacman's lock, /var/lib/pacman/db.lck, which it makes and removes: a file that doesn't
 # exist yet can't be a ReadWritePaths entry, so /var/lib/pacman is writable and its two
 # folders, the package database, are read-only again (the deeper path wins, and a mount point
-# can't be renamed or removed), leaving only entries beside them, such as the lock; nothing may hide
-# /var/lib/pacman. Before an enroll it reads which undo points mars-undo keeps
+# can't be renamed or removed), leaving only entries beside them, such as the lock; nothing may
+# hide /var/lib/pacman. Before an enroll it reads which undo points mars-undo keeps
 # (/var/lib/mars-boot/points) and their snapshots (/.snapshots, snapper's, mounted first by
 # RequiresMountsFor; readable under ProtectSystem=strict, CAP_DAC_READ_SEARCH past its 0750).
-# pkcheck reads the caller's /proc entry (no ProtectProc) and asks polkit over
-# the system bus; sbctl fences itself in with landlock, beyond @system-service
+# pkcheck reads the caller's /proc entry (no ProtectProc) and asks polkit over the system bus;
+# sbctl fences itself in with landlock, beyond @system-service
 ProtectSystem=strict
 StateDirectory=mars-secureboot
 StateDirectoryMode=0700
 RuntimeDirectory=mars-secureboot
 RuntimeDirectoryMode=0700
 RuntimeDirectoryPreserve=yes
-ReadWritePaths=-/var/lib/mars-boot/sbctl -/var/lib/mars-boot/images -/efi -/usr/lib/systemd/boot/efi -/usr/lib/fwupd/efi -/sys/firmware/efi/efivars -/var/lib/pacman
+ReadWritePaths=-/var/lib/mars-boot/sbctl -/var/lib/mars-boot/images -/efi -/boot -/usr/lib/systemd/boot/efi -/usr/lib/fwupd/efi -/sys/firmware/efi/efivars -/var/lib/pacman
 ReadOnlyPaths=-/var/lib/pacman/local -/var/lib/pacman/sync
 ProtectKernelTunables=yes
 ProtectHome=yes

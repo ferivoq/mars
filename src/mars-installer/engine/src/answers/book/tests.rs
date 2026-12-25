@@ -4,6 +4,7 @@ use mars_install_proto::CatalogKeyboard;
 use mars_install_proto::CatalogTheme;
 use mars_install_proto::CatalogZone;
 use mars_install_proto::CopilotDefault;
+use mars_install_proto::ZoneNames;
 
 use super::*;
 
@@ -25,6 +26,7 @@ fn rig() -> Rig {
         zones: vec![CatalogZone {
             id: "Europe/Berlin".to_owned(),
             country_code: "DE".to_owned(),
+            names: ZoneNames::default(),
         }],
         locales: vec!["en_US.UTF-8".to_owned()],
         themes: vec![CatalogTheme {

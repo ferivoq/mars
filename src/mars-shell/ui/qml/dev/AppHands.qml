@@ -6,9 +6,11 @@ Item {
 
     required property Item surface
 
+    readonly property var window: hands.surface.Window.window
+
     Drive {
         id: drive
-        main: ({ panels: { app: { contentItem: hands.surface } } })
+        main: ({ panels: { app: { contentItem: hands.window?.contentItem ?? hands.surface, window: hands.window } } })
     }
 
     Topic {

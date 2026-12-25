@@ -4,6 +4,11 @@ Device → laptop only. The app (`../../../app/CONTEXT.md`, "Notifications on th
 which notifications travel; the laptop shows what it is told through
 `org.freedesktop.Notifications` (mars-shell's notify module) and routes the answers back.
 
+A device whose `shows_notifications` is off (`SetShowsNotifications`) has its notes closed and
+later ones dropped here; the device isn't told and keeps sending, so turning it on again asks for
+the current ones with `mars.notification.resend` (an app without it shows only new ones).
+What the full queue had no room for is made up once it is empty (`catch_up`).
+
 ## Packets
 
 Device → laptop:
@@ -13,9 +18,10 @@ Device → laptop:
   (`hash::hash_of`). `screens` are the buttons that open a screen on the device; they take their
   place among `actions` by id. Read by `note.rs`: title 300, text 4000, labels 60 characters, at
   most 3 buttons of both kinds together; no key, a bad package or no words drops it. `opens` is true
-  when a tap on the notification opens a screen the device can read. `posted` (ms) tells a dismissed note from one posted again with the same words.
+  when a tap on the notification opens a screen the device can read. `posted` (ms, the device's clock) tells a dismissed note from one posted again with the same words, and is the note's time on the laptop.
 - `mars.notification.removed {key}`: gone on the device (any reason).
-- `mars.notification.active {keys}`: sent after the batch a link opens with (or a `.resend`);
+- `mars.notification.active {keys}`: sent before the batch a link opens with (or a `.resend`), so
+  the notes that are gone make room for the new ones (older apps send it after);
   every shown note of that device not listed is closed. A packet that finds the queue full
   is dropped, and once the queue is empty the devices are asked to send everything again.
 - `mars.notification.icon {app, icon, png?}`: the answer to an ask. No `png` means the device
@@ -32,7 +38,7 @@ Device → laptop:
 Laptop → device: `mars.notification.action {key, action, label}`, `.reply {key, action, label,
 text}` (text at most 4000 characters; `action` is the index, `label` its title so the device can
 find it if the index moved; a click on the note itself is the action `tap` with no label), `.dismiss {key}`, `.icon.ask {app, icon}`, `.resend {}` (send every
-active notification again, silent, then `.active`).
+active notification again: `.active`, then the batch).
 
 ## Icons (`icons.rs`, `asks.rs`)
 
@@ -75,8 +81,10 @@ active notification again, silent, then `.active`).
   is known: neither side hears whether that code went on to open a screen on the device. A
   vendor's own apps may (a calendar's "Directions" opened the map there); other apps are
   refused by Android.
-- `silent` (the device wouldn't sound, or the link-open batch) → low urgency and
-  `suppress-sound`. `chat` → category `im.received`.
+- `silent` (the device wouldn't sound, or a resent note posted over a minute ago) → low urgency,
+  `suppress-sound` and `x-mars-no-toast`: the note goes to the center and only updates a toast
+  still up. A failed reply's note leaves that last hint out, so it shows.
+- `x-mars-posted-ms` is `posted`, left out when the device didn't say: the center orders by it. `chat` → category `im.received`.
 - A reply is the `inline-reply` action. `NotificationReplied` sends `.reply`; `.replied` without
   `error` closes the note (notify shows "sent"), with one replaces it with `x-mars-reply-error`.
   A device that isn't linked gets "<device> isn't connected" at once, a note without a reply
@@ -100,7 +108,8 @@ active notification again, silent, then `.active`).
 - `NotificationClosed` reason 2 (the person dismissed it) sends `.dismiss` when clearable and
   remembers key, fingerprint and post time (200 per device, kept with the ids): the same notification sent again
   by a link opening is dismissed again, not shown. Expiry and our own closes only drop the id.
-- At most 40 notes a device; the oldest is closed here, not on the device.
+- At most 40 notes a device; a newer one closes the oldest here, not on the device
+  (`Book::make_room`), and one older than all of them isn't shown.
 - A link dropping leaves the notes: they are still true on the device, and a Wi-Fi blip would
   otherwise close and re-toast all of them. The next link's `active` tidies up. An action
   pressed while unlinked gets the notice "<device> isn't connected", naming the button; it isn't

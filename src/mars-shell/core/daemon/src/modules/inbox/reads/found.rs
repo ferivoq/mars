@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 use super::super::look::{self, int, text};
 use super::super::markup;
 use super::FIND_MOST;
+use crate::util::phone_number::GLYPH_CALL;
 use crate::util::py;
 
 const KIND_GLYPHS: [(&str, &str); 12] = [
@@ -18,7 +19,7 @@ const KIND_GLYPHS: [(&str, &str); 12] = [
     ("location", "\u{F034E}"),
     ("contact", "\u{F0004}"),
     ("poll", "\u{F0756}"),
-    ("call", "\u{F03F2}"),
+    ("call", GLYPH_CALL),
     ("deleted", "\u{F073A}"),
     ("once", "\u{F0209}"),
 ];

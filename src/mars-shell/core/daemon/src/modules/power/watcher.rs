@@ -36,6 +36,8 @@ const PANEL_READ_EVERY: Duration = Duration::from_secs(2);
 const PANEL_FIRST_WATTS_AFTER: Duration = Duration::from_millis(700);
 const GAME_MODE_TOPIC: &str = "gamemode";
 const LID_TOPIC: &str = "arrangement.lid";
+const MUSIC_TOPIC: &str = "media.now";
+const FOLLOWED: [&str; 3] = [GAME_MODE_TOPIC, LID_TOPIC, MUSIC_TOPIC];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Reader {
@@ -85,7 +87,7 @@ impl Watcher {
         let mut chosen_levels = self.follow_chosen_levels().await;
         self.first_read().await;
         self.restore_awake().await;
-        let mut followed = self.ctx.hub.follow(&[GAME_MODE_TOPIC, LID_TOPIC]);
+        let mut followed = self.ctx.hub.follow(&FOLLOWED);
         let mut background = self.start_background().await?;
         let mut sleep_log = self.sleep_log_watch();
         let mut next = Some(Instant::now() + BAR_READ_EVERY);
@@ -188,6 +190,9 @@ impl Watcher {
         if changed.contains(LID_TOPIC) {
             self.lid_followed();
         }
+        if changed.contains(MUSIC_TOPIC) {
+            self.music_followed();
+        }
         if changed.contains(GAME_MODE_TOPIC) {
             let flag = performance_flag(&self.ctx.hub);
             background.follow_performance_flag(flag).await?;
@@ -207,6 +212,7 @@ impl Watcher {
         self.ctx.state("power.cpu", json!({"text": ""}));
         self.ctx.state("power.details", json!({"open": false}));
         self.lid_followed();
+        self.music_followed();
         self.publish_inhibitors();
         let reader = if self.shown {
             Reader::Panel

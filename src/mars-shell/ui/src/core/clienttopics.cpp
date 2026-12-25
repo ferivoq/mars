@@ -73,12 +73,8 @@ void CoreClient::applyPatch(TopicData *topic, const QString &type, const QVarian
         Q_EMIT topic->changed();
         return;
     }
-    for (const QVariant &op : message.value(u"ops"_s).toList()) {
-        if (!topic->rows->apply(op.toMap())) {
-            resync(topic);
-            return;
-        }
-    }
+    if (!topic->rows->apply(message.value(u"ops"_s).toList()))
+        resync(topic);
 }
 
 void CoreClient::applySnapshot(TopicData *topic, const QVariantMap &message)
@@ -90,8 +86,7 @@ void CoreClient::applySnapshot(TopicData *topic, const QVariantMap &message)
     topic->partsDue = more;
     topic->heldRows.reset();
     if (topic->kind == TopicData::Unknown)
-        topic->kind =
-            data.typeId() == QMetaType::QVariantList ? TopicData::List : TopicData::State;
+        topic->kind = data.typeId() == QMetaType::QVariantList ? TopicData::List : TopicData::State;
     if (more && topic->ready && topic->kind == TopicData::List) {
         topic->heldRows = data.toList();
         return;
@@ -115,8 +110,8 @@ void CoreClient::appendSnapshotRows(TopicData *topic, const QVariantMap &message
 {
     if (topic->seq < 0)
         return;
-    if (!topic->partsDue || topic->kind != TopicData::List
-        || message.value(u"seq"_s).toLongLong() != topic->seq) {
+    if (!topic->partsDue || topic->kind != TopicData::List ||
+        message.value(u"seq"_s).toLongLong() != topic->seq) {
         resync(topic);
         return;
     }
@@ -131,7 +126,7 @@ void CoreClient::appendSnapshotRows(TopicData *topic, const QVariantMap &message
         const QVariantMap append{{u"op"_s, u"insert"_s},
                                  {u"at"_s, topic->rows->rowCount()},
                                  {u"rows"_s, message.value(u"data"_s)}};
-        if (!topic->rows->apply(append)) {
+        if (!topic->rows->apply(QVariantList{append})) {
             resync(topic);
             return;
         }

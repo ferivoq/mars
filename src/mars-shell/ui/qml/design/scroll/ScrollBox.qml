@@ -66,6 +66,12 @@ Elastic {
         revealing.atEnd = false
     }
     function toTop(): void { stopRevealing(); glide.stop(); scroller.contentY = 0 }
+    function toOffset(top: real): void {
+        stopRevealing()
+        glide.stop()
+        column.forceLayout()
+        scroller.contentY = glide.within(top)
+    }
 
     onTouchingChanged: if (touching) stopRevealing()
 

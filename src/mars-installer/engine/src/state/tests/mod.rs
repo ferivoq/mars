@@ -38,6 +38,7 @@ use mars_install_proto::Step;
 use mars_install_proto::Transport;
 use mars_install_proto::TypedWord;
 use mars_install_proto::UnfinishedInstall;
+use mars_install_proto::ZoneNames;
 
 use super::Command;
 use super::Confirmation;
@@ -77,6 +78,7 @@ fn answer_rules() -> AnswerRules {
         zones: vec![CatalogZone {
             id: "Europe/Berlin".to_owned(),
             country_code: "DE".to_owned(),
+            names: ZoneNames::default(),
         }],
         locales: vec!["en_US.UTF-8".to_owned()],
         themes: vec![CatalogTheme {

@@ -78,6 +78,7 @@ QtObject {
         firmware_refused: "The computer's firmware refused the new start-up entry.",
         firmware_restore_failed: "The start-up order couldn't be put back. The computer may start another system first.",
         power_lost: "The power was cut.",
+        clock_wrong: "This computer's clock is set to a date before Mars was made, so Mars's keys look like they come from the future.",
         cancelled: "The install was stopped.",
         answer_refused: "One of your answers couldn't be used. Go back and check it."
     })

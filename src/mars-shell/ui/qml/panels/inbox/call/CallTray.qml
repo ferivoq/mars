@@ -6,6 +6,7 @@ Grow {
     required property CallCard card
     property string which: ""
     readonly property bool adding: open && which === "adding"
+    readonly property bool keying: open && which === "keypad"
     property string search: ""
     readonly property var calledIds: (card.call.people ?? []).filter(person => person[2] === "connected").map(person => person[0]).concat([card.call.chat ?? ""])
     readonly property var people: found.list.filter(row => row.type === "chat" && !row.group && calledIds.indexOf(row.chat) < 0)
@@ -24,6 +25,8 @@ Grow {
             search = ""
             field.input.forceActiveFocus()
         }
+        if (next === "keypad")
+            keys.begin()
     }
     function close(): void { open = false }
 
@@ -49,6 +52,17 @@ Grow {
                     tray.card.act("inbox.call_react", { emoji: emoji }, false)
                     tray.close()
                 }
+            }
+        }
+        Fade {
+            current: tray.which === "keypad"
+            width: parent.width
+            height: current ? keys.height : 0
+            CallKeypad {
+                id: keys
+                width: parent.width
+                card: tray.card
+                onCloseAsked: tray.close()
             }
         }
         Fade {

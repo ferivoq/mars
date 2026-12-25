@@ -1,6 +1,7 @@
 use super::*;
 
-const A_DESKTOPS_FILE: &str = "# Per machine, not in git. mars-core rewrites this from Settings > Lock & Sleep.
+const A_DESKTOPS_FILE: &str =
+    "# Per machine, not in git. mars-core rewrites this from Settings > Lock & Sleep.
 
 listener {
     timeout = 300
@@ -16,12 +17,12 @@ listener {
 
 listener {
     timeout = 600
-    on-timeout = playerctl -a status 2>/dev/null | grep -q Playing || loginctl lock-session
+    on-timeout = loginctl lock-session
 }
 
 listener {
-    timeout = 630
-    on-timeout = playerctl -a status 2>/dev/null | grep -q Playing || hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'
+    timeout = 605
+    on-timeout = hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'
     on-resume = hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })' && mars-idle-dim undim
 }
 
@@ -70,7 +71,7 @@ fn a_desktop_has_only_the_charger_steps() {
     let sets = desktop(&IdleSetting::default());
     assert_eq!(
         sets.published(),
-        json!({"on_charger": {"dim": 300, "lock": 600, "screen_off": 630, "sleep": 1800}})
+        json!({"on_charger": {"dim": 300, "lock": 600, "screen_off": 600, "sleep": 1800}})
     );
     assert_eq!(sets.of(PoweredBy::Battery), None);
     assert_eq!(sets.hypridle_text(), A_DESKTOPS_FILE);
@@ -82,8 +83,8 @@ fn nothing_saved_on_a_laptop_gives_both_sets() {
     assert_eq!(
         sets.published(),
         json!({
-            "on_battery": {"dim": 120, "lock": 300, "screen_off": 330, "sleep": 900},
-            "on_charger": {"dim": 300, "lock": 600, "screen_off": 630, "sleep": 1800},
+            "on_battery": {"dim": 120, "lock": 300, "screen_off": 300, "sleep": 900},
+            "on_charger": {"dim": 300, "lock": 600, "screen_off": 600, "sleep": 1800},
         })
     );
 }
@@ -100,11 +101,8 @@ fn the_sooner_time_waits_for_its_own_source_and_the_later_for_either() {
     };
     assert_eq!(at(120), [on_battery_only(DIM_SCREEN)]);
     assert_eq!(at(123), [on_battery_only(DIM_KEYBOARD)]);
-    assert_eq!(
-        at(300),
-        [DIM_SCREEN.to_string(), on_battery_only(LOCK_UNLESS_PLAYING)]
-    );
-    assert_eq!(at(600), [LOCK_UNLESS_PLAYING]);
+    assert_eq!(at(300), [DIM_SCREEN.to_string(), on_battery_only(LOCK)]);
+    assert_eq!(at(600), [LOCK]);
     assert_eq!(at(900), [on_battery_only(SLEEP_UNLESS_HELD)]);
     assert_eq!(at(1800), ["mars-idle-sleep"]);
     assert_eq!(found.len(), 10);
@@ -128,7 +126,7 @@ fn the_same_time_on_both_is_one_listener_for_either() {
         .iter()
         .filter(|(_, command)| command.contains("lock-session"))
         .collect();
-    assert_eq!(locks, [&(300, LOCK_UNLESS_PLAYING.to_string())]);
+    assert_eq!(locks, [&(300, LOCK.to_string())]);
 }
 
 #[test]
@@ -176,11 +174,11 @@ fn times_saved_before_the_two_sets_count_for_both_until_a_set_has_its_own() {
     let sets = laptop(&setting);
     assert_eq!(
         on_battery(sets).published(),
-        json!({"dim": 60, "lock": 300, "screen_off": 330, "sleep": 0})
+        json!({"dim": 60, "lock": 300, "screen_off": 300, "sleep": 0})
     );
     assert_eq!(
         on_charger(sets).published(),
-        json!({"dim": 240, "lock": 600, "screen_off": 630, "sleep": 0})
+        json!({"dim": 240, "lock": 600, "screen_off": 600, "sleep": 0})
     );
     assert_eq!(on_charger(desktop(&setting)).published()["dim"], 240);
 }
@@ -280,7 +278,7 @@ fn a_saved_value_out_of_range_falls_back_to_its_default() {
         ..IdleSetting::default()
     }));
     assert_eq!(steps.published()["lock"], 600);
-    assert_eq!(steps.published()["screen_off"], 630);
+    assert_eq!(steps.published()["screen_off"], 600);
 }
 
 #[test]
@@ -291,7 +289,7 @@ fn a_virtual_machine_never_sleeps_until_a_time_is_saved() {
     let unsaved = virtual_machine(&IdleSetting::default());
     assert_eq!(
         on_charger(unsaved).published(),
-        json!({"dim": 300, "lock": 600, "screen_off": 630, "sleep": 0})
+        json!({"dim": 300, "lock": 600, "screen_off": 600, "sleep": 0})
     );
     assert!(!unsaved.hypridle_text().contains("mars-idle-sleep"));
     let saved = virtual_machine(&IdleSetting {

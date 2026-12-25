@@ -1,5 +1,8 @@
 pub(crate) mod access;
 mod details;
+mod folder_sizes;
+#[cfg(test)]
+mod folder_sizes_tests;
 pub(crate) mod ownership;
 pub(crate) mod permissions;
 pub(crate) mod request;
@@ -25,7 +28,10 @@ impl Module for Props {
     }
 
     fn topics(&self) -> Vec<(String, Kind)> {
-        vec![("props.size/*".to_string(), Kind::State)]
+        vec![
+            ("props.size/*".to_string(), Kind::State),
+            ("props.folder_size/*".to_string(), Kind::State),
+        ]
     }
 
     fn timeout(&self, verb: &str) -> Option<Duration> {

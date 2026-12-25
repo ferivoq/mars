@@ -1,8 +1,8 @@
 #!/bin/sh
-# hypridle's last step (hypridle.conf): sleep after a while away, but not on the music. Core's
-# power module decides the rest (power.inhibitors: a hold on sleep waits, within its limits);
-# with no core to tell, this sleeps.
+# hypridle's last step (hypridle.conf): sleep after a while away. Core's power module decides
+# when (power.inhibitors: music and a hold on sleep make it wait); with no core to tell, this
+# sleeps, unless something plays.
 # (Only the idle sleep asks: the lid, the power key and Sleep in the session panel don't.)
-playerctl -a status 2>/dev/null | grep -q Playing && exit 0
 "${MARS_PREFIX:-/usr}/bin/mars-shell-send" send power idle-sleep 2>/dev/null && exit 0
+playerctl -a status 2>/dev/null | grep -q Playing && exit 0
 exec mars-sleep

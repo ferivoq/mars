@@ -6,6 +6,8 @@ use serde_json::json;
 
 use super::actions::BacklightReading;
 use super::actions::Device;
+use super::actions::Focus;
+use super::actions::MonitorLevel;
 use super::actions::MuteChange;
 use super::actions::World;
 use crate::hub::Hub;
@@ -13,7 +15,12 @@ use crate::modules::display;
 use crate::modules::display::Backlight;
 use crate::modules::display::BacklightError;
 use crate::modules::display::NightLightNow;
+use crate::modules::hypr::monitor::Monitor;
+use crate::modules::hypr::socket;
+use crate::util::py;
 use crate::util::xdg;
+
+const BRIGHTNESS: &str = "display.brightness";
 
 pub(super) struct Desktop {
     hub: Hub,
@@ -51,12 +58,39 @@ impl Desktop {
         self.popups_shown
     }
 
-    fn ask_and_wait(&self, verb: &str, args: Value) {
+    fn ask_and_wait(&self, verb: &str, args: Value) -> bool {
         match self.hub.ask(verb, args).blocking_recv() {
-            Ok(Ok(_)) => {}
-            Ok(Err(error)) => log::warn!("osd: {verb}: {} {}", error.code, error.msg),
-            Err(_) => log::warn!("osd: {verb}: no answer"),
+            Ok(Ok(_)) => true,
+            Ok(Err(error)) => {
+                log::warn!("osd: {verb}: {} {}", error.code, error.msg);
+                false
+            }
+            Err(_) => {
+                log::warn!("osd: {verb}: no answer");
+                false
+            }
         }
+    }
+
+    fn outside_screens(&self) -> Vec<String> {
+        let arrangement = self.hub.get("arrangement").unwrap_or_default();
+        arrangement["things"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|thing| thing["internal"] == false)
+            .filter_map(|thing| thing["connector"].as_str().map(str::to_owned))
+            .collect()
+    }
+
+    fn focused_screen() -> Option<String> {
+        let answer = socket::query_blocking("monitors")
+            .inspect_err(|error| log::debug!("osd: which screen has focus: {error}"))
+            .ok()?;
+        Monitor::all(&answer)
+            .into_iter()
+            .find(|monitor| monitor.focused)
+            .map(|monitor| monitor.name)
     }
 
     fn now_playing(&self, field: &str) -> String {
@@ -113,6 +147,32 @@ impl World for Desktop {
         if let Err(error) = display::brightnessctl(args) {
             log::warn!("osd: {error}");
         }
+    }
+
+    fn focus(&mut self) -> Focus {
+        let outside = self.outside_screens();
+        if outside.is_empty() {
+            return Focus::Panel;
+        }
+        match Desktop::focused_screen() {
+            Some(screen) if outside.contains(&screen) => Focus::Outside(screen),
+            _ => Focus::Panel,
+        }
+    }
+
+    fn monitor_level(&mut self, screen: &str) -> Option<MonitorLevel> {
+        let display = self.hub.get("display")?;
+        let monitor = display.get("monitors")?.get(screen)?;
+        let max = monitor.get("max")?.as_i64()?;
+        let share = monitor.get("level")?.as_f64()?;
+        Some(MonitorLevel {
+            level: py::round(share * max as f64),
+            max,
+        })
+    }
+
+    fn step_monitor(&mut self, screen: &str, step: &str) -> bool {
+        self.ask_and_wait(BRIGHTNESS, json!({"step": step, "screen": screen}))
     }
 
     fn player(&mut self, command: &str) {

@@ -14,12 +14,23 @@ use crate::pacman::Update;
 use crate::pacman::shown_version;
 use crate::pages::Pages;
 
+mod aur_waiting;
+mod aur_watch;
+
+pub(crate) use aur_waiting::WaitingAurApp;
+pub(crate) use aur_waiting::package_shown;
+pub(crate) use aur_waiting::still_waits;
+pub(crate) use aur_watch::AurAnswer;
+pub(crate) use aur_watch::AurNews;
+pub(crate) use aur_watch::AurWatch;
+
 const BYTES_PER_KB: u64 = 1_000;
 const KB_PER_MB: u64 = 1_000;
 const BYTES_PER_MB: u64 = BYTES_PER_KB * KB_PER_MB;
 const MB_PER_TENTH_GB: u64 = 100;
 const TENTHS_PER_GB: u64 = 10;
 const MB_PER_GB: u64 = MB_PER_TENTH_GB * TENTHS_PER_GB;
+const UPDATE_STATE: &str = "update";
 const UP_TO_DATE: &str = "Up to date";
 const ALL_ELSE_UP_TO_DATE: &str = "Everything else is up to date";
 
@@ -44,11 +55,13 @@ impl Pages<'_> {
     pub(crate) fn installed(
         &self,
         firmware: &FirmwareWaiting,
+        aur: &[WaitingAurApp],
     ) -> Result<InstalledPage, CatalogError> {
         let packages = &self.live.packages;
         let apps = self.installed_apps_by_package()?;
         let updates = packages.updates();
-        let waiting = self.waiting(&updates);
+        let aur: Vec<&WaitingAurApp> = aur.iter().filter(|app| app.still_waits(packages)).collect();
+        let waiting = self.waiting(&updates, &aur);
         let with_firmware = WaitingUpdates {
             count: waiting.count + firmware.count,
             bytes: waiting.bytes + firmware.bytes,
@@ -69,6 +82,7 @@ impl Pages<'_> {
             app_updates.iter().map(|update| update.installed.name),
             &apps,
         )?;
+        rows.extend(self.aur_rows(&aur, &apps)?);
         let held_rows = self.held_rows(&held_apps, &apps)?;
         let skipped = Skipped {
             apps: held_rows.iter().map(named_version).collect(),
@@ -79,6 +93,7 @@ impl Pages<'_> {
             "updates": {
                 "count": waiting.count,
                 "apps": rows.len(),
+                "aur": aur.len(),
                 "system": system_updates.len(),
                 "bytes": waiting.bytes,
                 "restart": waiting.restart,
@@ -103,14 +118,45 @@ impl Pages<'_> {
         })
     }
 
-    fn waiting(&self, updates: &[Update<'_>]) -> WaitingUpdates {
+    fn waiting(&self, updates: &[Update<'_>], aur: &[&WaitingAurApp]) -> WaitingUpdates {
+        let from_aur = aur.iter().flat_map(|app| &app.packages).map(String::as_str);
         WaitingUpdates {
-            count: updates.len(),
+            count: updates.len() + aur.iter().filter(|app| !app.unread).count(),
             bytes: updates.iter().map(|update| update.download_size).sum(),
             restart: updates
                 .iter()
-                .any(|update| self.live.restart.needs_restart(update.installed.name)),
+                .map(|update| update.installed.name)
+                .chain(from_aur)
+                .any(|package| self.live.restart.needs_restart(package)),
         }
+    }
+
+    fn aur_rows(
+        &self,
+        aur: &[&WaitingAurApp],
+        apps: &HashMap<&str, AppIndex>,
+    ) -> Result<Vec<Value>, CatalogError> {
+        let shown: HashMap<&str, &WaitingAurApp> = aur
+            .iter()
+            .filter_map(|&app| {
+                let package = package_shown(&app.packages, |name| apps.contains_key(name))?;
+                Some((package, app))
+            })
+            .collect();
+        let mut rows = self.rows_by_name(shown.keys().copied(), apps)?;
+        for row in &mut rows {
+            let Some(&app) = row["package"]
+                .as_str()
+                .and_then(|package| shown.get(package))
+            else {
+                continue;
+            };
+            row["state"] = json!(UPDATE_STATE);
+            row["to"] = json!(app.to);
+            row["aur"] = json!(true);
+            row["mark"] = json!(app.mark);
+        }
+        Ok(rows)
     }
 
     fn held_rows(
@@ -141,7 +187,9 @@ impl Pages<'_> {
                 && self.live.packages.is_foreign(package.name))
     }
 
-    fn installed_apps_by_package(&self) -> Result<HashMap<&str, AppIndex>, CatalogError> {
+    pub(crate) fn installed_apps_by_package(
+        &self,
+    ) -> Result<HashMap<&str, AppIndex>, CatalogError> {
         let mut apps = HashMap::new();
         for index in self.catalog.app_indexes() {
             let package = self.catalog.app(index)?.package;

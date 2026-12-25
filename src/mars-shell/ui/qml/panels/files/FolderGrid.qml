@@ -3,6 +3,7 @@ import QtQuick
 
 FolderView {
     id: folderGrid
+    cells: scroller
 
     readonly property int nameLines: 2
     readonly property int cell: browser.zoomed(Tokens.pickerCell)
@@ -12,6 +13,7 @@ FolderView {
 
     function reveal(index: int): void { scroller.reveal(index) }
     function itemAt(index: int): Item { return scroller.itemAt(index) }
+    function cellsUnder(at: point): CellsView { return scroller }
 
     ScrollGrid {
         id: scroller
@@ -21,6 +23,8 @@ FolderView {
         cellWidth: Math.max(folderGrid.cell, width / Math.max(1, Math.floor(width / folderGrid.cell)))
         cellHeight: folderGrid.pictureSize + 2 * Tokens.pad + folderGrid.nameLines * folderGrid.browser.zoomed(Tokens.title) + Tokens.relatedGap
         model: folderGrid.browser.rows
+        acceptedButtons: Qt.NoButton
+        cellInset: Tokens.menuPad / 2
         delegate: FileItem {
             id: cell
             required property var row
@@ -29,10 +33,14 @@ FolderView {
             browser: folderGrid.browser
             file: row
             visible: row.id !== ""
-            tintInset: Tokens.menuPad / 2
+            tintInset: scroller.cellInset
             tickReach: Qt.size(Tokens.groupGap + tick, Tokens.pad + tick)
             arrivingBox: Qt.rect((width - width * Tokens.arrivingCellLine) / 2, cellName.y + cellName.height,
                                  width * Tokens.arrivingCellLine, 0)
+            fileBox: {
+                const across = Math.max(picture.width, cellName.contentWidth)
+                return Qt.rect((width - across) / 2, picture.y, across, cellName.y + cellName.height - picture.y)
+            }
             nameSlot: renameSlot
             nameAlign: 0.5
             nameSize: cellName.size

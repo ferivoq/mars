@@ -2,6 +2,8 @@ use super::change::UPDATE_ALL_TITLE;
 use super::rows::Reason;
 use super::rows::row_reason;
 use super::*;
+use crate::aur::AurWaiting;
+use crate::installed::AurAnswer;
 
 fn printed(names: &[&str]) -> Vec<Printed> {
     names
@@ -111,4 +113,40 @@ fn a_packages_plan_installs_or_removes_named_packages_under_its_title() {
             "bad_request"
         );
     }
+}
+
+#[test]
+fn asks_keep_their_order_and_a_choice_knows_a_later_one_waits() {
+    let mut plans = KeptPlans::default();
+    let answer = AurAnswer {
+        waiting: &AurWaiting::default(),
+        reached: true,
+    };
+    let offer = AurOffer::made(&answer, &PackageDbs::default(), None);
+    plans.keep(KeptPlan {
+        plan: json!({"id": "plan-1", "kind": "update_all"}),
+        offer: Some(Arc::new(offer)),
+    });
+    let choice = || {
+        let args = json!({"plan": "plan-1", "bases": []});
+        Question::ChooseAur(AurChoice::asked(&args, &plans).unwrap())
+    };
+    let (asks, asked) = mpsc::channel();
+    let questions = [
+        choice(),
+        Question::Plan(Box::new(Change::UpdateAll), Filter::All),
+        choice(),
+    ];
+    for (call, question) in (1..).zip(questions) {
+        asks.send(Ask { call, question }).unwrap();
+    }
+    drop(asks);
+    let mut waiting = VecDeque::new();
+    let first = next_ask(&asked, &mut waiting).unwrap();
+    assert_eq!(first.call, 1);
+    assert!(waiting.iter().any(Ask::is_choice));
+    assert_eq!(next_ask(&asked, &mut waiting).unwrap().call, 2);
+    assert_eq!(next_ask(&asked, &mut waiting).unwrap().call, 3);
+    assert!(waiting.is_empty());
+    assert!(next_ask(&asked, &mut waiting).is_none());
 }

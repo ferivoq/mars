@@ -5,6 +5,7 @@ use jiff::tz::TimeZone;
 use serde_json::{Value, json};
 
 use super::history::Dictation;
+use crate::util::date_words;
 use crate::util::desktop::AppIndex;
 
 const ROWS_SHOWN: usize = 400;
@@ -28,7 +29,9 @@ fn day_name(then: &Zoned, today: Date) -> String {
     match (today - then.date()).get_days() {
         0 => "Today".into(),
         1 => "Yesterday".into(),
-        _ => then.strftime("%A %-d %B").to_string(),
+        _ => then
+            .strftime(date_words::long_weekday_and_day())
+            .to_string(),
     }
 }
 

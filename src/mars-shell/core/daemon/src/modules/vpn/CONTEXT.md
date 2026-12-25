@@ -225,6 +225,23 @@ the one validator is the helper's; `tools/vpnhelpercheck.py` (in `tools/check`) 
 `{added, message, skipped}`; `skipped` is "Skipped N that weren't WireGuard
 configs", which the CLI prints as its error.
 
+## Trusted networks (trusted_networks.rs)
+
+The firewall and the VPN share one list, and root's is the source
+(`/var/lib/mars/firewall-choices.json`, through `/run/mars/firewall.sock`): the firewall acts on it
+before anyone signs in. `vpn.json`'s `trusted` is this person's copy, so the keeper never waits on
+root. It is read again when root's file changes.
+
+- `vpn.trust` and `vpn.untrust` ask root first and copy only what it took. Trusting opens apps, so
+  it may bring an admin's password ask; that is why they wait for no `OneChange` turn meanwhile.
+- The first time, root has no choices: this module sends its list (`seed`), and the network joined
+  now with it unless Auto-Connect is in use, since trusting it would turn the VPN off there. With no
+  network joined yet, root waits for one, and so does this.
+- Without the root half (an older system, or a machine that isn't set up) the list is this copy
+  alone, as before.
+- The VPN trusts by name. The firewall also needs a password on the Wi-Fi: anyone can make an open
+  network with the same name.
+
 ## The keeper (keeper.rs, keeping.rs)
 
 `Keeper` is a state machine over `Network` (keeper_tests.rs runs it on a
@@ -235,7 +252,7 @@ act for vpn keeps it: a dev core logs that it doesn't.
 
 - Jobs run one at a time on the blocking pool (they run systemctl, ip, journalctl); wakes
   that come meanwhile wait for it to come back.
-- A job and an acting verb (all but `remove` and WARP's sign-up, which wait on a password) never run at once:
+- A job and an acting verb (all but `remove`, `trust` and WARP's sign-up, which wait on a password) never run at once:
   both take `OneChange`'s turn. Otherwise the keeper's start or reconnect reads `profile`
   saved by `up` before wg-quick has the interface, and starts the unit a second time.
 - Wakes: rtnetlink's link and IPv4/IPv6 rule groups (`ip monitor link rule`), `wifi.bar` changing (the

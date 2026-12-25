@@ -39,8 +39,7 @@ CameraWant::CameraWant(QObject *parent) : QObject(parent), m_retryAfter(kFirstRe
     connect(&m_link, &LineSocket::readyRead, this, &CameraWant::heard);
     connect(&m_link, &LineSocket::disconnected, this, &CameraWant::dropped);
     connect(&m_link, &LineSocket::errorOccurred, this, [this] {
-        if (!m_connected && !m_retry.isActive() &&
-            m_link.state() == LineSocket::UnconnectedState)
+        if (!m_connected && !m_retry.isActive() && m_link.state() == LineSocket::UnconnectedState)
             backOff();
     });
 }

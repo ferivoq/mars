@@ -11,7 +11,8 @@ constexpr int kAnyVersion = 0;
 constexpr int kCaseSensitive = 1;
 constexpr unsigned char kDarkModule = 0x01;
 
-struct FreeQrCode {
+struct FreeQrCode
+{
     void operator()(QRcode *code) const { QRcode_free(code); }
 };
 
@@ -31,8 +32,8 @@ QStringList QrMatrix::rowsOf(const QString &text) const
     if (text.isEmpty())
         return {};
     QByteArray bytes = text.toUtf8();
-    const std::unique_ptr<QRcode, FreeQrCode> code(
-        QRcode_encodeString(bytes.constData(), kAnyVersion, QR_ECLEVEL_M, QR_MODE_8, kCaseSensitive));
+    const std::unique_ptr<QRcode, FreeQrCode> code(QRcode_encodeString(
+        bytes.constData(), kAnyVersion, QR_ECLEVEL_M, QR_MODE_8, kCaseSensitive));
     bytes.fill('\0');
     if (!code)
         return {};

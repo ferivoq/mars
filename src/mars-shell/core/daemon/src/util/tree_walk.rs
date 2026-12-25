@@ -5,6 +5,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use rustix::fs::{AtFlags, Dir, FileType, Mode, OFlags, Stat};
+use rustix::io::Errno;
 
 pub const FOLDER_FLAGS: OFlags = OFlags::RDONLY
     .union(OFlags::DIRECTORY)
@@ -52,6 +53,10 @@ pub trait TreeVisitor {
 
     fn unreadable(&mut self, path: &Path);
 
+    fn avoids(&mut self, _folder: &Path, _name: &CStr) -> bool {
+        false
+    }
+
     fn left(&mut self, _folder: &Entry<'_>) -> ControlFlow<Self::Stop> {
         ControlFlow::Continue(())
     }
@@ -78,9 +83,13 @@ pub fn same_entry(fd: impl AsFd, stat: &Stat) -> bool {
         .is_ok_and(|opened| (opened.st_dev, opened.st_ino) == (stat.st_dev, stat.st_ino))
 }
 
-fn open_folder(parent: BorrowedFd<'_>, name: &CStr, stat: &Stat) -> Option<OwnedFd> {
-    let fd = rustix::fs::openat(parent, name, FOLDER_FLAGS, Mode::empty()).ok()?;
-    same_entry(&fd, stat).then_some(fd)
+fn open_folder(parent: BorrowedFd<'_>, name: &CStr, stat: &Stat) -> Result<OwnedFd, Errno> {
+    let fd = rustix::fs::openat(parent, name, FOLDER_FLAGS, Mode::empty())?;
+    if same_entry(&fd, stat) {
+        Ok(fd)
+    } else {
+        Err(Errno::STALE)
+    }
 }
 
 fn names_in(folder: BorrowedFd<'_>) -> Option<Vec<CString>> {
@@ -125,11 +134,17 @@ impl<V: TreeVisitor> Walk<'_, V> {
             return ControlFlow::Continue(());
         };
         for name in names {
-            let Ok(stat) = rustix::fs::statat(fd, name.as_c_str(), AtFlags::SYMLINK_NOFOLLOW)
-            else {
-                self.visitor
-                    .unreadable(&path.join(OsStr::from_bytes(name.as_bytes())));
+            if self.visitor.avoids(path, &name) {
                 continue;
+            }
+            let stat = match rustix::fs::statat(fd, name.as_c_str(), AtFlags::SYMLINK_NOFOLLOW) {
+                Ok(stat) => stat,
+                Err(Errno::NOENT) => continue,
+                Err(_) => {
+                    self.visitor
+                        .unreadable(&path.join(OsStr::from_bytes(name.as_bytes())));
+                    continue;
+                }
             };
             let entry = Entry {
                 folder: fd,
@@ -153,11 +168,14 @@ impl<V: TreeVisitor> Walk<'_, V> {
 
     fn subfolder(&mut self, entry: &Entry<'_>) -> ControlFlow<V::Stop> {
         let path = entry.path();
-        let Some(child) = open_folder(entry.folder, entry.name, entry.stat) else {
-            self.visitor.unreadable(&path);
-            return ControlFlow::Continue(());
-        };
-        self.folder(child.as_fd(), &path, entry.depth + 1)
+        match open_folder(entry.folder, entry.name, entry.stat) {
+            Ok(child) => self.folder(child.as_fd(), &path, entry.depth + 1),
+            Err(Errno::NOENT) => ControlFlow::Continue(()),
+            Err(_) => {
+                self.visitor.unreadable(&path);
+                ControlFlow::Continue(())
+            }
+        }
     }
 }
 

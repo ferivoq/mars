@@ -3,9 +3,9 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde_json::{Value, json};
 
+use crate::util::phone_number;
+
 const MOST_FINDS: usize = 6;
-const FEWEST_PHONE_DIGITS: usize = 10;
-const MOST_PHONE_DIGITS: usize = 15;
 const TRAILING_PUNCTUATION: &[char] = &['.', ',', ';', ':', '!', '?', ')', ']', '}', '\'', '"'];
 
 static LINK: LazyLock<Regex> = LazyLock::new(|| {
@@ -47,7 +47,10 @@ impl Find {
             Kind::Code | Kind::Link if is_link(&self.text) => Some(self.text.clone()),
             Kind::Link => Some(format!("https://{}", self.text)),
             Kind::Email => Some(format!("mailto:{}", self.text)),
-            Kind::Code | Kind::Phone => None,
+            Kind::Phone => {
+                phone_number::parse(&self.text).map(|phone| format!("tel:{}", phone.number))
+            }
+            Kind::Code => None,
         }
     }
 
@@ -72,11 +75,6 @@ fn trimmed(found: &str) -> &str {
     found.trim_end_matches(TRAILING_PUNCTUATION)
 }
 
-fn is_phone(found: &str) -> bool {
-    let digits = found.chars().filter(char::is_ascii_digit).count();
-    (FEWEST_PHONE_DIGITS..=MOST_PHONE_DIGITS).contains(&digits)
-}
-
 #[must_use]
 pub(super) fn finds_in(text: &str, codes: &[String]) -> Vec<Find> {
     let links = LINK
@@ -86,7 +84,7 @@ pub(super) fn finds_in(text: &str, codes: &[String]) -> Vec<Find> {
     let phones = PHONE
         .find_iter(text)
         .map(|m| (m.as_str().trim(), Kind::Phone))
-        .filter(|(phone, _)| is_phone(phone));
+        .filter(|(phone, _)| phone_number::has_phone_length(phone));
     let mut out: Vec<Find> = codes.iter().cloned().map(Find::code).collect();
     for (found, kind) in links.chain(emails).chain(phones) {
         if out.len() == MOST_FINDS {
@@ -136,14 +134,18 @@ mod tests {
 
     #[test]
     fn opens_what_it_can() {
-        let found = finds_in("www.rust-lang.org a@b.io", &["plain words".into()]);
+        let found = finds_in(
+            "www.rust-lang.org a@b.io +1 555 555 0100",
+            &["plain words".into()],
+        );
         let uris: Vec<Value> = found.iter().map(|f| f.json()["uri"].clone()).collect();
         assert_eq!(
             uris,
             [
                 Value::Null,
                 json!("https://www.rust-lang.org"),
-                json!("mailto:a@b.io")
+                json!("mailto:a@b.io"),
+                json!("tel:+15555550100")
             ]
         );
     }

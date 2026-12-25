@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Inbox
+GenericName=Messages
+Comment=Read and answer your chats and mail
+Exec=mars-shell open messages
+Icon=com.marslinux.inbox
+Terminal=false
+Categories=Network;InstantMessaging;Email;
+NoDisplay=true
+StartupNotify=false

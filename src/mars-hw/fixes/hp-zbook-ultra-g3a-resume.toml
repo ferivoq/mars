@@ -1,4 +1,6 @@
 name = "HP ZBook Ultra G3a 16, BIOS 01.01.07: resume"
+part = "Waking from sleep"
+summary = "It wakes at once, but is less protected from Thunderbolt devices until a firmware update."
 why = """
 Every resume froze the machine for about 80 s: on BIOS 01.01.07 the firmware's drive unlock
 writes into a buffer the IOMMU doesn't map, and the IOMMU blocks it until it times out.

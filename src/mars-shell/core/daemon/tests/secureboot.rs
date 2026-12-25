@@ -10,6 +10,7 @@ use std::fs;
 use std::io::BufRead;
 use std::io::BufReader;
 use std::io::Write;
+use std::os::unix::fs::symlink;
 use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
 use std::process;
@@ -99,30 +100,32 @@ impl Machine {
     }
 
     fn in_setup_mode(self) -> Machine {
-        self.efivar("SecureBoot", &[6, 0, 0, 0, 0]);
         self.efivar("SetupMode", &[6, 0, 0, 0, 1]);
         self.efivar(
             "OsIndicationsSupported",
             &[6, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
         );
+        self.efivar("SecureBoot", &[6, 0, 0, 0, 0]);
         self
     }
 
     fn efivar(&self, name: &str, bytes: &[u8]) {
         let efivars = self.root.join("sys/firmware/efi/efivars");
         fs::create_dir_all(&efivars).unwrap();
-        fs::write(efivars.join(format!("{name}-{GLOBAL}")), bytes).unwrap();
+        let written = efivars.join(format!("{name}.new"));
+        fs::write(&written, bytes).unwrap();
+        fs::rename(written, efivars.join(format!("{name}-{GLOBAL}"))).unwrap();
     }
 
     fn with_unreadable_firmware(self) -> Machine {
         let efivars = self.root.join("sys/firmware/efi/efivars");
-        fs::create_dir_all(efivars.join(format!("SecureBoot-{GLOBAL}"))).unwrap();
+        let variable = format!("SecureBoot-{GLOBAL}");
+        fs::create_dir_all(&efivars).unwrap();
+        symlink(&variable, efivars.join(&variable)).unwrap();
         self
     }
 
     fn firmware_readable_again(self) -> Machine {
-        let efivars = self.root.join("sys/firmware/efi/efivars");
-        fs::remove_dir(efivars.join(format!("SecureBoot-{GLOBAL}"))).unwrap();
         self.in_setup_mode()
     }
 

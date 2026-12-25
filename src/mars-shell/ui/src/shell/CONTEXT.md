@@ -93,8 +93,13 @@ Windows, layer surfaces, frame pacing and measuring: what QML can't do itself.
   BlurArea region (without the object, the whole box). Min and max size reach xdg_toplevel
   only before mapping: Hyprland clamps a floating window to new hints and re-centres it. A user's close only hides
   it (it reopens as it was, its last size kept). Its app id is its process's: the shell's
-  `com.marslinux.shell` (Inbox, Dictation, the file picker), or `com.marslinux.settings`,
-  `.store` or `.files` (dev builds add `.next-dev`); a window rule matches the id it maps with. Mapping it moves Hyprland's monitor focus (Qt asks
+  `com.marslinux.shell`, or `com.marslinux.settings`,
+  `.store` or `.files` (dev builds add `.next-dev`), unless it sets `appId`: the Inbox,
+  Dictation and the file picker live in the shell's process but are `com.marslinux.inbox`,
+  `.dictation` and `.picker` in every build, so the dock finds their entries and icons.
+  Qt gives every window the process's id as it makes the toplevel; AppSurface sets its own on
+  `surfaceRoleCreated`, before the first commit. Any later, Hyprland's first size and float rules
+  would miss it. A window rule matches the id it maps with. Mapping it moves Hyprland's monitor focus (Qt asks
   xdg-activation on show); tests give focus back.
 
 ## Blur (ext-background-effect-v1)
@@ -308,6 +313,10 @@ threaded loop hangs in `~QQuickWindow` when a layer surface's window is destroye
   window takes the screen's whole geometry, not only its size: at (0,0) Qt files it under the
   screen holding that point whatever `setScreen` said, and the lock surface is then asked for
   on that output.
+- With no output left (the last cable pulled with the lid shut), Qt lists a placeholder screen
+  with no name and no `wl_output`. `Shell` keeps it out of `outputs` and `bareOutputs`: a lock
+  surface asked for on it dereferences a null output, which kills the lock. The next real
+  screen gets its lock surface as any screen plugged in while locked does.
 - Hyprland 0.57: until our surfaces have drawn on
   every output it keeps drawing the desktop and its layers, then sends `locked` and draws only
   the lock (black under it). So whatever was on screen stays until our first frame: no black
@@ -318,6 +327,12 @@ threaded loop hangs in `~QQuickWindow` when a layer surface's window is destroye
   refused unless `misc:allow_session_lock_restore` is on (hypr's looknfeel.lua); with it, the
   next locker takes over, even from one still alive. A ui that starts while the compositor is
   locked (`session.compositor_locked`) locks at once (qml/lock).
+- A VT switch takes every keyboard away and brings it back (the kernel switches around each sleep
+  when a graphics driver asks for it, as NVIDIA's always does). Qt 6.12 then tells the app no
+  window has focus but keeps its own record of it, so the `enter` for the same window returns
+  early and every key is dropped: a lock has no other window to move focus to, and the right
+  password did nothing. `keyboardfocus.cpp` has the display look at its seat again whenever Qt
+  says no window has focus, which clears the record.
 - By hand, from a tty: `hyprctl --instance 0 eval 'hl.clear_crashed_lockscreen()'` clears the
   lock-died screen.
 

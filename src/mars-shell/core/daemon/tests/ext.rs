@@ -262,6 +262,8 @@ fn an_extensions_bar_item_and_panel_are_published_and_its_item_joins_the_bar() {
             "surface": "ext.probe",
             "name": "Probe",
             "summary": "",
+            "line": "",
+            "devices": "",
             "on": true,
             "unit": "mars-ext@probe.service",
             "slice": "app-mars\\x2dextensions-probe.slice",

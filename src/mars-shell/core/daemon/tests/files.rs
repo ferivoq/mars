@@ -14,7 +14,7 @@ use mars_core_proto::{Role, topic};
 use serde_json::json;
 
 const BIG_FOLDER_ENTRIES: usize = 20_000;
-const BIG_FOLDER_WAIT: Duration = Duration::from_secs(60);
+const BIG_FOLDER_WAIT: Duration = Duration::from_mins(1);
 
 #[test]
 fn folders_come_first_and_names_sort_as_people_read_them() {

@@ -6,9 +6,15 @@
 
 #include "picturematerial.h"
 
-LivePicture::LivePicture(QQuickItem *parent) : QQuickItem(parent) { setFlag(ItemHasContents); }
+LivePicture::LivePicture(QQuickItem *parent) : QQuickItem(parent)
+{
+    setFlag(ItemHasContents);
+}
 
-LivePicture::~LivePicture() { stopUsing(); }
+LivePicture::~LivePicture()
+{
+    stopUsing();
+}
 
 void LivePicture::setCapture(LiveCapture *capture)
 {
@@ -43,12 +49,30 @@ template <typename T> void LivePicture::reshape(T &member, const T &value)
     Q_EMIT shapeChanged();
 }
 
-void LivePicture::setRadius(qreal radius) { reshape(m_radius, radius); }
-void LivePicture::setClipRect(const QRectF &clip) { reshape(m_clip, clip); }
-void LivePicture::setClipRadius(qreal radius) { reshape(m_clipRadius, radius); }
-void LivePicture::setBandTop(qreal top) { reshape(m_bandTop, top); }
-void LivePicture::setBandBottom(qreal bottom) { reshape(m_bandBottom, bottom); }
-void LivePicture::setTint(const QColor &tint) { reshape(m_tint, tint); }
+void LivePicture::setRadius(qreal radius)
+{
+    reshape(m_radius, radius);
+}
+void LivePicture::setClipRect(const QRectF &clip)
+{
+    reshape(m_clip, clip);
+}
+void LivePicture::setClipRadius(qreal radius)
+{
+    reshape(m_clipRadius, radius);
+}
+void LivePicture::setBandTop(qreal top)
+{
+    reshape(m_bandTop, top);
+}
+void LivePicture::setBandBottom(qreal bottom)
+{
+    reshape(m_bandBottom, bottom);
+}
+void LivePicture::setTint(const QColor &tint)
+{
+    reshape(m_tint, tint);
+}
 
 void LivePicture::geometryChange(const QRectF &now, const QRectF &before)
 {
@@ -88,8 +112,7 @@ QSGNode *LivePicture::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
     auto *node = static_cast<QSGGeometryNode *>(old);
     if (!node) {
         node = new QSGGeometryNode;
-        node->setGeometry(
-            new QSGGeometry(QSGGeometry::defaultAttributes_TexturedPoint2D(), 4));
+        node->setGeometry(new QSGGeometry(QSGGeometry::defaultAttributes_TexturedPoint2D(), 4));
         node->setFlag(QSGNode::OwnsGeometry);
         node->setMaterial(new PictureMaterial);
         node->setFlag(QSGNode::OwnsMaterial);

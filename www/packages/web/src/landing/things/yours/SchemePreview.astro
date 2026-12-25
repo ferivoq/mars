@@ -1,0 +1,39 @@
+---
+import type { Scheme } from "~/theme/schemes";
+
+type Props = { scheme: Scheme };
+
+const { scheme } = Astro.props;
+---
+
+<span
+	aria-hidden="true"
+	class="squircle relative block aspect-[16/10] w-full overflow-hidden rounded-[10px]"
+	style={`background: ${scheme.bg}`}
+>
+	<span
+		class="absolute inset-x-[6%] top-[8%] h-[12%] rounded-[4px]"
+		style={`background: ${scheme.bgAlt}`}
+	/>
+	<span
+		class="squircle absolute top-[30%] left-[10%] h-[58%] w-[62%] rounded-[6px]"
+		style={`background: ${scheme.surface}`}
+	>
+		<span
+			class="absolute top-[18%] left-[12%] h-[12%] w-[46%] rounded-full"
+			style={`background: ${scheme.accent}`}
+		/>
+		<span
+			class="absolute top-[44%] left-[12%] h-[10%] w-[70%] rounded-full opacity-60"
+			style={`background: ${scheme.fg}`}
+		/>
+		<span
+			class="absolute top-[66%] left-[12%] h-[10%] w-[52%] rounded-full opacity-35"
+			style={`background: ${scheme.fg}`}
+		/>
+	</span>
+	<span
+		class="absolute right-[8%] bottom-[12%] size-[18%] rounded-full"
+		style={`background: ${scheme.accent}`}
+	/>
+</span>

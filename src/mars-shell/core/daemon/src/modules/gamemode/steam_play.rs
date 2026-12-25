@@ -1,6 +1,4 @@
-use std::fs;
 use std::ops::Range;
-use std::path::Path;
 
 use super::key_values;
 use super::key_values::Block;
@@ -12,46 +10,53 @@ const STEAM_PATH: [&str; 4] = ["InstallConfigStore", "Software", "Valve", "Steam
 const MAPPING: &str = "CompatToolMapping";
 const EVERY_OTHER_GAME: &str = "0";
 const TOOL_NAME: &str = "name";
-const DEFAULT_PRIORITY: &str = "75";
-const HAND_INSTALLED_GE: &str = "GE-Proton";
-const GE_TOOL_FILE: &str =
-    "usr/share/steam/compatibilitytools.d/proton-ge-custom/compatibilitytool.vdf";
-const GE_TOOL_PATH: [&str; 2] = ["compatibilitytools", "compat_tools"];
+const PRIORITY_OF_EVERY_OTHER_GAME: &str = "75";
+const PRIORITY_OF_ONE_GAME: &str = "250";
 
-#[must_use]
-pub(super) fn ge_proton(sysroot: &Path) -> Option<String> {
-    let text = fs::read_to_string(sysroot.join(GE_TOOL_FILE)).ok()?;
-    let tools = key_values::parse(&text)?.into_path(&text, &GE_TOOL_PATH)?;
-    tools
-        .pairs
-        .iter()
-        .find(|pair| matches!(pair.value, Value::Block(_)))
-        .map(|pair| text[pair.key.clone()].to_string())
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum For<'game> {
+    EveryOtherGame,
+    Game(&'game str),
+}
+
+impl For<'_> {
+    fn key(&self) -> &str {
+        match self {
+            For::EveryOtherGame => EVERY_OTHER_GAME,
+            For::Game(app_id) => app_id,
+        }
+    }
+
+    fn entry(&self, depth: usize, tool: &str) -> String {
+        let outer = tabs(depth);
+        let inner = tabs(depth + 1);
+        let key = self.key();
+        let priority = match self {
+            For::EveryOtherGame => PRIORITY_OF_EVERY_OTHER_GAME,
+            For::Game(_) => PRIORITY_OF_ONE_GAME,
+        };
+        format!(
+            "{outer}\"{key}\"\n{outer}{{\n{inner}\"{TOOL_NAME}\"\t\t\"{tool}\"\n{inner}\"config\"\t\t\"\"\n{inner}\"priority\"\t\t\"{priority}\"\n{outer}}}\n"
+        )
+    }
 }
 
 pub(super) struct SteamPlay {
     text: String,
-    steam: Option<Block>,
+    steam: Block,
 }
 
 struct Choice {
+    game: Range<usize>,
     whole: Range<usize>,
-    tool: Range<usize>,
-    every_other_game: bool,
-}
-
-fn tool_block(depth: usize, key: &str, tool: &str) -> String {
-    let outer = tabs(depth);
-    let inner = tabs(depth + 1);
-    format!(
-        "{outer}\"{key}\"\n{outer}{{\n{inner}\"{TOOL_NAME}\"\t\t\"{tool}\"\n{inner}\"config\"\t\t\"\"\n{inner}\"priority\"\t\t\"{DEFAULT_PRIORITY}\"\n{outer}}}\n"
-    )
+    depth: usize,
+    tool: Option<Range<usize>>,
 }
 
 impl SteamPlay {
     #[must_use]
     pub(super) fn parse(text: String) -> Option<SteamPlay> {
-        let steam = key_values::parse(&text)?.into_path(&text, &STEAM_PATH);
+        let steam = key_values::parse(&text)?.into_path(&text, &STEAM_PATH)?;
         Some(SteamPlay { text, steam })
     }
 
@@ -61,10 +66,7 @@ impl SteamPlay {
     }
 
     fn mapping(&self) -> Option<&Block> {
-        self.steam
-            .as_ref()?
-            .blocks_named(&self.text, MAPPING)
-            .next()
+        self.steam.blocks_named(&self.text, MAPPING).next()
     }
 
     fn choices(&self) -> Vec<Choice> {
@@ -78,7 +80,7 @@ impl SteamPlay {
                 let Value::Block(game) = &pair.value else {
                     return None;
                 };
-                let tool = game.texts_named(&self.text, TOOL_NAME).next()?;
+                let tool = game.texts_named(&self.text, TOOL_NAME).next();
                 let after_close = game.close + 1;
                 let end = if self.text[after_close..].starts_with('\n') {
                     after_close + 1
@@ -86,80 +88,71 @@ impl SteamPlay {
                     after_close
                 };
                 Some(Choice {
+                    game: pair.key.clone(),
                     whole: key_values::line_start(&self.text, pair.key.start)..end,
+                    depth: mapping.depth,
                     tool,
-                    every_other_game: pair.is_named(&self.text, EVERY_OTHER_GAME),
                 })
             })
             .collect()
     }
 
     #[must_use]
-    pub(super) fn default_tool(&self) -> Option<&str> {
+    pub(super) fn tool_for(&self, whom: For<'_>) -> Option<&str> {
+        self.choices_for(whom)
+            .find_map(|choice| Some(&self.text[choice.tool?]))
+            .filter(|tool| !tool.is_empty())
+    }
+
+    fn choices_for(&self, whom: For<'_>) -> impl Iterator<Item = Choice> {
         self.choices()
             .into_iter()
-            .find(|choice| choice.every_other_game)
-            .map(|choice| &self.text[choice.tool])
+            .filter(move |choice| self.text[choice.game.clone()] == *whom.key())
     }
 
     #[must_use]
-    pub(super) fn with_default(&self, tool: &str, on: bool) -> String {
-        let edits = if on {
-            self.made_default(tool)
-        } else {
-            self.unmade_default(tool)
-        };
+    pub(super) fn with(&self, whom: For<'_>, tool: Option<&str>) -> String {
+        let mut edits: Vec<Edit> = self
+            .choices_for(whom)
+            .map(|choice| match (tool, choice.tool) {
+                (Some(tool), Some(named)) => Edit {
+                    replaced: named,
+                    with: tool.to_string(),
+                },
+                (Some(tool), None) => Edit {
+                    replaced: choice.whole,
+                    with: whom.entry(choice.depth, tool),
+                },
+                (None, _) => Edit {
+                    replaced: choice.whole,
+                    with: String::new(),
+                },
+            })
+            .collect();
+        if let (true, Some(tool)) = (edits.is_empty(), tool) {
+            edits.push(self.added(whom, tool));
+        }
         key_values::edited(&self.text, edits)
     }
 
-    fn made_default(&self, tool: &str) -> Vec<Edit> {
-        let Some(steam) = &self.steam else {
-            return Vec::new();
+    fn added(&self, whom: For<'_>, tool: &str) -> Edit {
+        let (at, with) = if let Some(mapping) = self.mapping() {
+            (
+                mapping.line_start_of_close(&self.text),
+                whom.entry(mapping.depth, tool),
+            )
+        } else {
+            let outer = tabs(self.steam.depth);
+            let entry = whom.entry(self.steam.depth + 1, tool);
+            (
+                self.steam.line_start_of_close(&self.text),
+                format!("{outer}\"{MAPPING}\"\n{outer}{{\n{entry}{outer}}}\n"),
+            )
         };
-        let Some(mapping) = self.mapping() else {
-            let at = steam.line_start_of_close(&self.text);
-            let depth = steam.depth;
-            let with = format!(
-                "{outer}\"{MAPPING}\"\n{outer}{{\n{entry}{outer}}}\n",
-                outer = tabs(depth),
-                entry = tool_block(depth + 1, EVERY_OTHER_GAME, tool),
-            );
-            return vec![Edit {
-                replaced: at..at,
-                with,
-            }];
-        };
-        let choices = self.choices();
-        let mut edits: Vec<Edit> = choices
-            .iter()
-            .filter(|choice| {
-                let chosen = &self.text[choice.tool.clone()];
-                chosen != tool && (choice.every_other_game || chosen.starts_with(HAND_INSTALLED_GE))
-            })
-            .map(|choice| Edit {
-                replaced: choice.tool.clone(),
-                with: tool.to_string(),
-            })
-            .collect();
-        if !choices.iter().any(|choice| choice.every_other_game) {
-            let at = mapping.line_start_of_close(&self.text);
-            edits.push(Edit {
-                replaced: at..at,
-                with: tool_block(mapping.depth, EVERY_OTHER_GAME, tool),
-            });
+        Edit {
+            replaced: at..at,
+            with,
         }
-        edits
-    }
-
-    fn unmade_default(&self, tool: &str) -> Vec<Edit> {
-        self.choices()
-            .into_iter()
-            .filter(|choice| choice.every_other_game && self.text[choice.tool.clone()] == *tool)
-            .map(|choice| Edit {
-                replaced: choice.whole,
-                with: String::new(),
-            })
-            .collect()
     }
 }
 
@@ -175,62 +168,61 @@ mod tests {
     }
 
     #[test]
-    fn making_it_the_default_adds_the_every_other_game_entry_and_moves_hand_installed_ge() {
-        let on = config(CONFIG).with_default(GE, true);
-        let expected = CONFIG
-            .replace("\"GE-Proton10-29\"", "\"Proton-GE\"")
-            .replace(
-                "\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\t\"AutoUpdate",
-                "\t\t\t\t\t}\n\t\t\t\t\t\"0\"\n\t\t\t\t\t{\n\t\t\t\t\t\t\"name\"\t\t\"Proton-GE\"\n\t\t\t\t\t\t\"config\"\t\t\"\"\n\t\t\t\t\t\t\"priority\"\t\t\"75\"\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\t\"AutoUpdate",
-            );
+    fn a_default_is_added_beside_the_choices_of_single_games() {
+        let before = config(CONFIG);
+        assert_eq!(before.tool_for(For::EveryOtherGame), None);
+        assert_eq!(before.tool_for(For::Game("728880")), Some("proton_hotfix"));
+        let on = before.with(For::EveryOtherGame, Some(GE));
+        let expected = CONFIG.replace(
+            "\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\t\"AutoUpdate",
+            "\t\t\t\t\t}\n\t\t\t\t\t\"0\"\n\t\t\t\t\t{\n\t\t\t\t\t\t\"name\"\t\t\"Proton-GE\"\n\t\t\t\t\t\t\"config\"\t\t\"\"\n\t\t\t\t\t\t\"priority\"\t\t\"75\"\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\t\"AutoUpdate",
+        );
         assert_eq!(on, expected);
-        assert_eq!(config(&on).default_tool(), Some(GE));
-        assert_eq!(config(&on).with_default(GE, true), on);
+        assert_eq!(config(&on).tool_for(For::EveryOtherGame), Some(GE));
+        assert_eq!(config(&on).with(For::EveryOtherGame, Some(GE)), on);
+        assert_eq!(config(&on).with(For::EveryOtherGame, None), CONFIG);
     }
 
     #[test]
-    fn an_other_default_is_replaced_and_other_games_choices_are_kept() {
-        let with_default = config(CONFIG).with_default("proton_experimental", true);
-        let on = config(&with_default).with_default(GE, true);
-        assert_eq!(config(&on).default_tool(), Some(GE));
-        assert!(on.contains("\"proton_hotfix\""));
+    fn one_game_is_moved_added_or_taken_out_and_the_rest_is_kept() {
+        let before = config(CONFIG);
+        assert_eq!(
+            before.with(For::Game("728880"), Some(GE)),
+            CONFIG.replace("proton_hotfix", GE)
+        );
+        let added = before.with(For::Game("70"), Some("proton_9"));
+        assert_eq!(config(&added).tool_for(For::Game("70")), Some("proton_9"));
+        assert!(added.contains("\"70\"\n") && added.matches("\"250\"").count() == 3);
+        assert_eq!(config(&added).with(For::Game("70"), None), CONFIG);
+        assert_eq!(before.with(For::Game("70"), None), CONFIG);
     }
 
     #[test]
-    fn taking_it_away_removes_only_its_own_default() {
-        let on = config(CONFIG).with_default(GE, true);
-        let off = config(&on).with_default(GE, false);
-        assert_eq!(off, CONFIG.replace("\"GE-Proton10-29\"", "\"Proton-GE\""));
-        assert_eq!(config(&off).default_tool(), None);
-
-        let other = config(CONFIG).with_default("proton_experimental", true);
-        assert_eq!(config(&other).with_default(GE, false), other);
+    fn a_game_without_a_tools_name_has_no_choice_and_can_get_one() {
+        for nameless in [
+            CONFIG.replace("proton_hotfix", ""),
+            CONFIG.replace("\t\t\t\t\t\t\"name\"\t\t\"proton_hotfix\"\n", ""),
+        ] {
+            let before = config(&nameless);
+            assert_eq!(before.tool_for(For::Game("728880")), None);
+            let chosen = before.with(For::Game("728880"), Some(GE));
+            assert_eq!(chosen, CONFIG.replace("proton_hotfix", GE));
+        }
     }
 
     #[test]
     fn a_steam_block_without_a_mapping_gets_one() {
         let text = "\"InstallConfigStore\"\n{\n\t\"Software\"\n\t{\n\t\t\"Valve\"\n\t\t{\n\t\t\t\"Steam\"\n\t\t\t{\n\t\t\t}\n\t\t}\n\t}\n}\n";
-        let on = config(text).with_default(GE, true);
-        assert_eq!(config(&on).default_tool(), Some(GE));
+        let on = config(text).with(For::EveryOtherGame, Some(GE));
+        assert_eq!(config(&on).tool_for(For::EveryOtherGame), Some(GE));
         assert!(on.contains("\n\t\t\t\t\"CompatToolMapping\"\n\t\t\t\t{\n\t\t\t\t\t\"0\"\n"));
+        assert_eq!(config(text).with(For::EveryOtherGame, None), text);
     }
 
     #[test]
-    fn the_ge_tool_is_named_by_its_own_file() {
-        let root =
-            std::env::temp_dir().join(format!("mars-core-steam-play-{}", std::process::id()));
-        if root.exists() {
-            fs::remove_dir_all(&root).unwrap();
+    fn a_file_without_steams_own_block_is_not_read() {
+        for other in ["", "\"InstallConfigStore\"\n{\n}\n"] {
+            assert!(SteamPlay::parse(other.to_string()).is_none(), "{other}");
         }
-        assert_eq!(ge_proton(&root), None);
-        let file = root.join(GE_TOOL_FILE);
-        fs::create_dir_all(file.parent().unwrap()).unwrap();
-        fs::write(
-            &file,
-            "\"compatibilitytools\"\n{\n  \"compat_tools\"\n  {\n    \"Proton-GE\" // Internal name of this tool\n    {\n      \"install_path\" \".\"\n      \"display_name\" \"Proton-GE\"\n    }\n  }\n}\n",
-        )
-        .unwrap();
-        assert_eq!(ge_proton(&root).as_deref(), Some(GE));
-        fs::remove_dir_all(&root).unwrap();
     }
 }

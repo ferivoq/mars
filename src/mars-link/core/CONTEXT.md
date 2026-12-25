@@ -8,7 +8,7 @@ hear back through `Notice`s.
 
 ## Shape
 
-- `Node::start(NodeConfig { state_dir, name, direct_group })` (inside a tokio runtime) opens the
+- `Node::start(NodeConfig { state_dir, name, direct_group, longest_between_rounds })` (inside a tokio runtime) opens the
   store, binds the link listener and the beacon sender, and returns the node, a cloneable
   `NodeHandle` and the `Notices` receiver (`recv().await`). `Node::run` is the hub loop; dropping it stops
   everything. `direct_group` is the laptop's Wi-Fi Direct group (name, passphrase), put into
@@ -47,7 +47,8 @@ hear back through `Notice`s.
   otherwise size-optimised release profile: at "s" one core sealed and opened 130 MB/s, at 3
   about 500.
 - Links are kept per device and per `Via`: at most one network link and one cable link, both
-  up at once. `send` goes over the best (cable, then network, then Bluetooth); when the cable goes
+  up at once. `send` refuses a message over `MAX_MESSAGE_LEN`, which would end the link at the
+  other side, and goes over the best (cable, then network, then Bluetooth); when the cable goes
   the network link is already there, so the device never shows as unlinked. A Bluetooth link
   only stands in until another comes: it isn't made beside one, and gives way to one. A new handshake over the same `Via`
   replaces the old link. Messages from the two links are not ordered against each other.
@@ -55,7 +56,8 @@ hear back through `Notice`s.
   `PairingCodeChanged { code }`, `Message { peer, message }`. Messages are opaque bytes here; the packet format above them
   belongs to the callers.
 - The notice queue is bounded without losing anything that matters (`notices.rs`). Messages
-  (file chunks, display input, audio) are never dropped: at most 256 wait for the caller, and a
+  (file chunks, display input, audio) are never dropped: at most 256 places wait for the caller,
+  a message taking one per 128 KiB it holds (`places_for`), so 32 MiB at most, and a
   link's reader takes a place before passing one to the hub and waits when there is none, so a
   slow caller slows the sender through TCP instead of filling memory. The hub itself never
   waits on the caller, and once the caller drops `Notices` everything is let go as before. `DevicesChanged` right after a waiting `DevicesChanged` is folded into
@@ -90,10 +92,29 @@ hear back through `Notice`s.
   apps can't bind netlink, naming the Wi-Fi network it is on: see "Other subnets").
 - Joining a network restarts announcing: a beacon per pair without a network link to each
   network's broadcast address and the pair's last address, at that pair's beacon port, every 2 s
-  doubling to 5 min, stopping once every pair has one (a cabled device still gets a network link,
-  so pulling the cable loses nothing). A lost link restarts it too.
-- `look_now` (a person pressed "look again" on either end) reads the networks again and restarts
+  doubling to the caller's `longest_between_rounds`, stopping once every pair has one (a cabled device still gets a network link,
+  so pulling the cable loses nothing). A lost link restarts it too, and so does an interface
+  running again with the address it had (`Interfaces::running`, host-only bridges left out, since
+  a container starting is no network joined): the network list never
+  changed then, and links through it are left to live or die by themselves.
+- The laptop's rounds stay 30 s apart because a device that rejoins behind a one-way router can't
+  say so, and the datagram to its last address is what finds it. So an address inside the direct
+  group is never kept as the last one: broadcast already reaches the group. (Only the laptop
+  knows which interface the group is on; a device keeps the laptop's group address.) The app's slow to
+  5 min: a device knows when it joins and looks then. Only the sweep of other subnets, hundreds of
+  datagrams, slows to 5 min (`Announcing`: `rounds` and `sweeps` each have their own pace).
+- A device without a network link telling other networks than it last told (it joined one while
+  linked over Bluetooth) restarts announcing too, also when the laptop knew them all. Leaving a
+  network tells an empty list, so coming back to the same one is a change.
+- `look_now` (a person pressed "look again" on either end, or the app joined a network) reads the networks again and restarts
   announcing at once, whatever changed: the next round goes out now, then 2 s doubling as above.
+- `nearby(peer)` (the caller saw a Bluetooth connection to that paired device: the daemon when
+  one comes up, the app each time `Nearby` tries): with no network link to it, one round goes
+  out now and the pace stays as it was, at most once per 2 minutes per device (`NearbyLooks`),
+  since a sleeping device's Bluetooth link can come and go every few seconds. A phone on Wi-Fi
+  was seen to answer a round only while awake (six rounds 5 minutes apart unanswered, the next
+  answered in a second once it was in hand; why is not known); a Bluetooth connection coming up
+  is when it is likely awake.
 - A dead network link is noticed three ways. The stream ends or fails (the other side closed it,
   or its interface went away). A local network disappearing ends every network link to a peer
   inside it at once: the laptop's direct group restarting takes `ap0`'s address away, and
@@ -144,11 +165,11 @@ main one. Each side remembers that a subnet exists, never an address (DHCP moves
   gateway's address isn't resolved. No SSID: the core can't read it, and the gateway's hardware
   address with the subnet already tells networks apart. No default route: no place, nothing
   kept or reached.
-- Reaching: each announce round, with any pair unlinked, every host of the place's kept subnets
+- Reaching: each sweep, with any pair unlinked, every host of the place's kept subnets
   (skipping any overlapping a local network) gets each unlinked pair's sealed announce at that
   pair's beacon port, from the sending socket, paced over about a second (`BeaconSockets::sweep`;
-  a new round cancels one still going). A /24 is 254 datagrams of ~100 bytes per pair. Same
-  schedule as broadcasts: 2 s doubling to 5 min, restarted on joining a network, a new place or
+  a new sweep cancels one still going). A /24 is 254 datagrams of ~100 bytes per pair. The pace
+  starts as the rounds' does but slows further: 2 s doubling to 5 min, restarted on joining a network, a new place or
   a lost link, stopped when all are linked.
 - Across a router that passes main to guest only: the laptop's announce reaches the device, the
   device answers back from its listening socket (rule 2 above), the reply passes as return
@@ -197,8 +218,9 @@ it. No greetings: nothing reopens a Bluetooth channel under a waiting read.
 - `open_bluetooth` refuses with `LinkFailed::AlreadyLinked` while the device has a Cable or
   Network link, checked when it starts and again once the handshake is done, so the device opens
   one only with no other link. A Bluetooth link the laptop answers while it still holds a Network
-  link (dead, not yet noticed by keepalive) ends that Network link there and restarts
-  announcing. A new Cable or Network link ends the Bluetooth one.
+  link (dead, not yet noticed by keepalive) ends that Network link there. Every new Bluetooth
+  link to a peer without a Network link restarts announcing on both sides: the other end is
+  awake and here. A new Cable or Network link ends the Bluetooth one.
 - The link carries the device's networks as any link does: the laptop keeps the subnet and
   looks at once (a newly learned subnet restarts announcing), dials the device across a
   one-way router, and the Bluetooth link gives way.
@@ -223,7 +245,8 @@ Two halves, one per role; both end in the same `add_pair` (store, beacon ports, 
   the laptop joins the group first and pairs over it). The first message sealed with the secret raises
   `PairingRequest`; strangers and wrong secrets are dropped silently and the window stays open.
   `answer_pairing(true)` stores the pair, with the address it came from as the first place to
-  beacon. The name sent back is the one given to `Node::start` (the daemon passes the hostname).
+  beacon. The name sent back is the one given to `Node::start`, or since then to
+  `NodeHandle::set_name`.
   The request's `description` is the device's bytes as given (proto CONTEXT.md, empty from an
   old app). While a request waits, its connection is watched: the device closing it (the person
   backed out, the app died) ends the window (`PairingEnded`), so a later Pair can't store a

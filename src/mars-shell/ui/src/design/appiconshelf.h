@@ -7,7 +7,8 @@
 
 #include "appiconjudge.h"
 
-struct AppIconAsked {
+struct AppIconAsked
+{
     QString look;
     QString file;
     qint64 modified = 0;
@@ -27,7 +28,8 @@ public:
     QImage picture(const AppIconAsked &asked);
 
 private:
-    struct Judged {
+    struct Judged
+    {
         appicon::Verdict verdict;
         QColor ground;
     };

@@ -10,7 +10,7 @@ ListRow {
     property string path: ""
     property bool opens: true
     property string into: opens ? path : ""
-    property bool here: opens && path === browser.folder && !browser.searching && !browser.elsewhere
+    property bool here: opens && path === browser.target && !browser.searching && !browser.elsewhere
     property var choices: []
     property bool busy: false
     property alias trail: label.trailing
@@ -24,7 +24,9 @@ ListRow {
 
     padX: Tokens.relatedGap
     Accessible.name: name
-    selected: carry.hot || here
+    selected: here
+    taking: carry.lit
+    cueing: carry.cueing
     onMenuAsked: if (choices.length > 0) offerChoices(width / 2, height)
 
     NewWindowTap {
@@ -55,6 +57,7 @@ ListRow {
         anchors.fill: parent
         browser: placeRow.browser
         into: placeRow.into
+        opens: placeRow.opens && placeRow.into === placeRow.path
     }
     SecondaryTap {
         enabled: placeRow.choices.length > 0

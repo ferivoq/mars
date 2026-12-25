@@ -4,8 +4,10 @@
 #include <QQmlEngine>
 #include <QWindow>
 
-class SessionLockGrant {};
-class SessionLockShell {};
+class SessionLockGrant
+{};
+class SessionLockShell
+{};
 
 SessionLock *SessionLock::instance()
 {

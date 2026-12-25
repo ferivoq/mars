@@ -18,7 +18,13 @@ mars-power.socket runs this once per connection (wheel may connect). It reads on
                                                          only a type the file lists.
   /sys/class/firmware-attributes/samsung-galaxybook/attributes/NAME/current_value    0 or 1
 
-The kernel creates these files root-only, and each laptop maker's driver adds its own later
+  hibernate-after SECONDS                                2 hours, 6, 12 or a day; or "never". Not a
+                                                         kernel file: how long a sleep on battery
+                                                         lasts before it hibernates, kept in
+                                                         HIBERNATE_FILE for systemd-sleep, which
+                                                         reads it at each sleep
+
+The kernel creates the files above root-only, and each laptop maker's driver adds its own later
 with nothing udev can match (a battery's charge limit sends no event), so a permission rule
 only ever worked for the one driver it named. Nothing else can be written through here, and
 only values this machine offers: a mode must be in platform_profile_choices, a charge type
@@ -45,6 +51,11 @@ NO_LIMIT_TYPE = "Standard"
 SETTABLE_LIMIT_TYPE = "Custom"
 FIXED_LIMIT_TYPE = "Long_Life"
 REQUEST_BYTES = 512
+HIBERNATE_AFTER = "hibernate-after"
+HIBERNATE_DELAYS = ("7200", "21600", "43200", "86400")
+HIBERNATE_NEVER = "never"
+HIBERNATE_FILE = "/etc/systemd/sleep.conf.d/zz-mars-hibernate.conf"
+HIBERNATE_HEAD = "# Written from Settings > Lock & Sleep. The name sorts after mars.conf, so it wins.\n[Sleep]\n"
 
 
 def listed(file: str) -> list[str]:
@@ -93,8 +104,30 @@ def written(file: str, value: str) -> str:
     return "ok"
 
 
+def hibernates(after: str) -> str:
+    """Keeps when a sleep hibernates. Never is no suspend-then-hibernate: mars-sleep then suspends."""
+    if after == HIBERNATE_NEVER:
+        line = "AllowSuspendThenHibernate=no"
+    elif after in HIBERNATE_DELAYS:
+        line = f"HibernateDelaySec={after}"
+    else:
+        return "refused: not a time to hibernate after"
+    fresh = f"{HIBERNATE_FILE}.new"
+    try:
+        os.makedirs(os.path.dirname(HIBERNATE_FILE), mode=0o755, exist_ok=True)
+        with open(fresh, "w", encoding="ascii") as chosen:
+            chosen.write(f"{HIBERNATE_HEAD}{line}\n")
+        os.chmod(fresh, 0o644)
+        os.replace(fresh, HIBERNATE_FILE)
+    except OSError as error:
+        return error.strerror
+    return "ok"
+
+
 def answer(request: str) -> str:
     file, _, value = request.rstrip("\n").partition(" ")
+    if file == HIBERNATE_AFTER:
+        return hibernates(value)
     if not allowed(file, value):
         return "refused: not a power setting this machine offers"
     return written(file, value)

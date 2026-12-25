@@ -65,6 +65,14 @@ qreal VideoFeed::splitWithin(const QRectF &) const
     return -1;
 }
 
+void VideoFeed::setReadsCodes(bool readsCodes)
+{
+    if (readsCodes == m_readsCodes)
+        return;
+    m_readsCodes = readsCodes;
+    Q_EMIT readsCodesChanged();
+}
+
 QSGNode *VideoFeed::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 {
     delete old;
@@ -85,4 +93,7 @@ void VideoFeed::playOrStop() {}
 void VideoFeed::followWindow(QQuickWindow *) {}
 void VideoFeed::frameArrived(QSize) {}
 void VideoFeed::setShowing(bool) {}
-VideoStream::Direction VideoFeed::direction() const { return VideoStream::Direction::Upright; }
+VideoStream::Direction VideoFeed::direction() const
+{
+    return VideoStream::Direction::Upright;
+}

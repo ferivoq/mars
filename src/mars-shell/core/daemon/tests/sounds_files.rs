@@ -10,7 +10,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::process;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::{Core, LONG_WAIT, calls, eventually, logging_script, remove_dir_if_present, snap};
 use mars_core_proto::Role;
@@ -35,6 +35,10 @@ const PLAYS_FOR_A_WHILE: &str = "case \"$*\" in *s16le*)
     exit 1;;
 esac
 echo out_time_us=100000";
+
+const RINGING: &str = "ringing";
+const PLAYS_UNTIL_STOPPED: &str = "echo $$ > \"$(dirname \"$0\")/ringing\"
+exec sleep 30";
 
 struct Machine {
     root: PathBuf,
@@ -113,6 +117,11 @@ impl Machine {
         core
     }
 
+    fn ringing_player(&self) -> Option<u32> {
+        let written = fs::read_to_string(self.bin().join(RINGING)).ok()?;
+        written.trim().parse().ok()
+    }
+
     fn times_called(&self, what: &str) -> usize {
         calls(&self.bin())
             .iter()
@@ -142,6 +151,53 @@ fn a_core_without_a_catalog_keeps_the_sounds_on_disk() {
 
     assert!(machine.message_sound().exists());
     assert_eq!(fs::read_to_string(&index).unwrap(), listed);
+}
+
+fn still_runs(process: u32) -> bool {
+    let Ok(stat) = fs::read_to_string(format!("/proc/{process}/stat")) else {
+        return false;
+    };
+    let state = stat.rsplit(')').next().unwrap_or_default().trim_start();
+    !state.starts_with('Z')
+}
+
+#[test]
+fn a_ring_plays_one_copy_at_a_time_until_it_is_stopped() {
+    let machine = Machine::new("ring");
+    logging_script(&machine.bin(), "pw-play", PLAYS_UNTIL_STOPPED);
+    let core = machine.core_with_its_sounds_placed();
+    let mut ctl = core.client(Role::Ctl);
+
+    ctl.call("sounds.ring", json!({"event": "message"}))
+        .unwrap()
+        .unwrap();
+    eventually(LONG_WAIT, || machine.ringing_player().is_some());
+    let player = machine.ringing_player().unwrap();
+    ctl.call("sounds.ring", json!({"event": "message"}))
+        .unwrap()
+        .unwrap();
+    assert!(still_runs(player));
+
+    ctl.call("sounds.ring", json!({"event": "message", "stop": true}))
+        .unwrap()
+        .unwrap();
+    eventually(LONG_WAIT, || !still_runs(player));
+    assert_eq!(machine.times_called("pw-play"), 1);
+}
+
+#[test]
+fn a_ring_with_a_short_sound_leaves_a_pause_before_it_plays_again() {
+    let machine = Machine::new("short-ring");
+    let core = machine.core_with_its_sounds_placed();
+    let mut ctl = core.client(Role::Ctl);
+
+    ctl.call("sounds.ring", json!({"event": "message"}))
+        .unwrap()
+        .unwrap();
+    eventually(LONG_WAIT, || machine.times_called("pw-play") == 1);
+    let first = Instant::now();
+    eventually(LONG_WAIT, || machine.times_called("pw-play") == 2);
+    assert!(first.elapsed() > Duration::from_secs(2));
 }
 
 #[test]

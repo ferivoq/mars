@@ -7,7 +7,7 @@ Appear {
     required property string kind
     required property real level
 
-    readonly property bool levelled: lastKind === "volume" || lastKind === "mute" || lastKind === "brightness"
+    readonly property bool levelled: lastKind === "volume" || lastKind === "mute" || lastKind === "brightness" || lastKind === "keyboard"
     readonly property real pillWidth: 104
     readonly property real pillHeight: 22
     readonly property real track: 3
@@ -17,10 +17,11 @@ Appear {
     readonly property bool playing: lastKind === "next" || lastKind === "previous" || lastKind === "play" || lastKind === "pause"
     readonly property var glyphs: ({
         volume: Tokens.glyphSound, mute: Tokens.glyphSoundMute, brightness: Tokens.glyphBrightness, mic: Tokens.glyphMic, "mic-off": Tokens.glyphMicOff,
+        keyboard: Tokens.glyphKeyboard, camera: Tokens.glyphCamera, "camera-off": Tokens.glyphCamera,
         touchpad: Tokens.glyphTrackpad, "touchpad-off": Tokens.glyphTouchpadOff, next: Tokens.glyphSkipNext, previous: Tokens.glyphSkipPrevious,
         play: Tokens.glyphPlay, pause: Tokens.glyphPause
     })
-    readonly property var words: ({ mic: "On", "mic-off": "Off", touchpad: "On", "touchpad-off": "Off" })
+    readonly property var words: ({ camera: "On", "camera-off": "Off", mic: "On", "mic-off": "Off", touchpad: "On", "touchpad-off": "Off" })
     property string lastKind
 
     shown: kind !== ""

@@ -171,8 +171,7 @@ mod tests {
             .spawn()
             .unwrap();
         let pid = rustix::process::Pid::from_raw(i32::try_from(child.id()).unwrap()).unwrap();
-        let pidfd =
-            rustix::process::pidfd_open(pid, rustix::process::PidfdFlags::empty()).unwrap();
+        let pidfd = rustix::process::pidfd_open(pid, rustix::process::PidfdFlags::empty()).unwrap();
         let store = AskingApp::of_the_shell("Store", "com.marslinux.store");
         let pidfd = Arc::new(pidfd);
         name_process(Arc::clone(&pidfd), store.clone());

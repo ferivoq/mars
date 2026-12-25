@@ -1,3 +1,4 @@
+use crate::ZoneNames;
 use std::collections::BTreeMap;
 
 use serde_json::Value;
@@ -250,6 +251,7 @@ fn the_catalog_and_log_targets_are_facts_with_their_lists_at_the_top() {
         zones: vec![CatalogZone {
             id: "Europe/Berlin".to_owned(),
             country_code: "DE".to_owned(),
+            names: ZoneNames::default(),
         }],
         locales: vec!["de_DE.UTF-8".to_owned()],
         themes: vec![CatalogTheme {

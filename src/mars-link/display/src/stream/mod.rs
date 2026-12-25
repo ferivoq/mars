@@ -3,6 +3,7 @@ pub mod pictures;
 mod pointing;
 mod running;
 mod stylus;
+pub mod video_encoder;
 mod wayland;
 
 use std::os::fd::OwnedFd;
@@ -39,6 +40,10 @@ pub enum StreamError {
     Picture(#[from] pictures::PictureError),
     #[error(transparent)]
     Encoder(#[from] encoder::EncoderError),
+    #[error("the Mars shell isn't running")]
+    NoShell,
+    #[error("{0}")]
+    NoVideoEncoder(String),
     #[error("{0}")]
     Os(#[from] rustix::io::Errno),
     #[error("{0}")]
@@ -101,6 +106,9 @@ impl Stream {
                     Ok(()) => Ended::Stopped,
                     Err(error) => {
                         log::warn!("the display stream ended: {error}");
+                        if matches!(error, StreamError::Encoder(_)) {
+                            video_encoder::forget();
+                        }
                         Ended::Failed(error.to_string())
                     }
                 };

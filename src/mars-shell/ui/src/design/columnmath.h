@@ -2,7 +2,8 @@
 
 namespace columns {
 
-struct Limits {
+struct Limits
+{
     double least, most, rowRoom;
 };
 
