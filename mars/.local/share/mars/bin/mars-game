@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
+# learn: Games: Start a Steam game with the settings from Settings > Play
+#   mars-game %command%   In a game's Steam launch options
+#   unlisted
 """mars-game: start a game the way Settings > Play says to.
 
 Settings > Play puts it in every game's Steam launch options; by hand it goes there too
 (Properties > General > Launch options):
 
-learn: Games: Start a Steam game with the settings from Settings > Play
-  mars-game %command%   in a game's Steam launch options
+  mars-game %command%
 
 It reads [game_mode] in ~/.config/mars/settings.toml, and [game_mode.games.APPID] for what one
 game does differently (Steam says which game it is in SteamAppId):

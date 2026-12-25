@@ -2,9 +2,16 @@
 # Bring this machine fully up to date: pull the dotfiles, upgrade the system, run setup.sh.
 # Installed from packages (no checkout), Mars comes with the system upgrade: there is nothing
 # to pull, and mars-refresh puts what pacman installed into effect instead of setup.sh.
-# learn: Everyday: Bring everything up to date
-#   update   pull the dotfiles (from a checkout), upgrade the system, set it up again, then ask
-#            which apps from the AUR to update
+# learn: Apps and updates: Update Mars and your apps
+#   update   Asks before it updates apps from the AUR. Needs your password.
+#   search: upgrade
+#   sample: update
+#   prints:   [green ✓] System  [dim 14 packages upgraded · 1m12s]
+#   prints:   [green ✓] Mars  [dim the update is in effect · 4s]
+#   prints:
+#   prints:   Update took 1m16s
+# It pulls the dotfiles (from a checkout), upgrades the system, sets it up again, then asks which
+# apps from the AUR to update.
 # Run it in a terminal, as yourself. It asks for your password up front, then runs without
 # questions (pacman --noconfirm) until the system is updated. Each step's output goes to the
 # log below; the terminal shows a spinner with the step's latest line, then a summary (a failed

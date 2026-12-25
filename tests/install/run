@@ -395,6 +395,18 @@ if command -v zsh >/dev/null; then
   got=$(HOME=$tmp/zsh-home MARS_PREFIX=$tmp/zsh-prefix zsh -f -c "source $tmp/zsh-home/.zshrc; print -r -- \$order; alias hi")
   expect "~/.zshrc loads Mars's setup, then its aliases, then the person's lines" \
     test "$got" = "$(printf 'setup aliases mine\nhi=mars')"
+  # shellcheck disable=SC2016
+  typed='mars-link send $(touch never) `touch never` --to '
+  printf '%s' "$typed" >"$tmp/zsh-home/typed"
+  typing=$(sed -n '/^if \[\[ -n \$MARS_TYPED_COMMAND_FILE/,/^fi/p' "$repo/zsh/.zshrc")
+  got=$(cd "$tmp/zsh-home" && MARS_TYPED_COMMAND_FILE=$tmp/zsh-home/typed zsh -f -c "$typing
+    IFS= read -rz waiting; print -r -- \"\$waiting|\${MARS_TYPED_COMMAND_FILE-unset}\"")
+  expect "a command from Settings waits on the prompt as it was written" test "$got" = "$typed|unset"
+  expect "it isn't run" test ! -e "$tmp/zsh-home/never"
+  expect "and is read only once" test ! -e "$tmp/zsh-home/typed"
+  expect "a normal terminal starts with nothing typed" \
+    test -z "$(env -u MARS_TYPED_COMMAND_FILE zsh -f -c "$typing
+      read -rz waiting; print -rn -- \"\$waiting\"" 2>&1)"
   expect "Mars's zshrc parses" zsh -n "$repo/zsh/zshrc"
   expect "and the ~/.zshrc it starts from" zsh -n "$repo/zsh/user-zshrc"
 else

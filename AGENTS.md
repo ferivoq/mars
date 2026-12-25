@@ -17,7 +17,7 @@ Every machine that runs this repo gets each change by **`git pull` + SUPER+SHIFT
   `os.getenv("HOME")` in Hyprland's Lua.
 - **New command people type** (a script in `mars/.local/share/mars/bin`, an alias in
   `aliases.zsh`) → give it a `learn: GROUP: SUMMARY` line and its usage lines, so Settings >
-  Commands lists it (format: `src/mars-shell/core/daemon/src/modules/CONTEXT.md`, "settings").
+  Commands lists it (format: `src/mars-shell/core/daemon/src/modules/settings/CONTEXT.md`).
 - **Built things** (Hyprland plugins, C helpers) → build them from `setup.sh`, and
   gitignore the outputs. A Hyprland plugin is `src/hypr/plugins/mars-<name>/` with a Makefile whose
   `install` puts `mars-<name>.so` in `$(DESTDIR)$(PREFIX)/lib/mars/plugins` (PREFIX `/usr`
