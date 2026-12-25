@@ -1,5 +1,6 @@
 // Reservations: the layout slot kept for a launch, its card, and the claim by the window that opens.
 #include "reserve.hpp"
+#include "pointer.hpp"
 #include "draw.hpp"
 #include "focus.hpp"
 #include "hooks.hpp"
@@ -75,6 +76,8 @@ void drop(const std::string& token, bool relayout) {
     const bool PLACED = TARGET ? TARGET->space() && TARGET->workspace() : !!IT->workspace();
     g_reservations.erase(IT);
     letFocusGo(CARD, relayout);
+    if (CARD && CARD->floating)
+        refreshPointerSoon();
     if (relayout && PLACED) {
         if (TARGET)
             g_layoutManager->removeTarget(TARGET->self());
@@ -205,6 +208,7 @@ void show(const std::string& token, const SPlace& place, bool delayed) {
         r->floating    = place.plan;
         r->floatArea   = WS->space()->workArea(true);
         setHooks(true, true);
+        refreshPointerSoon();
         post(std::format("reserved,{},{},floating", token, boxText(place.floatBox)));
     } else {
         r->floating.reset();
@@ -346,6 +350,8 @@ void onOpenEarly(PHLWINDOW w) {
             });
             CARD->claimed = true;
             CARD->handoff = w;
+            if (CARD->floating)
+                refreshPointerSoon();
             if (CARD->floating || isScrolling(WT->space())) {
                 CARD->landing  = true;
                 g_landingCheck = g_pEventLoopManager->doLaterLock([] { checkLandings(); });

@@ -14,6 +14,7 @@ inline CFunctionHook*          g_borderDrawHook      = nullptr;
 inline CFunctionHook*          g_closeWindowHook     = nullptr;
 inline CFunctionHook*          g_readRulesHook       = nullptr;
 inline CFunctionHook*          g_scrollingNewTargetHook = nullptr;
+inline CFunctionHook*          g_windowAtHook        = nullptr;
 
 inline UP<SEventLoopDoLaterLock> g_snapTidy;
 inline PHLWINDOWREF g_snapping;

@@ -51,6 +51,20 @@ the stack.
 Hyprland draws a workspace that a maximized window covers with a function of its own
 (`renderWorkspaceWindowsFullscreen`), so both render functions are hooked.
 
+## Focus and the pointer
+
+A card on the focused workspace takes the keyboard, as its window would: what is typed goes nowhere,
+not to the window used before. It gives the focus up when another window is focused, and takes it
+back when it is clicked, or pointed at where focus follows the pointer. A pointer that Hyprland
+moves itself, as when switching to a window behind the card, does not count.
+
+A floating card lies over other windows, so it takes the pointer too: nothing under it is hovered,
+clicked, scrolled, dragged or resized through it. Bars, panels and pinned windows are above it and
+work as usual. Hyprland asks one function which window is at a spot (`windowAt`); it is hooked while
+a card is up and answers none under a floating one. Over a maximized window that is not enough, as
+Hyprland then falls back to that window, so there the pointer's motion is taken as well. A file
+dragged over a card there still drops on that window.
+
 ## Lua
 
 `hl.plugin.mars_hyprskeleton.reserve(token, workspace, icon_path, name, mars, class, scope, show_after_ms, from)`
@@ -78,5 +92,5 @@ Events on Hyprland's event socket, `hyprskeleton>>`: `reserved`, `moved`, `misma
 
 ## Cost
 
-With no card nothing runs: the render, commit, rule and new-column hooks are on only while a card
+With no card nothing runs: the render, commit, rule, new-column and pointer hooks are on only while a card
 or a reservation exists, and the frame listener only while a card moves.

@@ -3,6 +3,7 @@
 #include "cards.hpp"
 #include "draw.hpp"
 #include "focus.hpp"
+#include "pointer.hpp"
 #include "reserve.hpp"
 
 namespace mars_hyprskeleton {
@@ -150,6 +151,7 @@ void setHooks(bool cards, bool claims) {
     if (cards) {
         setHook(g_renderWindowsHook, true);
         setHook(g_renderCoveredHook, true);
+        guardPointer();
     }
     if (claims) {
         setHook(g_commitWindowHook, true);
@@ -163,6 +165,7 @@ void setHooks(bool cards, bool claims) {
         if (g_cards.empty()) {
             setHook(g_renderWindowsHook, false);
             setHook(g_renderCoveredHook, false);
+            leavePointer();
         }
         if (!handingOff())
             setHook(g_borderDrawHook, false);

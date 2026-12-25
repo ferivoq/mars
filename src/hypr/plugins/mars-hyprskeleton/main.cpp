@@ -4,6 +4,7 @@
 #include "focus.hpp"
 #include "hooks.hpp"
 #include "lua.hpp"
+#include "pointer.hpp"
 #include "reserve.hpp"
 #include "scroll.hpp"
 #include "mars_hypr/hooks.hpp"
@@ -55,6 +56,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_readRulesHook       = mars_hypr::createHook(PHANDLE, "mars-hyprskeleton", "readStaticRules", "Desktop::Rule::CWindowRuleApplicator::readStaticRules(", rc<void*>(&onReadStaticRules));
     g_scrollingNewTargetHook =
         mars_hypr::createHook(PHANDLE, "mars-hyprskeleton", "newTarget", "Layout::Tiled::CScrollingAlgorithm::newTarget(", rc<void*>(&onScrollingNewTarget));
+    g_windowAtHook = mars_hypr::createHook(PHANDLE, "mars-hyprskeleton", "windowAt", "Desktop::CViewHitTester::windowAt(", rc<void*>(&onWindowAt));
     if (!g_updateTiledAlgoHook->hook())
         throw std::runtime_error("[mars-hyprskeleton] could not hook updateTiledAlgo");
 
@@ -73,10 +75,10 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 APICALL EXPORT void PLUGIN_EXIT() {
     g_openEarlyListener.reset();
     g_workspaceRemovedListener.reset();
-    for (auto* hook : {g_updateTiledAlgoHook, g_renderWindowsHook, g_renderCoveredHook, g_commitWindowHook, g_predictSizeHook, g_setGradientHook, g_borderDrawHook, g_closeWindowHook, g_readRulesHook, g_scrollingNewTargetHook})
+    for (auto* hook : {g_updateTiledAlgoHook, g_renderWindowsHook, g_renderCoveredHook, g_commitWindowHook, g_predictSizeHook, g_setGradientHook, g_borderDrawHook, g_closeWindowHook, g_readRulesHook, g_scrollingNewTargetHook, g_windowAtHook})
         if (hook)
             HyprlandAPI::removeFunctionHook(PHANDLE, hook);
-    g_updateTiledAlgoHook = g_renderWindowsHook = g_renderCoveredHook = g_commitWindowHook = g_predictSizeHook = g_setGradientHook = g_borderDrawHook = g_closeWindowHook = g_readRulesHook = g_scrollingNewTargetHook = nullptr;
+    g_updateTiledAlgoHook = g_renderWindowsHook = g_renderCoveredHook = g_commitWindowHook = g_predictSizeHook = g_setGradientHook = g_borderDrawHook = g_closeWindowHook = g_readRulesHook = g_scrollingNewTargetHook = g_windowAtHook = nullptr;
     g_hooked.clear();
     std::vector<std::string> tokens;
     for (const auto& r : g_reservations)
@@ -97,6 +99,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
     g_snapTidy.reset();
     g_lostTidy.reset();
     g_landingCheck.reset();
+    forgetPointer();
     forgetSizes();
     for (const auto* fn : {"reserve", "claim_next", "set_caption", "release", "list"})
         HyprlandAPI::removeLuaFunction(PHANDLE, "mars_hyprskeleton", fn);
