@@ -12,6 +12,8 @@ about finding a setting and about the terminal commands.
   by `tools/check`) fails when a page's literal row or header title is missing from the index,
   or an index title is on no page, so the index can't drift from the pages. Rows drawn as a
   note (a secondary-coloured title) and caption/sub/note headers are not settings and stay out.
+  So do the words on a page that stands for many things (a shortcut's "Keys", a command's
+  "Examples"), where a result would lead nowhere: they are the page's properties, not literals.
 - A row is matched on its title, then its words, then its page's name (lower weights), so
   typing a page's name lists the page first and its rows under it.
 - The settings module owns the parsed index (`SettingsIndex::current`): read on first use and

@@ -1839,7 +1839,7 @@ would run.
 The full contract (topic shapes, commands, the trial-state files the root side writes) is
 modules/drivers/CONTEXT.md. In short: state `drivers` (read and watched only while followed:
 `devices`, each with what drives it, its `card` (the words and buttons of what it needs) and its
-choices, and `online`; kinds
+choices, `online`, `laptop`, and `fixes`, the hardware fixes installed for this machine; kinds
 `fingerprint` and `camera` also hold USB/PCI/ACPI devices a driver catalog entry matches, from the
 Store's fetched copy or Mars's shipped one, whichever valid one has the higher `serial`; offered
 only when its packages are in a configured repo and stock (the installed libfprint's list, or
@@ -4286,14 +4286,25 @@ State `inbox.accounts {installed, accounts: [{name, unit, glyph, tint, sub, sub_
 
 ### 3.25a `about`
 - No topic. Command `about.read {}` → `{os: {name, version}, mars: {version, changes: b,
-  deployed?: ms},
-  device: s|null, processor, cores: i, graphics: [s], memory_bytes: i, disk: {total, free}
-  (bytes), kernel: s|null, hyprland: s|null}`, read when asked (modules/about/CONTEXT.md).
+  deployed?: ms}, name: s|null, device: null|{name, is_board: b}, firmware: null|{version,
+  month: "YYYY-MM"|null}, processor: {name, maker: s|null, cores: i}, graphics: [{name,
+  maker: s|null, built_in: b}], memory_bytes: i, disk: {total, free} (bytes), kernel: s|null,
+  hyprland: s|null}`, read when asked (modules/about/CONTEXT.md).
   `os` comes from os-release, `mars` from what setup.sh last deployed (`version` its commit,
   `deployed` its time, `changes` when the tree had uncommitted ones), else core's build id
-  (`MARS_BUILD` at compile time) as `version`, `device` from DMI
-  without placeholder strings, `graphics` names each GPU from pci.ids. Never a serial number.
+  (`MARS_BUILD` at compile time) as `version`, `device` from DMI without placeholder strings
+  (`is_board`: a desktop known by its motherboard). Never a serial number.
   Not acting: a dev core answers it too.
+- `about.rename {name}` *acts* → `{name}`: the computer's name through systemd-hostnamed, which
+  asks for a password through polkit (no command timeout); at most 40 characters. Password
+  dismissed → `denied`.
+- `about.report {}` → `{computer: s, errors: s|null, whole_log: b}`: the facts and this start's
+  errors for a problem report, without names, addresses or serial numbers. `errors` is "" when
+  there are none, null when the journal could not be read. `whole_log` false: only this user's
+  own messages could be read. Up to 5 s for the journal and 2 s for the services asked for names.
+- `about.report_text {said, computer?: s, errors?: s}` → `{text, body, link}`: the report as
+  shown, as Markdown, and as a GitHub new-issue link (cut to fit). `said` is cleaned too.
+- `about.report_save {text}` *acts* → `{path, name, folder}`: a new file in Downloads.
 
 ### 3.25b `region`
 - State `region {time_zone: s, time_zone_city: s, hours24: b, week_start: s, month_first: b}`.

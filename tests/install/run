@@ -185,6 +185,7 @@ if dev_make "$tmp/dev1.log" dev-install; then ok "make dev-install"; else fail "
 links_to() { [ -L "$1" ] && [ "$(readlink -f "$1")" = "$2" ]; }
 expect "share/mars/hypr links to the checkout" links_to "$dev/share/mars/hypr" "$repo/hypr/.config/hypr"
 expect "share/mars/theme links to the checkout" links_to "$dev/share/mars/theme" "$repo/theme"
+expect "share/mars/hw links to the checkout" links_to "$dev/share/mars/hw" "$repo/src/mars-hw/fixes"
 expect "lib/mars/bin links to the checkout" links_to "$dev/lib/mars/bin" "$repo/mars/.local/share/mars/bin"
 expect "the default apps' list is in the prefix" test -f "$dev/share/applications/hyprland-mimeapps.list"
 expect "and in the manifest" grep -qxF "F	$dev/share/applications/hyprland-mimeapps.list" "$dev/share/mars/dev-installed"

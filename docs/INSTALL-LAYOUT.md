@@ -169,7 +169,7 @@ root's under the package's fakeroot, writable by root alone; a dev prefix never 
 | `lib/systemd/system/` | system units and drop-ins (`user@.service.d`, `wg-quick@.service.d`, ...) | `root/etc/systemd/system` |
 | `lib/systemd/{networkd,sleep,oomd}.conf.d/` | systemd settings | `root/etc/systemd/*.conf.d` |
 | `lib/systemd/system-preset/90-mars.preset` | the system units on by default | `pkg/90-mars-system.preset` |
-| `share/mars/hw/ID.toml` | every hardware fix's match, read by `lib/mars/root/hw`; the fixes themselves are `mars-hw-ID` packages (`src/mars-hw`) | `src/mars-hw/fixes` |
+| `share/mars/hw/ID.toml` | every hardware fix's match, read by `lib/mars/root/hw`, and the words Settings > Drivers shows for it (a dev prefix links the folder for those); the fixes themselves are `mars-hw-ID` packages (`src/mars-hw`) | `src/mars-hw/fixes` |
 | `lib/systemd/system-sleep/mars` | a link to `lib/mars/root/sleep-hook` | |
 | `lib/{tmpfiles,sysusers,modprobe,modules-load,sysctl}.d/` | | `root/etc/...` |
 | `lib/udev/{rules,hwdb}.d/` | | `root/etc/udev` |

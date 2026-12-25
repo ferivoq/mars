@@ -286,10 +286,10 @@ mod tests {
             ..Usage::default()
         };
         let quits = row(&[Action::Quit]);
-        let work = RowWork::of(&quits, &usage, Duration::from_secs(2));
-        assert!((work.threads_now - 1.5).abs() < 1e-9 && work.can_quit);
+        let work = RowWork::of(&quits, &usage, Duration::from_secs(2), None);
+        assert!((work.threads_now - 1.5).abs() < 1e-9 && work.can_be_named);
         let stays = row(&[Action::Restart]);
-        let first_look = RowWork::of(&stays, &usage, Duration::ZERO);
-        assert!(first_look.threads_now.abs() < 1e-9 && !first_look.can_quit);
+        let first_look = RowWork::of(&stays, &usage, Duration::ZERO, None);
+        assert!(first_look.threads_now.abs() < 1e-9 && !first_look.can_be_named);
     }
 }

@@ -343,6 +343,8 @@ dev_extras() {
   # each theme's first wallpaper is the system side's (root/apply.sh), always in /usr; core
   # looks for it under its prefix
   dev_link /usr/share/mars/wallpapers "$P/share/mars/wallpapers" /usr/share/mars/wallpapers
+  # the hardware fixes' words for Settings > Drivers; a package has them from the system side
+  dev_link "$repo/src/mars-hw/fixes" "$P/share/mars/hw" "$repo/src/mars-hw/fixes"
   claimed_dbus_names
   write_file "$P/share/mars/dev-checkout" <<<"$repo"
   write_file "$config/environment.d/50-mars.conf" <<EOF

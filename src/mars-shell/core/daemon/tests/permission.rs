@@ -2,6 +2,10 @@
     clippy::unwrap_used,
     reason = "a test stops at the first value it didn't expect, at the line that met it"
 )]
+#![expect(
+    clippy::used_underscore_binding,
+    reason = "zbus's interface macro passes on the fake's arguments it ignores"
+)]
 
 pub mod common;
 
@@ -42,6 +46,10 @@ struct Authority {
 
 #[zbus::interface(name = "org.freedesktop.PolicyKit1.Authority")]
 impl Authority {
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "polkit's method takes these five"
+    )]
     async fn check_authorization(
         &self,
         subject: Subject,

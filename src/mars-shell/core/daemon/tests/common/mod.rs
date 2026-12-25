@@ -43,7 +43,7 @@ const STARTUP_POLL: Duration = Duration::from_millis(10);
 const STOP_LIMIT: Duration = Duration::from_secs(3);
 const STOP_POLL: Duration = Duration::from_millis(5);
 const EVENTUALLY_POLL: Duration = Duration::from_millis(20);
-const DEAD_BUS: &str = "unix:path=/nonexistent";
+pub const DEAD_BUS: &str = "unix:path=/nonexistent";
 const NO_DISPLAY: &str = "mars-core-test-no-display";
 const NO_GH_ACCOUNT: &str = "gh-signed-out";
 const EMPTY_PREFIX: &str = "empty-prefix";
