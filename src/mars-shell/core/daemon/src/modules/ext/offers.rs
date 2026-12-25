@@ -13,6 +13,7 @@ use crate::util::offered_record::{self, OfferedRecord};
 use crate::util::xdg;
 
 use super::manifest::Manifest;
+use super::opening;
 use super::own_devices::{self, ConnectedDevice};
 
 pub(super) const ANSWERED: &str = "ext.offer_answered";
@@ -24,9 +25,6 @@ const BODY: &str = "Get its extension to change its settings here.";
 const BODY_CLICK: &str = "default";
 const GET: &str = "get";
 const GET_LABEL: &str = "Get";
-const UI_CHANNEL: &str = "ui";
-const OPEN_PANEL: &str = "ui.open";
-const BLUETOOTH_PANEL: &str = "bluetooth";
 
 pub(super) struct Offers {
     hub: Hub,
@@ -98,11 +96,7 @@ pub(super) fn record() -> OfferedRecord {
 pub(super) fn answered(hub: &Hub, cmd: Cmd) {
     match cmd.args.get("key").and_then(Value::as_str) {
         Some(BODY_CLICK | GET) => {
-            hub.emit(
-                UI_CHANNEL,
-                OPEN_PANEL,
-                json!({"panel": BLUETOOTH_PANEL, "args": []}),
-            );
+            opening::open_bluetooth(hub, None);
             cmd.reply.ok(json!({}));
         }
         _ => cmd

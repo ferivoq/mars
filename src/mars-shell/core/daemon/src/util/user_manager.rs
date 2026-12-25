@@ -125,6 +125,17 @@ impl UserManager {
         }
     }
 
+    pub async fn forget_failure(&self, unit: &str) -> zbus::Result<()> {
+        let forgetting = self
+            .proxy
+            .call::<_, _, ()>("ResetFailedUnit", &(unit,))
+            .await;
+        match forgetting {
+            Err(zbus::Error::MethodError(name, _, _)) if name.as_str() == NO_SUCH_UNIT => Ok(()),
+            forgotten => forgotten,
+        }
+    }
+
     pub async fn reload(&self) -> zbus::Result<()> {
         self.proxy.call::<_, _, ()>("Reload", &()).await
     }

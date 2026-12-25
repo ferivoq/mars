@@ -23,6 +23,7 @@ use crate::util::lines::read_line;
 
 use super::manifest::Manifest;
 use super::own_devices::{self, OwnDevices};
+use super::row_status::{self, Line, Reporter};
 use super::triggers::Triggers;
 
 const KNOWN_CODES: [&str; 10] = [
@@ -51,6 +52,7 @@ pub(super) struct Session<'link> {
     ctx: &'link Ctx,
     hooks: &'link Hooks,
     manifest: &'link Manifest,
+    reporter: &'link Reporter,
     client: ClientId,
     reader: BufReader<OwnedReadHalf>,
     line: Vec<u8>,
@@ -72,6 +74,7 @@ impl<'link> Session<'link> {
         ctx: &'link Ctx,
         hooks: &'link Hooks,
         manifest: &'link Manifest,
+        reporter: &'link Reporter,
         stream: UnixStream,
     ) -> Self {
         let (reader, writer) = stream.into_split();
@@ -83,6 +86,7 @@ impl<'link> Session<'link> {
             ctx,
             hooks,
             manifest,
+            reporter,
             client,
             reader: BufReader::new(reader),
             line: Vec::new(),
@@ -343,7 +347,13 @@ impl<'link> Session<'link> {
     fn publish(&self, name: &str, value: Value) {
         let topic = self.manifest.topic(name);
         match (self.manifest.topics.get(name), value) {
-            (Some(Kind::State), value @ Value::Object(_)) => self.ctx.state(&topic, value),
+            (Some(Kind::State), value @ Value::Object(_)) => {
+                if name == row_status::OWN_TOPIC {
+                    let line = Line::read(&value, &self.manifest.commands);
+                    self.reporter.line(line);
+                }
+                self.ctx.state(&topic, value);
+            }
             (Some(Kind::List), Value::Array(rows)) => self.ctx.list(&topic, rows),
             (Some(_), _) => log::warn!(
                 "extension {} published {topic} in the wrong shape",
@@ -400,6 +410,7 @@ impl Drop for Session<'_> {
         self.hooks.unhook(&self.manifest.id);
         self.ctx.hub.drop_client(self.client);
         self.clear_published_topics();
+        self.reporter.line(None);
     }
 }
 

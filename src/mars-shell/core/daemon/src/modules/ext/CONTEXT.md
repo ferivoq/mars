@@ -85,6 +85,16 @@ stays down from the next login on. Each extension runs in `app-mars\x2dextension
   for a state, `[]` for a list (`Session`'s drop). No value outlasts the run that published it,
   so a reconnect never shows the last run's. A topic never published stays unpublished
   (`ready: false`).
+- `ext.status` says a row's news (`row_status.rs`): `stopped` from the fourth failure in a row (the
+  pause before the next try is then 2 min, long enough for someone to notice), and the line the
+  program publishes as its own `status`. It is a topic of its own because mars-ui builds every
+  extension's parts from the `ext` list, so a change there closes an open extension panel. A
+  `status` with no `text` says nothing here. Only the newest news is kept and it is published at
+  most every 250 ms, so a program that writes its status in a loop costs the UI nothing. A
+  `triggers` extension is never `stopped`: it ends after each run and has no try to wait for.
+- `ext.restart` counts its first try as the last one before `stopped`, so an extension that is
+  still broken says so at once instead of looking fine for a minute. It also resets the units'
+  failures: systemd refuses a start past `StartLimitBurst` until then.
 
 ## What core checks
 

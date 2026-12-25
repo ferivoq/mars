@@ -73,6 +73,8 @@ pub(super) struct Manifest {
     pub id: String,
     pub name: String,
     pub summary: String,
+    pub line: String,
+    pub devices: String,
     pub wake: Wake,
     pub triggers: Vec<PathBuf>,
     pub topics: BTreeMap<String, Kind>,
@@ -200,6 +202,10 @@ fn parse(document: &DocumentMut, id: &str, folder: &Path) -> Result<Manifest, St
     if wake != Wake::Devices && parts.iter().any(|part| part.layer == Layer::Device) {
         return Err("has a device page, which only wake = \"devices\" may bring".into());
     }
+    let devices = text_field(document, "devices")?;
+    if wake != Wake::Devices && !devices.is_empty() {
+        return Err("names its devices, which only wake = \"devices\" has".into());
+    }
     Ok(Manifest {
         id: id.to_string(),
         name: match text_field(document, "name")? {
@@ -207,6 +213,8 @@ fn parse(document: &DocumentMut, id: &str, folder: &Path) -> Result<Manifest, St
             name => name,
         },
         summary: text_field(document, "summary")?,
+        line: text_field(document, "line")?,
+        devices,
         wake,
         triggers,
         topics: topics(table_like(document.get("topics"), "topics")?)?,

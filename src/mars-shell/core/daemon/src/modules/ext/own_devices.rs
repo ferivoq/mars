@@ -5,12 +5,16 @@ use tokio::time;
 use tokio::time::Instant;
 
 use crate::hub::{Follower, Hub};
+use crate::mailbox::CmdError;
+
+use super::manifest::Manifest;
 
 pub(super) const TOPIC: &str = "bluetooth.devices";
 pub(super) const DEVICE_GONE_GRACE: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct ConnectedDevice {
+    pub id: String,
     pub address: String,
     pub product: String,
     pub extension: String,
@@ -101,6 +105,11 @@ pub(super) fn rows_of(devices: Value, extension: &str) -> Value {
     }
 }
 
+#[must_use]
+pub(super) fn none_of(manifest: &Manifest) -> CmdError {
+    CmdError::unavailable(format!("{} has no device connected", manifest.name))
+}
+
 fn any_connected(hub: &Hub, extension: &str) -> bool {
     connected_devices(hub)
         .iter()
@@ -113,6 +122,7 @@ fn connected_device(row: &Value) -> Option<ConnectedDevice> {
         return None;
     }
     Some(ConnectedDevice {
+        id: row.get("id")?.as_str()?.to_string(),
         address: row.get("address")?.as_str()?.to_string(),
         product: row.get("product")?.get("name")?.as_str()?.to_string(),
         extension: extension_of(row)?.to_string(),

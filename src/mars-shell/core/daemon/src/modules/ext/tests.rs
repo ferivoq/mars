@@ -10,7 +10,7 @@ use mars_ext::wire::{FromExtension, ToExtension};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::net::{UnixListener, UnixStream};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio::time;
 use tokio::time::Instant;
@@ -21,6 +21,7 @@ use super::manifest::{self, Layer, Manifest, ManifestError, Wake};
 use super::off_list::OffList;
 use super::offers::{self, Offers};
 use super::own_devices::{self, DEVICE_GONE_GRACE, OwnDevices};
+use super::row_status::{Reporter, RowStatuses};
 use super::topic;
 use crate::hooks::Hooks;
 use crate::hub::{Hub, write_loop};
@@ -29,6 +30,8 @@ use crate::module::{BoxFuture, Ctx, Host, Module};
 use crate::modules::bar::{At, Run, Spot};
 use crate::options::{Options, Profile};
 use crate::util::offered_record::OfferedRecord;
+
+mod rows;
 
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("mars-core-ext-{}-{name}", std::process::id()));
@@ -369,6 +372,7 @@ fn the_topic_says_whether_each_extension_is_on_and_what_it_uses() {
         r#"
 name = "Notes"
 summary = "Jot things down"
+line = "Your notes, in the bar"
 wake = "while-on"
 
 [uses]
@@ -395,6 +399,8 @@ layer = "panel"
             "surface": "ext.notes",
             "name": "Notes",
             "summary": "Jot things down",
+            "line": "Your notes, in the bar",
+            "devices": "",
             "on": false,
             "unit": "mars-ext@notes.service",
             "slice": "app-mars\\x2dextensions-notes.slice",
@@ -687,6 +693,7 @@ struct Linked {
     listener: UnixListener,
     commands: mpsc::Sender<Cmd>,
     link: JoinHandle<()>,
+    news: watch::Receiver<RowStatuses>,
 }
 
 fn linked(hub: &Hub, folder: &Path, topics: Vec<(String, Kind)>) -> Linked {
@@ -697,17 +704,22 @@ fn linked(hub: &Hub, folder: &Path, topics: Vec<(String, Kind)>) -> Linked {
     let socket = folder.join("link.sock");
     let listener = UnixListener::bind(&socket).unwrap();
     let (sender, commands) = mpsc::channel(1);
+    let (statuses, news) = watch::channel(RowStatuses::default());
+    let manifest = installed_in(folder).remove(0);
     let link = Link {
         ctx: Ctx::new("ext", &host, declared(hub, "ext", topics)),
         hooks: Hooks::default(),
-        manifest: installed_in(folder).remove(0),
+        reporter: Reporter::of(&manifest.id, &statuses),
+        manifest,
         socket,
         commands,
+        failures: 0,
     };
     Linked {
         listener,
         commands: sender,
         link: tokio::spawn(link.run()),
+        news,
     }
 }
 

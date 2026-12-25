@@ -1607,7 +1607,7 @@ client follows `activity`; nothing runs otherwise. Which rows exist (and their p
 looked at again every 3 s and after each command. activity/CONTEXT.md has where each number
 comes from.
 
-- State `activity {summary, energy, groups, kept_busy}`:
+- State `activity {summary, energy, groups}`:
   - `summary`: `cpu {model, cores, threads, percent}`, `memory {total_bytes, used_bytes}`
     (used = total - available), `gpu {name, busy_percent, memory_bytes}`, `npu {name}?`,
     `disk {model, total_bytes, used_bytes}` (the root filesystem), `battery {percent,
@@ -1619,9 +1619,6 @@ comes from.
     charge limit when one is set); each is null otherwise. `meters` lists what this machine has
     (`package`, `battery`); `measured` says whether this tick had a reading.
   - `groups`: `[{id: "mars" | "apps" | "system", rows: [Row]}]`, rows unsorted.
-  - `kept_busy`: `{id, seconds}` of the app row that is the busiest of all and has used a whole
-    CPU thread or more for at least 20 s, else null. `seconds` is the work seen since somebody
-    started looking, without its pauses, so never more than the real time.
 - Row `{id, kind: "feature" | "core" | "shell" | "app" | "system", name, glyph, icon, page?,
   cpu_percent, memory_bytes, gpu_percent, gpu_memory_bytes, energy_w?, energy_level: "none" |
   "low" | "medium" | "high", energy_since_open_percent, state: "on" | "off" | "always",

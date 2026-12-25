@@ -57,6 +57,7 @@ pub mod requester;
 pub mod root_socket;
 pub mod saved_prefs;
 pub mod shell_words;
+pub mod shown_text;
 pub mod state_file_watch;
 pub mod steam;
 pub mod sysfs;
