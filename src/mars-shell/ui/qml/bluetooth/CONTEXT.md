@@ -38,6 +38,9 @@ What the extension's file is promised:
 
 What the code can't show:
 
+- `ui.open {panel: "bluetooth", args: [DEVICE_ID]}` opens the panel on that device's Controls page,
+  as its gear does (Settings > Extensions, Open Controls: core `ext.open`); with no id it opens on
+  the list.
 - Core restarts itself once an install's job has ended, and a topic followed across a restart can
   come back as a placeholder, empty and not ready, before its module publishes
   (`ui/src/core/CONTEXT.md`). So the panel leaves a device's pages only when `bluetooth` and

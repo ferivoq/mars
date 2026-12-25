@@ -10,6 +10,7 @@ Item {
     required property string leadPicture
     required property url icon
     required property var iconNames
+    required property int iconSize
     required property Component leadControl
     required property bool emojiLead
     required property bool hasMark
@@ -61,7 +62,7 @@ Item {
         visible: !!leadBox.iconNames && leadBox.iconNames.length > 0 && leadBox.icon.toString() === ""
         names: leadBox.iconNames
         glyph: leadBox.lead
-        size: Tokens.leadIcon
+        size: leadBox.iconSize
     }
     RoundedBox {
         visible: leadBox.hasMark

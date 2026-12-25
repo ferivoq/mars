@@ -10,6 +10,7 @@ Item {
     property int asked: 0
     property var plan: null
     property list<string> jobTitles
+    property list<string> jobApps
     property bool ownsEveryJob: jobTitles.length === 0
     property string changedWords
     property string handledJob
@@ -30,7 +31,7 @@ Item {
                                                && (job.outcome?.not_built ?? []).length === 0)
     readonly property bool dismissNow: jobEnded && endSaysNothing && seeing && ownsEveryJob
     readonly property bool jobIsStarted: startedJob !== "" && job.id === startedJob
-    readonly property bool jobIsOurs: !ownsEveryJob && (jobIsStarted || (jobTitles.includes(job.title ?? "") && (job.apps ?? []).length === 0))
+    readonly property bool jobIsOurs: !ownsEveryJob && (jobIsStarted || jobIsNamed())
     readonly property bool ourJobRuns: jobIsOurs && !jobEnded
     readonly property bool ourJobAwaitsEnd: jobIsOurs && jobEnded && job.id !== handledJob
 
@@ -40,6 +41,10 @@ Item {
     signal dropped()
     signal ourJobEnded(ended: var, problem: string, notice: string)
 
+    function jobIsNamed(): bool {
+        const apps = job.apps ?? []
+        return apps.length === 0 ? jobTitles.includes(job.title ?? "") : apps.some(app => jobApps.includes(app))
+    }
     function ask(kind: string, id: string): void {
         StorePlanning.id = ["install", "install_anyway"].includes(kind) ? id : ""
         if (kind === "update_all" || kind === "repair")

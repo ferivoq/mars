@@ -221,6 +221,10 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
   edge with no divider above, so they read as one block with the row they open under.
 - `SettingsRow.focusable` makes a clickable or pickable row a Tab stop: Enter and Space do what a
   click does, with a focus ring and a button's role for screen readers (`RowKeys`).
+- `SettingsRow.leadSize` gives a row a bigger picture (44 px, `Tokens.extensionPicture`) with the
+  row grown to fit it; `leadDimmed` fades the picture alone. `ExtensionAbout` is what opens under
+  such a row, in line with its words: what it is for, what it can do through Mars, its buttons
+  (its children) and its size.
 - `SettingsRow.titleRole` names the title's `Txt` role (`strong` while `titleStrong`).
   `FontRow` is a font's row in Settings > Fonts: its name (or the words given) at `specimen` size
   in its own face, loaded from `source` once `near`, led by a `RadioDot`; while `chosen` it is
@@ -313,7 +317,9 @@ Pointer demos copy their plugin: `grow` (0 to 1 of `Tokens.demoShakeMost`, mars-
 - `ProgressButton` is laid out at its widest state (the pill, or the ring with Cancel beside
   it), pill and ring at the trailing end, so neither Cancel arriving nor the pill narrowing moves
   anything around it. Only the label changing (Install to Open) changes its width. `squared`
-  gives a plain one the corners of an ordinary button: Settings has no pills.
+  gives a plain one the corners of an ordinary button: Settings has no pills. `leading` is for one
+  in a line of buttons: it starts at its left edge and takes Cancel's room only while Cancel is
+  offered, so a short label leaves no gap before it.
 - At rest while busy, the button itself is the ring's circle: the mask's layer is on only while
   the box moves or while `blocked` fades it as one picture.
 - The stage line under it (the header's subtitle, a row's summary) is the caller's: it swaps in

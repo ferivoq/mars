@@ -7,6 +7,7 @@ Item {
     required property string label
     property bool primary: false
     property bool squared: false
+    property bool leading: false
     property bool busy: false
     property real progress: -1
     property bool cancellable: false
@@ -18,6 +19,8 @@ Item {
     readonly property bool moving: narrow.value !== narrow.target || shown.value !== shown.target
     readonly property bool ringed: busy && !moving
     readonly property bool mapped: OnScreen.shown
+    readonly property bool offersCancel: busy && cancellable
+    readonly property real cancelRoom: face.naturalHeight + Tokens.controlGap + cancel.implicitWidth
     readonly property real pillWidth: caption.implicitWidth + 2 * (primary ? face.primaryPadX : squared ? face.plainPadX : face.roundedPadX)
 
     function settle(): void {
@@ -25,7 +28,7 @@ Item {
             spring.jump(spring.target)
     }
 
-    implicitWidth: Math.max(pillWidth, face.naturalHeight + Tokens.controlGap + cancel.implicitWidth)
+    implicitWidth: leading && !offersCancel ? pillWidth : Math.max(pillWidth, cancelRoom)
     implicitHeight: face.naturalHeight
 
     Spring { id: narrow; feel: Tokens.springy(Feels.fit); target: progressButton.busy ? 1 : 0 }
@@ -33,7 +36,7 @@ Item {
     Spring { id: ringShown; feel: Feels.fade; target: progressButton.busy ? 1 : 0 }
     Spring { id: measured; feel: Feels.fade; target: progressButton.progress >= 0 ? 1 : 0 }
     Spring { id: swept; feel: Feels.glide; target: Tokens.unit(progressButton.progress) }
-    Spring { id: offered; feel: Feels.fade; target: progressButton.busy && progressButton.cancellable ? 1 : 0 }
+    Spring { id: offered; feel: Feels.fade; target: progressButton.offersCancel ? 1 : 0 }
 
     Item {
         id: pill
@@ -42,7 +45,7 @@ Item {
         readonly property real restCorner: progressButton.primary || progressButton.squared ? Tokens.controlCorner(height) : Tokens.pillCorner(height)
         readonly property real halfWidth: width / 2 + (ringHalf - width / 2) * narrow.value
 
-        anchors.right: parent.right
+        x: progressButton.leading ? 0 : parent.width - width
         width: progressButton.pillWidth
         height: progressButton.height
         opacity: progressButton.blocked === "" ? 1 : progressButton.primary ? Tokens.disabledAlpha : 0.5
@@ -50,7 +53,7 @@ Item {
         PixelSnap.active: layer.enabled
         layer.effect: ShaderEffect {
             property size size: Qt.size(pill.width, pill.height)
-            property point boxCentre: Qt.point(pill.width - pill.halfWidth, pill.ringHalf)
+            property point boxCentre: Qt.point(progressButton.leading ? pill.halfWidth : pill.width - pill.halfWidth, pill.ringHalf)
             property size boxHalf: Qt.size(pill.halfWidth, pill.ringHalf)
             property real boxCorner: Math.max(0, Math.min(pill.restCorner + (pill.ringHalf - pill.restCorner) * narrow.value,
                                                           pill.halfWidth, pill.ringHalf))
@@ -59,7 +62,7 @@ Item {
 
         Button {
             id: face
-            anchors.right: parent.right
+            x: progressButton.leading ? 0 : parent.width - width
             width: progressButton.ringed ? pill.height : pill.width
             height: pill.height
             kind: progressButton.primary && !progressButton.busy ? "primary" : "plain"
@@ -86,8 +89,8 @@ Item {
 
     Item {
         id: ring
-        anchors.right: parent.right
-        anchors.rightMargin: (progressButton.height - width) / 2
+        readonly property real inset: (progressButton.height - width) / 2
+        x: progressButton.leading ? inset : parent.width - width - inset
         anchors.verticalCenter: parent.verticalCenter
         width: Tokens.progressButtonRing
         height: Tokens.progressButtonRing
@@ -134,8 +137,8 @@ Item {
     }
 
     Item {
-        anchors.right: parent.right
-        anchors.rightMargin: progressButton.height + Tokens.controlGap
+        readonly property real inset: progressButton.height + Tokens.controlGap
+        x: progressButton.leading ? inset : parent.width - width - inset
         anchors.verticalCenter: parent.verticalCenter
         width: cancel.implicitWidth
         height: cancel.implicitHeight
@@ -145,7 +148,7 @@ Item {
         Button {
             id: cancel
             text: "Cancel"
-            onClicked: if (progressButton.busy && progressButton.cancellable) progressButton.cancelled()
+            onClicked: if (progressButton.offersCancel) progressButton.cancelled()
         }
     }
 

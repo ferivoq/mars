@@ -342,6 +342,7 @@ QtObject {
     readonly property int placesSearchFrom: 8
     readonly property int popupWidth: 320
     readonly property int devicePicture: 128
+    readonly property int extensionPicture: 44
     readonly property int nearbyPicture: 224
     readonly property int noSeq: -1
     readonly property int overlaysBar: -1

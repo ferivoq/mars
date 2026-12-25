@@ -68,8 +68,9 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   can't hold it either: its heading is one unwrapped line and its one choice is red, and this
   puts a version back rather than destroying anything, so the dialog's button is the primary
   one. Both go out as `StoreApp.planAsked(kind, id)`: `remove`, `install_anyway`.
-- The window opens on the page `store.page {page, opens}` names (`today`, `installed` or
-  `extensions`, the last from Settings > Extensions' Get Extensions) and
+- The window opens on the page `store.page {page, opens}` names (`today`, `installed`,
+  `extensions` or `app:ID`, the last two from Settings > Extensions: Get Extensions, and See in
+  Store, whose app page opens over the page shown with no row to grow out of) and
   follows it while open, as Settings does with `settings.page` (`ui/qml/settings/CONTEXT.md`
   for why a topic, why `opens` and the core session). Unlike Settings it answers
   `store.page_taken {opens}`, and core names no page again, so a Store started later without a
@@ -185,7 +186,8 @@ module, as Settings is. Words: `src/mars-shell/GLOSSARY.md`, "Store". Topics and
   sheet is dismissed (settings/devices/CONTEXT.md).
 - A caller outside the Store names the `store.plan {kind: packages}` titles it asks for in
   `jobTitles`: a `store.job` with one of them and no `apps` is its job (`jobIsOurs`,
-  `ourJobRuns`), whenever it started, so a page made mid-job still shows it. The job its own
+  `ourJobRuns`), whenever it started, so a page made mid-job still shows it. A job that names
+  `apps` (an install) is its job when one of them is in `jobApps`. The job its own
   `store.run` started (the reply's `job` id, `startedJob`) stays its job until the next ask even
   when its title leaves `jobTitles` (a driver's device unplugged mid-job), so its end is still
   handled and dismissed. Such a flow

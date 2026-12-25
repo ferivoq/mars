@@ -21,6 +21,7 @@ AppWindow {
     property string openedGlyph
     property string openedName
     property real pageOpens: 0
+    readonly property string appPagePrefix: "app:"
     property string pageSession: ""
     property var firmwareResult: null
 
@@ -49,6 +50,22 @@ AppWindow {
     }
     function pick(source: Item, parts: list<Item>, corner: real, id: string): void {
         aim(source, parts, corner, id)
+        expand.open()
+        expand.forceActiveFocus()
+    }
+    function openApp(id: string): void {
+        shotViewer.close()
+        side.clearSearch()
+        openedId = id
+        openedIcon = ""
+        openedGlyph = ""
+        openedName = ""
+        if (expand.shown && !expand.leaving) {
+            expand.toTop()
+            expand.open()
+            return
+        }
+        expand.prepare(null, [], 0)
         expand.open()
         expand.forceActiveFocus()
     }
@@ -143,6 +160,8 @@ AppWindow {
             Core.call("store.page_taken", { opens: opens }, Core.logged("store: take the page asked for"))
             if (side.fixedPlaces.some(entry => entry.place === page))
                 app.go(page)
+            else if (page.startsWith(app.appPagePrefix))
+                app.openApp(page.slice(app.appPagePrefix.length))
         }
     }
     Topic {

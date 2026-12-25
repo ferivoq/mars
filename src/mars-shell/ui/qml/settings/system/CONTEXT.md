@@ -32,23 +32,34 @@ About and Play are in `../CONTEXT.md`, About's Update History below.
   a language change makes missing locales (seconds each), then brings the password ask, while
   its row stays busy.
 
-- Extensions (`ExtensionsPage`, core `ext`, INTERFACE 3.25i): one row per installed
-  extension in core's order, made by index. Its package name is the row's `package`, never built
-  in QML; its icon is the theme icon of that name (the package installs it into hicolor), the
-  puzzle glyph when the theme has none. The summary is the sub line while the row is closed and
-  the detail's first line while it is open, never both. The switch is
-  `ext.switch`, its own `runFor` thing (`ext.ID`); Activity switches the same extension through
-  `activity.feature`, which core hands to `ext.switch`, so the two never disagree. What it may
-  use is the manifest's `uses`, named in plain words by `ExtensionUses` (one table; a name
-  missing from it shows as written) in the row's detail.
-- Remove shows only while `store.app/pkg:mars-ext-ID` says `removable` (followed while the page
-  is on screen), and asks first under the button. While one removal is asked or runs, the other
-  rows' Remove is blocked ("Another removal is under way"). It is the Store's flow (`ExtensionRemoval`:
-  `store.plan {kind: packages, title: NAME, remove: [mars-ext-ID]}` through `PlanFlow.askWith`,
-  `jobTitles` being every installed extension's name), as Drivers does. It is `kind: packages`,
-  not `kind: remove` with a `pkg:` id: a packages job is found again by its title, so a Settings
-  window opened mid-job (or after Settings restarts) still shows and ends its removal. Once pacman takes the
-  folder away core restarts itself, so the row goes with the new `ext` topic, not with the job's
-  end; a job's failure is the page's banner (`ext.remove`).
+- Extensions (`ExtensionsPage`, core `ext` and `ext.status`, INTERFACE 3.25i) is one list, whatever
+  an extension does: those that stopped or need you first, then by name. The order is held while a
+  row is open, so nothing moves under the pointer, and a move is shown (`Resorted`). An
+  installed one's package name is the row's `package`; its picture is the theme icon of that
+  name, which the package installs into hicolor (its SVG, or a 128 px PNG of a device it is for).
+- A row's second line and its one main button come from `ExtensionStanding`: what is true now
+  (off, stopped, its own status line, its devices), else what the extension is for. The words that
+  say it stopped come from core, never from a failed command. The switch is `ext.switch`; Activity
+  switches the same extension through `activity.feature`, which core hands to `ext.switch`, so the
+  two never disagree.
+- The page keeps the last `ext`, `bluetooth` and `bluetooth.devices` it had: core restarts itself
+  after an install or a removal, and until each module publishes again its topic is empty and not
+  ready, which would empty the list for a moment.
+- "Through Mars, it can" is the manifest's `uses` in plain words (`ExtensionUses`, one table; a name
+  missing from it shows as written). It is what Mars lets it ask for and nothing more is claimed: an
+  extension is a program with the person's own rights (docs/EXTENSIONS-PUBLIC.md), so the page never
+  says it is limited to that list.
+- An offer row stands at the top for a paired device whose `product.extension` isn't installed, one
+  per extension, only while Bluetooth is on. Get is `PlanFlow.ask("install", "pkg:mars-ext-ID")`.
+- Following `store.job`, `store.extensions` or a `store.app/*` page makes core run the Store's
+  backend, so the page does only while a row is open, an offer shows or a job of its own runs.
+  Remove shows only while `store.app/pkg:mars-ext-ID` says `removable`, and asks first under the
+  button, with the size it frees.
+- One job at a time (`ExtensionJobs`): while one is asked or runs, the other rows' Get and Remove are
+  blocked. Remove is `store.plan {kind: packages, title: NAME, remove: [mars-ext-ID]}`: a packages
+  job is found again by its title, so a Settings window opened mid-job still shows it once that row
+  is open; an install is found by its app (`jobApps`), so its offer shows it at once. A done job is shown until `ext` agrees (core restarts in between), 15 s at most; a
+  job's failure is the page's banner (`ext.job`).
 - "Get Extensions" (beside the page title, there with or without extensions) is
-  `store.open {page: "extensions"}`.
+  `store.open {page: "extensions"}`, See in Store `store.open {page: "app:pkg:mars-ext-ID"}`, and the
+  Open buttons `ext.open`.

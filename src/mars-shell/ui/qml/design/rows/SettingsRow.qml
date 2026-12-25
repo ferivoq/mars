@@ -12,6 +12,8 @@ Item {
     property string leadPicture
     property url icon
     property var iconNames: null
+    property int leadSize: 0
+    property bool leadDimmed: false
     property string sub
     property string value
     property bool valueNum: false
@@ -74,7 +76,9 @@ Item {
     readonly property int belowGap: 12
     readonly property int belowDrop: 2
     readonly property int subDotGap: 7
-    readonly property int leadWidth: 28
+    readonly property int leadWidth: leadSize > 0 ? leadSize : 28
+    readonly property int leadRoom: 9
+    readonly property real wordsX: texts.x
     readonly property real evenRowNudge: 0.5
     readonly property int valueLineDrop: 1
     readonly property real fadedOpacity: 0.5
@@ -112,7 +116,7 @@ Item {
         }
         return false
     }
-    readonly property real bodyHeight: Math.max(roomy && size !== "short" ? Tokens.roomyRow : size === "tall" ? heightTall : size === "short" ? heightShort : heightNormal, texts.implicitHeight + (roomy ? 2 * Tokens.roomyRowRoom : titleLines > 1 ? wrappedTitleRoom : 0), fitsTrail ? tail.trailHeight + 2 * Tokens.roomyRowRoom : 0)
+    readonly property real bodyHeight: Math.max(roomy && size !== "short" ? Tokens.roomyRow : size === "tall" ? heightTall : size === "short" ? heightShort : heightNormal, texts.implicitHeight + (roomy ? 2 * Tokens.roomyRowRoom : titleLines > 1 ? wrappedTitleRoom : 0), fitsTrail ? tail.trailHeight + 2 * Tokens.roomyRowRoom : 0, leadSize > 0 ? leadSize + 2 * leadRoom : 0)
     width: parent ? parent.width : implicitWidth
     implicitHeight: bodyHeight + sep + belowHeight + detailBox.implicitHeight
     opacity: faded && fadeTrail ? fadedOpacity : 1
@@ -155,7 +159,8 @@ Item {
 
     SettingsRowLead {
         id: leadBox
-        opacity: row.partsOpacity
+        opacity: row.leadDimmed ? row.fadedOpacity : row.partsOpacity
+        Behavior on opacity { enabled: row.leadSize > 0; NumberAnimation { duration: Tokens.stateMs } }
         x: row.nested ? Tokens.textIndent : Tokens.pad
         y: row.sep
         width: visible ? row.leadWidth : 0
@@ -167,6 +172,7 @@ Item {
         leadPicture: row.leadPicture
         icon: row.icon
         iconNames: row.iconNames
+        iconSize: row.leadSize > 0 ? row.leadSize : Tokens.leadIcon
         leadControl: row.leadControl
         emojiLead: row.emojiLead
         hasMark: row.hasMark

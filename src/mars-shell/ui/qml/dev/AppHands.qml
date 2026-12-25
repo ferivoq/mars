@@ -8,7 +8,7 @@ Item {
 
     Drive {
         id: drive
-        main: ({ panels: { app: { contentItem: hands.surface } } })
+        main: ({ panels: { app: { contentItem: hands.surface, window: hands.surface.Window.window } } })
     }
 
     Topic {

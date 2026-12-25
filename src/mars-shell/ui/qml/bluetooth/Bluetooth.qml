@@ -85,10 +85,16 @@ Popover {
     }
 
     onClosing: cancelPairing()
-    onOpening: {
-        pages.startAt("main")
-        detail = ""
-        introducing = ""
+    function startAt(device: string): void {
+        detail = device
+        introducing = device !== "" ? "controls" : ""
+        pages.startAt(device !== "" ? "controls" : "main")
+    }
+
+    onOpening: words => startAt(words?.[0] ?? "")
+    onAgain: words => {
+        if ((words?.length ?? 0) > 0)
+            startAt(words[0])
     }
     onKeyPressed: event => {
         if (event.key !== Qt.Key_Escape)
