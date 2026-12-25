@@ -390,7 +390,7 @@ set and `rustfmt.toml` here are copies of that workspace's.
   list. The release key is `release.pub`, built in.
 - B3's hardware list (`hardware/machine_needs.rs`) is each graphics maker's `gpu-MAKER:` lines of
   packages.txt plus what `/usr/lib/mars/root/hw packages` prints: every hardware fix whose match
-  fits (`src/mars-hw`), as mars-hw-ID and the packages it needs. A failing helper fails B3.
+  fits (`src/mars-hw`), as mars-hw-ID; pacman adds what it needs. A failing helper fails B3.
 - S8 writes the sealed image onto the open root, reads it back, then `btrfstune -f -u`: the live
   root is the same image with the same fsid, and the kernel refuses a second filesystem with a
   mounted one's fsid, so nothing mounts the new one before it has its own. `-f` because btrfstune

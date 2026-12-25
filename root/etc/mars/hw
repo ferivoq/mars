@@ -2,7 +2,8 @@
 """The hardware fixes this machine needs (src/mars-hw): which fix's match fits it.
 
   hw matches             the ids whose match fits, one per line
-  hw packages            what to install for them: mars-hw-ID, then the fix's own packages
+  hw packages            what to install for them: their mars-hw-ID packages. What those need comes
+                         as their dependencies, so pacman takes it away again with the fix
   hw pluggable           the fixes plan never removes: matched by a USB device, before until_kernel
   hw why ID              the part of ID's match that fits here, or exit 1
   hw store               every fix's packages, matching or not: the ISO's package store
@@ -447,7 +448,7 @@ def main(argv):
         if command == "matches":
             lines = [fix_id for fix_id, _, _ in found]
         elif command == "packages":
-            lines = fix_packages(found)
+            lines = [PACKAGE_PREFIX + fix_id for fix_id, _, _ in found]
         else:
             hit = next(((f, i) for fid, f, i in found if fid == rest[0]), None)
             if hit is None:

@@ -46,7 +46,7 @@ only where the fix's match fits (docs/adr/0003). Words: GLOSSARY.md.
 ## Matching
 
 `root/etc/mars/hw` (installed as `/usr/lib/mars/root/hw`) is the only reader of the toml files:
-`matches`, `packages` (mars-hw-ID, then the fix's packages), `store` (every fix's, for the ISO),
+`matches`, `packages` (their mars-hw-ID), `store` (every fix's, for the ISO),
 `deps ID`, `plan` (install / remove lines against pacman's database; a fix any of whose `[[when]]`
 has `usb` is never removed by it, only ended by `until_kernel`: the device may just be unplugged), `why ID`; as root,
 `installed`, `upgraded` and `removing` (IDs, or pacman's target paths on stdin; `removing`
@@ -95,7 +95,8 @@ Before Mars moves to a new kernel series, for each of them:
 ## Who reads the matches
 
 - The installer's hardware probe (`src/mars-installer/engine/src/hardware/machine_needs.rs`)
-  runs `hw packages` on the live system and installs them from the ISO's package store, in a
+  runs `hw packages` on the live system and installs them from the ISO's package store, what they
+  need as dependencies (named to pacman, it would stay when the Store removes the fix), in a
   chroot: `91-mars-hw-boot-image.hook` and `92-mars-hw-boot-menu.hook` are masked there (it makes
   the boot image and menu itself); `93-mars-hw-installed.hook` runs (presets work offline).
 - `src/mars-iso/build-root` puts `hw store` in the package store.

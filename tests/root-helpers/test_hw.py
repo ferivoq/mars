@@ -271,10 +271,15 @@ class Hw(unittest.TestCase):
                     self.assertRegex(word, r"^[A-Za-z0-9_.,:=/-]+$")
         self.assertEqual(list(FILES.glob("*/lib/mars/hw/grub.d")), [])
 
-    def test_packages_lists_each_fix_package_then_its_own_once(self):
+    def test_packages_names_the_fixes_and_leaves_what_they_need_to_pacman(self):
         self.fix("a", 'packages = ["asusctl", "thermald"]\n[[when]]\nlaptop = false\n')
         self.fix("b", 'packages = ["thermald"]\n[[when]]\nlaptop = false\n')
-        self.assertEqual(self.hw("packages").stdout.split(),
+        self.assertEqual(self.hw("packages").stdout.split(), ["mars-hw-a", "mars-hw-b"])
+
+    def test_store_lists_every_fix_package_and_what_it_needs_once(self):
+        self.fix("a", 'packages = ["asusctl", "thermald"]\n[[when]]\nlaptop = true\n')
+        self.fix("b", 'packages = ["thermald"]\n[[when]]\nlaptop = false\n')
+        self.assertEqual(self.hw("store").stdout.split(),
                          ["mars-hw-a", "asusctl", "thermald", "mars-hw-b"])
 
     def test_why_fails_for_a_fix_that_does_not_fit(self):
