@@ -2,27 +2,33 @@ use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use futures_lite::StreamExt;
 use mars_link_bluetooth::Linked;
 use tokio::task::JoinHandle;
 use tokio::time;
 use tokio::time::Instant;
 use zbus::Connection;
-use zbus::MessageStream;
 
 use super::answer::answer;
+use super::answer::sound_here;
 use super::call::DeviceCall;
 use super::lines::Found;
+use super::lines::Part;
+use super::lines::Wanted;
 use super::lines::has_gateway;
 use super::lines::listed;
-use super::lines::matching;
 use super::transport;
+use super::transport::Listing;
 use super::uplink;
 use super::words;
 use crate::bluetooth::BluetoothRoute;
 
-pub(super) const REACH_LIMIT: Duration = Duration::from_secs(8);
-const LATE_LIMIT: Duration = Duration::from_secs(5);
+const REACH_LIMIT: Duration = Duration::from_secs(15);
+const BUSY_RETRY: Duration = Duration::from_millis(500);
+const STUCK_AFTER: Duration = Duration::from_secs(6);
+const CLEAR_SETTLE: Duration = Duration::from_millis(1500);
+const PAGE_LIMIT: Duration = Duration::from_secs(5);
+pub(super) const DROP_LIMIT: Duration = Duration::from_secs(5);
+pub(super) const LISTING_LIMIT: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Failure {
@@ -30,15 +36,21 @@ pub(super) enum Failure {
     SoundStayed,
     Gone,
     OnPhone,
+    Elsewhere,
 }
 
 impl Failure {
+    pub(super) fn is_noted(self) -> bool {
+        self != Self::Elsewhere
+    }
+
     pub(super) fn note(self) -> &'static str {
         match self {
             Self::Unreachable => words::NO_LINK_NOTE,
             Self::SoundStayed => words::SOUND_STAYED_NOTE,
             Self::Gone => words::ENDED_FIRST_NOTE,
             Self::OnPhone => words::ONLY_ON_PHONE_NOTE,
+            Self::Elsewhere => words::ANSWERED_ON_PHONE_NOTE,
         }
     }
 }
@@ -51,7 +63,7 @@ pub(super) struct Here {
     pub(super) address: String,
     pub(super) found: Found,
     pub(super) muted: bool,
-    pub(super) connected: bool,
+    pub(super) hold: Hold,
     pub(super) generation: u64,
     pub(super) watcher: Option<JoinHandle<()>>,
 }
@@ -72,7 +84,7 @@ impl Drop for Here {
 
 pub(crate) struct Taken {
     pub(crate) found: Found,
-    pub(crate) connected: bool,
+    pub(crate) hold: Hold,
 }
 
 #[derive(Default)]
@@ -81,146 +93,283 @@ pub(super) struct Link {
     maybe: AtomicBool,
 }
 
-impl Link {
-    pub(super) fn linked(&self) -> bool {
-        self.made.load(Ordering::Relaxed) || self.maybe.load(Ordering::Relaxed)
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Hold {
+    Nothing,
+    Asked,
+    Made,
 }
 
-pub(super) struct Whose<'a> {
-    pub(super) device: &'a str,
-    pub(super) address: &'a str,
-    pub(super) number: &'a str,
+impl Link {
+    pub(super) fn hold(&self) -> Hold {
+        if self.made.load(Ordering::Relaxed) {
+            Hold::Made
+        } else if self.maybe.load(Ordering::Relaxed) {
+            Hold::Asked
+        } else {
+            Hold::Nothing
+        }
+    }
 }
 
 pub(super) async fn take(
     bus: &Connection,
-    route: &BluetoothRoute,
-    whose: &Whose<'_>,
+    phone: Phone<'_>,
+    wanted: Wanted<'_>,
     link: &Link,
+    listing: Duration,
 ) -> Result<Taken, Failure> {
-    let Whose {
-        device,
-        address,
-        number,
-    } = *whose;
-    route.call_here(device, true);
-    match attempt(bus, address, number, route, link).await {
-        Ok(found) => Ok(Taken {
-            found,
-            connected: link.made.load(Ordering::Relaxed),
-        }),
-        Err(failure) => {
+    let found = attempt(bus, phone, wanted, link, listing)
+        .await
+        .inspect_err(|failure| {
             log::warn!("a call could not be taken on the laptop: {failure:?}");
-            drop_link(route, device, address, link.linked()).await;
-            Err(failure)
-        }
-    }
+        })?;
+    Ok(Taken {
+        found,
+        hold: link.hold(),
+    })
 }
 
 pub(super) async fn drop_link(
     route: &BluetoothRoute,
     device: &str,
     address: &str,
-    disconnect: bool,
-) {
-    if disconnect {
-        let dropped = transport::bounded(
-            "dropping the hands-free link",
-            route.disconnect_hands_free(address),
-        )
-        .await;
-        if let Err(error) = dropped {
-            log::warn!("{error}");
+    hold: Hold,
+) -> bool {
+    let mut let_go = true;
+    if hold != Hold::Nothing {
+        let dropped = route.disconnect_hands_free(address, hold == Hold::Made);
+        match time::timeout(DROP_LIMIT, dropped).await {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => {
+                log::warn!("dropping the hands-free link failed: {error}");
+                let_go = false;
+            }
+            Err(_) => {
+                log::warn!("dropping the hands-free link took too long");
+                let_go = false;
+            }
         }
     }
     route.call_here(device, false);
+    let_go
 }
 
-async fn connect(
+trait Dials {
+    async fn connect(&self) -> zbus::Result<Linked>;
+    async fn classic_up(&self) -> bool;
+    async fn clear(&self);
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Phone<'a> {
+    pub(super) route: &'a BluetoothRoute,
+    pub(super) address: &'a str,
+}
+
+impl Dials for Phone<'_> {
+    async fn connect(&self) -> zbus::Result<Linked> {
+        self.route.connect_hands_free(self.address).await
+    }
+
+    async fn classic_up(&self) -> bool {
+        self.route
+            .classic_link_up(self.address)
+            .await
+            .unwrap_or(true)
+    }
+
+    async fn clear(&self) {
+        log::warn!(
+            "BlueZ stayed busy with a phone it has no classic link to; disconnecting the phone once to clear that"
+        );
+        if let Err(error) = self.route.disconnect_every_bearer(self.address).await {
+            log::warn!("the phone was not disconnected: {error}");
+        }
+    }
+}
+
+pub(super) async fn connect(
     route: &BluetoothRoute,
     address: &str,
     deadline: Instant,
     link: &Link,
 ) -> Result<(), Failure> {
     link.maybe.store(true, Ordering::Relaxed);
-    let (route, address) = (route.clone(), address.to_owned());
-    let mut started = tokio::spawn(async move { route.connect_hands_free(&address).await });
-    let (joined, late) = if let Ok(joined) = time::timeout_at(deadline, &mut started).await {
-        (joined, false)
-    } else {
-        log::warn!("the hands-free connection took too long, waiting for BlueZ's answer");
-        let Ok(joined) = time::timeout(LATE_LIMIT, &mut started).await else {
-            started.abort();
-            return Err(Failure::Unreachable);
-        };
-        (joined, true)
-    };
-    match joined {
-        Ok(Ok(Linked::Made | Linked::Pending)) => {
+    let phone = Phone { route, address };
+    match time::timeout_at(deadline, linked(&phone, deadline)).await {
+        Ok(Ok(Linked::Made)) => {
             link.made.store(true, Ordering::Relaxed);
             link.maybe.store(false, Ordering::Relaxed);
+            Ok(())
         }
-        Ok(Ok(Linked::Already)) => link.maybe.store(false, Ordering::Relaxed),
+        Ok(Ok(Linked::Already)) => {
+            link.maybe.store(false, Ordering::Relaxed);
+            Ok(())
+        }
+        Ok(Ok(Linked::Busy)) => {
+            log::warn!(
+                "BlueZ stayed busy with the phone's classic link, so no hands-free link was made"
+            );
+            Err(Failure::Unreachable)
+        }
+        Ok(Ok(Linked::Unanswered)) => {
+            log::warn!("the phone did not answer over classic Bluetooth");
+            link.maybe.store(false, Ordering::Relaxed);
+            Err(Failure::Unreachable)
+        }
         Ok(Err(error)) => {
             log::warn!("the hands-free connection failed: {error}");
             link.maybe.store(false, Ordering::Relaxed);
-            return Err(Failure::Unreachable);
+            Err(Failure::Unreachable)
         }
-        Err(error) => {
-            log::warn!("the hands-free connection was lost: {error}");
-            return Err(Failure::Unreachable);
+        Err(_) => {
+            log::warn!("the hands-free connection took too long");
+            Err(Failure::Unreachable)
         }
-    }
-    if late {
-        Err(Failure::Unreachable)
-    } else {
-        Ok(())
     }
 }
 
-async fn call_shows(
+async fn linked(phone: &impl Dials, deadline: Instant) -> zbus::Result<Linked> {
+    let mut busy_since: Option<Instant> = None;
+    let mut cleared = false;
+    loop {
+        let linked = phone.connect().await?;
+        let wait = match linked {
+            Linked::Made | Linked::Already => return Ok(linked),
+            Linked::Unanswered => {
+                busy_since = None;
+                Duration::ZERO
+            }
+            Linked::Busy => {
+                let since = *busy_since.get_or_insert_with(Instant::now);
+                let worth_it = Instant::now() + CLEAR_SETTLE + PAGE_LIMIT <= deadline;
+                let stuck = !cleared && worth_it && since.elapsed() >= STUCK_AFTER;
+                if stuck && !phone.classic_up().await {
+                    cleared = true;
+                    busy_since = None;
+                    phone.clear().await;
+                    CLEAR_SETTLE
+                } else {
+                    BUSY_RETRY
+                }
+            }
+        };
+        if Instant::now() + wait >= deadline {
+            return Ok(linked);
+        }
+        time::sleep(wait).await;
+    }
+}
+
+pub(super) async fn shows<T>(
     bus: &Connection,
-    added: &mut MessageStream,
-    address: &str,
-    number: &str,
+    listing: &mut Listing,
     deadline: Instant,
-) -> Result<Found, Failure> {
+    look: impl Fn(&[Part]) -> Option<T>,
+) -> Option<T> {
     let mut parts = listed(bus).await.unwrap_or_default();
     loop {
-        if let Some(found) = matching(&parts, address, number) {
-            return Ok(found);
+        if let Some(seen) = look(&parts) {
+            return Some(seen);
         }
-        let more = time::timeout_at(deadline, added.next()).await;
-        if !matches!(more, Ok(Some(_))) {
-            return Err(if has_gateway(&parts, address) {
-                Failure::Gone
-            } else {
-                Failure::Unreachable
-            });
+        let more = time::timeout_at(deadline, listing.changes()).await;
+        if !matches!(more, Ok(true)) {
+            return None;
         }
         parts = listed(bus).await.unwrap_or(parts);
     }
 }
 
-async fn attempt(
+enum Shown {
+    Seen(Seen),
+    Gateway,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Limits {
+    pub(super) deadline: Instant,
+    pub(super) listing: Duration,
+}
+
+pub(super) enum Seen {
+    AsWanted(Found),
+    Answered(Found),
+}
+
+fn shown(parts: &[Part], address: &str, wanted: Wanted<'_>) -> Option<Shown> {
+    if let Some(found) = wanted.find(parts, address) {
+        return Some(Shown::Seen(Seen::AsWanted(found)));
+    }
+    if let Some(found) = wanted.answered_since(parts, address) {
+        return Some(Shown::Seen(Seen::Answered(found)));
+    }
+    has_gateway(parts, address).then_some(Shown::Gateway)
+}
+
+pub(super) async fn call_shows(
     bus: &Connection,
+    listing: &mut Listing,
     address: &str,
-    number: &str,
-    route: &BluetoothRoute,
-    link: &Link,
-) -> Result<Found, Failure> {
-    let deadline = Instant::now() + REACH_LIMIT;
-    let mut added = transport::added(bus).await.map_err(|error| {
+    wanted: Wanted<'_>,
+    limits: Limits,
+) -> Result<Seen, Failure> {
+    let linked = shows(bus, listing, limits.deadline, |parts| {
+        shown(parts, address, wanted)
+    });
+    let call = |parts: &[Part]| {
+        shown(parts, address, wanted).filter(|shown| !matches!(shown, Shown::Gateway))
+    };
+    let seen = match linked.await {
+        None => return Err(Failure::Unreachable),
+        Some(Shown::Gateway) => {
+            let listed_by = limits.deadline.min(Instant::now() + limits.listing);
+            shows(bus, listing, listed_by, call).await
+        }
+        seen => seen,
+    };
+    match seen {
+        Some(Shown::Seen(seen)) => Ok(seen),
+        Some(Shown::Gateway) | None => Err(Failure::OnPhone),
+    }
+}
+
+pub(super) async fn watched(bus: &Connection) -> Result<Listing, Failure> {
+    Listing::watch(bus).await.map_err(|error| {
         log::warn!("the hands-free calls can't be watched: {error}");
         Failure::Unreachable
-    })?;
+    })
+}
+
+async fn attempt(
+    bus: &Connection,
+    phone: Phone<'_>,
+    wanted: Wanted<'_>,
+    link: &Link,
+    listing_limit: Duration,
+) -> Result<Found, Failure> {
+    let Phone { route, address } = phone;
+    let deadline = Instant::now() + REACH_LIMIT;
+    let mut listing = watched(bus).await?;
     let parts = listed(bus).await.unwrap_or_default();
-    if matching(&parts, address, number).is_none() && !has_gateway(&parts, address) {
+    if wanted.find(&parts, address).is_none() && !has_gateway(&parts, address) {
         connect(route, address, deadline, link).await?;
     }
-    let found = call_shows(bus, &mut added, address, number, deadline).await?;
-    answer(bus, &found).await?;
+    let limits = Limits {
+        deadline,
+        listing: listing_limit,
+    };
+    let seen = call_shows(bus, &mut listing, address, wanted, limits).await?;
+    let found = match seen {
+        Seen::AsWanted(found) if wanted.ringing => {
+            answer(bus, &found).await?;
+            found
+        }
+        Seen::AsWanted(found) | Seen::Answered(found) => {
+            sound_here(bus, &found).await?;
+            found
+        }
+    };
     if let Err(error) = uplink::set_muted(address, false).await {
         log::debug!("the laptop's mic was not unmuted at the start: {error}");
     }
@@ -232,20 +381,4 @@ pub(super) async fn hang_up_call(bus: &Connection, found: &Found) -> Result<(), 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn each_failure_has_its_own_words() {
-        let notes = [
-            Failure::Unreachable.note(),
-            Failure::SoundStayed.note(),
-            Failure::Gone.note(),
-            Failure::OnPhone.note(),
-        ];
-        assert_eq!(
-            notes.iter().collect::<std::collections::HashSet<_>>().len(),
-            4
-        );
-    }
-}
+mod tests;

@@ -1,5 +1,5 @@
-import { site } from "../lib/about";
-import { release } from "../lib/release";
+import { site } from "~/data/about";
+import { release } from "~/data/release";
 
 export function sitemap(day: string) {
 	const urls = ["/", release.tryUrl]

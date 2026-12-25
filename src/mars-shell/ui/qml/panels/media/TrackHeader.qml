@@ -74,17 +74,20 @@ Row {
             maxWidth: names.width
             text: header.now.title ?? ""
             running: header.moving
+            hovered: titleHover.hovered
             font.pixelSize: Tokens.title
             font.weight: Font.DemiBold
-            TipHover { text: header.tooltip }
+            TipHover { id: titleHover; text: header.tooltip }
         }
         Marquee {
             visible: header.subtitle !== ""
             maxWidth: names.width
             text: header.subtitle
             running: header.moving
+            hovered: subtitleHover.hovered
             font.pixelSize: Tokens.secondary
             color: Theme.alpha(Theme.fg, Tokens.secondaryAlpha)
+            HoverHandler { id: subtitleHover }
         }
     }
 }

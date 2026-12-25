@@ -22,7 +22,7 @@ Lightbox {
     bright: false
 
     function shape(): void {
-        if (!details)
+        if (!details || !settled)
             return
         const ratio = pdf ? pdf.ratio : details.width && details.height && !looked.plays ? details.width / details.height : 0
         pictureRatio = ratio || 1
@@ -36,7 +36,9 @@ Lightbox {
         const tallest = room.height * Tokens.pickerQuickLookOfOutput - gap - caption.height
         return ratio >= 1 ? Math.min(widest, tallest * ratio) : Math.min(tallest, widest / ratio)
     }
+    readonly property bool settled: looked.settled
     onDetailsChanged: shape()
+    onSettledChanged: shape()
     onRoomChanged: shape()
     readonly property real pdfRatio: pdf?.ratio ?? 0
     onPdfRatioChanged: shape()

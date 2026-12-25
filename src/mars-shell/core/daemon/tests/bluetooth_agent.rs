@@ -24,6 +24,8 @@ const CAR_PATH: &str = "/org/bluez/hci0/dev_C4";
 const SPEAKER_PATH: &str = "/org/bluez/hci0/dev_5E";
 const SPEAKER_NEW_PATH: &str = "/org/bluez/hci0/dev_7A";
 const STRANGER_PATH: &str = "/org/bluez/hci0/dev_57";
+const PHONE_PATH: &str = "/org/bluez/hci0/dev_11_22_33_44_55_66";
+const PUCK_PATH: &str = "/org/bluez/hci0/dev_66_55_44_33_22_11";
 const HEADSET_PATH: &str = "/org/bluez/hci0/dev_A2";
 const AUDIO_SINK: &str = "0000110b-0000-1000-8000-00805f9b34fb";
 const CAR_CODE: u32 = 150_955;
@@ -44,6 +46,7 @@ enum BluezError {
     ZBus(zbus::Error),
     Failed(String),
     AuthenticationCanceled(String),
+    AuthenticationFailed(String),
 }
 
 #[derive(Clone, Copy)]
@@ -51,6 +54,8 @@ enum OnConnect {
     AsksForACode,
     AsksToAuthorize,
     KeyMissing,
+    RefusesPairing,
+    RefusesTheCode,
 }
 
 struct Adapter(Log);
@@ -142,6 +147,7 @@ impl Device {
         let device = header.path().unwrap().to_owned();
         let default_agent = self.default_agent.lock().unwrap().clone();
         match self.on_connect {
+            OnConnect::RefusesPairing | OnConnect::RefusesTheCode => Ok(()),
             OnConnect::KeyMissing => Err(BluezError::Failed("br-connection-key-missing".into())),
             OnConnect::AsksForACode if !self.paired => Ok(()),
             OnConnect::AsksToAuthorize => {
@@ -181,6 +187,10 @@ impl Device {
     ) -> Result<(), BluezError> {
         let device = header.path().unwrap().to_owned();
         let bonding_agent = header.sender().map(ToString::to_string);
+        let refused = BluezError::AuthenticationFailed("refused".into());
+        if let OnConnect::RefusesPairing = self.on_connect {
+            return Err(refused);
+        }
         let confirmed = answered(
             conn,
             bonding_agent,
@@ -189,6 +199,9 @@ impl Device {
         )
         .await;
         logged(&self.log, format!("Pair {} {confirmed}", self.name));
+        if let OnConnect::RefusesTheCode = self.on_connect {
+            return Err(refused);
+        }
         match confirmed {
             "confirmed" => Ok(()),
             _ => Err(BluezError::AuthenticationCanceled("refused".into())),
@@ -508,6 +521,34 @@ fn a_connecting_device_is_not_authorised_to_use_a_service() {
     assert_eq!(connected["connected"].as_bool(), Some(false));
     bluez.wait_for("Connect Headset refused");
     assert!(no_prompts(&core));
+}
+
+#[test]
+fn a_refused_pairing_asks_about_the_code_only_when_there_was_one() {
+    let bus = Bus::start(BusKind::System);
+    let bluez = Bluez::start(&bus);
+    let (core, mut ui) = start(&bus);
+    bluez.wait_for(REGISTERED);
+    bluez.add(PHONE_PATH, "Phone", false, OnConnect::RefusesTheCode);
+    bluez.add(PUCK_PATH, "Puck", false, OnConnect::RefusesPairing);
+    eventually(LONG_WAIT, || !row_of(&core, PUCK_PATH).is_null());
+    let pair = Pending::send(&core, "bluetooth.pair", json!({"device": PHONE_PATH}));
+    let asked = prompt_of(&core, "bt.confirm");
+    ui.call("prompt.answer", json!({"id": asked["id"]}))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        pair.answer().unwrap(),
+        json!({"paired": false, "error": "Pairing failed. Was the code right?"})
+    );
+    let silent = ui
+        .call("bluetooth.pair", json!({"device": PUCK_PATH}))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        silent,
+        json!({"paired": false, "error": "Couldn't pair. Is it in pairing mode?"})
+    );
 }
 
 #[test]

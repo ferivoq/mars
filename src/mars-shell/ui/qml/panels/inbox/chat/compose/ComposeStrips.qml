@@ -8,13 +8,15 @@ Column {
     required property LinkPreview preview
 
     ComposeStrip {
-        visible: strips.composer.replying !== null
+        visible: strips.composer.replying !== null && strips.composer.attachment === ""
         width: strips.width
         closeTip: "Don't reply to it"
         onClosed: strips.composer.replying = null
         StripWords {
             width: parent.width
-            heading: strips.composer.replying ? `Replying to ${strips.composer.replying.me ? "You" : strips.composer.replying.name || "them"}` : ""
+            readonly property var about: strips.composer.replying
+            readonly property string whom: about?.me ? "You" : about?.name || "them"
+            heading: about === null ? "" : about.groupName ? `Replying to ${whom} · ${about.groupName}` : `Replying to ${whom}`
             line: strips.composer.replying ? strips.composer.replying.text ?? "" : ""
         }
     }

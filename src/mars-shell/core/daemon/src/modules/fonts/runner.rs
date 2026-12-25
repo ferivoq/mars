@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -11,6 +11,7 @@ use super::font_kind::FontKind;
 use super::install_error::InstallError;
 use super::installing::{self, Installed, Job, Wanted};
 use super::profile;
+use super::replaced;
 use super::text_size::TextSize;
 use super::yours::{self, YourFont};
 use crate::mailbox::{CmdError, Reply};
@@ -22,10 +23,12 @@ use crate::modules::theme::settings_file::{
     FONT_SIZE, FONTS, FontChoice, FontsSetting, SettingsError,
 };
 use crate::modules::theme::trial::{Mode, SettingsFiles, TRIAL_FILE};
+use crate::util;
 use crate::util::fontconfig;
 use crate::util::inotify::{Inotify, dir_changes};
 
 pub(super) const CATALOG_FILE: &str = "fonts.toml";
+const LOGIN_MARK: &str = "replaced-fonts-removed";
 const CATALOG_SETTLE: Duration = Duration::from_millis(40);
 
 #[derive(Clone, Copy)]
@@ -134,6 +137,24 @@ pub(super) fn placed_uprights(
         .collect()
 }
 
+#[must_use]
+pub(super) fn names_in_use(
+    kind: FontKind,
+    setting: &FontsSetting,
+    catalog: &Catalog,
+    upright: Option<&Path>,
+) -> Option<BTreeSet<String>> {
+    let Some(choice) = kind.chosen(setting) else {
+        return Some(BTreeSet::new());
+    };
+    if let Some(font) = catalog.font(kind, &choice.id) {
+        let files = catalog.remote_files(font);
+        return Some(files.into_iter().map(|file| file.name).collect());
+    }
+    let name = upright?.file_name()?.to_str()?;
+    Some(BTreeSet::from([name.to_string()]))
+}
+
 impl Runner {
     pub(super) async fn start(ctx: Ctx) -> anyhow::Result<Runner> {
         let catalog_file = schemes::source_dir().map(|theme| theme.join(CATALOG_FILE));
@@ -175,7 +196,39 @@ impl Runner {
         }
         runner.publish_catalog();
         runner.publish();
+        runner.replaced_removed_at_login().await;
         Ok(runner)
+    }
+
+    async fn replaced_removed_at_login(&self) {
+        if self.ctx.acting().is_err()
+            || !util::first_this_login(&self.ctx.opts.dir, LOGIN_MARK).await
+        {
+            return;
+        }
+        let mut removed = 0;
+        for kind in FontKind::ALL {
+            let upright = self.uprights.get(&kind).map(PathBuf::as_path);
+            let Some(mut in_use) = names_in_use(kind, &self.setting, &self.catalog, upright) else {
+                continue;
+            };
+            let folder = installing::kind_folder(&self.fonts_folder, kind);
+            let catalog = self.catalog.clone();
+            let saved =
+                tokio::task::spawn_blocking(move || installing::profile_files(kind, &catalog))
+                    .await;
+            let Ok(saved) = saved else {
+                continue;
+            };
+            in_use.extend(saved);
+            removed += replaced::all_removed(&folder, &in_use).await;
+        }
+        if removed == 0 {
+            return;
+        }
+        if let Err(error) = fontconfig::cache_refreshed(&self.fonts_folder).await {
+            log::warn!("{error}");
+        }
     }
 
     async fn picks_adopted(&mut self) {

@@ -51,6 +51,7 @@ impl Reader {
     }
 
     pub(super) fn publish_services(&mut self) {
+        self.phone_follows();
         self.follow_accounts();
         self.publish_accounts();
         let list = self.services();
@@ -62,6 +63,7 @@ impl Reader {
         self.ctx.state("inbox.call", call);
         let views: Vec<Value> = chats::views(&list, "", &self.hidden_in_all)
             .into_iter()
+            .chain(chats::calls_lines(self.phone.state.as_ref()))
             .map(|line| {
                 line.map_or(Value::Null, |mut line| {
                     line.as_object_mut()
@@ -189,6 +191,7 @@ impl Reader {
         for recent in services {
             for chat in &recent.chats {
                 let mut row = chat.clone();
+                row.insert("calls".into(), look::can_call(&recent.service, chat).into());
                 row.insert("chat".into(), chat.get("id").cloned().unwrap_or_default());
                 row.insert(
                     "id".into(),

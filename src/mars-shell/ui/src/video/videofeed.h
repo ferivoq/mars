@@ -18,6 +18,8 @@ class VideoFeed : public QQuickItem
     Q_PROPERTY(bool fill READ fill WRITE setFill NOTIFY shapeChanged)
     Q_PROPERTY(qreal radius READ radius WRITE setRadius NOTIFY shapeChanged)
     Q_PROPERTY(qreal split READ split WRITE setSplit NOTIFY splitChanged)
+    Q_PROPERTY(bool readsCodes READ readsCodes WRITE setReadsCodes NOTIFY readsCodesChanged)
+    Q_PROPERTY(QString code READ code NOTIFY codeChanged)
     Q_PROPERTY(QSize frameSize READ frameSize NOTIFY frameSizeChanged)
     Q_PROPERTY(bool showing READ showing NOTIFY showingChanged)
 public:
@@ -37,6 +39,9 @@ public:
     void setRadius(qreal radius);
     qreal split() const { return m_split; }
     void setSplit(qreal split);
+    bool readsCodes() const { return m_readsCodes; }
+    void setReadsCodes(bool readsCodes);
+    QString code() const { return m_code; }
     QSize frameSize() const { return m_frameSize; }
     bool showing() const { return m_showing; }
 
@@ -46,6 +51,8 @@ Q_SIGNALS:
     void directionChanged();
     void shapeChanged();
     void splitChanged();
+    void readsCodesChanged();
+    void codeChanged();
     void frameSizeChanged();
     void showingChanged();
 
@@ -59,6 +66,7 @@ private:
     void followWindow(QQuickWindow *window);
     void frameArrived(QSize size);
     void setShowing(bool showing);
+    void setCode(const QString &code);
     VideoStream::Direction direction() const;
     bool stacked() const { return m_source.startsWith(VideoStream::kCameraSource); }
     qreal splitWithin(const QRectF &picture) const;
@@ -72,6 +80,8 @@ private:
     bool m_fill = false;
     qreal m_radius = 0;
     qreal m_split = -1;
+    bool m_readsCodes = false;
+    QString m_code;
     QSize m_frameSize;
     bool m_showing = false;
 };

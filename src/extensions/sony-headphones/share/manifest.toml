@@ -1,0 +1,16 @@
+name = "Sony Headphones"
+summary = "Noise control, equalizer, sound and power settings."
+devices = "Sony headphones and earbuds"
+wake = "devices"
+commands = ["set", "retry"]
+
+[topics]
+headphones = "state"
+
+[uses]
+topics = ["bluetooth.devices"]
+
+[[ui]]
+name = "page"
+file = "SonyPage.qml"
+layer = "device"

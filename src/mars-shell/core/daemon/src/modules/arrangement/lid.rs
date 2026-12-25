@@ -1,24 +1,25 @@
+use std::io;
 use std::path::Path;
 use std::time::Duration;
 
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::process::Command as AsyncCommand;
 use tokio::task;
 use tokio::time;
 
 use super::arranging::{Arranged, Arranging, Lighting, NotApplied};
 use super::layout_file::Lid as ShutWithOthers;
+use super::machine;
 use super::rules::Lid;
 use crate::hub::Hub;
 use crate::modules::hypr::socket;
-use crate::modules::idle::{self, ShutAlone};
+use crate::modules::idle::{self, PoweredBy, ShutAlone, ShutLids};
 use crate::util::machine_sleep::machine_sleeps;
 
 const ACPI_CATCHES_UP: Duration = Duration::from_millis(200);
 const LOGINCTL: &str = "loginctl";
 const LOCK_SESSION: &str = "lock-session";
-const SCREEN_OFF: &str = r#"hl.dsp.dpms({ action = "off" })"#;
-const SCREEN_ON: &str = r#"hl.dsp.dpms({ action = "on" })"#;
+pub(super) const SUPPLY_TOPIC: &str = "power.battery";
 const INHIBITORS_TOPIC: &str = "power.inhibitors";
 pub(super) const LID_TOPIC: &str = "arrangement.lid";
 
@@ -29,12 +30,6 @@ pub(super) enum ShutLid {
     Sleep,
     LockAndDark,
     Dark,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum OpenedLid {
-    ScreenOn,
-    Nothing,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -63,45 +58,51 @@ pub(super) fn shut_lid_does(around: Around) -> ShutLid {
     }
 }
 
-#[must_use]
-pub(super) fn opened_lid_does(darkened_while_held: bool, alone: ShutAlone) -> OpenedLid {
-    if darkened_while_held || alone != ShutAlone::Sleep {
-        OpenedLid::ScreenOn
-    } else {
-        OpenedLid::Nothing
-    }
-}
-
 struct Wishes {
-    alone: ShutAlone,
+    alone: ShutLids,
+    powered_by: PoweredBy,
     lid_held: bool,
-    lid_due: bool,
 }
 
-fn wishes_read(hub: &Hub, core_dir: &Path) -> Wishes {
+fn wishes_read(hub: &Hub, core_dir: &Path, root: &Path) -> Wishes {
     let inhibitors = hub.get(INHIBITORS_TOPIC).unwrap_or_default();
     Wishes {
-        alone: idle::shut_alone(hub, core_dir),
+        alone: idle::shut_lids(hub, core_dir),
+        powered_by: PoweredBy::now(root),
         lid_held: inhibitors["lid"] == true,
-        lid_due: inhibitors["due"] == "lid",
     }
 }
 
-async fn screen(code: &str) {
-    if let Err(error) = socket::dispatch(code).await {
-        log::warn!("arrangement: {code}: {error}");
+fn warned(turned: io::Result<String>) {
+    if let Err(error) = turned {
+        log::warn!("arrangement: turning the screen off for the lid: {error}");
     }
+}
+
+#[must_use]
+pub(super) fn unplugged(supply: Option<&Value>) -> bool {
+    supply.is_some_and(|supply| supply["ac"] == false)
 }
 
 impl Arranging {
+    pub(super) async fn lid_now(&self) -> Lid {
+        let root = self.root.clone();
+        match task::spawn_blocking(move || machine::lid(&root)).await {
+            Ok(lid) => lid,
+            Err(error) => {
+                log::warn!("arrangement: reading the lid: {error}");
+                self.lid
+            }
+        }
+    }
+
     pub(super) async fn lid_moved(&mut self) {
         time::sleep(ACPI_CATCHES_UP).await;
+        let lid = self.lid_now().await;
+        self.screens_woken_under(lid);
         let Some(connected) = self.read_screens().await else {
             return;
         };
-        if self.lid == Lid::Open {
-            self.lid_opened().await;
-        }
         if self.arrived_with(connected).await == Arranged::AsBefore {
             self.lid_followed().await;
         }
@@ -131,23 +132,13 @@ impl Arranging {
     async fn wishes(&self) -> Option<Wishes> {
         let hub = self.ctx.hub.clone();
         let core_dir = self.ctx.opts.dir.clone();
-        match task::spawn_blocking(move || wishes_read(&hub, &core_dir)).await {
+        let root = self.root.clone();
+        match task::spawn_blocking(move || wishes_read(&hub, &core_dir, &root)).await {
             Ok(wishes) => Some(wishes),
             Err(error) => {
                 log::warn!("arrangement: reading what the lid should do: {error}");
                 None
             }
-        }
-    }
-
-    async fn lid_opened(&mut self) {
-        let darkened_while_held = std::mem::take(&mut self.darkened_while_held);
-        let Some(wishes) = self.wishes().await else {
-            return;
-        };
-        match opened_lid_does(darkened_while_held || wishes.lid_due, wishes.alone) {
-            OpenedLid::ScreenOn => screen(SCREEN_ON).await,
-            OpenedLid::Nothing => {}
         }
     }
 
@@ -161,15 +152,14 @@ impl Arranging {
         let around = Around {
             others_lit: self.in_effect().lights_a_screen_besides_the_panel(),
             with_others: self.choices().lid,
-            alone: wishes.alone,
+            alone: wishes.alone.while_powered_by(wishes.powered_by),
             kept_awake: wishes.lid_held,
         };
         match shut_lid_does(around) {
             ShutLid::OthersCarryOn => {}
             ShutLid::KeptAwake => {
                 self.locked().await;
-                screen(SCREEN_OFF).await;
-                self.darkened_while_held = true;
+                warned(socket::darken_screens().await);
                 let told = self.ctx.hub.ask("power.lid_shut_held", json!({})).await;
                 if !matches!(told, Ok(Ok(_))) {
                     log::info!("arrangement: power didn't take the held shut lid; sleeping");
@@ -179,9 +169,18 @@ impl Arranging {
             ShutLid::Sleep => self.slept(),
             ShutLid::LockAndDark => {
                 self.locked().await;
-                screen(SCREEN_OFF).await;
+                warned(socket::darken_screens().await);
             }
-            ShutLid::Dark => screen(SCREEN_OFF).await,
+            ShutLid::Dark => warned(socket::darken_screens().await),
+        }
+    }
+
+    pub(super) async fn supply_moved(&mut self) {
+        let unplugged = unplugged(self.ctx.hub.get(SUPPLY_TOPIC).as_ref());
+        let just_unplugged = unplugged && !self.unplugged;
+        self.unplugged = unplugged;
+        if just_unplugged && self.lid == Lid::Shut {
+            self.lid_shut().await;
         }
     }
 

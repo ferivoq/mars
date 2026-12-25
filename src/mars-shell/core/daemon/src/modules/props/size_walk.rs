@@ -1,11 +1,14 @@
 use std::collections::HashSet;
+use std::ffi::CStr;
 use std::ops::ControlFlow;
 use std::os::fd::AsFd;
-use std::path::Path;
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use rustix::fs::{Mode, Stat};
 
+use crate::modules::files::trash::MountTable;
 use crate::util::jobs::StopFlag;
 use crate::util::tree_walk::{
     Descend, Entry, FOLDER_FLAGS, Mounts, TreeVisitor, is_folder, same_entry, walk_inside,
@@ -61,9 +64,13 @@ impl Totals {
 }
 
 pub(super) fn walk(roots: &[&Path], counts: &Counts, stop: &StopFlag) {
-    let mut sizer = Sizer::new(counts, stop);
+    walk_among(&MountTable::read(), roots, counts, stop);
+}
+
+pub(super) fn walk_among(table: &MountTable, roots: &[&Path], counts: &Counts, stop: &StopFlag) {
+    let mut sizer = Sizer::new(counts, stop, table.tops_that_may_stall());
     for root in roots {
-        if stop.is_set() || sizer.root(root).is_break() {
+        if stop.is_set() || sizer.root(&table.real_entry(root)).is_break() {
             return;
         }
     }
@@ -72,6 +79,7 @@ pub(super) fn walk(roots: &[&Path], counts: &Counts, stop: &StopFlag) {
 pub(super) struct Sizer<'run> {
     counts: &'run Counts,
     stop: &'run StopFlag,
+    may_stall: Vec<PathBuf>,
     linked: HashSet<(u64, u64)>,
 }
 
@@ -81,10 +89,15 @@ fn disk_bytes(stat: &Stat) -> u64 {
 
 impl<'run> Sizer<'run> {
     #[must_use]
-    pub(super) fn new(counts: &'run Counts, stop: &'run StopFlag) -> Sizer<'run> {
+    pub(super) fn new(
+        counts: &'run Counts,
+        stop: &'run StopFlag,
+        may_stall: Vec<PathBuf>,
+    ) -> Sizer<'run> {
         Sizer {
             counts,
             stop,
+            may_stall,
             linked: HashSet::new(),
         }
     }
@@ -153,5 +166,17 @@ impl TreeVisitor for Sizer<'_> {
 
     fn unreadable(&mut self, _path: &Path) {
         Counts::add(&self.counts.unreadable, 1);
+    }
+
+    fn avoids(&mut self, folder: &Path, name: &CStr) -> bool {
+        let avoided = self.may_stall.iter().any(|top| {
+            top.file_name()
+                .is_some_and(|last| last.as_bytes() == name.to_bytes())
+                && top.parent() == Some(folder)
+        });
+        if avoided {
+            Counts::add(&self.counts.other_mounts, 1);
+        }
+        avoided
     }
 }

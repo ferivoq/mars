@@ -14,7 +14,7 @@
 	},
 	"scripts": {
 		"fmt-lint": "biome check --write",
-		"typecheck": "tsc -b web",
+		"typecheck": "bun run --cwd web check",
 		"web:dev": "bun run --cwd web dev",
 		"web:build": "bun run --cwd web build",
 		"web:serve": "bun run --cwd web serve"

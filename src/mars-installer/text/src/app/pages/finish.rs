@@ -1,4 +1,5 @@
 use mars_install_proto::ErrorAction;
+use mars_install_proto::ErrorCode;
 use mars_install_proto::Failure;
 use mars_install_proto::Request;
 use mars_install_proto::Step;
@@ -202,8 +203,17 @@ impl Flow {
         for change in changes.iter().take(CHANGES_SHOWN) {
             rows.push(Row::text(&words::change(change), Tone::Plain));
         }
+        let clock_wrong = self
+            .engine
+            .failure()
+            .is_some_and(|failure| failure.code == ErrorCode::ClockWrong);
+        let hint = if clock_wrong {
+            finish::CLOCK_HINT
+        } else {
+            finish::HINT
+        };
         rows.push(Row::blank());
-        rows.push(Row::text(finish::HINT, Tone::Quiet));
+        rows.push(Row::text(hint, Tone::Quiet));
         rows
     }
 }

@@ -114,12 +114,25 @@ commands; its drag uses its own copy of `snap` (geometry.rs), and both copies ar
   `power.inhibitors`, power/CONTEXT.md) locks, turns the screens off and tells power sleep is
   due (`power.lid_shut_held`), which sleeps once the last lid hold ends or a limit is passed
   (if power doesn't answer, it sleeps itself); else another
-  screen and "sleep" sleeps; else `[idle] lid` in settings.toml (Settings > Lock & Sleep,
+  screen and "sleep" sleeps; else the `lid` of the power source in use (Settings > Lock & Sleep,
   idle/CONTEXT.md, read from the `idle` topic): sleep, lock and screens off, or screens off.
   Sleeping is `mars-sleep` (hypridle locks before sleep).
-- An opened lid turns the screens on when this shut darkened them for a hold, or power still
-  shows the lid due (`power.inhibitors.due`, which outlives an arrangement restart); else it turns them on unless `[idle] lid`
-  is sleep (the screens were only turned off). `arrangement.lid {shut}` is published with the
+- An opened lid and a wake from sleep (`session`'s `resumed`) always turn the screens on and
+  redraw them (`waking.rs`): what darkened them may be this, a core before a restart, or a step
+  of hypridle's just before a sleep, and turning on a lit screen does nothing. The redraw is for
+  Hyprland 0.57, which schedules no frame when its VT comes back, so the screen stayed on its
+  last picture. Not under a shut lid with no other screen lit. One batch
+  (`socket::wake_screens`): dpms on, then `force_idle(0)`, which counts as input (hypridle
+  undims, its times start over), with the `r/` flag, Hyprland's own full redraw, which sets no
+  mode when none was lost. `force_renderer_reload` always sets the mode.
+- The wake has a task of its own, so a Hyprland that is slow to answer holds up nothing else. It
+  waits 5 s for the answer, since Hyprland drops a request whose sender hung up (a wake took
+  0.7 s), tries again for 10 s, and is dropped when the machine falls asleep again or the lid
+  shuts with no other screen lit. The lid is read before Hyprland is asked for its screens,
+  so an opened lid lights them even when that answer is late.
+- Unplugging the charger under a shut lid runs the lid's rule again: a laptop left running shut
+  on the charger must not stay awake in a bag.
+- `arrangement.lid {shut}` is published with the
   layout; power follows it to end a due shut lid, and so does any client that follows `arrangement.lid` (claude's one-shut lid toggle). Then the layout is applied for an open lid: the panel comes back unless it was turned
   off in Settings.
 
@@ -252,14 +265,15 @@ note left alone leaves it extended.
 - Devices claim spots in that order and a drop moves its device first in the file, so of two on
   one level the one dropped last keeps the spot it was dropped on and an overlapped one moves.
 - `snap` has one set: what a moving thing can land against is also what it must not overlap.
-  For a device that is the lit screens and every other placed device, except the dropped
-  device's descendants, which are left out entirely: they move with it, and nothing can be
-  anchored on itself or on something hanging from it, so the file never holds a loop.
+  For a device that is the lit screens and every other placed device. Only the dropped device
+  moves: each device hanging from it keeps its rect and is anchored again on what it touches
+  most there (`chains::left_behind`), or snapped to the nearest free side when it touches
+  nothing. The dropped device counts for that unless it now hangs from the child's own family,
+  so the file never holds a loop.
 - `beside` in the topic is `{kind: "screen"|"device", id}`, the thing the rect was worked out
   from (after skipping parents that are away; a screen that is off reads as the main one), or,
-  when it had to move off an overlap, the thing it now touches most. So the page finds the same
-  descendants core leaves out of a drop, and the pointer note follows what it really touches;
-  the file keeps the anchor it was dropped with.
+  when it had to move off an overlap, the thing it now touches most, so the pointer note follows
+  what it really touches; the file keeps the anchor it was dropped with.
 - A device whose chain to its screen passes through a device with `pointer` off can't take the
   pointer (mars-link gets only the devices whose `pointer` is on, and hops only between devices
   it was sent): `pointer_able` is false and `pointer_note` reads "Reached through NAME, whose

@@ -64,3 +64,9 @@ file = "depth-anything-v2-small-fp32.onnx"
 marker = "depth-anything-v2-small-fp32.unused-since"
 lock = "depth-anything-v2-small-fp32.lock"
 max_age_days = 1
+
+[[job]]
+name = "device-pictures"
+folder = "mars/devices"
+max_age_days = 90
+max_megabytes = 50

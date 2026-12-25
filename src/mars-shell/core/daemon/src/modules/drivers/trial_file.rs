@@ -18,6 +18,13 @@ pub(super) struct Trial {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum TrialStage {
+    ToRestart,
+    Running,
+    NotRunning,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum OffReason {
     Unkept,
     SessionFailed,
@@ -52,16 +59,14 @@ impl TrialState {
     }
 
     #[must_use]
-    pub(super) fn bound(&self, driver_of: impl Fn(&str) -> Option<String>) -> bool {
-        self.trial
-            .as_ref()
-            .is_some_and(|trial| driver_of(&trial.address).as_deref() == Some(trial.to.as_str()))
+    pub(super) fn stage(&self, driver_of: impl Fn(&str) -> Option<String>) -> Option<TrialStage> {
+        self.trial.as_ref().map(|trial| trial.stage(driver_of))
     }
 
     #[must_use]
-    pub(super) fn to_json(&self, bound: bool) -> Value {
+    pub(super) fn to_json(&self, stage: Option<TrialStage>) -> Value {
         json!({
-            "trial": self.trial.as_ref().map(|trial| trial.to_json(bound)),
+            "trial": self.trial.as_ref().zip(stage).map(|(trial, stage)| trial.to_json(stage)),
             "off": self.off.as_ref().map(Off::to_json),
         })
     }
@@ -84,15 +89,36 @@ impl Trial {
         pci_function::id_of(&self.address)
     }
 
-    fn to_json(&self, bound: bool) -> Value {
+    fn stage(&self, driver_of: impl Fn(&str) -> Option<String>) -> TrialStage {
+        if self.boots == 0 {
+            return TrialStage::ToRestart;
+        }
+        if driver_of(&self.address).as_deref() == Some(self.to.as_str()) {
+            TrialStage::Running
+        } else {
+            TrialStage::NotRunning
+        }
+    }
+
+    fn to_json(&self, stage: TrialStage) -> Value {
         json!({
             "device": self.device_id(),
             "to": self.to,
             "from": self.from,
             "boots": self.boots,
             "started": self.started,
-            "bound": bound,
+            "stage": stage.as_str(),
         })
+    }
+}
+
+impl TrialStage {
+    fn as_str(self) -> &'static str {
+        match self {
+            TrialStage::ToRestart => "to_restart",
+            TrialStage::Running => "running",
+            TrialStage::NotRunning => "not_running",
+        }
     }
 }
 

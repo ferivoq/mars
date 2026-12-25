@@ -96,9 +96,9 @@ fn a_search_with_no_match_keeps_the_last_pick() {
 #[test]
 fn the_account_sends_the_user_then_the_computer_name() {
     let mut rig = at_account();
-    rig.type_text("Alice Martin");
+    rig.type_text("Alice Example");
     let asked = rig.suggest("alice", "alice-mars");
-    assert_eq!(asked["full_name"], "Alice Martin");
+    assert_eq!(asked["full_name"], "Alice Example");
     rig.press(&Key::Tab);
     rig.press(&Key::Tab);
     rig.type_text("pw");
@@ -108,7 +108,7 @@ fn the_account_sends_the_user_then_the_computer_name() {
     let user = rig.accept();
     assert_eq!(user["answer"]["kind"], "user");
     assert_eq!(user["answer"]["name"], "alice");
-    assert_eq!(user["answer"]["full_name"], "Alice Martin");
+    assert_eq!(user["answer"]["full_name"], "Alice Example");
     let host = rig.last_sent();
     assert_eq!(
         host["answer"],

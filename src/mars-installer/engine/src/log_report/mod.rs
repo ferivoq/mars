@@ -1,31 +1,30 @@
 mod clock;
 mod link;
-mod redaction;
 mod summary;
-
-use std::collections::BTreeSet;
+mod wire_words;
 
 use mars_install_proto::Failure;
+use mars_redaction::Kept;
+pub use mars_redaction::PrivateWords;
+use mars_redaction::Redaction;
 
 use clock::clock_time;
 pub use link::LINK_BUDGET;
 pub use link::LINK_PREFIX;
-use redaction::Redaction;
 use summary::Summary;
+
+use crate::steps::target::system_files::iwd_network_stem;
+
+const ENGINE_WORDS: Kept = Kept {
+    words: &["mars"],
+    joined: wire_words::is_wire_word,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogFacts {
     pub iso_build: String,
     pub machine: Option<String>,
     pub log: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct PrivateWords {
-    pub users: BTreeSet<String>,
-    pub full_names: BTreeSet<String>,
-    pub hosts: BTreeSet<String>,
-    pub wifi: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,7 +36,7 @@ pub struct LogReport {
 impl LogReport {
     #[must_use]
     pub fn new(facts: &LogFacts, private: &PrivateWords, failure: Option<&Failure>) -> Self {
-        let redaction = Redaction::new(private);
+        let redaction = Redaction::new(&with_profile_names(private), ENGINE_WORDS);
         let lines: Vec<LogLine<'_>> = log_lines(&facts.log).collect();
         let text = lines
             .iter()
@@ -50,6 +49,17 @@ impl LogReport {
             link: summary.fitted_link(),
         }
     }
+}
+
+fn with_profile_names(private: &PrivateWords) -> PrivateWords {
+    let mut private = private.clone();
+    let profiles: Vec<String> = private
+        .wifi
+        .iter()
+        .map(|ssid| iwd_network_stem(ssid))
+        .collect();
+    private.wifi.extend(profiles);
+    private
 }
 
 struct LogLine<'log> {

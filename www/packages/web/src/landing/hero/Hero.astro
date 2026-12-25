@@ -1,0 +1,31 @@
+---
+import SiteHeader from "~/ui/SiteHeader.astro";
+import DitheredRelief from "./dither/DitheredRelief.astro";
+import HeroActions from "./HeroActions.astro";
+import Headline from "./headline/Headline.astro";
+import ReleaseChip from "./ReleaseChip.astro";
+---
+
+<section class="relative isolate flex min-h-svh flex-col overflow-hidden bg-space">
+	<DitheredRelief />
+	<SiteHeader />
+	<div
+		class="mx-auto flex w-full max-w-[90rem] flex-1 flex-col items-center justify-center px-5 pt-28 pb-20 text-center sm:px-10"
+	>
+		<ReleaseChip />
+		<Headline />
+		<p class="mt-7 max-w-[34rem] text-[1.0625rem] leading-7 text-balance text-dust-2">
+			<span class="block">Everything already works.</span>
+			<span class="block">Everything can still be changed.</span>
+		</p>
+		<HeroActions class="mt-9" />
+	</div>
+	<p
+		class="pointer-events-none absolute right-5 bottom-6 hidden text-right font-mono text-[0.6875rem] tracking-[0.04em] text-dust/90 sm:right-10 md:block"
+	>
+		<span class="block">Olympus Mons, Mars · 18.65° N 226.20° E</span>
+		<span class="mt-1 block text-dust-2/80">
+			The tallest volcano in the Solar System
+		</span>
+	</p>
+</section>

@@ -6,7 +6,9 @@
 #include <unistd.h>
 
 PipeWriter::PipeWriter(int fd, int stop, std::chrono::steady_clock::time_point deadline)
-    : m_fd(fd), m_stop(stop), m_deadline(deadline)
+    : m_fd(fd)
+    , m_stop(stop)
+    , m_deadline(deadline)
 {
     ::fcntl(m_fd, F_SETFL, ::fcntl(m_fd, F_GETFL) | O_NONBLOCK);
     open(QIODevice::WriteOnly | QIODevice::Unbuffered);

@@ -13,6 +13,13 @@ pub(super) enum CameraKind {
     Link,
 }
 
+const BUILTIN_KEY_PREFIX: &str = "acpi:";
+
+#[must_use]
+pub(super) fn is_builtin_key(camera: &str) -> bool {
+    camera.starts_with(BUILTIN_KEY_PREFIX)
+}
+
 impl CameraKind {
     fn named(name: &str) -> Option<CameraKind> {
         Some(match name {

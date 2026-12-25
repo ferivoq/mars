@@ -8,6 +8,7 @@ use mars_install_proto::FailureReason;
 
 use super::StepContext;
 use super::StepError;
+use super::clock;
 use super::failure::erased_and_unfinished;
 use super::target::InstallRun;
 use super::target::TargetEntry;
@@ -95,6 +96,7 @@ pub async fn install_machine_packages<R: Runner, D: Devices>(
     if !packages.is_empty() {
         store_folder_is_free(&files).await?;
     }
+    clock::not_before_the_image(runner, &files).await?;
     init_keyring(runner, target, &effect).await?;
     if !packages.is_empty() {
         write_pacman_setup(run, &store.repository, &effect).await?;
@@ -130,7 +132,7 @@ async fn init_keyring<R: Runner>(
 ) -> Result<(), StepError> {
     for step in ["--init", "--populate"] {
         let call = target.chrooted_write(PACMAN_KEY, &[step], KEYRING_TIMEOUT);
-        tool::succeeded(runner, &call, effect).await?;
+        clock::succeeded(runner, &call, effect).await?;
     }
     Ok(())
 }
@@ -201,7 +203,7 @@ async fn install<R: Runner>(
     let mut args = vec!["--config", &config, "-Sy", "--needed", "--noconfirm", "--"];
     args.extend(packages.iter().map(String::as_str));
     let call = target.chrooted_write(PACMAN, &args, INSTALL_TIMEOUT);
-    tool::succeeded(runner, &call, effect).await?;
+    clock::succeeded(runner, &call, effect).await?;
     Ok(())
 }
 

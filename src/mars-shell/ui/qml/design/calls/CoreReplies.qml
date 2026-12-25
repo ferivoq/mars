@@ -10,6 +10,8 @@ QtObject {
     property var asked: ({})
     property var askedAgain: ({})
     property var watchers: ({})
+    readonly property list<string> unreachedKeys: Object.keys(failures).filter(key => failures[key].unreached)
+    readonly property bool unreached: unreachedKeys.length > 0
     signal arrived(var args, var reply)
 
     function keyOf(args: var): string {
@@ -19,7 +21,7 @@ QtObject {
         return replies[keyOf(args)]
     }
     function failureOf(args: var): string {
-        return failures[keyOf(args)] ?? ""
+        return failures[keyOf(args)]?.text ?? ""
     }
     function watch(key: string, asker: AskWhenNear): void {
         watchers[key] = (watchers[key] ?? []).concat([asker])
@@ -40,8 +42,11 @@ QtObject {
         for (const asker of watchers[key] ?? [])
             asker.reply = reply
     }
-    function fail(key: string, failure: string): void {
-        failures[key] = failure
+    function isUnreached(args: var): bool {
+        return failures[keyOf(args)]?.unreached ?? false
+    }
+    function fail(key: string, reply: var): void {
+        failures[key] = { text: Format.failure(reply), unreached: reply.code === "unreachable" }
         failuresChanged()
     }
     function ask(args: var): void {
@@ -53,7 +58,7 @@ QtObject {
             delete fetched.asked[key]
             if (!ok) {
                 if (reply.code !== "disconnected")
-                    fetched.fail(key, Format.failure(reply))
+                    fetched.fail(key, reply)
                 return
             }
             if (fetched.failures[key] !== undefined) {
@@ -63,6 +68,10 @@ QtObject {
             fetched.settle(key, reply)
             fetched.arrived(args, reply)
         })
+    }
+    function askAgain(): void {
+        for (const key of unreachedKeys)
+            ask(JSON.parse(key))
     }
     function lost(args: var): void {
         const key = keyOf(args)

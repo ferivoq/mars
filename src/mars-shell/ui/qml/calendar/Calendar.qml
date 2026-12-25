@@ -31,7 +31,7 @@ Popover {
     function addDays(s: string, n: int): string { const d = parse(s); d.setDate(d.getDate() + n); return iso(d) }
     function gridDays(y: int, m: int): var {
         const first = new Date(y, m - 1, 1)
-        const back = (first.getDay() + 6) % 7
+        const back = (first.getDay() - Format.firstWeekday + 7) % 7
         const out = []
         for (let i = 0; i < 42; ++i)
             out.push(iso(new Date(y, m - 1, 1 - back + i)))

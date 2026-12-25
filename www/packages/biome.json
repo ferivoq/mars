@@ -7,7 +7,13 @@
 	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": ["**", "!**/dist", "!**/coverage", "!**/*.tsbuildinfo", "!**/*.lettering.json"]
+		"includes": [
+			"**",
+			"!**/dist",
+			"!**/coverage",
+			"!**/*.tsbuildinfo",
+			"!**/*.lettering.json"
+		]
 	},
 	"formatter": {
 		"enabled": true,
@@ -24,6 +30,18 @@
 	},
 	"overrides": [
 		{
+			"includes": ["**/*.astro"],
+			"linter": {
+				"rules": {
+					"correctness": {
+						"noUnusedImports": "off",
+						"noUnusedVariables": "off"
+					},
+					"style": { "useConst": "off", "useImportType": "off" }
+				}
+			}
+		},
+		{
 			"includes": ["web/src/**", "!web/src/ui/Icon.tsx"],
 			"linter": {
 				"rules": {
@@ -33,7 +51,7 @@
 							"options": {
 								"patterns": [
 									{
-										"group": ["@tabler/icons-react"],
+										"group": ["@tabler/icons-preact"],
 										"message": "Icons go through ui/Icon.tsx: add the name there."
 									},
 									{

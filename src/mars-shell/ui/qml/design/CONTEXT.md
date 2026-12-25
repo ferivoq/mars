@@ -4,7 +4,7 @@ Numbers here were measured from the original GTK shell unless the note says othe
 Other notes: MOTION.md (PanelSlot memory, elastic, gestures, wheels, Pager, Zoomable, Expand, Parallax), PARTS.md
 (Now Playing, conversation, pick lists, lens, overview, call stage, lock screen, Settings parts,
 Store, Keypad keys, Activity's gauges, split bars and sortable columns), surfaces/CONTEXT.md (Glass, Popover, Sheet, Lightbox, Detach, AppWindow, Menu,
-cards fitting their content).
+cards fitting their content), scroll/CONTEXT.md (Marquee).
 
 ## Folders
 
@@ -26,10 +26,12 @@ never changes how it is used. New parts go in the folder whose first line fits t
 - `pictures/`: avatars, rounded and recoloured pictures, wallpapers, QR codes.
 - `calls/`: no pixels; what a control or page asked core, what is out and what came back
   (`HeldPick`, `NewestCall`, `InFlight`, `CoreReplies`): `calls/CONTEXT.md`.
+- `parts/accessory/`: the Controls page's brand-free parts, which every Bluetooth accessory extension builds
+  from (`parts/accessory/CONTEXT.md`).
 - `parts/<surface>/`: the parts only one big surface draws (media, chat, call, voice, lock,
   lens, overview, devices, settings, demo, store, welcome); PARTS.md has their notes, `parts/fingerprint/`
   (Settings, lock, administrator prompt) its own CONTEXT.md. `parts/dictation/` is shared by
-  the Dictation window and the Welcome's row, `parts/secureboot/` by Settings > Firewall and
+  the Dictation window and the Welcome's row, `parts/secureboot/` by Settings > Secure Boot and
   the Welcome's row (PARTS.md). A part a second surface
   starts using moves up to the shared folder it fits.
 
@@ -126,9 +128,6 @@ Marquee stops and elides, the rest start at full size or jump.
   place once within half a pixel and slow, as the springs' tail would keep it up ~300 ms longer.
   The compositor's blur stays on while entering and leaving until half faded (BlurArea reads
   `blurGate`).
-- The Marquee is the one motion not on the frame clock: constant speed reads as text moving past
-  (a spring wouldn't). It steps whole device pixels on a timer (~45 a second at scale 1.6),
-  timed from the clock, and only while running and on screen.
 
 ## Status tones
 
@@ -155,7 +154,7 @@ the keys, under the row's middle.
   `stateMs`, `firm` (pressed, chosen, active, keyboard cursor) is drawn at once; the higher wins.
   A theme change snaps every Tint: only `level` eases. Text colour fades stay `Behavior`s.
   `ChoiceTint` is the one chosen/hover/cursor look of a row, tile or cell (neutral, never
-  accent); `ListRow.held` its cursor. `ListRow.clickModifiers` holds the keys held at its last click.
+  accent); `ListRow.held` its cursor. `taking` lays `DropTint` (accent, edged) over it: the row a drag would drop into; `ringed` outlines a cursor that moved without choosing. `ListRow.clickModifiers` holds the keys held at its last click.
 - Button: primary is accent with bg ink at 600, hover shade 1.08, 14 px in; plain is bare until
   hovered, 4/8 px in; `tone: "danger"` turns the label red (Status tones); icon is 24 px square with SMALL corners. Disabled controls fade as one picture.
 - GlyphButton `bare`: no fill in any state (an icon beside a row's value); the glyph rests at
@@ -207,6 +206,14 @@ the keys, under the row's middle.
   `unchosenShowsNone`: then a null `chosen` lights none (a preset or warmth the values match no
   longer). Disabled (its own `enabled` or a row's) it fades as one picture, as
   Slider and Switch do.
+- Segmented draws a choice with `drawn: true` as its `face`, a component given `choice`, with the
+  choice's name as the tip (a controller's player lights).
+- Segmented takes `act` the same way (a HeldPick on `chosen`; without `act` it follows `chosen`
+  alone). A `chosen` not among `choices` shows no thumb. Disabled, it fades to `disabledAlpha`.
+- RoundChoices is a mode picked from discs with a glyph each (`RoundChoice`: accent with bg ink
+  when chosen, else a quiet fill), `act` and `chosen` as Segmented's. The discs share the row's
+  width and a name wraps to two lines under its disc. Keys are strings: the discs follow them
+  through a `KeyOrder`, so a new `choices` array remakes none. No glyph draws a bare disc.
 - SettingsPage: the skeleton of a Settings page. SettingsApp sets its `title` and `glyph` from the section list and the page draws the one `PageTitle` above `head` (`titled: false` for Theme, whose preview carries it). It owns `contentWidth`/`inset`, `error` with the
   one red banner (under `head`, above the list), `run(verb, args, then)`, `runFor(thing, verb,
   args, then)` for rows that share a verb, and `launch(...)` (the same through `Launch.call`):
@@ -235,12 +242,19 @@ the keys, under the row's middle.
 - SwitchRow: every keyed switch row; its Switch shows `values[key]`, sends `act({[key]: on},
   done)`, the change a `*.set` command takes as it is. `enabled` false is the one "can't switch
   now": the row's words fade and its Switch holds.
+- PickColumnsRow under a PickColumns heading is the same with a list to pick from in each column
+  (`ColumnPick`, a HeldPick each; `optionsFor(chosen)`, `act(key, picked, done)`).
+- SwitchColumnsRow under a SwitchColumns heading: a row with one switch per column (`columns:
+  [{key, title, inUse}]`), sending `act(key, on, done)`. The heading leaves room for the row's
+  chevron, so its words stand over the switches only when the rows have a `detail`.
 - InlineEdit puts its one inline `Field` in `slot` (a SettingsRow's `editSlot`, or any Item;
   changing `slot` mid-edit moves it; a `row` destroyed mid-edit ends it) only while `editing`. `textAlign` 0/0.5/1: left/centre/right;
   `textSize` matches the words it replaces (Field's own `textSize`, default body).
   `FieldRow` is a form's labelled value in a Group, saved by the page's own button: a
   SettingsRow held in its editing look with the inline Field always there, so a form's field
-  looks the same as a value being edited in place. Its `editAligned` gives the label half the
+  looks the same as a value being edited in place. `SavedFieldRow` is the one that saves itself
+  (Enter, or leaving it; Escape puts `saved` back): for a setting that is always a text.
+  A press outside its row ends either edit (`ClickAway`, which never takes the press). Its `editAligned` gives the label half the
   row, so a form's fields share one left edge (an in-place edit starts after its own title).
   `InlineEdit.staysOpen` starts again empty after Enter commits (an adder taking several),
   whether `commit` answered at once or later through `resolve`; a refused entry stays open in
@@ -374,6 +388,18 @@ the keys, under the row's middle.
   query) and then returns `pages.stepBack()`. State a page shows is cleared on `pageLeft(name)`, once
   that page is off screen, not when the move starts. A `Page.trail` is the one control at the nav
   bar's right end; the title stays centred and gives way to the wider of Back and the trail.
+- A titled `Page` with `holdsNested` (Bluetooth's Controls, for an extension's device page) folds
+  the one `Pages` inside it into its own nav bar, which sits above the scroll: the inner `Pages`
+  draws no bar, the host's bar shows the inner page's title, trail and Back, crossfading with the
+  slide, and the host's `stepBack()` steps the inner `Pages` first. It is opt-in because a `Pages`
+  can sit under a titled `Page` that isn't its frame (the Wi-Fi card in Settings' Wallpaper effects
+  preview), and one host folds one `Pages`: two would each claim its bar. The inner main is shown
+  as the host, so a subpage's Back to it says the host's `backName`, never the inner `mainName`.
+  The inner pages share the one `ScrollBox` between them and the host: going deeper notes the
+  offset on the page left (`keptScroll`) and starts at the top, Back restores it
+  (`ScrollBox.toOffset`, which lays out first, as the content has just changed height), and the
+  leaving page is drawn lifted by the difference so it stays put while it fades. The inner `Pages`
+  is at main again once its host has left the screen (`pageLeft`) or is started at.
 - A Settings page's subpages (`SettingsPage.subpages`, each a `SettingsSubpage`) are the same
   `Pages`: the page's own content is its main `Page`, so a subpage slides as a panel's does, with
   the nav bar at the title's height and the content's inset. `reveal(title)` first shows the page
@@ -410,7 +436,7 @@ the keys, under the row's middle.
   rounds a Text's height up (14.28 → 15 at 11 px), so centring lands on a half pixel and the
   glyph sits about 1 px high. The glyph turns about its centre while `turning`.
 - `StatusPill`: a word saying a state, drawn quiet as a chip and taking no press (the Store row's
-  "Skipped", where a button would be). Anything that acts is a button, never this.
+  "Skipped", where a button would be). `tone` ("attention") colours it and its word at full strength. Anything that acts is a button, never this.
 - `DropCover` turns any area into a drop target while `live`: an accent tint and edge, a pill
   naming the target, and "Drop to send to NAME" (or its `offer`) while the drag is over it.
   `shownOnlyUnderDrag` keeps it unseen until then, for a target that is always live.
@@ -418,9 +444,14 @@ the keys, under the row's middle.
 - A file drags out through `FileDrag` (the system drag: `paths`, `files` for its picture, `lifted`)
   and is picked up by `FileLift`, which fills its parent. They are two because an Inbox drag outlives
   the bubble it was lifted from. Qt offers a press to a `DragHandler` even under an item that took
-  it, so `FileLift` starts a mouse drag only from a press made while hovered: a pane, menu or dialog
-  over it stops hover. The press is remembered, as a quick drag leaves a thin row before it starts.
-  Touch has no hover, so a finger is not held back; `fingers: false` leaves touch out.
+  it, so `FileLift` starts a mouse drag only from a press its own MouseArea was given (and refused).
+  Not from hover: Qt leaves it stale for rows laid out under a still pointer, and such a press lifted
+  nothing. `takes(point)` lets the owner turn a press down; it comes out as `passed`.
+  `fingers: false` leaves touch out.
+- `BoxDraw` draws a selection box over a `CellsView` (ScrollList, ScrollGrid). It lies behind what it
+  draws over and is armed by whoever took the press (`arm`), since its handler gets every press.
+  `ScrollList.rowHeight`: set it when a delegate has a heading above its row, so a box over the
+  heading doesn't take the row.
 - `CarriedPicture` is what a file drag shows above the pointer: up to three of the carried
   `files` fanned as a see-through stack, an accent badge counting them ("4 files", "folders",
   "items" when mixed) and the first name in a pill. Without a `Drag.imageSource` the Wayland
@@ -435,12 +466,24 @@ the keys, under the row's middle.
 - `SecondaryTap { onAsked: (x, y) => ... }` is the only way to give an item a right-click action (a menu, a secondary verb): right button on a mouse or touchpad, a long press on a touchscreen. A bare `TapHandler { acceptedButtons: Qt.RightButton }` is wrong: buttons don't filter touch, so it takes every finger tap. `holds: false` where the hold already means something else (Files ticking) or the row clicks through a `MouseArea`, which still clicks when a hold lets go.
 - A state topic's array arrives whole on every change, and a Repeater given a new array makes
   every delegate again (a panel full of them empties and refills for a frame, which the blur
-  behind it shows as a flicker). `KeyOrder.follow(keys)` keeps one row per key, moving,
+  behind it shows as a flicker, and a password being typed in a row is lost). A list topic's
+  `list`, or a `filter` of it, does the same. `KeyOrder.follow(keys)` keeps one row per key, moving,
   adding and removing only what changed; delegates look their data up by `key`.
   `ReflowColumn` is a Column whose rows glide to new places and fade in (`slideMs`). Its move
   also fades to 1: a move starting while a row still fades in cancels the fade, and the row
   would stay at whatever opacity it had.
-- `PresetRows` is the shared save/forget/reorder logic of a named preset list (`prefix`, `run`, `menu`, `names`, `chosen`, `own`).
+- `PresetRow` is the one way to pick, make and change named presets (Camera, Sound): one row and
+  its menu, never a list of rows with a save row under it. The menu holds the built-ins, then
+  "Yours", then New Preset…, and for a chosen own preset Rename… and Delete. After a change the
+  same row says Edited with Reset and Save as New… (Update for an own one). A name is typed in the
+  row, prefilled with a free one; leaving the row cancels (`InlineEdit.leaveCancels`; its own
+  buttons and another window don't count), so a click elsewhere never makes a preset.
+  `subjectKey` names what is being changed (a camera, a sound device): when it changes, the name
+  being typed, the problem shown and the undo toast go, since the verbs act on what is selected. The page gives it `builtIn` as `{key, name}`, `own` names,
+  the topic's `chosen` ("" for none, shown as Custom), `edited` and `undoable`, `subject` (args
+  every call carries) and an `UndoToast`. It calls `PREFIX.preset|save|update|rename|forget|undo`,
+  whose shared behaviour is core's `util/named_presets.rs`. Undo is offered only when core says
+  something was lost, and goes as soon as core can no longer undo.
 
 ## Timed switches
 

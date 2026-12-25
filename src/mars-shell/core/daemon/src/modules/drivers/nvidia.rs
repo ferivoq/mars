@@ -1,5 +1,5 @@
 use super::installed::Installed;
-use super::kernel_packages::KernelPackages;
+use super::kernel_packages::{self, KernelPackages};
 use super::machine::Kernel;
 use super::pci_function::{Group, PciFunction};
 
@@ -40,6 +40,29 @@ pub(super) fn to_install(kernels: &[Kernel], installed: &Installed) -> Vec<Strin
         .collect()
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Missing {
+    Nothing,
+    Packages(Vec<String>),
+    OtherPackages,
+}
+
+#[must_use]
+pub(super) fn missing_for_kernels(kernels: &[Kernel], installed: &Installed) -> Missing {
+    let wanted = PACKAGES.for_kernels_with(kernels, installed.has(PACKAGES.dkms));
+    let missing: Vec<String> = wanted
+        .into_iter()
+        .filter(|name| !installed.has(name))
+        .collect();
+    if missing.is_empty() {
+        Missing::Nothing
+    } else if missing.iter().any(|name| name == PACKAGES.dkms) {
+        Missing::OtherPackages
+    } else {
+        Missing::Packages(missing)
+    }
+}
+
 #[must_use]
 pub(super) fn to_remove(installed: &Installed) -> Vec<String> {
     PACKAGES
@@ -53,7 +76,10 @@ pub(super) fn to_remove(installed: &Installed) -> Vec<String> {
 
 #[must_use]
 pub(super) fn wanted(name: &str) -> bool {
-    PACKAGES.carrying_the_module.contains(&name) || name == VIDEO_DECODE || name == LIB32_DRIVER
+    PACKAGES.carrying_the_module.contains(&name)
+        || name == VIDEO_DECODE
+        || name == LIB32_DRIVER
+        || kernel_packages::are_kernel_headers(name)
 }
 
 fn prebuilt_for(kernel: &str) -> Option<&'static str> {

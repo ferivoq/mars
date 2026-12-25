@@ -128,7 +128,7 @@ fn file(root: &Path, relative: &str) -> String {
     fs::read_to_string(root.join(relative)).unwrap()
 }
 
-fn picks_a_mode_and_remembers_it_only_on_battery(c: &mut Client, root: &Path, state: &Path) {
+fn picks_a_mode_and_remembers_it_for_its_power_source(c: &mut Client, root: &Path, state: &Path) {
     assert_eq!(
         c.call("power.mode", json!({"name": "low-power"})).unwrap(),
         Ok(json!({}))
@@ -148,8 +148,9 @@ fn picks_a_mode_and_remembers_it_only_on_battery(c: &mut Client, root: &Path, st
     assert_eq!(
         saved_state(state)["profile"],
         "quiet",
-        "on AC: not remembered"
+        "the battery's mode stays"
     );
+    assert_eq!(saved_state(state)["charger_profile"], "low-power");
     fs::write(root.join(ADAPTER_ONLINE), "0\n").unwrap();
     c.call("power.mode", json!({"name": "balanced"}))
         .unwrap()
@@ -209,7 +210,7 @@ fn panel_writes_reach_the_tree_and_the_state_file() {
     let core = start(&root, &state, &[]);
     after_power_caught_up(&core);
     let mut c = core.client(Role::Ctl);
-    picks_a_mode_and_remembers_it_only_on_battery(&mut c, &root, &state);
+    picks_a_mode_and_remembers_it_for_its_power_source(&mut c, &root, &state);
     sets_the_limit_and_one_full_charge(&mut c, &core, &root, &state);
     assert_eq!(
         c.call("power.firmware", json!({"id": "usb_charging", "on": true}))
@@ -345,8 +346,9 @@ fn without_firmware_modes_the_cpus_preferences_are_the_modes() {
     assert_eq!(
         saved_state(&state)["profile"],
         "quiet",
-        "on AC: not remembered"
+        "the battery's mode stays"
     );
+    assert_eq!(saved_state(&state)["charger_profile"], "balanced");
     assert_eq!(
         refusal(&mut c, "power.mode", json!({"name": "low-power"})),
         "failed",

@@ -27,7 +27,8 @@ Q_SIGNALS:
     void copilotDeviceChanged();
 
 private:
-    struct Layout {
+    struct Layout
+    {
         QString layout;
         QString variant;
         bool operator==(const Layout &) const = default;

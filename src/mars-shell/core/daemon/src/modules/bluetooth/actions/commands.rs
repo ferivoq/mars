@@ -4,6 +4,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::super::Watcher;
+use super::super::soft_block;
 use super::super::view::{self, ADAPTER, BLUEZ, Read};
 use super::{
     Act, Busy, CALL_WITHIN, ERROR_LASTS, FORGOT_US, Finished, device_target, remove_device,
@@ -39,7 +40,7 @@ fn connect_failure(error: &CallError) -> Option<&'static str> {
 
 fn power_failure(error: &CallError) -> String {
     if error.short_name() == "Blocked" || error.to_string().to_lowercase().contains("rfkill") {
-        "Bluetooth is blocked (airplane mode?)".into()
+        "Bluetooth is held off, maybe by a switch on this computer".into()
     } else {
         format!("Couldn't switch Bluetooth: {error}")
     }
@@ -78,8 +79,12 @@ impl Watcher {
                     .err(CmdError::bad_request("device: missing".into())),
             },
             "bluetooth.cancel_pair" => {
-                self.stop_pairing_again();
-                self.cancel_pairing();
+                if let Some(device) = device_arg(&cmd) {
+                    self.cancel_pairing_of(device);
+                } else {
+                    self.stop_pairing_again();
+                    self.cancel_pairing();
+                }
                 cmd.reply.ok(json!({}));
             }
             "prompt.cancel" => {
@@ -183,8 +188,17 @@ impl Watcher {
             return reply.err(CmdError::not_found("no Bluetooth adapter".into()));
         };
         self.acting.clear_marks(&device);
-        let removing = remove_device(self.conn.clone(), adapter, device);
-        self.spawn_call(Act::Forget, reply, removing);
+        let conn = self.conn.clone();
+        let le_sides = self.le_sides.of(&device);
+        self.spawn_call(Act::Forget, reply, async move {
+            for le_side in le_sides {
+                let removing = remove_device(conn.clone(), adapter.clone(), le_side);
+                if let Err(error) = removing.await {
+                    log::warn!("bluetooth: forgetting the LE side of {device}: {error}");
+                }
+            }
+            remove_device(conn, adapter, device).await
+        });
     }
 
     fn power(&self, cmd: Cmd, s: &Read) {
@@ -197,7 +211,11 @@ impl Watcher {
                 .err(CmdError::not_found("no Bluetooth adapter".into()));
         };
         let conn = self.conn.clone();
+        let lift_block = on && s.state == "blocked";
         self.spawn_call(Act::Power, cmd.reply, async move {
+            if lift_block && let Err(error) = soft_block::lift(&soft_block::device()).await {
+                log::warn!("bluetooth: lifting the radio's block: {error}");
+            }
             let target = Target {
                 service: BLUEZ,
                 path: &adapter,

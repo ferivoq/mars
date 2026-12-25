@@ -76,6 +76,8 @@ SettingsPage {
 
     reach: Tokens.wallpaperReach
     onEndReached: wallpapers.nearEnd()
+    unreached: wallpapers.unreached
+    onAskedAgain: wallpapers.askAgain()
 
     Gap { height: Tokens.groupGap }
     Header { text: "Colour scheme"; first: true }

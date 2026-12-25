@@ -26,6 +26,8 @@ class Machine:
         self.calls.append(argv)
         if argv[:2] == ["pacman", "-T"]:
             return Completed(returncode=0 if self.provider else 127)
+        if argv == ["pacman", "-Qq"]:
+            return Completed("linux-zen\nnvidia-open-dkms\nnvidia-utils\n")
         if argv[:2] == ["pacman", "-Qqo"]:
             kernel = Path(argv[2]).parent.name
             return Completed("linux\n", 1 if kernel in self.unowned else 0)
@@ -275,12 +277,69 @@ class Drivers(unittest.TestCase):
 
     def test_a_kept_trial_counts_no_boots(self):
         self.install()
-        self.main("keep")
+        self.main("boot")
+        self.bind("0000:01:00.0", "nvidia")
+        self.assertEqual(self.main("keep")[0], 0)
         self.main("boot")
         self.main("boot")
         self.assertIsNone(self.read("trial"))
         self.assertIsNone(self.read("off"))
         self.assertFalse(self.masked())
+
+    def test_a_driver_that_has_not_driven_the_card_can_not_be_kept(self):
+        self.install()
+        self.bind("0000:01:00.0", "nvidia")
+        self.assertEqual(self.main("keep")[0], 1)
+        self.bind("0000:01:00.0", "nouveau")
+        self.main("boot")
+        self.assertEqual(self.main("keep")[0], 1)
+        self.assertIsNotNone(self.read("trial"))
+        self.main("boot")
+        self.assertEqual(self.read("off")["why"], "unkept")
+
+    def test_a_driver_that_failed_can_not_be_brought_back_for_good_without_running(self):
+        self.helper.mask_on("session_failed")
+        self.main("again")
+        self.assertEqual(self.main("keep")[0], 1)
+        self.main("boot")
+        self.main("boot")
+        self.assertEqual(self.read("off")["why"], "unkept")
+        self.assertTrue(self.masked())
+
+    def test_keeping_with_no_trial_changes_nothing(self):
+        self.assertEqual(self.main("keep")[0], 0)
+        self.assertFalse(self.state.exists())
+
+    def test_a_trial_a_kernel_without_the_module_ended_starts_again_with_the_module(self):
+        self.install()
+        self.machine.without_module.add("7.3.6-zen1-1-zen")
+        self.main("hook")
+        self.main("hook")
+        self.assertIsNone(self.read("trial"))
+        self.assertEqual((self.read("off")["why"], self.read("off")["trial"]), ("no_module", "waits"))
+        self.machine.without_module.clear()
+        self.main("hook")
+        self.assertIsNone(self.read("off"))
+        self.assertFalse(self.masked())
+        self.assertEqual((self.read("trial")["boots"], self.read("trial")["packages"]), ("0", "nvidia-open-dkms"))
+
+    def test_a_driver_installed_before_its_module_is_there_gets_its_trial_later(self):
+        self.machine.without_module.add("7.3.6-zen1-1-zen")
+        self.install()
+        self.assertEqual(self.read("off")["trial"], "waits")
+        self.machine.without_module.clear()
+        self.main("hook")
+        self.assertEqual(self.read("trial")["boots"], "0")
+
+    def test_a_kept_driver_comes_back_without_a_trial(self):
+        self.bind("0000:01:00.0", "nvidia")
+        self.machine.without_module.add("7.3.6-zen1-1-zen")
+        self.main("hook")
+        self.assertNotIn("trial", self.read("off"))
+        self.machine.without_module.clear()
+        self.main("hook")
+        self.assertIsNone(self.read("trial"))
+        self.assertIsNone(self.read("off"))
 
     def test_an_unreadable_boot_count_goes_back(self):
         self.install()
@@ -324,6 +383,48 @@ class Drivers(unittest.TestCase):
         self.assertIsNone(self.read("off"))
         self.assertFalse(self.masked())
 
+    def test_trying_again_starts_a_new_trial_that_goes_back_like_the_first(self):
+        for why in ("unkept", "session_failed", "by_hand"):
+            self.helper.mask_on(why)
+            self.assertEqual(self.main("again")[0], 0)
+            self.assertIsNone(self.read("off"))
+            self.assertFalse(self.masked())
+            trial = self.read("trial")
+            self.assertEqual((trial["device"], trial["to"], trial["from"]), ("0000:01:00.0", "nvidia", "nouveau"))
+            self.assertEqual((trial["boots"], trial["packages"]), ("0", "nvidia-open-dkms"))
+        self.main("boot")
+        self.main("boot")
+        self.assertEqual(self.read("off")["why"], "unkept")
+        self.assertTrue(self.masked())
+
+    def test_trying_again_before_the_restart_only_takes_the_mask_away(self):
+        self.bind("0000:01:00.0", "nvidia")
+        self.helper.mask_on("by_hand")
+        self.assertEqual(self.main("again")[0], 0)
+        self.assertFalse(self.masked())
+        self.assertEqual(list(self.state.iterdir()), [])
+
+    def test_trying_again_leaves_the_mask_when_the_driver_can_not_run(self):
+        self.helper.mask_on("unkept")
+        self.machine.without_module.add("7.3.6-zen1-1-zen")
+        self.assertEqual(self.main("again")[0], 1)
+        self.machine.without_module.clear()
+        self.machine.provider = False
+        self.assertEqual(self.main("again")[0], 1)
+        self.machine.provider = True
+        os.unlink(self.base / "sys/bus/pci/devices/0000:01:00.0/class")
+        self.assertEqual(self.main("again")[0], 1)
+        self.assertEqual(self.read("off")["why"], "unkept")
+        self.assertTrue(self.masked())
+        self.assertIsNone(self.read("trial"))
+
+    def test_trying_again_with_nothing_off_changes_nothing(self):
+        self.install()
+        self.main("boot")
+        before = self.read("trial")
+        self.assertEqual(self.main("again")[0], 0)
+        self.assertEqual(self.read("trial"), before)
+
     def test_status_needs_no_root_and_says_why(self):
         self.helper.os = os_proxy(geteuid=lambda: 1000)
         self.assertIn("No driver trial", self.main("status")[1])
@@ -332,8 +433,16 @@ class Drivers(unittest.TestCase):
         self.helper.mask_on("session_failed")
         self.assertIn("couldn't start", self.main("status")[1])
 
+    def test_status_says_trying_only_while_the_driver_drives_the_card(self):
+        self.install()
+        self.assertIn("restart to try it", self.main("status")[1])
+        self.main("boot")
+        self.assertIn("didn't start", self.main("status")[1])
+        self.bind("0000:01:00.0", "nvidia")
+        self.assertIn("Trying", self.main("status")[1])
+
     def test_anything_else_is_refused(self):
-        for argv in ([], ["boot", "x"], ["hook", "--trial"], ["rm"], ["keep", "now"]):
+        for argv in ([], ["boot", "x"], ["hook", "--trial"], ["rm"], ["keep", "now"], ["again", "0000:01:00.0"]):
             self.assertEqual(self.main(*argv)[0], 2, argv)
         self.assertFalse(self.state.exists())
 
@@ -347,6 +456,12 @@ class Drivers(unittest.TestCase):
         self.assertEqual(target.read_text(), "root:secret\n")
         self.assertFalse((self.state / "trial").is_symlink())
         self.assertEqual(self.read("trial")["to"], "nvidia")
+
+    def test_boot_unit_writes_the_modprobe_files_before_anything_reads_them(self):
+        unit = Path(__file__).parents[2] / "root/etc/systemd/system/mars-drivers-boot.service"
+        before = next(line for line in unit.read_text().splitlines() if line.startswith("Before="))
+        for reader in ("systemd-udevd", "systemd-udev-trigger", "systemd-modules-load"):
+            self.assertIn(f"{reader}.service", before)
 
 
 if __name__ == "__main__":

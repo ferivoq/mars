@@ -2,27 +2,6 @@ const WRAPPER: &str = "mars-game";
 const COMMAND: &str = "%command%";
 const QUOTING: [char; 3] = ['"', '\'', '\\'];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Wrapper {
-    Added,
-    Removed,
-}
-
-impl Wrapper {
-    #[must_use]
-    pub(super) fn wanted(on: bool) -> Wrapper {
-        if on { Wrapper::Added } else { Wrapper::Removed }
-    }
-
-    #[must_use]
-    pub(super) fn applied_to(self, options: &str) -> String {
-        match self {
-            Wrapper::Added => added_to(options),
-            Wrapper::Removed => removed_from(options),
-        }
-    }
-}
-
 #[must_use]
 pub(super) fn runs_mars_game(options: &str) -> bool {
     options
@@ -30,7 +9,8 @@ pub(super) fn runs_mars_game(options: &str) -> bool {
         .any(|word| word == WRAPPER)
 }
 
-fn added_to(options: &str) -> String {
+#[must_use]
+pub(super) fn with_mars_game(options: &str) -> String {
     if runs_mars_game(options) {
         return options.to_string();
     }
@@ -41,14 +21,6 @@ fn added_to(options: &str) -> String {
         return format!("{WRAPPER} {COMMAND}");
     }
     format!("{WRAPPER} {COMMAND} {options}")
-}
-
-fn removed_from(options: &str) -> String {
-    let unwrapped = options.replace(&format!("{WRAPPER} {COMMAND}"), COMMAND);
-    if unwrapped.trim() == COMMAND {
-        return String::new();
-    }
-    unwrapped
 }
 
 #[cfg(test)]
@@ -71,23 +43,7 @@ mod tests {
                 "gamemoderun mars-game %command%",
             ),
         ] {
-            assert_eq!(Wrapper::Added.applied_to(before), after, "{before}");
-        }
-    }
-
-    #[test]
-    fn taking_mars_game_out_leaves_what_was_around_it() {
-        for (before, after) in [
-            ("mars-game %command%", ""),
-            (
-                "PROTON_LOG=1 mars-game %command% -novid",
-                "PROTON_LOG=1 %command% -novid",
-            ),
-            ("mars-game %command% -novid", "%command% -novid"),
-            ("%command% -novid", "%command% -novid"),
-            ("", ""),
-        ] {
-            assert_eq!(Wrapper::Removed.applied_to(before), after, "{before}");
+            assert_eq!(with_mars_game(before), after, "{before}");
         }
     }
 

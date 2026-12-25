@@ -176,7 +176,7 @@ async fn fetched_drawing(ask: &PictureAsk, path: &str) -> Result<Drawing, CmdErr
             .fetcher
             .fetched(remote)
             .await
-            .map_err(|_| not_downloaded(&ask.look))?;
+            .map_err(|failure| installing::not_fetched(failure, &ask.look.theme.name))?;
         let text = tokio::fs::read_to_string(&file)
             .await
             .map_err(|error| failed(&file, &error))?;
@@ -288,10 +288,6 @@ fn pictures_drawn(ready: &Path) -> Result<Vec<Vec<u8>>, InstallError> {
         pictures.push(building::largest_png(&xcursor)?);
     }
     Ok(pictures)
-}
-
-fn not_downloaded(look: &Look) -> CmdError {
-    CmdError::unavailable(format!("{} couldn't be downloaded.", look.theme.name))
 }
 
 fn failed(path: &Path, error: &std::io::Error) -> CmdError {

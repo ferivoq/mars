@@ -45,6 +45,12 @@ pub(super) async fn on_client_outdated() {
     .await;
 }
 
+pub(super) fn on_unarchives(wa: &Wa, unarchives: bool) {
+    if let Err(e) = wa.store.set_unarchives(unarchives) {
+        warn!("keeping whether new messages unarchive chats: {e}");
+    }
+}
+
 pub(super) fn on_stream_replaced() -> ! {
     warn!("another program connected with this session; leaving it to that one");
     std::process::exit(0);

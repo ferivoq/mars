@@ -1,5 +1,6 @@
 use std::env;
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use serde_json::json;
@@ -9,7 +10,8 @@ use super::font_kind::FontKind;
 use super::install_error::InstallError;
 use super::installing::{self, Installed, Job, Wanted};
 use super::profile;
-use super::runner::{active_in, placed_uprights};
+use super::replaced;
+use super::runner::{active_in, names_in_use, placed_uprights};
 use super::text_size::TextSize;
 use super::yours;
 use crate::modules::theme::settings_file::{self, FONTS, FontChoice, FontsSetting};
@@ -178,7 +180,7 @@ fn the_repo_catalog_reads_with_its_defaults_first() {
 }
 
 #[tokio::test]
-async fn a_picked_file_is_copied_in_and_every_other_file_of_its_kind_goes() {
+async fn a_picked_file_is_copied_in_beside_the_font_it_replaces() {
     let dir = scratch("picked");
     let folder = folder_with_old_fonts(&dir);
     let file = font_in(&dir);
@@ -189,7 +191,7 @@ async fn a_picked_file_is_copied_in_and_every_other_file_of_its_kind_goes() {
     };
     assert_eq!(installed.choice.as_ref(), Some(&choice));
     assert_eq!(installed.upright, Some(folder.join("few-emoji.ttf")));
-    assert_eq!(names_in(&folder), ["few-emoji.ttf"]);
+    assert_eq!(names_in(&folder), ["Old[wght].ttf", "few-emoji.ttf"]);
     assert_eq!(fs::read(&file).unwrap(), FEW_EMOJI, "copied, not moved");
     assert_eq!(fs::read(folder.join("few-emoji.ttf")).unwrap(), FEW_EMOJI);
     let saved = settings_file::read_settings(&dir.join("config/settings.toml")).unwrap();
@@ -267,7 +269,7 @@ async fn a_settings_file_that_cant_be_written_leaves_the_fonts_as_they_were() {
 }
 
 #[tokio::test]
-async fn the_default_empties_its_kind_and_clears_its_table() {
+async fn the_default_clears_its_table_and_keeps_the_font_it_replaces() {
     let dir = scratch("default");
     let folder = folder_with_old_fonts(&dir);
     let saved = dir.join("config/settings.toml");
@@ -282,7 +284,7 @@ async fn the_default_empties_its_kind_and_clears_its_table() {
         .unwrap();
     assert_eq!(installed.choice, None);
     assert_eq!(installed.upright, None);
-    assert!(names_in(&folder).is_empty());
+    assert_eq!(names_in(&folder), ["Old[wght].ttf"]);
     let settings = settings_file::read_settings(&saved).unwrap();
     assert_eq!(
         settings.fonts,
@@ -427,6 +429,8 @@ async fn profile_font_cleanup_in_an_isolated_home() {
     assert_eq!(names_in(&folder).len(), 2);
     fs::remove_file(listed).unwrap();
     installing::installed(job(Wanted::Default)).await.unwrap();
+    let saved = installing::profile_files(FontKind::Text, &catalog);
+    assert_eq!(replaced::all_removed(&folder, &saved).await, 2);
     assert!(names_in(&folder).is_empty());
 }
 
@@ -599,5 +603,85 @@ async fn a_file_that_isnt_a_font_is_not_kept() {
     let picture = dir.join("photo.png");
     fs::write(&picture, "png").unwrap();
     assert!(yours::kept(&folder, &picture).await.is_err());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn going_back_to_a_font_leaves_its_file_untouched() {
+    let dir = scratch("going-back");
+    let folder = folder_with_old_fonts(&dir);
+    let first = installed_with(&dir, &folder, picked(&font_in(&dir)))
+        .await
+        .unwrap();
+    let file = first.upright.unwrap();
+    let inode = fs::metadata(&file).unwrap().ino();
+    installed_with(&dir, &folder, Wanted::Default)
+        .await
+        .unwrap();
+    let again = installed_with(&dir, &folder, picked(&font_in(&dir)))
+        .await
+        .unwrap();
+    assert_eq!(again.upright.as_ref(), Some(&file));
+    assert_eq!(fs::metadata(&file).unwrap().ino(), inode);
+    assert_eq!(names_in(&folder), ["Old[wght].ttf", "few-emoji.ttf"]);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn another_file_of_the_same_family_goes_at_once() {
+    let dir = scratch("namesake");
+    let folder = folder_with_old_fonts(&dir);
+    fs::copy(font_in(&dir), folder.join("Geist-Before.otf")).unwrap();
+    installed_with(&dir, &folder, picked(&font_in(&dir)))
+        .await
+        .unwrap();
+    assert_eq!(names_in(&folder), ["Old[wght].ttf", "few-emoji.ttf"]);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_login_removes_every_font_but_the_one_in_use() {
+    let dir = scratch("login");
+    let folder = folder_with_old_fonts(&dir);
+    let installed = installed_with(&dir, &folder, picked(&font_in(&dir)))
+        .await
+        .unwrap();
+    let setting = FontsSetting {
+        text: installed.choice,
+        code: None,
+        size: TextSize::default(),
+    };
+    let catalog = Catalog::default();
+    let uprights = placed_uprights(&dir.join("fonts/mars"), &setting, &catalog);
+    let upright = uprights.get(&FontKind::Text).map(PathBuf::as_path);
+    let in_use = names_in_use(FontKind::Text, &setting, &catalog, upright).unwrap();
+    assert_eq!(replaced::all_removed(&folder, &in_use).await, 1);
+    assert_eq!(names_in(&folder), ["few-emoji.ttf"]);
+    assert_eq!(replaced::all_removed(&folder, &in_use).await, 0);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn every_file_of_a_catalog_font_is_in_use_and_an_unknown_font_names_none() {
+    let dir = scratch("in-use");
+    let catalog = catalog_from(&dir, CATALOG_TOML).unwrap();
+    let chosen = |id: &str| FontsSetting {
+        text: None,
+        code: Some(FontChoice {
+            id: id.into(),
+            family: "Space Mono".into(),
+        }),
+        size: TextSize::default(),
+    };
+    let names = names_in_use(FontKind::Code, &chosen("space-mono"), &catalog, None).unwrap();
+    assert!(
+        names
+            .iter()
+            .eq(["SpaceMono-Bold.ttf", "SpaceMono-Regular.ttf"])
+    );
+    assert_eq!(
+        names_in_use(FontKind::Code, &chosen("gone"), &catalog, None),
+        None
+    );
     fs::remove_dir_all(dir).unwrap();
 }

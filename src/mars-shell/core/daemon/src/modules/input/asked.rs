@@ -7,7 +7,10 @@ use super::copilot_key::CopilotChoice;
 use super::hyprland::Part;
 use super::keyboard::{KeyboardAsk, Layout, MOST_LAYOUTS};
 use crate::mailbox::CmdError;
-use crate::modules::theme::settings_file::Entry;
+use crate::modules::theme::settings_file::{
+    Entry, INPUT_NUM_LOCK as NUM_LOCK, INPUT_SWAP_ALT_SUPER as SWAP_ALT_SUPER,
+    INPUT_TOUCHPAD_SENSITIVITY as TOUCHPAD_SENSITIVITY,
+};
 
 pub(super) const KB_LAYOUT: &str = "kb_layout";
 pub(super) const KB_VARIANT: &str = "kb_variant";
@@ -16,10 +19,16 @@ const LAYOUTS: &str = "layouts";
 const SWITCH_WITH: &str = "switch_with";
 const CAPS: &str = "caps";
 pub(super) const COPILOT_KEY: &str = "copilot_key";
-const FLAGS: [&str; 3] = [
+const ACCENT: &str = "accent_key";
+pub(super) const SENSITIVITY: &str = "sensitivity";
+const FLAGS: [&str; 7] = [
     "natural_scroll_mouse",
     "natural_scroll_touchpad",
     "tap_to_click",
+    "mouse_acceleration",
+    "left_handed",
+    "middle_click_paste",
+    "right_click_corner",
 ];
 const HUNDREDTHS: f64 = 100.0;
 
@@ -45,10 +54,20 @@ const REPEAT_DELAY: Whole = Whole {
     least: 150,
     most: 1000,
 };
-const POINTER_SPEED: Fraction = Fraction {
-    key: "sensitivity",
+const MOUSE_SPEED: Fraction = Fraction {
+    key: SENSITIVITY,
     least: -1.0,
     most: 1.0,
+};
+const TOUCHPAD_SPEED: Fraction = Fraction {
+    key: TOUCHPAD_SENSITIVITY,
+    least: -1.0,
+    most: 1.0,
+};
+const MOUSE_SCROLL_SPEED: Fraction = Fraction {
+    key: "mouse_scroll_speed",
+    least: 0.25,
+    most: 5.0,
 };
 const SCROLL_SPEED: Fraction = Fraction {
     key: "scroll_speed",
@@ -102,6 +121,15 @@ pub(super) struct Asked {
     pub keyboard: KeyboardAsk,
     pub entries: Vec<(&'static str, Entry)>,
     pub copilot_key: Option<CopilotChoice>,
+    pub num_lock: Option<bool>,
+    pub swap: Option<SwapAsk>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct SwapAsk {
+    pub keyboard: String,
+    pub on: bool,
 }
 
 impl Asked {
@@ -110,6 +138,7 @@ impl Asked {
             layouts: args.get(LAYOUTS).map(layouts_asked).transpose()?,
             switch_with: picked(args, SWITCH_WITH)?,
             caps: picked(args, CAPS)?,
+            accent: picked(args, ACCENT)?,
         };
         let copilot_key = picked(args, COPILOT_KEY)?;
         let mut entries = Vec::new();
@@ -118,39 +147,47 @@ impl Asked {
                 entries.push((whole.key, Entry::Integer(asked)));
             }
         }
-        for fraction in [POINTER_SPEED, SCROLL_SPEED] {
+        for fraction in [
+            MOUSE_SPEED,
+            TOUCHPAD_SPEED,
+            SCROLL_SPEED,
+            MOUSE_SCROLL_SPEED,
+        ] {
             if let Some(asked) = fraction.asked(args)? {
                 entries.push((fraction.key, Entry::Number(asked)));
             }
         }
         for key in FLAGS {
-            match args.get(key) {
-                None => {}
-                Some(Value::Bool(on)) => entries.push((key, Entry::Flag(*on))),
-                Some(_) => return Err(CmdError::bad_request(format!("{key}: true or false"))),
+            if let Some(on) = flag(args, key)? {
+                entries.push((key, Entry::Flag(on)));
             }
         }
-        if keyboard.is_empty() && entries.is_empty() && copilot_key.is_none() {
-            return Err(CmdError::bad_request(format!(
-                "{LAYOUTS}, {SWITCH_WITH}, {CAPS}, {}, {}, {}, {}, {} or {COPILOT_KEY}",
-                REPEAT_RATE.key,
-                REPEAT_DELAY.key,
-                POINTER_SPEED.key,
-                SCROLL_SPEED.key,
-                FLAGS.join(", ")
-            )));
-        }
-        Ok(Asked {
+        let asked = Asked {
             keyboard,
             entries,
             copilot_key,
-        })
+            num_lock: flag(args, NUM_LOCK)?,
+            swap: args.get(SWAP_ALT_SUPER).map(swap_asked).transpose()?,
+        };
+        if asked.parts().is_empty() {
+            return Err(nothing_asked());
+        }
+        Ok(asked)
+    }
+
+    #[must_use]
+    pub(super) fn sets(&self, key: &str) -> bool {
+        self.entries.iter().any(|(entry, _)| *entry == key)
+    }
+
+    fn changes_keymap(&self) -> bool {
+        !self.keyboard.is_empty() || self.num_lock.is_some() || self.swap.is_some()
     }
 
     #[must_use]
     pub(super) fn parts(&self) -> Vec<Part> {
         [
-            (!self.keyboard.is_empty(), Part::Keymap),
+            (self.changes_keymap(), Part::Keymap),
             (!self.entries.is_empty(), Part::Feel),
             (self.copilot_key.is_some(), Part::CopilotKey),
         ]
@@ -158,6 +195,42 @@ impl Asked {
         .filter_map(|(touched, part)| touched.then_some(part))
         .collect()
     }
+}
+
+fn nothing_asked() -> CmdError {
+    let keys = [
+        LAYOUTS,
+        SWITCH_WITH,
+        CAPS,
+        ACCENT,
+        NUM_LOCK,
+        SWAP_ALT_SUPER,
+        REPEAT_RATE.key,
+        REPEAT_DELAY.key,
+        MOUSE_SPEED.key,
+        TOUCHPAD_SPEED.key,
+        SCROLL_SPEED.key,
+        MOUSE_SCROLL_SPEED.key,
+        COPILOT_KEY,
+    ];
+    CmdError::bad_request(format!(
+        "at least one of {}, {}",
+        keys.join(", "),
+        FLAGS.join(", ")
+    ))
+}
+
+fn flag(args: &Value, key: &str) -> Result<Option<bool>, CmdError> {
+    match args.get(key) {
+        None => Ok(None),
+        Some(Value::Bool(on)) => Ok(Some(*on)),
+        Some(_) => Err(CmdError::bad_request(format!("{key}: true or false"))),
+    }
+}
+
+fn swap_asked(asked: &Value) -> Result<SwapAsk, CmdError> {
+    Deserialize::deserialize(asked)
+        .map_err(|_| CmdError::bad_request(format!("{SWAP_ALT_SUPER}: {{keyboard, on}}")))
 }
 
 fn picked<P: FromStr<Err = CmdError>>(args: &Value, key: &str) -> Result<Option<P>, CmdError> {
@@ -221,6 +294,13 @@ mod tests {
         assert_eq!(parts(json!({"tap_to_click": true})), [Part::Feel]);
         assert_eq!(parts(json!({"repeat_rate": 30})), [Part::Feel]);
         assert_eq!(parts(json!({"caps": "escape"})), [Part::Keymap]);
+        assert_eq!(parts(json!({"accent_key": "off"})), [Part::Keymap]);
+        assert_eq!(parts(json!({"num_lock": false})), [Part::Keymap]);
+        assert_eq!(
+            parts(json!({"swap_alt_super": {"keyboard": "acme", "on": true}})),
+            [Part::Keymap]
+        );
+        assert_eq!(parts(json!({"left_handed": true})), [Part::Feel]);
         assert_eq!(
             parts(json!({"copilot_key": "dictation"})),
             [Part::CopilotKey]
@@ -246,6 +326,11 @@ mod tests {
             json!({"scroll_speed": "fast"}),
             json!({"tap_to_click": 1}),
             json!({"caps": "shift"}),
+            json!({"accent_key": "left_alt"}),
+            json!({"num_lock": "on"}),
+            json!({"swap_alt_super": true}),
+            json!({"swap_alt_super": {"keyboard": "acme"}}),
+            json!({"mouse_scroll_speed": 0.1}),
             json!({"copilot_key": "left_ctrl"}),
             json!({"copilot_key": true}),
             json!({"layouts": []}),

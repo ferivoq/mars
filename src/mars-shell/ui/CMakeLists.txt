@@ -75,6 +75,7 @@ set_source_files_properties(
     qml/design/base/Format.qml
     qml/design/base/ListKeys.qml
     qml/design/base/EmojiAsk.qml
+    qml/design/base/KeyboardWords.qml
     qml/design/base/StorePlanning.qml
     qml/design/base/StoreShots.qml
     qml/design/motion/DepthHandoff.qml
@@ -91,6 +92,8 @@ file(GLOB MARS_QML RELATIVE ${CMAKE_SOURCE_DIR} CONFIGURE_DEPENDS
 if(EMSCRIPTEN)
     file(GLOB MARS_BROWSER_QML RELATIVE ${CMAKE_SOURCE_DIR} CONFIGURE_DEPENDS qml/browser/*.qml)
     list(APPEND MARS_QML ${MARS_BROWSER_QML})
+    list(REMOVE_ITEM MARS_QML qml/panels/files/FilePdf.qml qml/viewer/ViewerPdf.qml
+         qml/viewer/ViewerSize.qml)
     if(MARS_UI_BROWSER_LEFT_OUT)
         file(STRINGS ${MARS_UI_BROWSER_LEFT_OUT} MARS_LEFT_OUT_QML)
         list(REMOVE_ITEM MARS_QML ${MARS_LEFT_OUT_QML})
@@ -136,6 +139,7 @@ set(MARS_UI_SHARED_SOURCES
     src/motion/frameticker.cpp
     src/motion/feels.cpp
     src/motion/springmath.h src/motion/springmath.cpp
+    src/motion/liquidmath.h src/motion/liquidmath.cpp
     src/motion/throw.h src/motion/throw.cpp
     src/design/theme.h src/design/theme.cpp
     src/design/savedlook.h src/design/savedlook.cpp
@@ -170,10 +174,15 @@ set(MARS_UI_SHARED_SOURCES
     src/design/roundedbox.h src/design/roundedbox.cpp
     src/design/roundedboxborder.h src/design/roundedboxborder.cpp
     src/design/roundedboxmaterial.h src/design/roundedboxmaterial.cpp
+    src/design/beforeframe.h
+    src/design/dragpointer.h src/design/dragpointer.cpp
     src/design/rowchoice.h src/design/rowchoice.cpp
+    src/design/placehistory.h src/design/placehistory.cpp
     src/design/rowlines.h src/design/rowlines.cpp
     src/design/pixelsnap.h src/design/pixelsnap.cpp
     src/design/onscreen.h src/design/onscreen.cpp
+    src/design/liquid.h src/design/liquid.cpp
+    src/design/liquidtexture.h src/design/liquidtexture.cpp
     src/design/terminalpicture.h src/design/terminalpicture.cpp
     src/design/wholetextedit.h src/design/wholetextedit.cpp
     src/motion/zoom.h src/motion/zoom.cpp
@@ -204,6 +213,7 @@ set(MARS_UI_DESKTOP_SOURCES
     src/shell/qmlhotreload.h src/shell/qmlhotreload.cpp
     src/shell/arguments.h src/shell/arguments.cpp
     src/shell/instancelock.h src/shell/instancelock.cpp
+    src/shell/keyboardfocus.h src/shell/keyboardfocus.cpp
     src/shell/wayland.cpp
     src/overview/capturesession.h src/overview/capturesession.cpp
     src/overview/captureclient.h src/overview/captureclient.cpp
@@ -267,6 +277,11 @@ qt_add_qml_module(mars-ui
     QML_FILES ${MARS_QML}
 )
 qt_add_resources(mars-ui "feels" PREFIX "/" FILES feels.json)
+qt_add_resources(mars-ui "printers" PREFIX "/printers" BASE qml/design/parts/printers FILES
+    qml/design/parts/printers/laser.png qml/design/parts/printers/inkjet.png
+    qml/design/parts/printers/printer.png)
+qt_add_resources(mars-ui "map" PREFIX "/map" BASE qml/design/parts/settings FILES
+    qml/design/parts/settings/land.png)
 qt_add_resources(mars-ui "fonts" PREFIX "/" FILES fonts/NunitoBlack-Digits.ttf fonts/MarsIcons.ttf
     fonts/PromptSymbols-Regular.ttf fonts/PromptSymbols-Bold.ttf)
 
@@ -286,7 +301,7 @@ qt_add_shaders(mars-ui "shaders"
     DEFINES ${corner_shape}
     FILES
         shaders/shadow.frag
-        shaders/edgefade.frag
+        shaders/marquee.frag
         shaders/pill.frag
         shaders/tint.frag
         shaders/appicon.frag
@@ -319,6 +334,7 @@ qt_add_shaders(mars-ui "shaders"
         shaders/recolour.frag
         shaders/flow.frag
         shaders/planet.frag
+        shaders/daylight.frag
 )
 
 if(EMSCRIPTEN)

@@ -54,6 +54,10 @@ QString AppIconImageProvider::providerId()
 QQuickImageResponse *AppIconImageProvider::requestImageResponse(const QString &id, const QSize &)
 {
     auto *response = new AppIconResponse(AppIconAsked::fromId(id));
+#if defined(Q_OS_WASM)
+    QMetaObject::invokeMethod(response, [response] { response->run(); }, Qt::QueuedConnection);
+#else
     m_painters.start(response);
+#endif
     return response;
 }

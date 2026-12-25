@@ -1,3 +1,6 @@
+mod monitor_keys;
+
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use serde_json::Value;
@@ -6,6 +9,8 @@ use serde_json::json;
 use super::actions;
 use super::actions::BacklightReading;
 use super::actions::Device;
+use super::actions::Focus;
+use super::actions::MonitorLevel;
 use super::actions::MuteChange;
 use super::actions::World;
 use crate::modules::display::Backlight;
@@ -22,6 +27,9 @@ struct Recorded {
     backlight: Option<Backlight>,
     keyboard: Option<Backlight>,
     brightness_after_brightnessctl: i64,
+    focus: Focus,
+    monitors: BTreeMap<String, MonitorLevel>,
+    monitor_after: i64,
     status: String,
     title: String,
     night_light: Option<NightLightNow>,
@@ -74,6 +82,22 @@ impl World for Recorded {
             backlight.brightness = self.brightness_after_brightnessctl;
         }
     }
+    fn focus(&mut self) -> Focus {
+        self.focus.clone()
+    }
+    fn monitor_level(&mut self, screen: &str) -> Option<MonitorLevel> {
+        self.monitors.get(screen).copied()
+    }
+    fn step_monitor(&mut self, screen: &str, step: &str) -> bool {
+        self.calls.push(json!([
+            "display.brightness",
+            {"step": step, "screen": screen}
+        ]));
+        if let Some(monitor) = self.monitors.get_mut(screen) {
+            monitor.level = self.monitor_after;
+        }
+        true
+    }
     fn player(&mut self, command: &str) {
         self.calls.push(json!([command]));
     }
@@ -113,6 +137,9 @@ fn recorded_world(case: &Value) -> Recorded {
         }),
         keyboard: None,
         brightness_after_brightnessctl: case["after_run"].as_i64().unwrap_or(0),
+        focus: Focus::Panel,
+        monitors: BTreeMap::new(),
+        monitor_after: 0,
         status: case["status"].as_str().unwrap_or("").to_string(),
         title: case["title"].as_str().unwrap_or("").to_string(),
         night_light: None,

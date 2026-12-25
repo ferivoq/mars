@@ -77,7 +77,11 @@ fn read_installed(paths: &Paths, curated: &[PathBuf]) -> Vec<VpnApp> {
             let desktop = desktop_file(folder);
             let name = l
                 .name
-                .or_else(|| desktop.as_deref().and_then(|d| desktop_name(&paths.root.join(d))))
+                .or_else(|| {
+                    desktop
+                        .as_deref()
+                        .and_then(|d| desktop_name(&paths.root.join(d)))
+                })
                 .unwrap_or_else(|| l.package.clone());
             Some(VpnApp {
                 name,

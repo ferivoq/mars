@@ -11,10 +11,15 @@ Item {
     property int unansweredBeforeQuit: 0
     property var asked: ({})
     property var inspecting: ({})
+    property var waiting: []
+    readonly property bool choicesKnown: choices.data.order !== undefined
     readonly property ClipboardCuts cuts: ClipboardCuts {}
     readonly property ExplorerJobs jobs: ExplorerJobs { app: explorer }
     readonly property OpenWithApps openWith: OpenWithApps {}
+    readonly property Topic paneWidths: Topic { name: "ui.prefs" }
     readonly property Topic templates: Topic { name: "files.templates/all" }
+
+    onChoicesKnownChanged: if (choicesKnown) showWaiting()
 
     function tokenOf(key: int): string {
         return windowPrefix + key
@@ -33,7 +38,7 @@ Item {
     }
     function openWindow(folder: string, chosen: list<string>): void {
         const key = nextKey++
-        asked[key] = { folder: folder, chosen: Array.from(chosen) }
+        asked[key] = { folder: folder, chosen: Array.from(chosen), order: choices.data.order, hidden: choices.data.hidden, preview: choices.data.preview }
         windows.append({ key: key })
     }
     function openFolders(folders: list<string>): void {
@@ -55,6 +60,10 @@ Item {
             askBeforeQuit("explorer.show", request)
             return
         }
+        if (!choicesKnown) {
+            waiting.push(request)
+            return
+        }
         const listed = field => (request[field] ?? []).map(path => `${path}`)
         for (const folder of listed("folders"))
             openWindow(folder, [])
@@ -71,6 +80,10 @@ Item {
                 openWindow(folder, byFolder[folder])
         }
         openProperties(listed("properties"), [], "")
+    }
+    function showWaiting(): void {
+        for (const request of waiting.splice(0))
+            show(request)
     }
     function windowShowing(folder: string): ExplorerWindow {
         for (let i = instantiator.count - 1; i >= 0; --i) {
@@ -92,7 +105,7 @@ Item {
         if (index < 0)
             return
         model.remove(index)
-        if (windows.count + inspected.count === 0)
+        if (windows.count + inspected.count === 0 && !Shell.inBrowser)
             leave()
     }
     function forgetSoon(model: ListModel, requests: var, key: int): void {
@@ -132,6 +145,7 @@ Item {
         interval: 2000
         onTriggered: Qt.quit()
     }
+    Topic { id: choices; name: "files.choices/all" }
     ListModel { id: windows }
     ListModel { id: inspected }
 

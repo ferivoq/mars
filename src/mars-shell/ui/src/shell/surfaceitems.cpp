@@ -12,8 +12,12 @@ SurfaceItems::~SurfaceItems()
 
 QQmlListProperty<QObject> SurfaceItems::data()
 {
-    return {this, nullptr, &SurfaceItems::dataAppend, &SurfaceItems::dataCount,
-            &SurfaceItems::dataAt, &SurfaceItems::dataClear};
+    return {this,
+            nullptr,
+            &SurfaceItems::dataAppend,
+            &SurfaceItems::dataCount,
+            &SurfaceItems::dataAt,
+            &SurfaceItems::dataClear};
 }
 
 void SurfaceItems::dataAppend(QQmlListProperty<QObject> *list, QObject *object)

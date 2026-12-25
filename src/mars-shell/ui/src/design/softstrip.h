@@ -6,13 +6,15 @@
 #include <QSGGeometry>
 #include <vector>
 
-struct Lane {
+struct Lane
+{
     double across;
     double beyond;
     double alpha;
 };
 
-struct StripPoint {
+struct StripPoint
+{
     QPointF at;
     double halfWidth;
     QColor color;

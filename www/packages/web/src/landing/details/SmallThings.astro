@@ -1,0 +1,97 @@
+---
+import Container from "~/ui/Container.astro";
+import Heading from "~/ui/Heading.astro";
+import Kicker from "~/ui/Kicker.astro";
+import Lede from "~/ui/Lede.astro";
+import Detail from "./Detail.astro";
+import Camera from "./drawings/Camera.astro";
+import Cup from "./drawings/Cup.astro";
+import Game from "./drawings/Game.astro";
+import Night from "./drawings/Night.astro";
+import Plan from "./drawings/Plan.astro";
+import Pointer from "./drawings/Pointer.astro";
+import Rename from "./drawings/Rename.astro";
+import Sleep from "./drawings/Sleep.astro";
+---
+
+<section
+	id="details"
+	class="scroll-mt-8 border-t border-hairline py-24 sm:py-32"
+>
+	<Container>
+		<div class="flex flex-col gap-6 pb-14 sm:pb-20">
+			<Kicker>Small things</Kicker>
+			<Heading class="max-w-[18ch]">
+				Nobody would ask for these.
+			</Heading>
+			<Lede>They're done anyway. A few of many.</Lede>
+		</div>
+		<ul class="grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+			<Detail
+				label="Lost pointer."
+				text="Shake it and it grows until you find it, drawn sharp at every size."
+				aside="Shake your mouse. This page does it too."
+			>
+				<Pointer />
+			</Detail>
+			<Detail
+				label="Stay Awake."
+				text="Keep the laptop from sleeping and the battery icon turns into a cup, filled to your charge, with steam."
+			>
+				<Cup />
+				<span
+					slot="aside"
+					data-charge-note
+					hidden
+					class="mt-1.5 block font-mono text-[0.75rem] text-sky"></span>
+			</Detail>
+			<Detail
+				label="Couldn't sleep."
+				text="When the laptop won't sleep, a notice names whatever kept it awake. It never guesses."
+			>
+				<Sleep />
+			</Detail>
+			<Detail
+				label="Camera key."
+				text="Switch the camera off mid-call and the other side sees black, not your frozen face. The call carries on."
+			>
+				<Camera />
+			</Detail>
+			<Detail
+				label="The plan."
+				text="Before the Store asks for your password, it shows the packages, the download, the space left and whether you'll need a restart."
+			>
+				<Plan />
+			</Detail>
+			<Detail
+				label="Night light."
+				text="Sunset comes from your time zone, so it never asks where you are. It knows about polar nights."
+			>
+				<Night />
+			</Detail>
+			<Detail
+				label="Rename many."
+				text="The preview is exactly what will run, and one Ctrl+Z undoes the whole batch."
+			>
+				<Rename />
+			</Detail>
+			<Detail
+				label="Games."
+				text="While you play, notifications wait and key sounds stop. They're all there when you're done."
+			>
+				<Game />
+			</Detail>
+		</ul>
+	</Container>
+</section>
+
+<script>
+	import { whenNear } from "~/browser/inView";
+	import { watchForShakes } from "./shakeToFind";
+	import { fillInBattery, nameTimeZone } from "./visitor";
+
+	const details = document.getElementById("details");
+	if (details) whenNear(details, "600px").then(fillInBattery);
+	nameTimeZone();
+	if (matchMedia("(pointer: fine)").matches) watchForShakes();
+</script>

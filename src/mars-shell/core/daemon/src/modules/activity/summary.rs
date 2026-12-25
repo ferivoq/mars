@@ -65,7 +65,7 @@ pub fn cpu_model(cpuinfo: &str) -> String {
 }
 
 #[must_use]
-pub(super) fn core_and_thread_counts(cpuinfo: &str) -> (usize, usize) {
+pub fn core_and_thread_counts(cpuinfo: &str) -> (usize, usize) {
     let mut cores = HashSet::new();
     let mut threads = 0;
     let mut package = "";

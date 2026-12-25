@@ -1,10 +1,6 @@
 #!/bin/sh
-# The power key (bindings/media.lua): sleep on a machine with a battery of its own, the power
-# menu on one without (a desktop or a VM), where sleeping at a touch is rarely what was meant.
-# A battery with scope Device is a mouse's or a headset's, not the machine's.
-for supply in /sys/class/power_supply/*; do
-  [ "$(cat "$supply/type" 2>/dev/null)" = Battery ] || continue
-  [ "$(cat "$supply/scope" 2>/dev/null)" = Device ] && continue
-  exec mars-sleep
-done
-exec "$(dirname "$(readlink -f "$0")")/mars-shell" toggle session
+# The power key (bindings/media.lua): core's power module does what Settings > Lock & Sleep says
+# (unless changed, a machine with a battery of its own sleeps and one without, a desktop or a VM,
+# opens the power menu). With no core to tell, this sleeps.
+"${MARS_PREFIX:-/usr}/bin/mars-shell-send" send power key 2>/dev/null && exit 0
+exec mars-sleep

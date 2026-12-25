@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - "www/packages/**"
+      - "theme/schemes/**"
       - ".github/workflows/website.yml"
   pull_request:
     paths:
       - "www/packages/**"
+      - "theme/schemes/**"
       - ".github/workflows/website.yml"
   workflow_dispatch:
 
@@ -34,10 +36,14 @@ jobs:
         with:
           bun-version-file: www/packages/package.json
 
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
       - run: bun install --frozen-lockfile
 
       - name: Lint
-        run: bunx biome ci web/src web/worker web/index.html
+        run: bunx biome ci web/src web/worker web/tools web/astro.config.ts
 
       - name: Typecheck
         run: bun run typecheck

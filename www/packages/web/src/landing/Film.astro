@@ -1,0 +1,62 @@
+---
+import { getImage } from "astro:assets";
+import { film } from "~/data/film";
+import Container from "~/ui/Container.astro";
+import Heading from "~/ui/Heading.astro";
+import Kicker from "~/ui/Kicker.astro";
+
+const poster = await getImage({
+	src: film.poster,
+	format: "avif",
+	width: 1600,
+	quality: 60,
+});
+---
+
+<section
+	id="film"
+	class="scroll-mt-8 border-t border-hairline pt-20 pb-10 sm:pt-28 sm:pb-16"
+>
+	<Container>
+		<div class="flex max-w-[48rem] flex-col gap-6 pb-10 sm:pb-14">
+			<Kicker>The film</Kicker>
+			<Heading class="max-w-[18ch]">A short intro to Mars.</Heading>
+		</div>
+		<video
+			data-film
+			controls
+			playsinline
+			preload="none"
+			poster={poster.src}
+			width={film.width}
+			height={film.height}
+			aria-label={film.description}
+			class="squircle mx-auto aspect-[16/10] w-full max-w-[80rem] rounded-card bg-space-2 shadow-[0_60px_160px_-50px_rgb(0_0_0/0.95)] ring-1 ring-hairline"
+		>
+			{film.sources.map((source) => (
+				<source src={source.src} type={source.type} />
+			))}
+			<track
+				kind="captions"
+				src={film.captions}
+				srclang="en"
+				label="English"
+			/>
+		</video>
+		<p class="mx-auto mt-3 max-w-[80rem] text-right text-[0.75rem] text-dust-3">
+			Music: <a href={film.music.track} class="hover:underline">“{film.music.title}” by {film.music.artist}</a>,{" "}
+			<a href={film.music.licenseUrl} class="hover:underline">{film.music.license}</a>, edited
+		</p>
+	</Container>
+</section>
+
+<script>
+	import { whenNear } from "~/browser/inView";
+
+	const film = document.querySelector<HTMLVideoElement>("[data-film]");
+	if (film) {
+		whenNear(film, "100px").then(() => {
+			film.preload = "metadata";
+		});
+	}
+</script>

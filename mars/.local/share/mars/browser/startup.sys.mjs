@@ -13,6 +13,7 @@
 //  - settings: defaults.json (shared by every machine) and ~/.config/mars/theme/zen-prefs.json
 //    (this machine's, from the Settings app) become the browser's defaults, so a choice made
 //    in its own settings still wins
+//  - the language: the system's (language.sys.mjs)
 //  - mods and extensions, in Zen only (the browser Mars ships; another one keeps its own
 //    choice): each Zen Mod listed in mods.json and each extension listed in extensions.json
 //    (its id: where to download it) is installed once per profile; one removed later stays
@@ -53,6 +54,8 @@ const { AddonManager } = ChromeUtils.importESModule(
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
   PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs",
+  askForSystemLanguage: "resource://mars/language.sys.mjs",
+  followSystemLanguage: "resource://mars/language.sys.mjs",
   webrtcUI: "resource:///modules/webrtcUI.sys.mjs",
 });
 
@@ -628,7 +631,9 @@ function machineDefaults() {
   }
 }
 
-for (const part of [restyle, sharedDefaults, machineDefaults]) {
+const systemLanguage = () => lazy.askForSystemLanguage();
+
+for (const part of [restyle, sharedDefaults, machineDefaults, systemLanguage]) {
   try {
     part();
   } catch (error) {
@@ -651,4 +656,5 @@ Services.obs.addObserver(function firstWindow(window) {
     followTheme().catch(console.error);
     followThemeWhenPicked();
   }
+  lazy.followSystemLanguage().catch(console.error);
 }, "browser-delayed-startup-finished");

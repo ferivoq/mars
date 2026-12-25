@@ -17,14 +17,21 @@ def patch(name, **values):
     T[name]['data'].update(values)
 
 
-put('region', {'time_zone': 'UTC', 'time_zone_city': '', 'time_zone_offset': 'UTC', 'ntp': True,
-               'ntp_available': True, 'hours24': True, 'language': 'en_US.UTF-8',
-               'language_name': 'English (United States)', 'formats': 'en_US.UTF-8',
-               'formats_name': 'English (United States)'})
-R['region.read'] = {'t': 'ok', 'data': {}}
+put('region', {'time_zone': 'UTC', 'time_zone_city': 'UTC', 'hours24': True, 'week_start': 'monday',
+               'month_first': False})
+put('region.page', {'city': None, 'offset': 0, 'ntp': True, 'ntp_available': True, 'last_check': None,
+                    'windows_found': False, 'windows_time': False,
+                    'language': {'id': 'en_US.UTF-8', 'name': 'English (United States)', 'paper': 'Letter'},
+                    'formats': {'id': 'en_US.UTF-8', 'country_code': 'US', 'country': 'United States',
+                                'paper': 'Letter', 'same_as_language': True},
+                    'waits_for_sign_out': None})
+for verb in ('cities', 'city_at', 'languages', 'countries'):
+    R[f'region.{verb}'] = {'t': 'err', 'code': 'unavailable', 'msg': 'This list is in the real Mars'}
 R['about.read'] = {'t': 'ok', 'data': {
-    'os': {'name': 'Mars', 'version': 'rolling'}, 'mars': None, 'device': 'A browser tab',
-    'processor': 'WebAssembly', 'cores': 1, 'graphics': ['WebGL 2'], 'memory_bytes': 268435456,
+    'os': {'name': 'Mars', 'version': '1.0 Beta'}, 'mars': {'version': 'web', 'changes': False, 'deployed': None},
+    'name': None, 'device': {'name': 'A browser tab', 'is_board': False}, 'firmware': None,
+    'processor': {'name': 'WebAssembly', 'maker': None, 'cores': 1},
+    'graphics': [{'name': 'WebGL 2', 'maker': None, 'built_in': False}], 'memory_bytes': 268435456,
     'disk': {'total': 0, 'free': 0}, 'kernel': None, 'hyprland': None}}
 put('users/all', {'me': {'uid': 1000, 'name': 'visitor', 'full_name': 'Visitor', 'picture': '', 'admin': True},
                   'others': []})
@@ -68,24 +75,6 @@ put('audio', {'ready': True, 'connecting': False,
 put('audio.sinks', [{'id': 'speakers', 'node': 41, 'label': 'Speakers', 'icon': 'audio-speakers', 'default': True},
                     {'id': 'headphones', 'node': 43, 'label': 'Headphones', 'icon': 'audio-headphones', 'default': False}])
 put('audio.sources', [{'id': 'mic', 'node': 42, 'label': 'Microphone', 'icon': 'audio-input-microphone', 'default': True}])
-
-nets = [('Mars Base', 4, True), ('Olympus Mons', 3, False), ('Valles Marineris', 2, False), ('Gale Crater', 1, False)]
-put('wifi', {'state': 'connected', 'powered': True, 'scanning': False,
-             'network': {'id': 'net0', 'name': 'Mars Base', 'bars': 4, 'dbm': -48}, 'subtitle': 'Mars Base',
-             'bar': {'glyph': '󰤨', 'tooltip': 'Mars Base'}})
-put('wifi.bar', {'kind': 'connected', 'name': 'Mars Base', 'bars': 4, 'hotspot': False, 'glyph': '󰤨', 'tooltip': 'Mars Base'})
-put('wifi.networks', [{'id': f'net{i}', 'name': n, 'security': 'psk', 'known': k, 'open': False, 'enterprise': False,
-                       'bars': b, 'dbm': -40 - 10 * i, 'joining': False, 'asking': False, 'tooltip': n}
-                      for i, (n, b, k) in enumerate(nets) if i])
-put('wifi.saved', [{'id': 'net0', 'name': 'Mars Base', 'hidden': False, 'auto': True, 'sub': 'Joins automatically', 'kind': 'psk'}])
-
-put('bluetooth', {'state': 'on', 'discovering': False, 'subtitle': '1 connected', 'bar': {'glyph': '󰂱', 'tooltip': 'Headphones'}})
-put('bluetooth.bar', {'kind': 'connected', 'devices': ['Headphones'], 'glyph': '󰂱', 'tooltip': 'Headphones · 70%'})
-put('bluetooth.devices', [
-    {'id': 'bt0', 'group': 'mine', 'name': 'Headphones', 'address': '00:00:00:00:00:01', 'icon': 'audio-headphones',
-     'glyph': '󰋋', 'kind': 'headphones', 'connected': True, 'battery': 70, 'charging': False, 'low': False, 'critical': False},
-    {'id': 'bt1', 'group': 'mine', 'name': 'Keyboard', 'address': '00:00:00:00:00:02', 'icon': 'input-keyboard',
-     'glyph': '󰌌', 'kind': 'keyboard', 'connected': False, 'charging': False, 'low': False, 'critical': False}])
 
 put('notify', {'dnd': False, 'server': 'owned', 'dnd_from': 'saved'})
 put('notify.list', [])

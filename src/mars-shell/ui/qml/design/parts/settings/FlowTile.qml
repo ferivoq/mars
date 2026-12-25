@@ -15,38 +15,43 @@ ShaderEffect {
     property color accent: Theme.accent
     property color green: Theme.green
     property color bg: Theme.bg
-    property point pointer: Qt.point(pointerX.value, pointerY.value)
-    property point stir: Qt.point(pointerX.speed, pointerY.speed)
+    property Liquid carried: liquid
     readonly property real cycle: Tokens.flowCycleMs / 1000
+    property real _began: 0
 
     fragmentShader: "qrc:/shaders/flow.frag.qsb"
+
+    Liquid {
+        id: liquid
+        anchors.fill: parent
+    }
 
     HoverHandler {
         id: hover
         enabled: tile.running && !Tokens.reducedMotion
-
-        function follow() {
-            pointerX.target = hover.point.position.x
-            pointerY.target = hover.point.position.y
-        }
-
         onHoveredChanged: {
-            if (!hovered)
-                return
-            if (!pointerX.running)
-                pointerX.jump(point.position.x)
-            if (!pointerY.running)
-                pointerY.jump(point.position.y)
-            follow()
+            if (hovered)
+                liquid.enter(point.position)
         }
         onPointChanged: {
             if (hovered)
-                follow()
+                liquid.stir(point.position)
         }
     }
 
-    Spring { id: pointerX; feel: Feels.track }
-    Spring { id: pointerY; feel: Feels.track }
+    PointHandler {
+        enabled: hover.enabled
+        onActiveChanged: {
+            if (!active)
+                return
+            liquid.enter(point.position)
+            liquid.push(point.position)
+        }
+        onPointChanged: {
+            if (active)
+                liquid.stir(point.position)
+        }
+    }
 
     Column {
         x: tile.textInset
@@ -68,13 +73,14 @@ ShaderEffect {
         }
     }
 
-    UniformAnimator {
-        target: tile
-        uniform: "time"
-        from: tile.time
-        to: tile.time + tile.cycle
-        duration: Tokens.flowCycleMs
-        loops: Animation.Infinite
-        running: tile.running
+    Timer {
+        interval: Tokens.flowStepMs
+        repeat: true
+        running: tile.running && tile.OnScreen.shown
+        onRunningChanged: {
+            if (running)
+                tile._began = Clock.monotonic() - tile.time
+        }
+        onTriggered: tile.time = (Clock.monotonic() - tile._began) % tile.cycle
     }
 }

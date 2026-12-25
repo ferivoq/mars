@@ -45,7 +45,7 @@ def page_files(files):
     return by_type
 
 
-def row_types(files):
+def types_based_on(root, files):
     bases = {}
     for path, text in files.items():
         found = ROOT_TYPE.search(text)
@@ -53,27 +53,27 @@ def row_types(files):
             bases.setdefault(path.stem, set()).add(found.group(1))
         for name, base in INLINE_COMPONENT.findall(text):
             bases.setdefault(name, set()).add(base)
-    rows = {ROW_ROOT}
+    found_types = {root}
     grew = True
     while grew:
         grew = False
         for name, named_bases in bases.items():
-            if name not in rows and named_bases & rows:
-                rows.add(name)
+            if name not in found_types and named_bases & found_types:
+                found_types.add(name)
                 grew = True
-    return rows
+    return found_types
 
 
-def shown_title(frame, rows):
+def shown_title(frame, rows, headers):
     if frame["choice"] or frame["note"] or frame["title"] is None:
         return None
     kind, value = frame["title"]
-    if (kind == "title" and frame["type"] in rows) or (kind == "text" and frame["type"] == HEADER):
+    if (kind == "title" and frame["type"] in rows) or (kind == "text" and frame["type"] in headers):
         return json.loads(f'"{value}"')
     return None
 
 
-def titles_in(text, rows):
+def titles_in(text, rows, headers):
     found = set()
     stack = []
     for token in TOKEN.finditer(text):
@@ -87,13 +87,13 @@ def titles_in(text, rows):
         elif token.group("typed") or token.group("open"):
             stack.append({"type": token.group("typed"), "title": None, "choice": False, "note": False})
         elif token.group("close") and stack:
-            title = shown_title(stack.pop(), rows)
+            title = shown_title(stack.pop(), rows, headers)
             if title is not None:
                 found.add(title)
     return found
 
 
-def page_titles(page_type, files, by_type, rows):
+def page_titles(page_type, files, by_type, rows, headers):
     titles = set()
     seen = set()
     waiting = [page_type]
@@ -102,7 +102,7 @@ def page_titles(page_type, files, by_type, rows):
             if path in seen:
                 continue
             seen.add(path)
-            titles |= titles_in(files[path], rows)
+            titles |= titles_in(files[path], rows, headers)
             waiting.extend(USED_TYPE.findall(files[path]))
     return titles
 
@@ -152,10 +152,11 @@ def problems_with(index, pages):
 
 def pages_with_titles(pages):
     files = qml_files()
-    rows = row_types(files)
+    rows = types_based_on(ROW_ROOT, files)
+    headers = types_based_on(HEADER, files)
     by_type = page_files(files)
     for key, name, page_type in pages:
-        yield key, name, page_titles(page_type, files, by_type, rows) if page_type else set()
+        yield key, name, page_titles(page_type, files, by_type, rows, headers) if page_type else set()
 
 
 def main():

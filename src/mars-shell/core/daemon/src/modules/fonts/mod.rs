@@ -5,6 +5,7 @@ mod font_kind;
 mod install_error;
 mod installing;
 mod profile;
+mod replaced;
 mod runner;
 #[cfg(test)]
 mod tests;

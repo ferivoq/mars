@@ -223,8 +223,7 @@ Popover {
         query = ""
         base = ""
         ask()
-        presence.x = Math.round((width - cardWidth) / 2)
-        presence.y = Math.round((height - cardHeight) / 3)
+        moveTo(Math.round((width - cardWidth) / 2), Math.round((height - cardHeight) / 3))
         presence.originPx = Qt.point(cardWidth / 2, 0)
         placing = true
         Core.call("emoji.place", { width: cardWidth, height: cardHeight }, (ok, r) => {
@@ -236,11 +235,21 @@ Popover {
         search.focusField()
     }
 
+    property point wantedSpot
+    function moveTo(x: real, y: real): void {
+        wantedSpot = Qt.point(x, y)
+        keepOnScreen()
+    }
+    function keepOnScreen(): void {
+        presence.x = Math.max(screenEdge, Math.min(wantedSpot.x, width - cardWidth - screenEdge))
+        presence.y = Math.max(screenEdge, Math.min(wantedSpot.y, height - cardHeight - screenEdge))
+    }
+    onResized: keepOnScreen()
+
     function placeAt(r: var): void {
         if (placing && Shell.pinnedOutput === "" && r.monitor)
             output = r.monitor
-        presence.x = Math.max(screenEdge, Math.min(r.x, width - cardWidth - screenEdge))
-        presence.y = Math.max(screenEdge, Math.min(r.y, height - cardHeight - screenEdge))
+        moveTo(r.x, r.y)
         if (r.origin)
             presence.originPx = Qt.point(r.origin[0], r.origin[1])
     }

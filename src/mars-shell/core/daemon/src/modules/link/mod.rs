@@ -1,5 +1,6 @@
 mod bar;
 mod device_kind;
+mod device_settings;
 pub mod devices;
 mod group;
 mod info;
@@ -7,6 +8,7 @@ mod linking;
 mod look;
 mod pairing;
 mod panel;
+mod preferences;
 mod reach;
 mod send;
 pub mod service;
@@ -30,11 +32,12 @@ use crate::modules::settings::SettingsWindow;
 use bar::BAR_TOPIC;
 use linking::{Linking, SOUND_TOPIC, TOPIC};
 use panel::{DEVICES_TOPIC, LENSES_TOPIC};
+use preferences::CHOOSE_FOLDER;
 use reach::Reach;
 use service::{Service, Signals};
 
 const ARRANGEMENT: &str = "arrangement";
-const WAITS_ON_A_PERSON: [&str; 1] = ["link.send"];
+const WAITS_ON_A_PERSON: [&str; 2] = ["link.send", CHOOSE_FOLDER];
 
 pub struct Link;
 

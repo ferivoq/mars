@@ -54,7 +54,7 @@ fn a_switch_is_saved_takes_its_flag_down_and_is_read_back_at_start() {
     let mut ui = core.client(Role::Ui);
     ui.call(
         "gamemode.set",
-        json!({"mute_clicks": false, "performance_on_battery": true, "render_scale": 0.5}),
+        json!({"mute_clicks": false, "performance_on_battery": true, "upscale": "balanced"}),
     )
     .unwrap()
     .unwrap();
@@ -62,12 +62,16 @@ fn a_switch_is_saved_takes_its_flag_down_and_is_read_back_at_start() {
     assert_eq!(chosen["mutes_clicks"], false);
     assert_eq!(chosen["performance"], true);
     assert_eq!(chosen["holds_notifications"], true);
-    assert_eq!(chosen["choices"]["render_scale"], 0.5);
     let saved = desk.settings();
     assert!(saved.contains("[game_mode]"), "{saved}");
     assert!(saved.contains("mute_clicks = false"), "{saved}");
+    assert!(saved.contains("upscale = \"balanced\""), "{saved}");
 
-    for wrong in [json!({}), json!({"overlay": 1}), json!({"render_scale": 2})] {
+    for wrong in [
+        json!({}),
+        json!({"overlay": 1}),
+        json!({"game": "70", "mute_clicks": true}),
+    ] {
         let refused = ui.call("gamemode.set", wrong).unwrap().unwrap_err();
         assert_eq!(refused.code, "bad_request");
     }
@@ -90,7 +94,7 @@ fn an_observing_core_shows_game_mode_and_saves_nothing() {
 
     let mut ui = core.client(Role::Ui);
     let refused = ui
-        .call("gamemode.set", json!({"overlay": true}))
+        .call("gamemode.set", json!({"overlay": "off"}))
         .unwrap()
         .unwrap_err();
     assert_eq!(refused.code, "denied");

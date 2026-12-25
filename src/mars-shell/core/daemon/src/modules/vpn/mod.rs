@@ -16,6 +16,7 @@ mod root_helper;
 mod route_events;
 mod sources;
 mod state_file;
+mod trusted_networks;
 mod tunnel;
 mod view;
 mod warp;
@@ -33,6 +34,7 @@ use crate::module::BoxFuture;
 use crate::module::Ctx;
 use crate::module::DEFAULT_COMMAND_TIMEOUT;
 use crate::module::Module;
+use crate::util::inotify::Event;
 use crate::util::sleep_until;
 use act::Activity;
 use answer::answer;
@@ -48,6 +50,7 @@ use sources::keep;
 use sources::keeper_wake;
 use sources::net_changed;
 use sources::open_uevents;
+use trusted_networks::Mirroring;
 use view::View;
 use view::next_look;
 use view::shown_now;
@@ -55,13 +58,7 @@ use watches::Watches;
 
 const SETTLE: Duration = Duration::from_millis(40);
 
-const QUICK_VERBS: [&str; 5] = [
-    "vpn.status",
-    "vpn.auto",
-    "vpn.auto_place",
-    "vpn.trust",
-    "vpn.untrust",
-];
+const QUICK_VERBS: [&str; 3] = ["vpn.status", "vpn.auto", "vpn.auto_place"];
 
 pub struct Vpn;
 
@@ -101,6 +98,7 @@ async fn run(ctx: Ctx) -> anyhow::Result<()> {
     let one_change = OneChange::default();
     let mut activity = Activity::new(finished_tx, one_change.clone());
     let mut view = read_and_publish(&ctx, &paths, sub_pages, &activity).await;
+    let mut mirroring = Mirroring::new(&ctx, &paths, one_change.clone());
     let mut keeping = Keeping::if_acting(&ctx, &paths, one_change);
     let mut reread_at: Option<Instant> = None;
     let mut rewatch_at = watches.next_rewatch();
@@ -108,12 +106,13 @@ async fn run(ctx: Ctx) -> anyhow::Result<()> {
         let look_at = next_look(reread_at, &view, panel_shown, &activity);
         tokio::select! {
             events = watches.inotify.events() => {
-                if watches.touch_read_files(&events?, &paths) {
+                if files_changed(&events?, &mut watches, &mut mirroring, &paths) {
                     reread_at.get_or_insert(Instant::now() + SETTLE);
                 }
             }
             changed = net_changed(uevents.as_ref(), routes.as_ref()) => {
                 changed?;
+                mirroring.networks_changed();
                 reread_at.get_or_insert(Instant::now() + SETTLE);
             }
             () = sleep_until(look_at) => {
@@ -137,6 +136,7 @@ async fn run(ctx: Ctx) -> anyhow::Result<()> {
                 answer(&ctx, &paths, &view, &mut activity, cmd).await;
                 publish(&ctx, &view, sub_pages, &activity);
             }
+            () = mirroring.step() => {}
             wake = keeper_wake(keeping.as_mut()) => keep(keeping.as_mut(), wake?),
             Some(done) = finished.recv() => {
                 keep(keeping.as_mut(), Wake::Asked);
@@ -146,6 +146,18 @@ async fn run(ctx: Ctx) -> anyhow::Result<()> {
             }
         }
     }
+}
+
+fn files_changed(
+    events: &[Event],
+    watches: &mut Watches,
+    mirroring: &mut Mirroring,
+    paths: &Paths,
+) -> bool {
+    if watches.touch_trusted_networks(events, paths) {
+        mirroring.changed_at_the_root();
+    }
+    watches.touch_read_files(events, paths)
 }
 
 fn open_route_events() -> Option<RouteEvents> {

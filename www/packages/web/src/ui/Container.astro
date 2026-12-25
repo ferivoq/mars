@@ -1,0 +1,11 @@
+---
+import { cn } from "./cn";
+
+type Props = { class?: string };
+---
+
+<div
+	class={cn("mx-auto w-full max-w-[90rem] px-5 sm:px-10", Astro.props.class)}
+>
+	<slot />
+</div>

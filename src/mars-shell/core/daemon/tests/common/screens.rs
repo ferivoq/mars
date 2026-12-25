@@ -92,6 +92,8 @@ pub fn arranged(screens: &Screens) -> String {
 }
 
 const SIGNATURE: &str = "WALL";
+const WAKE: &str =
+    r#"[[BATCH]]dispatch hl.dsp.dpms({ action = "on" });r/dispatch hl.dsp.force_idle(0)"#;
 const REQUEST_GAP: Duration = Duration::from_millis(30);
 const EVENT_POLL: Duration = Duration::from_millis(10);
 const LISTENS_WITHIN: Duration = Duration::from_secs(3);
@@ -108,6 +110,7 @@ pub struct Screens {
     requests: Shared<Vec<String>>,
     events: mpsc::Sender<String>,
     listening: Arc<AtomicBool>,
+    refuses_wakes: Arc<AtomicBool>,
 }
 
 #[must_use]
@@ -276,6 +279,7 @@ impl Screens {
             requests: Arc::default(),
             events: events_served(&hypr.join(".socket2.sock"), &listening),
             listening,
+            refuses_wakes: Arc::default(),
             root,
             bus: Bus::start(BusKind::Session),
         };
@@ -290,12 +294,15 @@ impl Screens {
         let refused = Arc::clone(&self.refused);
         let until_reload = Arc::clone(&self.until_reload);
         let requests = Arc::clone(&self.requests);
+        let refuses_wakes = Arc::clone(&self.refuses_wakes);
         thread::spawn(move || {
             for mut stream in asked.incoming().flatten() {
                 let request = whole_request(&mut stream);
                 let answer = match request.as_str() {
                     "j/monitors all" => monitors.lock().unwrap().to_string(),
                     other if other.starts_with("j/") => "[]".to_string(),
+                    WAKE if refuses_wakes.load(Ordering::SeqCst) => "ok\n\n\nnot now".to_string(),
+                    WAKE => "ok\n\n\nok".to_string(),
                     "reload" => reloaded(
                         &mut monitors.lock().unwrap(),
                         &mut until_reload.lock().unwrap(),
@@ -389,6 +396,20 @@ impl Screens {
             .iter()
             .filter_map(|request| request.strip_prefix("eval ").map(String::from))
             .collect()
+    }
+
+    #[must_use]
+    pub fn wakes(&self) -> usize {
+        self.requests
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|request| *request == WAKE)
+            .count()
+    }
+
+    pub fn refuse_wakes(&self, refuses: bool) {
+        self.refuses_wakes.store(refuses, Ordering::SeqCst);
     }
 
     #[must_use]

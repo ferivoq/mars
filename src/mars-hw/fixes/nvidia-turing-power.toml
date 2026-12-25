@@ -1,4 +1,6 @@
 name = "NVIDIA Turing chip in a laptop"
+part = "NVIDIA power saving"
+summary = "The chip turns off while nothing uses it, which saves battery."
 why = """
 NVIDIA's driver powers its chip off when idle by itself only on Ampere and later laptop chips
 (its default, NVreg_DynamicPowerManagement=3, means "off" for anything older). A Turing chip

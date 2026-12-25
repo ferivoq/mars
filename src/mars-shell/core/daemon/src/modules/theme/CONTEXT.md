@@ -113,6 +113,8 @@ names it. The theme module watches the core dir for the trial file, so a trial s
 wallpaper module shows `trying` too. The theme module reverts a trial when `settings.window`'s
 generation changes, as a window starts or ends (a trial from before a window opened is left over, as `theme.try` from
 `mars-core-ctl` leaves one), and at its start when a trial file outlived its window.
+A pending window change takes priority over a queued theme command. Otherwise cleanup for
+the previous window could discard the first preview of the new one.
 Revert first cancels pending pointer work. An import or build can still be preparing
 the first trial when the user leaves the page or closes the window.
 
@@ -212,7 +214,7 @@ Topics:
   absent while 0), drawn by the UI over the picture; core never renders them.
   `"yours": [{"path": s, "name": s}]`: the pictures the person chose, newest first, `[]` when
   none (`[wallpaper] yours`, the wallpaper module's CONTEXT.md, "Yours"). The picture in effect
-  is the one whose `"file:" + path` equals `origin`; `name` is the chosen file's stem as words.
+  is the one whose `"file:" + path` equals `origin`; `name` is the stem, as words, of the file it was first chosen from.
   The topic's own `name` is `[wallpaper] name` when set (a picture of yours, kept with `origin`
   so it outlives a remove), else read from `origin`.
   `"recolours": {"made_for_scheme": b, "other": b}`: whether a picture picked now

@@ -20,7 +20,23 @@ dotfiles); its line protocol is the contract this folder follows.
   flags in that order: consecutive builds of one base joined, `--target` the plan's rows of
   reason `target` (repo ones first, also under `--repo`: an app installed with an AUR companion), `--system-first` when behind the mirrors. A build never runs under `update`:
   its polkit action keeps the password for minutes, while `install-built` asks every time, and
-  a PKGBUILD runs as root. Update all never rebuilds AUR apps: the planner gives it no builds.
+  a PKGBUILD runs as root.
+- Update all with `removes` (plan/CONTEXT.md) is `update-removing NAME...`, an action that asks
+  every time, as `update`'s kept password must not take software out. The names are only what the
+  person agreed to: root asks pacman again what blocks the upgrade, and stops before removing
+  anything when that isn't on the list or a repo has it. With AUR
+  builds beside it the plan is refused (`CallError`).
+- Update all with AUR updates chosen in it (`store.choose_aur`) is `update-built BASE@COMMIT/PKG[,PKG]...
+  [--repo DEPS...] --system-first`, an action that asks every time; with none chosen it is plain
+  `update`. A base goes once, with all its packages: the helper refuses a repeated one, and
+  `aur::merged` groups them, and `aur::update_built_arguments` writes the call for the terminal too. `--repo` is only what the builds need (reasons `dependency` and
+  `build_tool`): the system's own updates come with `--system-first`.
+- `update-built` says `{"building": BASE}` before each build (the job's `step`, by the name in the
+  sheet), and `{"changing": false}` after each finished update, so `cancellable` comes back
+  between builds. A build that fails stops nothing: it is in `done.not_built`, published as
+  `outcome.not_built` with the sheet's names. A cancel between builds ends `canceled` with
+  `outcome.unchanged` false and the helper's words, needs no repair, and still carries
+  `outcome.restart`: the system may be updated already.
 - A plan with `services` (plan/CONTEXT.md) is `install-starting TARGET... --start UNIT...
   [--join GROUP...] [--system-first]` for a repo install, and `install-built` gets the same
   `--start`/`--join` after `--target` and before `--system-first`. `install-starting` has a polkit
@@ -47,6 +63,10 @@ dotfiles); its line protocol is the contract this folder follows.
   before that transaction starts) or says the replace didn't happen.
 - A plan with `replaces` beside AUR builds or `ends_holds` is refused (`CallError`), never run
   with the names dropped.
+- The helper downloads the package lists (`pacman -Sy`) before an `install`, and before
+  `install-built` when it has repo packages; the plan was made from mars-store's own fresher copy,
+  so pacman's could name a file the server no longer has, or not exist. `system_first` already
+  upgrades with fresh lists. A `pacman_failed` reason ends with pacman's own last error.
 - Install reason is the helper's: a `--target` is explicit, another built package new to the
   system a dependency, one already installed keeps its reason. So the split siblings an app
   needs go with it when it is removed.
@@ -64,8 +84,7 @@ dotfiles); its line protocol is the contract this folder follows.
   a dismissed password prompt is the person saying no, so the Store shows nothing for it. A helper that ends without `done` or `failed`
   is `pacman_failed`, unchanged unless `changing` was seen.
 - Cancel writes `cancel\n` to the helper's stdin (the user can't signal a root process); the
-  helper ignores it once pacman has begun changing files, which is when `cancellable` turns
-  false.
+  helper ignores it while pacman changes files, which is when `cancellable` is false.
 - A job counts as ended the moment its published state has an end stage (`ended` is set in
   the same snapshot), so `store.dismiss` is accepted then; a new `store.run` stays `busy` until
   the runner's thread has reported `Ended`. The runner's

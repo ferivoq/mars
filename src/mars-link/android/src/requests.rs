@@ -72,6 +72,9 @@ enum Request {
         #[serde(default)]
         place: Option<String>,
     },
+    Nearby {
+        device: String,
+    },
     SendFiles {
         device: String,
         files: Vec<OfferedFile>,
@@ -178,6 +181,7 @@ async fn answer_request(
             node.networks_changed_in(place).await?;
             json!(node.look_now().await?)
         }
+        Request::Nearby { device } => json!(node.nearby(device_key(&device)?).await?),
         Request::SendFiles {
             device,
             files: offered,

@@ -1,21 +1,47 @@
 import json
 import os
+import pty
+import re
+import select
 import shutil
+import signal
 import subprocess
+import time
 import unittest
+from pathlib import Path
 
 import support
 from fakes_store_vpn import BASH, STUB, TempRoot
 
 SCRIPT = support.REPO / "mars/.local/share/mars/bin/mars-update"
-TOOLS = ("awk", "cat", "cut", "dirname", "grep", "head", "mkdir", "mktemp", "paste", "readlink", "rm",
-         "sed", "tail", "tee", "test", "tr", "wc")
+TOOLS = ("awk", "cat", "cut", "dirname", "env", "grep", "head", "mkdir", "mktemp", "paste", "readlink", "rm",
+         "sed", "setsid", "tail", "test", "tr", "wc")
 SUDO = """#!{bash}
+[ "$1" = -k ] && exec {stubs}/sudo-locked
 [ "$1" = -n ] && shift
 case $1 in true | -v) exit 0 ;; esac
 exec "$@"
 """
+# systemd-run and systemd-inhibit: note what they were asked, then run what follows their "--".
+# Asked to run true, only whether they work.
+WRAPPER = """#!{bash}
+[ ! -e {wrapped}-broken-"${{0##*/}}" ] || exit 127
+[ "${{@: -1}}" != true ] || exit 0
+echo "${{0##*/}} $*" >>{wrapped}
+while [ "$1" != -- ]; do shift; done
+shift
+exec "$@"
+"""
+PACMAN_AT_WORK = """#!{bash}
+case $1 in -Q*) exit 0 ;; esac
+trap 'echo stopped >>{order}; exit 1' INT USR1
+[ ! -t 0 ] || echo has-the-terminal >>{order}
+echo "{says}"
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do {wait} 0.1; done
+echo finished >>{order}
+"""
 QUERY = "pacman -Qq mars-keyring mars-mirrorlist mars-snapshot"
+AUR = [["sudo-locked"], ["mars-store", "update-aur"]]
 REPOS = ["pacman", "-Sy", "--needed", "--noconfirm", "--", "mars-keyring", "mars-snapshot"]
 
 
@@ -33,18 +59,27 @@ class UpdateRig:
             d.mkdir(parents=True)
         for name in TOOLS:
             (self.tools / name).symlink_to(shutil.which(name, path="/usr/bin:/bin"))
-        stubs = [self.stubs / "pacman", self.stubs / "pacman-conf", self.undo / "mars-undo", refresh / "mars-refresh"]
+        self.store = self.prefix / "bin/mars-store"
+        self.store.parent.mkdir()
+        stubs = [self.stubs / "pacman", self.stubs / "pacman-conf", self.stubs / "sudo-locked",
+                 self.undo / "mars-undo", refresh / "mars-refresh", self.store]
         if yay:
             stubs.append(self.stubs / "yay")
         for stub in stubs:
             stub.write_text(STUB)
             stub.chmod(0o755)
         sudo = self.stubs / "sudo"
-        sudo.write_text(SUDO.format(bash=BASH))
+        sudo.write_text(SUDO.format(bash=BASH, stubs=self.stubs))
         sudo.chmod(0o755)
         sleep = self.stubs / "sleep"
         sleep.write_text(f"#!{BASH}\nexit 1\n")
         sleep.chmod(0o755)
+        self.wrapped = base / "wrapped"
+        for name in ("systemd-run", "systemd-inhibit"):
+            wrapper = self.stubs / name
+            wrapper.write_text(WRAPPER.format(bash=BASH, wrapped=self.wrapped))
+            wrapper.chmod(0o755)
+        self.order = base / "order"
         self.script = base / "mars-update"
         text = (SCRIPT.read_text().replace("/usr/lib/mars-undo/mars-undo", str(self.undo / "mars-undo"))
                 .replace("/var/lib/mars-boot", str(self.boot))
@@ -63,14 +98,53 @@ class UpdateRig:
     def reply(self, argv: str, out: str = "", code: int = 0):
         self.responses[argv] = {"out": out, "code": code}
 
-    def run(self):
+    def env(self) -> dict[str, str]:
         self.responses_file.write_text(json.dumps(self.responses))
         base = self.root.path
-        env = {"PATH": f"{self.stubs}:{self.tools}", "HOME": str(base / "home"),
+        return {"PATH": f"{self.stubs}:{self.tools}", "HOME": str(base / "home"),
                "XDG_CACHE_HOME": str(base / "cache"), "MARS_PREFIX": str(self.prefix),
                "STUB_LOG": str(self.log), "STUB_RESPONSES": str(self.responses_file), "LC_ALL": "C"}
-        return subprocess.run([BASH, str(self.script)], env=env, cwd=base, stdin=subprocess.DEVNULL,
-                              capture_output=True, text=True, timeout=30)
+
+    def pacman_at_work(self, says: str):
+        (self.stubs / "pacman").write_text(PACMAN_AT_WORK.format(
+            bash=BASH, order=self.order, says=says, wait=shutil.which("sleep", path="/usr/bin:/bin")))
+
+    def killer(self, code: int):
+        systemctl = self.stubs / "systemctl"
+        # USR1 stands in for the INT: bash, unlike pacman, can't catch one it was started ignoring
+        stop = "" if code else f'{shutil.which("pkill")} -USR1 -f "^{BASH} {self.stubs}/pacman"\n'
+        systemctl.write_text(f'#!{BASH}\necho "asked:$2:${{3%%-[0-9]*}}" >>{self.order}\n{stop}exit {code}\n')
+        systemctl.chmod(0o755)
+
+    def happened(self) -> list[str]:
+        return self.order.read_text().split() if self.order.exists() else []
+
+    def run(self):
+        return subprocess.run([BASH, str(self.script)], env=self.env(), cwd=self.root.path,
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+
+    def run_in_terminal(self, awaited: str, typed: bytes) -> tuple[str, int]:
+        """Runs it on a terminal of its own and types once it has said what is awaited."""
+        env = self.env()
+        pid, terminal = pty.fork()
+        if pid == 0:
+            # ignored in a test run started in the background, which bash couldn't trap
+            signal.signal(signal.SIGINT, signal.SIG_DFL)
+            os.chdir(self.root.path)
+            os.execve(BASH, [BASH, str(self.script)], env)
+        said, pending = b"", typed
+        while select.select([terminal], [], [], 30)[0]:
+            try:
+                said += os.read(terminal, 4096)
+            except OSError:
+                break
+            if pending and awaited.encode() in said:
+                os.write(terminal, pending)
+                pending = b""
+        else:
+            os.kill(pid, signal.SIGKILL)
+        os.close(terminal)
+        return said.decode(errors="replace"), os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
 
     def calls(self) -> list[list[str]]:
         if not self.log.exists():
@@ -95,7 +169,8 @@ class MarsUpdate(unittest.TestCase):
             ["mars-undo", "unlock", "--noconfirm"],
             REPOS,
             ["pacman", "-Syyu", "--noconfirm"],
-            ["mars-refresh"]])
+            ["mars-refresh"],
+            *AUR])
 
     def test_a_held_repo_package_stays_out_of_the_first_transaction(self):
         rig = self.rig()
@@ -107,7 +182,8 @@ class MarsUpdate(unittest.TestCase):
             ["mars-undo", "unlock", "--noconfirm"],
             ["pacman", "-Sy", "--needed", "--noconfirm", "--", "mars-keyring"],
             ["pacman", "-Syyu", "--noconfirm"],
-            ["mars-refresh"]])
+            ["mars-refresh"],
+            *AUR])
 
     def test_with_every_repo_package_held_the_sync_is_still_forced(self):
         rig = self.rig()
@@ -118,7 +194,8 @@ class MarsUpdate(unittest.TestCase):
         self.assertEqual(rig.calls(), [
             ["mars-undo", "unlock", "--noconfirm"],
             ["pacman", "-Syyu", "--noconfirm"],
-            ["mars-refresh"]])
+            ["mars-refresh"],
+            *AUR])
 
     def test_held_packages_are_released_against_the_new_day(self):
         rig = self.rig()
@@ -134,7 +211,8 @@ class MarsUpdate(unittest.TestCase):
             ["pacman", "-Syy", "--noconfirm"],
             ["mars-undo", "held-release"],
             ["pacman", "-Syyu", "--noconfirm"],
-            ["mars-refresh"]])
+            ["mars-refresh"],
+            *AUR])
 
     def test_without_mars_repo_packages_a_plain_upgrade_runs(self):
         rig = self.rig()
@@ -143,16 +221,78 @@ class MarsUpdate(unittest.TestCase):
         self.assertEqual(rig.calls(), [
             ["mars-undo", "unlock", "--noconfirm"],
             ["pacman", "-Syu", "--noconfirm"],
-            ["mars-refresh"]])
+            ["mars-refresh"],
+            *AUR])
 
-    def test_yay_upgrades_with_a_forced_sync_after_the_repo_packages(self):
+    def test_yay_is_never_run_even_where_it_is_installed(self):
         rig = self.rig(yay=True)
         rig.reply(QUERY, "mars-snapshot\n")
         result = rig.run()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        calls = rig.calls()
-        self.assertEqual(calls[1], ["pacman", "-Sy", "--needed", "--noconfirm", "--", "mars-snapshot"])
-        self.assertEqual(calls[2][:3], ["yay", "-Syyu", "--noconfirm"])
+        self.assertEqual(rig.calls(), [
+            ["mars-undo", "unlock", "--noconfirm"],
+            ["pacman", "-Sy", "--needed", "--noconfirm", "--", "mars-snapshot"],
+            ["pacman", "-Syyu", "--noconfirm"],
+            ["mars-refresh"],
+            *AUR])
+
+    def test_the_aur_apps_come_last_with_sudo_locked_before_they_are_read(self):
+        rig = self.rig()
+        rig.reply("mars-store update-aur", "  1 app from the AUR has an update\n")
+        result = rig.run()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(rig.calls()[-3:], [["mars-refresh"], *AUR])
+        self.assertLess(result.stdout.index("from the AUR has an update"), result.stdout.index("Update took"))
+
+    def test_a_password_being_kept_fresh_never_unlocks_sudo_after_the_lock(self):
+        rig = self.rig()
+        order = rig.root.path / "order"
+        wait = shutil.which("sleep", path="/usr/bin:/bin")
+        (rig.stubs / "sleep").write_text(f"#!{BASH}\nexit 0\n")
+        (rig.stubs / "sudo").write_text(
+            f'#!{BASH}\n[ "$1" = -k ] && {{ echo locked >>{order}; exit; }}\n[ "$1" = -n ] && shift\n'
+            f'[ "$1" = -v ] && {{ {wait} 0.3; echo unlocked >>{order}; exit; }}\n[ "$1" = true ] && exit\nexec "$@"\n')
+        result = rig.run()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        time.sleep(0.5)
+        said = order.read_text().split()
+        self.assertIn("unlocked", said)
+        self.assertEqual((said[-1], said.count("locked")), ("locked", 1))
+
+    def test_aur_apps_that_did_not_update_never_fail_the_update(self):
+        for code, warned in ((1, False), (2, True), (101, True)):
+            with self.subTest(code=code):
+                rig = self.rig()
+                rig.reply("mars-store update-aur", "", code)
+                result = rig.run()
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("Update took", result.stdout)
+                self.assertEqual("couldn't check for updates" in result.stdout, warned)
+
+    def test_an_update_without_mars_store_still_ends_well(self):
+        rig = self.rig()
+        rig.store.unlink()
+        result = rig.run()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(rig.calls()[-2:], [["mars-refresh"], ["sudo-locked"]])
+        self.assertIn("couldn't check for updates", result.stdout)
+        self.assertIn("Update took", result.stdout)
+
+    def test_a_failed_upgrade_never_gets_to_the_aur_apps(self):
+        rig = self.rig()
+        rig.reply("pacman -Syu --noconfirm", "error: failed retrieving file\n", 1)
+        result = rig.run()
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn(["mars-store", "update-aur"], rig.calls())
+
+    def test_ctrl_c_in_a_terminal_ends_the_aur_part_and_not_the_update(self):
+        rig = self.rig()
+        rig.store.write_text(f"#!{BASH}\ntrap 'echo apps left; exit 0' INT\necho asking\nread -r answer\n")
+        said, code = rig.run_in_terminal("asking", b"\x03")
+        self.assertEqual(code, 0, said)
+        self.assertIn("apps left", said)
+        self.assertIn("Update took", said)
+        self.assertNotIn("interrupted", said)
 
     def test_a_failed_repo_transaction_stops_before_the_upgrade(self):
         rig = self.rig()
@@ -162,6 +302,80 @@ class MarsUpdate(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(rig.calls(), [["mars-undo", "unlock", "--noconfirm"], REPOS])
         self.assertIn("Updating Mars's repositories failed", result.stdout)
+
+
+    def test_a_transaction_runs_in_a_scope_of_its_own_holding_off_sleep_and_shutdown(self):
+        rig = self.rig()
+        result = rig.run()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        scope, inhibit = rig.wrapped.read_text().splitlines()
+        self.assertRegex(scope, r"^systemd-run --scope .*--unit=mars-update-\d+-1\.scope -- ")
+        self.assertIn("--what=sleep:shutdown --mode=block", inhibit)
+
+    def test_each_transaction_has_a_scope_name_of_its_own(self):
+        rig = self.rig()
+        rig.reply(QUERY, "mars-keyring\nmars-snapshot\n")
+        result = rig.run()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        names = re.findall(r"--unit=mars-update-\d+-(\d+)\.scope", rig.wrapped.read_text())
+        self.assertEqual(names, ["1", "2"])
+
+    def test_the_upgrade_runs_where_systemd_s_tools_do_not(self):
+        for broken in (["systemd-inhibit"], ["systemd-run"], ["systemd-run", "systemd-inhibit"]):
+            with self.subTest(broken=broken):
+                rig = self.rig()
+                for tool in broken:
+                    Path(f"{rig.wrapped}-broken-{tool}").touch()
+                result = rig.run()
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(["pacman", "-Syu", "--noconfirm"], rig.calls())
+
+    def test_closing_the_terminal_leaves_the_transaction_to_finish(self):
+        rig = self.rig()
+        rig.pacman_at_work("Packages are on their way")
+        pid, terminal = pty.fork()
+        env = rig.env()
+        if pid == 0:
+            os.execve(BASH, [BASH, str(rig.script)], env)
+        said = b""
+        while b"on their way" not in said:
+            self.assertTrue(select.select([terminal], [], [], 30)[0], said)
+            said += os.read(terminal, 4096)
+        os.close(terminal)
+        os.waitpid(pid, 0)
+        for _ in range(100):
+            if rig.happened():
+                break
+            time.sleep(0.1)
+        self.assertEqual(rig.happened(), ["finished"])
+
+    def test_ctrl_c_leaves_a_transaction_replacing_packages_to_finish(self):
+        rig = self.rig()
+        rig.pacman_at_work(":: Running pre-transaction hooks...")
+        said, code = rig.run_in_terminal("pre-transaction", b"\x03")
+        self.assertEqual(code, 0, said)
+        self.assertIn("It goes on.", said)
+        self.assertEqual(rig.happened(), ["finished"])
+
+    def test_ctrl_c_stops_a_transaction_still_downloading(self):
+        rig = self.rig()
+        rig.pacman_at_work(":: Retrieving packages...")
+        rig.killer(0)
+        said, code = rig.run_in_terminal("Retrieving", b"\x03")
+        self.assertEqual(code, 130, said)
+        self.assertIn("interrupted", said)
+        self.assertEqual(rig.happened(), ["asked:--signal=INT:mars-update", "stopped"])
+
+    def test_a_ctrl_c_that_reaches_nothing_says_so_and_the_update_goes_on(self):
+        rig = self.rig()
+        rig.pacman_at_work(":: Retrieving packages...")
+        rig.killer(1)
+        said, code = rig.run_in_terminal("Retrieving", b"\x03")
+        self.assertEqual(code, 0, said)
+        self.assertIn("can't be stopped", said)
+        self.assertNotIn("interrupted", said)
+        self.assertIn("finished", rig.happened())
+        self.assertIn(["mars-refresh"], rig.calls())
 
 
 if __name__ == "__main__":

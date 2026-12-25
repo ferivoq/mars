@@ -13,10 +13,7 @@ inline constexpr std::chrono::milliseconds kAnswerWait = 8s;
 class EngineCheck : public QObject
 {
 public:
-    explicit EngineCheck(Engine &engine)
-        : m_engine(engine)
-    {
-    }
+    explicit EngineCheck(Engine &engine) : m_engine(engine) {}
 
 protected:
     Answer committed(const QString &text);

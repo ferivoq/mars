@@ -43,7 +43,8 @@ _Avoid_: plugin.json, descriptor
 
 **Trigger**:
 Something core watches on an extension's behalf (for now, a path changing) that starts the
-extension when it happens. An extension either wakes on triggers or runs while it is on.
+extension when it happens. An extension wakes on triggers, runs while it is on, or runs while a
+Bluetooth device of its own is connected.
 _Avoid_: activation event, hook
 
 **Hook**:
@@ -281,6 +282,12 @@ _Avoid_: max radius, clamp
 The corner of a chip, tag, text pill, count or badge: a full capsule, or the small corner in Sharp.
 _Avoid_: pill radius, height / 2
 
+**Preset**:
+A named set of values a page can go back to (Camera, Sound): **built-in**, Mars's own and fixed, or
+**yours**, saved, updated, renamed and deleted by the person. Changing a value afterwards makes it
+**edited**; values that are no preset's are **custom**.
+_Avoid_: profile, mine, forget (in text for people: delete)
+
 ## Motion
 
 **Feel**:
@@ -370,9 +377,15 @@ or both. It has no release notes.
 _Avoid_: custom app, manual entry
 
 **Update all**:
-The Store's only way to update packages: every repo package together (`pacman -Syu`), then AUR
-packages. Arch can't update one app safely on its own. Firmware updates are never part of it.
+The Store's only way to update packages: every repo package together (`pacman -Syu`), then the
+AUR updates selected in its sheet. Arch can't update one app safely on its own. Firmware updates are never part of it.
 _Avoid_: upgrade, per-app update
+
+**Marked update**:
+An AUR update whose package scripts changed in more than version numbers and checksums, or can't
+be compared with the installed version. Its mark says how ("New install script"), and it isn't
+selected until the person selects it. Code calls the others routine.
+_Avoid_: suspicious, unsafe, risky (nothing was judged, only compared)
 
 **Firmware update**:
 A newer version of a device's own firmware (system firmware, embedded controller, SSD, dock,
@@ -666,7 +679,8 @@ scrolls the row into view and flashes it once.
 _Avoid_: deep link, anchor, URL
 
 **Page** (of Settings):
-One entry of Settings' sidebar, under one of four headings: Look & Feel, Devices, System, Learn.
+One entry of Settings' sidebar, under one of six headings: Look & Feel, Desktop,
+Devices, Security, System, Learn.
 _Avoid_: tab, pane, section (a header inside a page)
 
 **Subpage**:
@@ -792,12 +806,22 @@ is allowed.
 _Avoid_: ufw (in UI text)
 
 **Allowance**:
-What the firewall lets in, by name: an app profile (Mars Link, Hotspot, LocalSend), a rule's
-comment, or its port. Mars keeps its own; any other is the person's rule, shown and not changed.
+A rule in ufw that lets something in, by name: an app profile (Mars Link, Hotspot, LocalSend), a
+rule's comment, or its port. A code word: the UI says an app or a port is allowed.
 _Avoid_: exception, hole, open port
 
+**Trusted network**, **public network**:
+The two kinds of network, chosen by the person. On a trusted one other devices reach more apps, and
+Auto-Connect VPN stays off. Every network is public until it is trusted; one without a password,
+or that Mars can't recognise again, always is. The firewall and the VPN share the one list.
+_Avoid_: home network, private network, safe network
+
+**Shut out**:
+Running and waiting for connections, with no row in the firewall's list to let any in.
+_Avoid_: blocked app
+
 **Block all**:
-"Block all incoming connections": one rule above every allowance that shuts them all out
+"Block all incoming connections", which Settings no longer turns on: one rule above every allowance that shuts them all out
 without removing them; turning it off brings them back as they were.
 _Avoid_: shields up, lockdown
 
@@ -805,7 +829,7 @@ _Avoid_: shields up, lockdown
 
 **Secure Boot**:
 The firmware starting only boot images signed with keys it trusts. Mars's keys are made by the
-installer and put into the firmware from the Welcome or Settings > Firewall; turning it on is
+installer and put into the firmware from the Welcome or Settings > Secure Boot; turning it on is
 `secureboot` in code.
 _Avoid_: UEFI security, verified boot
 
@@ -1321,6 +1345,10 @@ The two sets of idle steps, one for each power source; a machine without a batte
 the charger set.
 _Avoid_: on AC, plugged in, mains (in UI text)
 
+**Once locked**:
+How long the lock screen stays lit after the last input, apart from the idle steps.
+_Avoid_: lock timeout
+
 **Session sheet**:
 The sheet CTRL+ALT+DELETE opens: Lock, Sleep, Log out, Restart, Shut down, and Activity. Lock
 comes first so an Enter pressed at once does no harm. The shortcut list calls its binding
@@ -1497,6 +1525,15 @@ The one notification per device, ever, saying a driver catalog entry can be inst
 ("A driver is available for your ..."), which opens Settings > Drivers.
 _Avoid_: driver suggestion, driver alert, prompt
 
+## Video
+
+**Video encoder**:
+What this computer turns screen and camera frames into H.264 video with, for screen
+recordings, camera clips and a phone used as a display. A **GPU encoder** (through VA-API or
+NVENC) when one works, otherwise the **software encoder** on the processor. Chosen by a trial
+encode, never by what is merely listed.
+_Avoid_: codec, encoder tier, hardware acceleration
+
 ## Play
 
 **Game**:
@@ -1510,3 +1547,35 @@ _Avoid_: fullscreen app (a video is one too), game mode
 An account that may change the system, adding and removing people included. For anyone else
 those controls are off, with a line saying an administrator can.
 _Avoid_: admin (in UI text), root, sudo user
+
+## Bluetooth devices
+
+**Product**:
+The model a Bluetooth device is (Pixel Buds Pro 2, Emberton II), from the mars-devices list: its
+name, maker, kind and picture. Kept apart from the device's own name, which the person may have
+changed.
+_Avoid_: model (in code), SKU
+
+**Decoder**:
+The code that reads one scheme's advert (Fast Pair, Samsung, Apple) into that scheme's product key
+and whether the device is in pairing mode.
+_Avoid_: parser, handler
+
+**Twin**:
+The classic-Bluetooth device behind a pairing advert sent from another address: the one that is
+paired and plays the audio.
+_Avoid_: alias, companion
+
+**Pair tag**:
+The two bytes both Galaxy Buds of one pair send in their adverts: the end of the pair's Bluetooth
+address. The bud whose address it ends is the one paired.
+_Avoid_: set id, group id
+
+**Nearby card**:
+The card under the Bluetooth item that offers to connect a device in pairing mode close by.
+_Avoid_: popup, half sheet, Fast Pair card
+
+**Generic picture**:
+The drawing of a category (earbuds, speaker...) shown when a product has no picture of its own
+or it hasn't arrived.
+_Avoid_: placeholder, fallback image

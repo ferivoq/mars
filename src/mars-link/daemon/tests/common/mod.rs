@@ -38,7 +38,7 @@ pub(crate) const WAIT: Duration = Duration::from_secs(10);
 
 pub(crate) struct Running {
     bus: Child,
-    daemon: Child,
+    pub(crate) daemon: Child,
     pub(crate) state: PathBuf,
 }
 
@@ -189,7 +189,7 @@ pub(crate) async fn announce_and_be_dialled(
 
 pub(crate) async fn wait_until_linked(proxy: &Proxy<'_>) {
     for _ in 0..100 {
-        let devices: Vec<(String, String, String, String, bool)> =
+        let devices: Vec<(String, String, String, String, bool, bool, u64)> =
             proxy.call("Devices", &()).await.unwrap();
         if devices[0].2 == "wifi" {
             return;

@@ -5,9 +5,10 @@ use std::path::{Path, PathBuf};
 
 use tokio::task::JoinSet;
 
-use super::catalog::{Catalog, PICKED_FILE_ID, RemoteFile};
+use super::catalog::{Catalog, RemoteFile};
 use super::font_kind::FontKind;
 use super::install_error::InstallError;
+use super::replaced;
 use super::yours;
 use crate::modules::theme::settings_file::{self, Entry, FONT_FAMILY, FONT_ID, FontChoice};
 use crate::modules::theme::trial::{Mode, SettingsFiles};
@@ -15,7 +16,7 @@ use crate::util::fontconfig;
 use crate::util::xdg;
 use mars_fetch::download::{self, DownloadError};
 
-const INCOMING: &str = "incoming";
+pub(super) const INCOMING: &str = "incoming";
 const MAX_FONT_BYTES: u64 = 16 * 1024 * 1024;
 
 #[must_use]
@@ -103,16 +104,18 @@ pub(super) async fn installed(job: Job) -> Result<Installed, InstallError> {
         removed_all(&staged).await;
         return Err(error);
     }
-    let folder = job.folder;
     if let Some(id) = forgotten {
-        yours::removed_copies(&folder, &id).await?;
+        yours::removed_copies(&job.folder, &id).await?;
     }
-    let upright = tokio::task::spawn_blocking(move || {
+    let folder = job.folder.clone();
+    let (upright, in_use) = tokio::task::spawn_blocking(move || {
         let mut kept = profile_files(job.kind, &job.catalog);
         kept.extend(staged.iter().map(|file| file.name.clone()));
-        placed(&folder, &staged, &kept)
+        placed(&folder, &staged).map(|upright| (upright, kept))
     })
     .await??;
+    let family = choice.as_ref().map(|choice| choice.family.as_str());
+    replaced::unfinished_and_namesakes_removed(&job.folder, &in_use, family).await;
     Ok(Installed { choice, upright })
 }
 
@@ -198,7 +201,7 @@ async fn removed_all(staged: &[Staged]) {
     }
 }
 
-fn profile_files(kind: FontKind, catalog: &Catalog) -> BTreeSet<String> {
+pub(super) fn profile_files(kind: FontKind, catalog: &Catalog) -> BTreeSet<String> {
     let mut kept = BTreeSet::new();
     for id in settings_file::saved_font_ids(kind.as_str()) {
         if let Some(font) = catalog.font(kind, &id) {
@@ -210,24 +213,20 @@ fn profile_files(kind: FontKind, catalog: &Catalog) -> BTreeSet<String> {
     kept
 }
 
-fn placed(
-    folder: &Path,
-    staged: &[Staged],
-    kept: &BTreeSet<String>,
-) -> Result<Option<PathBuf>, InstallError> {
+fn has_same_content(one: &Path, other: &Path) -> io::Result<bool> {
+    if fs::metadata(one)?.len() != fs::metadata(other)?.len() {
+        return Ok(false);
+    }
+    Ok(fs::read(one)? == fs::read(other)?)
+}
+
+fn placed(folder: &Path, staged: &[Staged]) -> Result<Option<PathBuf>, InstallError> {
     for file in staged {
         let into = folder.join(&file.name);
-        fs::rename(&file.incoming, &into).map_err(InstallError::io(&into))?;
-    }
-    let entries = fs::read_dir(folder).map_err(InstallError::io(folder))?;
-    for entry in entries.filter_map(Result::ok) {
-        let name = entry.file_name();
-        if name.to_str().is_some_and(|name| kept.contains(name)) {
-            continue;
-        }
-        let path = entry.path();
-        if let Err(error) = fs::remove_file(&path) {
-            log::warn!("{}: {error}", path.display());
+        if has_same_content(&file.incoming, &into).unwrap_or(false) {
+            fs::remove_file(&file.incoming).map_err(InstallError::io(&file.incoming))?;
+        } else {
+            fs::rename(&file.incoming, &into).map_err(InstallError::io(&into))?;
         }
     }
     Ok(staged.first().map(|upright| folder.join(&upright.name)))
@@ -246,8 +245,11 @@ pub(super) fn placed_upright(
                 (yours::content_sha1(&old).ok()? == digest).then_some(old)
             });
         }
-        let old = one_pick(folder)?;
-        return (choice.id == PICKED_FILE_ID || yours::id_of(&old) == choice.id).then_some(old);
+        let entries = fs::read_dir(folder).ok()?;
+        return entries
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .find(|path| yours::is_font_of(path, &choice.id));
     }
     let upright = folder.join(catalog_upright?);
     upright.exists().then_some(upright)

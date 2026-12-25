@@ -6,6 +6,7 @@ LayerSurface {
 
     property bool up: false
     property var extension: null
+    property string item: ""
     default property alias body: card.body
 
     signal cameUp()
@@ -18,7 +19,7 @@ LayerSurface {
     implicitHeight: card.height + Tokens.gap + Tokens.shadowPackedRoom[2]
 
     function place(): void {
-        const span = extension ? extension.iconSpan(screenName) : ({})
+        const span = extension ? extension.iconSpan(screenName) : item !== "" ? Shell.iconSpan(screenName, item) : ({})
         if (!span.width) {
             presence.x = span.end ? barCard.width - Tokens.gap - card.width : Tokens.gap
             presence.origin = Qt.point(span.end ? 1 : 0, 0)
@@ -33,6 +34,8 @@ LayerSurface {
             setInputItems([presence])
     }
 
+    onSizeChanged: if (up) Qt.callLater(barCard.place)
+
     onUpChanged: {
         if (up) {
             shown = true
@@ -43,7 +46,16 @@ LayerSurface {
             presence.leave(() => { if (!barCard.up) barCard.shown = false })
         }
     }
-    onShownChanged: Qt.callLater(takeClicksOnCard)
+    function tellShown(on: bool): void {
+        if (name !== "")
+            Shell.setShown(name, on)
+    }
+
+    onShownChanged: {
+        tellShown(shown)
+        Qt.callLater(takeClicksOnCard)
+    }
+    Component.onDestruction: if (shown) tellShown(false)
 
     Presence {
         id: presence

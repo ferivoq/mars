@@ -1,82 +1,374 @@
 #!/usr/bin/env python3
-"""mars-game: start a game the way Settings > Game mode says to.
+# learn: Games: Start a Steam game with the settings from Settings > Play
+#   mars-game %command%   In a game's Steam launch options
+#   unlisted
+"""mars-game: start a game the way Settings > Play says to.
 
-Put it in a game's Steam launch options (Properties > General > Launch options):
+Settings > Play puts it in every game's Steam launch options; by hand it goes there too
+(Properties > General > Launch options):
 
-learn: Games: Start a Steam game with Game mode's upscaling and overlay
-  mars-game %command%   in a game's Steam launch options
+  mars-game %command%
 
-It reads [game_mode] in ~/.config/mars/settings.toml (the shell's Settings app writes it):
+It reads [game_mode] in ~/.config/mars/settings.toml, and [game_mode.games.APPID] for what one
+game does differently (Steam says which game it is in SteamAppId):
 
-  upscale        GE-Proton's FSR: in the game's own settings, choose Fullscreen and the
-                 resolution GE-Proton adds to the list, render_scale of the screen's size;
-                 the game draws that and is scaled up to the whole screen. Windows games on
-                 GE-Proton only.
-  render_scale   0.5, 0.67 or 0.77 of the screen's width and height
-  overlay        MangoHud's frame rate and load overlay (Right Shift + F12 hides it)
+  upscale         "quality", "balanced" or "performance": GE-Proton's FSR. In the game's own
+                  settings, choose Fullscreen and the resolution GE-Proton adds to the list; the
+                  game draws that and is scaled up to the whole screen. Windows games only.
+  latest_dlss     NVIDIA's own updater brings the game's DLSS up to date (RTX cards, Proton)
+  frame_limit     frames a second, through MangoHud; 0 for no limit
+  overlay         "frame_rate" or "all_stats", drawn by MangoHud (Right Shift + F12 hides it)
+  graphics_chip   "dedicated" or "built_in", on a laptop with two
 
-With both off, or MangoHud not installed, the game starts exactly as it would without this.
+With all of it off the game starts exactly as it would without this, but on a laptop with two
+graphics chips it is asked for on the dedicated one, unless its launch options already pick a chip.
+A game started with a frame limit or an overlay follows both while it runs.
 
   mars-game --print COMMAND...   show what would run, and run nothing
+  mars-game --refresh APPID      give a running game its frame limit and overlay as they are now
+  mars-game --machine            what this computer's graphics can do, as JSON
 """
 
+import json
 import os
+import re
 import shutil
 import sys
 import tomllib
 from pathlib import Path
 
-FSR_MODES = {0.5: "performance", 0.67: "quality", 0.77: "ultra"}
-DEFAULT_RENDER_SCALE = 0.67
+FSR_MODES = {"quality": "ultra", "balanced": "quality", "performance": "performance"}
 FSR_SHARPNESS = "2"
+PICTURE = {
+    "upscale": "off",
+    "latest_dlss": False,
+    "frame_limit": 0,
+    "overlay": "off",
+    "graphics_chip": "dedicated",
+}
+OF_NO_APP = "0"
+
+ROOT = Path(os.environ.get("MARS_SYSROOT") or "/")
+MAKERS = {"0x10de": "NVIDIA", "0x1002": "AMD", "0x8086": "Intel"}
+VULKAN_DRIVERS = {"0x1002": "radeon", "0x8086": "intel"}
+DISPLAY_CLASS = "0x03"
+LAPTOPS = {"8", "9", "10", "14", "30", "31", "32"}
+NVIDIA_OFFLOAD = {
+    "__NV_PRIME_RENDER_OFFLOAD": "1",
+    "__GLX_VENDOR_LIBRARY_NAME": "nvidia",
+    "__VK_LAYER_NV_optimus": "NVIDIA_only",
+}
+NVIDIA_LIBRARIES = "usr/share/glvnd/egl_vendor.d/10_nvidia.json"
+PICKS_A_CHIP = [*NVIDIA_OFFLOAD, "DRI_PRIME", "VK_DRIVER_FILES", "VK_ICD_FILENAMES"]
+OLDEST_DLSS_DRIVER = 620
+LATEST_DLSS = {
+    "PROTON_ENABLE_NGX_UPDATER": "1",
+    "DXVK_NVAPI_DRS_NGX_DLSS_SR_OVERRIDE": "on",
+    "DXVK_NVAPI_DRS_NGX_DLSS_RR_OVERRIDE": "on",
+    "DXVK_NVAPI_DRS_NGX_DLSS_FG_OVERRIDE": "on",
+}
+
+ADDED = "# Added by mars-game from Settings > Play"
+KEPT_BY_ANY_OVERLAY = {
+    "af",
+    "alpha",
+    "background_alpha",
+    "background_color",
+    "bicubic",
+    "blacklist",
+    "control",
+    "font_file",
+    "font_scale",
+    "font_size",
+    "fps_limit",
+    "fps_limit_method",
+    "fps_sampling_period",
+    "gl_bind_framebuffer",
+    "gl_dont_flip",
+    "gl_size_query",
+    "gl_vsync",
+    "gpu_list",
+    "log_duration",
+    "log_interval",
+    "log_versioning",
+    "offset_x",
+    "offset_y",
+    "output_folder",
+    "pci_dev",
+    "permit_upload",
+    "picmip",
+    "position",
+    "reload_cfg",
+    "retro",
+    "round_corners",
+    "text_color",
+    "text_outline",
+    "text_outline_color",
+    "text_outline_thickness",
+    "toggle_fps_limit",
+    "toggle_hud",
+    "toggle_hud_position",
+    "toggle_logging",
+    "toggle_preset",
+    "trilinear",
+    "upload_log",
+    "upload_logs",
+    "vsync",
+}
 
 
-def choices() -> dict:
-    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+def folder(variable: str, otherwise: str) -> Path:
+    return Path(os.environ.get(variable) or Path.home() / otherwise)
+
+
+def text_of(path: Path) -> str:
     try:
-        with open(config / "mars/settings.toml", "rb") as file:
-            table = tomllib.load(file).get("game_mode", {})
-    except (OSError, tomllib.TOMLDecodeError):
-        return {}
-    return table if isinstance(table, dict) else {}
+        return path.read_text(errors="replace").strip()
+    except OSError:
+        return ""
 
 
-def upscaling(chosen: dict) -> dict[str, str]:
-    """GE-Proton's FSR settings: it adds the mode's resolution to the game's list."""
-    if chosen.get("upscale") is not True:
-        return {}
-    mode = FSR_MODES.get(chosen.get("render_scale"), FSR_MODES[DEFAULT_RENDER_SCALE])
+def as_levels(table: dict) -> dict:
+    """The table, with the switches Upscale and the overlay once were as today's names."""
+    read = dict(table)
+    if table.get("upscale") is True:
+        scale = table.get("render_scale")
+        scale = scale if isinstance(scale, float) else 0.67
+        read["upscale"] = (
+            "quality" if scale >= 0.72 else "performance" if scale < 0.58 else "balanced"
+        )
+    if table.get("overlay") is True:
+        read["overlay"] = "all_stats"
+    return read
+
+
+def table_in(table: dict, key: str) -> dict:
+    inside = table.get(key)
+    return as_levels(inside) if isinstance(inside, dict) else {}
+
+
+def picture(app_id: str) -> dict:
+    try:
+        with open(folder("XDG_CONFIG_HOME", ".config") / "mars/settings.toml", "rb") as file:
+            every = table_in(tomllib.load(file), "game_mode")
+    except (OSError, ValueError):
+        every = {}
+    chosen = {**every, **table_in(table_in(every, "games"), app_id)}
     return {
-        "WINE_FULLSCREEN_FSR": "1",
-        "WINE_FULLSCREEN_FSR_MODE": mode,
-        "WINE_FULLSCREEN_FSR_STRENGTH": FSR_SHARPNESS,
+        key: chosen[key] if type(chosen.get(key)) is type(default) else default
+        for key, default in PICTURE.items()
     }
 
 
-def wrapped(command: list[str], chosen: dict) -> list[str]:
-    overlay = chosen.get("overlay") is True and shutil.which("mangohud") is not None
-    return ["mangohud", *command] if overlay else command
+def graphics_chips() -> list[dict]:
+    """The dedicated chip, then the built-in one; empty unless this is a laptop with both ready."""
+    if text_of(ROOT / "sys/class/dmi/id/chassis_type") not in LAPTOPS:
+        return []
+    chips = []
+    for device in sorted((ROOT / "sys/bus/pci/devices").glob("*")):
+        if not text_of(device / "class").startswith(DISPLAY_CLASS):
+            continue
+        driver = device / "driver"
+        if not driver.is_symlink() or not any(device.glob("drm/renderD*")):
+            continue
+        chips.append(
+            {
+                "maker": text_of(device / "vendor"),
+                "model": text_of(device / "device"),
+                "driver": driver.readlink().name,
+                "shows": text_of(device / "boot_vga") == "1",
+            }
+        )
+    if len(chips) != 2:
+        return []
+    chips.sort(key=lambda chip: (chip["maker"] != "0x10de", chip["shows"]))
+    return chips
+
+
+def chip_choices() -> list[dict]:
+    chips = graphics_chips()
+    names = [MAKERS.get(chip["maker"], "") for chip in chips]
+    if "" in names or len(set(names)) < len(names):
+        names = ["Graphics Card", "Built-In"][: len(chips)]
+    keys = ["dedicated", "built_in"]
+    return [{"key": key, "name": name} for key, name in zip(keys, names)]
+
+
+def on_chip(chosen: str) -> dict[str, str]:
+    chips = graphics_chips()
+    if not chips or any(name in os.environ for name in PICKS_A_CHIP):
+        return {}
+    dedicated, built_in = chips
+    if chosen == "dedicated" and dedicated["driver"] == "nvidia":
+        return NVIDIA_OFFLOAD if (ROOT / NVIDIA_LIBRARIES).is_file() else {}
+    chip = dedicated if chosen == "dedicated" else built_in
+    ids = [chip[key].removeprefix("0x") for key in ("maker", "model")]
+    settings = {"DRI_PRIME": f"{ids[0]}:{ids[1]}!"}
+    if dedicated["driver"] == "nvidia":
+        name = VULKAN_DRIVERS.get(chip["maker"])
+        drivers = sorted((ROOT / "usr/share/vulkan/icd.d").glob(f"{name}*_icd*.json"))
+        if name and drivers:
+            settings["VK_DRIVER_FILES"] = ":".join(str(driver) for driver in drivers)
+    return settings
+
+
+def can_update_dlss() -> bool:
+    driver = ROOT / "proc/driver/nvidia"
+    version = re.search(r"\b(\d{3,})\.\d+", text_of(driver / "version"))
+    if version is None or int(version[1]) < OLDEST_DLSS_DRIVER:
+        return False
+    cards = [text_of(card) for card in driver.glob("gpus/*/information")]
+    return any(re.search(r"^Model:.*\bRTX\b", card, re.MULTILINE) for card in cards)
+
+
+def config_of_the_player(command: list[str]) -> list[str]:
+    """What MangoHud would have read without us, as lines."""
+    inline = os.environ.get("MANGOHUD_CONFIG", "")
+    lines = [option for option in inline.split(",") if option and option != "read_cfg"]
+    if inline and "read_cfg" not in inline.split(","):
+        return lines
+    own = os.environ.get("MANGOHUD_CONFIGFILE")
+    configs = folder("XDG_CONFIG_HOME", ".config") / "MangoHud"
+    windows = [Path(word) for word in command if word.lower().endswith(".exe")]
+    after_steams_own = len(command) - command[::-1].index("--") if "--" in command else 0
+    program = windows[-1] if windows else Path((command[after_steams_own:] or command)[0])
+    of_program = f"wine-{program.stem}" if windows else program.name
+    places = [
+        *([Path(own)] if own else []),
+        configs / f"{of_program}.conf",
+        program.parent / "MangoHud.conf",
+        configs / "MangoHud.conf",
+        Path("/etc/MangoHud.conf"),
+    ]
+    found = next((place for place in places if place.is_file()), None)
+    return [*(text_of(found).splitlines() if found else []), *lines]
+
+
+def mangohud_config(chosen: dict, of_the_player: list[str]) -> str:
+    lines = of_the_player
+    if chosen["overlay"] != "all_stats":
+        lines = [
+            line for line in lines if re.split("[=#]", line)[0].strip() in KEPT_BY_ANY_OVERLAY
+        ]
+        lines = [*lines, "fps_only"]
+    added = []
+    if chosen["overlay"] == "off":
+        added.append("no_display")
+    if chosen["frame_limit"] > 0:
+        added.append(f"fps_limit={chosen['frame_limit']}")
+    return "\n".join([*lines, ADDED, *added, ""])
+
+
+def config_path(app_id: str) -> Path:
+    return folder("XDG_STATE_HOME", ".local/state") / "mars/games" / f"{app_id}.conf"
+
+
+def played_app() -> str:
+    app_id = os.environ.get("SteamAppId", "")
+    return app_id if app_id.isdigit() else OF_NO_APP
+
+
+def needs_mangohud(chosen: dict) -> bool:
+    wanted = chosen["frame_limit"] > 0 or chosen["overlay"] != "off"
+    return wanted and shutil.which("mangohud") is not None
+
+
+def record_path(app_id: str) -> Path:
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    return Path(runtime) / "mars/games" / f"{app_id}.json"
+
+
+def replaced(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    writing = path.with_suffix(f"{path.suffix}.new")
+    writing.write_text(text)
+    writing.replace(path)
+
+
+def refresh(app_id: str) -> None:
+    """Writes into the file the running game watches; a new file would lose the watch."""
+    try:
+        record = json.loads(record_path(app_id).read_text())
+        if record["live"]:
+            text = mangohud_config(picture(app_id), record["mangohud"])
+            with open(config_path(app_id), "r+") as file:
+                file.write(text)
+                file.truncate()
+    except (OSError, ValueError, KeyError):
+        pass
+
+
+def surroundings(chosen: dict) -> dict[str, str]:
+    settings = dict(on_chip(chosen["graphics_chip"]))
+    if chosen["upscale"] in FSR_MODES:
+        settings["WINE_FULLSCREEN_FSR"] = "1"
+        settings["WINE_FULLSCREEN_FSR_MODE"] = FSR_MODES[chosen["upscale"]]
+        settings["WINE_FULLSCREEN_FSR_STRENGTH"] = FSR_SHARPNESS
+    if chosen["latest_dlss"] and can_update_dlss():
+        settings |= LATEST_DLSS
+    return {name: value for name, value in settings.items() if name not in os.environ}
+
+
+def started_ticks() -> int:
+    return int(Path("/proc/self/stat").read_text().rpartition(")")[2].split()[19])
+
+
+def prepared(command: list[str]) -> list[str]:
+    app_id = played_app()
+    chosen = picture(app_id)
+    settings = surroundings(chosen)
+    live = needs_mangohud(chosen)
+    of_the_player = config_of_the_player(command) if live else []
+    if live:
+        replaced(config_path(app_id), mangohud_config(chosen, of_the_player))
+        settings["MANGOHUD_CONFIGFILE"] = str(config_path(app_id))
+        command = ["mangohud", *command]
+    record = {
+        "pid": os.getpid(),
+        "started": started_ticks(),
+        "picture": chosen,
+        "live": live,
+        "mangohud": of_the_player,
+    }
+    replaced(record_path(app_id), json.dumps(record))
+    if live:
+        os.environ.pop("MANGOHUD_CONFIG", None)
+    os.environ.update(settings)
+    return command
+
+
+def start(command: list[str]) -> None:
+    try:
+        command = prepared(command)
+    except Exception as error:  # whatever is wrong with the extras, the game starts
+        print(f"mars-game: starting without the settings: {error!r}", file=sys.stderr)
+    os.execvp(command[0], command)
+
+
+def printed(command: list[str]) -> str:
+    chosen = picture(played_app())
+    named = [f"{name}={value}" for name, value in surroundings(chosen).items()]
+    return " ".join([*named, *(["mangohud"] if needs_mangohud(chosen) else []), *command])
 
 
 def main() -> int:
-    arguments = sys.argv[1:]
-    only_print = arguments[:1] == ["--print"]
-    command = arguments[1:] if only_print else arguments
-    if not command:
-        print(__doc__.strip(), file=sys.stderr)
-        return 2
-    chosen = choices()
-    run = wrapped(command, chosen)
-    settings = upscaling(chosen)
-    if only_print:
-        print(" ".join([*(f"{name}={value}" for name, value in settings.items()), *run]))
-        return 0
-    os.environ.update(settings)
-    try:
-        os.execvp(run[0], run)
-    except OSError as error:
-        print(f"mars-game: {run[0]}: {error}", file=sys.stderr)
-        return 127
+    match sys.argv[1:]:
+        case []:
+            print(__doc__.strip(), file=sys.stderr)
+            return 2
+        case ["--machine"]:
+            print(json.dumps({"chips": chip_choices(), "latest_dlss": can_update_dlss()}))
+        case ["--refresh", app_id] if app_id.isdigit():
+            refresh(app_id)
+        case ["--print", *command]:
+            print(printed(command))
+        case command:
+            try:
+                start(command)
+            except OSError as error:
+                print(f"mars-game: {command[0]}: {error}", file=sys.stderr)
+                return 127
+    return 0
 
 
 if __name__ == "__main__":

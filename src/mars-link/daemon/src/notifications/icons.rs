@@ -174,6 +174,11 @@ impl Icons {
         true
     }
 
+    pub(crate) fn devices(&self) -> BTreeSet<String> {
+        let used_by = self.uses.icons.values().map(|entry| &entry.devices);
+        used_by.flatten().cloned().collect()
+    }
+
     pub(crate) fn forget(&mut self, device: &str) {
         let dropped = self.uses.forget(device);
         if dropped.is_empty() {

@@ -93,6 +93,8 @@ SettingsPage {
             onDropped: path => page.install(path)
         }
     ]
+    unreached: pointerThemes.unreached
+    onAskedAgain: pointerThemes.askAgain()
 
     Header {
         text: "Themes"
@@ -108,6 +110,7 @@ SettingsPage {
         }
     }
     PointerThemes {
+        id: pointerThemes
         enabled: !fileChoice.running
         themes: page.themes.filter(theme => !theme.source)
         shown: page.shown

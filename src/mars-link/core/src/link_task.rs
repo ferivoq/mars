@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
 
+use mars_link_proto::MAX_MESSAGE_LEN;
 use mars_link_proto::Opener;
 use mars_link_proto::PublicKey;
 use mars_link_proto::RecordReader;
@@ -21,6 +22,7 @@ use crate::carrier::Route;
 use crate::hub::HubEvent;
 use crate::lane::Lane;
 use crate::lane::LaneKind;
+use crate::notices::places_for;
 use crate::records_io::GREETING;
 
 const OUTGOING_QUEUE: usize = 64;
@@ -93,6 +95,13 @@ impl Link {
     }
 
     pub(crate) fn send_if_open(&self, message: Vec<u8>) -> bool {
+        if message.len() > MAX_MESSAGE_LEN {
+            log::warn!(
+                "a message of {} bytes is too long to send; dropped",
+                message.len()
+            );
+            return false;
+        }
         self.outgoing.try_send(message).is_ok()
     }
 
@@ -189,7 +198,8 @@ async fn read_side<R: AsyncRead + Unpin>(
             let Some(message) = opener.open(&record)? else {
                 continue;
             };
-            let Ok(room) = Arc::clone(&room).acquire_owned().await else {
+            let places = places_for(message.len());
+            let Ok(room) = Arc::clone(&room).acquire_many_owned(places).await else {
                 return Ok(());
             };
             let event = HubEvent::Message {

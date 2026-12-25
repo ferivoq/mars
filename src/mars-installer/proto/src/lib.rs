@@ -14,6 +14,7 @@ mod secret;
 mod shrink_check;
 mod strength;
 mod unfinished;
+mod zone_names;
 
 pub use answer::Answer;
 pub use answer::AnswerKind;
@@ -95,6 +96,8 @@ pub use strength::PassphraseStrength;
 pub use strength::StrengthFeedback;
 pub use unfinished::UnfinishedInstall;
 pub use unfinished::UnfinishedStage;
+pub use zone_names::ZoneNames;
+pub use zone_names::ZoneRank;
 
 pub const PROTO: u32 = 2;
 pub const ROLES: [&str; 3] = ["gui", "text", "test"];

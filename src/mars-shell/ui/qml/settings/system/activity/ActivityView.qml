@@ -6,6 +6,7 @@ SettingsPage {
 
     property var activity: ({})
     property bool live: true
+    property bool fresh: true
     property string sortKey
     property var quitAsked: ({})
     readonly property var summary: activity.summary ?? ({})
@@ -190,6 +191,10 @@ SettingsPage {
         }
     }
 
+    ActivityKeptBusy {
+        width: parent.width
+        page: view
+    }
     ActivitySummary {
         width: parent.width
         page: view

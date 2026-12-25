@@ -4,10 +4,10 @@
 #include <QScreen>
 
 #include "framepacer.h"
-#include "sparebuffers.h"
 #include "frametiming.h"
 #include "sessionlock.h"
 #include "shell.h"
+#include "sparebuffers.h"
 #include "spring.h"
 
 LockSurface::LockSurface(QObject *parent) : SurfaceItems(parent)

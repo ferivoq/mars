@@ -11,7 +11,8 @@ public:
 
     static QString providerId();
     static QUrl sourceOf(const QString &path, int index, qint64 modified);
-    QQuickImageResponse *requestImageResponse(const QString &id, const QSize &requestedSize) override;
+    QQuickImageResponse *requestImageResponse(const QString &id,
+                                              const QSize &requestedSize) override;
 
 private:
     QThreadPool m_painters;

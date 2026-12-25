@@ -9,6 +9,7 @@ Item {
     readonly property string versions: piece.held === true ? `${piece.to} skipped · ${piece.from} installed`
                                       : (piece.from ?? "") !== "" ? `${piece.from} → ${piece.to}` : piece.to ?? ""
     readonly property string why: piece.reason === "build_tool" ? "needed to build, removed after"
+                                : piece.reason === "blocks" ? "removed"
                                 : piece.reason === "dependency" ? "needed by the app" : ""
 
     implicitHeight: Math.max(name.implicitHeight, downloadSize.implicitHeight)

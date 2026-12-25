@@ -343,6 +343,8 @@ dev_extras() {
   # each theme's first wallpaper is the system side's (root/apply.sh), always in /usr; core
   # looks for it under its prefix
   dev_link /usr/share/mars/wallpapers "$P/share/mars/wallpapers" /usr/share/mars/wallpapers
+  # the hardware fixes' words for Settings > Drivers; a package has them from the system side
+  dev_link "$repo/src/mars-hw/fixes" "$P/share/mars/hw" "$repo/src/mars-hw/fixes"
   claimed_dbus_names
   write_file "$P/share/mars/dev-checkout" <<<"$repo"
   write_file "$config/environment.d/50-mars.conf" <<EOF
@@ -401,8 +403,9 @@ system_dest() {
     etc/systemd/system/mars-camera.service) ;;
     etc/mars/*) echo "$lib/mars/root/${f#etc/mars/}" ;;
     etc/pacman.d/hooks/*) echo "$share/libalpm/hooks/${f#etc/pacman.d/hooks/}" ;;
-    # same names as systemd's own, which these override: only /etc can
-    etc/systemd/system/tmp.mount | etc/tmpfiles.d/tmp.conf) echo "$E/${f#etc/}" ;;
+    # same names as systemd's and ddcutil's own, which these override: only /etc can
+    etc/systemd/system/tmp.mount | etc/tmpfiles.d/tmp.conf | \
+      etc/udev/rules.d/60-ddcutil-i2c.rules) echo "$E/${f#etc/}" ;;
     etc/systemd/system/*) echo "$lib/systemd/system/${f#etc/systemd/system/}" ;;
     etc/systemd/networkd.conf.d/* | etc/systemd/sleep.conf.d/* | etc/systemd/oomd.conf.d/*)
       echo "$lib/systemd/${f#etc/systemd/}" ;;

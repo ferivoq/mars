@@ -5,7 +5,7 @@
 
 pub mod common;
 
-use common::link::{CLOSES_AT, Fake, NO_APP, ScreenRow, SetupReport, State, device};
+use common::link::{CLOSES_AT, Fake, LINKED_AT, NO_APP, ScreenRow, SetupReport, State, device};
 use common::{Bus, BusKind, Core, LONG_WAIT, eventually, snap};
 use mars_core_proto::Role;
 use serde_json::{Value, json};
@@ -338,6 +338,113 @@ fn links_from_a_device_can_be_set_to_wait_for_open() {
 }
 
 #[test]
+fn a_device_can_be_renamed_and_its_notifications_hidden() {
+    let bus = Bus::start(BusKind::Session);
+    let rt = runtime();
+    let fake = rt.block_on(Fake::start(&bus.address, three_devices()));
+    let core = link_core(&bus);
+    eventually(LONG_WAIT, || link(&core)["devices"][1]["name"] == "phone");
+    assert_eq!(link(&core)["devices"][1]["seen"], LINKED_AT);
+    let mut ui = core.client(Role::Ui);
+    let mut call = |verb: &str, args: Value| ui.call(verb, args).unwrap();
+
+    call(
+        "link.rename",
+        json!({"key": "phone-key", "name": " Work phone "}),
+    )
+    .unwrap();
+    call(
+        "link.notifications",
+        json!({"key": "phone-key", "on": false}),
+    )
+    .unwrap();
+    let phone = link(&core)["devices"][1].clone();
+    assert_eq!(phone["name"], "Work phone");
+    assert_eq!(phone["notifications"], false);
+    let nameless = call("link.rename", json!({"key": "phone-key"}));
+    assert_eq!(nameless.unwrap_err().code, "bad_request");
+    let unknown = call("link.rename", json!({"key": "nobody", "name": "A"}));
+    assert_eq!(unknown.unwrap_err().code, "not_found");
+    assert_eq!(
+        fake.calls(),
+        [
+            "Rename phone-key Work phone",
+            "SetShowsNotifications phone-key false"
+        ]
+    );
+}
+
+#[test]
+fn preferences_for_every_device_are_shown_changed_and_followed() {
+    let bus = Bus::start(BusKind::Session);
+    let rt = runtime();
+    let received = "/home/alice/Downloads/mars-link";
+    let state = State {
+        preferences: (true, true, String::new(), received.into()),
+        ..three_devices()
+    };
+    let fake = rt.block_on(Fake::start(&bus.address, state));
+    let core = link_core(&bus);
+    eventually(LONG_WAIT, || {
+        link(&core)["preferences"]
+            == json!({"share_copies": true, "direct_wifi": true, "chosen_folder": "",
+                      "usual_folder": received})
+    });
+    let mut ui = core.client(Role::Ui);
+    for (verb, args) in [
+        ("link.share_copies", json!({"on": false})),
+        ("link.direct_wifi", json!({"on": false})),
+        ("link.default_folder", json!({})),
+    ] {
+        ui.call(verb, args).unwrap().unwrap();
+    }
+    let shown = link(&core)["preferences"].clone();
+    assert_eq!(
+        (&shown["share_copies"], &shown["direct_wifi"]),
+        (&json!(false), &json!(false))
+    );
+    assert_eq!(
+        fake.calls(),
+        [
+            "SetSharesCopies false",
+            "SetDirectWifi false",
+            "SetReceivedFolder |"
+        ]
+    );
+    rt.block_on(fake.change_preferences((true, false, "/srv/phone".into(), received.into())));
+    eventually(LONG_WAIT, || {
+        link(&core)["preferences"]["chosen_folder"] == "/srv/phone"
+    });
+}
+
+#[test]
+fn a_look_without_a_key_looks_for_every_device_that_is_away_at_once() {
+    let bus = Bus::start(BusKind::Session);
+    let rt = runtime();
+    let state = State {
+        devices: vec![
+            device("tablet-key", "Tablet", ""),
+            device("phone-key", "phone", "wifi"),
+            device("spare-key", "Spare", ""),
+        ],
+        ..State::default()
+    };
+    let fake = rt.block_on(Fake::start(&bus.address, state));
+    let core = link_core(&bus);
+    eventually(LONG_WAIT, || link(&core)["devices"][2]["name"] == "Tablet");
+    let mut ui = core.client(Role::Ui);
+    ui.call("link.look", json!({})).unwrap().unwrap();
+    let looks: Vec<Value> = link(&core)["devices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|device| device["look"].clone())
+        .collect();
+    assert_eq!(looks, [json!(""), json!("looking"), json!("looking")]);
+    assert_eq!(fake.calls(), ["LookNow"]);
+}
+
+#[test]
 fn an_observing_core_changes_nothing() {
     let bus = Bus::start(BusKind::Session);
     let rt = runtime();
@@ -357,6 +464,13 @@ fn an_observing_core_changes_nothing() {
         ("link.setup", json!({})),
         ("link.forget", json!({"key": "phone-key"})),
         ("link.open_links", json!({"key": "phone-key", "on": false})),
+        (
+            "link.notifications",
+            json!({"key": "phone-key", "on": false}),
+        ),
+        ("link.rename", json!({"key": "phone-key", "name": "Work"})),
+        ("link.share_copies", json!({"on": false})),
+        ("link.default_folder", json!({})),
         ("link.ping", json!({"key": "phone-key"})),
         ("link.look", json!({"key": "tablet-key"})),
         (

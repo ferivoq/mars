@@ -4,6 +4,7 @@ use jiff::Timestamp;
 use jiff::tz;
 use jiff::tz::TimeZone;
 use mars_install_proto::CatalogZone;
+use mars_install_proto::ZoneNames;
 
 use crate::format;
 
@@ -19,6 +20,7 @@ pub(crate) struct Place {
 #[derive(Debug, Clone)]
 pub(crate) struct Zone {
     pub(crate) place: Place,
+    pub(crate) names: ZoneNames,
     pub(crate) tz: TimeZone,
 }
 
@@ -84,7 +86,11 @@ pub(crate) fn zones_of(
                     .unwrap_or_default(),
                 id: entry.id,
             };
-            Some(Zone { place, tz })
+            Some(Zone {
+                place,
+                names: entry.names,
+                tz,
+            })
         })
         .collect()
 }
@@ -114,6 +120,7 @@ mod tests {
         let entries = vec![CatalogZone {
             id: "America/Argentina/Buenos_Aires".to_owned(),
             country_code: "AR".to_owned(),
+            names: ZoneNames::default(),
         }];
         let zones = zones_of(entries, &countries);
         assert_eq!(zones[0].place.city, "Buenos Aires");
@@ -137,6 +144,7 @@ mod tests {
                 city: "Berlin".to_owned(),
                 country: "Germany".to_owned(),
             },
+            names: ZoneNames::default(),
             tz: TimeZone::fixed(Offset::constant(1)),
         };
         let now: Timestamp = "2026-12-08T13:05:00Z".parse().unwrap();

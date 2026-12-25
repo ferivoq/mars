@@ -10,7 +10,7 @@ Column {
     property string showing: ""
     signal takeBack(string key)
 
-    readonly property var everyone: groups.flatMap(([key, people]) => people.map(person => ({ key: key, name: person.name, picture: person.picture })))
+    readonly property var everyone: [].concat(...groups.map(([key, people]) => Array.from(people, person => ({ key: key, name: person.name, picture: person.picture }))))
     readonly property var listed: showing === "" ? everyone : everyone.filter(person => person.key === showing)
     readonly property int rowsInView: 6
     readonly property real rowRoom: Tokens.faceS + Tokens.rowPad

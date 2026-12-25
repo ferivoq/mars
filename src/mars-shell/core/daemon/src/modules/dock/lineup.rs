@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use serde::Serialize;
 
 use super::desk::DeskWindow;
+use super::steam_games::SteamGames;
 use crate::util::desktop::{AppIndex, Entry};
 
 const DESKTOP_SUFFIX: &str = ".desktop";
@@ -36,9 +37,20 @@ impl Named {
         }
     }
 
-    fn of_class(class: &str, apps: &AppIndex) -> Named {
+    fn of_class(class: &str, apps: &AppIndex, steam_games: &SteamGames) -> Named {
         apps.entry_for(class)
-            .map_or_else(|| Named::unlisted(class), Named::of_entry)
+            .map(Named::of_entry)
+            .or_else(|| Named::of_steam_game(class, steam_games))
+            .unwrap_or_else(|| Named::unlisted(class))
+    }
+
+    fn of_steam_game(class: &str, steam_games: &SteamGames) -> Option<Named> {
+        let game = steam_games.of_class(class)?;
+        Some(Named {
+            id: class.to_string(),
+            name: game.name.clone(),
+            icon: game.icon.clone().unwrap_or_default(),
+        })
     }
 
     fn unlisted(class: &str) -> Named {
@@ -93,6 +105,7 @@ pub(super) struct Desk<'desk> {
     pub windows: Vec<DeskWindow>,
     pub pins: &'desk [String],
     pub apps: &'desk AppIndex,
+    pub steam_games: &'desk SteamGames,
 }
 
 #[must_use]
@@ -100,7 +113,7 @@ pub(super) fn lineup(desk: Desk<'_>, arrivals: &mut Arrivals) -> Vec<DockApp> {
     let owners: Vec<Named> = desk
         .windows
         .iter()
-        .map(|window| Named::of_class(&window.class, desk.apps))
+        .map(|window| Named::of_class(&window.class, desk.apps, desk.steam_games))
         .collect();
     let here: Vec<&str> = owners.iter().map(|owner| owner.id.as_str()).collect();
     let mut row: Vec<DockApp> = desk
@@ -128,6 +141,7 @@ pub(super) fn lineup(desk: Desk<'_>, arrivals: &mut Arrivals) -> Vec<DockApp> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::util::steam::game::Game;
 
     fn entry(id: &str, name: &str, wm_class: Option<&str>) -> Entry {
         Entry {
@@ -195,6 +209,7 @@ mod tests {
             windows,
             pins: &pins,
             apps: &apps,
+            steam_games: &SteamGames::default(),
         };
         let row = lineup(desk, &mut arrivals);
         assert_eq!(
@@ -218,11 +233,13 @@ mod tests {
         let apps = installed();
         let pins = pins();
         let mut arrivals = Arrivals::default();
+        let no_games = SteamGames::default();
         let desk = |windows: Vec<DeskWindow>, workspace: i64| Desk {
             workspace,
             windows,
             pins: &pins,
             apps: &apps,
+            steam_games: &no_games,
         };
         let first = vec![window("0x1", "mpv"), window("0x2", "com.mitchellh.ghostty")];
         assert_eq!(lineup(desk(first, 1), &mut arrivals).len(), 4);
@@ -250,11 +267,13 @@ mod tests {
         let apps = installed();
         let pins = pins();
         let mut arrivals = Arrivals::default();
+        let no_games = SteamGames::default();
         let desk = |windows: Vec<DeskWindow>, workspace: i64| Desk {
             workspace,
             windows,
             pins: &pins,
             apps: &apps,
+            steam_games: &no_games,
         };
         assert_eq!(
             lineup(desk(vec![window("0x1", "mpv")], 1), &mut arrivals).len(),
@@ -271,11 +290,13 @@ mod tests {
         let apps = installed();
         let pins = pins();
         let mut arrivals = Arrivals::default();
+        let no_games = SteamGames::default();
         let desk = |windows: Vec<DeskWindow>, workspace: i64| Desk {
             workspace,
             windows,
             pins: &pins,
             apps: &apps,
+            steam_games: &no_games,
         };
         let _first = lineup(desk(vec![window("0x2", "mpv")], 1), &mut arrivals);
         let both = || vec![window("0x1", "com.mitchellh.ghostty"), window("0x2", "mpv")];
@@ -284,5 +305,39 @@ mod tests {
         let row = lineup(desk(both(), 1), &mut arrivals);
         let order: Vec<&str> = row.iter().skip(2).map(|app| app.id.as_str()).collect();
         assert_eq!(order, ["mpv", "com.mitchellh.ghostty"]);
+    }
+
+    #[test]
+    fn a_proton_game_takes_its_shortcuts_entry_else_steams_own_name_and_icon() {
+        let shortcut = Entry {
+            exec: "steam steam://rungameid/70".into(),
+            ..entry("Half-Life", "Half-Life", None)
+        };
+        let steam_games = SteamGames::knowing(
+            "steam_app_80",
+            Game {
+                name: "Portal".into(),
+                icon: Some("/steam/80.jpg".into()),
+            },
+        );
+        let desk = Desk {
+            workspace: 1,
+            windows: vec![window("0x1", "steam_app_70"), window("0x2", "steam_app_80")],
+            pins: &[],
+            apps: &AppIndex::of(&[shortcut]),
+            steam_games: &steam_games,
+        };
+        let row = lineup(desk, &mut Arrivals::default());
+        let shown: Vec<(&str, &str, &str)> = row
+            .iter()
+            .map(|app| (app.id.as_str(), app.name.as_str(), app.icon.as_str()))
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                ("Half-Life", "Half-Life", "Half-Life"),
+                ("steam_app_80", "Portal", "/steam/80.jpg"),
+            ]
+        );
     }
 }

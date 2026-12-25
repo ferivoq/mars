@@ -2,6 +2,12 @@
 Description=Give back the boot try while the disk passphrase is asked
 DefaultDependencies=no
 ConditionPathExists=/etc/initrd-release
+# only where a passphrase is asked: without a prompt every start is a real try
+ConditionKernelCommandLine=|rd.luks.name
+ConditionKernelCommandLine=|rd.luks.uuid
+ConditionKernelCommandLine=|luks.name
+ConditionKernelCommandLine=|luks.uuid
+ConditionPathExists=|/etc/crypttab
 After=systemd-udev-trigger.service
 Before=cryptsetup-pre.target
 Wants=cryptsetup-pre.target

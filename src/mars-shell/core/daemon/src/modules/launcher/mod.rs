@@ -6,6 +6,7 @@ mod apps;
 mod asked_source;
 pub(crate) mod calc;
 mod collected;
+mod dial;
 mod extras;
 #[cfg(test)]
 mod goldens;

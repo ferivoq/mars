@@ -278,7 +278,7 @@ async fn an_installed_file_that_isnt_a_sound_is_fetched_again() {
     let text = applied_over(&folder, b"./message-new-instant.ogg").await;
     assert_eq!(
         text.unwrap_err(),
-        "unavailable",
+        "unreachable",
         "it tried the download again"
     );
     assert_eq!(names_in(&folder.join("stereo")), ["message.ogg"]);

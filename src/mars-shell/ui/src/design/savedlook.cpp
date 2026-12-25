@@ -92,7 +92,8 @@ void SavedLook::build()
     QQmlComponent component(m_engine.get(), u"Mars"_s, m_scene);
     m_root.reset(qobject_cast<QQuickItem *>(component.createWithInitialProperties(m_properties)));
     if (!m_root) {
-        qWarning().noquote() << "the saved look's" << m_scene << "scene:" << component.errorString();
+        qWarning().noquote() << "the saved look's" << m_scene
+                             << "scene:" << component.errorString();
         m_engine.reset();
         return;
     }

@@ -28,8 +28,8 @@ double along(double held, double length, double otherStart, double otherLength)
 
 bool overlaps(const Box &a, const Box &b)
 {
-    return a.x < b.x + b.width - kOverlapSlack && b.x < a.x + a.width - kOverlapSlack
-           && a.y < b.y + b.height - kOverlapSlack && b.y < a.y + a.height - kOverlapSlack;
+    return a.x < b.x + b.width - kOverlapSlack && b.x < a.x + a.width - kOverlapSlack &&
+           a.y < b.y + b.height - kOverlapSlack && b.y < a.y + a.height - kOverlapSlack;
 }
 
 bool vacant(const Box &place, const std::vector<Box> &others)

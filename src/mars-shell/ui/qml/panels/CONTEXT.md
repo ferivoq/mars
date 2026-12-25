@@ -6,6 +6,11 @@
   `wifi.passphrase` prompt is answered under its network's row with `prompt.answer`). The
   details page adds `wifi.details` to `ui.shown`, because core polls the link every 2 s only
   then; the hotspot page adds `wifi.hotspot` for the same reason (core polls the devices then).
+- The QR page (`WifiCodePage`, its row and the password field's button shown while core's `camera`
+  has a `selected` one) sends each code that comes into view once with `wifi.join_code`; taking it
+  away and showing it again tries again. Opening it from a password field cancels that question
+  first, so iwd is free to join. Leaving the page doesn't stop a join under way; its refusal then
+  shows on the panel's line.
 - While the panel is open and a saved network is the chosen detail, the panel subscribes
   `wifi.settings/KNOWN` (the saved row's id, percent-encoded), so a revisit has its answer at
   once: core asks the root helper for its status only then. Until `ready` only Private Address

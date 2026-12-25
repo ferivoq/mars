@@ -74,15 +74,12 @@ Item {
     function clipped(text: string, chars: int): string {
         return text.length <= chars ? text : text.slice(0, chars - 1).replace(/\s+$/, "") + "…"
     }
-    function escaped(text: string): string {
-        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    }
     function pillTitle(): string {
         const name = clipped(now.title ?? "", titleChars)
         const who = (now.subtitle ?? "").split(" · ")[0]
         const room = titleChars - name.length - 3
-        const tail = who !== "" && room >= 6 ? `<font color="#99ffffff"> · ${escaped(clipped(who, room))}</font>` : ""
-        return `<b>${escaped(name)}</b>${tail}`
+        const tail = who !== "" && room >= 6 ? `<font color="#99ffffff"> · ${Format.escaped(clipped(who, room))}</font>` : ""
+        return `<b>${Format.escaped(name)}</b>${tail}`
     }
     function tapAt(x: real, y: real): void {
         const cardOpen = open.target > 0.5

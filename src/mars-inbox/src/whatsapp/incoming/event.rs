@@ -11,6 +11,7 @@ use crate::whatsapp::{Wa, calls, presence};
 pub(in crate::whatsapp) const KINDS: &[EventKind] = &[
     EventKind::MuteUpdate,
     EventKind::ArchiveUpdate,
+    EventKind::UnarchiveChatsSettingUpdate,
     EventKind::ContactUpdate,
     EventKind::MarkChatAsReadUpdate,
     EventKind::PinUpdate,
@@ -44,6 +45,10 @@ async fn changed_chat(wa: &Arc<Wa>, client: &Arc<Client>, event: &Event) -> Opti
     match event {
         Event::MuteUpdate(update) => chat_events::on_mute(wa, client, update).await,
         Event::ArchiveUpdate(update) => chat_events::on_archive(wa, client, update).await,
+        Event::UnarchiveChatsSettingUpdate(update) => {
+            account_events::on_unarchives(wa, update.unarchive_chats);
+            None
+        }
         Event::ContactUpdate(update) => chat_events::on_contact(wa, client, update).await,
         Event::MarkChatAsReadUpdate(update) if update.action.read == Some(true) => {
             chat_events::on_read(wa, client, update).await

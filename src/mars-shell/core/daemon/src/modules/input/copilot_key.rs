@@ -1,3 +1,4 @@
+use std::io;
 use std::ops::Range;
 use std::str::FromStr;
 
@@ -8,6 +9,7 @@ use tokio::fs;
 use super::asked::COPILOT_KEY;
 use crate::mailbox::CmdError;
 use crate::modules::theme::settings_file::Entry;
+use crate::util::atomic_file::{Link, write_atomically};
 use crate::util::xdg;
 
 const RECORD: &str = "mars/copilot-key.json";
@@ -31,6 +33,14 @@ impl CopilotKey {
     pub async fn recorded() -> Option<CopilotKey> {
         let text = fs::read_to_string(xdg::state().join(RECORD)).await.ok()?;
         CopilotKey::parsed(&text)
+    }
+
+    pub(super) fn record(text: &str) -> io::Result<()> {
+        write_atomically(
+            &xdg::state().join(RECORD),
+            text.as_bytes(),
+            Link::WriteTarget,
+        )
     }
 
     #[must_use]

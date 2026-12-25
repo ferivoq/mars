@@ -13,8 +13,8 @@ class BrowseList : public QAbstractListModel
 {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(Vocabulary *vocabulary READ vocabulary WRITE setVocabulary NOTIFY vocabularyChanged
-                   FINAL)
+    Q_PROPERTY(
+        Vocabulary *vocabulary READ vocabulary WRITE setVocabulary NOTIFY vocabularyChanged FINAL)
     Q_PROPERTY(Words::Kind kind READ kind WRITE setKind NOTIFY kindChanged FINAL)
     Q_PROPERTY(QString filter READ filter WRITE setFilter NOTIFY filterChanged FINAL)
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged FINAL)

@@ -19,8 +19,8 @@ hyprland>=0.57 uwsm hypridle swaybg
 # Hyprland's InputCapture portal; libei comes with Hyprland
 xdg-desktop-portal-hyprland
 # a phone or tablet as one more screen (mars-link's extended display): the picture is
-# encoded on the GPU (VA-API through GStreamer's va plugin, below with the inbox's); GPU
-# buffers come from mesa's gbm
+# encoded on the GPU (VA-API or NVENC), else on the processor (OpenH264), all through
+# GStreamer's plugins, below with the inbox's; GPU buffers come from mesa's gbm
 mesa
 # graphics, by the maker of the chips the machine has. The kernel and mesa drive all three
 # (NVIDIA's through nouveau); these are the parts beside them: each maker's Vulkan driver
@@ -76,9 +76,12 @@ fwupd
 libarchive 7zip
 # volume/brightness keys (mars-osd) and the Sound panel
 wireplumber brightnessctl
+# external monitors' brightness over DDC (Settings > Arrangement, the brightness keys)
+ddcutil
 # the Sound panel's effects (PipeWire runs them): compressor, limiter, gate, bass and treble
 # overtones; noise removal for the microphone
-# (pipewire-audio is the LADSPA host they ask for: without it pacman picks Ardour, a whole DAW)
+# (pipewire-audio is the LADSPA host they ask for: without it pacman picks Ardour, a whole DAW;
+# its pw-record is also how the music wallpaper hears the music)
 swh-plugins noise-suppression-for-voice pipewire-audio
 # dotfiles plumbing (jq: the scripts read hyprctl's JSON with it)
 stow python jq
@@ -97,9 +100,9 @@ xdg-terminal-exec
 foot
 # game mode (mars-game, Settings > Play): its overlay, mangohud, isn't part of Mars (with its
 # python-matplotlib and numpy about 120 MB): Settings > Play installs it through the Store the
-# first time the overlay is turned on, and the Store can remove it again. GE-Proton
-# (aur: proton-ge-custom-bin, Steam's default Proton once "Use for every game" is on), which
-# scales a game up with FSR, is for those who play: 1.5 GiB, so not part of Mars either
+# first time a frame limit or the overlay is turned on, and the Store can remove it again.
+# GE-Proton (aur: proton-ge-custom-bin), which scales a game up with FSR, is for those who
+# play: 1.5 GiB, so not part of Mars either
 # fonts (GeistMono Nerd Font: terminal, VS Code, glyphs; Geist: panel text, AUR only;
 #  ttf-nerd-fonts-symbols(-mono): the icon fallback for whichever coding font is chosen;
 #  the Claude panel's working mark is drawn in the fonts monospace resolves to for it,
@@ -137,8 +140,14 @@ bluez
 wireguard-tools nftables systemd-resolvconf
 # the firewall: nothing comes in but what Mars allows (root/etc/mars/firewall, Settings > Firewall)
 ufw
+# printing: network and USB printers made in the last ten years or so print with no driver and no
+# setup (IPP Everywhere, AirPrint). Avahi finds them, ipp-usb presents a USB one the same way.
+# root/etc/mars/printing holds Mars's settings
+cups cups-filters ipp-usb avahi
 # building: base-devel stays on every machine, since the Store builds AUR packages with makepkg
 base-devel wayland
+# the Store fetches an AUR package's recipe with git, and mars-first-login Oh My Zsh and its plugins
+git
 # building src/* (mars-press, mars-caret) from a checkout
 dev: pkgconf wayland-protocols cmake ninja ccache hyprwayland-scanner
 # Rust builds (uwsm/env turns them on where they are installed): sccache shares compiled
@@ -225,6 +234,9 @@ optional: aur: zen-browser-bin
 # beside it (the logo is fastfetch's, so without fastfetch fetch shows its own Gentoo one)
 optional: fastfetch
 optional: aur: fetch-git
+# the AUR from the terminal, for people who want it: the Store and mars-update build AUR packages
+# without it
+optional: aur: yay
 # what is running, in the terminal (the bar's CPU icon opens Activity instead)
 optional: btop
 # GitHub's command line: the Welcome's GitHub row signs in through it, so git push over

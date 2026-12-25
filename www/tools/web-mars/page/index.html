@@ -22,6 +22,7 @@
   @font-face { font-family: Geist; src: url(fonts/Geist-Regular.otf); font-weight: 400; }
   html, body { margin: 0; height: 100%; background: #0b0909; overflow: hidden; overscroll-behavior: none; touch-action: none; }
   #screen { position: fixed; inset: 0; transition: filter .25s ease-out; }
+  #night { position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; mix-blend-mode: multiply; transition: background .4s ease-out; }
   #pointer { position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none; display: none; will-change: transform; user-select: none; }
   html.locked, html.locked * { cursor: none !important; user-select: none !important; -moz-user-select: none !important; -webkit-user-drag: none !important; }
   #veil { position: fixed; inset: 0; display: grid; place-items: center; background: #0b0909;
@@ -46,11 +47,14 @@
 </head>
 <body>
 <div id="screen"></div>
+<div id="night"></div>
 <div id="veil"><div class="stack"><h1>Mars</h1><div class="line"><i id="bar"></i></div><p id="status">Downloading</p><button id="again">Start Mars</button></div></div>
 <div id="hint"><span><kbd>Alt Space</kbd>find anything</span><span><kbd>Alt Enter</kbd>terminal</span><span><kbd>Alt 0–4</kbd>workspaces</span><span><kbd>Two fingers</kbd>swipe between them</span><span><kbd>Pinch</kbd>see them all</span></div>
 <script src="qtloader.js"></script>
 <script src="mars-ui.js"></script>
 <script src="demo-core.js"></script>
+<script src="demo-files.js"></script>
+<script src="demo-live.js"></script>
 <script src="vm-term.js"></script>
 <script src="hypr-web.js"></script>
 <script src="linux.js"></script>
@@ -84,6 +88,7 @@
   const statusEl = document.getElementById('status');
   const barEl = document.getElementById('bar');
   const screenEl = document.getElementById('screen');
+  const night = document.getElementById('night');
   const WASM_BYTES = 34500000;
   const WASM_PARTS = ['mars-ui.0.wasm', 'mars-ui.1.wasm'];
   let resolveInstance;
@@ -628,6 +633,10 @@
       copy: (text) => navigator.clipboard?.writeText(text).catch(() => {}),
       chime,
       brightness: (level) => { screenEl.style.filter = level >= 0.99 ? '' : `brightness(${0.35 + 0.65 * level})`; },
+      warmth: (kelvin) => {
+        const cold = kelvin ? Math.max(0, Math.min(1, (6500 - kelvin) / 4500)) : 0;
+        night.style.background = cold ? `rgb(255, ${Math.round(255 - 90 * cold)}, ${Math.round(255 - 190 * cold)})` : 'transparent';
+      },
       reload: () => powerOff('Mars is off'),
       sleep: () => powerOff('Mars is asleep'),
     });
@@ -855,16 +864,21 @@
     });
   }
 
-  qtLoad({
-    qt: {
-      containerElements: [screenEl],
-      preload: ['preload.json'],
-      entryFunction: window.mars_ui_entry,
-      module: streamedModule(),
-      onLoaded: () => { performance.mark('qt-loaded'); setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(revealed)), 120); },
-      onExit: (exit) => { statusEl.textContent = `Mars stopped (${exit.text ?? exit.code})`; },
-    },
-  }).then(resolveInstance, (error) => { statusEl.textContent = `Couldn't start: ${error}`; });
+  if (document.createElement('canvas').getContext('webgl2')) {
+    qtLoad({
+      qt: {
+        containerElements: [screenEl],
+        preload: ['preload.json'],
+        entryFunction: window.mars_ui_entry,
+        module: streamedModule(),
+        onLoaded: () => { performance.mark('qt-loaded'); setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(revealed)), 120); },
+        onExit: (exit) => { statusEl.textContent = `Mars stopped (${exit.text ?? exit.code})`; },
+      },
+    }).then(resolveInstance, (error) => { statusEl.textContent = `Couldn't start: ${error}`; });
+  } else {
+    document.querySelector('#veil .line').style.display = 'none';
+    statusEl.textContent = 'Mars needs WebGL 2, which this browser has turned off or lacks';
+  }
 </script>
 </body>
 </html>

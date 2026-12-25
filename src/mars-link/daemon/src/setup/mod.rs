@@ -70,7 +70,7 @@ pub(crate) struct SetupParts<'a> {
     pub(crate) reach: Reach,
     pub(crate) systemd: Option<Systemd>,
     pub(crate) user: &'a str,
-    pub(crate) laptop: String,
+    pub(crate) laptop: watch::Receiver<String>,
     pub(crate) state_dir: &'a Path,
 }
 
@@ -86,7 +86,7 @@ struct Shared {
     unit: String,
     hotspot: String,
     user: String,
-    laptop: String,
+    laptop: watch::Receiver<String>,
     setup_file: PathBuf,
     app: PathBuf,
     status: watch::Sender<SetupStatus>,
@@ -186,7 +186,7 @@ impl Setup {
         let (sent_tx, sent) = mpsc::unbounded_channel();
         let portal = Portal {
             app: self.shared.app.clone(),
-            laptop: self.shared.laptop.clone(),
+            laptop: self.shared.laptop.borrow().clone(),
             pairing_code: self.shared.pairing_code.subscribe(),
             sent: sent_tx,
         };

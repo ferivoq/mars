@@ -156,7 +156,7 @@ pub(crate) fn read_folder(request: Request) {
         Ok(found) => found,
         Err(error) => {
             let inside = (error.kind() == io::ErrorKind::NotADirectory)
-                .then(|| archive::path::split(&path, &MimeDb::load()))
+                .then(|| archive::path::split(&path, &MimeDb::installed()))
                 .flatten()
                 .map(|inside| json!({"archive": wire_path::wire_path(&inside.archive), "inner": inside.inner}));
             return request

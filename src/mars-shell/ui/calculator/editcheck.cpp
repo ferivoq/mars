@@ -62,8 +62,7 @@ void EditCheck::insertsAtTheCaret_data()
     QTest::newRow("derivative") << u"|"_s << u"diff(▢; x)"_s << u"diff([▢]; x)"_s;
     QTest::newRow("sum in the middle")
         << u"2×|+1"_s << u"sum(▢; ▢; ▢)"_s << u"2×sum([▢]; ▢; ▢)+1"_s;
-    QTest::newRow("template over a selection")
-        << u"[5]"_s << u"comb(▢; ▢)"_s << u"comb([▢]; ▢)"_s;
+    QTest::newRow("template over a selection") << u"[5]"_s << u"comb(▢; ▢)"_s << u"comb([▢]; ▢)"_s;
     QTest::newRow("operator replaces the one before") << u"2+|"_s << u"×"_s << u"2×|"_s;
     QTest::newRow("same operator twice is one") << u"2+|"_s << u"+"_s << u"2+|"_s;
     QTest::newRow("operator replaces mod") << u"5 mod |"_s << u"+"_s << u"5+|"_s;
@@ -72,8 +71,7 @@ void EditCheck::insertsAtTheCaret_data()
     QTest::newRow("minus after power is a sign") << u"2^|"_s << u"−"_s << u"2^−|"_s;
     QTest::newRow("minus replaces plus") << u"2+|"_s << u"−"_s << u"2−|"_s;
     QTest::newRow("minus after a sign does nothing") << u"2×−|"_s << u"−"_s << u"2×−|"_s;
-    QTest::newRow("operator replaces an operator and its sign")
-        << u"2×−|"_s << u"+"_s << u"2+|"_s;
+    QTest::newRow("operator replaces an operator and its sign") << u"2×−|"_s << u"+"_s << u"2+|"_s;
     QTest::newRow("operator on an empty line does nothing") << u"|"_s << u"+"_s << u"|"_s;
     QTest::newRow("operator after a bracket does nothing") << u"(|"_s << u"×"_s << u"(|"_s;
     QTest::newRow("operator after a separator does nothing")
@@ -112,8 +110,7 @@ void EditCheck::afterEquals_data()
     QTest::newRow("exponent bracket starts fresh") << u"e^("_s << u"e^(|"_s;
     QTest::newRow("ten to the starts fresh") << u"10^("_s << u"10^(|"_s;
     QTest::newRow("square root starts fresh") << u"√("_s << u"√(|"_s;
-    QTest::newRow("root template starts fresh")
-        << u"root(▢; ▢)"_s << u"root([▢]; ▢)"_s;
+    QTest::newRow("root template starts fresh") << u"root(▢; ▢)"_s << u"root([▢]; ▢)"_s;
     QTest::newRow("memory starts fresh") << u"M"_s << u"M|"_s;
     QTest::newRow("digit starts fresh") << u"5"_s << u"5|"_s;
     QTest::newRow("point starts fresh") << u"."_s << u".|"_s;
@@ -187,11 +184,9 @@ void EditCheck::tabMovesBetweenBlanks_data()
         << u"integrate(x|; ▢; ▢)"_s << true << u"integrate(x; [▢]; ▢)"_s;
     QTest::newRow("Tab from the caret before a Blank")
         << u"root(|▢; ▢)"_s << true << u"root([▢]; ▢)"_s;
-    QTest::newRow("Tab from past the last wraps") << u"root(▢; ▢)|"_s << true
-                                                  << u"root([▢]; ▢)"_s;
+    QTest::newRow("Tab from past the last wraps") << u"root(▢; ▢)|"_s << true << u"root([▢]; ▢)"_s;
     QTest::newRow("Tab on the only Blank stays") << u"sin([▢])"_s << true << u"sin([▢])"_s;
-    QTest::newRow("Shift+Tab on the only Blank stays")
-        << u"sin([▢])"_s << false << u"sin([▢])"_s;
+    QTest::newRow("Shift+Tab on the only Blank stays") << u"sin([▢])"_s << false << u"sin([▢])"_s;
     QTest::newRow("Shift+Tab to the previous")
         << u"integrate(▢; [▢]; ▢)"_s << false << u"integrate([▢]; ▢; ▢)"_s;
     QTest::newRow("Shift+Tab wraps to the last")
@@ -287,18 +282,17 @@ void EditCheck::matrixFunctions_data()
     QTest::addColumn<bool>("answerIsMatrix");
     QTest::addColumn<QString>("after");
 
-    QTest::newRow("after a matrix answer takes Ans") << u"[1 2;3 4]|"_s << true << true
-                                                     << u"det(Ans)|"_s;
+    QTest::newRow("after a matrix answer takes Ans")
+        << u"[1 2;3 4]|"_s << true << true << u"det(Ans)|"_s;
     QTest::newRow("after a matrix answer with part of it selected")
         << u"transpose([B])"_s << true << true << u"det(Ans)|"_s;
-    QTest::newRow("after a number answer starts fresh") << u"2+3|"_s << true << false
-                                                        << u"det(|"_s;
+    QTest::newRow("after a number answer starts fresh") << u"2+3|"_s << true << false << u"det(|"_s;
     QTest::newRow("wraps a selected Variable") << u"2×[A]"_s << false << false << u"2×det(A)|"_s;
-    QTest::newRow("wraps a selected expression") << u"[B+C]×2"_s << false << false
-                                                 << u"det(B+C)|×2"_s;
+    QTest::newRow("wraps a selected expression")
+        << u"[B+C]×2"_s << false << false << u"det(B+C)|×2"_s;
     QTest::newRow("opens at the caret") << u"2×|"_s << false << false << u"2×det(|"_s;
-    QTest::newRow("a matrix answer being edited is not Ans") << u"[1 2;3 4]+|"_s << false << true
-                                                             << u"[1 2;3 4]+det(|"_s;
+    QTest::newRow("a matrix answer being edited is not Ans")
+        << u"[1 2;3 4]+|"_s << false << true << u"[1 2;3 4]+det(|"_s;
 }
 
 void EditCheck::matrixFunctions()

@@ -264,3 +264,40 @@ fn links_open_until_turned_off_and_the_choice_outlives_the_daemon_but_not_a_forg
     devices.sync(&[]);
     assert!(Devices::load(dir.path()).opens_links(KEY));
 }
+
+#[test]
+fn a_device_is_silent_once_an_ask_goes_unanswered_and_until_it_is_heard() {
+    let dir = tempdir::Dir::new();
+    let devices = Devices::load(dir.path());
+    devices.sync(&[view(KEY, true)]);
+    let silent = || shown_info(&devices)["silent"].clone();
+
+    assert!(devices.fallen_silent(Duration::ZERO).is_empty());
+    devices.asked(KEY);
+    assert!(devices.fallen_silent(Duration::from_hours(1)).is_empty());
+    assert_eq!(silent(), Value::Null);
+    assert_eq!(devices.fallen_silent(Duration::ZERO), [KEY]);
+    assert_eq!(silent(), true);
+    devices.asked(KEY);
+    assert!(devices.fallen_silent(Duration::ZERO).is_empty());
+    assert_eq!(silent(), true);
+
+    assert!(devices.heard_after_silence(KEY));
+    assert_eq!(silent(), Value::Null);
+    assert!(!devices.heard_after_silence(KEY));
+
+    devices.asked(KEY);
+    assert!(!devices.heard_after_silence(KEY));
+    assert!(devices.fallen_silent(Duration::ZERO).is_empty());
+}
+
+#[test]
+fn a_silent_device_starts_over_when_its_link_ends() {
+    let dir = tempdir::Dir::new();
+    let devices = Devices::load(dir.path());
+    devices.sync(&[view(KEY, true)]);
+    devices.asked(KEY);
+    assert_eq!(devices.fallen_silent(Duration::ZERO), [KEY]);
+    devices.sync(&[view(KEY, false)]);
+    assert_eq!(shown_info(&devices)["silent"], Value::Null);
+}

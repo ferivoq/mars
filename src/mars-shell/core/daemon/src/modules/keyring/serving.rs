@@ -112,10 +112,7 @@ impl Serving {
         for name in [SYSTEM_PROMPTER, PRIVATE_PROMPTER] {
             let asked = self
                 .conn
-                .request_name_with_flags(
-                    name,
-                    RequestNameFlags::ReplaceExisting.into(),
-                )
+                .request_name_with_flags(name, RequestNameFlags::ReplaceExisting.into())
                 .await;
             match asked {
                 Ok(RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner) => {

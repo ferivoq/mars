@@ -7,12 +7,12 @@ Settings > Users (INTERFACE 3.25c). Facts the code can't show:
   goes through `util::bus_call::answered` with `Call::may_ask_password`
   (`AllowInteractiveAuth`): polkit decides, and an ask is drawn by core's own agent
   (polkit/). Your own name and picture are `change-own-user-data` (no ask for the active
-  session); adding, removing, the Administrator switch and a new account's password are
+  session); adding, removing, the Administrator switch and someone else's password are
   `user-administration` (an admin password ask). A refused or cancelled ask comes back as
   `PermissionDenied`, answered as `denied` (`CmdError::from(&CallError)`). Reads have 10 s; calls
   that may draw an ask have 5 minutes.
-- Settings shows adding, removing and the Administrator switch disabled for a non-admin, with a
-  line saying an administrator can; polkit still decides if a command arrives anyway.
+- For a non-admin, Settings shows adding and the Administrator switch disabled, with a line saying
+  an administrator can, and leaves out setting a password and removing; polkit still decides if a command arrives anyway.
 - Administrator is accountsservice's account type 1, which on Arch means membership of `wheel`.
 - "me" is `FindUserById(getuid())`; `others` is `ListCachedUsers` without me and without
   system accounts. The whole listing is read again on any signal of the service (`Changed`,
@@ -24,8 +24,9 @@ Settings > Users (INTERFACE 3.25c). Facts the code can't show:
   once can't both pass the check.
 - `SetIconFile` copies the file into `/var/lib/AccountsService/icons/NAME` (world-readable;
   the topic's `picture` is that copy, so the path never changes when the picture does).
-  accountsservice refuses a file over 1 MB, so a larger one is decoded with `mars-picture`,
-  shrunk to 480 px on its longest side and saved in the runtime dir under a name of its own per
+  accountsservice refuses a file over 1 MB, and nothing that shows the picture reads a photo's
+  EXIF orientation, so a larger or turned one is decoded with `mars-picture`,
+  shrunk to 480 px on its longest side, turned upright and saved in the runtime dir under a name of its own per
   call (PNG if it has alpha, else JPEG), then deleted. After it took the file, the file given
   to it is also copied to `~/.face`, which login screens and some apps read. The lock screen
   shows no picture or name.
@@ -43,7 +44,7 @@ Settings > Users (INTERFACE 3.25c). Facts the code can't show:
 - Passwords are taken out of the command's args (`Value::take`) into `Secret`, which zeroes its
   bytes when dropped; the line written to `passwd` and libcrypt's work area are `Secret`s too.
   The socket's read buffer and serde's parse are outside reach. cmdlog redacts `users.password`
-  (`old`, `new`) and `users.add` (`password`). No error message carries a password: they are
+  (`old`, `new`), `users.add` and `users.set_password` (`password`). No error message carries a password: they are
   `passwd`'s own lines or accounts-daemon's. cmdlog builds the logged args field by field and
   never copies a secret field.
 - A new account's password goes to accounts-daemon already hashed (`SetPassword` takes a crypt
@@ -52,6 +53,14 @@ Settings > Users (INTERFACE 3.25c). Facts the code can't show:
   and a hash not starting `$y$` is refused). It is hashed before `CreateUser`, so a hashing
   failure leaves no account behind; a `SetPassword` failure after it removes the new account
   again (`DeleteUser`, files kept) and the error says so, or says the removal failed too.
-- Removing keeps the home folder (`DeleteUser` with `removeFiles` false). Core refuses removing
+- `users.set_password` hashes the same way and is for others only: your own goes through `passwd`,
+  which asks for the old one and moves the login keyring along. Theirs stays locked by the old one.
+- `last_sign_in` is accounts-daemon's `LoginTime`, which it reads from `/var/log/wtmp`: 0 (nobody
+  signed in, or the log is newer than the last time) is null.
+- Removing keeps the home folder unless `delete_files` is true (`DeleteUser`'s `removeFiles`, which
+  runs `userdel -r`: the home folder and the mail, nothing they own elsewhere). Core refuses removing
   yourself, changing your own Administrator switch, and removing or demoting the last
   administrator (`refused`), reading the listing fresh for each.
+- accounts-daemon runs `userdel -f`, which skips userdel's own refusals, so core makes them before
+  it asks: nobody signed in (logind's user state `online` or `active`; `lingering` isn't) is
+  removed, and a home folder goes only when they own it and no other account's is it or in it.

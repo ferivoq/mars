@@ -16,7 +16,7 @@ mod presets;
 mod requests;
 mod runner;
 mod snapshot;
-mod usage;
+mod table_write;
 mod use_watch;
 
 use mars_core_proto::Kind;

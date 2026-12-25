@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 use super::entry::Entry;
 use super::{all, current_desktops};
+use crate::util::steam::game;
 
 pub(super) const BINARY_PACKAGE_SUFFIX: &str = "-bin";
 
@@ -31,6 +32,7 @@ pub struct AppIndex {
     window_classes: HashMap<String, usize>,
     short_names: HashMap<String, usize>,
     programs: HashMap<String, usize>,
+    steam_games: HashMap<String, usize>,
 }
 
 impl AppIndex {
@@ -57,6 +59,9 @@ impl AppIndex {
                     .or_insert(at);
             }
             index.ids.entry(id).or_insert(at);
+            if let Some(app_id) = game::app_id_of_shortcut(&entry.exec) {
+                index.steam_games.entry(app_id.to_string()).or_insert(at);
+            }
         }
         index.exact_ids = entries
             .iter()
@@ -113,6 +118,7 @@ impl AppIndex {
             .or_else(|| self.short_names.get(name))
             .or_else(|| self.ids.get(last_dotted_part(name)))
             .or_else(|| self.programs.get(name))
+            .or_else(|| self.steam_games.get(game::app_id_of_class(name)?))
             .copied()
     }
 }

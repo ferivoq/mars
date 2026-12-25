@@ -40,7 +40,7 @@ pub(super) async fn opened(hub: Hub, request: Request) {
 }
 
 fn apart(request: Request) -> (Request, Vec<PathBuf>) {
-    let mime = MimeDb::load();
+    let mime = MimeDb::installed();
     let mut rest = Request {
         folders: Vec::new(),
         ..request

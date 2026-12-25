@@ -2,39 +2,70 @@ pragma ComponentBehavior: Bound
 import QtQuick
 
 Item {
-    id: usage
+    id: example
 
-    property string code
-    property string description
-    signal copy()
+    required property var usage
+    required property bool canType
+    signal typeAsked()
 
-    implicitHeight: Math.max(words.implicitHeight, button.implicitHeight)
+    readonly property bool first: Positioner.isFirstItem
 
+    function shownCode(): string {
+        return usage.pieces.map(piece => {
+            const text = Format.escaped(piece.text)
+            return piece.blank ? `<font color="${Theme.accent}">${text}</font>` : text
+        }).join("")
+    }
+
+    implicitHeight: Math.max(words.implicitHeight, buttons.implicitHeight) + 2 * Tokens.gap
+
+    Rectangle {
+        visible: !example.first
+        x: Tokens.pad
+        width: example.width - 2 * Tokens.pad
+        height: 1
+        color: Theme.alpha(Theme.fg, Tokens.divider)
+    }
     Column {
         id: words
-        width: usage.width - button.width - Tokens.controlGap
+        x: Tokens.pad
+        width: buttons.x - x - Tokens.gap
         anchors.verticalCenter: parent.verticalCenter
         spacing: Tokens.usageLineGap
         Txt {
             width: parent.width
             mono: true
             wrapMode: Text.Wrap
-            textFormat: Text.PlainText
-            text: usage.code
+            textFormat: Text.StyledText
+            Accessible.name: example.usage.usage
+            text: example.shownCode()
         }
         Txt {
             width: parent.width
-            visible: text !== ""
             role: "sub"
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
-            text: usage.description
+            text: example.usage.description
         }
     }
-    CopyButton {
-        id: button
+    Row {
+        id: buttons
         anchors.right: parent.right
+        anchors.rightMargin: Tokens.pad
         anchors.verticalCenter: parent.verticalCenter
-        onCopy: usage.copy()
+        spacing: Tokens.iconGap
+        CopyButton {
+            objectName: example.objectName + ".copy"
+            text: example.usage.usage
+            Accessible.name: `${tip} ${example.usage.usage}`
+        }
+        GlyphButton {
+            objectName: example.objectName + ".type"
+            visible: example.canType
+            glyph: Tokens.glyphTerminal
+            tip: "Type in a terminal"
+            Accessible.name: `Type ${example.usage.usage} in a terminal`
+            onClicked: example.typeAsked()
+        }
     }
 }

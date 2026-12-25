@@ -15,7 +15,7 @@
 #   image rebuilt (linux reinstalled): each boot restarts by itself after the third crash, and
 #   the fourth starts the undo entry, bringing 2 back with the image it ran on
 # - a desktop whose crashes start it again inside its own unit (start-hyprland), noted only by
-#   mars-hyprland: the boot after three restarts by itself
+#   session-hyprland: the boot after three restarts by itself
 # - a kernel panic restarts in 10 s and uses one try
 # - a system unit that gives up: the boot waits, no restart, the notice is noted
 # - a mount that fails: the emergency shell restarts instead, three times, then the undo
@@ -47,26 +47,38 @@
 #   after (undotocut); the older system failing its three tries, which start the redo entry
 #   (undotofail); its refusals, ssh off the seat and an image the keys didn't sign among them
 #   (undotorefuse); hibernating while it is armed resumes the newer system (undotosleep)
+# - Windows started by default, by either of the menu's keys (windows; a stand-in for it on the ESP): Mars
+#   starts by itself while an update is tried, Windows again once it is blessed, or undone
+# On a disk of make-disk's other layouts the same sections run, but prompts needs the
+# passphrase prompt; with BESIDE=yes, say where its boot images are: BOOT=/boot tests/undo/run ...
 # The linux package pacstrap left in /var/cache/pacman/pkg is what gets reinstalled.
 #   tests/undo/run [--fresh] PVE_HOST VMID [SECTION...]
 # --fresh rolls the VM back to its snapshot "enrolled" and installs src/mars-undo from this tree
 # first. The set-up and the good update always run; then the SECTIONs given (all, in order, when
 # none), each from a blessed version 2. tests/undo/parallel spreads them over several VMs.
 set -euo pipefail
+given=("$@")
 fresh=0
 [ "${1:-}" = --fresh ] && { fresh=1; shift; }
 host=${1:?usage: run [--fresh] PVE_HOST VMID [SECTION...]}
 vmid=${2:?usage: run [--fresh] PVE_HOST VMID [SECTION...]}
 shift 2
 all_sections=(stopped nospace during prompts broken held desktop panic system cutoff mount initrd slow picked plain
-  cutwrite cutimage cutesp cutswap kernel undoto undocancel undotocut undotofail undotorefuse undotosleep)
+  cutwrite cutimage cutesp cutswap kernel undoto undocancel undotocut undotofail undotorefuse undotosleep windows)
 sections=("$@")
 [ ${#sections[@]} -gt 0 ] || sections=("${all_sections[@]}")
 for section in "${sections[@]}"; do
   [[ " ${all_sections[*]} " == *" $section "* ]] || { echo "run: no section $section (${all_sections[*]})" >&2; exit 2; }
 done
 passphrase=${PASSPHRASE:-mars-undo-test}
-here=$(dirname "$(realpath "$0")")
+here=${UNDO_TEST_HERE:-$(dirname "$(realpath "$0")")}
+# every path below is on /efi: another boot partition runs this script with its own in their place
+if [ -n "${BOOT:-}" ]; then
+  # (none left but the firmware's variables and this)
+  [ "$(sed "s#/efi\(/EFI/mars\|/loader\|/mars-test\|[ '\"]\)##g; s#/sys/firmware/efi/##g" "$0" | grep -c '/efi\b')" = 3 ] ||
+    { echo "run: a path on /efi that BOOT doesn't cover" >&2; exit 2; }
+  UNDO_TEST_HERE=$here BOOT='' exec bash <(sed "s#/efi\(/EFI/mars\|/loader\|/mars-test\|[ '\"]\)#$BOOT\1#g" "$0") "${given[@]}"
+fi
 known=$(mktemp)
 
 known_address=$(mktemp)
@@ -390,7 +402,9 @@ pass "the check passed only once both units had stayed up 20 s"
 sleep 3
 blessed || fail "not blessed: $(entries)"
 pass "the good update was blessed: $(entries)"
-[ "$(vm 'sudo cat /efi/loader/mars-undo-prompts')" = 0 ] ||
+prompts=0
+vm 'grep -q rd.luks /proc/cmdline' || prompts=none
+[ "$(vm 'sudo cat /efi/loader/mars-undo-prompts 2>/dev/null || echo none')" = "$prompts" ] ||
   fail "a boot that got past the prompt still counts as one left waiting"
 pass "a boot that got past the prompt doesn't count as one left waiting"
 
@@ -640,7 +654,7 @@ section_desktop() {
   echo "== a desktop that crashed three times inside its own unit"
   local log
   # Hyprland's stand-in, kept up by start-hyprland through its crashes: one run of the unit, the
-  # crashes only in mars-hyprland's note. The boot after the flag is set takes the flag away and
+  # crashes only in session-hyprland's note. The boot after the flag is set takes the flag away and
   # notes a crash every 15 s once the check is looking, three in all: each comes before the unit
   # has been up 20 s since the last, and the third (safe mode) only after 20 s in all
   vm 'mkdir -p ~/.config/systemd/user && cat >~/.config/systemd/user/wayland-wm@.service' <<'EOF'
@@ -918,6 +932,32 @@ section_cutoff() {
     vm 'sudo test ! -e /var/lib/mars-boot/cut-off && sudo test -e /var/lib/mars-boot/finished' ||
     fail "Finish Update didn't finish the interrupted transaction"
   pass "a transaction stopped partway with its lock gone is a cut-off too, and Finish Update finishes it"
+  # Finish Update's own terminal ending (its login session killed, as a desktop crash does) while
+  # the transaction is held in a hook
+  local terminal
+  vm 'sudo rm /var/lib/mars-boot/finished &&
+    echo "[2026-12-08T00:00:00+0000] [ALPM] transaction started" | sudo tee -a /var/log/pacman.log >/dev/null &&
+    { sudo /usr/lib/mars-undo/mars-undo mark >/dev/null 2>&1 || true; } &&
+    sudo mkdir -p /etc/pacman.d/hooks && sudo touch /run/mars-test-hold &&
+    printf "[Trigger]\nOperation = Install\nOperation = Upgrade\nType = Package\nTarget = mars-standin\n\n[Action]\nDescription = held\nWhen = PreTransaction\nExec = /bin/sh -c \"touch /run/mars-test-held; while test -e /run/mars-test-hold; do sleep 1; done\"\n" |
+      sudo tee /etc/pacman.d/hooks/50-mars-test-hold.hook >/dev/null'
+  ssh -tt -o BatchMode=yes -o UserKnownHostsFile="$known" -o StrictHostKeyChecking=accept-new "mars@$(address)" \
+    'echo "$XDG_SESSION_ID" >/tmp/finish-session
+     sudo /usr/lib/mars-undo/mars-undo finish --config /home/mars/standin/pacman.conf' </dev/null >/dev/null 2>&1 &
+  terminal=$!
+  for _ in $(seq 60); do vm 'test -e /run/mars-test-held' && break; sleep 1; done
+  vm 'systemctl list-units --no-legend "mars-undo-finish-*.scope" | grep -q running &&
+    systemd-inhibit --list --no-pager | grep -q "Finishing the update"' ||
+    fail "Finish Update isn't in a scope of its own holding off sleep and shutdown"
+  vm 'sudo loginctl kill-session --signal=KILL "$(cat /tmp/finish-session)"'
+  wait "$terminal" || true
+  vm 'sudo test -e /var/lib/mars-boot/cut-off && test -e /var/lib/pacman/db.lck && sudo rm /run/mars-test-hold' ||
+    fail "Finish Update's transaction ended with its terminal"
+  for _ in $(seq 60); do vm 'sudo test ! -e /var/lib/mars-boot/cut-off && test ! -e /var/lib/pacman/db.lck' && break; sleep 2; done
+  vm 'sudo test ! -e /var/lib/mars-boot/cut-off && sudo test -e /var/lib/mars-boot/finished && test ! -e /var/lib/pacman/db.lck' ||
+    fail "Finish Update didn't finish once its terminal was gone"
+  vm 'sudo rm /etc/pacman.d/hooks/50-mars-test-hold.hook /run/mars-test-held'
+  pass "Finish Update goes on to its end when its terminal is killed"
   # the next one cancelled after noting its packages, before noting itself (an rm that hangs
   # there, killed) while that cut-off is still pending: the mark holds the cut-off's packages
   # only, never the cancelled one's
@@ -1666,6 +1706,9 @@ EOF
     fail "after the undo: uname $(vm 'uname -r'), linux $(vm 'pacman -Q linux'), modules $(vm 'ls /usr/lib/modules' | tr '\n' ' ')"
   [ "$(image_uname /efi/EFI/mars/mars.efi)" = "$uname_old" ] && [ "$(standin_version)" = "$before" ] ||
     fail "after the undo mars.efi starts $(image_uname /efi/EFI/mars/mars.efi), standin $(standin_version)"
+  # made again from the restored system's own kernel
+  out=$(vm 'sudo mkinitcpio -P 2>&1') && [ "$(image_uname /efi/EFI/mars/mars.efi)" = "$uname_old" ] ||
+    fail "the boot image can't be made again after the undo: $(tail -n 4 <<<"$out")"
   out=$(vm 'sudo sbctl verify 2>&1') && [[ $out != *"not signed"* ]] || fail "sbctl verify: $out"
   pass "the broken bump was undone: running $uname_old with its own modules (modprobe works), linux $old, standin $before; modules $(vm 'ls /usr/lib/modules' | tr '\n' ' ')"
   vm "sudo rmmod dummy; sudo pacman -U --noconfirm ~/standin/2/*.pkg.tar.zst $new_package" >/dev/null 2>&1 && settle ||
@@ -1973,6 +2016,14 @@ section_undotorefuse() {
 section_undotosleep() {
   echo "== hibernating while an undo is armed"
   local number before
+  # For this section only: S4, which Proxmox turns off on q35; no reset from QEMU's TCO watchdog,
+  # which runs from power-on and which a resumed kernel takes for stopped (it reset the VM 15 s
+  # after the resume); and swap, which make-disk's image lacks
+  power_off
+  pve "qm set $vmid --args '-global ICH9-LPC.disable_s4=0 -global ICH9-LPC.noreboot=on'" >/dev/null || fail "couldn't turn S4 on"
+  start_vm
+  vm 'sudo test -e /swap/mars-test-swap || sudo btrfs filesystem mkswapfile --size 3g /swap/mars-test-swap >/dev/null
+    sudo swapon /swap/mars-test-swap' || fail "no swap to hibernate to"
   number=$(history_point 2)
   before=$(arm_undo "$number")
   # sleep-before takes the one-shot off, sleep-after puts it back
@@ -1981,13 +2032,16 @@ section_undotosleep() {
   vm "sudo $undo_mars sleep-after" >/dev/null 2>&1
   [ "$(oneshot)" = "mars-undo-$number.conf" ] || fail "sleep-after didn't set the one-shot again: $(oneshot)"
   pass "sleep-before clears the undo's one-shot and sleep-after sets it again"
-  [[ $(vm 'busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate') == *'"yes"'* ]] ||
-    fail "the VM can't hibernate: $(vm 'busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate')"
+  [[ $(vm 'sudo busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate') == *'"yes"'* ]] ||
+    fail "the VM can't hibernate: $(vm 'sudo busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate')"
   # not tried again: the link drops as the VM goes down
   vm_once 'sudo touch /run/mars-test-resumed && sudo systemctl hibernate' 2>/dev/null || true
   for _ in $(seq 90); do pve "qm status $vmid" | grep -q stopped && break; sleep 2; done
   pve "qm status $vmid" | grep -q stopped || fail "the VM didn't power off to hibernate"
-  start_vm
+  # no login prompt to wait for: a resume prints none
+  pve "qm start $vmid && /var/lib/vz/undo/console $vmid --answer-file $answer --until 'Resume from hibernation' --timeout 120" ||
+    fail "the start after hibernating found nothing to resume"
+  sleep 10
   vm 'test -e /run/mars-test-resumed' || fail "the start after hibernating was no resume: $(efi_var LoaderEntrySelected)"
   [ "$(efi_var LoaderEntrySelected)" = mars.conf ] && [ "$(standin_version)" = 2 ] ||
     fail "the resume started $(efi_var LoaderEntrySelected)"
@@ -1996,6 +2050,56 @@ section_undotosleep() {
     fail "after the resume: one-shot $(oneshot), undoing $(history_undoing)"
   pass "the resume was the newer system's, and the undo is armed again for the next start"
   vm 'sudo systemctl start mars-undo-cancel.service' || fail "Don't Undo failed"
+  vm 'sudo swapoff /swap/mars-test-swap && sudo rm /swap/mars-test-swap' || fail "the test's swap stayed"
+  power_off
+  pve "qm set $vmid --delete args" >/dev/null
+  start_vm
+}
+
+# the loader's "default" and "preferred" entries, - for none
+starts_first() {
+  vm 'for kind in Default Preferred; do
+      f=/sys/firmware/efi/efivars/LoaderEntry$kind-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
+      if test -e $f; then tail -c +5 $f | tr -d "\0"; echo; else echo -; fi
+    done' | tr '\n' ' '
+}
+section_windows() {
+  echo "== Windows started by default"
+  local point pick='sudo bash -c '"'"'f=/sys/firmware/efi/efivars/LoaderEntryPreferred-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
+      test ! -e $f || chattr -i $f
+      { printf "\7\0\0\0"; printf "auto-windows\0" | iconv -t UTF-16LE; } | dd of=$f bs=4096 iflag=fullblock status=none'"'"
+  # the loader lists Windows when this file is there; started, it is only the loader again
+  vm 'root=$(sudo bootctl --print-esp-path) && sudo mkdir -p $root/EFI/Microsoft/Boot &&
+    sudo cp $root/EFI/systemd/systemd-bootx64.efi $root/EFI/Microsoft/Boot/bootmgfw.efi' || fail "couldn't stand in for Windows"
+  vm "sudo bootctl set-default auto-windows && $pick" || fail "couldn't have Windows start first"
+  [ "$(starts_first)" = "auto-windows auto-windows " ] || fail "Windows isn't first: $(starts_first)"
+  vm 'sudo pacman -U --noconfirm ~/standin/4/*.pkg.tar.zst' >/dev/null 2>&1 || fail "the update to 4 failed"
+  [ "$(starts_first)" = "- - " ] && counted || fail "with an update to try, first: $(starts_first), $(entries)"
+  reboot_vm
+  [ "$(check_result)" = good ] && sleep 3 && blessed || fail "the update wasn't blessed: $(entries)"
+  [ "$(starts_first)" = "auto-windows auto-windows " ] || fail "after a blessed update, first: $(starts_first)"
+  pass "Mars started by itself while the update was tried, and Windows is first again once it was blessed"
+  vm 'sudo pacman -U --noconfirm ~/standin/3/*.pkg.tar.zst' >/dev/null 2>&1 || fail "the update to 3 failed"
+  point=$(undo_point)
+  reboot_vm 'sudo systemctl reboot' 4 1500
+  [ "$(efi_var LoaderEntrySelected)" = "mars-undo-$point.conf" ] ||
+    fail "three failed tries started $(efi_var LoaderEntrySelected), not mars-undo-$point.conf"
+  await_after
+  [ "$(standin_version)" = 4 ] && [ "$(starts_first)" = "auto-windows auto-windows " ] ||
+    fail "after the undo: standin $(standin_version), first $(starts_first)"
+  pass "a broken update was undone by itself, and Windows is first again after it"
+  local clear='sudo bootctl set-default "" && f=/sys/firmware/efi/efivars/LoaderEntryPreferred-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f &&
+    sudo chattr -i $f && sudo rm $f'
+  # as a cut leaves it: noted, and not first
+  vm "$clear"' && printf "default\npreferred\n" | sudo tee /var/lib/mars-boot/windows-first >/dev/null && sudo sync' ||
+    fail "couldn't leave Windows noted only"
+  reboot_vm
+  vm 'for _ in $(seq 30); do sudo test -e /var/lib/mars-boot/windows-first || break; sleep 2; done'
+  [ "$(starts_first)" = "auto-windows auto-windows " ] && vm '! sudo test -e /var/lib/mars-boot/windows-first' ||
+    fail "a start after a cut left first: $(starts_first)"
+  pass "a give-back that was cut off is done at the next start"
+  vm "$clear"' && sudo rm -r $(sudo bootctl --print-esp-path)/EFI/Microsoft' || fail "couldn't take the stand-in away"
+  vm 'sudo pacman -U --noconfirm ~/standin/2/*.pkg.tar.zst' >/dev/null 2>&1 && settle || fail "couldn't go back to version 2"
 }
 
 for section in "${sections[@]}"; do

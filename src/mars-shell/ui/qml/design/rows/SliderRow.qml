@@ -9,7 +9,6 @@ SettingsRow {
     property real to: 1
     property real step: 0.01
     property real pageStep: step
-    property bool focusable: false
     property var marks: []
     property var act: null
     property var settle: null

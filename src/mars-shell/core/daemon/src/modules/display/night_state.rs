@@ -8,11 +8,12 @@ use serde_json::{Value, json};
 
 use super::night_setting::Schedule;
 
+use crate::util::date_words;
+
 pub(super) const STATE_FILE: &str = "mars-nightlight.state";
 const BARE_TIME_WITHIN_SECONDS: i64 = 24 * 60 * 60;
 const WEEKDAY_WITHIN_DAYS: i32 = 7;
 const WEEKDAY: &str = "%a";
-const DATE: &str = "%-d %b";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Until {
@@ -213,7 +214,7 @@ impl Clock {
         Some(match ahead {
             1 => "tomorrow".to_string(),
             ahead if ahead < WEEKDAY_WITHIN_DAYS => day.strftime(WEEKDAY).to_string(),
-            _ => day.strftime(DATE).to_string(),
+            _ => day.strftime(date_words::day()).to_string(),
         })
     }
 

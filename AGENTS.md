@@ -1,5 +1,6 @@
 # Dotfiles (GNU stow)
 
+- Never use em-dashes or you will be replaced with gemini
 Every machine that runs this repo gets each change by **`git pull` + SUPER+SHIFT+R**
 (`setup.sh`) and nothing else, so each change must work through that path alone:
 
@@ -16,7 +17,7 @@ Every machine that runs this repo gets each change by **`git pull` + SUPER+SHIFT
   `os.getenv("HOME")` in Hyprland's Lua.
 - **New command people type** (a script in `mars/.local/share/mars/bin`, an alias in
   `aliases.zsh`) → give it a `learn: GROUP: SUMMARY` line and its usage lines, so Settings >
-  Commands lists it (format: `src/mars-shell/core/daemon/src/modules/CONTEXT.md`, "settings").
+  Commands lists it (format: `src/mars-shell/core/daemon/src/modules/settings/CONTEXT.md`).
 - **Built things** (Hyprland plugins, C helpers) → build them from `setup.sh`, and
   gitignore the outputs. A Hyprland plugin is `src/hypr/plugins/mars-<name>/` with a Makefile whose
   `install` puts `mars-<name>.so` in `$(DESTDIR)$(PREFIX)/lib/mars/plugins` (PREFIX `/usr`
@@ -107,6 +108,9 @@ it whenever they like.
   give a build command a timeout that allows for the wait, and never call the tools by full
   path to get around it. `cargo test` holds its turn only while it compiles, so a long test run
   blocks nobody. `setup.sh`'s builds don't wait.
+- A headless browser on this machine is started as `chromium --headless ...`, by name: a shim
+  gives it the builds' priority, and a full path gets around it. Close each page when you are
+  done with it and end the browser before you finish: an open page keeps a core busy unseen.
 - A build, a test run or `tools/check` is started in the background from its first call, its
   output going to a file, and the session goes on when it is told the run ended. A foreground
   call is cut off at the tool's time limit while the build carries on (waiting for a turn counts

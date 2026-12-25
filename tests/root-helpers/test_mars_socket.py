@@ -1,6 +1,7 @@
 import io
 import os
 import socket
+import subprocess
 import sys
 import tempfile
 import time
@@ -48,6 +49,26 @@ class Request(unittest.TestCase):
                 mock.patch.object(sys, "stdout", out):
             mars_socket.serve(lambda line: f"got {line.strip()}", 16)
         self.assertEqual(out.getvalue(), "got ping\n")
+
+    def test_an_asker_that_hung_up_before_the_answer_is_no_failure(self):
+        script = ("import sys; sys.path.append(sys.argv[1]); import mars_socket\n"
+                  "mars_socket.serve(lambda line: sys.stdin.buffer.read() and '' or line * 9, 64)")
+        for asker_waits in (True, False):
+            with self.subTest(asker_waits=asker_waits):
+                ours, theirs = socket.socketpair()
+                with ours, theirs:
+                    helper = subprocess.Popen(
+                        [sys.executable, "-I", "-c", script, os.path.dirname(mars_socket.__file__)],
+                        stdin=theirs, stdout=theirs, stderr=subprocess.PIPE)
+                    theirs.close()
+                    ours.sendall(b"status\n")
+                    if asker_waits:
+                        ours.shutdown(socket.SHUT_WR)
+                        self.assertEqual(ours.recv(4096), b"status\n" * 9 + b"\n")
+                    else:
+                        ours.close()
+                    _, err = helper.communicate(timeout=20)
+                self.assertEqual((helper.returncode, err), (0, b""))
 
 
 class Asking(unittest.TestCase):

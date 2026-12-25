@@ -291,6 +291,21 @@ async fn check_is_windows_esp<R: Runner, D: Devices>(
     ctx: &StepContext<R, D>,
     esp: &WindowsEsp,
 ) -> Result<CheckedEsp, StepError> {
+    let checked = check_is_the_esp(ctx, esp).await?;
+    if boot_manager_names(ctx, &esp.partuuid).await? {
+        Ok(checked)
+    } else {
+        Err(fail(
+            ErrorCode::DiskChanged,
+            "Windows Boot Manager no longer names this ESP",
+        ))
+    }
+}
+
+async fn check_is_the_esp<R: Runner, D: Devices>(
+    ctx: &StepContext<R, D>,
+    esp: &WindowsEsp,
+) -> Result<CheckedEsp, StepError> {
     let node = nodes::partition_by_partuuid(&ctx.system, &esp.partuuid)
         .map_err(|error| fail(ErrorCode::DiskChanged, format!("finding the ESP: {error}")))?;
     let device_number = device_number_of(&ctx.system, &node.kernel_name)
@@ -310,17 +325,10 @@ async fn check_is_windows_esp<R: Runner, D: Devices>(
             "the planned partition is not an ESP",
         ));
     }
-    if boot_manager_names(ctx, &esp.partuuid).await? {
-        Ok(CheckedEsp {
-            kernel_name: node.kernel_name,
-            device_number,
-        })
-    } else {
-        Err(fail(
-            ErrorCode::DiskChanged,
-            "Windows Boot Manager no longer names this ESP",
-        ))
-    }
+    Ok(CheckedEsp {
+        kernel_name: node.kernel_name,
+        device_number,
+    })
 }
 
 async fn boot_manager_names<R: Runner, D: Devices>(
@@ -503,6 +511,57 @@ pub async fn add_loader_to_windows_esp<R: Runner, D: Devices>(
             "the ESP does not hold exactly its old files and ours",
         ))
     }
+}
+
+pub async fn put_loader_back_on_windows_esp<R: Runner, D: Devices>(
+    ctx: &StepContext<R, D>,
+    esp: &WindowsEsp,
+    files: &EspFiles<'_>,
+) -> Result<EspWritten, StepError> {
+    let checked = check_is_the_esp(ctx, esp).await?;
+    let mounted = Mounted::of(ctx, checked);
+    let found = mounted.picture_read_only().await?;
+    let mut before = found.clone();
+    for (path, _) in files.ours() {
+        before.remove(&half_written(path).to_ascii_lowercase());
+    }
+    let written = EspWritten {
+        partuuid: esp.partuuid.clone(),
+        files: files.hashed(),
+        before,
+    };
+    let expected = with_ours_added(&written.before, &written.files);
+    if expected == found {
+        return Ok(written);
+    }
+    mounted.mount(READ_WRITE).await?;
+    let replaced = files.ours().into_iter().try_for_each(|(path, content)| {
+        replace(&mounted.dir, path, content)
+            .map_err(|error| io_fail(&format!("writing {path}"), &error))
+    });
+    mounted.close_after(replaced).await?;
+    if mounted.picture_read_only().await? == expected {
+        Ok(written)
+    } else {
+        Err(fail(
+            ErrorCode::VerifyFailed,
+            "the ESP does not hold exactly its other files and ours",
+        ))
+    }
+}
+
+fn half_written(path: &str) -> String {
+    format!("{path}.new")
+}
+
+fn replace(dir: &Path, path: &str, content: &[u8]) -> io::Result<()> {
+    let beside = dir.join(half_written(path));
+    match fs::remove_file(&beside) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+    write_new(&beside, content)?;
+    fs::rename(&beside, dir.join(path))
 }
 
 async fn write_both(dir: &Path, files: &EspFiles<'_>, before: &Picture) -> Result<(), StepError> {

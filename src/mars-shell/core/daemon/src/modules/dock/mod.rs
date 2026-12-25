@@ -9,6 +9,7 @@ mod minimized;
 mod pace;
 mod pins;
 mod published;
+mod steam_games;
 
 use std::future;
 use std::io;
@@ -26,7 +27,7 @@ use crate::modules::hypr::socket::{self, query};
 use crate::modules::theme::settings_file::settings_path;
 use crate::modules::windows;
 use crate::util::desktop;
-use desk::Workspace;
+use desk::{DeskWindow, Workspace};
 use event::DockEvent;
 use floating::FloatingWorkspaces;
 use lineup::{Arrivals, Desk, DockApp};
@@ -35,6 +36,7 @@ use minimized::Minimized;
 use pace::Pace;
 use pins::Pins;
 use published::Published;
+use steam_games::SteamGames;
 
 const TOPIC: &str = "dock";
 const MINIMIZED_LIST: &str = "local float = hl.plugin and hl.plugin.mars_float \
@@ -152,6 +154,7 @@ struct Row {
     minimized: Minimized,
     pins: Pins,
     arrivals: Arrivals,
+    steam_games: SteamGames,
     shown: bool,
     apps: Vec<DockApp>,
     published: Published,
@@ -166,6 +169,7 @@ impl Row {
             minimized: Minimized::default(),
             pins,
             arrivals: Arrivals::default(),
+            steam_games: SteamGames::default(),
             shown: false,
             apps: Vec::new(),
             published: Published::default(),
@@ -244,14 +248,17 @@ impl Row {
                 window.focused = false;
             }
         }
+        windows.retain(DeskWindow::has_a_place_in_the_dock);
         let apps = tokio::task::spawn_blocking(desktop::installed_apps)
             .await
             .map_err(io::Error::other)?;
+        self.steam_games.look_up_new(&windows, &apps).await;
         let desk = Desk {
             workspace: workspace.id,
             windows,
             pins: self.pins.as_slice(),
             apps: &apps,
+            steam_games: &self.steam_games,
         };
         self.apps = lineup::lineup(desk, &mut self.arrivals);
         Ok(())

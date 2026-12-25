@@ -23,6 +23,7 @@ use crate::group_state::GroupState;
 use crate::group_unit::GROUP_INTERFACE;
 use crate::group_unit::GroupUnit;
 use crate::marker::Marker;
+use crate::preferences::Preferences;
 
 const RECHECK: Duration = Duration::from_secs(30);
 const WAKE_QUEUE: usize = 1;
@@ -32,6 +33,7 @@ const MARKER_SHOWN_FOR: Duration = Duration::from_mins(2);
 pub(crate) struct Reach {
     group: Option<GroupUnit>,
     group_state: GroupState,
+    preferences: Preferences,
     pairing: Arc<AtomicBool>,
     asked_again: Arc<AtomicBool>,
     marker_shown_until: Arc<StdMutex<Option<Instant>>>,
@@ -40,11 +42,16 @@ pub(crate) struct Reach {
 }
 
 impl Reach {
-    pub(crate) fn new(group: Option<GroupUnit>, user: &str) -> (Self, mpsc::Receiver<()>) {
+    pub(crate) fn new(
+        group: Option<GroupUnit>,
+        user: &str,
+        preferences: Preferences,
+    ) -> (Self, mpsc::Receiver<()>) {
         let (wake, woken) = mpsc::channel(WAKE_QUEUE);
         let reach = Self {
             group,
             group_state: GroupState::new(user),
+            preferences,
             pairing: Arc::new(AtomicBool::new(false)),
             asked_again: Arc::new(AtomicBool::new(true)),
             marker_shown_until: Arc::new(StdMutex::new(None)),
@@ -60,6 +67,10 @@ impl Reach {
 
     pub(crate) fn devices_changed(&self) {
         self.check_again();
+    }
+
+    pub(crate) fn direct_wifi_switched(&self) {
+        self.ask_again();
     }
 
     pub(crate) fn open_for_pairing(&self) {
@@ -157,7 +168,9 @@ pub(crate) async fn follow(
             .iter()
             .any(|device| device.link == Some(LinkKind::WifiDirect));
         let setup_running = reach.setup_running.lock().await;
-        let group_wanted = !*setup_running && (pairing || unreached || through_group);
+        let group_wanted = reach.preferences.direct_wifi()
+            && !*setup_running
+            && (pairing || unreached || through_group);
         if reach.asked_again.swap(false, Ordering::Relaxed) {
             group.forget_gave_up();
         }

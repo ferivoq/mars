@@ -1,5 +1,6 @@
 use std::io;
 use std::path::PathBuf;
+use std::time::Duration;
 use std::time::SystemTime;
 
 use mars_link_proto::DirectGroup;
@@ -53,6 +54,7 @@ pub struct NodeConfig {
     pub state_dir: PathBuf,
     pub name: String,
     pub direct_group: Option<DirectGroup>,
+    pub longest_between_rounds: Duration,
 }
 
 pub struct Node {
@@ -93,6 +95,7 @@ impl Node {
             beacon_sockets,
             known_subnets,
             direct_group: config.direct_group,
+            longest_between_rounds: config.longest_between_rounds,
             notices,
             events: events.clone(),
         });
@@ -111,6 +114,11 @@ impl Node {
     #[cfg(test)]
     pub(crate) fn rig(&mut self, rig: crate::hub::Rig) {
         self.hub.rig(rig);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn into_hub(self) -> Hub {
+        self.hub
     }
 }
 
@@ -142,6 +150,13 @@ impl NodeHandle {
             .send(HubEvent::Command(Command::SetDirectGroupInterface(
                 interface,
             )))
+            .await
+            .map_err(|_| Stopped)
+    }
+
+    pub async fn set_name(&self, name: String) -> Result<(), Stopped> {
+        self.events
+            .send(HubEvent::Command(Command::SetName(name)))
             .await
             .map_err(|_| Stopped)
     }
@@ -182,6 +197,19 @@ impl NodeHandle {
 
     pub async fn forget(&self, key: PublicKey) -> Result<bool, Stopped> {
         self.ask(|reply| Command::Forget { key, reply }).await
+    }
+
+    pub async fn rename(
+        &self,
+        key: PublicKey,
+        given_name: Option<String>,
+    ) -> Result<bool, Stopped> {
+        self.ask(|reply| Command::Rename {
+            key,
+            given_name,
+            reply,
+        })
+        .await
     }
 
     pub async fn send(&self, key: PublicKey, message: Vec<u8>) -> Result<bool, Stopped> {
@@ -287,6 +315,13 @@ impl NodeHandle {
     pub async fn look_now(&self) -> Result<(), Stopped> {
         self.events
             .send(HubEvent::LookNow)
+            .await
+            .map_err(|_| Stopped)
+    }
+
+    pub async fn nearby(&self, peer: PublicKey) -> Result<(), Stopped> {
+        self.events
+            .send(HubEvent::Nearby(peer))
             .await
             .map_err(|_| Stopped)
     }

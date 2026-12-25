@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # Dictation: hold the Copilot key and talk; let go and the text is typed where you are.
-# learn: Dictation: Words, snippets and recordings for dictation
+# learn: Phone and dictation: Teach dictation your words
+#   mars-dictate words add HEARD MEANT       Fix a word it gets wrong
+#   mars-dictate snippets add PHRASE TEXT    Say the phrase, and the text goes in
+#   mars-dictate file RECORDING              Turn a WAV recording into text
+#   sample: mars-dictate words add "hyper land" Hyprland
+#   prints: “hyper land” is written “Hyprland” from now on
+# Everything it takes:
 #   mars-dictate words [add HEARD MEANT | forget HEARD]   the personal word list
 #   mars-dictate snippets [add PHRASE TEXT | forget PHRASE]   say PHRASE on its own, TEXT goes in
 #   mars-dictate settings [TAB]      the Dictation window: history, words, snippets, settings

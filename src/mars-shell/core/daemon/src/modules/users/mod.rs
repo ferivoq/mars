@@ -74,8 +74,8 @@ impl Listing {
         match cmd.verb.as_str() {
             "topic.open" => self.open(ctx, &cmd.args).await,
             "topic.close" => self.close(&cmd.args),
-            "users.set_name" | "users.set_picture" | "users.password" | "users.add"
-            | "users.remove" | "users.set_admin" => self.act(ctx, cmd).await,
+            "users.set_name" | "users.set_picture" | "users.password" | "users.set_password"
+            | "users.add" | "users.remove" | "users.set_admin" => self.act(ctx, cmd).await,
             verb => cmd
                 .reply
                 .err(CmdError::unknown(format!("no command {verb}"))),

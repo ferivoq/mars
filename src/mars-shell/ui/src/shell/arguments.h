@@ -5,7 +5,8 @@
 
 #include "shell.h"
 
-struct Arguments {
+struct Arguments
+{
     Shell::Options shell;
     QString socket;
     QString app;

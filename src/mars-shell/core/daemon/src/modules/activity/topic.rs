@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 use serde_json::json;
 
+use super::busy::KeptBusy;
 use super::energy::RowEnergy;
 use super::pending::InFlight;
 use super::pending::Pending;
@@ -23,6 +24,7 @@ pub(super) struct RowsShown<'shown> {
     pub samples: &'shown [RowSample],
     pub energies: &'shown HashMap<String, RowEnergy>,
     pub in_flight: &'shown InFlight,
+    pub kept_busy: Option<&'shown KeptBusy>,
 }
 
 #[must_use]
@@ -42,7 +44,17 @@ pub(super) fn activity_json(summary: &Value, energy: &Value, shown: &RowsShown<'
             json!({"id": group.as_str(), "rows": rows})
         })
         .collect();
-    json!({"summary": summary, "energy": energy, "groups": groups})
+    json!({
+        "summary": summary,
+        "energy": energy,
+        "groups": groups,
+        "kept_busy": shown.kept_busy.map(KeptBusy::to_json),
+    })
+}
+
+#[must_use]
+pub(super) fn nothing_kept_busy() -> Value {
+    json!({ "kept_busy": null })
 }
 
 fn row_json(

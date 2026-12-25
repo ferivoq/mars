@@ -12,6 +12,9 @@ Item {
     property string leadPicture
     property url icon
     property var iconNames: null
+    property int leadSize: 0
+    property bool leadDimmed: false
+    property int leadTall: leadSize
     property string sub
     property string value
     property bool valueNum: false
@@ -23,13 +26,17 @@ Item {
     property var pickChosen
     property string size: ""
     property bool clickable: false
+    property bool focusable: false
     property bool pending: false
     property bool busy: false
     property bool held: false
     property bool indent: false
     property bool nested: false
+    property int nestedInset: Tokens.textIndent
+    property bool revealed: false
     property Component extra: null
     property Component trail: null
+    property string spokenTrail
     property Component leadControl: null
     property Component subLead: null
     property Component subTrail: null
@@ -50,6 +57,7 @@ Item {
     property string subDot: ""
     property bool detailChevron: true
     property int titleLines: 1
+    property int subLines: 1
     property int titleElide: Text.ElideRight
     property string tip
     property bool faded: false
@@ -73,7 +81,9 @@ Item {
     readonly property int belowGap: 12
     readonly property int belowDrop: 2
     readonly property int subDotGap: 7
-    readonly property int leadWidth: 28
+    readonly property int leadWidth: leadSize > 0 ? leadSize : 28
+    readonly property int leadRoom: 9
+    readonly property real wordsX: texts.x
     readonly property real evenRowNudge: 0.5
     readonly property int valueLineDrop: 1
     readonly property real fadedOpacity: 0.5
@@ -99,7 +109,7 @@ Item {
     readonly property bool hasMark: mark.a > 0
     readonly property bool emojiLead: leadClass === "flag" && lead.codePointAt(0) >= 0x1F1E6 && lead.codePointAt(0) <= 0x1F1FF
     readonly property bool titleGivenUp: editing && editReplacesTitle
-    readonly property int sep: first && !nested ? 0 : 1
+    readonly property int sep: (first && !nested) || revealed ? 0 : 1
     readonly property bool roomy: {
         for (let above = parent; above; above = above.parent) {
             const group = above as Group
@@ -111,7 +121,7 @@ Item {
         }
         return false
     }
-    readonly property real bodyHeight: Math.max(roomy && size !== "short" ? Tokens.roomyRow : size === "tall" ? heightTall : size === "short" ? heightShort : heightNormal, texts.implicitHeight + (roomy ? 2 * Tokens.roomyRowRoom : titleLines > 1 ? wrappedTitleRoom : 0), fitsTrail ? tail.trailHeight + 2 * Tokens.roomyRowRoom : 0)
+    readonly property real bodyHeight: Math.max(roomy && size !== "short" ? Tokens.roomyRow : size === "tall" ? heightTall : size === "short" ? heightShort : heightNormal, texts.implicitHeight + (roomy ? 2 * Tokens.roomyRowRoom : titleLines > 1 || subLines > 1 ? wrappedTitleRoom : 0), fitsTrail ? tail.trailHeight + 2 * Tokens.roomyRowRoom : 0, leadTall > 0 ? leadTall + 2 * leadRoom : 0)
     width: parent ? parent.width : implicitWidth
     implicitHeight: bodyHeight + sep + belowHeight + detailBox.implicitHeight
     opacity: faded && fadeTrail ? fadedOpacity : 1
@@ -119,7 +129,7 @@ Item {
 
     Rectangle {
         visible: row.sep > 0
-        x: row.indent || row.nested ? Tokens.textIndent : Tokens.pad
+        x: row.indent || row.nested ? row.nestedInset : Tokens.pad
         width: row.width - x - Tokens.pad
         height: 1
         color: Theme.alpha(Theme.fg, Tokens.divider)
@@ -140,10 +150,23 @@ Item {
         Behavior on color { ColorAnimation { duration: Tokens.stateMs } }
     }
 
+    Loader {
+        y: row.sep
+        width: row.width
+        height: row.bodyHeight
+        active: row.focusable && (row.clickable || row.pickable)
+        sourceComponent: RowKeys {
+            around: ground
+            label: [row.title, row.sub, row.spokenTrail].filter(words => words !== "").join(", ")
+            onActivated: row.activate()
+        }
+    }
+
     SettingsRowLead {
         id: leadBox
-        opacity: row.partsOpacity
-        x: row.nested ? Tokens.textIndent : Tokens.pad
+        opacity: row.leadDimmed ? row.fadedOpacity : row.partsOpacity
+        Behavior on opacity { enabled: row.leadSize > 0; NumberAnimation { duration: Tokens.stateMs } }
+        x: row.nested ? row.nestedInset : Tokens.pad
         y: row.sep
         width: visible ? row.leadWidth : 0
         height: row.bodyHeight + (row.leadBesideBelow ? row.belowHeight : 0)
@@ -154,6 +177,7 @@ Item {
         leadPicture: row.leadPicture
         icon: row.icon
         iconNames: row.iconNames
+        iconSize: row.leadSize > 0 ? row.leadSize : Tokens.leadIcon
         leadControl: row.leadControl
         emojiLead: row.emojiLead
         hasMark: row.hasMark
@@ -168,7 +192,7 @@ Item {
     SettingsRowWords {
         id: texts
         opacity: row.titleGivenUp ? 0 : row.wordsOpacity * row.partsOpacity
-        x: leadBox.visible ? leadBox.x + row.leadWidth + Tokens.pad : row.nested ? Tokens.textIndent : Tokens.pad
+        x: leadBox.visible ? leadBox.x + row.leadWidth + Tokens.pad : row.nested ? row.nestedInset : Tokens.pad
         readonly property real editLabelMost: (tail.x - x) / 2
         width: !row.editing || row.editReplacesTitle ? tail.x - x : row.editAligned ? editLabelMost : Math.min(Math.ceil(titleAdvance), editLabelMost)
         y: row.sep + (row.bodyHeight - height) / 2 + row.evenRowNudge
@@ -185,6 +209,7 @@ Item {
         subDot: row.subDot
         subDotGap: row.subDotGap
         subNum: row.subNum
+        subLines: row.subLines
         subTone: row.subTone
     }
 
@@ -247,14 +272,15 @@ Item {
             opacity: height > 0 ? Tokens.unit(detailBox.implicitHeight / height) : 0
         }
     }
+    function activate(): void {
+        if (pickable)
+            openOptions()
+        else
+            clicked()
+    }
     function openOptions(): void {
-        const listed = pickOptions.map(option => option === null ? null
-            : [option[2] || option[3] ? ["", option[0], option[2] ?? "", "", [], option[3] ?? null] : option[0], () => {
-                if (option[1] !== row.pickChosen)
-                    row.pickMade(option[1])
-            }].concat(option[1] === pickChosen ? ["current"] : []))
         pickMenu.held = row
-        pickMenu.popup(row, tail.x + tail.width / 2, sep + bodyHeight, listed, "")
+        pickMenu.popup(row, tail.x + tail.width / 2, sep + bodyHeight, pickMenu.picks(pickOptions, pickChosen, picked => row.pickMade(picked)), "")
     }
     onExpandedChanged: {
         if (expanded) {
@@ -284,10 +310,7 @@ Item {
         cursorShape: enabled ? Qt.PointingHandCursor : undefined
         onClicked: click => {
             row.clickedX = click.x
-            if (row.pickable)
-                row.openOptions()
-            else
-                row.clicked()
+            row.activate()
         }
         z: -1
     }

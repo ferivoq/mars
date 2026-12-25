@@ -30,6 +30,7 @@ const PICTURES_DIR_MODE: u32 = 0o700;
 const DND_AS_SAVED: &str = "saved";
 const GAMEMODE_TOPIC: &str = "gamemode";
 const ARRANGEMENT_TOPIC: &str = "arrangement";
+const SESSION_TOPIC: &str = "session";
 const DND_END_RECHECK: Duration = Duration::from_mins(1);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,7 +72,7 @@ impl Runner {
         let (dnd, dnd_until) = dnd_file::load(util::now_whole_s());
         ctx.state(
             "notify",
-            json!({"dnd": dnd, "dnd_until": dnd_until, "server": ServerState::Starting.as_str(), "dnd_from": DND_AS_SAVED}),
+            json!({"dnd": dnd, "dnd_until": dnd_until, "server": ServerState::Starting.as_str(), "dnd_from": DND_AS_SAVED, "while_locked": 0}),
         );
         let bus = bus::start(serving(&ctx)).await?;
         let pictures_dir = ctx.opts.dir.join("notify");
@@ -104,8 +105,12 @@ impl Runner {
 
     pub(super) async fn run(mut self) -> anyhow::Result<()> {
         let mut shown_rx = self.ctx.shown();
-        let mut holders = self.ctx.hub.follow(&[GAMEMODE_TOPIC, ARRANGEMENT_TOPIC]);
+        let mut holders = self
+            .ctx
+            .hub
+            .follow(&[GAMEMODE_TOPIC, ARRANGEMENT_TOPIC, SESSION_TOPIC]);
         self.hold_new_notes();
+        self.count_while_locked();
         self.center_shown = shown_rx.borrow().contains(CENTER_SURFACE);
         self.center.set_panel_open(self.center_shown);
         let mut name_lost = zbus::fdo::DBusProxy::new(&self.bus.conn)
@@ -140,7 +145,10 @@ impl Runner {
                         self.center.set_panel_open(shown);
                     }
                 }
-                _ = holders.changed_topics() => self.hold_new_notes(),
+                _ = holders.changed_topics() => {
+                    self.hold_new_notes();
+                    self.count_while_locked();
+                }
                 Some(hooked) = self.hook_answers.recv() => self.hook_answered(hooked).await,
                 Some(signal) = name_lost.next() => self.name_lost(&signal),
             }
@@ -166,6 +174,15 @@ impl Runner {
             });
         self.center
             .set_holding_new_notes(for_a_game || while_mirroring);
+    }
+
+    fn count_while_locked(&mut self) {
+        let locked = self
+            .ctx
+            .hub
+            .get(SESSION_TOPIC)
+            .is_some_and(|session| session["compositor_locked"] == true);
+        self.center.set_locked(locked);
     }
 
     fn name_lost(&mut self, signal: &zbus::fdo::NameLost) {
@@ -374,7 +391,7 @@ impl Runner {
         self.ctx.list("notify.toasts", toasts.collect());
         self.ctx.state(
             "notify",
-            json!({"dnd": self.center.dnd, "dnd_until": self.dnd_until, "server": self.server.as_str(), "dnd_from": self.dnd_from}),
+            json!({"dnd": self.center.dnd, "dnd_until": self.dnd_until, "server": self.server.as_str(), "dnd_from": self.dnd_from, "while_locked": self.center.arrived_while_locked()}),
         );
     }
 }

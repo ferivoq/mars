@@ -17,7 +17,8 @@ using CreateImage = PFNEGLCREATEIMAGEKHRPROC;
 using DestroyImage = PFNEGLDESTROYIMAGEKHRPROC;
 using ImageTargetTexture = void (*)(unsigned int target, void *image);
 
-struct EglCalls {
+struct EglCalls
+{
     CreateImage create = nullptr;
     DestroyImage destroy = nullptr;
     ImageTargetTexture bind = nullptr;
@@ -46,17 +47,19 @@ constexpr std::array<std::array<EGLint, 5>, 4> kPlaneAttributes{{
 
 std::vector<EGLint> imageAttributes(const DmabufPlanes &planes)
 {
-    std::vector<EGLint> attributes{EGL_WIDTH, EGLint(planes.width), EGL_HEIGHT,
-                                   EGLint(planes.height), EGL_LINUX_DRM_FOURCC_EXT,
+    std::vector<EGLint> attributes{EGL_WIDTH,
+                                   EGLint(planes.width),
+                                   EGL_HEIGHT,
+                                   EGLint(planes.height),
+                                   EGL_LINUX_DRM_FOURCC_EXT,
                                    EGLint(planes.fourcc)};
     for (int i = 0; i < planes.count; ++i) {
         const auto &names = kPlaneAttributes[size_t(i)];
-        attributes.insert(attributes.end(),
-                          {names[0], planes.fds[size_t(i)], names[1],
-                           EGLint(planes.offsets[size_t(i)]), names[2],
-                           EGLint(planes.strides[size_t(i)]), names[3],
-                           EGLint(planes.modifier & 0xffffffff), names[4],
-                           EGLint(planes.modifier >> 32)});
+        attributes.insert(attributes.end(), {names[0], planes.fds[size_t(i)], names[1],
+                                             EGLint(planes.offsets[size_t(i)]), names[2],
+                                             EGLint(planes.strides[size_t(i)]), names[3],
+                                             EGLint(planes.modifier & 0xffffffff), names[4],
+                                             EGLint(planes.modifier >> 32)});
     }
     attributes.push_back(EGL_NONE);
     return attributes;
@@ -64,7 +67,10 @@ std::vector<EGLint> imageAttributes(const DmabufPlanes &planes)
 
 }
 
-DmabufTextures::~DmabufTextures() { clear(); }
+DmabufTextures::~DmabufTextures()
+{
+    clear();
+}
 
 QSGTexture *DmabufTextures::forBuffer(quint32 id, const DmabufPlanes &planes, QQuickWindow *window)
 {
@@ -76,8 +82,8 @@ QSGTexture *DmabufTextures::forBuffer(quint32 id, const DmabufPlanes &planes, QQ
         return nullptr;
     m_eglDisplay = eglGetCurrentDisplay();
     const std::vector<EGLint> attributes = imageAttributes(planes);
-    EGLImageKHR image = egl.create(m_eglDisplay, EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, nullptr,
-                                   attributes.data());
+    EGLImageKHR image =
+        egl.create(m_eglDisplay, EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, nullptr, attributes.data());
     if (image == EGL_NO_IMAGE_KHR) {
         std::fprintf(stderr, "mars-ui: capture: the GPU can't show a captured buffer (%#x)\n",
                      eglGetError());

@@ -27,6 +27,7 @@ pub(crate) enum HubEvent {
         place: Option<String>,
     },
     LookNow,
+    Nearby(PublicKey),
     Datagram {
         bytes: Vec<u8>,
         from: SocketAddr,
@@ -78,6 +79,11 @@ pub(crate) enum Command {
         key: PublicKey,
         reply: oneshot::Sender<bool>,
     },
+    Rename {
+        key: PublicKey,
+        given_name: Option<String>,
+        reply: oneshot::Sender<bool>,
+    },
     Send {
         key: PublicKey,
         message: Vec<u8>,
@@ -100,4 +106,5 @@ pub(crate) enum Command {
     },
     JoinReaching(oneshot::Sender<bool>),
     SetDirectGroupInterface(Option<String>),
+    SetName(String),
 }

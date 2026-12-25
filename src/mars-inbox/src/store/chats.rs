@@ -6,6 +6,8 @@ use rusqlite::{OptionalExtension, Transaction, params};
 
 use super::{Store, now_ms, preview};
 
+const UNARCHIVES: &str = "unarchives";
+
 #[derive(Clone, Copy, Default)]
 pub(crate) struct ChatFacts<'a> {
     pub(crate) name: Option<&'a str>,
@@ -277,6 +279,32 @@ impl Store {
         .ok()
         .flatten()
         .unwrap_or(false)
+    }
+
+    pub(crate) fn is_archived(&self, chat: &str) -> bool {
+        let db = lock(&self.db);
+        db.query_row(
+            "SELECT archived FROM chats WHERE id = ?1",
+            params![chat],
+            |row| row.get(0),
+        )
+        .unwrap_or(false)
+    }
+
+    pub(crate) fn set_unarchives(&self, unarchives: bool) -> Result<()> {
+        self.set_meta(UNARCHIVES, if unarchives { "1" } else { "0" })
+    }
+
+    pub(crate) fn unarchive_for_message(&self, chat: &str) -> Result<bool> {
+        if self.meta(UNARCHIVES).as_deref() != Some("1") {
+            return Ok(false);
+        }
+        let db = lock(&self.db);
+        let left = db.execute(
+            "UPDATE chats SET archived = 0 WHERE id = ?1 AND archived = 1",
+            params![chat],
+        )?;
+        Ok(left > 0)
     }
 
     pub(crate) fn quiet_groups(&self) {

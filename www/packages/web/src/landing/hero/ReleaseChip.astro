@@ -1,0 +1,21 @@
+---
+import { release } from "~/data/release";
+import { Icon } from "~/ui/Icon";
+---
+
+<a
+	href="#download"
+	class="squircle group inline-flex items-center gap-2.5 rounded-full bg-dust/[0.04] py-1.5 pr-3 pl-1.5 font-mono text-[0.8125rem] text-dust-2 ring-1 ring-hairline transition-colors ring-inset hover:bg-dust/[0.08] hover:text-dust"
+>
+	<span
+		class="rounded-full bg-sky px-2 py-0.5 text-[0.6875rem] font-semibold tracking-[0.12em] text-space uppercase"
+	>
+		New
+	</span>
+	Mars {release.version} is here
+	<Icon
+		name="arrowRight"
+		size={15}
+		class="transition-transform group-hover:translate-x-0.5"
+	/>
+</a>

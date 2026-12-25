@@ -1,4 +1,7 @@
+import contextlib
+import io
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -17,8 +20,13 @@ PACMAN_HOOK = support.REPO / "root/etc/pacman.d/hooks/mars-browsers.hook"
 
 class BrowserHook(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.root)
+        self.addCleanup(os.umask, os.umask(0o022))
+        for name, value in (("TOP", self.root), ("OWNER", os.getuid())):
+            patcher = mock.patch.object(hook, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
         self.firefox = self.root / "usr/lib/firefox"
         self.zen = self.root / "opt/zen-browser-bin"
         for browser in (self.firefox, self.zen):
@@ -137,6 +145,65 @@ class BrowserHook(unittest.TestCase):
         self.initial.write_text("{}")
         hook.apply()
         self.assertEqual(self.initial.read_text(), "{}")
+
+    def run_it(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(hook.sys, "argv", ["browser-hook", *args]), \
+                mock.patch.object(hook.os, "geteuid", lambda: 0), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = hook.main()
+        return code, out.getvalue(), err.getvalue()
+
+    def assert_only_firefox_refused(self, why):
+        self.assertIn(why, self.run_it("check")[2])
+        code, _, err = self.run_it()
+        self.assertEqual(code, 1)
+        self.assertIn(why, err)
+        self.assertTrue((self.zen / "mars.cfg").is_file())
+        self.assertTrue(self.initial.is_file())
+        code, out, _ = self.run_it("check")
+        self.assertEqual((code, out), (0, ""), "check lists only what apply can clear")
+
+    def test_a_browser_others_can_write_to_is_left_alone_and_the_rest_get_theirs(self):
+        self.install_chromium()
+        for folder in (self.firefox, self.firefox / "defaults", self.firefox / "defaults/pref"):
+            with self.subTest(folder=folder):
+                (self.firefox / "mars.cfg").unlink(missing_ok=True)
+                folder.chmod(0o777)
+                self.assert_only_firefox_refused(f"{folder} can be changed by other users")
+                self.assertFalse((self.firefox / "mars.cfg").exists())
+                folder.chmod(0o755)
+
+    def test_a_linked_folder_is_left_alone_wherever_it_leads(self):
+        self.install_chromium()
+        elsewhere = self.root / "elsewhere"
+        shutil.move(self.firefox / "defaults/pref", elsewhere)
+        (elsewhere / "mars.js").unlink()
+        (self.firefox / "defaults/pref").symlink_to(elsewhere)
+        self.assert_only_firefox_refused("defaults/pref is a link")
+        self.assertFalse((elsewhere / "mars.js").exists())
+
+    def test_a_link_at_our_file_is_replaced_not_written_through(self):
+        secret = self.root / "secret"
+        secret.write_text("precious")
+        (self.firefox / "mars.cfg").symlink_to(secret)
+        self.assertEqual(self.run_it()[0], 0)
+        self.assertFalse((self.firefox / "mars.cfg").is_symlink())
+        self.assertEqual(secret.read_text(), "precious")
+
+    def test_nothing_is_removed_from_a_folder_others_can_write_to(self):
+        self.gone.mkdir(parents=True)
+        (self.gone / "mars.cfg").write_text(hook.CFG_JS)
+        self.gone.chmod(0o777)
+        self.assertEqual(self.run_it()[0], 1)
+        self.assertTrue((self.gone / "mars.cfg").exists())
+
+    def test_someones_folder_with_nothing_of_a_browser_in_it_is_no_news(self):
+        self.run_it()
+        self.gone.mkdir(parents=True)
+        self.gone.chmod(0o777)
+        self.assertEqual(self.run_it(), (0, "", ""))
+        self.assertTrue(self.gone.exists())
 
 
 if __name__ == "__main__":

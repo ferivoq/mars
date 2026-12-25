@@ -38,8 +38,8 @@ else
 fi
 echo "$release" >"$work/release"
 
-# The Arch snapshot Mars's packages are built against: its day is in the current mars-snapshot
-# package of [mars], read with a database of its own (the builder's stays untouched) and its
+# The Arch snapshot Mars's packages are built against: its day is the version of the current
+# mars-snapshot package of [mars], read with a database of its own (the builder's stays untouched) and its
 # signature checked against the builder's keyring. Mars's packages pin exact Arch versions, so
 # the root's Arch packages come from that day only, never the live mirrors
 probe=$work/snapshot-probe
@@ -54,9 +54,8 @@ snapshot_packages=("$probe"/cache/mars-snapshot-*.pkg.tar.zst)
   die "[mars] gave no single mars-snapshot package: ${snapshot_packages[*]}"
 bsdtar -xOf "${snapshot_packages[0]}" etc/pacman.d/mars-snapshot >"$snapshot" ||
   die "mars-snapshot holds no etc/pacman.d/mars-snapshot"
-servers=$(grep -v '^[[:space:]]*\(#\|$\)' "$snapshot" || true)
-[[ $servers =~ ^'Server = https://archive.archlinux.org/repos/'[0-9]{4}/[0-9]{2}/[0-9]{2}/'$repo/os/$arch'$ ]] ||
-  die "mars-snapshot names no single Arch Archive day: $servers"
+day=$(bsdtar -xOf "${snapshot_packages[0]}" .PKGINFO | sed -n 's/^pkgver = //p' | snapshot_day)
+[ -n "$day" ] || die "mars-snapshot's version names no day: $(basename "${snapshot_packages[0]}")"
 rm -rf "$probe"
 
 # The build's pacman.conf: [mars] above Arch's repositories, so a package both have comes from
@@ -67,7 +66,8 @@ rm -rf "$probe"
   printf '%s\n' '[options]' 'Architecture = auto' 'SigLevel = Required' 'LocalFileSigLevel = Required' \
     'ParallelDownloads = 5' "HookDir = $root/etc/pacman.d/hooks" '' '[mars]' 'SigLevel = Required' "Include = $mars_mirrorlist"
   for repo in core extra multilib; do
-    printf '\n%s\n' "[$repo]" 'SigLevel = Required DatabaseOptional' "Include = $snapshot"
+    printf '\n%s\n' "[$repo]" 'SigLevel = Required DatabaseOptional' \
+      "Server = https://archive.archlinux.org/repos/$day/\$repo/os/\$arch"
   done
 } >"$conf"
 
@@ -119,6 +119,12 @@ cmp -s "$snapshot" "$root/etc/pacman.d/mars-snapshot" ||
 grep -qs '^[[:space:]]*Theme[[:space:]]*=[[:space:]]*mars[[:space:]]*$' "$root/etc/plymouth/plymouthd.conf" ||
   die "the root's plymouthd.conf doesn't choose the mars splash"
 [ -f "$root/usr/share/plymouth/themes/mars/mars.plymouth" ] || die "the root has no mars splash theme: mars-plymouth is missing"
+# The Inbox, the phone link and dictation: ISOs once shipped without them, as mars only listed
+# them as optdepends, which pacstrap never installs
+for file in usr/bin/mars-inbox usr/lib/mars/libexec/mars-link usr/share/mars/link/mars-link.apk \
+  usr/lib/mars/dictate/install.sh; do
+  [ -f "$root/$file" ] || die "the root has no /$file"
+done
 # The firewall on from the first boot: mars-system's install script turns it on, which needs ufw
 # installed before it (mars-system depends on it)
 grep -qx 'ENABLED=yes' "$root/etc/ufw/ufw.conf" && [ -L "$root/etc/systemd/system/multi-user.target.wants/ufw.service" ] ||

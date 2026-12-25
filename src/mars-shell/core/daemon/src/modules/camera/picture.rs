@@ -2,14 +2,14 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
-use super::knob::{DEFAULT_FPS, FPS_CHOICES, KNOB_COUNT, Knob};
+use super::knob::{KNOB_COUNT, Knob};
 
-pub(super) const FPS_KEY: &str = "fps";
+const OLD_EXPOSURE_KEY: &str = "exposure";
+const BRIGHTNESS_PER_EXPOSURE_STEP: i64 = 10;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Picture {
     values: [i64; KNOB_COUNT],
-    pub fps: i64,
 }
 
 impl Default for Picture {
@@ -18,39 +18,35 @@ impl Default for Picture {
         for knob in Knob::ALL {
             values[knob.index()] = knob.range().neutral;
         }
-        Picture {
-            values,
-            fps: DEFAULT_FPS,
-        }
+        Picture { values }
     }
-}
-
-#[must_use]
-pub(super) fn is_an_fps_choice(fps: i64) -> bool {
-    FPS_CHOICES.contains(&fps)
 }
 
 impl Picture {
     #[must_use]
-    pub(super) fn from_numbers(numbers: &BTreeMap<String, i64>, fps: Option<i64>) -> Picture {
+    pub(super) fn from_numbers(numbers: &BTreeMap<String, i64>) -> Picture {
         let mut picture = Picture::default();
         for (key, &value) in numbers {
             if let Some(knob) = Knob::named(key) {
                 picture.set(knob, value);
             }
         }
-        if let Some(fps) = fps.filter(|&fps| is_an_fps_choice(fps)) {
-            picture.fps = fps;
-        }
         picture
     }
 
     #[must_use]
-    pub(super) fn with(changes: &[(Knob, i64)], fps: i64) -> Picture {
-        let mut picture = Picture {
-            fps,
-            ..Picture::default()
-        };
+    pub(super) fn with_old_exposure(mut self, numbers: &BTreeMap<String, i64>) -> Picture {
+        if let Some(steps) = numbers.get(OLD_EXPOSURE_KEY) {
+            let lighter = steps.saturating_mul(BRIGHTNESS_PER_EXPOSURE_STEP);
+            let brightness = self.value(Knob::Brightness).saturating_add(lighter);
+            self.set(Knob::Brightness, brightness);
+        }
+        self
+    }
+
+    #[must_use]
+    pub(super) fn with(changes: &[(Knob, i64)]) -> Picture {
+        let mut picture = Picture::default();
         for &(knob, value) in changes {
             picture.set(knob, value);
         }
@@ -75,13 +71,6 @@ impl Picture {
     }
 
     #[must_use]
-    pub(super) fn values_with_fps(&self) -> Vec<(String, i64)> {
-        let mut numbers = self.values();
-        numbers.push((FPS_KEY.to_string(), self.fps));
-        numbers
-    }
-
-    #[must_use]
     pub(super) fn values_json(&self) -> Value {
         let values: Map<String, Value> = self
             .values()
@@ -89,5 +78,26 @@ impl Picture {
             .map(|(key, value)| (key, Value::from(value)))
             .collect();
         Value::Object(values)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_old_exposure_reads_as_brightness() {
+        let read = |numbers: &[(&str, i64)]| {
+            let numbers = numbers
+                .iter()
+                .map(|(key, value)| ((*key).to_string(), *value))
+                .collect();
+            Picture::from_numbers(&numbers)
+                .with_old_exposure(&numbers)
+                .value(Knob::Brightness)
+        };
+        assert_eq!(read(&[("exposure", 2), ("brightness", 5)]), 25);
+        assert_eq!(read(&[("exposure", -3), ("brightness", -40)]), -50);
+        assert_eq!(read(&[("exposure", 0)]), 0);
     }
 }

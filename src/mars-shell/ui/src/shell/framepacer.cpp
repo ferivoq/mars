@@ -55,9 +55,7 @@ void FramePacer::attachIf(QQuickWindow *window, Latency latency)
     new FramePacer(window, holds ? Holds::UpdateRequests : Holds::Nothing);
 }
 
-FramePacer::FramePacer(QQuickWindow *window, Holds holds)
-    : QObject(window)
-    , m_window(window)
+FramePacer::FramePacer(QQuickWindow *window, Holds holds) : QObject(window), m_window(window)
 {
     reportSyncs();
     if (holds == Holds::UpdateRequests)
@@ -172,8 +170,8 @@ bool FramePacer::holdUntilLate()
     if (m_lateRelease.isActive())
         return true;
     const double refresh = refreshMs();
-    const bool framesFollow = m_sinceFrameEnded.isValid()
-        && m_sinceFrameEnded.elapsed() < refresh * kFramesFollowWithinRefreshes;
+    const bool framesFollow = m_sinceFrameEnded.isValid() &&
+                              m_sinceFrameEnded.elapsed() < refresh * kFramesFollowWithinRefreshes;
     if (!framesFollow)
         return false;
     const auto margin = double(MeasurementSwitches::get().lateSyncMargin.count());

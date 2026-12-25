@@ -11,3 +11,115 @@ description = [
 developer = "Mars"
 homepage = "https://getmars.dev"
 keywords = ["claude", "claude code", "ai", "agent", "sessions", "extension"]
+
+[[app]]
+app = "mars-ext-galaxy-buds"
+package = "mars-ext-galaxy-buds"
+name = "Galaxy Buds"
+summary = "Noise control and settings for Samsung Galaxy Buds"
+description = [
+    "Adds a page for your Samsung Galaxy Buds to the Bluetooth panel, with their battery and settings.",
+    "• Noise canceling, ambient sound and their levels\n• Equalizer and left/right balance\n• Touch and pinch controls, and what touch and hold does\n• Ring an earbud to find it",
+    "Made for Galaxy Buds2, Buds2 Pro, Buds3 Pro, Buds4, Buds4 Pro and Buds FE. The page shows only the settings your model has.",
+]
+developer = "Mars"
+homepage = "https://getmars.dev"
+keywords = ["samsung", "galaxy buds", "earbuds", "bluetooth", "extension"]
+
+[[app]]
+app = "mars-ext-sony-headphones"
+package = "mars-ext-sony-headphones"
+name = "Sony Headphones"
+summary = "Noise control and settings for Sony headphones and earbuds"
+description = [
+    "Adds a page for your Sony headphones and earbuds to the Bluetooth panel, with their battery and settings.",
+    "• Noise canceling and ambient sound\n• Equalizer and DSEE\n• Speak-to-Chat\n• Pausing when taken off, and turning off automatically",
+    "Made for models such as WH-1000XM3 to XM6, WF-1000XM3 to XM5, LinkBuds and ULT WEAR. The page shows only the settings your model has.",
+]
+developer = "Mars"
+homepage = "https://getmars.dev"
+keywords = ["sony", "wh-1000xm", "wf-1000xm", "linkbuds", "headphones", "earbuds", "bluetooth", "extension"]
+
+[[app]]
+app = "mars-ext-bose-audio"
+package = "mars-ext-bose-audio"
+name = "Bose"
+summary = "Noise cancellation and settings for Bose headphones and earbuds"
+description = [
+    "Adds a page for your Bose headphones and earbuds to the Bluetooth panel, with their battery and settings.",
+    "• Listening modes and noise cancellation level\n• Bass, mid and treble\n• Self voice, voice prompts and multipoint\n• When the headphones turn off by themselves",
+    "Made for models such as QuietComfort 35 II, QuietComfort 45, QuietComfort Ultra (2nd Gen) and Ultra Open Earbuds. The page shows only the settings your model has.",
+]
+developer = "Mars"
+homepage = "https://getmars.dev"
+keywords = ["bose", "quietcomfort", "headphones", "earbuds", "bluetooth", "extension"]
+
+[[app]]
+app = "mars-ext-soundcore"
+package = "mars-ext-soundcore"
+name = "Soundcore"
+summary = "Noise cancellation and settings for Anker Soundcore audio"
+description = [
+    "Adds a page for your Anker Soundcore earbuds and headphones to the Bluetooth panel, with their battery and settings.",
+    "• Noise cancellation and transparency modes\n• Equalizer presets\n• Wearing detection and touch tones",
+    "Made for Liberty 4 NC, Liberty 3 Pro, Liberty Air 2 Pro, Life Q30 and Q20i. The page shows only the settings your model has.",
+]
+developer = "Mars"
+homepage = "https://getmars.dev"
+keywords = ["anker", "soundcore", "liberty", "headphones", "earbuds", "bluetooth", "extension"]
+
+[[app]]
+app = "mars-ext-nothing-audio"
+package = "mars-ext-nothing-audio"
+name = "Nothing Audio"
+summary = "Noise control and settings for Nothing and CMF audio"
+description = [
+    "Adds a page for your Nothing and CMF earbuds and headphones to the Bluetooth panel, with their battery and settings.",
+    "• Noise cancellation and transparency\n• Equalizer and bass level\n• Low lag mode and in-ear detection\n• Ring an earbud to find it",
+    "Made for models such as Nothing Ear, Ear (a), Ear (3), Headphone (1), CMF Buds 2 and Buds Pro 2. The page shows only the settings your model has.",
+]
+developer = "Mars"
+homepage = "https://getmars.dev"
+keywords = ["nothing", "cmf", "nothing ear", "headphones", "earbuds", "bluetooth", "extension"]
+
+[[app]]
+app = "mars-ext-huawei-audio"
+package = "mars-ext-huawei-audio"
+name = "Huawei Audio"
+summary = "Noise control and settings for Huawei and HONOR earbuds"
+description = [
+    "Adds a page for your Huawei FreeBuds, FreeClip and FreeLace, and HONOR Earbuds to the Bluetooth panel, with their battery and settings.",
+    "• Noise canceling and awareness modes\n• Equalizer\n• Gestures and wear detection\n• Low latency, or sound quality first",
+    "Made for models such as FreeBuds Pro, FreeBuds 5i to 7i, FreeBuds SE, FreeClip and FreeLace Pro 2. The page shows only the settings your model has.",
+]
+developer = "Mars"
+homepage = "https://getmars.dev"
+keywords = ["huawei", "honor", "freebuds", "freeclip", "earbuds", "bluetooth", "extension"]
+
+[[app]]
+app = "mars-ext-marshall"
+package = "mars-ext-marshall"
+name = "Marshall"
+summary = "Sound modes and settings for Marshall speakers and headphones"
+description = [
+    "Adds a page for your Marshall speakers, headphones and earbuds to the Bluetooth panel, with their battery and settings.",
+    "• Sound modes and equalizer\n• Stack mode, to play on several speakers at once\n• Noise cancellation and transparency on headphones that have it\n• Night mode, placement and battery preservation",
+    "Made for models such as Emberton II and III, Willen, Middleton, Acton III, Stanmore III, Major V and Motif II A.N.C. The page shows only the settings your model has.",
+]
+developer = "Mars"
+homepage = "https://getmars.dev"
+keywords = ["marshall", "emberton", "speaker", "headphones", "bluetooth", "extension"]
+
+[[app]]
+app = "mars-ext-playstation"
+package = "mars-ext-playstation"
+name = "PlayStation"
+summary = "Light, vibration and power settings for PlayStation controllers"
+description = [
+    "Adds a page for your PlayStation controller to the Bluetooth panel. Your settings return each time it connects.",
+    "• Light bar colour and brightness, or the colour of your theme\n• Player lights\n• Vibration strength\n• Turning off when nobody is using it",
+    "Made for the DualSense and DualSense Edge, over Bluetooth or a cable once paired.",
+]
+developer = "Mars"
+homepage = "https://getmars.dev"
+keywords = ["playstation", "dualsense", "ps5", "controller", "gamepad", "bluetooth", "extension"]

@@ -38,6 +38,13 @@ Item {
     function keyed(label: string, keys: list<string>): var {
         return ["", label, "", "", keys]
     }
+    function picks(options: var, chosen: var, picked: var): var {
+        return options.map(option => option === null ? null
+            : [option[2] || option[3] ? ["", option[0], option[2] ?? "", "", [], option[3] ?? null] : option[0], () => {
+                if (option[1] !== chosen)
+                    picked(option[1])
+            }].concat(option[1] === chosen ? ["current"] : []))
+    }
     function under(item: Item, list: var, head: string): void {
         popup(item, item.width / 2, item.height, list, head)
     }

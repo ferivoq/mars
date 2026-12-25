@@ -4,23 +4,26 @@ use std::path::{Path, PathBuf};
 use toml_edit::{DocumentMut, Item, Table};
 
 use super::file_access::document;
+use super::game_mode::game_mode_in;
 use super::keys::{
-    APPS, BAR, BAR_BACKGROUND, BAR_END, BAR_LOGO, BAR_NUMBERING, BAR_SHAPE, BAR_SHORTCUTS,
+    APPS, BAR, BAR_BACKGROUND, BAR_END, BAR_LOGO, BAR_NUMBERING, BAR_OFF, BAR_SHAPE, BAR_SHORTCUTS,
     BAR_SOLID, BAR_START, BAR_WORKSPACES, BAR_ZERO_ICON, BATTERY, BATTERY_SAVER_BELOW,
     BATTERY_WARN_AT, BROWSER, CAMERA, CAMERA_EACH, CAMERA_FPS, CAMERA_ORDER, CAMERA_OWN_PRESETS,
-    CAMERA_PRESET, CAMERA_SELECTED, CAMERA_VALUES, CLOCK, CLOCK_HOURS24, CODE_FONT, CORNER_LEVEL,
-    CORNER_WEBSITES, CORNERS, FILE_MANAGER, FILES, FINGERPRINT, FINGERPRINT_NAMES,
-    FINGERPRINT_UNLOCK, FLOATING_SNAP, FOCUS_FOLLOWS_POINTER, FOLLOW_THEME, FONT_FAMILY, FONT_ID,
-    FONT_SIZE, FONTS, GAME_MODE, GLASS, GLASS_BEND, GLASS_BLUR, GLASS_DARKEN, GLASS_FOCUSED,
-    GLASS_OTHERS, GLASS_RIM, HOLD_NOTIFICATIONS, ICON_COLOR, IDLE, IDLE_BATTERY_TIMES,
-    IDLE_CHARGER_TIMES, IDLE_DIM, IDLE_LID, IDLE_LOCK, IDLE_SCREEN_OFF, IDLE_SLEEP, KEEP_AWAKE,
-    LAYOUT, MUTE_CLICKS, NIGHTLIGHT, NIGHTLIGHT_FROM, NIGHTLIGHT_LATITUDE, NIGHTLIGHT_LONGITUDE,
-    NIGHTLIGHT_SCHEDULE, NIGHTLIGHT_TO, NIGHTLIGHT_WARMTH, NOTIFICATIONS_VOLUME, OVERLAY,
-    PANEL_BEND, PANEL_DARKEN, PANEL_EDGE, PANEL_GLASS, PANEL_GROUND, PANEL_RIM,
-    PERFORMANCE_ON_BATTERY, POINTER, POINTER_COLOUR, POINTER_FILL, POINTER_OUTLINE, POINTER_SIZE,
-    POINTER_THEME, PRESS, PROMPT, RENDER_SCALE, SCROLLING_FOCUS, SITE, SITES, SOLID_APPS, SOUNDS,
-    SPACING, SYSTEM_VOLUME, TERMINAL, TEXT_FONT, THEME, THROW, THROW_CARRY, TILING_NEW_WINDOW,
-    TRANSLUCENT, UPSCALE, WALLPAPER, WINDOWS,
+    CAMERA_PRESET, CAMERA_SELECTED, CAMERA_VALUES, CLOCK, CLOCK_CITY, CLOCK_HOURS24,
+    CLOCK_WEEK_START, CODE_FONT, CORNER_LEVEL, CORNER_WEBSITES, CORNERS, FILE_MANAGER, FILES,
+    FINGERPRINT, FINGERPRINT_NAMES, FINGERPRINT_UNLOCK, FLOATING_SNAP, FOCUS_FOLLOWS_POINTER,
+    FOLLOW_THEME, FONT_FAMILY, FONT_ID, FONT_SIZE, FONTS, GAME_MODE, GLASS, GLASS_BEND, GLASS_BLUR,
+    GLASS_DARKEN, GLASS_FOCUSED, GLASS_OTHERS, GLASS_RIM, ICON_COLOR, IDLE, IDLE_BATTERY_TIMES,
+    IDLE_CHARGER_TIMES, IDLE_DIM, IDLE_LID, IDLE_LOCK, IDLE_ONCE_LOCKED, IDLE_POWER_BUTTON,
+    IDLE_SCREEN_OFF, IDLE_SLEEP, INPUT, INPUT_NUM_LOCK, INPUT_NUMBER_PAD, INPUT_SWAP_ALT_SUPER,
+    INPUT_TOUCHPAD_SENSITIVITY, LAYOUT, LOCK_SCREEN, LOCK_SCREEN_MESSAGE, LOCK_SCREEN_MUSIC,
+    LOCK_SCREEN_NOTIFICATIONS, NIGHTLIGHT, NIGHTLIGHT_FROM, NIGHTLIGHT_LATITUDE,
+    NIGHTLIGHT_LONGITUDE, NIGHTLIGHT_SCHEDULE, NIGHTLIGHT_TO, NIGHTLIGHT_WARMTH,
+    NOTIFICATIONS_VOLUME, PANEL_BEND, PANEL_DARKEN, PANEL_EDGE, PANEL_GLASS, PANEL_GROUND,
+    PANEL_RIM, POINTER, POINTER_COLOUR, POINTER_FILL, POINTER_OUTLINE, POINTER_SIZE, POINTER_THEME,
+    PRESS, PROMPT, SCROLLING_FOCUS, SITE, SITES, SOLID_APPS, SOUNDS, SPACING, SYSTEM_VOLUME,
+    TERMINAL, TEXT_FONT, THEME, THROW, THROW_CARRY, TILING_NEW_WINDOW, TRANSLUCENT, WALLPAPER,
+    WINDOWS,
 };
 use super::table_values::{
     favourites_in, flag_in, flags_of, flags_under, integer_in, integers_in, number_in, picks_in,
@@ -30,10 +33,10 @@ use super::text_size::TextSize;
 use super::types::{
     AppsSetting, BarSetting, BatterySetting, BrowserSetting, CameraChoice, CameraSetting,
     ClockSetting, CornersSetting, DEFAULT_NOTIFICATIONS_VOLUME, DEFAULT_SYSTEM_VOLUME,
-    EFFECT_PERCENTS, FilesSetting, FingerprintSetting, FontChoice, FontsSetting, GameModeSetting,
-    IconColor, IdleSetting, IdleTimes, NightlightSetting, PointerSetting, Settings, SettingsError,
-    SoundsSetting, TerminalSetting, ThemeChoice, WallpaperEffects, WallpaperSetting,
-    WindowsSetting,
+    EFFECT_PERCENTS, FilesSetting, FingerprintSetting, FontChoice, FontsSetting, IconColor,
+    IdleSetting, IdleTimes, InputSetting, LockScreenSetting, NightlightSetting, PointerSetting,
+    Settings, SettingsError, SoundsSetting, TerminalSetting, ThemeChoice, WallpaperEffects,
+    WallpaperSetting, WindowsSetting,
 };
 
 pub fn read_settings(path: &Path) -> Result<Settings, SettingsError> {
@@ -105,14 +108,30 @@ pub(super) fn settings_in(document: &DocumentMut) -> Settings {
         corners: corners_in(document.get(CORNERS).and_then(Item::as_table)),
         pointer: pointer_in(document.get(POINTER).and_then(Item::as_table)),
         bar: bar_in(document.get(BAR).and_then(Item::as_table)),
-        clock: ClockSetting {
-            hours24: flag_in(document.get(CLOCK).and_then(Item::as_table), CLOCK_HOURS24)
-                .unwrap_or(ClockSetting::default().hours24),
-        },
+        clock: clock_in(document.get(CLOCK).and_then(Item::as_table)),
         idle: idle_in(document.get(IDLE).and_then(Item::as_table)),
+        lock_screen: lock_screen_in(document.get(LOCK_SCREEN).and_then(Item::as_table)),
         battery: battery_in(document.get(BATTERY).and_then(Item::as_table)),
         nightlight: nightlight_in(document.get(NIGHTLIGHT).and_then(Item::as_table)),
         fingerprint: fingerprint_in(document.get(FINGERPRINT).and_then(Item::as_table)),
+        input: input_in(document.get(INPUT).and_then(Item::as_table)),
+    }
+}
+
+fn clock_in(table: Option<&Table>) -> ClockSetting {
+    ClockSetting {
+        hours24: flag_in(table, CLOCK_HOURS24).unwrap_or(ClockSetting::default().hours24),
+        week_start: text_in(table, CLOCK_WEEK_START),
+        city: text_in(table, CLOCK_CITY),
+    }
+}
+
+fn input_in(table: Option<&Table>) -> InputSetting {
+    InputSetting {
+        num_lock: flag_in(table, INPUT_NUM_LOCK).unwrap_or_default(),
+        number_pad: flag_in(table, INPUT_NUMBER_PAD).unwrap_or_default(),
+        swap_alt_super: text_in(table, INPUT_SWAP_ALT_SUPER),
+        touchpad_sensitivity: number_in(table, INPUT_TOUCHPAD_SENSITIVITY),
     }
 }
 
@@ -180,12 +199,24 @@ pub(super) fn nightlight_in(table: Option<&Table>) -> NightlightSetting {
 }
 
 pub(super) fn idle_in(table: Option<&Table>) -> IdleSetting {
-    let times_under = |key: &str| idle_times_in(table.and_then(|idle| idle.get(key)?.as_table()));
+    let under = |key: &str| table.and_then(|idle| idle.get(key)?.as_table());
     IdleSetting {
         both: idle_times_in(table),
-        on_battery: times_under(IDLE_BATTERY_TIMES),
-        on_charger: times_under(IDLE_CHARGER_TIMES),
+        on_battery: idle_times_in(under(IDLE_BATTERY_TIMES)),
+        on_charger: idle_times_in(under(IDLE_CHARGER_TIMES)),
         lid: text_in(table, IDLE_LID),
+        battery_lid: text_in(under(IDLE_BATTERY_TIMES), IDLE_LID),
+        charger_lid: text_in(under(IDLE_CHARGER_TIMES), IDLE_LID),
+        power_button: text_in(table, IDLE_POWER_BUTTON),
+        once_locked: integer_in(table, IDLE_ONCE_LOCKED),
+    }
+}
+
+fn lock_screen_in(table: Option<&Table>) -> LockScreenSetting {
+    LockScreenSetting {
+        message: text_in(table, LOCK_SCREEN_MESSAGE),
+        music: flag_in(table, LOCK_SCREEN_MUSIC),
+        notifications: flag_in(table, LOCK_SCREEN_NOTIFICATIONS),
     }
 }
 
@@ -225,6 +256,7 @@ pub(super) fn bar_in(table: Option<&Table>) -> BarSetting {
         logo: text_in(table, BAR_LOGO),
         start: texts_in(table, BAR_START),
         end: texts_in(table, BAR_END),
+        off: texts_in(table, BAR_OFF),
     }
 }
 
@@ -320,20 +352,6 @@ pub(super) fn windows_in(table: Option<&Table>) -> WindowsSetting {
         panel_bend: integer_in(table, PANEL_BEND),
         panel_rim: flag_in(table, PANEL_RIM),
         panel_edge: integer_in(table, PANEL_EDGE),
-    }
-}
-
-pub(super) fn game_mode_in(table: Option<&Table>) -> GameModeSetting {
-    let defaults = GameModeSetting::default();
-    let flag = |key: &str, default: bool| flag_in(table, key).unwrap_or(default);
-    GameModeSetting {
-        hold_notifications: flag(HOLD_NOTIFICATIONS, defaults.hold_notifications),
-        mute_clicks: flag(MUTE_CLICKS, defaults.mute_clicks),
-        keep_awake: flag(KEEP_AWAKE, defaults.keep_awake),
-        performance_on_battery: flag(PERFORMANCE_ON_BATTERY, defaults.performance_on_battery),
-        upscale: flag(UPSCALE, defaults.upscale),
-        render_scale: number_in(table, RENDER_SCALE).unwrap_or(defaults.render_scale),
-        overlay: flag(OVERLAY, defaults.overlay),
     }
 }
 

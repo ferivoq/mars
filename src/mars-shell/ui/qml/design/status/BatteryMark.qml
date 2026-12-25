@@ -44,7 +44,7 @@ Item {
             anchors.centerIn: parent
             text: Tokens.glyphBolt
             font.pixelSize: Tokens.batteryBolt
-            color: Theme.green
+            color: Theme.fg
             style: Text.Outline
             styleColor: Theme.bg
         }

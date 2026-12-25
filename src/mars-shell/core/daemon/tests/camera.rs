@@ -24,7 +24,7 @@ use mars_core_proto::client::Client;
 use serde_json::{Value, json};
 
 const SOON: Duration = Duration::from_secs(3);
-const A_SAMPLE_LATER: Duration = Duration::from_secs(6);
+const A_LOOK_LATER: Duration = Duration::from_secs(6);
 const BUILTIN: &str = "acpi:OVTI02E1:00";
 const WEBCAM: &str = "usb:046d:0825:A1B2";
 const FAKE_GST_LAUNCH: &str = r#"#!/bin/sh
@@ -296,18 +296,6 @@ impl Room {
             symlink(device, folder.join("fd/5")).unwrap();
         }
     }
-
-    fn package_energy(&self, microjoules: u64) {
-        let socket = self.root.join("run/mars/energy.sock");
-        fs::create_dir_all(socket.parent().unwrap()).unwrap();
-        let listener = UnixListener::bind(socket).unwrap();
-        let reply = format!("intel-rapl:0 package-0 {microjoules} 262143328850\n");
-        thread::spawn(move || {
-            for stream in listener.incoming() {
-                stream.unwrap().write_all(reply.as_bytes()).unwrap();
-            }
-        });
-    }
 }
 
 impl Drop for Room {
@@ -364,8 +352,6 @@ fn the_old_choices_move_to_the_builtin_camera_and_reach_the_service_when_it_come
     assert_eq!(started["off"], false);
     assert_eq!(started["service"], false);
     assert_eq!(started["on"], false);
-    assert_eq!(started["usage"], Value::Null);
-    assert_eq!(started["fps_choices"], json!([30, 24, 15]));
     assert_eq!(
         started["ranges"]["saturation"],
         json!({"min": 0, "max": 200, "neutral": 100, "step": 1})
@@ -373,9 +359,12 @@ fn the_old_choices_move_to_the_builtin_camera_and_reach_the_service_when_it_come
 
     let service = room.service(&snapshot(false, &[builtin(false, 0), webcam(false, 0)]));
     let moved = selected_state(&core);
-    assert_eq!(moved["values"]["exposure"], 3, "clamped to the range");
+    assert_eq!(
+        moved["values"]["brightness"], 50,
+        "the old exposure, clamped to the range"
+    );
     assert_eq!(moved["values"]["contrast"], 100);
-    assert_eq!(moved["fps"], 24);
+    assert_eq!(moved["flags"]["low_light"], false);
     assert_eq!(moved["preset"], "Warm");
     assert_eq!(moved["edited"], true);
     assert_eq!(moved["flags"]["effects"], false);
@@ -395,11 +384,11 @@ fn the_old_choices_move_to_the_builtin_camera_and_reach_the_service_when_it_come
     eventually(SOON, || !service.last_set().is_empty());
     let set = service.last_set();
     assert!(
-        set.starts_with("set\tacpi:OVTI02E1:00\texposure=3\t"),
+        set.starts_with("set\tacpi:OVTI02E1:00\tshadows=0\t"),
         "{set}"
     );
     assert!(
-        set.contains("\twarmth=35\t") && set.ends_with("\tfps=24\tmirror=0\teffects=0"),
+        set.contains("\twarmth=35\t") && set.ends_with("\tfps=30\tmirror=0\teffects=0"),
         "{set}"
     );
     assert!(
@@ -489,8 +478,7 @@ fn without_a_builtin_camera_the_old_choices_move_to_the_selected_one() {
     .unwrap();
     let service = room.service(&snapshot(false, &[webcam(false, 0)]));
     let core = room.core(&[]);
-    eventually(SOON, || state(&core)["fps"] == 24);
-    assert_eq!(state(&core)["flags"]["mirror"], true);
+    eventually(SOON, || state(&core)["flags"]["mirror"] == true);
     let settings = room.file("settings.toml");
     assert!(
         settings.contains(&format!("[camera.cameras.\"{WEBCAM}\"]")),
@@ -679,22 +667,22 @@ fn values_are_set_clamped_saved_and_pushed_and_bad_ones_are_refused() {
     let mut ui = core.client(Role::Ui);
     ui.call(
         "camera.set",
-        json!({"values": {"warmth": 10.4, "denoise": 400}, "fps": 15}),
+        json!({"values": {"warmth": 10.4, "skin": 400}, "low_light": true}),
     )
     .unwrap()
     .unwrap();
     let set = state(&core);
     assert_eq!(set["values"]["warmth"], 10);
-    assert_eq!(set["values"]["denoise"], 100);
-    assert_eq!(set["fps"], 15);
+    assert_eq!(set["values"]["skin"], 100);
+    assert_eq!(set["flags"]["low_light"], true);
     assert_eq!(set["preset"], "Natural");
     assert_eq!(set["edited"], true);
     let saved = room.file("settings.toml");
     assert!(saved.contains("warmth = 10\n"), "{saved}");
-    assert!(saved.contains("fps = 15\n"), "{saved}");
+    assert!(saved.contains("low_light = true\n"), "{saved}");
     eventually(SOON, || {
         let pushed = service.last_set();
-        pushed.contains("\tdenoise=100\t") && pushed.contains("\tfps=15\t")
+        pushed.contains("\tskin=100\t") && pushed.contains("\tdenoise=100\tfps=15\t")
     });
 
     for wrong in [
@@ -702,7 +690,9 @@ fn values_are_set_clamped_saved_and_pushed_and_bad_ones_are_refused() {
         json!({"mirror": 1}),
         json!({"effects": "yes"}),
         json!({"framing": 1}),
-        json!({"fps": 20}),
+        json!({"low_light": 1}),
+        json!({"fps": 15}),
+        json!({"values": {"denoise": 1}}),
         json!({"values": {"glow": 1}}),
         json!({"values": {"warmth": "warm"}}),
         json!({"values": 3}),
@@ -722,7 +712,7 @@ fn without_a_camera_there_is_nothing_to_set() {
     first_state(&core);
     let mut ui = core.client(Role::Ui);
     let refused = ui
-        .call("camera.set", json!({"fps": 15}))
+        .call("camera.set", json!({"mirror": true}))
         .unwrap()
         .unwrap_err();
     assert_eq!(
@@ -735,101 +725,192 @@ fn without_a_camera_there_is_nothing_to_set() {
     );
 }
 
+fn done(ui: &mut Client, verb: &str, args: Value) {
+    ui.call(verb, args).unwrap().unwrap();
+}
+
 #[test]
-fn own_presets_are_saved_arranged_and_forgotten() {
+fn own_presets_are_saved_updated_renamed_and_forgotten() {
     let room = Room::new("presets");
     let _service = room.service(&snapshot(false, &[builtin(false, 0)]));
     let core = room.core(&[]);
     selected_state(&core);
     let mut ui = core.client(Role::Ui);
-    ui.call("camera.set", json!({"values": {"brightness": 20}}))
-        .unwrap()
-        .unwrap();
-    ui.call("camera.save", json!({"name": " Desk "}))
-        .unwrap()
-        .unwrap();
+    done(&mut ui, "camera.set", json!({"values": {"brightness": 20}}));
+    done(&mut ui, "camera.save", json!({"name": " Desk "}));
     let saved = state(&core);
     assert_eq!(saved["preset"], "Desk");
     assert_eq!(saved["edited"], false);
+    assert_eq!(saved["undoable"], false);
     let desk = saved["presets"].as_array().unwrap().last().unwrap().clone();
     assert_eq!(desk["name"], "Desk");
     assert_eq!(desk["own"], true);
     assert_eq!(desk["values"]["brightness"], 20);
-    assert_eq!(desk["fps"], 30);
-    assert_eq!(
-        refusal(&mut ui, "camera.save", json!({"name": "natural"})),
-        "exists"
-    );
-    assert_eq!(
-        refusal(&mut ui, "camera.save", json!({"name": "  "})),
-        "bad_request"
-    );
+    for (name, code) in [
+        ("natural", "exists"),
+        ("desk", "exists"),
+        ("  ", "bad_request"),
+    ] {
+        assert_eq!(refusal(&mut ui, "camera.save", json!({"name": name})), code);
+    }
 
-    desk_is_arranged_then_forgotten(&room, &core, &mut ui);
-}
-
-fn desk_is_arranged_then_forgotten(room: &Room, core: &Core, ui: &mut Client) {
-    let arrange = json!({"preset": "Desk", "before": "Natural"});
-    ui.call("camera.arrange", arrange).unwrap().unwrap();
-    ui.call("camera.arrange", json!({"preset": "Soft"}))
-        .unwrap()
-        .unwrap();
-    let arranged = preset_names(&state(core));
-    assert_eq!(arranged.first().map(String::as_str), Some("Desk"));
-    assert_eq!(arranged.last().map(String::as_str), Some("Soft"));
+    done(&mut ui, "camera.set", json!({"values": {"brightness": 30}}));
     assert_eq!(
-        refusal(ui, "camera.arrange", json!({"preset": "Gone"})),
+        refusal(&mut ui, "camera.update", json!({"name": "Soft"})),
         "not_found"
     );
+    done(&mut ui, "camera.update", json!({"name": "Desk"}));
+    let updated = state(&core);
+    assert_eq!(updated["edited"], false);
+    assert_eq!(updated["presets"][4]["values"]["brightness"], 30);
+
+    done(
+        &mut ui,
+        "camera.rename",
+        json!({"name": "Desk", "to": "Loft"}),
+    );
+    let renamed = state(&core);
+    assert_eq!(renamed["preset"], "Loft", "its camera follows");
+    assert_eq!(
+        preset_names(&renamed),
+        ["Natural", "Warm", "Soft", "Crisp", "Loft"]
+    );
 
     assert_eq!(
-        refusal(ui, "camera.forget", json!({"name": "Soft"})),
-        "bad_request"
-    );
-    assert_eq!(
-        refusal(ui, "camera.forget", json!({"name": "Gone"})),
+        refusal(&mut ui, "camera.forget", json!({"name": "Soft"})),
         "not_found"
     );
-    ui.call("camera.forget", json!({"name": "Desk"}))
-        .unwrap()
-        .unwrap();
-    let forgotten = state(core);
-    assert!(!preset_names(&forgotten).contains(&"Desk".to_string()));
-    assert!(
-        !room.file("settings.toml").contains("preset = \"Desk\""),
-        "no camera keeps a forgotten preset chosen"
-    );
+    done(&mut ui, "camera.forget", json!({"name": "Loft"}));
+    let forgotten = state(&core);
     assert_eq!(
         forgotten["preset"],
         Value::Null,
-        "brightness 20 is no preset's"
+        "brightness 30 is no preset's"
     );
+    assert_eq!(forgotten["values"]["brightness"], 30, "the picture stays");
     assert_eq!(forgotten["edited"], true);
     let settings = room.file("settings.toml");
-    assert!(!settings.contains("[camera.presets.Desk]"), "{settings}");
-    assert!(!settings.contains("\"Desk\","), "{settings}");
+    assert!(
+        !settings.contains("Loft") && !settings.contains("Desk"),
+        "{settings}"
+    );
 }
 
 #[test]
-fn a_built_in_preset_brings_its_values_and_frame_rate() {
+fn what_a_preset_command_loses_comes_back_with_undo_until_the_next_change() {
+    let room = Room::new("undo");
+    let service = room.service(&snapshot(false, &[builtin(false, 0)]));
+    let core = room.core(&[]);
+    selected_state(&core);
+    let mut ui = core.client(Role::Ui);
+    done(&mut ui, "camera.set", json!({"values": {"brightness": 20}}));
+    assert_eq!(refusal(&mut ui, "camera.undo", json!({})), "not_found");
+    done(&mut ui, "camera.preset", json!({"name": "Warm"}));
+    assert_eq!(state(&core)["undoable"], true, "the edits were dropped");
+    done(&mut ui, "camera.undo", json!({}));
+    let back = state(&core);
+    assert_eq!(back["preset"], "Natural");
+    assert_eq!(back["values"]["brightness"], 20);
+    assert_eq!(back["undoable"], false);
+    eventually(SOON, || service.last_set().contains("\tbrightness=20\t"));
+
+    done(&mut ui, "camera.save", json!({"name": "Desk"}));
+    let kept = state(&core);
+    done(&mut ui, "camera.forget", json!({"name": "Desk"}));
+    done(&mut ui, "camera.undo", json!({}));
+    assert_eq!(state(&core), kept);
+
+    done(&mut ui, "camera.forget", json!({"name": "Desk"}));
+    done(&mut ui, "camera.set", json!({"mirror": true}));
+    assert_eq!(state(&core)["undoable"], false);
+    assert_eq!(refusal(&mut ui, "camera.undo", json!({})), "not_found");
+}
+
+#[test]
+fn an_update_is_undone_on_the_camera_it_was_made_for() {
+    let room = Room::new("undo-elsewhere");
+    let _service = room.service(&snapshot(false, &[builtin(false, 0), webcam(false, 0)]));
+    let core = room.core(&[]);
+    selected_state(&core);
+    let mut ui = core.client(Role::Ui);
+    done(&mut ui, "camera.set", json!({"values": {"brightness": 20}}));
+    done(&mut ui, "camera.save", json!({"name": "Desk"}));
+    done(&mut ui, "camera.set", json!({"values": {"brightness": 30}}));
+    let edited = state(&core);
+    done(&mut ui, "camera.update", json!({"name": "Desk"}));
+    assert_eq!(state(&core)["edited"], false);
+    done(&mut ui, "camera.select", json!({"key": WEBCAM}));
+    assert_eq!(state(&core)["undoable"], true);
+    done(&mut ui, "camera.undo", json!({}));
+    let webcam = state(&core);
+    assert_eq!(webcam["values"]["brightness"], 0);
+    done(&mut ui, "camera.select", json!({"key": BUILTIN}));
+    assert_eq!(state(&core), edited);
+}
+
+#[test]
+fn an_undo_that_cant_be_written_can_be_asked_for_again() {
+    let room = Room::new("undo-again");
+    let _service = room.service(&snapshot(false, &[builtin(false, 0)]));
+    let core = room.core(&[]);
+    selected_state(&core);
+    let mut ui = core.client(Role::Ui);
+    done(&mut ui, "camera.set", json!({"values": {"brightness": 20}}));
+    done(&mut ui, "camera.preset", json!({"name": "Warm"}));
+    let folder = room.root.join("config/mars");
+    let allow = |mode| fs::set_permissions(&folder, fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o555);
+    assert_eq!(refusal(&mut ui, "camera.undo", json!({})), "failed");
+    allow(0o755);
+    assert_eq!(state(&core)["undoable"], true);
+    done(&mut ui, "camera.undo", json!({}));
+    assert_eq!(state(&core)["values"]["brightness"], 20);
+}
+
+#[test]
+fn own_presets_from_before_keep_their_look() {
+    let room = Room::new("old-presets");
+    fs::write(
+        room.root.join("config/mars/settings.toml"),
+        "[camera.presets.Desk]\nwarmth = 35\nexposure = 1\ndenoise = 40\nfps = 15\n",
+    )
+    .unwrap();
+    let _service = room.service(&snapshot(false, &[builtin(false, 0)]));
+    let core = room.core(&[]);
+    selected_state(&core);
+    let mut ui = core.client(Role::Ui);
+    done(&mut ui, "camera.preset", json!({"name": "Desk"}));
+    let shown = state(&core);
+    assert_eq!(shown["preset"], "Desk");
+    assert_eq!(shown["edited"], false);
+    assert_eq!(shown["values"]["warmth"], 35);
+    assert_eq!(shown["values"]["brightness"], 10);
+    assert_eq!(shown["flags"]["low_light"], false);
+}
+
+#[test]
+fn a_built_in_preset_brings_its_values_and_leaves_low_light() {
     let room = Room::new("built-in");
     let service = room.service(&snapshot(false, &[builtin(false, 0)]));
     let core = room.core(&[]);
     selected_state(&core);
     let mut ui = core.client(Role::Ui);
-    ui.call("camera.set", json!({"values": {"brightness": 20}}))
-        .unwrap()
-        .unwrap();
-    ui.call("camera.preset", json!({"name": "Less grain"}))
-        .unwrap()
-        .unwrap();
-    let dim = state(&core);
-    assert_eq!(dim["preset"], "Less grain");
-    assert_eq!(dim["edited"], false);
-    assert_eq!(dim["fps"], 15);
-    assert_eq!(dim["values"]["shadows"], 100);
-    assert_eq!(dim["values"]["brightness"], 0);
-    eventually(SOON, || service.last_set().contains("\tfps=15\t"));
+    done(
+        &mut ui,
+        "camera.set",
+        json!({"values": {"brightness": 20}, "low_light": true}),
+    );
+    done(&mut ui, "camera.preset", json!({"name": "Warm"}));
+    let warm = state(&core);
+    assert_eq!(warm["preset"], "Warm");
+    assert_eq!(warm["edited"], false);
+    assert_eq!(warm["values"]["warmth"], 50);
+    assert_eq!(warm["values"]["brightness"], 0);
+    assert_eq!(warm["flags"]["low_light"], true);
+    eventually(SOON, || {
+        let pushed = service.last_set();
+        pushed.contains("\twarmth=50\t") && pushed.contains("\tfps=15\t")
+    });
     assert_eq!(
         refusal(&mut ui, "camera.preset", json!({"name": "Gone"})),
         "not_found"
@@ -907,9 +988,8 @@ fn a_service_that_restarts_is_found_again_and_given_the_choices_again() {
 }
 
 #[test]
-fn the_cameras_facts_follow_the_service_and_power_is_sampled_only_while_on() {
+fn the_cameras_facts_follow_the_service() {
     let room = Room::new("live");
-    room.package_energy(1_000_000);
     room.add_process(5_000_200, "ffmpeg", Some("/dev/video9"));
     room.add_process(5_000_250, "obs", Some("/dev/video10"));
     room.add_process(5_000_300, "bash", None);
@@ -933,16 +1013,11 @@ fn the_cameras_facts_follow_the_service_and_power_is_sampled_only_while_on() {
     assert_eq!(on["cameras"][0]["device"], "/dev/video9");
     assert_eq!(on["cameras"][0]["framing"], "on");
     assert_eq!(on["cameras"][1]["apps"], json!(["obs"]));
-    assert_eq!(on["usage"], Value::Null, "one sample makes no usage yet");
-
-    eventually(A_SAMPLE_LATER, || state(&core)["usage"] != Value::Null);
-    assert_eq!(state(&core)["usage"], json!({"watts": 0.0}));
 
     service.says(&snapshot(true, &[builtin(false, 0), webcam(false, 0)]));
     eventually(SOON, || state(&core)["on"] == false);
     let off = state(&core);
     assert_eq!(off["source"], Value::Null);
-    assert_eq!(off["usage"], Value::Null);
     assert_eq!(off["off"], true);
 }
 
@@ -978,7 +1053,7 @@ fn an_app_reading_a_camera_is_shown_to_whoever_asks_and_held_after_it_stops() {
 
     service.says(&snapshot(true, &[watched_by(&builtin(false, 1), "")]));
     eventually(SOON, || using(&core) == [(json!("ffmpeg"), false)]);
-    eventually(A_SAMPLE_LATER, || using(&core).is_empty());
+    eventually(A_LOOK_LATER, || using(&core).is_empty());
     let after = snap(&core.socket(), "camera.in_use");
     assert_eq!(after["recent"][0]["name"], "ffmpeg");
     assert_eq!(after["off"], true);
@@ -1025,7 +1100,7 @@ fn an_app_that_takes_over_a_camera_unannounced_is_shown() {
     eventually(SOON, || using(&core) == [(json!("ffmpeg"), true)]);
     fs::remove_dir_all(room.root.join("proc/5000200")).unwrap();
     room.add_process(5_000_201, "mpv", Some("/dev/video9"));
-    eventually(A_SAMPLE_LATER, || {
+    eventually(A_LOOK_LATER, || {
         using(&core).contains(&(json!("mpv"), true))
     });
 }

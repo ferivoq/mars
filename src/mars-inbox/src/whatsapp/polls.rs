@@ -329,6 +329,7 @@ pub(super) async fn send(
         .create(jid, question, options, selectable)
         .await
         .map_err(|e| anyhow!("{e}"))?;
+    wa.unarchive_for_message(chat).await;
     let id = created.send_result().message_id.to_string();
     let mut kept = (*created.send_result().message).clone();
     let mut context = kept
