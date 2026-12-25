@@ -16,22 +16,28 @@ const OUTWORKED_AT: f64 = 2.0;
 #[derive(Clone, Copy, Debug)]
 pub(super) struct RowWork<'tick> {
     id: &'tick str,
-    can_quit: bool,
+    can_be_named: bool,
     threads_now: f64,
     share_shown: f64,
 }
 
 impl<'tick> RowWork<'tick> {
     #[must_use]
-    pub(super) fn of(row: &'tick Row, usage: &Usage, elapsed: Duration) -> RowWork<'tick> {
+    pub(super) fn of(
+        row: &'tick Row,
+        usage: &Usage,
+        elapsed: Duration,
+        game: Option<u32>,
+    ) -> RowWork<'tick> {
         let threads_now = if elapsed.is_zero() {
             0.0
         } else {
             usage.cpu_seconds / elapsed.as_secs_f64()
         };
+        let being_played = game.is_some_and(|pid| row.pids.contains(&pid));
         RowWork {
             id: &row.id,
-            can_quit: row.actions.contains(&Action::Quit),
+            can_be_named: row.actions.contains(&Action::Quit) && !being_played,
             threads_now,
             share_shown: usage.cpu_share,
         }
@@ -84,7 +90,7 @@ impl BusyApps {
     pub(super) fn record(&mut self, rows: &[RowWork<'_>], elapsed: Duration) -> Option<KeptBusy> {
         self.stretches = rows
             .iter()
-            .filter(|row| row.can_quit)
+            .filter(|row| row.can_be_named)
             .filter_map(|row| {
                 let before = self.stretches.get(row.id).copied().unwrap_or_default();
                 let stretch = before.after(row.threads_now >= WORKING_THREADS, elapsed)?;
@@ -129,7 +135,7 @@ mod tests {
     fn app(id: &str, threads: f64) -> RowWork<'_> {
         RowWork {
             id,
-            can_quit: true,
+            can_be_named: true,
             threads_now: threads,
             share_shown: threads / THREADS,
         }
@@ -137,7 +143,7 @@ mod tests {
 
     fn system(id: &str, threads: f64) -> RowWork<'_> {
         RowWork {
-            can_quit: false,
+            can_be_named: false,
             ..app(id, threads)
         }
     }
@@ -166,6 +172,19 @@ mod tests {
             named_after(&mut busy, 1, &[app("app/code", 1.0)]),
             Some(code_for(20))
         );
+    }
+
+    #[test]
+    fn the_app_of_the_open_game_is_never_named() {
+        const GAME: u32 = 42;
+        let mut row = Row::plain("app/steam".into(), RowKind::App, "Steam".into());
+        row.actions = vec![Action::Quit];
+        row.pids = vec![7, GAME];
+        let usage = Usage::default();
+        let can_be_named = |game| RowWork::of(&row, &usage, SECOND, game).can_be_named;
+        assert!(can_be_named(None));
+        assert!(can_be_named(Some(GAME + 1)));
+        assert!(!can_be_named(Some(GAME)));
     }
 
     #[test]

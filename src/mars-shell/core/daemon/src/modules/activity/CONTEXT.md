@@ -26,7 +26,8 @@ first fresh tick replaces it.
   second reading, one that leaves takes nothing with it, and a row is capped at every thread
   busy. A row that leaves cgroups out (`counted_elsewhere`) shows no new value on the tick one
   of them is first read: that tick's work is in the parent's counter and can't be told apart.
-- An app that stays busy (`busy.rs`, `kept_busy`): only rows that can quit. A tick counts as work
+- An app that stays busy (`busy.rs`, `kept_busy`): only rows that can quit, and not the one the
+  open game runs in (`gamemode`'s `playing.pid`): a game is meant to. A tick counts as work
   when the row used 0.9 of a thread or more in it (the tick's own CPU time, not the smoothed
   share, which stays up for seconds after the work ends). Up to 3 s below that is a pause: the
   count stays but gets no time; a longer one starts it over. After 20 s of work the app is named

@@ -60,6 +60,7 @@ const TICK: Duration = Duration::from_secs(1);
 const KEPT_UNWATCHED: Duration = Duration::from_mins(1);
 const LAY_OUT_EVERY: Duration = Duration::from_secs(3);
 const ENERGY_FOLDER: &str = "mars";
+const GAMEMODE_TOPIC: &str = "gamemode";
 const SYSTEM_ROOT: &str = "/";
 const FULL_SHARE: f64 = 100.0;
 
@@ -100,6 +101,7 @@ pub(super) struct Sampling {
     busy_apps: BusyApps,
     pub rows: Vec<Row>,
     pub extensions: ExtensionFeatures,
+    game: Option<u32>,
     laid_out: Option<Instant>,
 }
 
@@ -129,6 +131,7 @@ impl Sampling {
             busy_apps: BusyApps::default(),
             rows: Vec::new(),
             extensions: ExtensionFeatures::default(),
+            game: None,
             laid_out: None,
         }
     }
@@ -174,7 +177,7 @@ impl Sampling {
             .rows
             .iter()
             .zip(&sample.rows)
-            .map(|(row, measured)| RowWork::of(row, &measured.usage, sample.elapsed))
+            .map(|(row, measured)| RowWork::of(row, &measured.usage, sample.elapsed, self.game))
             .collect();
         self.busy_apps.record(&work, sample.elapsed)
     }
@@ -242,6 +245,7 @@ impl Watching {
             .take()
             .expect("the sampling is put back after every tick");
         sampling.extensions = ExtensionFeatures::of(&self.hub);
+        sampling.game = open_game(&self.hub);
         let Measured {
             mut sampling,
             sample,
@@ -262,6 +266,11 @@ impl Watching {
         self.sampling = Some(sampling);
         Ok(shown)
     }
+}
+
+fn open_game(hub: &Hub) -> Option<u32> {
+    let pid = hub.get(GAMEMODE_TOPIC)?["playing"]["pid"].as_u64()?;
+    u32::try_from(pid).ok()
 }
 
 pub(super) fn measure(mut sampling: Sampling, windows: &[Window]) -> Measured {
