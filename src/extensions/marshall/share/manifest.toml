@@ -1,5 +1,6 @@
 name = "Marshall"
-summary = "Controls for Marshall speakers, headphones and earbuds in the Bluetooth panel: sound mode, equalizer, noise control, Stack mode and battery"
+summary = "Sound mode, equalizer, noise control, Stack mode and battery."
+devices = "Marshall speakers and headphones"
 wake = "devices"
 commands = ["set", "retry", "set_up"]
 

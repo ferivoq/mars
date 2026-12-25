@@ -1,5 +1,6 @@
 name = "Huawei Audio"
-summary = "Controls for Huawei FreeBuds, FreeClip and FreeLace and HONOR Earbuds in the Bluetooth panel: noise control, equalizer, gestures and sound settings"
+summary = "Noise control, equalizer, gestures and sound settings."
+devices = "Huawei and HONOR earbuds"
 wake = "devices"
 commands = ["set", "retry"]
 

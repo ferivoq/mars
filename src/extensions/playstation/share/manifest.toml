@@ -1,5 +1,6 @@
 name = "PlayStation"
-summary = "Controls for PlayStation controllers in the Bluetooth panel: light, player lights, vibration and turning off when idle"
+summary = "Light, player lights, vibration, and turning off when idle."
+devices = "PlayStation controllers"
 wake = "devices"
 commands = ["set", "retry"]
 

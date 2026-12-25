@@ -1,5 +1,6 @@
 name = "Sony Headphones"
-summary = "Controls for Sony headphones and earbuds in the Bluetooth panel: noise control, equalizer, sound and power settings"
+summary = "Noise control, equalizer, sound and power settings."
+devices = "Sony headphones and earbuds"
 wake = "devices"
 commands = ["set", "retry"]
 

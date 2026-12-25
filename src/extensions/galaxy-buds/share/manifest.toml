@@ -1,5 +1,6 @@
 name = "Galaxy Buds"
-summary = "Controls for Samsung Galaxy Buds in the Bluetooth panel: noise control, sound, touch and pinch controls, and find my earbuds"
+summary = "Noise control, sound, touch and pinch controls, and find my earbuds."
+devices = "Galaxy Buds"
 wake = "devices"
 commands = ["set", "ring", "retry"]
 

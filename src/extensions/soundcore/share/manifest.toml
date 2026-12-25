@@ -1,5 +1,6 @@
 name = "Soundcore"
-summary = "Controls for Anker Soundcore earbuds and headphones in the Bluetooth panel: noise cancellation, transparency, equalizer and battery"
+summary = "Noise cancellation, transparency, equalizer and battery."
+devices = "Anker Soundcore earbuds"
 wake = "devices"
 commands = ["set", "retry"]
 
