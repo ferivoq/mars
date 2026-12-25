@@ -128,11 +128,14 @@ set and `rustfmt.toml` here are copies of that workspace's.
   of raw DEFLATE of the summary (`log_report/summary.rs`: title, version, DMI machine, failure,
   tool, indented stderr tail, `--- log`, newest log lines without times), at most `LINK_BUDGET` =
   600 bytes: the oldest log lines go first (down to one), then the oldest stderr lines, the last
-  log line, then the text's end. Both are redacted: every user name, full name, hostname and Wi-Fi
-  name the install was given (an answer changed later still counts), and each Wi-Fi name's iwd
-  file stem (`=hex` when not plain), as whole words (kept inside an engine wire name such as
-  `machine_packages`) become `<user>`, `<name>`, `<host>`, `<wifi>` (never `mars`), MACs
-  `<mac>`, IPv4 `<ip>`, `/home/X` `/home/<user>`.
+  log line, then the text's end. Both are redacted (`mars-redaction`,
+  src/mars-shell/core/redaction, shared with Settings' reports; `log_report/wire_words.rs` is what
+  the engine keeps): every user name, full name, hostname and Wi-Fi name the install was given (an
+  answer changed later still counts), and each Wi-Fi name's iwd file stem (`=hex` when not
+  plain), as whole words (kept inside an engine wire name such as `machine_packages`) become
+  `<user>`, `<name>`, `<host>`, `<wifi>` (never `mars`), `/home/X` `/home/<user>`. MAC and IP
+  addresses, e-mail addresses, UUIDs, serial numbers and disk names go the same way, by their
+  shape.
 - A failure is `{code, step, disk_effect, detail, actions}`. `detail` carries a `reason` code or
   the failed `check`, the `tool` it ran, `exit_code` and `stderr_tail`; never prose. Actions are
   `retry`, `cancel` and `save_log`.

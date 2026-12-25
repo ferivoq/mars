@@ -26,6 +26,7 @@ object = { version = "0.37", default-features = false, features = ["read_core", 
 zxcvbn = { version = "3.1.2", default-features = false }
 unicode-normalization.workspace = true
 mars-core-proto = { path = "../../mars-shell/core/proto" }
+mars-redaction = { path = "../../mars-shell/core/redaction" }
 
 [features]
 test-support = []

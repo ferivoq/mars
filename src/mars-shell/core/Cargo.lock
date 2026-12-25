@@ -1228,8 +1228,11 @@ dependencies = [
  "mars-core-hypr-socket",
  "mars-core-kit",
  "mars-prefix",
+ "mars-redaction",
  "serde_json",
  "tokio",
+ "toml_edit",
+ "zbus",
 ]
 
 [[package]]
@@ -1554,7 +1557,8 @@ dependencies = [
  "mars-hardware-ids",
  "mars-pacman",
  "mars-power-state",
- "regex",
+ "mars-prefix",
+ "mars-redaction",
  "rustix",
  "serde_json",
  "thiserror",
@@ -2630,6 +2634,10 @@ dependencies = [
  "png",
  "thiserror",
 ]
+
+[[package]]
+name = "mars-redaction"
+version = "0.1.0"
 
 [[package]]
 name = "mars-share-picker"

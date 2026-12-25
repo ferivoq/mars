@@ -90,6 +90,7 @@ members = [
     "depth",
     "cleanup",
     "textmatch",
+    "redaction",
     "fetch",
     "storecat",
     "hwids",
@@ -189,6 +190,7 @@ mars-core-welcome = { path = "modules/welcome" }
 mars-core-wifi = { path = "modules/wifi" }
 mars-core-windows = { path = "modules/windows" }
 mars-textmatch = { path = "textmatch" }
+mars-redaction = { path = "redaction" }
 mars-fetch = { path = "fetch" }
 mars-store-catalog = { path = "storecat" }
 mars-hardware-ids = { path = "hwids" }

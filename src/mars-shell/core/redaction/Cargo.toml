@@ -1,0 +1,9 @@
+[package]
+name = "mars-redaction"
+description = "Takes names, addresses and serial numbers out of a report before a person sends it"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

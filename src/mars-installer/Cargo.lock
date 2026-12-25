@@ -766,6 +766,7 @@ dependencies = [
  "mars-install-proto",
  "mars-installd",
  "mars-places",
+ "mars-redaction",
  "miniz_oxide",
  "object",
  "rustix",
@@ -808,6 +809,10 @@ version = "0.1.0"
 dependencies = [
  "unicode-normalization",
 ]
+
+[[package]]
+name = "mars-redaction"
+version = "0.1.0"
 
 [[package]]
 name = "memchr"
