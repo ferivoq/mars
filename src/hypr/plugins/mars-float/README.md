@@ -22,6 +22,11 @@ How it behaves:
   so nothing jumps. Dialogs, windows with a parent, fixed-size windows and apps with their
   own float, size, move or center rule open where they ask to. The app chooses its size, the
   first window on an empty workspace too: it is never given a tile's.
+- **Over a maximized or fullscreen window.** A window opened or used after it sits over it.
+  Clicking the maximized or fullscreen window, or going to it by a key, the dock or alt-tab,
+  puts it back in front of them; its own dialogs stay over it, and so does a window that dims
+  the rest (the file picker). Pointing at it is not enough, though that gives it the keyboard
+  where focus follows the pointer. A window sent to its workspace goes over it too.
 - **Carried in and out.** A tiled window moved onto a floating workspace floats and is
   placed like a new one; one Floating floated, moved onto a tiled workspace, tiles again.
   Special workspaces (the scratchpad) are left out.
@@ -106,6 +111,7 @@ stay floating) and brings back minimized ones, at once, a window mid-animation i
 - `placement.cpp`: where a new window goes (the rule itself is `../shared/mars_hypr/float_place.hpp`,
   shared with mars-hyprskeleton's launch card), and which windows float on their own account.
 - `expected.cpp`: a window counted as floating before its app is asked for a size.
+- `stacking.cpp`: which windows sit over a maximized or fullscreen one.
 - `places.cpp`: the remembered spots and their file.
 - `minimize.cpp`: hiding, bringing back, and where focus goes.
 - `motion.cpp`: the minimize animation and the dock icons it aims at.

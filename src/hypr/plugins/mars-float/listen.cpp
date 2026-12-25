@@ -4,7 +4,11 @@
 #include "minimize.hpp"
 #include "modes.hpp"
 #include "motion.hpp"
+#include "stacking.hpp"
 #include "windows.hpp"
+
+#include <hyprland/src/devices/Tablet.hpp>
+#include <hyprland/src/managers/input/InputManager.hpp>
 
 #include <concepts>
 
@@ -14,13 +18,21 @@ namespace mars_float {
 
         void doNow(const PHLWINDOW& w, eLater what) {
             switch (what) {
-                case eLater::ARRIVED: settle(w, eArrival::PLACED); break;
+                case eLater::ARRIVED:
+                    settle(w, eArrival::PLACED);
+                    stackArrived(w);
+                    break;
                 case eLater::FULLSCREEN_CHANGED:
+                    settle(w, eArrival::IN_PLACE);
+                    restack(w);
+                    break;
                 case eLater::FLOATING_CHANGED: settle(w, eArrival::IN_PLACE); break;
                 case eLater::DRAG_ENDED: rememberPlace(w); break;
                 case eLater::FOCUSED_WHILE_MINIMIZED: moveFocusOffHidden(w); break;
                 case eLater::LEFT: finishLeaving(w); break;
                 case eLater::RESTORED_FILLED: fillAgain(w); break;
+                case eLater::BROUGHT_FORWARD: bringForward(w); break;
+                case eLater::RESTACK: restack(w); break;
             }
         }
 
@@ -73,8 +85,10 @@ namespace mars_float {
         }
 
         void onButton(const IPointer::SButtonEvent& e) {
-            if (e.state != WL_POINTER_BUTTON_STATE_RELEASED)
+            if (e.state != WL_POINTER_BUTTON_STATE_RELEASED) {
+                stackPressed(g_pInputManager->getMouseCoordsInternal());
                 return;
+            }
             const auto TARGET = g_layoutManager->dragController()->target();
             if (const auto W = TARGET ? TARGET->window() : nullptr)
                 later(W, eLater::DRAG_ENDED);
@@ -101,7 +115,10 @@ namespace mars_float {
             events.push_back(bus.window.fullscreen.listen(when("a fullscreen change", [](PHLWINDOW w) { later(w, eLater::FULLSCREEN_CHANGED); })));
             events.push_back(bus.window.floating.listen(when("a floating change", [](PHLWINDOW w) { later(w, eLater::FLOATING_CHANGED); })));
             events.push_back(bus.window.urgent.listen(when("an activation", [](PHLWINDOW w) { onActivated(w); })));
-            events.push_back(bus.window.active.listen(when("a focus change", [](PHLWINDOW w, Desktop::eFocusReason reason) { onFocused(w, reason); })));
+            events.push_back(bus.window.active.listen(when("a focus change", [](PHLWINDOW w, Desktop::eFocusReason reason) {
+                onFocused(w, reason);
+                stackFocused(w, reason);
+            })));
             events.push_back(bus.window.minimize.listen(when("a minimize request", [](PHLWINDOW w, bool minimized) {
                 if (w)
                     setMinimized(w, minimized);
@@ -111,6 +128,11 @@ namespace mars_float {
                 info.cancelled |= controls::onButton(e);
             })));
             events.push_back(bus.input.mouse.move.listen(when("pointer motion", [](Vector2D pos, Event::SCallbackInfo& info) { info.cancelled |= controls::onMove(pos); })));
+            events.push_back(bus.input.touch.down.listen(when("a touch", [](ITouch::SDownEvent e, Event::SCallbackInfo&) { stackTouched(e); })));
+            events.push_back(bus.input.tablet.tip.listen(when("a pen tip", [](CTablet::STipEvent e, Event::SCallbackInfo&) {
+                if (e.in)
+                    stackPressed(g_pInputManager->getMouseCoordsInternal());
+            })));
             events.push_back(bus.input.keyboard.key.listen(when("a key", [](IKeyboard::SKeyEvent e, Event::SCallbackInfo&) { controls::onKey(e); })));
             events.push_back(bus.workspace.createdLate.listen(when("a new workspace", [](PHLWORKSPACEREF ws) { followChoice(ws.lock()); })));
             events.push_back(bus.workspace.renamed.listen(when("a renamed workspace", [](PHLWORKSPACEREF ws) { followChoice(ws.lock()); })));

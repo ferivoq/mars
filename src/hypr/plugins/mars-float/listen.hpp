@@ -13,6 +13,8 @@ namespace mars_float {
         FOCUSED_WHILE_MINIMIZED,
         LEFT,
         RESTORED_FILLED,
+        BROUGHT_FORWARD,
+        RESTACK,
     };
 
     struct SLater {

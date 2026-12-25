@@ -69,6 +69,20 @@ window rule `mars-floating-layout` in `hypr/.config/hypr/window-choices.lua`. Re
   is settled, the layout has not seen the window) when the window turned out to tile;
   `static_.floating` says there whether a rule floated it, exec rules included. X11 windows bring
   their own size and are left alone.
+- **Two orders decide what is in front of a fullscreen or maximized window.** The renderer
+  draws it, then every floating window with `allowedOverFullscreen`; the hit test goes by the
+  window list alone, the filled window included. `fullWindowFocus` and `raise` set the flag, only
+  filling clears it, so raising the filled window put it first for clicks and left it drawn last.
+  `restack()` makes the flag follow the list: an allowed window below the filled one goes under
+  it. The focused window, dialogs of the filled one and `dim_around` windows are raised instead,
+  even without the flag (filling clears it, and `rawWindowFocus`, which switches a group's tab,
+  never sets it). It runs a moment later (`later()`), after Hyprland has handled the change.
+- **`FOCUS_REASON_CLICK` is not a click.** Every `refocus()` passes it: a menu closing, the screen
+  unlocking, a swipe ending, a panel going away. A click is the plugin's own hit test at the
+  button press, touch or pen tip (`stackPressed`), which also covers what Hyprland's raise
+  misses: a press on a subsurface, and every touch. Of the reasons only `WENT_TO` counts as
+  going to a window; `KEYBIND` is also what a fallback focus after a close or a move passes.
+- **A window moved to a workspace is not raised there**, so `stackArrived` does it.
 - **`window.moveToWorkspace` fires mid-move** and `window.fullscreen` mid-change; both are
   handled a moment later (`later()`), as is the drag end (a button release is seen before
   Hyprland ends the drag).
