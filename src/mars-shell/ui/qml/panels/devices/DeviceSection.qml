@@ -9,12 +9,13 @@ Item {
     property bool dropping: false
 
     readonly property bool reachable: device.reachable !== false
+    readonly property bool silent: !!device.silent
     readonly property var extend: device.extend ?? {}
     readonly property bool extendOn: !!extend.on || extend.state === "starting"
     readonly property var blocked: device.blocked ?? {}
     readonly property var playing: device.playing ?? null
     readonly property bool sized: device.storage_free != null && device.storage_total > 0
-    readonly property string facts: [Format.linkName(device.link ?? ""), device.storage_free == null ? "" : `${Format.bytes(device.storage_free)} free`]
+    readonly property string facts: [silent ? "Not responding" : Format.linkName(device.link ?? ""), device.storage_free == null ? "" : `${Format.bytes(device.storage_free)} free`]
         .filter(part => part !== "").join(" · ")
     readonly property string modelLine: [device.model ?? "", device.android ? "Android " + device.android : ""].filter(part => part !== "").join(" · ")
     readonly property var uses: [

@@ -30,3 +30,4 @@ coverage
 /tools/web-mars/vm/tree/board/staged/
 /tools/web-mars/vm/tree/board/staged.permissions
 .wrangler
+.astro

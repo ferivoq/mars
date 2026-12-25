@@ -137,6 +137,11 @@ def sync_working_tree(source, tree, label):
     git(tree, "commit", "-q", "--no-verify", "--allow-empty", "-m", f"slot base for {label}", extra=IDENTITY)
 
 
+def stop_rig(number):
+    scopes = [f"mars-rig-{number}-app-*.scope", f"mars-rig-{number}.scope"]
+    subprocess.run(["systemctl", "--user", "stop", *scopes], stderr=subprocess.DEVNULL)
+
+
 def claim(args):
     if not args:
         sys.exit(USAGE)
@@ -148,6 +153,7 @@ def claim(args):
     number = take(label)
     if number is None:
         sys.exit(f"all {COUNT} slots are busy (tools/slot list); wait for one, or set MARS_SLOTS higher")
+    stop_rig(number)
     source = repo()
     tree = Path(paths(number)["TREE"])
     try:
@@ -324,6 +330,7 @@ def main():
     elif command == "keep":
         (slot_dir(number_arg(args)) / "owner").touch()
     elif command == "release":
+        stop_rig(number_arg(args))
         (slot_dir(number_arg(args)) / "owner").unlink(missing_ok=True)
         tidy_later()
     elif command == "tidy":

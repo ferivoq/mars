@@ -11,24 +11,25 @@ Item {
     property list<var> nearby: []
     property bool quick: false
     property bool live: true
-    readonly property bool here: file !== null && looked.path !== "" && looked.path === (file?.path ?? "")
+    readonly property bool here: looked.path !== "" && (live || !quick)
+    readonly property var drawn: here ? looked.shown : file
     readonly property string peek: here ? looked.peek : ""
     readonly property alias shownPicture: picture
-    readonly property bool paged: quick && here && (looked.details?.kind ?? file?.kind) === "pdf" && !looked.packed
+    readonly property bool paged: quick && here && looked.kind === "pdf" && !looked.packed
     readonly property FilePdf shownPdf: pdf.item as FilePdf
-    readonly property string played: here && live && looked.plays ? looked.source : ""
+    readonly property string played: here && live && looked.settled && looked.plays ? looked.source : ""
 
     implicitWidth: size
     implicitHeight: played !== "" ? media.implicitHeight
                   : peek === "" ? picture.height
                   : quick ? size
                   : looked.markdown ? page.height
-                  : text.implicitHeight
+                  : text.height
 
     onPlayedChanged: {
         media.source = ""
         if (played !== "")
-            media.setSource(Qt.resolvedUrl("MediaLook.qml"), { path: played, file: show.file, size: show.size, autoplay: show.quick })
+            media.setSource(Qt.resolvedUrl("MediaLook.qml"), { path: played, file: show.drawn, size: show.size, autoplay: show.quick })
     }
 
     MouseArea {
@@ -45,11 +46,11 @@ Item {
         height: show.size / Math.max(1, show.pictureRatio)
         enabled: show.quick
         ownsWheel: true
-        visible: show.played === "" && show.peek === "" && !show.paged
+        visible: show.drawn !== null && show.played === "" && show.peek === "" && !show.paged
         size: show.size
         nearby: show.live && !show.looked.packed ? show.nearby : []
         marksMissing: true
-        file: show.looked.pictured(show.file) ?? ({})
+        file: show.looked.pictured(show.drawn) ?? ({})
     }
     Txt {
         id: text
@@ -106,7 +107,7 @@ Item {
         height: picture.height
         active: show.paged
         sourceComponent: FilePdf {
-            path: show.looked.path
+            path: show.looked.shown?.path ?? ""
             standIn: show.looked.page
         }
     }

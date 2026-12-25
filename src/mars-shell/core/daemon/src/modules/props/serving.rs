@@ -7,6 +7,7 @@ use tokio::task::JoinSet;
 use tokio::time::Instant;
 
 use super::details::Reader;
+use super::folder_sizes::FolderSizes;
 use super::ownership::Ownership;
 use super::permissions::{self, Outcome};
 use super::request::{self, Request};
@@ -16,6 +17,7 @@ use crate::mailbox::{Cmd, CmdError, Reply};
 use crate::module::Ctx;
 use crate::util::jobs::StopOnDrop;
 use crate::util::sleep_until;
+use crate::util::wire_path::path_from_text;
 
 const KEPT_FOR: Duration = Duration::from_secs(30);
 const DETAILS_LIMIT: Duration = Duration::from_secs(3);
@@ -45,12 +47,14 @@ enum Done {
 pub(super) struct Serving {
     ctx: Ctx,
     sizes: HashMap<String, Size>,
+    folder_sizes: FolderSizes,
     jobs: JoinSet<Done>,
 }
 
 impl Serving {
     pub(super) fn new(ctx: Ctx) -> Serving {
         Serving {
+            folder_sizes: FolderSizes::new(ctx.hub.clone()),
             ctx,
             sizes: HashMap::new(),
             jobs: JoinSet::new(),
@@ -67,6 +71,11 @@ impl Serving {
                         self.finished(done);
                     }
                 }
+                Some(ended) = self.folder_sizes.ended() => {
+                    if let Ok(measured) = ended {
+                        self.folder_sizes.keep(measured);
+                    }
+                }
                 () = sleep_until(expiry) => {}
             }
             self.expire();
@@ -80,6 +89,7 @@ impl Serving {
                 Size::Kept { until, .. } => *until,
                 Size::Walking { .. } => None,
             })
+            .chain(self.folder_sizes.forget_at())
             .min()
     }
 
@@ -91,6 +101,7 @@ impl Serving {
             } => *until > now,
             _ => true,
         });
+        self.folder_sizes.forget_unused(now);
     }
 
     fn answer(&mut self, cmd: Cmd) {
@@ -106,40 +117,53 @@ impl Serving {
     }
 
     fn open_topic(&mut self, args: &Value) {
-        let topic = args["topic"].as_str().unwrap_or_default().to_string();
-        let roots = mars_core_proto::topic::split(&topic)
-            .filter(|(family, _)| *family == "props.size")
-            .and_then(|(_, parts)| parts.into_iter().next())
-            .map(|joined| roots_of(&joined))
-            .filter(|roots| !roots.is_empty());
-        let Some(roots) = roots else {
-            log::info!("props: {topic} names nothing to measure");
-            return self.ctx.state(&topic, json!({"error": "failed"}));
-        };
-        if let Some(Size::Kept { totals, until }) = self.sizes.get_mut(&topic) {
+        let topic = args["topic"].as_str().unwrap_or_default();
+        let named = mars_core_proto::topic::split(topic)
+            .and_then(|(family, parts)| Some((family, parts.into_iter().next()?)));
+        match named {
+            Some(("props.size", joined)) => self.open_size(topic, roots_of(&joined)),
+            Some(("props.folder_size", folder)) if path_from_text(&folder).is_absolute() => {
+                self.folder_sizes.open(topic, path_from_text(&folder));
+            }
+            _ => self.names_nothing(topic),
+        }
+    }
+
+    fn names_nothing(&self, topic: &str) {
+        log::info!("props: {topic} names nothing to measure");
+        self.ctx.state(topic, json!({"error": "failed"}));
+    }
+
+    fn open_size(&mut self, topic: &str, roots: Vec<PathBuf>) {
+        if roots.is_empty() {
+            return self.names_nothing(topic);
+        }
+        if let Some(Size::Kept { totals, until }) = self.sizes.get_mut(topic) {
             *until = None;
-            return self.ctx.state(&topic, state(*totals, true, false));
+            return self.ctx.state(topic, state(*totals, true, false));
         }
         let mut owner = StopOnDrop::default();
         let sizing = Sizing {
-            topic: topic.clone(),
+            topic: topic.to_string(),
             roots,
             stop: owner.flag(),
             hub: self.ctx.hub.clone(),
         };
         let walking = self.jobs.spawn({
-            let topic = topic.clone();
+            let topic = topic.to_string();
             async move {
                 let totals = sizing.run().await;
                 Done::Sized { topic, totals }
             }
         });
         owner.owns(walking);
-        self.sizes.insert(topic, Size::Walking { _stops: owner });
+        self.sizes
+            .insert(topic.to_string(), Size::Walking { _stops: owner });
     }
 
     fn close_topic(&mut self, args: &Value) {
         let topic = args["topic"].as_str().unwrap_or_default();
+        self.folder_sizes.close(topic);
         match self.sizes.get_mut(topic) {
             Some(Size::Kept { until, .. }) => *until = Some(Instant::now() + KEPT_FOR),
             Some(Size::Walking { .. }) => {

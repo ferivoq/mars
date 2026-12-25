@@ -58,9 +58,15 @@ VideoNode::VideoNode()
     setFlag(OwnsMaterial);
 }
 
-VideoNode::~VideoNode() { letGo(); }
+VideoNode::~VideoNode()
+{
+    letGo();
+}
 
-PictureMaterial *VideoNode::picture() const { return static_cast<PictureMaterial *>(material()); }
+PictureMaterial *VideoNode::picture() const
+{
+    return static_cast<PictureMaterial *>(material());
+}
 
 void VideoNode::follow(quint64 generation)
 {
@@ -72,8 +78,8 @@ void VideoNode::follow(quint64 generation)
 
 void VideoNode::show(GstSample *sample, QQuickWindow *window)
 {
-    QSGTexture *texture = carriesDmabuf(sample) ? textureForDmabuf(sample, window)
-                                                : textureForImage(sample, window);
+    QSGTexture *texture =
+        carriesDmabuf(sample) ? textureForDmabuf(sample, window) : textureForImage(sample, window);
     if (!texture) {
         gst_sample_unref(sample);
         return;

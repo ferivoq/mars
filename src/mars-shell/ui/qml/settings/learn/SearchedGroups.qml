@@ -5,16 +5,35 @@ SettingsPage {
     id: searched
 
     required property string emptyText
+    property string emptyHeading
     required property Component row
     property var groups: []
     property var current: item => item
-    readonly property RowAccordion accordion: rowAccordion
-    readonly property list<string> words: query.text.toLowerCase().split(/\s+/).filter(word => word !== "")
+    readonly property string typedWords: query.text.trim()
+    readonly property list<string> words: plain(query.text).split(/\s+/).filter(word => word !== "")
     readonly property int firstShownGroup: groups.findIndex(group => shows(group))
 
+    property Item focusedInList: null
+    property SettingsSubpage entered: null
+
+    function plain(text: string): string {
+        return text.toLowerCase().replace(/’/g, "'")
+    }
     function matches(item: var): bool {
-        const shown = current(item)
-        return words.every(word => shown.search.includes(word))
+        const text = plain(current(item).search)
+        return words.every(word => text.includes(word))
+    }
+    function enterFromList(subpage: SettingsSubpage): void {
+        focusedInList = Window.activeFocusItem
+        entered = subpage
+        enter(subpage.name)
+        subpage.forceActiveFocus()
+    }
+    function backInList(): void {
+        entered = null
+        if (visible && focusedInList !== null)
+            focusedInList.forceActiveFocus()
+        focusedInList = null
     }
     function shows(group: var): bool {
         return group.items.some(item => matches(item))
@@ -26,13 +45,17 @@ SettingsPage {
             query.focusField()
     }
 
-    RowAccordion {
-        id: rowAccordion
-        box: searched.scroller
+    Connections {
+        target: searched.entered
+        function onVisibleChanged(): void {
+            if (!searched.entered.visible)
+                searched.backInList()
+        }
     }
 
     head: Field {
         id: query
+        objectName: "learn.search"
         width: parent.width
         kind: "search"
         placeholder: "Search"
@@ -48,6 +71,7 @@ SettingsPage {
     EmptyState {
         visible: searched.groups.length > 0 && searched.firstShownGroup < 0
         glyph: Tokens.glyphSearch
+        heading: searched.emptyHeading
         text: searched.emptyText
     }
     Repeater {

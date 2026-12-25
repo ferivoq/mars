@@ -1,0 +1,33 @@
+@import "tailwindcss";
+@import "./theme.css";
+
+@layer base {
+	html {
+		-webkit-text-size-adjust: 100%;
+		background: var(--color-space);
+		color-scheme: dark;
+	}
+
+	body {
+		@apply bg-space font-text text-dust antialiased;
+	}
+
+	::selection {
+		@apply bg-sky text-space;
+	}
+
+	:focus-visible {
+		@apply outline-2 outline-offset-2 outline-sky;
+	}
+}
+
+.pointer-found,
+.pointer-found * {
+	/* biome-ignore lint/complexity/noImportantStyles: hides every element's own cursor while the drawn one is shown */
+	cursor: none !important;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: 150ms;
+}

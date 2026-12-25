@@ -185,6 +185,15 @@ class RootedOs:
     def rooted_open(self, path, *args, **kwargs):
         return open(self.at(path), *args, **kwargs)
 
+    def makedirs(self, path, mode=0o777, exist_ok=False):
+        os.makedirs(self.at(path), mode, exist_ok)
+
+    def chmod(self, path, mode):
+        os.chmod(self.at(path), mode)
+
+    def replace(self, source, target):
+        os.replace(self.at(source), self.at(target))
+
     def __getattr__(self, name):
         return getattr(os, name)
 

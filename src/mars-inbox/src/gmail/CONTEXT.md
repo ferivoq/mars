@@ -112,6 +112,17 @@ with an app password. A thread is a chat, a mail a message.
   looked at. `partial`: only the start was fetched. `attachments` are (file name, type,
   bytes). `read` takes `gmail_id` and `arrived` as stand-ins for a missing Message-ID and
   Date.
+- A mail is a stranger's input, and what ends the process while one is read (a stack
+  overflow, `MemoryMax`) can't be caught: the changes look saves its place only at its end, so
+  the same mail would be fetched at every start until systemd gives up. `reading` therefore
+  marks each mail in the store's meta before reading it and takes the mark off after. One left
+  marked `TRIES` times is kept by its headers alone (`UNREADABLE` as its text); `SHAPE` is in
+  the mark, so a newer reading tries again. An unreadable draft is never kept as the thread's
+  draft: its notice would be saved over the real one. `TRIES` stays under the unit's
+  `StartLimitBurst`, and above 1 because a logout can cut a reading short.
+- `Parsed` takes a mail apart part by part when it goes: `mail-parser` holds a forwarded mail
+  inside its part, and dropping about 16,000 of them inside each other (0.5 MB) overflows a
+  worker's 2 MB stack.
 - `original` is the mail as its sender wrote it, as a page: HTML untouched but for scripts (a
   page from a mail never runs any, a CSP says so), or its text kept as is.
 - The HTML cleaner keeps what Qt's rich text draws and nothing that reaches out: no images, no
@@ -143,6 +154,15 @@ with an app password. A thread is a chat, a mail a message.
   cell keeps its alignment). Dropped: blocks holding nothing to read (links around images,
   spacer cells; inline spacing such as a span of spaces stays), and what the sender hid with
   `display:none`. Empty cells of a table that stays keep their columns.
+- `layout` walks the tree by recursion, which 4,000 nested elements (a 20 KB mail) overflow on a
+  worker's 2 MB stack, and the HTML parser searches its open elements for each new one, so time
+  grows with the square of the depth. `quote::split` therefore treats HTML nested past `DEEPEST`
+  as none: its text is shown. Real mail stays under 30, long reply chains nest two or three
+  elements per answer. `nesting` finds the depth with the cleaner's own parser and stops at the
+  limit; counting tags would call a mail deep that only leaves its `<p>` or `<li>` open. It also
+  stops when the parser makes more elements than the mail has bytes: open styles are repeated in
+  every paragraph. Nothing here may read on to the mail's end once per tag: the
+  quote finder looks at most `HEADER_WINDOW` past each.
 
 ## Sending and drafts (`send.rs`, `drafts.rs`)
 

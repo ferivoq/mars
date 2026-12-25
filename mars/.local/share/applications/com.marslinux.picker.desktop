@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=File Picker
+GenericName=File Picker
+Comment=Choose files for the app that asked
+Exec=mars-shell open explorer
+Icon=com.marslinux.files
+Terminal=false
+Categories=Utility;
+NoDisplay=true
+StartupNotify=false

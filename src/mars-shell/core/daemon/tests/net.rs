@@ -10,6 +10,7 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 use std::process::{self};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -28,7 +29,11 @@ const STATION_PATH: &str = "/net/connman/iwd/0/3";
 const HOME_PATH: &str = "/net/connman/iwd/0/3/486f6d65_psk";
 const CAFE_PATH: &str = "/net/connman/iwd/0/3/43616665_open";
 const ATTIC_PATH: &str = "/net/connman/iwd/0/3/4174746963_psk";
+const LOFT_PATH: &str = "/net/connman/iwd/0/3/4c6f6674_psk";
+const SHED_PATH: &str = "/net/connman/iwd/0/3/53686564_psk";
+const SCAN_TAKES: Duration = Duration::from_millis(150);
 const KNOWN_HOME_PATH: &str = "/net/connman/iwd/486f6d65_psk";
+const KNOWN_LOFT_PATH: &str = "/net/connman/iwd/4c6f6674_psk";
 const WIFI_AGENT: &str = "/com/marslinux/shell/wifi_agent";
 const BT_AGENT: &str = "/com/marslinux/shell/bluetooth_agent";
 const SIGNAL_AGENT: &str = "/com/marslinux/shell/bar_signal";
@@ -50,6 +55,7 @@ fn logged(log: &Log, line: String) {
 #[derive(Debug, zbus::DBusError)]
 #[zbus(prefix = "net.connman.iwd")]
 enum IwdError {
+    InProgress(String),
     #[zbus(error)]
     ZBus(zbus::Error),
     Failed(String),
@@ -129,12 +135,10 @@ struct Station {
     log: Log,
     state: String,
     connected: String,
+    scanning: bool,
+    unheard: Option<Network>,
 }
 #[zbus::interface(name = "net.connman.iwd.Station")]
-#[expect(
-    clippy::unused_self,
-    reason = "zbus serves a fake's methods and properties through &self"
-)]
 impl Station {
     #[zbus(property)]
     fn state(&self) -> String {
@@ -142,7 +146,7 @@ impl Station {
     }
     #[zbus(property)]
     fn scanning(&self) -> bool {
-        false
+        self.scanning
     }
     #[zbus(property)]
     fn connected_network(&self) -> OwnedObjectPath {
@@ -155,8 +159,34 @@ impl Station {
             (OwnedObjectPath::try_from(CAFE_PATH).unwrap(), -7800),
         ]
     }
-    fn scan(&self) {
-        self.log.lock().unwrap().push("Scan".into());
+    async fn scan(
+        &mut self,
+        #[zbus(connection)] conn: &Connection,
+        #[zbus(signal_emitter)] emitter: zbus::object_server::SignalEmitter<'_>,
+    ) -> Result<(), IwdError> {
+        logged(&self.log, "Scan".into());
+        if self.scanning {
+            return Err(IwdError::InProgress("already scanning".into()));
+        }
+        self.scanning = true;
+        self.scanning_changed(&emitter).await.unwrap();
+        let heard = self.unheard.take();
+        let conn = conn.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(SCAN_TAKES).await;
+            let server = conn.object_server();
+            if let Some(network) = heard {
+                server.at(network.path, network).await.unwrap();
+            }
+            let station = server.interface::<_, Station>(STATION_PATH).await.unwrap();
+            let mut scanned = station.get_mut().await;
+            scanned.scanning = false;
+            scanned
+                .scanning_changed(station.signal_emitter())
+                .await
+                .unwrap();
+        });
+        Ok(())
     }
     #[expect(
         clippy::needless_pass_by_value,
@@ -247,6 +277,8 @@ struct Network {
     name: String,
     kind: String,
     known: Option<String>,
+    path: &'static str,
+    saved_password_is_old: AtomicBool,
 }
 #[zbus::interface(name = "net.connman.iwd.Network")]
 #[expect(
@@ -282,13 +314,20 @@ impl Network {
             logged(&self.log, format!("Connect {}", self.name));
             return Err(IwdError::NotFound("out of range".into()));
         }
+        if self.saved_password_is_old.swap(false, Ordering::Relaxed) {
+            logged(
+                &self.log,
+                format!("Connect {} with the saved password", self.name),
+            );
+            return Err(IwdError::Failed("the saved password is old".into()));
+        }
         let asked = conn
             .call_method(
                 header.sender().map(ToString::to_string),
                 WIFI_AGENT,
                 Some("net.connman.iwd.Agent"),
                 "RequestPassphrase",
-                &(ObjectPath::try_from(ATTIC_PATH).unwrap(),),
+                &(ObjectPath::try_from(self.path).unwrap(),),
             )
             .await;
         let Ok(answer) = asked else {
@@ -516,6 +555,25 @@ async fn serve_wps(server: &zbus::ObjectServer, log: &Log) {
     server.at(STATION_PATH, wps).await.unwrap();
 }
 
+async fn serve_networks(server: &zbus::ObjectServer, log: &Log) {
+    for (name, kind, path, known, saved_password_is_old) in [
+        ("Home", "psk", HOME_PATH, Some(KNOWN_HOME_PATH), false),
+        ("Cafe", "open", CAFE_PATH, None, false),
+        ("Attic", "psk", ATTIC_PATH, None, false),
+        ("Loft", "psk", LOFT_PATH, Some(KNOWN_LOFT_PATH), true),
+    ] {
+        let network = Network {
+            log: Arc::clone(log),
+            name: name.into(),
+            kind: kind.into(),
+            known: known.map(Into::into),
+            path,
+            saved_password_is_old: AtomicBool::new(saved_password_is_old),
+        };
+        server.at(path, network).await.unwrap();
+    }
+}
+
 async fn serve_iwd(address: &str, log: &Log) -> Connection {
     let iwd = zbus::connection::Builder::address(address)
         .unwrap()
@@ -539,6 +597,8 @@ async fn serve_iwd(address: &str, log: &Log) -> Connection {
         log: Arc::clone(log),
         state: "connected".into(),
         connected: HOME_PATH.into(),
+        scanning: false,
+        unheard: None,
     };
     server.at(STATION_PATH, station).await.unwrap();
     serve_wps(server, log).await;
@@ -546,27 +606,7 @@ async fn serve_iwd(address: &str, log: &Log) -> Connection {
         .at(STATION_PATH, Diag(Arc::clone(log)))
         .await
         .unwrap();
-    let home = Network {
-        log: Arc::clone(log),
-        name: "Home".into(),
-        kind: "psk".into(),
-        known: Some("/net/connman/iwd/486f6d65_psk".into()),
-    };
-    server.at(HOME_PATH, home).await.unwrap();
-    let cafe = Network {
-        log: Arc::clone(log),
-        name: "Cafe".into(),
-        kind: "open".into(),
-        known: None,
-    };
-    server.at(CAFE_PATH, cafe).await.unwrap();
-    let attic = Network {
-        log: Arc::clone(log),
-        name: "Attic".into(),
-        kind: "psk".into(),
-        known: None,
-    };
-    server.at(ATTIC_PATH, attic).await.unwrap();
+    serve_networks(server, log).await;
     server
         .at("/net/connman/iwd/486f6d65_psk", KnownNet(Arc::clone(log)))
         .await
@@ -712,12 +752,14 @@ fn follows_iwd_changes(core: &Core, fakes: &Fakes) {
         name: "New".into(),
         kind: "psk".into(),
         known: None,
+        path: "/net/connman/iwd/0/3/4e6577_psk",
+        saved_password_is_old: AtomicBool::new(false),
     };
     fakes.runtime.block_on(async {
         fakes
             .iwd
             .object_server()
-            .at("/net/connman/iwd/0/3/4e6577_psk", appeared)
+            .at(appeared.path, appeared)
             .await
             .unwrap();
     });
@@ -747,7 +789,7 @@ fn shows_the_headset_until_it_goes(core: &Core, fakes: &Fakes) {
             buds["sub"].as_str(),
             buds["kind"].as_str()
         ),
-        (Some(64), Some("Connected"), Some("Headset"))
+        (Some(64), Some("Connected"), Some("Earbuds"))
     );
     fakes.runtime.block_on(async {
         fakes
@@ -1236,6 +1278,67 @@ fn a_hidden_network_is_joined_by_name(core: &Core, ui: &mut Client, fakes: &Fake
     assert!(no_prompts(core));
 }
 
+fn a_code_joins_its_network(core: &Core, ui: &mut Client, fakes: &Fakes) {
+    let began = Instant::now();
+    let mut scan = |text: &str| ui.call("wifi.join_code", json!({"text": text})).unwrap();
+    for (joining, effect) in [
+        ("WIFI:T:WPA;S:Attic;P:right;;", "Connect Attic right"),
+        ("WIFI:T:WPA;S:Loft;P:right;;", "Connect Loft right"),
+        (
+            "WIFI:T:WPA;S:Ghost;P:from a code;H:true;;",
+            "ConnectHidden Ghost from a code",
+        ),
+    ] {
+        assert_eq!(scan(joining).unwrap(), json!({}), "{joining}");
+        assert!(fakes.saw(effect), "{effect}");
+    }
+    assert!(fakes.saw("Connect Loft with the saved password"));
+    assert_eq!(scan("WIFI:T:WPA;S:Home;P:any;;").unwrap(), json!({}));
+    assert!(!fakes.saw("Connect Home any"));
+    for (refused, why) in [
+        (
+            "WIFI:T:WPA;S:Attic;P:wrong;;",
+            "“Attic” didn’t take the password in this code.",
+        ),
+        ("WIFI:T:nopass;S:Cafe;;", "“Cafe” is out of range."),
+        (
+            "WIFI:T:WPA;S:Cafe;P:right;;",
+            "The “Cafe” in range isn’t the one in this code.",
+        ),
+        (
+            "WIFI:T:WPA;S:Elsewhere;P:right;;",
+            "“Elsewhere” is out of range.",
+        ),
+        (
+            "https://example.com",
+            "This code isn’t for a Wi-Fi network.",
+        ),
+    ] {
+        let error = scan(refused).unwrap_err();
+        assert_eq!((error.code.as_str(), error.msg.as_str()), ("failed", why));
+    }
+    fakes.runtime.block_on(async {
+        let server = fakes.iwd.object_server();
+        let station = server.interface::<_, Station>(STATION_PATH).await.unwrap();
+        station.get_mut().await.unheard = Some(Network {
+            log: Arc::clone(&fakes.log),
+            name: "Shed".into(),
+            kind: "psk".into(),
+            known: None,
+            path: SHED_PATH,
+            saved_password_is_old: AtomicBool::new(false),
+        });
+    });
+    assert_eq!(scan("WIFI:T:WPA;S:Shed;P:right;;").unwrap(), json!({}));
+    assert!(fakes.saw("Connect Shed right"));
+    assert!(
+        began.elapsed() < Duration::from_secs(10),
+        "a search ends with its scans"
+    );
+    assert!(no_prompts(core));
+    assert_eq!(topic(core, "wifi")["joining"], Value::Null);
+}
+
 fn wps_pushes_then_times_out_then_cancels(ui: &mut Client, fakes: &Fakes) {
     assert_eq!(
         ui.call("wifi.wps", json!({"on": true})).unwrap().unwrap(),
@@ -1299,6 +1402,7 @@ fn hidden_networks_wps_and_sign_in_reach_their_fakes() {
         .unwrap();
     fakes.wait_for(&format!("RegisterAgent {WIFI_AGENT}"));
     a_hidden_network_is_joined_by_name(&core, &mut ui, &fakes);
+    a_code_joins_its_network(&core, &mut ui, &fakes);
     wps_pushes_then_times_out_then_cancels(&mut ui, &fakes);
     signing_in_opens_the_check_page(&mut ui, &opened);
     drop(ui);

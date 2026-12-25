@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 
 use super::text;
 use crate::util::requester::Requester;
+use crate::util::shown_text;
 
 const LONGEST_MESSAGE: usize = 1000;
 const LONGEST_ERROR: usize = 200;
@@ -64,7 +65,7 @@ impl Ask {
     pub(super) fn error(&self) -> Option<String> {
         self.error
             .as_deref()
-            .and_then(|error| text::one_line(error, LONGEST_ERROR))
+            .and_then(|error| shown_text::one_line(error, LONGEST_ERROR))
     }
 
     #[must_use]
@@ -74,7 +75,7 @@ impl Ask {
         json!({
             "source": "gnupg",
             "purpose": self.purpose(),
-            "message": message.and_then(|message| text::paragraphs(message, LONGEST_MESSAGE)),
+            "message": message.and_then(|message| shown_text::paragraphs(message, LONGEST_MESSAGE)),
             "requester": requester.map(shown_requester),
             "continue": if asks_passphrase { None } else { self.ok.as_deref().and_then(shown_label) },
             "cancel": self.cancel.as_deref().and_then(shown_label),
@@ -116,7 +117,7 @@ fn shown_requester(requester: &Requester) -> Value {
     if let Some(fields) = shown.as_object_mut() {
         for field in fields.values_mut() {
             if let Value::String(text) = field {
-                *field = json!(text::one_line(text, LONGEST_REQUESTER_FIELD));
+                *field = json!(shown_text::one_line(text, LONGEST_REQUESTER_FIELD));
             }
         }
     }

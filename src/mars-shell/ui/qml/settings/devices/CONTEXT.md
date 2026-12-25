@@ -8,43 +8,45 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
   answers `denied`, which shows in the line under the preview. The page shows nothing but the
   preview until the topic has `ranges`.
 - Everything on the page is about the selected camera (`camera.selected`). With more than one
-  camera a `PillRow` at the top picks it (`camera.select`); presets are shared, everything else
-  (values, frame rate, mirror, Effects) is that camera's own. Effects (`camera.set {effects}`) is
-  the look and noise reduction together, run in that camera's stream for every app.
+  camera a `Segmented` picks it (`camera.select`); own presets are shared, everything else
+  (values, the switches) is that camera's own. Effects (`camera.set {effects}`) is the look, Low
+  light and Auto framing together, run in that camera's stream for every app.
 - With no selected camera (none connected, or `camera.service` false: core can't reach the
   service) the page is the shared `EmptyState` and nothing else: every row would fail. With
-  Effects off the stream passes the camera's picture through untouched (only the frame rate
-  applies: src/mars-camera), so Preset, Camera and Look are disabled (`enabled: false`, the shared
+  Effects off the stream passes the camera's picture through untouched, so the preset, the
+  switches and Adjust are disabled (`enabled: false`, the shared
   faded look of rows, sliders, switches and pills) and Effects' sub line says so.
 - The Mirror, Effects and Auto framing switches show the choice (`camera.flags`), never what
   runs: Auto framing keeps showing its choice while Effects is off, only disabled. What runs (the
-  camera's `effects` and `framing`) disables rows and words the sub lines: Effects names Auto
-  framing only while it runs, and Auto framing says why when it is `unavailable`, and then shows
+  camera's `effects` and `framing`) disables rows and words the sub lines: Auto framing says why when it is `unavailable`, and then shows
   off, since it can't run whatever was chosen.
 - The preview is `VideoCompare` on `VideoFeed`'s `camera:KEY` source (src/video/CONTEXT.md, "The
   camera preview"): left of the divider the camera alone, right of it with the look. It plays
   only while the page shows; holding it is what keeps the camera on, so leaving the page or
-  closing Settings lets the camera go about 1.5 s later unless an app uses it. No pause, no
-  buttons on it.
-- The line under it says the camera is off (the camera key), or that it didn't start (its
-  `engine` "failed": the service is trying it again), or which apps also use the selected camera
-  (its `apps`), or "Starting the camera…" until the first frame, or a failed call. The Inbox's
+  closing Settings lets the camera go about 1.5 s later unless an app uses it. `CameraStage`
+  (the preview and the preset row) is one item laid over both the main page and Adjust, which
+  leave room for it (`head`, `SettingsSubpage.headRoom`): a preview per page would start its
+  picture again on the way in.
+- Until the preview shows a picture it says why on itself: the camera is off (with Turn On,
+  `camera.switch`), it didn't start (its `engine` "failed": the service is trying it again), or
+  it is starting. Which apps also use the selected camera is a note under the rows. The Inbox's
   viewfinder (`ComposeCamera`) uses the same words for off, didn't start and no service.
-- Preset and Warmth light no pill when the values match none (`PillRow.unchosenShowsNone`), and
-  "Edited from …" shows only while there is a preset to name.
-- Presets use `design/PresetRows` (Save as Preset row, Forget row, `pick`, `arrange`) as Sound's tuning presets do: built-ins and own ones in one reorderable `PillRow`
-  (`camera.arrange`), "Save as Preset…" names the current values (`camera.save`, an `InlineEdit`
-  that waits for core's answer: a built-in's name is refused), "Forget" asks in a Menu heading.
+- Presets are `design/PresetRow` (../../design/CONTEXT.md). They hold only what Adjust shows; Low
+  light, Mirror and Auto framing are no preset's, so picking one never flips the picture back.
+- Low light is hidden for a linked phone: its own processing runs first, so the stream reduces no
+  noise there. On a webcam it only reduces noise, so its words leave out the slower movement.
+- Warmth and Shadows show only for a built-in camera on Intel's stack: the service hands them to
+  that one's image processor, and nothing else reads them.
+- Warmth lights no choice when its value is none of them.
 - Sliders send `camera.set` while dragging through `SliderRow`'s `act` (one call in flight per
   row, the newest move next, the knob held until the topic has the newest value, values snapped
   to the range's `step`).
-- Mirror is no preset's: core keeps it apart (`camera.set {mirror}`), so picking a preset never
-  flips the picture back. The stream turns it live, on both sides of the split.
-- Groups follow where a setting runs: Camera (Intel's processing and the stream's noise
-  reduction, both sides of the split) and Look (the GPU's `vapostproc`, the right side only). Warmth is pills, not a slider: 0 is the
-  camera's auto white balance and any other value a fixed colour temperature
-  (src/mars-camera/README.md), so the values next to 0 aren't close to it. Usage (the laptop's power only: the stream runs as another user, so its CPU and memory
-  can't be read) shows while the selected camera is on.
+- One slider sets how light the picture is (Brightness, on the graphics chip, for every camera).
+  The sensor's exposure went: whole steps, and only Intel's camera has it. Noise reduction and
+  frame rate went into Low light, which core turns into both.
+- Warmth is a `Segmented`, not a slider: 0 is the camera's auto white balance and any other value
+  a fixed colour temperature (src/mars-camera/README.md), so the values next to 0 aren't close to
+  it.
 
 ## Arrangement
 
@@ -56,6 +58,14 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
   `arrangementAir` of the widest and tallest one, so a landing slot on any side is at least half in
   view; capped (`arrangementFitMost`) so a lone laptop is not drawn huge. A mirroring screen sits
   behind the main one, `mirrorOffset` down and right, dimmed, and moves with it.
+- Tiles stay at their true scale, however small (a phone beside a large monitor): a tile too
+  narrow for its own name wears it outside, at the first place clear of the other tiles (below,
+  then above; centred, then flush with either edge), and its grab area is at least
+  `arrangementGrabLeast` around it. A drawn floor was turned down: it would show a longer shared
+  edge than the pointer really crosses.
+- Zoom is the user's alone, never automatic: Ctrl+wheel or a pinch zooms about the pointer, a
+  plain wheel or a drag on empty space pans while zoomed, and a double-click or the Fit button
+  (shown only while zoomed) goes back to the whole picture.
 - Tiles are keyed by the thing's id (a ListModel synced on each publish, as the wallpaper rows
   are), so a publish never remakes them and a newly plugged screen arrives on its own. A carry, a
   bar carry or an aim whose screen is gone is let go.
@@ -72,7 +82,10 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
   shut until `trying` is gone (a countdown publish can still be on its way). Go back, Escape and a
   press outside answer it with `arrangement.revert` (`askWithAnswer`; an answer after the trial
   ended sends nothing). Advanced is a `WindowDialog` behind the cog.
-- Brightness is the `display` topic's backlight, shown only for a thing with `backlight: true`.
+- Brightness is the `display` topic's backlight for a thing with `backlight: true` (the panel),
+  else its `monitors[connector]` (an outside monitor that answered over DDC; none, no slider),
+  whose calls carry `screen: connector`. Opening the page sends `display.monitors_read`, so a
+  level changed on the monitor's own buttons shows.
   Its slider sends `display.brightness` through `SliderRow`'s `act`, one call in flight: a call
   per move once queued every step of a drag behind a backlight write, so the level played the
   drag back after it ended and the 65th step failed with `busy`.
@@ -81,12 +94,9 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
 - Phones and tablets are core's `devices` (every linked one nearby, with or without a pointer
   route), drawn in the same `ScreenStage` as tiles of their own kind (`ScreenTile.device` wears
   `DeviceOutline` fed the device's `screen` and `face`, as on every device surface), with the same drag, slot and springs. Their `Snap` lands against the lit screens and the other
-  devices (they are magnets as well as obstacles), leaving out the devices hanging from the
-  carried one (found through each device's `beside`), as core does; a screen's drag ignores
-  devices. Those descendants ride with the carried device: while it is held, thrown or landing,
-  each one's springs are jumped to the carried tile's drawn spot plus its own offset, so they
-  move in the same frame, lifted with it and drawn under it; when the ride ends they glide from
-  where they were drawn to core's place. A tile is sized
+  devices (they are magnets as well as obstacles); a screen's drag ignores devices. Only the
+  carried tile moves: devices hanging from it stay where they are drawn, and core hangs each on
+  what it touches once the carried one lands. A tile is sized
   from the device's logical size, so a turned tablet re-shapes on GLIDE as a resized screen does.
   The bar strip can't land on a device. Devices count in the fit, so they stay in view; with
   one screen and a device the hint line shows and the device has a ring when picked.
@@ -117,39 +127,44 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
 - Everything follows core's `link` topic (core/INTERFACE.md 3.1j; mars-link is the service).
   Core publishes before it replies, so the page keeps no copy of its own. A refused call (a dev
   core's `denied`, mars-link not running) shows in the line under the title.
-- `link.group` (the direct Wi-Fi group's state from mars-link's `GroupState`) shows one quiet row
-  above "Pair a Phone or Tablet…", "Direct Wi-Fi link is off" with the helper's words under it,
-  only while `group.state` is "error". "starting" and "waiting" (Wi-Fi not connected yet) say
-  nothing, and the Devices panel never shows it.
-- Pairing is a card that grows open under "Pair a Phone or Tablet…" (the row's `detail`, no
-  chevron), once core's code is in; it stays made while it folds, drawing the last pairing it
-  showed. Left a stage (`pairStage`) with three faces that blur into each other (`BlurFade`):
-  the pairing code, the setup network's Wi-Fi code, and the asking device (`DevicePortrait`:
-  `DeviceOutline` from core's `asking.screen`, the fallback phone shape when the device told
-  none, with a spinner, a check or a red mark). Right its words and buttons. Codes are `QrTile`
-  on `paper` (black on white in both themes: phone cameras read light-on-dark codes badly) at
-  `qrScanTarget`; a stale code is covered by `QrTile.over` ("Expired", "A phone joined").
-  `QrTile` pads every code by at least `qrQuietModules` (4) modules.
+- The page is about what is set once: which devices are paired, what each may do unasked, and what
+  holds for all of them. Turning a device's camera, sound, microphone, screen or pointer on is the
+  Devices panel's (and Arrangement's), and is left out here on purpose.
+- Pictures (`screen`, `face`) come from the `arrangement` topic by device key: `paired` has the ones
+  out of reach, `devices` the linked ones. `link.devices` is not followed: it is built only while
+  the panel or shelf shows, and Settings, another process, has no say in `ui.shown`.
+- `PhonesStage` holds one of three things: the devices (`DeviceStage`), the pairing card, or, with
+  nothing paired, the invitation. The rows under it are the picked device's: the first one when the
+  page opens (core puts linked ones first), and a newly paired one at once. They are built anew for
+  each pick, so an answer still on its way never lands on another device's switch.
+- `DeviceStage` sizes its cells so that about half a device always lies under the right-hand fade
+  when they don't all fit, and comes to rest on whole cells so it stays that way: the cut device is
+  what says the row scrolls. The scroll bar is always shown then, and thick enough to drag, since
+  a mouse has no sideways scroll; the mouse wheel moves one device per notch.
+- "Rescan nearby devices" (`link.look` without a key) shows only while some device is out of reach.
+- "Direct Wi-Fi link" shows only while `wifi.can_host` (the card can be an access point). It words
+  `link.group`'s "error" with the helper's reason. "starting" and
+  "waiting" (Wi-Fi not connected yet) say nothing.
+- The pairing card: left a stage (`pairStage`) with three faces that blur into each other
+  (`BlurFade`): the pairing code, the setup network's Wi-Fi code, and the asking device
+  (`DevicePortrait`: `DeviceOutline` from core's `asking.screen`, the fallback phone shape when the
+  device told none, with a spinner, a check or a red mark). Right its words and buttons. Codes are
+  `QrTile` on `paper` (black on white in both themes: phone cameras read light-on-dark codes
+  badly); a stale code is covered by `QrTile.over` ("Expired", "A phone joined"). `QrTile` pads
+  every code by at least `qrQuietModules` (4) modules, and spins while the code is made, which can
+  take ~10 s (mars-link raises a Wi-Fi Direct group first).
 - What the card says is worked out from core alone: `pairing.ended`, `asking` (and `answered`),
   and `setup` (a network up with no finished download is step 1, "A phone joined" once one is
   on it, with the download's progress; after a download the pairing code is step 2). Only the
-  moment between pressing "The phone doesn't have mars-link yet" and core's answer is the
-  page's own (`setupAsk`, held until `setup` is up or the call fails). The countdown counts to
-  `closes_at` once a second while shown.
+  moment between pressing "Get the app first" and core's answer is the page's own (`setupAsk`, held
+  until `setup` is up or the call fails). The countdown counts to `closes_at` once a second while
+  shown.
 - A device that scanned the code is named with Decline and Pair; nothing takes focus then, so a
-  key pressed by habit never pairs a stranger. Core keeps a "paired" pairing published (it
-  stops only the pairing window and setup network); the page folds the card `pairedHoldMs`
-  after it reads "paired" (`pairedHold`, `livePairing` null from then) and sends nothing, so
-  the "Pair a Phone or Tablet…" row is free again; the device is already at the top of the list (core lists
-  the newest first). The row doesn't arrive with motion yet: `Arrive` around a `SettingsRow`
-  breaks its group corners and dividers (they read the Column's `Positioner`).
-- The row spins only after `pendingShownAfterMs`: making the code can take ~10 s (mars-link
-  raises a Wi-Fi Direct group first), often it is quick.
+  key pressed by habit never pairs a stranger. Core keeps a "paired" pairing published (it stops
+  only the pairing window and setup network); the stage goes back to the devices `pairedHoldMs`
+  after it reads "paired" and sends nothing.
 - Leaving the page (another section) sends `link.cancel`; closing Settings needs nothing: core's
   link module calls it off when `settings.window` turns closed.
-- Remove… asks in a Menu heading, as Camera's presets do. A row's dot is on while linked.
-- A device's row opens (one at a time, `RowAccordion` as on Sounds) into its own settings:
-  "Open shared links" (`link.open_links`, shows `opens_links`).
 
 ## Keyboard & Mouse
 
@@ -159,8 +174,14 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
 - Layouts send the whole list each time (add, remove, make first); core works out the switch key
   and the options. The first layout is the one in use at login.
 - "Add layout…" opens `AddLayoutDialog`, which asks `input.layouts` the first time it opens and
-  keeps the catalog until Settings closes; the search filters it by name or exact code, Enter
-  takes the first match. Layouts already in use are not offered.
+  keeps the catalog until Settings closes; the search filters it by name or exact code. The first
+  match is chosen, a click or ↑ ↓ in the search picks another, and `KeyLetters`
+  (design/parts/settings) shows what its keys type (`input.letters`); Enter or Add adds it.
+  Layouts already in use are not offered.
+- What few people need is on "More keyboard settings" (`MoreKeyboardPage`); its row's sub line names
+  only what is there on this machine.
+- "Num Lock on at login" shows while the topic has `number_pad`, and a "Swap Alt and Super" group
+  per keyboard in `keyboards`: for a connected one its own name, "Built-in keyboard" for a Mac's.
 - Caps Lock's row hides while Caps Lock switches layouts (core drops its other use then).
 - "Copilot key acts as" shows only while the topic has `copilot_key` (a key record, read by
   Hyprland). It shows `wanted`, what was asked, not `choice`, what the key does now: when they
@@ -170,105 +191,40 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
   of the choices while `dictate.setup` is `unsupported`, unless it is the one asked (then its
   `message` is the sub line): pick menus have no disabled choice with a reason. `dictate.setup` is followed only while the
   row can show.
-- Touchpad's rows show only while the topic's `has_touchpad`; Pointer speed is Hyprland's one
-  speed for every pointer, the touchpad's too.
-- Speeds read from the default the topic publishes (`sensitivity_default`, `scroll_speed_default`,
-  input-feel.lua's): Pointer speed shows "Default" there and a signed percent either way; Scroll
-  speed shows the factor over its default, so 100% is the default.
-
-## Fingerprint
-
-- Everything is core's `fingerprint` topic and commands (core/INTERFACE.md, `fingerprint`),
-  followed with `fingerprint.events` only while the page is shown: following is what lets core
-  start fprintd, and unfollowing ends an add in progress as `enrol_stop` does. The page shows
-  nothing until `read`.
-- The page is one `SlideStack` of two `FingerprintView`s: the list, or the adding view once the
-  topic has an `enrol` (in from the right; back when `enrol` is null again, with no message,
-  which is also what a core restart looks like). Core publishes `enrol` (`starting`) as soon as
-  `fingerprint.enrol` arrives, so the click slides at once and "Try again" stays in place. A
-  view builds only what it shows, and only while its side of the stack is visible: nothing of
-  the adding view exists while the list shows, and the list is let go once the slide ends. The
-  build happens on the click, never between a touch and its motion. `fingerprint.touched` goes
-  to the view in front. The adding view keeps showing the last `enrol` while it slides out,
-  and settles at once when a new run starts on its way back, so it never plays the last run's
-  ending on its way in.
-- The adding view's heading and message are the only words the ui adds (the progress
-  guidance; core's `hint` replaces the message while set, failures are core's own words). They
-  are `Enrolment`'s (design/parts/fingerprint), shared with the Welcome's fingerprint row; only
-  the naming line is this view's.
-  `starting` says "Getting the reader ready" only past `pendingShownAfterMs` (`Pending`), so a
-  quick start shows no words; `authorizing` (fprintd's password sheet is up) asks for the
-  password, the ring at rest. Past `ringEdgeShare` of the lit share it asks for the
-  fingertip's edges, so a reader that doesn't say its touch count still gets there.
-  `enrol.reading` gives the ring the reading look. Buttons go Cancel first, the primary last,
-  as on every sheet and dialog. The view takes focus when made, so Escape never reaches the
-  window's quit: it stops a run that can be stopped, ends a failed one, and while naming saves
-  the default name (the print is saved already). Add and Try again are one `InFlight`, so a
-  double click sends one `fingerprint.enrol`.
-- Naming is in the adding view under the ring (`EnrolStage.naming`): `default_name` as the
-  placeholder, core's `suggestions` as quiet buttons that fill the field. Save and Enter send
-  `fingerprint.name` themselves through `Enrolment.save` (an empty field is
-  `Enrolment.finishByDefault`: "", keeping the default). Field focus is
-  taken a turn later (`Qt.callLater`): the naming block's `Grow` is enabled by the same phase
-  change, and a disabled field can't take focus. On success the list flashes the new row
-  (`SettingsPage.reveal`), as search does, and the list made after the run takes focus itself
-  (the adding view had it) and hands it to that row once the row exists (rows are Enter/Space
-  to open their menu; `SettingsRow` has no focus look anywhere yet). The row doesn't arrive with motion: `Arrive` around a
-  `SettingsRow` breaks its group corners (as on Phones & Tablets).
-- `fingerprint.enrol` calls core itself, as the Users dialogs do: a failed start is the adding
-  view's to show, so only a refusal (`enrol` null by the reply) reaches the banner, and a
-  `canceled` (Cancel, the lock) none.
-- Every other command goes through the page's `run`, so a refusal is the page's banner (the field
-  turns red, as Users' rename does) and a reply never reaches a row or view that is gone: the
-  rename's `InlineEdit` is the page's, set on the row being renamed (the row unloading ends the
-  edit); the naming reply is the page's `named` signal (`nameAnswered`). Rename and naming are
-  separate reply things, so one's reply never clears the other's failure; a rename's leaves when
-  the edit ends.
-  The banner is about the last action only: leaving the page, starting an add, a rename or a
-  remove clears it.
-- A print's row opens a Menu at the click (design/CONTEXT.md, `clickedX`): Rename (`InlineEdit` on the row, Enter saves, Escape cancels; no
-  password, nothing reaches fprintd) and Remove… (asked again in the Menu's own nested heading).
-  The row spins while core lists its slot in `removing`. While anything is being removed, core
-  refuses other removes, renames and adds, so rows, "Add a fingerprint" and Remove all
-  are closed then. Remove all spins only for a remove-all the page sent (`removingAll`, until
-  its reply), not when the last print goes from its own row. Rows are kept by slot
-  (`KeyOrder`), so a republish never remakes a row mid-rename.
-- The two switches send `fingerprint.set`. Core runs one at a time, so both are disabled while
-  `changing` names anything, and the one changing spins and holds its flip (core may be
-  waiting on an administrator's password), as Firewall's do; with no print both show the stored
-  value, disabled, except that a stored-on administrator switch can still be turned off. `admin_prompts_unavailable` disables it and is its sub line.
-- Reader states other than `ready` are one row ("Fingerprint reader") with core's state in
-  words; `no-driver` adds the maker and USB id under it.
-- A `no-driver` reader follows the `drivers` topic (through `DriverChanges`, as the Drivers page
-  does) and looks for the device `usb:<the topic's usb>` in its `fingerprint` group. A choice of
-  it with `install` is the offer: "A driver is available" with the same `DriverButton` as the
-  Drivers page, and a row that opens Settings > Drivers. `store.job` is followed only while an
-  offer shows or a change runs, so an unsupported reader with nothing to offer starts no Store
-  backend.
+- `TouchpadRows` shows only while the topic's `has_touchpad`, `MouseRows` only while a mouse is
+  connected (`has_mouse`); "Right-click by pressing" only for a `clickpad`, a touchpad with real
+  buttons has a right one.
+- Speeds read from the default the topic publishes (`sensitivity_default` and the two
+  `*scroll_speed_default`, input-feel.lua's): Speed shows "Default" there and a signed percent
+  either way; Scroll speed shows the factor over its default, so 100% is the default.
 
 ## Drivers
 
 - Everything comes from core's `drivers` topic (core/daemon/src/modules/drivers/CONTEXT.md, the
   contract), followed only while the page is on screen: core reads nothing while no one follows.
-  Groups, devices and choices are made by index, so a republish (pacman's lock going away, the
+  Cards, rows and buttons are made by index, so a republish (pacman's lock going away, the
   network coming back) never remakes a button mid-job.
-- A device row opens into its choices (`RowAccordion`, one open at a time) only when it has any.
-  Tags are `Chip`s beside the title, one style: In use, Recommended, Restart to use or to
-  finish, Part of Mars. Recommended is core's `waits_to_be_chosen` (recommended, not installed,
-  not unavailable), plus a recommended choice whose action is `use`: the standard driver once
-  stock supports a device a catalog driver was installed for (core's `PartOfMarsAgain`); a
-  closed row shows it or the restart its choices carry.
-- The topic, the change in flight and its `PlanFlow` are `DriverChanges`, and each choice's
-  button is `DriverButton`, so Fingerprint's driver offer runs the same flow. The topic stays
+- A device with a `card` is a `DriverCard` on top: its words and buttons are core's, and the page
+  only carries out each button's `do`. The rest is one plain list, with the driver's name at the
+  right: "In this computer" when nothing has a card, else "Also in this computer". Nothing here
+  says that a part works, only what drives it.
+- `again` asks to restart first, then `drivers.again`, then the restart, so a cancel changes
+  nothing.
+- While a device's change runs, its card shows the Store's stage words and only that button, with
+  its ring; every other card's buttons wait.
+- "Set up for your laptop" ("computer" on a desktop) lists `drivers.fixes`, the hardware fixes
+  installed on this machine, in core's words. It only tells: Mars picks them, nothing is switched
+  here. Without fixes there is no group.
+- "Make a report…" (`DriverReport`) shows core's `drivers.report` before anything is copied.
+- The topic, the change in flight and its `PlanFlow` are `DriverChanges`, and the card's
+  buttons and Fingerprint's `DriverButton` start it, so Fingerprint's driver offer runs the same flow. The topic stays
   followed while a change runs, so a job's end is still matched to its choice by title. A job
   this page started is also known by its id (`PlanFlow.startedJob`): with its device unplugged
   mid-job its label leaves the topic, and the end is still handled, so `changing` ends and the
   other buttons free up.
-- A choice's `link` (a catalog entry's page) is a "Project page" link under it, opened with
-  `spawn.open`.
-- Use, Install and Remove go through the Store's own flow (`PlanFlow` in design/parts/store, `askWith` on
+- Installs, removes and going back go through the Store's own flow (`PlanFlow` in design/parts/store, `askWith` on
   `drivers.plan`): its plan sheet (always for an install, which is `system_first`), the password,
-  then `store.job` on the choice's `ProgressButton` with the Store's stage words
+  then `store.job` on the button's `ProgressButton` with the Store's stage words
   (`Format.storeStage`). `store.job` is followed while the page is on screen, from a click until
   its job ends, and until a `store.dismiss` is answered, and the ask waits until it is followed.
   Following it is what keeps the Store's backend running without its window, so the page costs a
@@ -276,20 +232,17 @@ The Devices pages of Settings (the rest of Settings: ../CONTEXT.md). Facts the c
 - A driver job is a `store.job` with no `apps` whose `title` is a listed choice's `label` (core
   plans a change with the choice's title, which is the driver's label). That is how a job started
   before the page was made, or kept after its sheet was dismissed mid-`store.run`, still shows on
-  its row and blocks other changes. Use on the built-in driver plans the same remove as its
-  driver's Remove, so such a job shows on the driver's row.
+  its row and blocks other changes. Going back plans the same remove
+  as its driver's, so such a job shows on that driver's card.
 - The page hands every listed choice's label to `PlanFlow.jobTitles`; PlanFlow handles a driver
   job's end once (`ourJobEnded`): a failure, or a done job whose pacman hooks failed
   (`outcome.hook_errors`, a rebuilt initramfs or module: "The driver changed, but..." whether it
   installed or went back), shows in the page's banner; a restart or `.pacnew` files show in a
-  note under the summary until the next change; a cancel shows nothing; then it is dismissed.
+  note at the top until the next change; a cancel shows nothing; then it is dismissed.
   An ended job of the page's already there at a click is left to `askWith`'s own dismiss.
 - Offline, an install is blocked with core's reason; a remove still works (it reads only
   pacman's local db), so Go back works offline.
 - Firmware updates are the Store's alone (only the Store window may start one): the page shows
-  one link line under the summary, "Firmware updates are ready in the Store" ("A firmware update is ready in the Store" for one), while core's
+  one Firmware row while core's
   `store.firmware_waiting` has `count` above 0 (followed while the page is on screen), opening
   Store > Installed (`store.open {page: "installed"}`). No second list here.
-- The trial row (Keep, Go back) shows while `trial` is set; Keep only while the trial's driver is
-  bound (core refuses it otherwise). Both wait while a Keep is unanswered. Go back is the remove
-  of the trial's packages, the same plan as Use on the built-in driver. While the mask is on (`off`) a note says why.

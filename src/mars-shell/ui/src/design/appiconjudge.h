@@ -10,7 +10,8 @@ inline constexpr int kJudgedSide = 256;
 
 enum class Fit { Cover, Contain };
 
-struct Verdict {
+struct Verdict
+{
     Fit fit = Fit::Contain;
     QRect drawn;
     double share = 1;

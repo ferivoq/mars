@@ -1,5 +1,8 @@
+use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::collections::HashSet;
+use std::net::Ipv4Addr;
+use std::time::Duration;
 
 use mars_link_proto::BeaconInbox;
 use mars_link_proto::DirectGroup;
@@ -15,12 +18,15 @@ use super::joining;
 use crate::beacon_sockets::BeaconSockets;
 use crate::carrier::Via;
 use crate::link_task::Link;
+#[cfg(test)]
+use crate::networks::Interfaces;
 use crate::networks::LocalNetwork;
 use crate::notices::NoticeSender;
 use crate::pairing_window::PairingWindow;
 use crate::store::Pair;
 use crate::store::Store;
 use crate::subnets::KnownSubnets;
+use crate::subnets::Subnet;
 
 pub(crate) struct HubParts {
     pub(crate) identity: Identity,
@@ -31,6 +37,7 @@ pub(crate) struct HubParts {
     pub(crate) beacon_sockets: BeaconSockets,
     pub(crate) known_subnets: KnownSubnets,
     pub(crate) direct_group: Option<DirectGroup>,
+    pub(crate) longest_between_rounds: Duration,
     pub(crate) notices: NoticeSender,
     pub(crate) events: mpsc::Sender<HubEvent>,
 }
@@ -49,9 +56,12 @@ pub(crate) struct Hub {
     pub(super) direct_group: Option<DirectGroup>,
     pub(super) direct_group_interface: Option<String>,
     pub(super) networks: Vec<LocalNetwork>,
+    pub(super) running: BTreeSet<Ipv4Addr>,
     pub(super) given_place: Option<String>,
     pub(super) known_subnets: KnownSubnets,
+    pub(super) last_told: HashMap<PublicKey, Vec<Subnet>>,
     pub(super) announcing: discovery::Announcing,
+    pub(super) nearby: discovery::NearbyLooks,
     pub(super) pairing: Option<PairingWindow>,
     pub(super) joining: Option<joining::Listening>,
     pub(super) joins_started: u64,
@@ -65,7 +75,7 @@ pub(crate) struct Hub {
 #[cfg(test)]
 #[derive(Default)]
 pub(crate) struct Rig {
-    pub(crate) networks: Option<Vec<LocalNetwork>>,
+    pub(crate) interfaces: Option<Interfaces>,
     pub(crate) place: Option<String>,
     pub(crate) deaf: bool,
 }
@@ -86,9 +96,12 @@ impl Hub {
             direct_group: parts.direct_group,
             direct_group_interface: None,
             networks: Vec::new(),
+            running: BTreeSet::new(),
             given_place: None,
             known_subnets: parts.known_subnets,
-            announcing: discovery::Announcing::default(),
+            last_told: HashMap::new(),
+            announcing: discovery::Announcing::new(parts.longest_between_rounds),
+            nearby: discovery::NearbyLooks::default(),
             pairing: None,
             joining: None,
             joins_started: 0,
@@ -114,7 +127,7 @@ impl Hub {
     pub(super) fn view(&self, pair: &Pair) -> DeviceView {
         DeviceView {
             key: pair.key.to_string(),
-            name: pair.name.clone(),
+            name: pair.given_name.as_ref().unwrap_or(&pair.name).clone(),
             link: self.link_kind(pair.key),
             address: pair
                 .last_address

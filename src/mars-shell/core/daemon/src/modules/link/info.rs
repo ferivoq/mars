@@ -20,6 +20,7 @@ pub(super) struct Info {
     playing: Option<NowPlaying>,
     last_linked: Option<u64>,
     unable: Vec<String>,
+    silent: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,6 +70,10 @@ impl Info {
                 .and_then(|v| v.try_clone().ok())
                 .and_then(|v| Vec::<String>::try_from(v).ok())
                 .unwrap_or_default(),
+            silent: fields
+                .get("silent")
+                .and_then(|v| v.downcast_ref().ok())
+                .unwrap_or_default(),
         }
     }
 
@@ -80,6 +85,11 @@ impl Info {
     #[must_use]
     pub(super) fn has_battery(&self) -> bool {
         self.battery.is_some()
+    }
+
+    #[must_use]
+    pub(super) fn is_silent(&self) -> bool {
+        self.silent
     }
 
     #[must_use]

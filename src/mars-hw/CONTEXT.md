@@ -5,7 +5,10 @@ only where the fix's match fits (docs/adr/0003). Words: GLOSSARY.md.
 
 ## Layout
 
-- `fixes/ID.toml`: one fix. `name`, `why` (what breaks without it, in a few sentences), `links`
+- `fixes/ID.toml`: one fix. `name`, `part` and `summary` (what Settings > Drivers shows for an
+  installed fix: the part's everyday name in a few words, then one short sentence on what works
+  because of it, for someone who knows no module names; no model name, `’` for an apostrophe),
+  `why` (what breaks without it, in a few sentences), `links`
   (the upstream bug, driver or wiki page), `packages` (Arch packages it needs: the package's
   depends), `until_kernel` (the kernel that made it unneeded), `after_install` (a program under
   the prefix and its arguments, run after install, upgrade and every checkout apply, never in a
@@ -28,9 +31,14 @@ only where the fix's match fits (docs/adr/0003). Words: GLOSSARY.md.
   `/var/lib/mars/hw-{files,fixes,packages}`: a fix enters `hw-fixes` once `hw installed` ran for
   it, a package leaves `hw-packages` once pacman removed it, so a failed run is redone (check reports a fix not yet in `hw-fixes`); a failing
   `after_install` doesn't hold it back, as it runs on every apply anyway. It makes the
-  `/etc/cmdline.d` links too, for an installer-made machine run from a checkout. Its
+  `/etc/cmdline.d` links too, for an installer-made machine run from a checkout, but never as the
+  only command line there: without `/etc/kernel/cmdline` or another file with a `root=`, mkinitcpio
+  would build a unified image that can't find its disk. A machine with such an image gets no fix
+  that has a kernel option, and a line saying why; any other gets the fix without the link. Its
   packages are installed explicitly (no `mars-hw-ID` package depends on them on a checkout) and
-  removed only when no package needs them. It prints `initcpio` / `grub` for root/apply.sh,
+  removed only when no package needs them. A checkout never installs Mars's own packages (`mars-*`):
+  a fix that needs one not installed is left out whole, with a line saying so. It gets no marker, as
+  a marker means the fix is in place (Settings > Drivers lists them). It prints `initcpio` / `grub` for root/apply.sh,
   which makes the boot image and menu once for everything.
 - `Makefile`: `install ID=`, `install-table` (run by tools/install's system side, so mars-system
   carries every fix's toml in `/usr/share/mars/hw`), `ids`, `check`.
@@ -38,7 +46,7 @@ only where the fix's match fits (docs/adr/0003). Words: GLOSSARY.md.
 ## Matching
 
 `root/etc/mars/hw` (installed as `/usr/lib/mars/root/hw`) is the only reader of the toml files:
-`matches`, `packages` (mars-hw-ID, then the fix's packages), `store` (every fix's, for the ISO),
+`matches`, `packages` (their mars-hw-ID), `store` (every fix's, for the ISO),
 `deps ID`, `plan` (install / remove lines against pacman's database; a fix any of whose `[[when]]`
 has `usb` is never removed by it, only ended by `until_kernel`: the device may just be unplugged), `why ID`; as root,
 `installed`, `upgraded` and `removing` (IDs, or pacman's target paths on stdin; `removing`
@@ -63,10 +71,32 @@ A fix fits when any `[[when]]` fits, no `[[unless]]` does, and the oldest instal
 A fix whose driver replaces the kernel's lists its own driver among `drivers` too, so the fix
 still fits once it works (broadcom-wl).
 
+## Drivers Mars packages
+
+A driver the kernel doesn't have yet, or has in a version that doesn't work on a model, is a DKMS
+package in mars-packages that the fix lists in `packages`, one per driver:
+
+- `mars-camera-dkms` (`galaxybook5-camera`): src/mars-camera/kernel, at a pinned commit.
+
+Its `dkms.conf` names the kernels it is for, in `BUILD_EXCLUSIVE_KERNEL`: pacman's DKMS hook reads
+that key only, and warns at each update about a kernel left out by the `_MIN` and `_MAX` ones. On
+any other kernel DKMS skips it and the kernel's own drivers load, so a kernel too new for it never
+fails an update, but the fix is then on the machine and does nothing. The build runs in pacman's
+hook: one that fails leaves that kernel without the driver and the update finished. The module is
+unsigned. It loads with Secure Boot on because linux and linux-zen don't enforce module signatures
+(`CONFIG_MODULE_SIG_FORCE` is off, and no lockdown is set), not because a key vouches for it; a kernel
+started with `lockdown=integrity`, as the ISO's is, refuses it.
+
+Before Mars moves to a new kernel series, for each of them:
+
+- 7.4: `mars-camera-dkms` is for 7.3 only. Until it covers 7.4, the 940XHA's camera is grainy and
+  upside down there.
+
 ## Who reads the matches
 
 - The installer's hardware probe (`src/mars-installer/engine/src/hardware/machine_needs.rs`)
-  runs `hw packages` on the live system and installs them from the ISO's package store, in a
+  runs `hw packages` on the live system and installs them from the ISO's package store, what they
+  need as dependencies (named to pacman, it would stay when the Store removes the fix), in a
   chroot: `91-mars-hw-boot-image.hook` and `92-mars-hw-boot-menu.hook` are masked there (it makes
   the boot image and menu itself); `93-mars-hw-installed.hook` runs (presets work offline).
 - `src/mars-iso/build-root` puts `hw store` in the package store.

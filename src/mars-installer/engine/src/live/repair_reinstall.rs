@@ -11,6 +11,7 @@ use mars_install_proto::FailureReason;
 use mars_install_proto::UnlockedMars;
 
 use super::live_steps::LiveSteps;
+use super::repair_boot::mounts_the_found_partitions;
 use super::repair_disk::also_changed;
 use super::repair_disk::left_untouched;
 use super::repair_disk::refused;
@@ -156,6 +157,7 @@ impl LiveSteps {
         top: &Path,
         progress: ProgressSink<'_>,
     ) -> Result<(), StepError> {
+        mounts_the_found_partitions(old).await?;
         self.forget_scratch(top).await;
         let scratch = top.join(SCRATCH).display().to_string();
         self.btrfs(&["subvolume", "create", &scratch], QUICK)

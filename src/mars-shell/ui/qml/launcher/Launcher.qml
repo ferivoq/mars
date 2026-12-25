@@ -116,10 +116,15 @@ Popover {
     }
     onKeyPressed: event => key(event)
 
-    onOpening: {
-        openedAt = Shell.now()
+    function place(): void {
         presence.x = Math.round((width - cardWidth) / 2)
         presence.y = Math.floor(height * top) + 50
+    }
+    onResized: place()
+
+    onOpening: {
+        openedAt = Shell.now()
+        place()
         presence.origin = Qt.point(0.5, 0)
         search.setText("")
         ask("")

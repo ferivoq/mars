@@ -11,6 +11,11 @@ FocusScope {
     property bool titled: true
     property bool listShown: true
     property bool saveBarShown: false
+    property bool unreached: false
+    readonly property bool online: internetTopic.data.online !== false
+    property int retries: 0
+    readonly property int firstRetryMs: 5000
+    readonly property int longestRetryMs: 300000
     property bool preparingTrial: false
     property real reach: 0
     property var lastSent: ({})
@@ -25,8 +30,10 @@ FocusScope {
     readonly property Item pin: pinBox
     readonly property real pinLine: edges.fade
     readonly property real contentWidth: Math.min(width - 2 * Tokens.settingsPaneX, Tokens.settingsContentMax)
+    readonly property real headTop: pageTitle.visible ? pageTitle.y + pageTitle.height + Tokens.groupGap : Tokens.settingsPaneX
     readonly property real inset: Math.round((width - contentWidth) / 2)
     signal endReached()
+    signal askedAgain()
 
     function run(verb: string, args: var, then: var): void {
         runFor(verb, verb, args, then)
@@ -43,10 +50,10 @@ FocusScope {
         const sent = (lastSent[thing] ?? 0) + 1
         lastSent[thing] = sent
         return (ok, reply) => {
-            if (then)
-                then(ok, reply)
             if (!ok && page.lastSent[thing] === sent)
                 page.showFailure(thing, Format.failure(reply))
+            if (then)
+                then(ok, reply)
         }
     }
     function showFailure(thing: string, failure: string): void {
@@ -102,13 +109,21 @@ FocusScope {
         if (!visible)
             return
         const found = shownTitled(revealState.column, revealState.title)
-        if (found === null)
+        if (found === null) {
+            flashInPlace(shownTitled(asideBox, revealState.title))
             return
+        }
         revealState.following = found
         revealState.scroller.reveal(found, true)
         flashOver(found)
         revealTimer.interval = revealSteadyMs
         revealTimer.restart()
+    }
+    function flashInPlace(item: Item): void {
+        if (item === null)
+            return
+        flashOver(item)
+        stopRevealing()
     }
     function followRow(): void {
         if (!revealState.following.visible) {
@@ -172,6 +187,23 @@ FocusScope {
             lookForRow()
     }
 
+    onUnreachedChanged: if (!unreached) retries = 0
+    onOnlineChanged: {
+        retries = 0
+        if (online && unreached)
+            askedAgain()
+    }
+    Topic { id: internetTopic; name: page.unreached ? "internet" : "" }
+    Timer {
+        running: page.unreached && internetTopic.ready && page.online && page.visible
+        repeat: true
+        interval: Math.min(page.longestRetryMs, page.firstRetryMs * Math.pow(2, page.retries))
+        onTriggered: {
+            page.retries += 1
+            page.askedAgain()
+        }
+    }
+
     QtObject {
         id: revealState
         property string title
@@ -228,7 +260,7 @@ FocusScope {
             Item {
                 id: headBox
                 x: page.inset
-                y: pageTitle.visible ? pageTitle.y + pageTitle.height + (height > 0 ? Tokens.groupGap : 0) : Tokens.settingsPaneX
+                y: pageTitle.visible && height === 0 ? pageTitle.y + pageTitle.height : page.headTop
                 width: page.contentWidth
                 height: childrenRect.y + childrenRect.height
             }
@@ -243,9 +275,19 @@ FocusScope {
                 wrapMode: Text.Wrap
                 text: page.error
             }
+            QuietLine {
+                id: unreachedLine
+                x: page.inset + Tokens.pad
+                y: banner.y + (banner.visible ? banner.implicitHeight : 0)
+                width: banner.width
+                above: Tokens.pad
+                shown: page.unreached && internetTopic.ready
+                glyph: Tokens.glyphOffline
+                text: page.online ? "Couldn’t load everything · trying again" : "Offline · connect to the internet to see the rest"
+            }
             FadeEdges {
                 id: edges
-                y: banner.y + (banner.visible ? banner.implicitHeight : 0)
+                y: unreachedLine.y + unreachedLine.height
                 width: page.width
                 height: page.height - y
                 fade: Tokens.groupGap

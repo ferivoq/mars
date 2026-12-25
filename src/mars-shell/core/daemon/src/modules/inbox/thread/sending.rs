@@ -93,6 +93,11 @@ impl Thread {
                 mine.insert("parent".into(), self.parent.as_str().into());
                 mine.insert("in_chat".into(), (*in_chat).into());
             }
+            Outgoing::Private { group, quoted, .. } => {
+                mine.insert("group".into(), group.as_str().into());
+                mine.insert("quoted".into(), quoted.as_str().into());
+                mine.insert("quoted_id".into(), "".into());
+            }
             Outgoing::Text { .. } => {}
         }
         mine
@@ -324,6 +329,25 @@ mod tests {
         t.not_sent(&id);
         let unsent = t.unsent(&id).expect("a failed file is unsent");
         assert_eq!(unsent.words.shown, "the hills");
+    }
+
+    #[test]
+    fn a_failed_private_reply_is_sent_again_as_one() {
+        let mut t = opened();
+        let private = Outgoing::Private {
+            group: "trek@g".into(),
+            quoted: "who has the tent?".into(),
+            preview: true,
+        };
+        let id = t
+            .expect(&words("I do"), "g7", &private, 1_794_729_000)
+            .expect("an open thread expects the send");
+        assert_eq!(row(&t, &id)["quoted"], "who has the tent?");
+        assert_eq!(row(&t, &id)["quoted_id"], "");
+        t.not_sent(&id);
+        let unsent = t.unsent(&id).expect("a failed reply is unsent");
+        assert_eq!(unsent.reply, "g7");
+        assert_eq!(unsent.outgoing, private);
     }
 
     fn sent_picture(t: &mut Thread, path: &str) -> String {

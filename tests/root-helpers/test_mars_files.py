@@ -1,5 +1,6 @@
 import fcntl
 import os
+import socket
 import tempfile
 import threading
 import unittest
@@ -110,6 +111,82 @@ class Locked(unittest.TestCase):
         with self.assertRaises(OSError):
             with mars_files.locked(self.top / "state"):
                 pass
+
+
+class Trusted(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.top = Path(folder.name).resolve()
+        self.folder = self.top / "a/b"
+        self.folder.mkdir(parents=True)
+        for step in (self.top / "a", self.folder):
+            step.chmod(0o755)
+
+    def refused(self, why, folder=None, uid=None):
+        with self.assertRaisesRegex(mars_files.Untrusted, why):
+            mars_files.trusted(folder or self.folder, self.top, os.getuid() if uid is None else uid)
+
+    def test_folders_only_their_owner_can_change_pass(self):
+        mars_files.trusted(self.folder, self.top, os.getuid())
+        mars_files.trusted("/usr/lib")
+
+    def test_any_folder_on_the_way_down_can_refuse_it(self):
+        for step in (self.top, self.top / "a", self.folder):
+            for mode in (0o775, 0o757, 0o1777):
+                with self.subTest(step=step, mode=oct(mode)):
+                    step.chmod(mode)
+                    self.refused(f"{step} can be changed by other users")
+                    step.chmod(0o755)
+        self.refused("belongs to another user", uid=os.getuid() + 1)
+
+    def test_a_link_is_refused_even_into_a_trusted_folder(self):
+        (self.top / "link").symlink_to(self.top / "a")
+        self.refused("link is a link", self.top / "link")
+        self.refused("link is a link", self.top / "link/b")
+
+    def test_a_file_a_missing_folder_and_a_path_that_isnt_plain(self):
+        (self.top / "file").write_text("")
+        self.refused("isn't a folder", self.top / "file")
+        with self.assertRaises(FileNotFoundError):
+            mars_files.trusted(self.top / "none", self.top, os.getuid())
+        for path in ("a/b", self.top / "a/../a", "/elsewhere"):
+            with self.assertRaises(ValueError):
+                mars_files.trusted(path, self.top, os.getuid())
+
+
+class Read(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "file"
+
+    def refused(self, why, uid=None):
+        with self.assertRaisesRegex(mars_files.Untrusted, why):
+            mars_files.read(self.path, os.getuid() if uid is None else uid)
+
+    def test_a_regular_file_of_the_owners_is_read(self):
+        self.path.write_bytes(b"\xffdata")
+        self.assertEqual(mars_files.read(self.path, os.getuid()), b"\xffdata")
+        self.refused("belongs to another user", os.getuid() + 1)
+
+    def test_what_isnt_a_regular_file_is_refused(self):
+        self.path.symlink_to("/etc/passwd")
+        self.refused("is a link")
+        self.path.unlink()
+        os.mkfifo(self.path)
+        self.refused("isn't a regular file")
+        self.path.unlink()
+        with socket.socket(socket.AF_UNIX) as listening:
+            listening.bind(str(self.path))
+            self.refused("isn't a regular file")
+        self.path.unlink()
+        self.path.mkdir()
+        self.refused("isn't a regular file")
+
+    def test_a_missing_file_says_so(self):
+        with self.assertRaises(FileNotFoundError):
+            mars_files.read(self.path, os.getuid())
 
 
 if __name__ == "__main__":

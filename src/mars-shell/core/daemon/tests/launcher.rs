@@ -729,7 +729,7 @@ fn ringing_takes_it_off_sounds_and_notifies(core: &Core, ui: &mut Client, bin: &
     let shown = programs_run(bin, "notify-send")[0].clone();
     assert!(
         shown.starts_with(
-            "notify-send --wait -u critical -h boolean:suppress-sound:true -a Timer -i alarm-symbolic -A snooze=Snooze 5 min -- Tea 10 min timer, set at "
+            "notify-send --wait -u critical -h boolean:suppress-sound:true -a Timer -i alarm-symbolic -A snooze=Snooze 5 min -A stop=Stop -- Tea 10 min timer, set at "
         ),
         "{shown}"
     );

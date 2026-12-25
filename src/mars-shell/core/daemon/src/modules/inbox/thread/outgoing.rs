@@ -10,11 +10,28 @@ pub(in super::super) struct Words {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in super::super) enum Outgoing {
-    Text { preview: bool },
-    Reply { in_chat: bool },
-    File { path: String },
-    ReplyFile { path: String, in_chat: bool },
-    Mail { everyone: bool, files: Vec<String> },
+    Text {
+        preview: bool,
+    },
+    Private {
+        group: String,
+        quoted: String,
+        preview: bool,
+    },
+    Reply {
+        in_chat: bool,
+    },
+    File {
+        path: String,
+    },
+    ReplyFile {
+        path: String,
+        in_chat: bool,
+    },
+    Mail {
+        everyone: bool,
+        files: Vec<String>,
+    },
 }
 
 pub(in super::super) struct Unsent {

@@ -103,10 +103,22 @@ void AppSurface::setBlurAreasOnly(bool only)
     Q_EMIT blurAreasOnlyChanged();
 }
 
-void AppSurface::setMinimumWidth(int w) { setLimit(m_minimum.rwidth(), w); }
-void AppSurface::setMinimumHeight(int h) { setLimit(m_minimum.rheight(), h); }
-void AppSurface::setMaximumWidth(int w) { setLimit(m_maximum.rwidth(), w); }
-void AppSurface::setMaximumHeight(int h) { setLimit(m_maximum.rheight(), h); }
+void AppSurface::setMinimumWidth(int w)
+{
+    setLimit(m_minimum.rwidth(), w);
+}
+void AppSurface::setMinimumHeight(int h)
+{
+    setLimit(m_minimum.rheight(), h);
+}
+void AppSurface::setMaximumWidth(int w)
+{
+    setLimit(m_maximum.rwidth(), w);
+}
+void AppSurface::setMaximumHeight(int h)
+{
+    setLimit(m_maximum.rheight(), h);
+}
 
 int AppSurface::width() const
 {
@@ -137,10 +149,13 @@ void AppSurface::setShown(bool s)
         sync();
         return;
     }
-    QMetaObject::invokeMethod(this, [this] {
-        if (!m_shown)
-            destroyWindow();
-    }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+            if (!m_shown)
+                destroyWindow();
+        },
+        Qt::QueuedConnection);
 }
 
 void AppSurface::raise(const QString &)
@@ -152,8 +167,8 @@ void AppSurface::raise(const QString &)
 void AppSurface::fitToFocusedOutput(QSize wanted, QSize least, double mostShare, QSize room)
 {
     const QSize output = WebDesktop::instance()->usable().size();
-    const QSize most = QSize(int(output.width() * mostShare), int(output.height() * mostShare))
-                           .expandedTo(least);
+    const QSize most =
+        QSize(int(output.width() * mostShare), int(output.height() * mostShare)).expandedTo(least);
     const QSize fitted = wanted.expandedTo(least).boundedTo(most);
     setLimit(m_minimum.rwidth(), least.width() + room.width());
     setLimit(m_minimum.rheight(), least.height() + room.height());

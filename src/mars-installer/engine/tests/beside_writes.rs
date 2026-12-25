@@ -62,9 +62,11 @@ use mars_installd::steps::esp_windows::LOADER_CONF_FILE;
 use mars_installd::steps::esp_windows::LOADER_FILE;
 use mars_installd::steps::esp_windows::WindowsEsp;
 use mars_installd::steps::esp_windows::picture_of;
+use mars_installd::steps::esp_windows::put_loader_back_on_windows_esp;
 use mars_installd::steps::esp_windows::put_loader_on_windows_esp;
 use mars_installd::steps::esp_windows::recorded_of_written;
 use mars_installd::steps::esp_windows::remove_ours_from_windows_esp;
+use mars_installd::steps::esp_windows::with_ours_added;
 use mars_installd::steps::firmware_entry::LOADER_PATH;
 use mars_installd::steps::partition_beside;
 use mars_installd::steps::undo_beside;
@@ -459,6 +461,69 @@ fn an_esp_that_windows_boot_manager_does_not_name_is_left_alone() {
     assert_eq!(error.code, ErrorCode::DiskChanged);
     assert_eq!(shared.rw_mounts(), 0);
     assert_eq!(picture_of(&shared.dir).unwrap(), before);
+}
+
+#[test]
+fn a_repair_puts_our_two_files_back_and_changes_nothing_else() {
+    let shared = SharedEsp::new();
+    put_file(&shared.dir, LOADER_FILE, b"an older systemd-boot");
+    put_file(&shared.dir, "loader/random-seed", b"seed");
+    put_file(&shared.dir, "EFI/systemd/systemd-bootx64.efi.new", b"cut");
+    shared
+        .beside
+        .rig
+        .boot_entry(0, &partuuid(0, 1), "Linux Boot Manager", LOADER_PATH);
+    let put_back = || {
+        block_on(put_loader_back_on_windows_esp(
+            &shared.beside.ctx,
+            &shared.esp,
+            &files(),
+        ))
+        .unwrap()
+    };
+    let written = put_back();
+    let now = picture_of(&shared.dir).unwrap();
+    assert_eq!(now, with_ours_added(&written.before, &written.files));
+    let paths: Vec<&str> = now.keys().map(String::as_str).collect();
+    assert_eq!(
+        paths,
+        [
+            "efi/boot/bootx64.efi",
+            "efi/microsoft/boot/bootmgfw.efi",
+            "efi/systemd/systemd-bootx64.efi",
+            "loader/loader.conf",
+            "loader/random-seed",
+        ]
+    );
+    assert_eq!(
+        fs::read(shared.dir.join(LOADER_FILE)).unwrap(),
+        SYSTEMD_BOOT
+    );
+    assert_eq!(
+        fs::read(shared.dir.join(WINDOWS_LOADER)).unwrap(),
+        b"windows loader"
+    );
+    assert_eq!(shared.rw_mounts(), 1);
+    put_back();
+    assert_eq!(shared.rw_mounts(), 1);
+}
+
+#[test]
+fn a_repair_clears_a_half_written_file_beside_files_that_are_right() {
+    let shared = SharedEsp::new();
+    put_file(&shared.dir, LOADER_FILE, SYSTEMD_BOOT);
+    put_file(&shared.dir, LOADER_CONF_FILE, LOADER_CONF.as_bytes());
+    put_file(&shared.dir, "loader/loader.conf.new", b"cut");
+    let written = block_on(put_loader_back_on_windows_esp(
+        &shared.beside.ctx,
+        &shared.esp,
+        &files(),
+    ))
+    .unwrap();
+    assert_eq!(
+        picture_of(&shared.dir).unwrap(),
+        with_ours_added(&written.before, &written.files)
+    );
 }
 
 #[test]

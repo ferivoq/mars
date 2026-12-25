@@ -4,10 +4,10 @@ use std::sync::Arc;
 use rustix::net::{self, AddressFamily, SendFlags, SocketFlags, SocketType};
 use tokio::time;
 
+use super::super::back_notice::{self, BackChange, BackNotice};
 use super::super::notice;
-use super::super::offer_notes::{
-    Look, LookFailed, fresh_look, look_and_offer, offered_before, remember_offered,
-};
+use super::super::offer_notes::{Look, LookFailed, fresh_look, look_and_offer};
+use super::super::trial_file::Off;
 use super::super::watches;
 use super::*;
 use crate::hub::Hub;
@@ -38,7 +38,10 @@ impl Machine {
             .iter()
             .map(|offer| offer.device_id.clone())
             .collect();
-        remember_offered(&self.places(), &look.offered_before, &ids).unwrap();
+        self.places()
+            .offered_record()
+            .remember(&look.offered_before, &ids)
+            .unwrap();
     }
 }
 
@@ -74,7 +77,7 @@ fn the_record_of_what_was_offered_outlives_a_restart() {
     machine.shown(&machine.look(&BTreeSet::new()));
     let restarted = Places::under(machine.root.clone());
     assert_eq!(
-        offered_before(&restarted).unwrap(),
+        restarted.offered_record().read().unwrap(),
         BTreeSet::from([EGIS.to_string()])
     );
     let again = fresh_look(&restarted, Kept::default(), &BTreeSet::new()).unwrap();
@@ -231,7 +234,7 @@ async fn a_driver_offer_is_remembered_once_notify_took_the_note() {
     let look = offered_with(&hub, &machine, &BTreeSet::new()).await;
     assert_eq!(offered_ids(&look), [EGIS]);
     assert_eq!(
-        offered_before(&machine.places()).unwrap(),
+        machine.places().offered_record().read().unwrap(),
         BTreeSet::from([EGIS.to_string()])
     );
 }
@@ -242,7 +245,7 @@ async fn a_note_notify_could_not_take_is_offered_again_on_the_next_look() {
     let hub = notify_refusing(false, None);
     let first = offered_with(&hub, &machine, &BTreeSet::new()).await;
     assert_eq!(offered_ids(&first), [EGIS]);
-    assert!(offered_before(&machine.places()).unwrap().is_empty());
+    assert!(machine.places().offered_record().read().unwrap().is_empty());
     assert!(first.unoffered_here.is_empty());
     assert_eq!(offered_ids(&machine.look(&first.unoffered_here)), [EGIS]);
 }
@@ -268,7 +271,7 @@ async fn notes_notify_took_are_remembered_when_another_one_fails() {
     let look = offered_with(&hub, &machine, &BTreeSet::new()).await;
     assert_eq!(look.offers.len(), 2);
     assert_eq!(
-        offered_before(&machine.places()).unwrap(),
+        machine.places().offered_record().read().unwrap(),
         BTreeSet::from([EGIS.to_string()])
     );
     assert!(!look.unoffered_here.contains(CAMERA));
@@ -278,7 +281,7 @@ async fn notes_notify_took_are_remembered_when_another_one_fails() {
 #[tokio::test]
 async fn a_record_that_can_not_be_read_offers_nothing_and_is_left_as_it_is() {
     let machine = reader_laptop("offer-unreadable", false);
-    let record = machine.places().offered_record().to_path_buf();
+    let record = machine.places().offered_record().path().to_path_buf();
     fs::create_dir_all(&record).unwrap();
     let hub = notify_refusing(true, None);
     let looked = look_and_offer(
@@ -312,4 +315,38 @@ async fn a_pci_device_added_with_no_driver_to_bind_is_a_device_change() {
         .await
         .expect("a PCI device added is seen")
         .unwrap();
+}
+
+#[test]
+fn going_back_is_said_for_an_unkept_driver_and_taken_down_when_it_is_tried_again() {
+    let off = |why: &str| Off::parse(&format!("why={why}\nat=5\n")).unwrap();
+    let mut back = BackNotice::default();
+    assert_eq!(back.change(Some(&off("by_hand"))), None);
+    let Some(BackChange::Tell { at, note }) = back.change(Some(&off("unkept"))) else {
+        panic!("an unkept driver going back is said");
+    };
+    assert_eq!(at, 5);
+    assert_eq!(note["summary"], json!("Back on the built-in driver"));
+    assert_eq!(back.change(Some(&off("unkept"))), None);
+    assert_eq!(back.change(None), Some(BackChange::Withdraw));
+    assert_eq!(back.change(None), None);
+}
+
+#[tokio::test]
+async fn going_back_is_remembered_once_notify_took_the_note() {
+    let machine = Machine::new("back-told");
+    let record = || machine.places().back_record().read().unwrap();
+    let note = notice::back_note(OffReason::Unkept).unwrap();
+    assert_eq!(note["urgency"], json!(2));
+    let refusing = notify_refusing(false, None);
+    back_notice::tell_once(refusing, machine.places(), 5, note.clone()).await;
+    assert!(record().is_empty());
+
+    let taking = notify_refusing(true, None);
+    back_notice::tell_once(taking, machine.places(), 5, note.clone()).await;
+    assert_eq!(record(), BTreeSet::from(["5".to_string()]));
+
+    let refusing_it = notify_refusing(true, Some(notice::BACK_KEY.to_string()));
+    back_notice::tell_once(refusing_it, machine.places(), 5, note).await;
+    assert_eq!(record(), BTreeSet::from(["5".to_string()]));
 }

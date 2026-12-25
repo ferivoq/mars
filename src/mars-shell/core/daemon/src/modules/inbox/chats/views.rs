@@ -4,8 +4,12 @@ use serde_json::{Value, json};
 
 use super::super::look;
 use super::super::order;
+use super::super::phone::PhoneState;
 use super::super::view::Service;
 use super::{ALL, CONNECTED, YOU, view_includes};
+use crate::util::phone_number::GLYPH_CALL;
+
+const CALLS_VIEW: &str = "calls";
 
 fn services_for<'a>(
     view: &str,
@@ -44,18 +48,15 @@ pub(crate) fn views(
                 .sum()
         };
         let app = look::app_of(view);
-        let picture = services
-            .iter()
-            .find(|s| s.name == view)
-            .map(|s| s.picture())
-            .unwrap_or_default();
+        let account = services.iter().find(|s| s.name == view);
+        let picture = account.map(|s| s.picture()).unwrap_or_default();
         let creates: Vec<Value> = app
             .creates
             .iter()
             .map(|create| json!({"label": create.label, "action": create.action}))
             .collect();
         Some(
-            json!({"view": view, "glyph": glyph, "tint": app.tint, "name": name(view), "unread": if n != 0 { n.to_string() } else { String::new() },
+            json!({"view": view, "glyph": glyph, "tint": app.tint, "name": name(view), "account": account.is_some(), "unread": if n != 0 { n.to_string() } else { String::new() },
                     "current": view == current, "in_all": !hidden_in_all.contains(view), "finds": app.finds, "compose": app.is_mail(),
                     "picture": picture, "replies": app.replies, "availability": app.availability, "pauses": app.pauses,
                     "creates": creates, "status_text": app.status_text, "key": keys.get(view).copied().unwrap_or_default()}),
@@ -69,6 +70,22 @@ pub(crate) fn views(
         }
     }
     out
+}
+
+pub(crate) fn calls_lines(phone: Option<&PhoneState>) -> Vec<Option<Value>> {
+    let Some(phone) = phone.filter(|phone| phone.on()) else {
+        return Vec::new();
+    };
+    let unread = match phone.missed {
+        0 => String::new(),
+        n => n.to_string(),
+    };
+    let line = json!({"view": CALLS_VIEW, "glyph": GLYPH_CALL, "tint": "", "name": "Calls",
+                      "account": false,
+                      "unread": unread, "in_all": false, "finds": false, "compose": false,
+                      "picture": "", "replies": false, "availability": false, "pauses": false,
+                      "creates": [], "status_text": false, "key": ""});
+    vec![None, Some(line)]
 }
 
 pub(crate) fn shortcuts(

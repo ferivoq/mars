@@ -1,0 +1,88 @@
+---
+import { madeOf, needs, sendsHome, talksTo, testedOn } from "~/data/facts";
+import Container from "~/ui/Container.astro";
+import Heading from "~/ui/Heading.astro";
+import { Icon } from "~/ui/Icon";
+import Kicker from "~/ui/Kicker.astro";
+import Column from "./Column.astro";
+---
+
+<section
+	id="facts"
+	class="scroll-mt-8 border-t border-hairline py-24 sm:py-32"
+>
+	<Container>
+		<div class="flex flex-col gap-6 pb-14 sm:pb-20">
+			<Kicker>Plain facts</Kicker>
+			<Heading class="max-w-[18ch]">Before you install it.</Heading>
+		</div>
+		<div class="grid gap-12 sm:grid-cols-2 lg:grid-cols-4">
+			<Column title="It needs">
+				<ul class="flex flex-col gap-2 text-[0.9375rem] leading-6 text-dust-2">
+					{needs.map((line) => (
+						<li>{line}</li>
+					))}
+				</ul>
+			</Column>
+			<Column title="Tested on">
+				<ul class="flex flex-col gap-2 text-[0.9375rem] leading-6 text-dust-2">
+					{testedOn.map(({ text, notYet }) => (
+						<li class={notYet ? "text-dust-3" : undefined}>
+							{text}
+						</li>
+					))}
+				</ul>
+			</Column>
+			<Column title="Made of">
+				<ul class="flex flex-col gap-2 text-[0.9375rem] leading-6 text-dust-2">
+					{madeOf.map((line) => (
+						<li>{line}</li>
+					))}
+				</ul>
+			</Column>
+			<Column title="Sends home">
+				<p class="text-[0.9375rem] leading-6 text-dust-2">
+					{sendsHome}
+				</p>
+				<button
+					type="button"
+					data-shows-servers
+					aria-expanded="false"
+					aria-controls="servers"
+					class="group flex items-center gap-1.5 self-start text-[0.9375rem] leading-6 text-sky transition-colors hover:text-sky-light"
+				>
+					The servers it does talk to, and why
+					<Icon
+						name="arrowRight"
+						size={16}
+						class="group-aria-expanded:rotate-90"
+					/>
+				</button>
+			</Column>
+		</div>
+		<dl
+			id="servers"
+			hidden
+			class="mt-14 gap-x-12 border-t border-hairline pt-8 sm:columns-2 lg:columns-3"
+		>
+			{talksTo.map(([name, why]) => (
+				<div
+					class="mb-5 break-inside-avoid text-[0.9375rem] leading-6"
+				>
+					<dt class="text-dust">{name}</dt>
+					<dd class="text-dust-2">{why}</dd>
+				</div>
+			))}
+		</dl>
+	</Container>
+</section>
+
+<script>
+	const button = document.querySelector("[data-shows-servers]");
+	const servers = document.getElementById("servers");
+	button?.addEventListener("click", () => {
+		if (!servers) return;
+		servers.hidden = !servers.hidden;
+		button.setAttribute("aria-expanded", String(!servers.hidden));
+	});
+</script>

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run at every Hyprland start (autostart.lua); acts only when mars-hyprland restarted it after a
+# Run at every Hyprland start (autostart.lua); acts only when session-hyprland restarted it after a
 # crash. The session's services still hold the dead instance (its HYPRLAND_INSTANCE_SIGNATURE,
 # a closed display), so they get the new one: what died with the compositor starts again, and
 # the Mars services still running restart. Audio chains, the inbox and the VPN never talk to

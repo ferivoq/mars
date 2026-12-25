@@ -8,12 +8,8 @@ use whatsapp_rust::{
 };
 
 use super::media::cached_picture;
-use super::{LOOKUP, Wa, is_group};
+use super::{LOOKUP, Wa, is_group, jid};
 use crate::store::{ChatInfo, Message, phone};
-
-fn parse(chat: &str) -> Result<Jid> {
-    chat.parse().map_err(|e| anyhow!("bad chat id {chat}: {e}"))
-}
 
 async fn timed<T, E: std::fmt::Display>(
     what: &str,
@@ -55,7 +51,7 @@ async fn full_picture(wa: &Wa, client: &Client, who: &Jid) -> String {
 }
 
 pub(super) async fn info(wa: &Wa, chat: &str) -> Result<ChatInfo> {
-    let jid = parse(chat)?;
+    let jid = jid(chat)?;
     let client = wa.client()?;
     let known = wa.store.chat(chat)?.unwrap_or_default();
     let mut out = ChatInfo {
@@ -175,7 +171,7 @@ async fn add_member(
 }
 
 pub(super) async fn block(wa: &Wa, chat: &str, blocked: bool) -> Result<()> {
-    let jid = parse(chat)?;
+    let jid = jid(chat)?;
     if jid.is_group() {
         bail!("a group can't be blocked");
     }
@@ -188,7 +184,7 @@ pub(super) async fn block(wa: &Wa, chat: &str, blocked: bool) -> Result<()> {
 }
 
 pub(super) async fn leave(wa: &Wa, chat: &str) -> Result<()> {
-    let jid = parse(chat)?;
+    let jid = jid(chat)?;
     if !jid.is_group() {
         bail!("only a group can be left");
     }
@@ -198,7 +194,7 @@ pub(super) async fn leave(wa: &Wa, chat: &str) -> Result<()> {
 pub(super) async fn invite_link(wa: &Wa, chat: &str, reset: bool) -> Result<String> {
     timed(
         "the link",
-        wa.client()?.groups().get_invite_link(parse(chat)?, reset),
+        wa.client()?.groups().get_invite_link(jid(chat)?, reset),
     )
     .await
 }
@@ -228,7 +224,7 @@ pub(super) fn timer_notice(who: &str, seconds: u32) -> String {
 }
 
 pub(super) async fn set_expiration(wa: &Wa, chat: &str, seconds: u32) -> Result<()> {
-    let jid = parse(chat)?;
+    let jid = jid(chat)?;
     let client = wa.client()?;
     if jid.is_group() {
         timed("the setting", client.groups().set_ephemeral(jid, seconds)).await?;
@@ -265,8 +261,8 @@ pub(super) async fn set_expiration(wa: &Wa, chat: &str, seconds: u32) -> Result<
 }
 
 pub(super) async fn change_member(wa: &Wa, chat: &str, member: &str, what: &str) -> Result<()> {
-    let jid = parse(chat)?;
-    let who = [parse(member)?];
+    let who = [jid(member)?];
+    let jid = jid(chat)?;
     let groups = wa.client()?.groups();
     match what {
         "remove" => timed("removing", groups.remove_participants(jid, &who))
@@ -288,7 +284,7 @@ pub(super) async fn describe_group(
     subject: &str,
     description: &str,
 ) -> Result<()> {
-    let jid = parse(chat)?;
+    let jid = jid(chat)?;
     let groups = wa.client()?.groups();
     let subject = subject.trim();
     if !subject.is_empty() {

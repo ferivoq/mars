@@ -16,10 +16,12 @@ use super::sys::{Charger, SwitchState, Sys};
 use super::view;
 use super::{PanelMemory, Rendered, Want, read_all, render};
 use crate::util::charge::Levels;
+use crate::util::date_words;
 use crate::util::package_energy::published_socket;
 use crate::util::py;
 
 const GOLDENS: &str = include_str!("../../../../goldens/power.jsonl");
+const RECORDED_MONTH_FIRST: bool = true;
 const RECORDED_BATTERY_PREFIX: &str = "BAT";
 const RECORDED_PACKAGE_ZONE: &str = "sys/class/powercap/intel-rapl:0";
 
@@ -157,6 +159,7 @@ fn or_null(text: Option<String>) -> Value {
 }
 
 fn cases() -> impl Iterator<Item = Value> {
+    date_words::write_month_first(RECORDED_MONTH_FIRST);
     GOLDENS
         .lines()
         .map(|l| serde_json::from_str(l).expect("a golden line"))

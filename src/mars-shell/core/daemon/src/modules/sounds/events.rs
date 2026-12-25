@@ -258,6 +258,7 @@ impl EventId {
             "id": event.id,
             "label": event.label,
             "kind": event.kind.as_str(),
+            "group": event.group.as_str(),
             "follows_theme": event.by_default == ByDefault::FromTheTheme,
         })
     }

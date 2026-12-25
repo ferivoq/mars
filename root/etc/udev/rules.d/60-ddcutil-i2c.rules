@@ -1,0 +1,10 @@
+# Brightness of external monitors (Settings > Arrangement, the brightness keys): ddcutil talks
+# to a monitor over its graphics card's I2C buses. Same name as ddcutil's own rule, which this
+# masks: the seated user gets the card's buses and nothing else (no i2c group, no 0660). AMD
+# puts its power chip's bus (AMDGPU SMU) on the card too; that one stays root's.
+ACTION=="remove", GOTO="mars_ddc_end"
+SUBSYSTEM!="i2c-dev", GOTO="mars_ddc_end"
+KERNEL!="i2c-[0-9]*", GOTO="mars_ddc_end"
+ATTR{name}=="AMDGPU SMU*", GOTO="mars_ddc_end"
+ATTRS{class}=="0x03*", TAG+="uaccess"
+LABEL="mars_ddc_end"

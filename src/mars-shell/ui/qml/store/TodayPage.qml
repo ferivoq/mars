@@ -36,7 +36,7 @@ FocusScope {
                     Txt {
                         visible: (today.shown.date ?? "") !== ""
                         role: "sub"
-                        text: visible ? Qt.formatDate(Date.fromLocaleDateString(Qt.locale(), today.shown.date, "yyyy-MM-dd"), "dddd d MMMM") : ""
+                        text: visible ? Qt.formatDate(Date.fromLocaleDateString(Qt.locale(), today.shown.date, "yyyy-MM-dd"), Format.weekdayPattern) : ""
                     }
                 }
 

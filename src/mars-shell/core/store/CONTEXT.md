@@ -90,6 +90,12 @@ core.
   Flathub id, or the AUR repo's own file), and many `-bin` packages take theirs from the vendor's
   archive instead. A package that installed none (a command-line tool) has no Open button. The
   list is read on first ask and kept until the live data is read again.
+- `online` (serve.rs) is core's word on the network (`network`) and nothing else: one server that
+  doesn't answer never disables Install for apps that come from others. A catalog download the
+  server didn't answer is `catalog.unreached`, tried again after 15 s, 1 min, then every 5 min
+  (`WebRetry`). An AUR lookup that failed under an open page is asked again on the same waits,
+  which also covers one still in flight when the network came back. The network coming back starts those waits over, refreshes a stale catalog if
+  one is wanted, asks the AUR again for the open pages whose lookup failed, and publishes them.
 - The catalog is refreshed (downloaded when stale) only after core's `catalog` call, which core
   sends while the Store window runs. A backend core keeps for Settings > Drivers alone (no
   window) plans and runs jobs from live data and never downloads the catalog.
@@ -167,30 +173,21 @@ core.
 - Restart needed (`restart_rule.rs`) is the contract's proposed list; the running kernel's
   package is read from `/usr/lib/modules/$(uname -r)/pkgbase`.
 
-## AUR live data (`aur/`)
+## AUR updates on Installed (`installed/aur_watch.rs`)
 
-- The catalog's AUR facts are a day old and were linked by the builder, so an app page asks the
-  AUR RPC (v5) when it opens: `search by=provides` on the stripped name, then one `info` for
-  those names plus the app's package (search answers carry no `Provides`). Answers are kept in
-  memory 10 minutes (failures 30 s, 64 packages at most); offline gives `live: failed` and the
-  page keeps catalog data. The thread starts with the first app page.
-- Re-check (contract Q12b): an AUR-linked app is installable only if the live `URL` normalizes
-  (storecat's `normalized_homepage`, never a generic forge host) to the catalog homepage and
-  `package_matches_app` holds, or a `[[link]]` or `[[app]]` in any of Mars's
-  curated files (`$MARS_PREFIX/share/mars/store/curated/*.toml`) names the pair; a file that
-  doesn't parse is skipped with a warning, the rest still count. Otherwise the page has `button: null`, no variants, and search
-  lists the package under Other packages.
-- Variants use storecat's `is_variant` (shared with the builder) plus the catalog's variant
-  fixes; a `Joins` fix may name a repo package (an older major such as `fltk1.3`, labelled with
-  the app's name and storecat's `version_suffix`: "FLUID 1.3"). Install picks repo > `-bin` > source build, never `-git`; an installed variant is shown
-  instead of the pick.
-- Clones: `$XDG_CACHE_HOME/mars/store/aur/<pkgbase>`, `git clone --depth 1` as the user with
-  hooks off and https only, nothing in it is ever run. A clone younger than 10 minutes is
-  reused, so the plan, `store.script` and the helper's `COMMIT` agree.
-- Build minutes (contract §4, PROPOSED): `$XDG_STATE_HOME/mars/store/aur-build-times`
-  (`PACKAGE SECONDS` per line, last line wins) replaces the rule once the jobs slice writes it.
-  `aur-installed` (one name per line, also the jobs slice's) keeps a package out of `first_aur`
-  after its first install.
+- `AurWatch` is the one owner of what waits in the AUR (`src/aur/CONTEXT.md`), for Installed's rows
+  and for Update all's plan. It starts with `watch_aur`, core's own call sent beside
+  `watch_firmware` only while the window runs, or with the first Update all plan; until then no
+  thread and no request exist.
+- The RPC's answer is shown at once and the marks land after the comparison, on one thread. It
+  looks again when the network is back, after a job, and, only once `watch_aur` came, 30 minutes
+  after the last look: the serve loop's own deadline, never a poll. An AUR that can't be reached
+  keeps what the last look found.
+- An Update all uses the last look unless it is older than that, failed, or a package was
+  installed, updated or removed since (told by a hash of names and versions: keeping the old
+  databases to compare would hold them in memory twice). A repo list refreshed by the plan itself
+  is no reason to look again.
+- One row for each base, as in Update all's sheet, so the two counts match.
 
 ## Firmware updates (`firmware/`)
 

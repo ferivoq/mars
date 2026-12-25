@@ -8,6 +8,7 @@ pub const BTRFSTUNE: &str = "/usr/bin/btrfstune";
 pub const CHPASSWD: &str = "/usr/bin/chpasswd";
 pub const CRYPTENROLL: &str = "/usr/bin/systemd-cryptenroll";
 pub const CRYPTSETUP: &str = "/usr/bin/cryptsetup";
+pub const DATE: &str = "/usr/bin/date";
 pub const DMSETUP: &str = "/usr/bin/dmsetup";
 pub const DUMPE2FS: &str = "/usr/bin/dumpe2fs";
 pub const E2FSCK: &str = "/usr/bin/e2fsck";

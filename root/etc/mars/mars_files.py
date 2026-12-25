@@ -12,12 +12,27 @@ folder is synced so the rename outlasts a power cut. A write that fails removes 
 
 locked(folder, mode): an flock on FOLDER itself (made with MODE when missing; a link there is
 refused) held while the block runs: one change at a time across every process that takes it.
+
+trusted(folder, top, uid): raises Untrusted unless every folder from TOP down to FOLDER is a real
+folder (no link, wherever it leads) that UID owns and no one else may write to. After that only
+UID can change what the path means. For a helper that writes into another package's folder, which
+someone may have given to a user.
+
+read(path, uid): the bytes of a regular file of UID's, for a file in a trusted folder that may
+date from before it was one. A link, a pipe or another user's file raises Untrusted.
 """
 
 import contextlib
+import errno
 import fcntl
 import os
+import stat
 import tempfile
+from pathlib import Path
+
+
+class Untrusted(Exception):
+    """A path someone other than its owner could have set up; the text says which and why."""
 
 
 def written(path, data: bytes | str, mode: int, owner: tuple[int, int] | None = None) -> None:
@@ -56,5 +71,44 @@ def locked(folder, mode: int = 0o755):
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
         yield
+    finally:
+        os.close(fd)
+
+
+def trusted(folder, top="/", uid: int = 0) -> None:
+    folder, top = Path(folder), Path(top)
+    if ".." in folder.parts or not folder.is_relative_to(top):
+        raise ValueError(f"{folder} isn't a plain path under {top}")
+    for step in (*reversed(folder.parents), folder):
+        if not step.is_relative_to(top):
+            continue
+        found = os.lstat(step)
+        if stat.S_ISLNK(found.st_mode):
+            raise Untrusted(f"{step} is a link")
+        if not stat.S_ISDIR(found.st_mode):
+            raise Untrusted(f"{step} isn't a folder")
+        if found.st_uid != uid:
+            raise Untrusted(f"{step} belongs to another user")
+        if found.st_mode & 0o022:
+            raise Untrusted(f"{step} can be changed by other users")
+
+
+def read(path, uid: int = 0) -> bytes:
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            raise Untrusted(f"{path} is a link") from error
+        if error.errno == errno.ENXIO:
+            raise Untrusted(f"{path} isn't a regular file") from error
+        raise
+    try:
+        found = os.fstat(fd)
+        if not stat.S_ISREG(found.st_mode):
+            raise Untrusted(f"{path} isn't a regular file")
+        if found.st_uid != uid:
+            raise Untrusted(f"{path} belongs to another user")
+        with open(fd, "rb", closefd=False) as file:
+            return file.read()
     finally:
         os.close(fd)

@@ -137,10 +137,7 @@ fn a_received_file_is_named_after_where_it_was_saved() {
         "a b.pdf",
         &[("/home/x/Downloads/a b (2).pdf", 9)],
     ));
-    assert_eq!(
-        transfers.json(&|_| String::new())[0]["name"],
-        "a b (2).pdf"
-    );
+    assert_eq!(transfers.json(&|_| String::new())[0]["name"], "a b (2).pdf");
     assert_eq!(
         transfers.saved_file(4, 0),
         Some(Path::new("/home/x/Downloads/a b (2).pdf"))
@@ -150,12 +147,7 @@ fn a_received_file_is_named_after_where_it_was_saved() {
 #[test]
 fn several_received_files_run_as_one_row_and_arrive_as_one_row_each() {
     let mut transfers = Transfers::default();
-    transfers.merge(received(
-        6,
-        "receiving",
-        "3 videos",
-        &[("/d/a.mp4", 100)],
-    ));
+    transfers.merge(received(6, "receiving", "3 videos", &[("/d/a.mp4", 100)]));
     let running = transfers.json(&|_| "Phone".into());
     assert_eq!(running.len(), 1);
     assert_eq!(running[0]["name"], "3 videos");
@@ -185,7 +177,12 @@ fn several_received_files_run_as_one_row_and_arrive_as_one_row_each() {
         [
             (json!(0), json!("a.mp4"), json!("/d/a.mp4"), json!(100)),
             (json!(1), json!("b.mp4"), json!("/d/b.mp4"), json!(20)),
-            (json!(2), json!("c (2).mp4"), json!("/d/c (2).mp4"), json!(3)),
+            (
+                json!(2),
+                json!("c (2).mp4"),
+                json!("/d/c (2).mp4"),
+                json!(3)
+            ),
         ]
     );
     assert_eq!(transfers.saved_file(6, 2), Some(Path::new("/d/c (2).mp4")));

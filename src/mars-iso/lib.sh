@@ -63,14 +63,19 @@ other_releases() {
     version = $2; sub(/-[^-]*$/, "", version); if (version != release) print }'
 }
 
+# snapshot_day: the Arch Archive day, YYYY/MM/DD, of the mars-snapshot version on stdin (YYYYMMDD-REL)
+snapshot_day() {
+  sed -nE 's|^([0-9]{4})([0-9]{2})([0-9]{2})-[0-9.]+$|\1/\2/\3|p'
+}
+
 # build_record: what this build is made of, as text: the release, the commit, the build's hash,
 # the Arch Archive day, and every package of the image with its version
 build_record() {
   local hash day packages
   hash=$(build_hash)
-  day=$(sed -nE 's|^Server = .*/repos/([0-9]{4}/[0-9]{2}/[0-9]{2})/.*|\1|p' "$root/etc/pacman.d/mars-snapshot")
-  [ -n "$day" ] || die "the root's mars-snapshot names no day"
   packages=$(pacman -Q --root "$root") || die "no package database in $root"
+  day=$(sed -n 's/^mars-snapshot //p' <<<"$packages" | snapshot_day)
+  [ -n "$day" ] || die "the root's mars-snapshot names no day"
   printf '%s\n' 'mars-build 1' "release $(cat "$work/release")" "commit $commit" "build $hash" "arch $day"
   sed 's/^/package /' <<<"$packages"
 }

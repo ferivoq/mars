@@ -103,9 +103,9 @@ Where feels.json's `means` and a rule here disagree, `means` wins and this file 
   a small widget's bounce looks heavy.
 - Ends don't wait for tails: an arrival is done once it's within half a pixel and slow
   (`Presence._inPlace`), a leave once opacity is under 0.02 or `LEAVE_LIMIT_MS` passed.
-- Nothing ticks at rest. No `Timer` that steps a visual each tick (the `Marquee`'s whole-pixel
-  step is the one exception, documented there). Loops run only while on screen
-  (`OnScreen.shown`), not merely visible.
+- Nothing ticks at rest. No `Timer` that steps a visual each tick (exceptions, documented with
+  them: the `Marquee`'s whole-pixel step and `FlowTile`'s slow flow). Loops run only while on
+  screen (`OnScreen.shown`), not merely visible.
 
 ## 4. Interruption
 

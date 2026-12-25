@@ -29,7 +29,10 @@ public:
 
     Q_INVOKABLE static int openMs(double zoom) { return int(mars_hypr::pinch::openMs(zoom)); }
     Q_INVOKABLE static int closeMs(double zoom) { return int(mars_hypr::pinch::closeMs(zoom)); }
-    Q_INVOKABLE static double stretched(double progress) { return mars_hypr::pinch::stretched(progress); }
+    Q_INVOKABLE static double stretched(double progress)
+    {
+        return mars_hypr::pinch::stretched(progress);
+    }
 
     Q_INVOKABLE static double lens(QRectF slot, QSizeF screen, double zoom)
     {
@@ -45,6 +48,7 @@ public:
 private:
     static mars_hypr::pinch::SCamera cameraOf(QRectF slot, QSizeF screen, double zoom, double grip)
     {
-        return mars_hypr::pinch::camera({slot.x(), slot.y(), slot.width(), slot.height()}, screen.width(), screen.height(), zoom, grip);
+        return mars_hypr::pinch::camera({slot.x(), slot.y(), slot.width(), slot.height()},
+                                        screen.width(), screen.height(), zoom, grip);
     }
 };

@@ -3,18 +3,41 @@ use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
 use serde::de::{MapAccess, Visitor};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::{Value, json};
 
+use crate::util::atomic_file::{Link, write_atomically};
 use crate::util::{wire_path, xdg};
+
+pub(super) const CHOICES_TOPIC: &str = "files.choices/all";
 
 const MOST_APPS: usize = 64;
 const MOST_VIEWS: usize = 256;
 const MOST_FOLDERS: usize = 16;
 const DEFAULT_VIEW: &str = "list";
 const DEFAULT_ORDER: &str = "name";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SortedIn {
+    Picker,
+    Explorer,
+}
+
+impl FromStr for SortedIn {
+    type Err = ();
+
+    fn from_str(text: &str) -> Result<SortedIn, ()> {
+        match text {
+            "picker" => Ok(SortedIn::Picker),
+            "explorer" => Ok(SortedIn::Explorer),
+            _ => Err(()),
+        }
+    }
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(super) struct AppMemory {
@@ -45,8 +68,12 @@ pub(super) struct Memory {
     folders: Vec<FolderUse>,
     #[serde(default = "default_order")]
     order: String,
+    #[serde(default = "default_order")]
+    explorer_order: String,
     #[serde(default)]
     hidden: bool,
+    #[serde(default)]
+    preview: bool,
 }
 
 fn default_order() -> String {
@@ -60,7 +87,9 @@ impl Default for Memory {
             views: Views::default(),
             folders: Vec::new(),
             order: default_order(),
+            explorer_order: default_order(),
             hidden: false,
+            preview: false,
         }
     }
 }
@@ -70,29 +99,29 @@ pub(super) fn file() -> PathBuf {
     xdg::state().join("mars/picker.json")
 }
 
+fn set_aside(path: &Path, error: &serde_json::Error) -> io::Result<Memory> {
+    let broken = path.with_extension("json.broken");
+    fs::rename(path, &broken)?;
+    log::warn!(
+        "files: {} doesn't parse ({error}); it is now {}",
+        path.display(),
+        broken.display()
+    );
+    Ok(Memory::default())
+}
+
 impl Memory {
-    #[must_use]
-    pub(super) fn read(path: &Path) -> Memory {
-        let Ok(text) = fs::read_to_string(path) else {
-            return Memory::default();
-        };
-        serde_json::from_str(&text).unwrap_or_else(|error| {
-            log::warn!(
-                "files: {} is not readable ({error}); starting over",
-                path.display()
-            );
-            Memory::default()
-        })
+    pub(super) fn read(path: &Path) -> io::Result<Memory> {
+        match fs::read(path) {
+            Ok(bytes) => serde_json::from_slice(&bytes).or_else(|error| set_aside(path, &error)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Memory::default()),
+            Err(error) => Err(error),
+        }
     }
 
     pub(super) fn write(&self, path: &Path) -> io::Result<()> {
         let text = serde_json::to_string(self).map_err(io::Error::other)?;
-        if let Some(folder) = path.parent() {
-            fs::create_dir_all(folder)?;
-        }
-        let partial = path.with_extension("json.partial");
-        fs::write(&partial, text)?;
-        fs::rename(&partial, path)
+        write_atomically(path, text.as_bytes(), Link::Replace)
     }
 
     #[must_use]
@@ -151,12 +180,19 @@ impl Memory {
     }
 
     #[must_use]
-    pub(super) fn order(&self) -> &str {
-        &self.order
+    pub(super) fn order(&self, sorted_in: SortedIn) -> &str {
+        match sorted_in {
+            SortedIn::Picker => &self.order,
+            SortedIn::Explorer => &self.explorer_order,
+        }
     }
 
-    pub(super) fn set_order(&mut self, order: &str) {
-        order.clone_into(&mut self.order);
+    pub(super) fn set_order(&mut self, sorted_in: SortedIn, order: &str) {
+        let remembered = match sorted_in {
+            SortedIn::Picker => &mut self.order,
+            SortedIn::Explorer => &mut self.explorer_order,
+        };
+        order.clone_into(remembered);
     }
 
     #[must_use]
@@ -166,6 +202,19 @@ impl Memory {
 
     pub(super) fn set_hidden_shown(&mut self, shown: bool) {
         self.hidden = shown;
+    }
+
+    pub(super) fn set_preview_shown(&mut self, shown: bool) {
+        self.preview = shown;
+    }
+
+    #[must_use]
+    pub(super) fn explorer_choices(&self) -> Value {
+        json!({
+            "order": self.order(SortedIn::Explorer),
+            "hidden": self.hidden,
+            "preview": self.preview,
+        })
     }
 }
 
@@ -206,6 +255,62 @@ impl<'de> Visitor<'de> for ViewsInFileOrder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let folder =
+            std::env::temp_dir().join(format!("mars-files-memory-{}-{name}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        folder.join("picker.json")
+    }
+
+    #[test]
+    fn the_picker_and_the_explorer_keep_their_own_order() {
+        let file = scratch("orders");
+        let mut memory = Memory::default();
+        memory.set_order(SortedIn::Explorer, "size-desc");
+        memory.set_preview_shown(true);
+        assert_eq!(memory.order(SortedIn::Picker), DEFAULT_ORDER);
+        memory.set_order(SortedIn::Picker, "kind");
+        memory.write(&file).unwrap();
+        let back = Memory::read(&file).unwrap();
+        assert_eq!(back, memory);
+        assert_eq!(back.order(SortedIn::Picker), "kind");
+        assert_eq!(
+            back.explorer_choices(),
+            json!({"order": "size-desc", "hidden": false, "preview": true})
+        );
+        fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn an_order_saved_before_there_were_two_stays_the_pickers() {
+        let file = scratch("old");
+        let old = r#"{"apps": {}, "views": {"/a": "grid"}, "folders": [], "order": "modified-desc", "hidden": true}"#;
+        fs::write(&file, old).unwrap();
+        let memory = Memory::read(&file).unwrap();
+        assert_eq!(memory.order(SortedIn::Picker), "modified-desc");
+        assert_eq!(memory.view("/a"), "grid");
+        assert_eq!(
+            memory.explorer_choices(),
+            json!({"order": "name", "hidden": true, "preview": false})
+        );
+        fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_file_that_does_not_parse_is_set_aside_and_one_that_cannot_be_read_is_an_error() {
+        const CUT_SHORT: &str = r#"{"order": "kind", "hid"#;
+        let file = scratch("errors");
+        assert_eq!(Memory::read(&file).unwrap(), Memory::default());
+        fs::write(&file, CUT_SHORT).unwrap();
+        assert_eq!(Memory::read(&file).unwrap(), Memory::default());
+        assert!(!file.exists());
+        let broken = file.with_file_name("picker.json.broken");
+        assert_eq!(fs::read_to_string(broken).unwrap(), CUT_SHORT);
+        fs::create_dir(&file).unwrap();
+        assert!(Memory::read(&file).is_err());
+        fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
 
     #[test]
     fn views_keep_their_order_and_the_oldest_goes_first() {

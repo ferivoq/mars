@@ -191,6 +191,14 @@ after a minute. A dev core only looks on disk. Every place of a loaded page asks
 ## Topics and commands (the protocol)
 
 - `inbox.services` (list), `inbox.bar`, `inbox.call` (state): the services and the bar's feed. A state topic drops null keys, so "no call" is `{"on": false}`.
+  Of several services' calls the one shown is the first ringing one that is a service's own
+  (no `phone`), then a phone's that can be answered here (`answer` or `taking`), then any ringing
+  one, then the first: a WhatsApp call that also rings on the linked phone shows as WhatsApp's
+  own, answered without Bluetooth; when the phone's WhatsApp is another account, only the
+  phone's call rings and it shows.
+- While the call in `inbox.call` rings, the laptop rings: `sounds.ring` starts when a call starts
+  ringing and stops when none does, when Answer or Decline was pressed (`taking`, `ending`) and while Do Not Disturb
+  is on. The sounds module owns the repeating; the Inbox only says start and stop.
 - `inbox.overview` {empty, views, status_services}: the peek's empty text, the switcher's views
   with their unread counts. The peek's line under its title ("3 unread · WhatsApp · Telegram") was
   removed 2026-11-19; the goldens still record it.

@@ -12,7 +12,7 @@ WindowDialog {
     property int shookAt: 0
 
     readonly property bool extracting: question.app.jobs.extractingIn(question.window)
-    readonly property Topic prompts: Topic { name: question.browser.inArchive || question.extracting ? "prompts" : "" }
+    readonly property Topic prompts: Topic { name: question.browser.targetArchive !== null || question.extracting ? "prompts" : "" }
     readonly property var asked: prompts.list.find(row => row.kind === "files.archive_password" && question.mine(row)) ?? null
     readonly property string prompt: asked ? asked.id : ""
     readonly property bool asking: !!asked && asked.phase === "asking"
@@ -20,7 +20,7 @@ WindowDialog {
     function mine(row: var): bool {
         if (row.window)
             return question.app.asksIn(question.window, row.window)
-        const folder = browser.folder
+        const folder = browser.target
         return folder === row.archive || folder.startsWith(row.archive + "/")
     }
     function status(): string {

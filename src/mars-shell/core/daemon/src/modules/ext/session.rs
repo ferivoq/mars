@@ -22,6 +22,8 @@ use crate::module::Ctx;
 use crate::util::lines::read_line;
 
 use super::manifest::Manifest;
+use super::own_devices::{self, OwnDevices};
+use super::row_status::{self, Line, Reporter};
 use super::triggers::Triggers;
 
 const KNOWN_CODES: [&str; 10] = [
@@ -42,6 +44,7 @@ const KEPT_LINE_BYTES: usize = 64 * 1024;
 pub(super) enum Ended {
     Stopped { triggered: bool },
     NotStarted,
+    NoDevice,
     Removed,
 }
 
@@ -49,6 +52,7 @@ pub(super) struct Session<'link> {
     ctx: &'link Ctx,
     hooks: &'link Hooks,
     manifest: &'link Manifest,
+    reporter: &'link Reporter,
     client: ClientId,
     reader: BufReader<OwnedReadHalf>,
     line: Vec<u8>,
@@ -59,6 +63,7 @@ pub(super) struct Session<'link> {
     hooked: HashMap<u64, oneshot::Sender<Answer>>,
     followed: Option<Follower>,
     watched: BTreeSet<String>,
+    own_devices_told: Option<Value>,
     next_id: u64,
     answering: JoinSet<ToExtension>,
     shown: watch::Receiver<Shown>,
@@ -69,6 +74,7 @@ impl<'link> Session<'link> {
         ctx: &'link Ctx,
         hooks: &'link Hooks,
         manifest: &'link Manifest,
+        reporter: &'link Reporter,
         stream: UnixStream,
     ) -> Self {
         let (reader, writer) = stream.into_split();
@@ -80,6 +86,7 @@ impl<'link> Session<'link> {
             ctx,
             hooks,
             manifest,
+            reporter,
             client,
             reader: BufReader::new(reader),
             line: Vec::new(),
@@ -90,6 +97,7 @@ impl<'link> Session<'link> {
             hooked: HashMap::new(),
             followed,
             watched,
+            own_devices_told: None,
             next_id: 1,
             answering: JoinSet::new(),
             shown: ctx.shown(),
@@ -101,15 +109,22 @@ impl<'link> Session<'link> {
         first: Option<Cmd>,
         commands: &mut mpsc::Receiver<Cmd>,
         triggers: &Triggers,
+        mut devices: Option<&mut OwnDevices>,
     ) -> Ended {
-        let ended = self.relay(first, commands, triggers).await;
+        let ended = self
+            .relay(first, commands, triggers, devices.as_deref_mut())
+            .await;
         for (_, reply) in self.asked.drain() {
             reply.err(CmdError::unavailable(format!(
                 "{} stopped",
                 self.manifest.name
             )));
         }
-        ended
+        let no_device = devices.is_some_and(|devices| !devices.any_connected_now());
+        match ended {
+            Ended::Stopped { .. } if no_device => Ended::NoDevice,
+            ended => ended,
+        }
     }
 
     async fn relay(
@@ -117,6 +132,7 @@ impl<'link> Session<'link> {
         first: Option<Cmd>,
         commands: &mut mpsc::Receiver<Cmd>,
         triggers: &Triggers,
+        mut devices: Option<&mut OwnDevices>,
     ) -> Ended {
         let shown_now = self.shown.borrow_and_update().clone();
         if self.tell_shown(&shown_now).await.is_err() {
@@ -165,6 +181,7 @@ impl<'link> Session<'link> {
                 }
                 Some(asked) = self.hook_asks.recv() => self.ask_hook(asked).await,
                 changed = changed_topics(self.followed.as_mut()) => self.tell_topics(changed).await,
+                () = own_devices::none_connected(devices.as_deref_mut()) => return Ended::NoDevice,
             };
             if let Err(error) = sent {
                 log::info!("extension {} hung up: {error}", self.manifest.id);
@@ -222,8 +239,26 @@ impl<'link> Session<'link> {
     async fn tell_topics(&mut self, topics: BTreeSet<String>) -> io::Result<()> {
         for topic in topics {
             let value = self.ctx.hub.published(&topic).unwrap_or(Value::Null);
-            self.send(&ToExtension::Topic { topic, value }).await?;
+            if topic == own_devices::TOPIC {
+                self.tell_own_devices(value).await?;
+            } else {
+                self.send(&ToExtension::Topic { topic, value }).await?;
+            }
         }
+        Ok(())
+    }
+
+    async fn tell_own_devices(&mut self, devices: Value) -> io::Result<()> {
+        let own = own_devices::rows_of(devices, &self.manifest.id);
+        if self.own_devices_told.as_ref() == Some(&own) {
+            return Ok(());
+        }
+        self.send(&ToExtension::Topic {
+            topic: own_devices::TOPIC.to_string(),
+            value: own.clone(),
+        })
+        .await?;
+        self.own_devices_told = Some(own);
         Ok(())
     }
 
@@ -312,7 +347,13 @@ impl<'link> Session<'link> {
     fn publish(&self, name: &str, value: Value) {
         let topic = self.manifest.topic(name);
         match (self.manifest.topics.get(name), value) {
-            (Some(Kind::State), value @ Value::Object(_)) => self.ctx.state(&topic, value),
+            (Some(Kind::State), value @ Value::Object(_)) => {
+                if name == row_status::OWN_TOPIC {
+                    let line = Line::read(&value, &self.manifest.commands);
+                    self.reporter.line(line);
+                }
+                self.ctx.state(&topic, value);
+            }
             (Some(Kind::List), Value::Array(rows)) => self.ctx.list(&topic, rows),
             (Some(_), _) => log::warn!(
                 "extension {} published {topic} in the wrong shape",
@@ -338,6 +379,20 @@ impl<'link> Session<'link> {
         .await
     }
 
+    fn clear_published_topics(&self) {
+        for (name, kind) in &self.manifest.topics {
+            let topic = self.manifest.topic(name);
+            if self.ctx.hub.published(&topic).is_none() {
+                continue;
+            }
+            match kind {
+                Kind::State => self.ctx.state(&topic, json!({})),
+                Kind::List => self.ctx.list(&topic, Vec::new()),
+                Kind::Stream | Kind::Events => {}
+            }
+        }
+    }
+
     async fn send(&mut self, message: &ToExtension) -> io::Result<()> {
         time::timeout(SEND_TIMEOUT, self.writer.write_all(&message.encode()))
             .await
@@ -354,6 +409,8 @@ impl Drop for Session<'_> {
     fn drop(&mut self) {
         self.hooks.unhook(&self.manifest.id);
         self.ctx.hub.drop_client(self.client);
+        self.clear_published_topics();
+        self.reporter.line(None);
     }
 }
 

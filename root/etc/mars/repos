@@ -11,8 +11,9 @@ It lists Mars's own repository, mars, then Arch's core and extra, then includes 
 
 Where the mars-mirrorlist package put /etc/pacman.d/mars-mirrorlist, [mars] reads it, above
 [core]; without it there is no [mars]. Where the mars-snapshot package put
-/etc/pacman.d/mars-snapshot, core, extra and multilib read one fixed day of the Arch Archive
-from it, as Mars's packages ask for exact Arch versions; without it (a machine run from a git
+/etc/pacman.d/mars-snapshot, core, extra and multilib read Arch's package lists of one fixed day
+from where [mars] is published, as Mars's packages ask for exact Arch versions: one sync gets the
+lists that belong together. Without it (a machine run from a git
 checkout) they read Arch's mirrorlist.
 
 Whenever pacman.conf isn't Mars's (the first time, or edited by hand since), what it has

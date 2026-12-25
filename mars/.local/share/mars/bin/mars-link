@@ -2,8 +2,11 @@
 # mars-link: the private link to paired phones and tablets (src/mars-link). The daemon is
 # mars-link.service, installed as lib/mars/libexec/mars-link (src/mars-link/Makefile), so this
 # script is the one command named mars-link; it hands the daemon the words.
-# learn: Phones: Send files to a paired phone or tablet
-#   mars-link send FILE...             to the one linked device; they land in its Downloads/mars-link
-#   mars-link send --to NAME FILE...   to that device, when several are linked
+# learn: Phone and dictation: Send files to your phone or tablet
+#   mars-link send FILE             They arrive in Downloads, in mars-link
+#   mars-link send --to NAME FILE   When more than one device is linked
+#   search: android transfer share
+#   sample: mars-link send budget.ods
+# It takes several files at once.
 # Files from a device land in ~/Downloads/mars-link (the XDG download folder).
 exec "${MARS_PREFIX:-/usr}/lib/mars/libexec/mars-link" "$@"

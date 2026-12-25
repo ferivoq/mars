@@ -12,7 +12,7 @@ use super::availability::{Availability, Me};
 use super::backend::{Around, Backend};
 use super::draft::Draft;
 use super::landing::Landing;
-use super::outgoing::{MailReply, Place, ReplyFile};
+use super::outgoing::{MailReply, Place, PrivateReply, ReplyFile};
 use super::reactions::unmarked_emoji;
 use super::state::Said;
 use crate::store::{Chat, Shown, Store};
@@ -165,6 +165,30 @@ impl Inbox {
     ) -> fdo::Result<String> {
         self.backend
             .send_text(chat, text, reply_to, preview)
+            .await
+            .map_err(failed)
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a D-Bus method's arguments are its wire signature"
+    )]
+    async fn reply_privately(
+        &self,
+        chat: &str,
+        text: &str,
+        group: &str,
+        message: &str,
+        preview: bool,
+    ) -> fdo::Result<String> {
+        let reply = PrivateReply {
+            group,
+            message,
+            text,
+            preview,
+        };
+        self.backend
+            .reply_privately(chat, reply)
             .await
             .map_err(failed)
     }

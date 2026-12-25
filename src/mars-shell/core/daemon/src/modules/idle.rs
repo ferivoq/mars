@@ -1,26 +1,38 @@
+mod asked;
+mod hibernation;
+mod lock_screen;
 mod machine;
+mod once_locked;
+mod power_button;
+mod shut_lid;
 mod steps;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use mars_core_proto::Kind;
 use serde_json::{Value, json};
 
-use crate::hub::{Follower, Hub};
 use crate::mailbox::{Cmd, CmdError};
 use crate::module::{BoxFuture, Ctx, Module};
-use crate::modules::theme::choice::Choice;
 use crate::modules::theme::settings_file::{
     BATTERY, BATTERY_SAVER_BELOW, BATTERY_WARN_AT, BatterySetting, Entry, IDLE, IDLE_LID,
-    IdleSetting,
+    IDLE_ONCE_LOCKED, IDLE_POWER_BUTTON, IdleSetting, LOCK_SCREEN, LockScreenSetting,
 };
 use crate::modules::theme::trial::{Mode, SettingsFiles};
 use crate::util::atomic_file::written_if_changed;
-use crate::util::charge::{self, Levels, SAVER_BELOW_CHOICES, WARN_AT_CHOICES};
+use crate::util::charge::{self, SAVER_BELOW_CHOICES, WARN_AT_CHOICES};
 use crate::util::user_manager::UserManager;
-use crate::util::xdg;
+use crate::util::{system_root, xdg};
+use asked::levels_of;
+use hibernation::{HIBERNATE_AFTER, Hibernation};
 use machine::Machine;
-use steps::{PoweredBy, StepSets, Supplies};
+use shut_lid::SHUT_LIDS;
+use steps::{StepSets, Steps, Supplies};
+
+pub use asked::{ChosenLevel, ShutLids, power_button, shut_lids, warn_at};
+pub use power_button::PowerButton;
+pub use shut_lid::ShutAlone;
+pub use steps::PoweredBy;
 
 pub const TOPIC: &str = "idle";
 pub const PRINT_DEFAULT_STEPS: &str = "--print-idle-steps";
@@ -28,11 +40,9 @@ const LISTENERS_FILE: &str = "hypr/idle-steps.conf";
 const HYPRIDLE: &str = "hypridle.service";
 const CHOICES: &str = "choices";
 const VIRTUAL_MACHINE: &str = "virtual_machine";
-const LIDS: Choice = Choice {
-    key: IDLE_LID,
-    names: &["sleep", "lock", "nothing"],
-    default: "sleep",
-};
+const USAGE: &str = "on_battery, on_charger, power_button, once_locked, hibernate_after, \
+                     lock_screen or battery";
+const HAS_LID: &str = "has_lid";
 
 pub struct Idle;
 
@@ -53,22 +63,31 @@ impl Module for Idle {
         Box::pin(async move {
             let files = SettingsFiles::of(&ctx.opts.dir);
             let saved = files.clone();
-            let (chosen, battery, has_battery, machine) = tokio::task::spawn_blocking(move || {
-                let settings = saved.in_effect_or_default();
-                (
-                    settings.idle,
-                    settings.battery,
-                    charge::has_battery(),
-                    Machine::detected(),
-                )
-            })
-            .await?;
+            let (chosen, lock_screen, battery, has_battery, has_lid, machine, hibernation) =
+                tokio::task::spawn_blocking(move || {
+                    let settings = saved.in_effect_or_default();
+                    let root = system_root();
+                    let has_battery = charge::has_battery();
+                    (
+                        settings.idle,
+                        settings.lock_screen,
+                        settings.battery,
+                        has_battery,
+                        mars_power_state::lid::is_present(&root),
+                        Machine::detected(),
+                        Hibernation::of_machine(&root, has_battery),
+                    )
+                })
+                .await?;
             let mut idle = Choices {
                 files,
                 chosen,
+                lock_screen,
                 battery,
                 has_battery,
+                has_lid,
                 machine,
+                hibernation,
             };
             if ctx.acting().is_ok()
                 && let Err(error) = idle.hypridle_follows().await
@@ -76,6 +95,9 @@ impl Module for Idle {
                 log::warn!("idle: {}", error.msg);
             }
             idle.publish(&ctx);
+            if ctx.acting().is_ok() && ctx.reaches_the_session() {
+                ctx.spawn(once_locked::darken_the_lock(ctx.clone()));
+            }
             loop {
                 let cmd = ctx.cmd().await;
                 match cmd.verb.as_str() {
@@ -89,7 +111,7 @@ impl Module for Idle {
     }
 }
 
-struct StepsChange {
+struct Change {
     table: &'static str,
     entries: Vec<(&'static str, Entry)>,
 }
@@ -97,9 +119,12 @@ struct StepsChange {
 struct Choices {
     files: SettingsFiles,
     chosen: IdleSetting,
+    lock_screen: LockScreenSetting,
     battery: BatterySetting,
     has_battery: bool,
+    has_lid: bool,
     machine: Machine,
+    hibernation: Option<Hibernation>,
 }
 
 impl Choices {
@@ -112,8 +137,22 @@ impl Choices {
     }
 
     fn publish(&self, ctx: &Ctx) {
-        let mut published = self.step_sets().published();
-        published[IDLE_LID] = LIDS.in_effect(self.chosen.lid.as_deref()).into();
+        let sets = self.step_sets();
+        let mut published = sets.published();
+        for powered_by in PoweredBy::EACH {
+            if sets.of(powered_by).is_some() {
+                published[powered_by.key()][IDLE_LID] =
+                    shut_lid::name_in_effect(&self.chosen, powered_by).into();
+            }
+        }
+        published[HAS_LID] = self.has_lid.into();
+        published[IDLE_POWER_BUTTON] =
+            power_button::in_effect(self.chosen.power_button.as_deref(), self.has_battery).into();
+        published[IDLE_ONCE_LOCKED] = once_locked::in_effect(self.chosen.once_locked).into();
+        published[LOCK_SCREEN] = lock_screen::published(&self.lock_screen);
+        if let Some(hibernation) = &self.hibernation {
+            published[HIBERNATE_AFTER] = hibernation.after().into();
+        }
         published[VIRTUAL_MACHINE] = (self.machine == Machine::Virtual).into();
         if self.has_battery {
             let levels = levels_of(&self.battery);
@@ -137,36 +176,56 @@ impl Choices {
 
     async fn applied(&mut self, ctx: &Ctx, args: &Value) -> Result<(), CmdError> {
         ctx.acting()?;
-        let steps = self.steps_changed(args)?;
-        let lid = args.get(IDLE_LID).map(|lid| LIDS.entry(lid)).transpose()?;
-        let battery = args
-            .get(BATTERY)
-            .map(|asked| self.battery_entries(asked))
-            .transpose()?;
-        if steps.is_empty() && lid.is_none() && battery.is_none() {
-            return Err(CmdError::bad_request(
-                "on_battery, on_charger, lid or battery".into(),
-            ));
+        let mut changes = self.sources_changed(args)?;
+        changes.extend(self.button_and_lock_changed(args)?);
+        if let Some(asked) = args.get(LOCK_SCREEN) {
+            changes.push(Change {
+                table: LOCK_SCREEN,
+                entries: lock_screen::entries(asked)?,
+            });
         }
-        let steps_asked = !steps.is_empty();
-        for change in steps {
-            if !change.entries.is_empty() {
-                self.written(change.table, change.entries).await?;
+        if let Some(asked) = args.get(BATTERY) {
+            changes.push(Change {
+                table: BATTERY,
+                entries: self.battery_entries(asked)?,
+            });
+        }
+        let hibernate_after = args.get(HIBERNATE_AFTER);
+        if changes.is_empty() && hibernate_after.is_none() {
+            return Err(CmdError::bad_request(USAGE.into()));
+        }
+        if let Some(asked) = hibernate_after {
+            let Some(hibernation) = &mut self.hibernation else {
+                return Err(CmdError::bad_request(
+                    "this machine doesn't hibernate".into(),
+                ));
+            };
+            hibernation.change(asked).await?;
+        }
+        for Change { table, entries } in changes {
+            if !entries.is_empty() {
+                self.written(table, entries).await?;
             }
         }
-        if let Some(lid) = lid {
-            self.written(IDLE, vec![(IDLE_LID, lid)]).await?;
-        }
-        if let Some(battery) = battery {
-            self.written(BATTERY, battery).await?;
-        }
-        if steps_asked {
-            self.hypridle_follows().await?;
-        }
-        Ok(())
+        self.hypridle_follows().await
     }
 
-    fn steps_changed(&self, args: &Value) -> Result<Vec<StepsChange>, CmdError> {
+    fn button_and_lock_changed(&self, args: &Value) -> Result<Option<Change>, CmdError> {
+        let mut entries = Vec::new();
+        if let Some(asked) = args.get(IDLE_POWER_BUTTON) {
+            let button = power_button::choice(self.has_battery).entry(asked)?;
+            entries.push((IDLE_POWER_BUTTON, button));
+        }
+        if let Some(asked) = args.get(IDLE_ONCE_LOCKED) {
+            entries.push((IDLE_ONCE_LOCKED, once_locked::entry(asked)?));
+        }
+        Ok((!entries.is_empty()).then_some(Change {
+            table: IDLE,
+            entries,
+        }))
+    }
+
+    fn sources_changed(&self, args: &Value) -> Result<Vec<Change>, CmdError> {
         let sets = self.step_sets();
         let mut changes = Vec::new();
         for powered_by in PoweredBy::EACH {
@@ -176,9 +235,18 @@ impl Choices {
             let Some(before) = sets.of(powered_by) else {
                 return Err(CmdError::bad_request("this machine has no battery".into()));
             };
-            changes.push(StepsChange {
+            let lid = asked.get(IDLE_LID);
+            let mut entries = if lid.is_none() || Steps::asked(asked) {
+                before.changed_by(asked)?.entries_changed_from(before)
+            } else {
+                Vec::new()
+            };
+            if let Some(lid) = lid {
+                entries.push((IDLE_LID, SHUT_LIDS.entry(lid)?));
+            }
+            changes.push(Change {
                 table: powered_by.table(),
-                entries: before.changed_by(asked)?.entries_changed_from(before),
+                entries,
             });
         }
         Ok(changes)
@@ -225,6 +293,7 @@ impl Choices {
                 .map_err(|error| CmdError::new("internal", error.to_string()))?
                 .map_err(|error| CmdError::new("failed", error.to_string()))?;
         self.chosen = settings.idle;
+        self.lock_screen = settings.lock_screen;
         self.battery = settings.battery;
         Ok(())
     }
@@ -259,95 +328,4 @@ pub fn default_steps_text() -> String {
 
 fn listeners_path() -> PathBuf {
     xdg::config().join(LISTENERS_FILE)
-}
-
-fn levels_of(battery: &BatterySetting) -> Levels {
-    Levels::chosen(battery.warn_at, battery.saver_below)
-}
-
-#[must_use]
-fn saved_battery_levels(core_dir: &Path) -> Levels {
-    levels_of(&SettingsFiles::of(core_dir).in_effect_or_default().battery)
-}
-
-#[must_use]
-fn chosen_battery_levels(hub: &Hub, core_dir: &Path) -> Levels {
-    battery_levels(hub.get(TOPIC).as_ref()).unwrap_or_else(|| saved_battery_levels(core_dir))
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ShutAlone {
-    Sleep,
-    Lock,
-    Nothing,
-}
-
-#[must_use]
-pub fn shut_alone(hub: &Hub, core_dir: &Path) -> ShutAlone {
-    let published = hub
-        .get(TOPIC)
-        .and_then(|idle| idle.get(IDLE_LID)?.as_str().map(String::from));
-    let saved = published.or_else(|| SettingsFiles::of(core_dir).in_effect_or_default().idle.lid);
-    match LIDS.in_effect(saved.as_deref()) {
-        "lock" => ShutAlone::Lock,
-        "nothing" => ShutAlone::Nothing,
-        _ => ShutAlone::Sleep,
-    }
-}
-
-async fn starting_battery_levels(ctx: &Ctx) -> Levels {
-    let (hub, dir) = (ctx.hub.clone(), ctx.opts.dir.clone());
-    tokio::task::spawn_blocking(move || chosen_battery_levels(&hub, &dir))
-        .await
-        .unwrap_or_default()
-}
-
-#[must_use]
-fn battery_levels(idle: Option<&Value>) -> Option<Levels> {
-    let battery = idle?.get(BATTERY);
-    let level = |key: &str| battery.and_then(|battery| battery.get(key)?.as_i64());
-    Some(Levels::chosen(
-        level(BATTERY_WARN_AT),
-        level(BATTERY_SAVER_BELOW),
-    ))
-}
-
-pub struct ChosenLevel<T> {
-    topic: Follower,
-    hub: Hub,
-    now: T,
-    of: fn(Levels) -> T,
-}
-
-impl<T: Copy + PartialEq> ChosenLevel<T> {
-    pub async fn follow(ctx: &Ctx, of: fn(Levels) -> T) -> ChosenLevel<T> {
-        let topic = ctx.hub.follow(&[TOPIC]);
-        let now = of(starting_battery_levels(ctx).await);
-        ChosenLevel {
-            topic,
-            hub: ctx.hub.clone(),
-            now,
-            of,
-        }
-    }
-
-    #[must_use]
-    pub fn now(&self) -> T {
-        self.now
-    }
-
-    pub async fn changed(&mut self) -> Option<T> {
-        self.topic.changed_topics().await;
-        let chosen = (self.of)(battery_levels(self.hub.get(TOPIC).as_ref())?);
-        if chosen == self.now {
-            return None;
-        }
-        self.now = chosen;
-        Some(chosen)
-    }
-}
-
-#[must_use]
-pub fn warn_at(levels: Levels) -> i64 {
-    levels.warn_at
 }

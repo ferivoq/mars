@@ -23,7 +23,7 @@ pub(super) async fn running_terminal_launches(
     let run = terminal_run(request, apps).await?;
     let app = ActivatableApp::of(apps.entry(&run.terminal)?)?;
     let folder = run.folder.unwrap_or_else(xdg::home);
-    let working_directory = format!("{WORKING_DIRECTORY}{}", folder.display());
+    let working_directory = format!("{WORKING_DIRECTORY}{}", folder.to_str()?);
     let launches = run
         .commands
         .into_iter()
@@ -52,10 +52,7 @@ async fn terminal_run(request: &Request, apps: &AppIndex) -> Option<TerminalRun>
         } if !command.is_empty() => Some(TerminalRun {
             terminal: chosen.clone(),
             commands: vec![command.clone()],
-            folder: folder
-                .as_ref()
-                .map(PathBuf::from)
-                .or_else(|| request.cwd.clone()),
+            folder: folder.clone().or_else(|| request.cwd.clone()),
         }),
         Program::Entry {
             id, action, files, ..
@@ -78,6 +75,8 @@ async fn terminal_run(request: &Request, apps: &AppIndex) -> Option<TerminalRun>
 
 #[cfg(test)]
 mod tests {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
     use std::path::Path;
 
     use super::*;
@@ -96,7 +95,7 @@ mod tests {
     fn in_terminal(chosen: &str, folder: Option<&str>, cwd: Option<&str>) -> Request {
         Request {
             program: Program::Terminal {
-                folder: folder.map(String::from),
+                folder: folder.map(PathBuf::from),
                 command: vec!["btop".into()],
                 chosen: Some(chosen.into()),
             },
@@ -104,6 +103,19 @@ mod tests {
             token: None,
             from: None,
         }
+    }
+
+    #[tokio::test]
+    async fn a_folder_whose_name_is_not_text_keeps_a_command_off_the_bus() {
+        let apps = AppIndex::of(&[terminal("org.example.Term.desktop", true)]);
+        let in_such_a_folder = Request {
+            cwd: Some(PathBuf::from(OsStr::from_bytes(b"/tmp/caf\xe9"))),
+            ..in_terminal("org.example.Term.desktop", None, None)
+        };
+        assert_eq!(
+            running_terminal_launches(&in_such_a_folder, &apps).await,
+            None
+        );
     }
 
     #[tokio::test]

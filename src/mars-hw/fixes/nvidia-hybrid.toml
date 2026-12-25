@@ -1,4 +1,6 @@
 name = "NVIDIA chip beside integrated graphics"
+part = "Two graphics chips"
+summary = "The desktop runs on the built-in one, so the NVIDIA chip can turn off."
 why = """
 On a laptop with an NVIDIA chip beside the integrated one, the NVIDIA chip stays powered while
 nothing uses it, costing several watts on battery. NVIDIA's driver lets it power off only when

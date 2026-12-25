@@ -1,4 +1,6 @@
 name = "Broadcom Wi-Fi only Broadcom's own driver runs"
+part = "Wi-Fi"
+summary = "Linux has no driver for this Wi-Fi chip, so Mars adds Broadcom’s."
 why = """
 These Broadcom Wi-Fi chips (BCM4311 to BCM4360, in many older Dell, HP and Apple laptops) have
 no working driver in the kernel as Arch ships it: none binds them, or the kernel's Broadcom bridges

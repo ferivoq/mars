@@ -4,6 +4,7 @@ import QtQuick
 AppWindow {
     id: inbox
     name: "messages"
+    appId: "com.marslinux.inbox"
     title: "Inbox"
     implicitWidth: Tokens.inboxWindowWidth
     implicitHeight: Tokens.inboxWindowHeight
@@ -19,12 +20,17 @@ AppWindow {
     readonly property string rowsName: shownChats.name
     readonly property bool hasMore: shownChats.list.some(row => row.type === "more")
     readonly property var you: shownChats.list.find(row => row.type === "me") ?? null
-    readonly property var hiddenInAll: (overview.views ?? []).filter(line => line !== null && line.in_all === false).map(line => line.view)
+    readonly property var hiddenInAll: (overview.views ?? []).filter(line => line?.account === true && line.in_all === false).map(line => line.view)
     readonly property var statusServices: (overview.status_services ?? []).filter(service => view === "all" ? hiddenInAll.indexOf(service) < 0 : view === service)
     readonly property bool statusShown: statusServices.length > 0
     readonly property var statusPeople: statusTopic.list.filter(person => statusServices.indexOf(person.service) >= 0)
 
     property string view: "all"
+    readonly property bool callsView: view === "calls"
+    readonly property var phone: phoneTopic.data
+    readonly property bool callsShown: shown && callsView && phone.on === true
+    property bool callsSeenSent: false
+    onCallsShownChanged: seeCalls()
     property bool archived: false
     property string query: ""
     property string searchText: ""
@@ -48,7 +54,7 @@ AppWindow {
 
     function followServices(): void {
         const named = new Set(services.map(service => service.name))
-        if (view !== "you" && view !== "all" && !named.has(view))
+        if (shownView.account === true && !named.has(view))
             switchTo("all")
         if (chosen && !named.has(chosen.service))
             showAccounts()
@@ -136,6 +142,14 @@ AppWindow {
         folder = 0
         archived = false
         limit = Tokens.inboxPage
+    }
+    function seeCalls(): void {
+        if (!callsShown || (phone.missed ?? 0) === 0) {
+            callsSeenSent = false
+        } else if (!callsSeenSent) {
+            callsSeenSent = true
+            Core.call("inbox.calls_seen", {}, Core.logged("inbox: calls_seen"))
+        }
     }
     function showAsked(): void {
         if (chatsTopic.name === "" || chatsTopic.ready)
@@ -245,9 +259,10 @@ AppWindow {
     onPageChanged: if (page !== "compose") newMailDraft.begin("", "", false)
     Topic { id: overviewTopic; name: "inbox.overview" }
     Topic { id: servicesTopic; name: "inbox.services" }
+    Topic { id: phoneTopic; name: inbox.shown ? "inbox.phone" : ""; onChanged: inbox.seeCalls() }
     Topic {
         id: chatsTopic
-        name: inbox.shown ? `inbox.chats/${inbox.view}/${inbox.limit}${inbox.chatsMode}` : ""
+        name: inbox.shown && !inbox.callsView ? `inbox.chats/${inbox.view}/${inbox.limit}${inbox.chatsMode}` : ""
         onChanged: inbox.showAsked()
         onListChanged: inbox.showAsked()
     }

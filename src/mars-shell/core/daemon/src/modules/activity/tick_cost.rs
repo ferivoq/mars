@@ -63,6 +63,7 @@ fn tick_on_page(
         sample,
         energy,
         summary,
+        kept_busy,
     } = phases.time("measure (blocking part)", || measure(sampling, windows));
     let in_flight = InFlight::default();
     let rows_shown = RowsShown {
@@ -70,6 +71,7 @@ fn tick_on_page(
         samples: &sample.rows,
         energies: &energy.rows,
         in_flight: &in_flight,
+        kept_busy: kept_busy.as_ref(),
     };
     let mut now_shown = phases.time("json", || {
         activity_json(&summary, &energy.summary, &rows_shown)

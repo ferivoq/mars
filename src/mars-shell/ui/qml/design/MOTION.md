@@ -121,6 +121,8 @@ or `stepBack()` mid-move turns it with its speed. The caller calls `prepare(item
 on press (the page is made then, laid out at full size, hidden) and `open()` on release; the
 motion starts on the frame after, so rects are measured once layouts are polished. A press that
 never opens is dropped by `stepBack()`, which is also what Escape and the page's Back call.
+With no source item (the page was asked for from outside the window, or its row has gone since) it
+crossfades, as under reduced motion (`fades`).
 - The page is one layer the size of the area, drawn through `expand.frag`: only the box,
   corner, the page's shift (from the source's y and `sideShare` of its x) and the ghost's size
   and opacity change per frame, all of them uniforms, so the layer is drawn once per move and

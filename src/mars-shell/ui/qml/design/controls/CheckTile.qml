@@ -5,14 +5,17 @@ Item {
     id: tile
 
     property bool chosen: false
+    property bool pickOne: false
     default property alias content: body.data
     signal toggled()
 
     readonly property int pad: Tokens.gap
 
+    opacity: enabled ? 1 : Tokens.disabledAlpha
+
     implicitHeight: Math.max(check.implicitHeight, body.childrenRect.height) + 2 * pad
     activeFocusOnTab: true
-    Accessible.role: Accessible.CheckBox
+    Accessible.role: pickOne ? Accessible.RadioButton : Accessible.CheckBox
     Accessible.checkable: true
     Accessible.checked: tile.chosen
     Accessible.onToggleAction: tile.toggled()
@@ -40,6 +43,12 @@ Item {
         id: check
         x: tile.pad
         anchors.verticalCenter: parent.verticalCenter
+        visible: !tile.pickOne
+        chosen: tile.chosen
+    }
+    RadioDot {
+        anchors.centerIn: check
+        visible: tile.pickOne
         chosen: tile.chosen
     }
     Item {

@@ -2,9 +2,10 @@ use serde_json::{Value, json};
 
 use super::look::Look;
 
-pub type Row = (String, String, String, String, bool);
+pub type Row = (String, String, String, String, bool, bool, u64);
 
 const UNNAMED: &str = "Unnamed device";
+const NEVER_LINKED: u64 = 0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Link {
@@ -46,10 +47,14 @@ pub(super) struct Device {
     pub look: Look,
     link: Link,
     opens_links: bool,
+    shows_notifications: bool,
+    last_linked: Option<u64>,
 }
 
 impl Device {
-    fn from_row((key, name, link, _last_address, opens_links): Row) -> Device {
+    fn from_row(
+        (key, name, link, _last_address, opens_links, shows_notifications, last_linked): Row,
+    ) -> Device {
         let name = match name.trim() {
             "" => UNNAMED.to_string(),
             trimmed => trimmed.to_string(),
@@ -60,6 +65,8 @@ impl Device {
             look: Look::Idle,
             link: Link::named(&link),
             opens_links,
+            shows_notifications,
+            last_linked: (last_linked != NEVER_LINKED).then_some(last_linked),
         }
     }
 
@@ -74,17 +81,23 @@ impl Device {
             "link": self.link.as_str(),
             "look": self.look.as_str(),
             "opens_links": self.opens_links,
+            "notifications": self.shows_notifications,
+            "seen": self.last_linked,
         })
     }
 }
 
 pub(super) fn listed(rows: Vec<Row>) -> Vec<Device> {
-    rows.into_iter().rev().map(Device::from_row).collect()
+    let mut devices: Vec<Device> = rows.into_iter().rev().map(Device::from_row).collect();
+    devices.sort_by_key(|device| !device.is_linked());
+    devices
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const LINKED_AT: u64 = 1_800_000_000;
 
     fn row(key: &str, name: &str, link: &str) -> Row {
         (
@@ -93,25 +106,27 @@ mod tests {
             link.into(),
             "192.0.2.7".into(),
             true,
+            false,
+            if link.is_empty() { 0 } else { LINKED_AT },
         )
     }
 
     #[test]
-    fn a_device_is_its_key_name_and_link_and_the_newest_pair_comes_first() {
+    fn linked_devices_come_first_and_the_newest_pair_first_among_them() {
         let devices = listed(vec![
-            row("d", "Tablet", ""),
             row("c", "Pad", "wifi_direct"),
             row("b", "Phone", "wifi"),
+            row("d", "Tablet", ""),
             row("a", "phone", "cable"),
         ]);
         let shown: Vec<Value> = devices.iter().map(Device::json).collect();
         assert_eq!(
             shown,
             vec![
-                json!({"key": "a", "name": "phone", "link": "cable", "look": "", "opens_links": true}),
-                json!({"key": "b", "name": "Phone", "link": "wifi", "look": "", "opens_links": true}),
-                json!({"key": "c", "name": "Pad", "link": "wifi_direct", "look": "", "opens_links": true}),
-                json!({"key": "d", "name": "Tablet", "link": "", "look": "", "opens_links": true}),
+                json!({"key": "a", "name": "phone", "link": "cable", "look": "", "opens_links": true, "notifications": false, "seen": LINKED_AT}),
+                json!({"key": "b", "name": "Phone", "link": "wifi", "look": "", "opens_links": true, "notifications": false, "seen": LINKED_AT}),
+                json!({"key": "c", "name": "Pad", "link": "wifi_direct", "look": "", "opens_links": true, "notifications": false, "seen": LINKED_AT}),
+                json!({"key": "d", "name": "Tablet", "link": "", "look": "", "opens_links": true, "notifications": false, "seen": null}),
             ]
         );
     }
@@ -130,7 +145,7 @@ mod tests {
         let devices = listed(vec![row("a", "  ", "radio")]);
         assert_eq!(
             devices[0].json(),
-            json!({"key": "a", "name": UNNAMED, "link": "wifi", "look": "", "opens_links": true})
+            json!({"key": "a", "name": UNNAMED, "link": "wifi", "look": "", "opens_links": true, "notifications": false, "seen": LINKED_AT})
         );
     }
 

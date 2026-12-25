@@ -1,4 +1,6 @@
 name = "Intel Wi-Fi 7 on Panther Lake laptops"
+part = "Wi-Fi"
+summary = "It connects as Wi-Fi 6E, because Wi-Fi 7 is very slow on this chip for now."
 why = """
 On the Dell XPS 14 and 16 (2026) and the ASUS ExpertBook B9406, Intel's BE211 Wi-Fi drops its
 receive rate to the lowest one (EHT-MCS 0, one stream, about 8 Mbit/s) whenever it joins a

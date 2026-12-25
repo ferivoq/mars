@@ -32,7 +32,7 @@ Item {
              : kind === "muted" ? colours[8] : Theme.fg
     }
     function styled(spans: var): string {
-        return spans.map(span => `<font color="${terminal.ink(span[1])}">${span[0].replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/ /g, "&nbsp;")}</font>`).join("")
+        return spans.map(span => `<font color="${terminal.ink(span[1])}">${Format.escaped(span[0]).replace(/ /g, "&nbsp;")}</font>`).join("")
     }
 
     Column {

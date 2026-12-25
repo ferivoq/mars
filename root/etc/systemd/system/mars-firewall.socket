@@ -8,12 +8,13 @@ ListenStream=/run/mars/firewall.sock
 SocketMode=0666
 DirectoryMode=0755
 Accept=yes
-# Twenty requests in any 10 s: Settings > Firewall reads the state when it opens and after
-# each change, so a person never meets it, while a runaway client can't keep root busy. Four
-# at once, so a read still answers while a change waits on a password. mars-core's firewall
-# module (root_half.rs, SOCKET_POLL_LIMIT_INTERVAL_SEC) waits a read out past this interval.
+# Sixty requests in any 10 s: a switch in Settings > Firewall takes three (the change, the state
+# after it, the VPN's trusted networks), so a person going down the list never meets it, while a
+# runaway client can't keep root busy. Four at once, so a read still answers while a change waits
+# on a password. mars-core's firewall module (root_half.rs, SOCKET_POLL_LIMIT_INTERVAL_SEC) waits
+# a read out past this interval.
 PollLimitIntervalSec=10s
-PollLimitBurst=20
+PollLimitBurst=60
 MaxConnections=4
 
 [Install]

@@ -49,6 +49,46 @@ class PowerCase(unittest.TestCase):
         self.assertNotIn(path, [written for written, _ in self.fs.writes])
 
 
+class HibernateAfter(PowerCase):
+    KEPT = "/etc/systemd/sleep.conf.d/zz-mars-hibernate.conf"
+    REFUSED_TIME = "refused: not a time to hibernate after"
+
+    def kept(self):
+        """The settings systemd-sleep reads from the file: everything but its comment."""
+        return [line for line in self.fs.read(self.KEPT).splitlines() if not line.startswith("#")]
+
+    def test_each_offered_time_is_kept_where_systemd_reads_it(self):
+        for seconds in ("7200", "21600", "43200", "86400"):
+            with self.subTest(seconds=seconds):
+                self.assertEqual(self.ask(f"hibernate-after {seconds}\n"), "ok")
+                self.assertEqual(self.kept(), ["[Sleep]", f"HibernateDelaySec={seconds}"])
+
+    def test_never_leaves_a_plain_sleep(self):
+        self.ask("hibernate-after 7200\n")
+        self.assertEqual(self.ask("hibernate-after never\n"), "ok")
+        self.assertEqual(self.kept(), ["[Sleep]", "AllowSuspendThenHibernate=no"])
+
+    def test_the_file_is_everyones_to_read_and_nothing_half_written_stays(self):
+        self.ask("hibernate-after 7200\n")
+        folder = os.path.dirname(self.fs.at(self.KEPT))
+        self.assertEqual(os.listdir(folder), [os.path.basename(self.KEPT)])
+        self.assertEqual(os.stat(self.fs.at(self.KEPT)).st_mode & 0o777, 0o644)
+
+    def test_anything_else_is_refused_and_keeps_the_time_there_was(self):
+        self.ask("hibernate-after 7200\n")
+        for value in ("", "0", "1", "7201", "-7200", "+7200", " 7200", "7200 ", "7200\r", "7200s", "Never",
+                      "never\nAllowSuspend=no", "7200\nHibernateMode=reboot", "infinity", "７２００",
+                      "/etc/shadow", "../../shadow"):
+            with self.subTest(value=value):
+                self.assertEqual(self.ask(f"hibernate-after {value}"), self.REFUSED_TIME)
+                self.assertEqual(self.kept(), ["[Sleep]", "HibernateDelaySec=7200"])
+
+    def test_the_kept_file_is_not_writable_by_its_path(self):
+        self.ask("hibernate-after 7200\n")
+        self.assertEqual(self.ask(f"{self.KEPT} 7200\n"), REFUSED)
+        self.assertEqual(self.kept(), ["[Sleep]", "HibernateDelaySec=7200"])
+
+
 class PlatformProfile(PowerCase):
     def test_a_listed_mode_is_written_exactly(self):
         self.assertEqual(self.ask(f"{PROFILE} performance\n"), "ok")

@@ -6,6 +6,8 @@ mod arrival;
 #[cfg(test)]
 mod arrival_tests;
 mod chains;
+#[cfg(test)]
+mod chains_tests;
 mod change;
 mod commands;
 mod density;
@@ -34,6 +36,7 @@ mod smooth_at_login;
 mod tests;
 mod things;
 mod trial;
+mod waking;
 
 use std::future;
 use std::io;
@@ -76,9 +79,11 @@ impl Module for Arrangement {
 
     fn run(&self, ctx: Ctx) -> BoxFuture {
         Box::pin(async move {
+            let mut session = ctx.hub.follow(&[waking::SESSION_TOPIC]);
             let (mut seen, place_rows) = pointers::follow(&ctx);
             let mut arranging = Arranging::start(ctx.clone(), place_rows).await?;
             let mut settings_window = SettingsWindow::followed(&ctx.hub);
+            let mut supply = ctx.hub.follow(&[lid::SUPPLY_TOPIC]);
             let (chooser, mut chosen) = mpsc::unbounded_channel();
             let mut events: Option<Events> = None;
             let mut line = Vec::new();
@@ -101,6 +106,8 @@ impl Module for Arrangement {
                     () = util::sleep_until(trial_tick) => arranging.tick().await,
                     Some(answer) = chosen.recv() => arranging.profile_chosen(answer).await,
                     Some(seen) = seen.recv() => arranging.seen(seen).await,
+                    _ = supply.changed_topics() => arranging.supply_moved().await,
+                    _ = session.changed_topics() => arranging.session_moved().await,
                     () = settings_window.left_over() => arranging.drop_left_over_trial().await,
                     cmd = ctx.cmd() => arranging.command(cmd, &chooser).await,
                 }

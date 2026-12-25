@@ -5,6 +5,7 @@ use mars_driver_catalog::Driver;
 use mars_driver_catalog::Stock;
 
 use super::attached::Attached;
+use super::card::{Card, CardAction, Doing};
 use super::catalog::{Entry, EntryKind};
 use super::choice::{Action, Choice, PackageChange, Restart, Source};
 use super::devices::{Device, Kind};
@@ -12,16 +13,8 @@ use super::facts::Facts;
 use crate::util::fingerprint_readers::ReaderKind;
 
 const BUILTIN: &str = "builtin";
-const NO_DRIVER: &str = "No driver";
 const STANDARD_LABEL: &str = "Standard driver";
 const BUILT_IN_LABEL: &str = "Built-in driver";
-const STANDARD_NOW: &str = "The standard driver supports this device now.";
-const LIBFPRINT_LACKS: &str =
-    "The fingerprint driver Mars comes with (libfprint), which doesn't support this reader yet.";
-const KERNEL_LACKS: &str = "The kernel's own drivers, which don't support this camera yet.";
-const READER_DRIVER: &str = "A driver that adds this reader to the fingerprint driver.";
-const CAMERA_DRIVER: &str = "A driver that makes this camera work.";
-const STOCK_IN_AN_UPDATE: &str = "A system update adds support for this device.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Standing {
@@ -125,14 +118,17 @@ pub(super) fn devices(facts: &Facts) -> Vec<Device> {
 }
 
 fn device(facts: &Facts, offer: &Offer<'_>) -> Device {
-    let waits_for_update = offer.standing == Standing::StockInAnUpdate;
+    let driver = &offer.entry.driver;
     Device {
         id: offer.attached.device_id.clone(),
         kind: group(offer.entry.kind),
-        name: offer.entry.driver.name.clone(),
-        driver: driver_line(offer),
-        note: waits_for_update.then_some(STOCK_IN_AN_UPDATE),
-        choices: if waits_for_update {
+        name: driver.name.clone(),
+        module: module(offer),
+        runs_the_desktop: false,
+        lacks_firmware: false,
+        waits_for_restart: false,
+        card: Some(card(facts, offer)),
+        choices: if offer.standing == Standing::StockInAnUpdate {
             Vec::new()
         } else {
             vec![builtin(facts, offer), offered(facts, offer)]
@@ -140,10 +136,74 @@ fn device(facts: &Facts, offer: &Offer<'_>) -> Device {
     }
 }
 
+fn module(offer: &Offer<'_>) -> Option<String> {
+    let driver = &offer.entry.driver;
+    if offer.installed() && matches!(driver.stock, Stock::Libfprint) {
+        return driver.packages.first().cloned();
+    }
+    match (&driver.stock, &offer.attached.id) {
+        (Stock::Module { stock, offered }, CatalogDevice::Usb(_)) => [offered, stock]
+            .into_iter()
+            .find(|name| offer.attached.is_bound_to(name))
+            .cloned(),
+        _ => offer.attached.drivers.first().cloned(),
+    }
+}
+
+fn card(facts: &Facts, offer: &Offer<'_>) -> Card {
+    let own = offer.entry.driver.id.as_str();
+    let part = match offer.entry.kind {
+        EntryKind::Fingerprint => "reader",
+        EntryKind::Camera => "camera",
+    };
+    let remove = |label: &str| CardAction::change(own, label);
+    match (offer.standing, offer.restart(facts)) {
+        (Standing::StockInAnUpdate, _) => Card::new(
+            format!("The next system update adds support for this {part}."),
+            vec![CardAction::plain(Doing::OpenStore, "Open the Store").primary()],
+        ),
+        (Standing::Missing, Restart::ToFinish) => Card::new(
+            "The driver is removed. Restart to finish.",
+            vec![CardAction::restart()],
+        ),
+        (Standing::Missing, _) => Card::new(
+            missing_words(offer),
+            vec![CardAction::change(own, "Install").primary()],
+        ),
+        (Standing::Installed | Standing::Retired, Restart::ToUse) => Card::new(
+            format!("The driver is installed. Restart to use the {part}."),
+            vec![remove("Remove"), CardAction::restart()],
+        ),
+        (Standing::Retired, _) => Card::new(
+            format!(
+                "Mars supports this {part} by itself now, so it no longer needs its own driver."
+            ),
+            vec![CardAction::change(BUILTIN, "Switch to the standard driver").primary()],
+        ),
+        (Standing::Installed, _) => Card::new(
+            "The driver is installed.",
+            match offer.entry.kind {
+                EntryKind::Fingerprint => vec![
+                    remove("Remove the driver"),
+                    CardAction::plain(Doing::AddFingerprint, "Add a fingerprint").primary(),
+                ],
+                EntryKind::Camera => vec![remove("Remove the driver")],
+            },
+        ),
+    }
+}
+
+fn missing_words(offer: &Offer<'_>) -> &'static str {
+    match offer.entry.driver.stock {
+        Stock::Libfprint => "Needs a driver before you can use it. No restart needed.",
+        Stock::Module { .. } => "Needs a driver before you can use it.",
+    }
+}
+
 fn builtin(facts: &Facts, offer: &Offer<'_>) -> Choice {
-    let (label, lacks) = match offer.entry.kind {
-        EntryKind::Fingerprint => (STANDARD_LABEL, LIBFPRINT_LACKS),
-        EntryKind::Camera => (BUILT_IN_LABEL, KERNEL_LACKS),
+    let label = match offer.entry.kind {
+        EntryKind::Fingerprint => STANDARD_LABEL,
+        EntryKind::Camera => BUILT_IN_LABEL,
     };
     let installed = offer
         .entry
@@ -154,9 +214,6 @@ fn builtin(facts: &Facts, offer: &Offer<'_>) -> Choice {
     Choice {
         id: BUILTIN.into(),
         label: label.into(),
-        why: String::from(if offer.retired() { STANDARD_NOW } else { lacks }),
-        link: None,
-        warn: None,
         in_use: offer.builtin_in_use(),
         installed,
         source: if offer.retired() {
@@ -181,12 +238,6 @@ fn offered(facts: &Facts, offer: &Offer<'_>) -> Choice {
     let installed = offer.installed();
     Choice {
         id: offer.entry.driver.id.clone(),
-        why: String::from(match offer.entry.kind {
-            EntryKind::Fingerprint => READER_DRIVER,
-            EntryKind::Camera => CAMERA_DRIVER,
-        }),
-        link: Some(offer.entry.driver.why.clone()),
-        warn: None,
         in_use: offer.offered_in_use(),
         installed,
         source: if offer.retired() {
@@ -208,19 +259,6 @@ fn offered(facts: &Facts, offer: &Offer<'_>) -> Choice {
         }),
         title: label.clone(),
         label,
-    }
-}
-
-fn driver_line(offer: &Offer<'_>) -> String {
-    if offer.installed() {
-        return offer.label();
-    }
-    let attached = offer.attached;
-    match (offer.entry.kind, &attached.id, attached.drivers.first()) {
-        (EntryKind::Camera, CatalogDevice::Pci(_) | CatalogDevice::Acpi(_), Some(module)) => {
-            format!("Built-in driver ({module})")
-        }
-        (EntryKind::Fingerprint | EntryKind::Camera, _, _) => NO_DRIVER.to_string(),
     }
 }
 

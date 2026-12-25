@@ -232,13 +232,21 @@ mod tests {
     #[test]
     fn a_listed_copy_keeps_its_name_and_strength() {
         let listed = [picture("/w/yours/a.jpg", Some(0.4))];
-        let found = listed_or_new(&listed, PathBuf::from("/w/yours/a.jpg"), Path::new("/p/x.jpg"));
+        let found = listed_or_new(
+            &listed,
+            PathBuf::from("/w/yours/a.jpg"),
+            Path::new("/p/x.jpg"),
+        );
         assert_eq!(found, listed[0]);
     }
 
     #[test]
     fn an_unlisted_copy_is_named_after_the_chosen_file_with_no_strength() {
-        let found = listed_or_new(&[], PathBuf::from("/w/yours/b.jpg"), Path::new("/p/dunes.jpg"));
+        let found = listed_or_new(
+            &[],
+            PathBuf::from("/w/yours/b.jpg"),
+            Path::new("/p/dunes.jpg"),
+        );
         assert_eq!(found.path, PathBuf::from("/w/yours/b.jpg"));
         assert_eq!(found.name, name_of_file(Path::new("/p/dunes.jpg")));
         assert_eq!(found.strength, None);

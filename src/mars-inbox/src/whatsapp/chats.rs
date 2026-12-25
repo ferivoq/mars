@@ -1,13 +1,8 @@
 use crate::clock::unix_now;
 use anyhow::{Result, anyhow};
-use whatsapp_rust::prelude::*;
 
-use super::{Wa, is_group};
+use super::{Wa, is_group, jid};
 use crate::store::{Chat, ChatFacts, phone};
-
-fn jid(chat: &str) -> Result<Jid> {
-    chat.parse().map_err(|e| anyhow!("bad chat id {chat}: {e}"))
-}
 
 pub(super) async fn pin(wa: &Wa, chat: &str, pinned: bool) -> Result<()> {
     let actions = wa.client()?.chat_actions();

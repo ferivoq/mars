@@ -8,9 +8,11 @@ use mars_link_proto::Dialing;
 use mars_link_proto::Identity;
 use mars_link_proto::KnownPeer;
 use mars_link_proto::LinkError;
+use mars_link_proto::MAX_MESSAGE_LEN;
 use mars_link_proto::PairSecret;
 use mars_link_proto::RecordReader;
 use mars_link_proto::Session;
+use mars_link_proto::SessionError;
 use mars_link_proto::answer;
 
 struct Pair {
@@ -172,6 +174,32 @@ fn a_tampered_record_is_refused() {
     reader.push(&wire);
     let record = reader.next_record().unwrap();
     assert!(laptop.opener.open(&record).is_err());
+}
+
+fn open_all(wire: &[u8], session: &mut Session) -> Result<Option<Vec<u8>>, SessionError> {
+    let mut reader = RecordReader::default();
+    reader.push(wire);
+    while let Some(record) = reader.next_record() {
+        if let Some(message) = session.opener.open(&record)? {
+            return Ok(Some(message));
+        }
+    }
+    Ok(None)
+}
+
+#[test]
+fn the_longest_message_arrives_and_one_byte_more_is_refused() {
+    let pair = pair();
+    let (mut device, mut laptop) = link(&pair);
+    let wire = device.sealer.seal(&vec![7; MAX_MESSAGE_LEN]);
+    let arrived = open_all(&wire, &mut laptop).unwrap().unwrap();
+    assert_eq!(arrived.len(), MAX_MESSAGE_LEN);
+
+    let wire = device.sealer.seal(&vec![7; MAX_MESSAGE_LEN + 1]);
+    assert!(matches!(
+        open_all(&wire, &mut laptop),
+        Err(SessionError::TooLong)
+    ));
 }
 
 #[test]

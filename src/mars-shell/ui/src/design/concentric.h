@@ -19,7 +19,8 @@ class Concentric : public QObject
     QML_ATTACHED(Concentric)
     Q_PROPERTY(qreal radius READ radius WRITE setRadius NOTIFY radiusChanged)
     Q_PROPERTY(qreal minimum READ minimum WRITE setMinimum NOTIFY minimumChanged)
-    Q_PROPERTY(qreal defaultRadius READ defaultRadius WRITE setDefaultRadius NOTIFY defaultRadiusChanged)
+    Q_PROPERTY(
+        qreal defaultRadius READ defaultRadius WRITE setDefaultRadius NOTIFY defaultRadiusChanged)
     Q_PROPERTY(qreal topLeft READ topLeft NOTIFY cornersChanged)
     Q_PROPERTY(qreal topRight READ topRight NOTIFY cornersChanged)
     Q_PROPERTY(qreal bottomRight READ bottomRight NOTIFY cornersChanged)

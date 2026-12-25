@@ -25,6 +25,12 @@ The dock's half in core (INTERFACE 3.1y2). The plugin's side: `src/hypr/plugins/
   `hypr.focus_window`.
 - Not shown (a tiled workspace), window lines cost nothing: only workspace and monitor lines
   are read, and the apps keep their last value so the dock can fade out with its icons.
+- The file picker (`com.marslinux.picker`) is a dialog, not an app, so it stays out of the row.
+  Minimized it is in it: the dock is the way back to it.
+- A Proton game's class is `steam_app_<appid>`. The shortcut Steam makes when asked gives it an
+  entry (`AppIndex`); without one its name and icon come from Steam's own files, read once per
+  game since `appinfo.vdf` lists every app the account knows; an answer without an icon (Steam
+  may still be writing it) is forgotten with the window. Such a game can't be pinned.
 - A window whose class no entry claims is listed under its class, with no icon; it can't be
   pinned, since a pin must be something `spawn.app` can start.
 - Minimize targets go to mars-float whole (`targets(text)` replaces its map), and only when the

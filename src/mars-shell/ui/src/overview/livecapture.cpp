@@ -31,7 +31,10 @@ LiveCapture::LiveCapture(QObject *parent) : QObject(parent), m_ticker(this)
     connect(&m_ticker, &QTimer::timeout, this, &LiveCapture::tick);
 }
 
-LiveCapture::~LiveCapture() { stop(); }
+LiveCapture::~LiveCapture()
+{
+    stop();
+}
 
 void LiveCapture::setTickRate(int fps)
 {
@@ -97,8 +100,9 @@ void LiveCapture::stop()
     m_client = nullptr;
     m_ticker.stop();
     if (m_window)
-        m_window->scheduleRenderJob(QRunnable::create([textures = m_textures] { textures->clear(); }),
-                                    QQuickWindow::NoStage);
+        m_window->scheduleRenderJob(
+            QRunnable::create([textures = m_textures] { textures->clear(); }),
+            QQuickWindow::NoStage);
     m_textures.reset();
     m_streams.clear();
     m_users.clear();
@@ -183,14 +187,17 @@ void LiveCapture::show(const QString &key, Stream &stream, quint32 id)
 void LiveCapture::giveBack(const QString &key, quint32 id)
 {
     const auto stream = m_streams.constFind(key);
-    if (!m_client || stream == m_streams.cend() || m_users.value(id) > 0 || stream->shown == id
-        || stream->held == id)
+    if (!m_client || stream == m_streams.cend() || m_users.value(id) > 0 || stream->shown == id ||
+        stream->held == id)
         return;
     CaptureClient *client = m_client;
     QMetaObject::invokeMethod(client, [client, key, id] { client->release(key, id); });
 }
 
-void LiveCapture::use(quint32 id) { ++m_users[id]; }
+void LiveCapture::use(quint32 id)
+{
+    ++m_users[id];
+}
 
 void LiveCapture::unuse(const QString &key, quint32 id)
 {

@@ -10,6 +10,16 @@ focused output's, and it moves with the pointer). So the typed password is `Lock
 every face shows it: the dots appear on every screen, and moving the pointer mid-password
 doesn't split it.
 
+## What it says
+
+`LockTold` gathers it from the topics, followed only while the lock or a veil is up; `idle`'s
+`lock_screen` is followed always, so the message is there on the first frame. Each thing has its
+own place, so none pushes another out: your message at the top edge; under the clock what keeps
+the computer awake (the first reason and "+2 more"; Stay Awake comes first) and then the
+notification count, where a long reason is cut and the count never is; the field's place, with
+failures under it; music at the bottom; camera and microphone top right. The count is never who
+or what, and hides under Do Not Disturb.
+
 ## Fingerprint
 
 `fingerprint.unlock` and `fingerprint.events` are followed only while the lock is held. The

@@ -12,8 +12,9 @@ _Avoid_: chroot, image root, airootfs (archiso's name for the same folder; use i
 when talking to mkarchiso), base system
 
 **Arch snapshot**:
-The Arch Archive day Mars's packages are built against, named by the mars-snapshot package
-(`/etc/pacman.d/mars-snapshot`): the build root's Arch packages come from that day only, with
+The Arch Archive day Mars's packages are built against, named by the mars-snapshot package's
+version. Its file (`/etc/pacman.d/mars-snapshot`) points pacman at Arch's package lists of that day,
+published beside [mars]. The build root's Arch packages come from that day only, with
 [mars] listed above it.
 _Avoid_: snapshot alone (an undo point is a Btrfs snapshot), mirror date
 

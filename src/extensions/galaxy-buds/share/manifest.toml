@@ -1,0 +1,16 @@
+name = "Galaxy Buds"
+summary = "Noise control, sound, touch and pinch controls, and find my earbuds."
+devices = "Galaxy Buds"
+wake = "devices"
+commands = ["set", "ring", "retry"]
+
+[topics]
+buds = "state"
+
+[uses]
+topics = ["bluetooth.devices"]
+
+[[ui]]
+name = "page"
+file = "BudsPage.qml"
+layer = "device"

@@ -58,6 +58,7 @@ Reveal {
                 maxWidth: reveal.titleMaxWidth
                 text: reveal.label
                 running: reveal.playing && !reveal.locked
+                hovered: mediaModule.hovered
                 font.pixelSize: Tokens.barText
             }
         }

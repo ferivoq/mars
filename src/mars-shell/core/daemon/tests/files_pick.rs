@@ -6,9 +6,10 @@
 pub mod common;
 
 use std::fs;
+use std::path::Path;
 
-use common::SHORT_WAIT;
 use common::files::{Tree, Watcher, ask};
+use common::{LONG_WAIT, SHORT_WAIT, eventually, snap};
 use mars_core_proto::Role;
 use serde_json::{Value, json};
 
@@ -236,7 +237,7 @@ fn save_picks_list_the_folders_picks_were_answered_in() {
     let mut ui = Watcher::new(&core, Role::Ui);
     ui.follow("prompts");
     let mut app = core.client(Role::Ctl);
-    let mut save_in = |folder: &std::path::Path, at: usize| {
+    let mut save_in = |folder: &Path, at: usize| {
         let request =
             json!({"mode": "save", "app": {"name": "Notes"}, "title": "Save", "name": "a.txt"});
         let id = ask(&mut app, &format!("save{at}"), request);
@@ -284,4 +285,82 @@ fn save_picks_list_the_folders_picks_were_answered_in() {
         .map(|place| place["name"].as_str().unwrap())
         .collect();
     assert_eq!(names, ["F2", "F5", "F4", "F3", "F1"]);
+}
+
+const CHOICES: &str = "files.choices/all";
+
+fn keeps_the_preview(choices_file: &Path) -> bool {
+    fs::read_to_string(choices_file)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .is_some_and(|saved| saved["preview"] == true)
+}
+
+#[test]
+fn the_explorers_choices_come_back_after_a_restart_and_its_order_is_not_the_pickers() {
+    let tree = Tree::new("choices");
+    let mut core = tree.core(&[]);
+    let mut ui = Watcher::new(&core, Role::Ui);
+    ui.follow(CHOICES);
+    ui.until(CHOICES, SHORT_WAIT, |choices| {
+        *choices == json!({"order": "name", "hidden": false, "preview": false})
+    });
+    for (verb, args) in [
+        (
+            "files.order",
+            json!({"by": "explorer", "order": "size-desc"}),
+        ),
+        ("files.order", json!({"by": "picker", "order": "kind"})),
+        ("files.hidden", json!({"shown": true})),
+        ("files.preview", json!({"shown": true})),
+    ] {
+        ui.client.call(verb, args).unwrap().unwrap();
+    }
+    let chosen = json!({"order": "size-desc", "hidden": true, "preview": true});
+    ui.until(CHOICES, SHORT_WAIT, |choices| *choices == chosen);
+    let nobody = json!({"order": "name"});
+    let refused = ui.client.call("files.order", nobody).unwrap().unwrap_err();
+    assert_eq!(refused.code, "bad_request");
+    let file = core.dir.join("state/mars/picker.json");
+    eventually(LONG_WAIT, || keeps_the_preview(&file));
+
+    drop(ui);
+    core.restart();
+    assert_eq!(snap(&core.socket(), CHOICES), chosen);
+    let mut ui = Watcher::new(&core, Role::Ui);
+    ui.follow("prompts");
+    let mut app = core.client(Role::Ctl);
+    let request = json!({"mode": "open", "app": {"name": "Paint"}, "title": "Open"});
+    let id = ask(&mut app, "pick-order", request);
+    let row = first_pick(&mut ui);
+    assert_eq!(row["order"], "kind");
+    assert_eq!(row["hidden"], true);
+    ui.client
+        .call("prompt.cancel", json!({"id": row["id"]}))
+        .unwrap()
+        .unwrap();
+    assert_eq!(app.reply(&id).unwrap().unwrap_err().code, "canceled");
+}
+
+#[test]
+fn a_choices_file_that_does_not_parse_is_set_aside_and_new_choices_are_saved() {
+    const CUT_SHORT: &str = r#"{"order": "kind", "views": {"/a": "gr"#;
+    let tree = Tree::new("choices-kept");
+    let core = tree.core(&[]);
+    let folder = core.dir.join("state/mars");
+    fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("picker.json");
+    fs::write(&file, CUT_SHORT).unwrap();
+    let mut ui = Watcher::new(&core, Role::Ui);
+    ui.follow(CHOICES);
+    ui.client
+        .call("files.preview", json!({"shown": true}))
+        .unwrap()
+        .unwrap();
+    ui.until(CHOICES, SHORT_WAIT, |choices| choices["preview"] == true);
+    eventually(LONG_WAIT, || keeps_the_preview(&file));
+    assert_eq!(
+        fs::read_to_string(folder.join("picker.json.broken")).unwrap(),
+        CUT_SHORT
+    );
 }

@@ -13,7 +13,7 @@ use super::note::{
     Reply, Sound,
 };
 use super::quiet::Verdict;
-use super::row::row;
+use super::row::{epoch_ms, row};
 use super::{code, markup};
 use crate::util::desktop::{self, AppIndex, Entry};
 
@@ -166,7 +166,8 @@ pub(super) fn note(id: u32, urgency: i64) -> Note {
         resident: false,
         picture_file: None,
         code: None,
-        arrived_epoch_s: 0.0,
+        posted_epoch_s: 0.0,
+        no_toast: false,
         reply: None,
         reply_error: None,
         sound: note::sound_by_urgency(urgency),
@@ -1049,4 +1050,187 @@ fn a_post_can_be_silent() {
         sounds_in(&c.notify(posted, Asking::First, Verdict::NotShown, t0)),
         message_sound()
     );
+}
+
+fn history_ids(c: &Center) -> Vec<u32> {
+    c.history_newest_first.iter().map(|n| n.id).collect()
+}
+
+fn posted_at(posted_epoch_s: f64) -> Note {
+    Note {
+        posted_epoch_s,
+        ..note(0, NORMAL)
+    }
+}
+
+fn without_toast(posted_epoch_s: f64) -> Note {
+    Note {
+        no_toast: true,
+        ..posted_at(posted_epoch_s)
+    }
+}
+
+#[test]
+fn a_note_without_a_toast_is_only_kept() {
+    let t0 = Instant::now();
+    let mut c = Center::new(false);
+    let (id, out) = arrive(&mut c, without_toast(5.0), 0, None, t0);
+    assert!(out.is_empty(), "no sound either: {out:?}");
+    assert!(toast_ids(&c).is_empty());
+    assert_eq!(history_ids(&c), [id]);
+}
+
+#[test]
+fn a_note_without_a_toast_updates_one_still_up_and_leaves_its_time() {
+    let t0 = Instant::now();
+    let mut c = Center::new(false);
+    let (id, _) = arrive(&mut c, posted_at(5.0), 0, None, t0);
+    let mut update = without_toast(5.0);
+    update.summary = "with its icon".into();
+    arrive(&mut c, update.clone(), id, None, t0 + MS(3000));
+    assert_eq!(
+        c.toasts().map(|n| n.summary.as_str()).collect::<Vec<_>>(),
+        ["with its icon"]
+    );
+    assert_eq!(c.next_deadline(), Some(t0 + MS(6000)));
+    c.expire_due_toasts(t0 + MS(6000));
+    arrive(&mut c, update, id, None, t0 + MS(7000));
+    assert!(toast_ids(&c).is_empty(), "one that left never comes back");
+}
+
+#[test]
+fn the_history_is_in_the_order_the_notes_were_posted() {
+    let t0 = Instant::now();
+    let mut c = Center::new(false);
+    let (newest, _) = arrive(&mut c, posted_at(30.0), 0, None, t0);
+    let (oldest, _) = arrive(&mut c, without_toast(10.0), 0, None, t0);
+    let (middle, _) = arrive(&mut c, without_toast(20.0), 0, None, t0);
+    assert_eq!(history_ids(&c), [newest, middle, oldest]);
+    arrive(&mut c, without_toast(10.0), oldest, None, t0);
+    assert_eq!(
+        history_ids(&c),
+        [newest, middle, oldest],
+        "an update of an old note stays in its place"
+    );
+}
+
+#[test]
+fn a_full_history_closes_an_old_note_that_comes_late() {
+    let t0 = Instant::now();
+    let mut c = Center::new(false);
+    for _ in 0..HISTORY_MAX {
+        arrive(&mut c, without_toast(20.0), 0, None, t0);
+    }
+    let kept = history_ids(&c);
+    let (late, out) = arrive(&mut c, posted_at(10.0), 0, None, t0);
+    assert_eq!(
+        out,
+        [Out::Closed {
+            id: late,
+            reason: CloseReason::Expired
+        }]
+    );
+    assert!(toast_ids(&c).is_empty());
+    assert_eq!(history_ids(&c), kept);
+}
+
+#[test]
+fn a_note_has_the_time_its_sender_gives_but_never_a_later_one() {
+    let posted = |hint: Option<Hint>| {
+        let hints = hint.map(|hint| ("x-mars-posted-ms".to_string(), hint));
+        let call = Call {
+            summary: "s".into(),
+            hints: hints.into_iter().collect(),
+            ..Call::default()
+        };
+        let parsed = note::parse(1, call, &AppIndex::default(), 100.0).unwrap();
+        epoch_ms(parsed.note.posted_epoch_s)
+    };
+    assert_eq!(posted(Some(Hint::Int(60_500))), 60_500);
+    assert_eq!(posted(Some(Hint::Int(200_000))), 100_000);
+    assert_eq!(posted(Some(Hint::Int(0))), 100_000);
+    assert_eq!(posted(Some(Hint::Str("soon".into()))), 100_000);
+    assert_eq!(posted(None), 100_000);
+}
+
+#[test]
+fn a_note_without_a_toast_has_none_even_if_critical_and_a_transient_one_is_closed() {
+    let t0 = Instant::now();
+    let mut c = Center::new(false);
+    let critical = Note {
+        no_toast: true,
+        ..note(0, CRITICAL)
+    };
+    let (id, out) = arrive(&mut c, critical, 0, None, t0);
+    assert!(out.is_empty() && toast_ids(&c).is_empty(), "{out:?}");
+    let transient = Note {
+        transient: true,
+        ..without_toast(5.0)
+    };
+    let (closed, out) = arrive(&mut c, transient, 0, None, t0);
+    assert_eq!(
+        out,
+        [Out::Closed {
+            id: closed,
+            reason: CloseReason::Dismissed
+        }]
+    );
+    assert_eq!(history_ids(&c), [id]);
+}
+
+#[test]
+fn a_note_without_a_toast_is_kept_the_same_in_dnd_and_with_the_panel_open() {
+    let t0 = Instant::now();
+    for (dnd, panel_open) in [(true, false), (false, true), (true, true)] {
+        let mut c = Center::new(dnd);
+        c.set_panel_open(panel_open);
+        let (id, out) = arrive(&mut c, without_toast(5.0), 0, None, t0);
+        assert!(out.is_empty() && toast_ids(&c).is_empty(), "{out:?}");
+        assert_eq!(history_ids(&c), [id]);
+    }
+}
+
+#[test]
+fn a_held_back_note_still_toasts_with_the_update_that_asked_for_none() {
+    let t0 = Instant::now();
+    let mut c = Center::new(false);
+    let held = live_note(&mut c);
+    let update = Note {
+        no_toast: true,
+        summary: "with its icon".into(),
+        ..held.clone()
+    };
+    c.notify(held, Asking::First, Verdict::Maybe, t0);
+    c.notify(update, Asking::First, Verdict::Maybe, t0 + MS(100));
+    for due in c.due_waiting(t0 + MS(400)) {
+        c.notify(due, Asking::Again, Verdict::Maybe, t0 + MS(400));
+    }
+    let shown: Vec<_> = c.toasts().map(|n| n.summary.as_str()).collect();
+    assert_eq!(shown, ["with its icon"]);
+}
+
+#[test]
+fn only_what_came_since_the_lock_and_is_still_there_is_counted() {
+    let t0 = Instant::now();
+    let mut c = Center::new(false);
+    let before = live_note(&mut c);
+    c.notify(before, Asking::Again, Verdict::NotShown, t0);
+    assert_eq!(c.arrived_while_locked(), 0);
+    c.set_locked(true);
+    let first = live_note(&mut c);
+    let second = live_note(&mut c);
+    let passing = Note {
+        transient: true,
+        ..live_note(&mut c)
+    };
+    for note in [first.clone(), first.clone(), second, passing] {
+        c.notify(note, Asking::Again, Verdict::NotShown, t0);
+    }
+    assert_eq!(c.arrived_while_locked(), 2);
+    c.close_by_app(first.id, t0);
+    assert_eq!(c.arrived_while_locked(), 1);
+    c.set_locked(true);
+    assert_eq!(c.arrived_while_locked(), 1);
+    c.set_locked(false);
+    assert_eq!(c.arrived_while_locked(), 0);
 }

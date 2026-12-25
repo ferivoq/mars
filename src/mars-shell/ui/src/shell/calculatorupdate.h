@@ -4,7 +4,8 @@
 
 namespace calculator_update {
 
-struct UpdateState {
+struct UpdateState
+{
     bool markerWritten = false;
     bool rebuildRunning = false;
 };

@@ -43,7 +43,6 @@ Q_SIGNALS:
     void firstFrame();
 
 private:
-
     QScreen *targetScreen() const;
     void followLock();
     void screenRemoved(QScreen *screen);

@@ -11,6 +11,8 @@ use crate::hooks::{HOOK_POINTS, Narrowing};
 use crate::modules::bar::{At, Run, Spot};
 use crate::util::xdg;
 
+use super::own_devices;
+
 pub(super) const FILE: &str = "manifest.toml";
 const EXTENSIONS: &str = "extensions";
 const HOME_PREFIX: &str = "~/";
@@ -36,6 +38,7 @@ pub(super) enum ManifestError {
 pub(super) enum Wake {
     Triggers,
     WhileOn,
+    Devices,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,6 +46,7 @@ pub(super) enum Layer {
     Bar(Spot),
     Panel,
     Card,
+    Device,
 }
 
 impl Layer {
@@ -52,6 +56,7 @@ impl Layer {
             Layer::Bar(_) => "bar",
             Layer::Panel => "panel",
             Layer::Card => "card",
+            Layer::Device => "device",
         }
     }
 }
@@ -68,6 +73,8 @@ pub(super) struct Manifest {
     pub id: String,
     pub name: String,
     pub summary: String,
+    pub line: String,
+    pub devices: String,
     pub wake: Wake,
     pub triggers: Vec<PathBuf>,
     pub topics: BTreeMap<String, Kind>,
@@ -98,7 +105,7 @@ impl Manifest {
     pub(super) fn part_surface(&self, part: &Part) -> String {
         match part.layer {
             Layer::Bar(_) => self.surface(),
-            Layer::Panel | Layer::Card => self.topic(&part.name),
+            Layer::Panel | Layer::Card | Layer::Device => self.topic(&part.name),
         }
     }
 
@@ -106,7 +113,7 @@ impl Manifest {
     pub(super) fn bar(&self) -> Option<Spot> {
         self.parts.iter().find_map(|part| match part.layer {
             Layer::Bar(spot) => Some(spot),
-            Layer::Panel | Layer::Card => None,
+            Layer::Panel | Layer::Card | Layer::Device => None,
         })
     }
 }
@@ -165,9 +172,10 @@ fn parse(document: &DocumentMut, id: &str, folder: &Path) -> Result<Manifest, St
     let wake = match document.get("wake").and_then(Item::as_str) {
         Some("triggers") => Wake::Triggers,
         Some("while-on") => Wake::WhileOn,
+        Some("devices") => Wake::Devices,
         other => {
             return Err(format!(
-                "wake is {other:?}, not \"triggers\" or \"while-on\""
+                "wake is {other:?}, not \"triggers\", \"while-on\" or \"devices\""
             ));
         }
     };
@@ -176,12 +184,27 @@ fn parse(document: &DocumentMut, id: &str, folder: &Path) -> Result<Manifest, St
         return Err("wakes on triggers but names none".into());
     }
     let uses = table_like(document.get("uses"), "uses")?;
+    let follows = followed_topics(uses)?;
+    if wake == Wake::Devices && !follows.contains(own_devices::TOPIC) {
+        return Err(format!(
+            "wakes on devices but its [uses] topics doesn't name {}",
+            own_devices::TOPIC
+        ));
+    }
     let hooks = hooks(table_like(document.get("hooks"), "hooks")?)?;
-    if wake == Wake::Triggers && !hooks.is_empty() {
+    if wake != Wake::WhileOn && !hooks.is_empty() {
         return Err(
             "has hooks, which only a program running all along can answer: wake = \"while-on\""
                 .into(),
         );
+    }
+    let parts = parts(document.get("ui"), folder)?;
+    if wake != Wake::Devices && parts.iter().any(|part| part.layer == Layer::Device) {
+        return Err("has a device page, which only wake = \"devices\" may bring".into());
+    }
+    let devices = text_field(document, "devices")?;
+    if wake != Wake::Devices && !devices.is_empty() {
+        return Err("names its devices, which only wake = \"devices\" has".into());
     }
     Ok(Manifest {
         id: id.to_string(),
@@ -190,14 +213,16 @@ fn parse(document: &DocumentMut, id: &str, folder: &Path) -> Result<Manifest, St
             name => name,
         },
         summary: text_field(document, "summary")?,
+        line: text_field(document, "line")?,
+        devices,
         wake,
         triggers,
         topics: topics(table_like(document.get("topics"), "topics")?)?,
         commands: own_commands(document)?,
         uses: used_commands(uses)?,
-        follows: followed_topics(uses)?,
+        follows,
         hooks,
-        parts: parts(document.get("ui"), folder)?,
+        parts,
     })
 }
 
@@ -268,9 +293,10 @@ fn part(table: &dyn TableLike, folder: &Path) -> Result<Part, String> {
         }
         Some("panel") => Layer::Panel,
         Some("card") => Layer::Card,
+        Some("device") => Layer::Device,
         other => {
             return Err(format!(
-                "{} is {other:?}, not \"bar\", \"panel\" or \"card\"",
+                "{} is {other:?}, not \"bar\", \"panel\", \"card\" or \"device\"",
                 field("layer")
             ));
         }

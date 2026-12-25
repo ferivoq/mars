@@ -1,6 +1,7 @@
 # media: players, the track shown, lyrics
 
-Facts the code can't show. Goldens: `core/goldens/media.jsonl` and `media_bar.jsonl`.
+Facts the code can't show. Goldens: `core/goldens/media.jsonl`, `media_bar.jsonl` and
+`media_listening.jsonl` (below).
 
 ## Scope
 
@@ -10,7 +11,7 @@ covers and their accent (cover/), and the panel's saved prefs (util/saved_prefs.
 looks the song up again when its lookup found nothing (offline at the first ask); a miss is
 cached a day, so it stays missing then.
 
-Helper programs (cava, curl) start through `child::helper`: stdin and stderr on
+Helper programs (cava, pw-record, curl) start through `child::helper`: stdin and stderr on
 /dev/null, killed when dropped, and a parent-death signal, so none outlives core.
 
 ## The wave (wave.rs)
@@ -20,8 +21,9 @@ Helper programs (cava, curl) start through `child::helper`: stdin and stderr on
 shows something other than a hidden source, and the shown player plays, which is also when the ui follows the topic. Core doesn't learn when a stream topic gains or
 loses subscribers (the hub tells modules only about topics with arguments), so "while
 subscribed" is read from `ui.shown`. Its config is written to `mars-media-cava.conf` in the
-runtime dir at each start. When it stops, one all-zero value is sent so a drawing sinks. A cava
-that fails or ends isn't started again until the wave is next not wanted.
+runtime dir at each start. When it stops, one all-zero value is sent so a drawing sinks. A source
+(cava, or the music wallpaper's listening) that fails or ends isn't started again until the wave
+is next not wanted or wanted at the other pace.
 
 ## Music wallpaper (music_wallpaper.rs, beat.rs)
 
@@ -30,15 +32,39 @@ saved and isn't an acting verb (it changes nothing outside the shell): it is on 
 when it was asked, and ends when that player stops, goes, or another is shown; a pause keeps it. Turning it on with nothing
 playing is refused. `media.now.music_wallpaper` says whether it is on.
 
-While it is on and the shown player plays, cava runs at the beat pace (60 fps, noise reduction
-45 instead of 20 fps and 77) whatever shows: at 20 fps and cava's usual smoothing a beat lands
-up to 50 ms late and soft. The panel's wave reads the same faster levels. A `media.beat
-{strength}` (0.45..1) event on the `media.now` channel marks each beat found in the bass (beat.rs:
-a quick average rising past a slow one by more than it usually does, once per rise, at least
-0.24 s apart), only while it is on. An event, not a stream value: a stream's last value comes
-back to a ui that subscribes again, and would kick the wallpaper once more. Beats step by cava's
-frame length, not by when a line is read: lines queue while the loop waits on D-Bus. A new cava
-starts the beats afresh.
+While it is on and the shown player plays, cava is off and core listens itself (capture.rs,
+listening/): `pw-record` records the default sink's monitor as raw mono f32 at 48 kHz, and a
+thread of its own (named `music-wallpaper`) runs the listener and publishes `media.wave` and a
+`media.beat {strength}` (0.22..0.85) event on the `media.now` channel itself, through the hub's
+sync calls, so a beat never waits on the watcher's D-Bus calls. The panel's wave shows the
+listener's levels then (`** 0.65`, as cava's). A beat is an event, not a stream value: a
+stream's last value comes back to a ui that subscribes again, and would kick the wallpaper once
+more. cava's bars can't carry this: they are smoothed and coarse, and the listener needs single
+FFT bins in the bass at 94 frames a second.
+
+- **The listener** is the mock's "Sure beat", ported exactly: onsets from the song's own beat
+  bands (adaptive whitening, log flux, weights learned from sharp, regular bands, calm peak
+  picking), until an autocorrelation tempo and a phase-locked grid are sure (0.7); from then on
+  each beat is sent 80 ms before it falls, so the spring peaks on it. Its order inside a frame
+  is load-bearing (the odf uses the old weights; tempo learns before the grid follows), so
+  `frame()` stays whole in `listening/mod.rs`. Quirks kept from the mock: `ac[MIN_LAG - 1]` is
+  never computed, `ac[2L]` is 0 while the history is short, the grid's error wraps one way only,
+  `next_beat == 0` means unset, the window and input are f32.
+- **Timing:** pw-record writes its stdout in 4096-byte chunks (1024 samples, ~21 ms), whatever
+  `--latency` asks, and asking for a small latency lowers the whole graph's quantum (every node
+  wakes more), so none is asked. The thread polls its pipe with a timeout until the next grid
+  beat's send time and runs `update` on every wake, as the mock did every frame. The audio clock
+  maps onto the wall clock with an offset that falls at once and rises at most 2 ms a frame, so a
+  stalled burst of audio never makes beats late (`clock_tests.rs`).
+- **Ending:** dropping `Listening` closes its publishing gate (so nothing it hears is sent after
+  the watcher's all-zero wave) and kills pw-record; the thread reads EOF and returns. A panic
+  ends only the thread: either way its oneshot closes and the wave state is `Ended`. Bluetooth
+  output plays 150-250 ms after the monitor hears it, so beats land early there.
+- **Goldens:** `media_listening.jsonl` comes from the mock (`goldens.mjs` beside `listen.js`,
+  kept outside the repo) over six made-up songs, generated again in `listening/songs.rs`: each
+  beat's call, step, kind, time and strength, and the levels every 20 chunks, fed 480 samples at
+  a time with `now` = audio time. The test checks the song's energy per second first, then every
+  beat within 1e-6.
 
 ## Hidden sources (streams.rs, hidden.rs)
 

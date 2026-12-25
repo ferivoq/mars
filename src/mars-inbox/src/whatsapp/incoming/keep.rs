@@ -31,6 +31,10 @@ pub(super) fn is_fresh(sent_at: i64) -> bool {
     unix_now() - sent_at <= whole_secs(STALE_AFTER)
 }
 
+pub(super) fn silenced(wa: &Wa, chat: &str) -> bool {
+    wa.store.muted(chat) || wa.store.is_archived(chat)
+}
+
 struct Line<'a> {
     kind: &'static str,
     text: &'a str,
@@ -73,10 +77,11 @@ pub(super) async fn keep(wa: &Arc<Wa>, arrival: &Arrival<'_>, kind: &'static str
     if source.is_from_me {
         wa.notes.forget(chat).await;
     }
+    wa.unarchive_for_message(chat).await;
     if raw.is_some() && fresh && media::fetch_unasked(content) {
         fetch_in_background(wa, chat, &id);
     }
-    if source.is_from_me || !fresh || viewing || (wa.store.muted(chat) && !for_you) {
+    if source.is_from_me || !fresh || viewing || (silenced(wa, chat) && !for_you) {
         return;
     }
     let who = sender_name(wa, &sender, info.push_name.as_str(), source.is_group);

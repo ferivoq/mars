@@ -1,22 +1,21 @@
+use std::collections::HashSet;
+
 use serde_json::{Value, json};
 
+use super::card::{Card, CardAction};
 use super::catalog_devices;
 use super::choice::{Action, Choice, PackageChange, Restart, Source};
 use super::facts::Facts;
-use super::kernel_packages::KernelPackages;
+use super::listed_only::ListedOnly;
+use super::makers;
 use super::microcode;
+use super::module_drivers;
 use super::nvidia;
-use super::out_of_tree;
 use super::pci_function::{self, Group, PciFunction};
 
 const CPU_ID: &str = "cpu";
-const SIGNED_ONLY: &str = "This system only loads signed drivers";
-const OLD_NVIDIA: &str = "NVIDIA no longer makes a driver Mars can use for this card.";
-const HYBRID_BATTERY: &str = "Uses more battery: apps that use graphics can wake the NVIDIA card.";
-const NVIDIA_TITLE: &str = "NVIDIA driver";
-const WL_TITLE: &str = "Broadcom driver";
+const MICROCODE: &str = "microcode";
 const MICROCODE_TITLE: &str = "Microcode updates";
-const FIRMWARE_MISSING: &str = ", firmware missing";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Kind {
@@ -24,6 +23,7 @@ pub(super) enum Kind {
     Network,
     Sound,
     Fingerprint,
+    Bluetooth,
     Camera,
     Processor,
 }
@@ -33,17 +33,21 @@ pub(super) struct Device {
     pub(super) id: String,
     pub(super) kind: Kind,
     pub(super) name: String,
-    pub(super) driver: String,
-    pub(super) note: Option<&'static str>,
+    pub(super) module: Option<String>,
+    pub(super) runs_the_desktop: bool,
+    pub(super) lacks_firmware: bool,
+    pub(super) waits_for_restart: bool,
+    pub(super) card: Option<Card>,
     pub(super) choices: Vec<Choice>,
 }
 
 impl Kind {
-    const IN_ORDER: [Kind; 6] = [
+    const IN_ORDER: [Kind; 7] = [
         Kind::Graphics,
         Kind::Network,
         Kind::Sound,
         Kind::Fingerprint,
+        Kind::Bluetooth,
         Kind::Camera,
         Kind::Processor,
     ];
@@ -62,19 +66,52 @@ impl Kind {
             Kind::Network => "network",
             Kind::Sound => "sound",
             Kind::Fingerprint => "fingerprint",
+            Kind::Bluetooth => "bluetooth",
             Kind::Camera => "camera",
             Kind::Processor => "processor",
+        }
+    }
+
+    #[must_use]
+    pub(super) fn heading(self) -> &'static str {
+        match self {
+            Kind::Graphics => "Graphics",
+            Kind::Network => "Wi-Fi",
+            Kind::Sound => "Sound",
+            Kind::Fingerprint => "Fingerprint",
+            Kind::Bluetooth => "Bluetooth",
+            Kind::Camera => "Camera",
+            Kind::Processor => "Processor",
         }
     }
 }
 
 impl Device {
-    fn to_json(&self) -> Value {
+    #[must_use]
+    pub(super) fn about(&self) -> String {
+        let mut words = vec![self.kind.heading()];
+        if self.runs_the_desktop {
+            words.push("runs the desktop");
+        }
+        if self.lacks_firmware {
+            words.push("firmware missing");
+        }
+        if self.waits_for_restart {
+            words.push("newer fixes load at the next restart");
+        }
+        words.join(", ")
+    }
+
+    #[must_use]
+    pub(super) fn to_json(&self) -> Value {
         json!({
             "id": self.id,
+            "kind": self.kind.as_str(),
+            "heading": self.kind.heading(),
             "name": self.name,
-            "driver": self.driver,
-            "note": self.note,
+            "about": self.about(),
+            "module": self.module,
+            "card": self.card.as_ref().map(Card::to_json),
             "choices": self.choices.iter().map(Choice::to_json).collect::<Vec<Value>>(),
         })
     }
@@ -89,230 +126,101 @@ pub(super) fn devices(facts: &Facts) -> Vec<Device> {
         .map(|function| pci_device(facts, function))
         .collect();
     devices.extend(catalog_devices::devices(facts));
+    let named: HashSet<String> = devices.iter().map(|device| device.id.clone()).collect();
+    let others = facts.listed_only.iter();
+    devices.extend(
+        others
+            .filter(|device| !named.contains(&device.id))
+            .map(listed_only),
+    );
     devices.push(processor(facts));
+    devices.sort_by_key(|device| Kind::IN_ORDER.iter().position(|kind| *kind == device.kind));
     devices
 }
 
-#[must_use]
-pub(super) fn groups_json(devices: &[Device]) -> Value {
-    Kind::IN_ORDER
-        .iter()
-        .filter_map(|kind| {
-            let in_group: Vec<Value> = devices
-                .iter()
-                .filter(|device| device.kind == *kind)
-                .map(Device::to_json)
-                .collect();
-            (!in_group.is_empty()).then(|| json!({"kind": kind.as_str(), "devices": in_group}))
-        })
-        .collect()
-}
-
 fn pci_device(facts: &Facts, function: &PciFunction) -> Device {
-    let mut device = Device {
+    let offered = if nvidia::is_nvidia_graphics(function) {
+        Some(module_drivers::nvidia(facts, function))
+    } else if facts.wl_devices.contains(&function.address) {
+        Some(module_drivers::broadcom(facts, function))
+    } else {
+        None
+    };
+    let (card, choices) = match offered {
+        Some(offered) => (Some(offered.card), offered.choices),
+        None => (None, Vec::new()),
+    };
+    Device {
         id: pci_function::id_of(&function.address),
         kind: Kind::of(function.group),
         name: facts
             .names
             .get(&function.address)
             .cloned()
-            .unwrap_or_else(|| format!("Device {}", function.id)),
-        driver: driver_line(facts, function),
-        note: None,
+            .unwrap_or_else(|| unnamed(function)),
+        module: function.driver.clone(),
+        runs_the_desktop: facts.graphics.desktop_card.as_ref() == Some(&function.address),
+        lacks_firmware: facts.missing_firmware.contains(&function.address),
+        waits_for_restart: false,
+        card,
+        choices,
+    }
+}
+
+fn unnamed(function: &PciFunction) -> String {
+    let maker = makers::name_of(function.id.vendor).unwrap_or("Unknown");
+    format!("{maker} {} device", Kind::of(function.group).as_str())
+}
+
+fn listed_only(device: &ListedOnly) -> Device {
+    Device {
+        id: device.id.clone(),
+        kind: device.kind,
+        name: device.name.clone(),
+        module: device.module.clone(),
+        runs_the_desktop: false,
+        lacks_firmware: false,
+        waits_for_restart: false,
+        card: None,
         choices: Vec::new(),
-    };
-    if nvidia::is_nvidia_graphics(function) {
-        if nvidia::has_open_module(function) {
-            device.choices = nvidia_choices(facts, function);
-        } else {
-            device.note = Some(OLD_NVIDIA);
-        }
-    } else if facts.wl_devices.contains(&function.address) {
-        device.choices = vec![wl_choice(facts, function)];
-    }
-    device
-}
-
-fn driver_line(facts: &Facts, function: &PciFunction) -> String {
-    let line = match function.driver.as_deref() {
-        None => return "No driver".to_string(),
-        Some(nvidia::MODULE) => match &facts.loaded.nvidia_version {
-            Some(version) => format!("NVIDIA driver {version}"),
-            None => NVIDIA_TITLE.to_string(),
-        },
-        Some(nvidia::BUILT_IN_MODULE) => "Built-in driver (nouveau, NVK)".to_string(),
-        Some(out_of_tree::WL_MODULE) => WL_TITLE.to_string(),
-        Some(module) => format!("Built-in driver ({module})"),
-    };
-    if facts.missing_firmware.contains(&function.address) {
-        return format!("{line}{FIRMWARE_MISSING}");
-    }
-    line
-}
-
-struct ModuleState {
-    packages: Vec<&'static str>,
-    newest_install: Option<i64>,
-}
-
-impl ModuleState {
-    fn of(facts: &Facts, packages: &KernelPackages) -> ModuleState {
-        let packages = packages.installed_module_packages(&facts.installed);
-        let newest_install = packages
-            .iter()
-            .filter_map(|name| facts.installed.package(name))
-            .map(|package| package.installed_at)
-            .max();
-        ModuleState {
-            packages,
-            newest_install,
-        }
-    }
-
-    fn installed(&self) -> bool {
-        !self.packages.is_empty()
-    }
-
-    fn action(&self) -> Action {
-        if self.installed() {
-            Action::Remove
-        } else {
-            Action::Install
-        }
-    }
-}
-
-fn nvidia_choices(facts: &Facts, function: &PciFunction) -> Vec<Choice> {
-    let module = ModuleState::of(facts, &nvidia::PACKAGES);
-    let removal = PackageChange::Remove(nvidia::to_remove(&facts.installed));
-    let built_in = Choice {
-        id: "builtin".into(),
-        label: "Built-in driver".into(),
-        why: "Part of the kernel (nouveau with NVK). Works with every kernel and lets the card \
-              sleep when nothing uses it."
-            .into(),
-        link: None,
-        warn: None,
-        in_use: function.driver.as_deref() == Some(nvidia::BUILT_IN_MODULE),
-        installed: true,
-        source: Source::PartOfMars,
-        restart: Restart::None,
-        action: module.installed().then_some(Action::Use),
-        unavailable: None,
-        title: NVIDIA_TITLE.into(),
-        change: module.installed().then(|| removal.clone()),
-    };
-    let change = if module.installed() {
-        removal
-    } else {
-        PackageChange::Install(nvidia::to_install(&facts.machine.kernels, &facts.installed))
-    };
-    let own = Choice {
-        id: "nvidia".into(),
-        label: NVIDIA_TITLE.into(),
-        why: "NVIDIA's open kernel module: faster games, 3D and video. Built again for each \
-              kernel update."
-            .into(),
-        link: None,
-        warn: facts.machine.is_hybrid().then_some(HYBRID_BATTERY),
-        in_use: function.driver.as_deref() == Some(nvidia::MODULE),
-        installed: module.installed(),
-        source: Source::Recommended,
-        restart: Restart::of_module(
-            module.newest_install,
-            facts.machine.booted_at,
-            facts.loaded.nvidia,
-        ),
-        action: Some(module.action()),
-        unavailable: (facts.machine.signed_only && !module.installed()).then_some(SIGNED_ONLY),
-        title: NVIDIA_TITLE.into(),
-        change: Some(change),
-    };
-    vec![built_in, own]
-}
-
-fn wl_choice(facts: &Facts, function: &PciFunction) -> Choice {
-    let module = ModuleState::of(facts, &out_of_tree::WL_PACKAGES);
-    let change = if module.installed() {
-        PackageChange::Remove(
-            module
-                .packages
-                .iter()
-                .map(|name| (*name).to_string())
-                .collect(),
-        )
-    } else {
-        PackageChange::Install(
-            out_of_tree::WL_PACKAGES
-                .for_kernels(&facts.machine.kernels)
-                .into_iter()
-                .filter(|name| !facts.installed.has(name))
-                .collect(),
-        )
-    };
-    Choice {
-        id: "wl".into(),
-        label: WL_TITLE.into(),
-        why: "Broadcom's own driver for this Wi-Fi chip, which the kernel has no working \
-              driver for."
-            .into(),
-        link: None,
-        warn: None,
-        in_use: function.driver.as_deref() == Some(out_of_tree::WL_MODULE),
-        installed: module.installed(),
-        source: Source::Recommended,
-        restart: Restart::of_module(
-            module.newest_install,
-            facts.machine.booted_at,
-            facts.loaded.wl,
-        ),
-        action: Some(module.action()),
-        unavailable: (facts.machine.signed_only && !module.installed()).then_some(SIGNED_ONLY),
-        title: WL_TITLE.into(),
-        change: Some(change),
     }
 }
 
 fn processor(facts: &Facts) -> Device {
     let package = microcode::package_for(facts.machine.cpu_maker);
     let installed = package.and_then(|name| facts.installed.package(name));
-    let driver = if installed.is_some() {
-        "Microcode updates load at every start"
+    let waits = installed.is_some_and(|package| package.installed_at > facts.machine.booted_at);
+    let choice = package.filter(|_| installed.is_none()).map(|name| Choice {
+        id: MICROCODE.into(),
+        label: MICROCODE_TITLE.into(),
+        in_use: false,
+        installed: false,
+        source: Source::Recommended,
+        restart: Restart::None,
+        action: Some(Action::Install),
+        unavailable: None,
+        title: MICROCODE_TITLE.into(),
+        change: Some(PackageChange::Install(vec![name.to_string()])),
+    });
+    let card = if choice.is_some() {
+        Some(Card::new(
+            "This processor's security fixes aren't installed. They load at every start.",
+            vec![CardAction::change(MICROCODE, "Install the fixes").primary()],
+        ))
     } else {
-        "No microcode updates"
+        None
     };
-    let choices = package
-        .map(|name| Choice {
-            id: "microcode".into(),
-            label: MICROCODE_TITLE.into(),
-            why: "Fixes from the processor's maker for bugs and security holes, loaded at \
-                  every start."
-                .into(),
-            link: None,
-            warn: None,
-            in_use: installed
-                .is_some_and(|package| package.installed_at <= facts.machine.booted_at),
-            installed: installed.is_some(),
-            source: Source::Recommended,
-            restart: match installed {
-                Some(package) if package.installed_at > facts.machine.booted_at => Restart::ToUse,
-                _ => Restart::None,
-            },
-            action: installed.is_none().then_some(Action::Install),
-            unavailable: None,
-            title: MICROCODE_TITLE.into(),
-            change: installed
-                .is_none()
-                .then(|| PackageChange::Install(vec![name.to_string()])),
-        })
-        .into_iter()
-        .collect();
     Device {
         id: CPU_ID.to_string(),
         kind: Kind::Processor,
         name: facts.cpu_name(),
-        driver: driver.to_string(),
-        note: None,
-        choices,
+        module: package
+            .filter(|_| installed.is_some())
+            .map(ToString::to_string),
+        runs_the_desktop: false,
+        lacks_firmware: false,
+        waits_for_restart: waits,
+        card,
+        choices: choice.into_iter().collect(),
     }
 }

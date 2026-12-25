@@ -9,7 +9,7 @@ use thiserror::Error;
 use super::build_claim::BuildClaim;
 use super::building::{self, BuildError, BuildRequest, ReadyMade, Recolour};
 use super::catalog::{ReadySource, Recolouring};
-use super::fetching::{Fetcher, Remote};
+use super::fetching::{FetchFailure, Fetcher, Remote};
 use super::look::Look;
 use super::places::Places;
 use super::unpacking::{self, Layout, UnpackError};
@@ -23,6 +23,8 @@ const FROM_RELEASE: &str = "release";
 
 #[derive(Debug, Error)]
 pub(super) enum InstallError {
+    #[error("Couldn't reach the server for {theme}. Check your internet connection.")]
+    Offline { theme: String },
     #[error("{theme} couldn't be downloaded.")]
     Download { theme: String },
     #[error(transparent)]
@@ -45,8 +47,19 @@ pub(super) enum InstallError {
 impl From<InstallError> for CmdError {
     fn from(error: InstallError) -> CmdError {
         match error {
-            InstallError::Download { .. } => CmdError::unavailable(error.to_string()),
+            InstallError::Offline { .. } => CmdError::unreachable(error.to_string()),
             _ => CmdError::new("failed", error.to_string()),
+        }
+    }
+}
+
+#[must_use]
+pub(super) fn not_fetched(failure: FetchFailure, theme: &str) -> InstallError {
+    let theme = theme.to_string();
+    match failure {
+        FetchFailure::Offline => InstallError::Offline { theme },
+        FetchFailure::Failed | FetchFailure::NotKept | FetchFailure::Stopped => {
+            InstallError::Download { theme }
         }
     }
 }
@@ -166,9 +179,7 @@ impl Archives<'_> {
         self.fetcher
             .fetched(remote)
             .await
-            .map_err(|_| InstallError::Download {
-                theme: self.theme.to_string(),
-            })
+            .map_err(|failure| not_fetched(failure, self.theme))
     }
 }
 

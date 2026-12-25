@@ -32,6 +32,7 @@ use tokio::sync::mpsc;
 use tokio::task;
 
 use self::known::Arrival;
+use self::known::Audience;
 use self::known::Copied;
 use self::known::Fingerprint;
 use self::known::Known;
@@ -47,6 +48,7 @@ use crate::packet::CLIPBOARD;
 use crate::packet::CLIPBOARD_CONNECT;
 use crate::packet::Packet;
 use crate::packet::TEXT;
+use crate::preferences::Preferences;
 use crate::state_files::read_json;
 use crate::state_files::runtime_file;
 use crate::state_files::write_private_json;
@@ -136,10 +138,15 @@ struct FromDevice {
 }
 
 enum Job {
-    Selected { selected: Selected, at_ms: u64 },
+    Selected {
+        selected: Selected,
+        audience: Audience,
+        at_ms: u64,
+    },
     FromDevice(FromDevice),
     PictureOffered(PictureOffer),
     Linked(PublicKey),
+    SharingSwitched,
 }
 
 struct Worker {
@@ -153,15 +160,25 @@ struct Worker {
     known: Known,
     saved: Saved,
     saved_file: Option<PathBuf>,
+    preferences: Preferences,
 }
 
 impl Clipboard {
-    pub(crate) fn start(node: NodeHandle, devices: Devices, transfers: Transfers) -> Self {
+    pub(crate) fn start(
+        node: NodeHandle,
+        devices: Devices,
+        transfers: Transfers,
+        preferences: Preferences,
+    ) -> Self {
         let (jobs, heard) = mpsc::unbounded_channel();
         let arriving = Arc::default();
         let saved_file = runtime_file(SAVED_FILE);
         let saved = saved_file.as_deref().map(load_saved).unwrap_or_default();
         let (selection, changes) = Selection::follow();
+        let switching = jobs.clone();
+        preferences.on_copies_switched(move || {
+            switching.send(Job::SharingSwitched).ok();
+        });
         let worker = Worker {
             node,
             devices: devices.clone(),
@@ -173,9 +190,10 @@ impl Clipboard {
             known: Known::restored(saved),
             saved,
             saved_file,
+            preferences: preferences.clone(),
         };
         tokio::spawn(worker.run(heard));
-        tokio::spawn(watch(changes, jobs.clone()));
+        tokio::spawn(watch(changes, jobs.clone(), preferences));
         Self {
             jobs,
             devices,
@@ -229,22 +247,38 @@ impl Worker {
     async fn run(mut self, mut jobs: mpsc::UnboundedReceiver<Job>) {
         while let Some(job) = jobs.recv().await {
             match job {
-                Job::Selected { selected, at_ms } => self.selected(selected, at_ms).await,
+                Job::Selected {
+                    selected,
+                    audience,
+                    at_ms,
+                } => self.selected(selected, audience, at_ms).await,
                 Job::FromDevice(from) => self.take_device_copy(from).await,
                 Job::PictureOffered(offer) => self.picture_offered(offer).await,
                 Job::Linked(peer) => self.linked(peer).await,
+                Job::SharingSwitched => self.sharing_switched(),
             }
             self.save_if_changed();
         }
     }
 
-    async fn selected(&mut self, selected: Selected, at_ms: u64) {
+    fn sharing_switched(&mut self) {
+        if audience(&self.preferences) == Audience::Devices {
+            return;
+        }
+        for (peer, transfer) in self.sending.drain() {
+            if self.transfers.cancel(transfer) {
+                log::debug!("a copied picture on its way to {peer} was called off");
+            }
+        }
+    }
+
+    async fn selected(&mut self, selected: Selected, audience: Audience, at_ms: u64) {
         self.selected = selected.id;
         if selected.offer == Offer::Ours {
             return;
         }
         self.known
-            .noticed(selected.offer, at_ms, selected.already_there);
+            .noticed(selected.offer, audience, at_ms, selected.already_there);
         let targets = self.targets(None).await;
         if targets.is_empty() {
             return;
@@ -259,7 +293,11 @@ impl Worker {
         if from.arrival.connect {
             self.resolve_unread().await;
         }
-        if !self.known.arrived(from.clip.copied(), from.arrival) {
+        let audience = audience(&self.preferences);
+        if !self
+            .known
+            .arrived(from.clip.copied(), audience, from.arrival)
+        {
             log::debug!("a copy from {} isn't newer than the one here", from.peer);
             return;
         }
@@ -320,6 +358,9 @@ impl Worker {
     }
 
     async fn linked(&mut self, peer: PublicKey) {
+        if audience(&self.preferences) == Audience::ThisLaptop {
+            return;
+        }
         self.resolve_unread().await;
         let Some((copied, changed_at_ms)) =
             self.known.latest().map(|(copied, at)| (copied.clone(), at))
@@ -357,6 +398,9 @@ impl Worker {
     }
 
     async fn share(&mut self, clip: &Clip, targets: &[PublicKey]) {
+        if audience(&self.preferences) == Audience::ThisLaptop {
+            return;
+        }
         for peer in targets {
             self.stop_sending(peer);
         }
@@ -399,6 +443,7 @@ impl Worker {
             }
         };
         for &peer in targets {
+            self.stop_sending(&peer);
             let Ok(source) = memory.try_clone() else {
                 continue;
             };
@@ -411,6 +456,9 @@ impl Worker {
     }
 
     async fn targets(&self, except: Option<PublicKey>) -> Vec<PublicKey> {
+        if audience(&self.preferences) == Audience::ThisLaptop {
+            return Vec::new();
+        }
         let Ok(views) = self.node.devices().await else {
             return Vec::new();
         };
@@ -463,10 +511,26 @@ impl Worker {
     }
 }
 
-async fn watch(mut changes: mpsc::UnboundedReceiver<Selected>, jobs: mpsc::UnboundedSender<Job>) {
+fn audience(preferences: &Preferences) -> Audience {
+    if preferences.shares_copies() {
+        Audience::Devices
+    } else {
+        Audience::ThisLaptop
+    }
+}
+
+async fn watch(
+    mut changes: mpsc::UnboundedReceiver<Selected>,
+    jobs: mpsc::UnboundedSender<Job>,
+    preferences: Preferences,
+) {
     while let Some(selected) = changes.recv().await {
-        let at_ms = now_ms();
-        if jobs.send(Job::Selected { selected, at_ms }).is_err() {
+        let job = Job::Selected {
+            selected,
+            audience: audience(&preferences),
+            at_ms: now_ms(),
+        };
+        if jobs.send(job).is_err() {
             return;
         }
     }

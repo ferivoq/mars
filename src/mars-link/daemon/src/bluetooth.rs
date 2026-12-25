@@ -136,8 +136,20 @@ impl BluetoothRoute {
         self.bluetooth.connect_hands_free(address).await
     }
 
-    pub(crate) async fn disconnect_hands_free(&self, address: &str) -> zbus::Result<()> {
-        self.bluetooth.disconnect_hands_free(address).await
+    pub(crate) async fn disconnect_hands_free(
+        &self,
+        address: &str,
+        made: bool,
+    ) -> zbus::Result<()> {
+        self.bluetooth.disconnect_hands_free(address, made).await
+    }
+
+    pub(crate) async fn classic_link_up(&self, address: &str) -> zbus::Result<bool> {
+        self.bluetooth.classic_link_up(address).await
+    }
+
+    pub(crate) async fn disconnect_every_bearer(&self, address: &str) -> zbus::Result<()> {
+        self.bluetooth.disconnect_every_bearer(address).await
     }
 
     pub(crate) fn on_linked(&self, peer: PublicKey) {
@@ -184,6 +196,7 @@ async fn follow_reach(route: BluetoothRoute, bus: Connection, universal: Option<
     let reachable = route.bluetooth.reachable();
     let mut standings = route.bluetooth.standings();
     let mut ports: HashMap<String, Arc<dyn HidPort>> = HashMap::new();
+    let mut connected = BTreeSet::new();
     let mut tick = tokio::time::interval(CHECK_EVERY);
     loop {
         tokio::select! {
@@ -204,6 +217,16 @@ async fn follow_reach(route: BluetoothRoute, bus: Connection, universal: Option<
             .map(|device| device.key)
             .collect();
         route.bluetooth.linked(linked);
+        let now_connected: BTreeSet<String> =
+            standings.borrow().connected().map(str::to_owned).collect();
+        for device in now_connected.difference(&connected) {
+            if let Ok(peer) = device.parse::<PublicKey>()
+                && route.node.nearby(peer).await.is_err()
+            {
+                return;
+            }
+        }
+        connected = now_connected;
         if let Some(universal) = &universal {
             let now = reachable.borrow().clone();
             offer_ports(&route, universal, &mut ports, &now);

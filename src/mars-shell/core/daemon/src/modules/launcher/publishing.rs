@@ -15,6 +15,7 @@ use super::runner::Runner;
 use super::runner::Selection;
 use super::runner::SlowSide;
 use super::settings;
+use super::settings::Sources;
 use super::shown_results::Asked;
 use crate::args;
 use crate::mailbox::CmdError;
@@ -70,6 +71,7 @@ impl Runner {
             collected.things_by_source[source] = settings::source(source, &topics);
         }
         collected.index.things = all_things(&collected.things_by_source, &collected.timer_things);
+        collected.index.phone = topics.phone();
         self.publish(self.slow_side_now(), Selection::Keep);
     }
 

@@ -20,6 +20,7 @@
 #include "shell/desktopapplication.h"
 #include "shell/enginesetup.h"
 #include "shell/instancelock.h"
+#include "shell/keyboardfocus.h"
 #include "shell/measurementswitches.h"
 #include "shell/qmlhotreload.h"
 #include "shell/shell.h"
@@ -50,7 +51,8 @@ QString runtimeDir()
 
 enum class SessionBus { Unused, ServesApplication };
 
-struct Process {
+struct Process
+{
     QString lockFile, desktopFile, coreRole, root;
     SessionBus sessionBus = SessionBus::Unused;
 };
@@ -151,6 +153,7 @@ int main(int argc, char **argv)
     ::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, signalPipe);
     QSocketNotifier notifier(signalPipe[0], QSocketNotifier::Read);
     exitOnSignals(app, notifier);
+    forgetFocusOnceTheKeyboardIsGone();
 
     Feels::load();
     Shell::instance()->configure(arguments->shell);
@@ -165,8 +168,7 @@ int main(int argc, char **argv)
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app,
         [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     QObject::connect(
-        &engine, &QQmlEngine::quit, &app, [] { QCoreApplication::exit(0); },
-        Qt::QueuedConnection);
+        &engine, &QQmlEngine::quit, &app, [] { QCoreApplication::exit(0); }, Qt::QueuedConnection);
     if (QmlHotReload::requested()) {
         QmlHotReload reload(&engine, process.root, &app);
         if (!reload.start())

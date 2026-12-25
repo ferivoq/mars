@@ -2,9 +2,13 @@
 """What each sleep cost, from the log /usr/lib/mars/root/sleep-hook writes at both ends of every
 sleep phase (/var/lib/mars/sleep.jsonl).
 
-learn: Power: What each sleep cost the battery
-  mars-sleep-log        the last 15 phases
-  mars-sleep-log N      the last N
+learn: This computer: See what each sleep cost the battery
+  mars-sleep-log          The last 15 times
+  mars-sleep-log COUNT    As many as you ask for
+  sample: mars-sleep-log 2
+  prints: went to sleep    phase        asleep    mAh     mW   %/h  deep
+  prints: Mon 21 23:10     suspend        7h42    120    240  0.39   97%
+  prints: Tue 22 13:05     suspend        1h10     19    251  0.41   95%
 
 One row per phase: a suspend-then-hibernate shows as a suspend row, then a hibernate row.
 mW is the battery's average draw while asleep (from the battery's own counter, µAh or µWh

@@ -18,6 +18,28 @@ _mars_user_presets() {
   done
 }
 
+# A running Hyprland reloads when a settings file changes, so it would read a half-replaced set
+# here: plugins missing from it unload, and can't load again once Hyprland's own file is replaced.
+# Off until mars-refresh reloads it or the next login. As its user, never as root.
+_mars_hold_reloads() {
+  local socket dir uid user
+  for socket in /run/user/*/hypr/*/.socket.sock; do
+    [ -S "$socket" ] || continue
+    dir=${socket%/.socket.sock}
+    uid=${socket#/run/user/}
+    uid=${uid%%/*}
+    user=$(id -nu "$uid" 2>/dev/null) || continue
+    timeout 3 runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+      hyprctl --instance "${dir##*/}" eval 'hl.config({ misc = { disable_autoreload = true } })' \
+      >/dev/null 2>&1
+  done
+  return 0
+}
+
+pre_upgrade() {
+  _mars_hold_reloads
+}
+
 post_install() {
   _mars_user_presets
 }

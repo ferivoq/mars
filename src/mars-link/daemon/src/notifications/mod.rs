@@ -33,6 +33,7 @@ use self::note::device_action;
 use self::replies::Replies;
 use self::server::Server;
 use self::shown::Book;
+use self::shown::Room;
 use self::shown::ServerChange;
 use self::shown::Shown;
 use crate::Radios;
@@ -95,6 +96,7 @@ enum Event {
         body: Value,
     },
     Linked(PublicKey),
+    Switched(String),
     Forgotten(String),
 }
 
@@ -113,15 +115,21 @@ impl Notifications {
         radios: Radios,
     ) -> Self {
         let (events, received) = mpsc::channel(QUEUE);
-        let forgetting = events.clone();
-        devices.on_forget(move |device| {
-            forgetting
-                .try_send(Event::Forgotten(device.to_owned()))
-                .ok();
-        });
         let missed = Arc::new(AtomicBool::new(false));
-        let parts = MirrorParts {
+        let told = Self {
+            events,
             missed: Arc::clone(&missed),
+        };
+        let forgetting = told.clone();
+        devices.on_forget(move |device| {
+            forgetting.tell(Event::Forgotten(device.to_owned()));
+        });
+        let switching = told.clone();
+        devices.on_notifications_switched(move |device| {
+            switching.tell(Event::Switched(device.to_owned()));
+        });
+        let parts = MirrorParts {
+            missed,
             node,
             devices: devices.clone(),
             file: kept_file(radios),
@@ -133,7 +141,15 @@ impl Notifications {
                 Err(error) => log::warn!("device notifications can't reach the desktop: {error}"),
             }
         });
-        Self { events, missed }
+        told
+    }
+
+    fn tell(&self, event: Event) -> bool {
+        let taken = self.events.try_send(event).is_ok();
+        if !taken {
+            self.missed.store(true, Ordering::Relaxed);
+        }
+        taken
     }
 
     pub(crate) fn handles(kind: &str) -> bool {
@@ -144,15 +160,13 @@ impl Notifications {
         let Some(told) = Told::of(kind) else {
             return;
         };
-        let event = Event::Told { peer, told, body };
-        if self.events.try_send(event).is_err() {
-            self.missed.store(true, Ordering::Relaxed);
+        if !self.tell(Event::Told { peer, told, body }) {
             log::debug!("{peer} sent {kind} faster than notifications keep up; dropped");
         }
     }
 
     pub(crate) fn on_linked(&self, peer: PublicKey) {
-        self.events.try_send(Event::Linked(peer)).ok();
+        self.tell(Event::Linked(peer));
     }
 }
 
@@ -232,7 +246,7 @@ impl Mirror {
                 Some(event) = events.recv() => {
                     self.on_event(event).await;
                     if events.is_empty() && self.missed.swap(false, Ordering::Relaxed) {
-                        self.ask_to_resend().await;
+                        self.catch_up().await;
                     }
                 }
                 Some(message) = signals.invoked.next() => {
@@ -274,12 +288,29 @@ impl Mirror {
         }
     }
 
+    async fn catch_up(&mut self) {
+        let Ok(views) = self.node.devices().await else {
+            return;
+        };
+        let known = self.book.devices().into_iter().chain(self.icons.devices());
+        for device in known.collect::<HashSet<_>>() {
+            if !views.iter().any(|view| view.key == device) {
+                self.forget(&device).await;
+            } else if !self.devices.shows_notifications(&device) {
+                self.hide(&device).await;
+            }
+        }
+        self.ask_to_resend().await;
+    }
+
     async fn ask_to_resend(&self) {
         let Ok(views) = self.node.devices().await else {
             return;
         };
         for view in views {
-            if !view.is_linked() || !self.devices.supports(&view.key, NOTIFICATION_RESEND) {
+            let shown = self.devices.shows_notifications(&view.key);
+            if !shown || !view.is_linked() || !self.devices.supports(&view.key, NOTIFICATION_RESEND)
+            {
                 continue;
             }
             if let Ok(peer) = view.key.parse::<PublicKey>() {
@@ -299,6 +330,7 @@ impl Mirror {
                 Told::Pressed => self.pressed_on_device(peer, &body).await,
             },
             Event::Linked(peer) => self.asks.drop_device(&peer.to_string()),
+            Event::Switched(device) => self.switched(&device).await,
             Event::Forgotten(device) => self.forget(&device).await,
         }
     }
@@ -309,6 +341,9 @@ impl Mirror {
             return;
         };
         let device = peer.to_string();
+        if !self.devices.shows_notifications(&device) {
+            return;
+        }
         let fingerprint = note.fingerprint();
         if self
             .book
@@ -330,9 +365,16 @@ impl Mirror {
         }
         let shown = self.book.shown(&device, &note.key);
         let replaces = shown.map_or(0, |shown| shown.id);
-        if !self.book.has_room(&device, &note.key) {
-            log::debug!("{peer} shows too many notifications; one more dropped");
-            return;
+        match self.book.make_room(&device, &note.key, note.posted) {
+            Room::Free => {}
+            Room::MadeBy(oldest) => {
+                self.save();
+                self.server.close(oldest.id).await;
+            }
+            Room::Full => {
+                log::debug!("{peer} shows as many newer notifications as fit; one dropped");
+                return;
+            }
         }
         self.show(peer, note, replaces, None).await;
     }
@@ -602,6 +644,27 @@ impl Mirror {
             }
         }
         self.save();
+    }
+
+    async fn switched(&mut self, device: &str) {
+        if self.devices.shows_notifications(device) {
+            if self.devices.supports(device, NOTIFICATION_RESEND)
+                && let Ok(peer) = device.parse::<PublicKey>()
+            {
+                self.send(peer, NOTIFICATION_RESEND, json!({})).await;
+            }
+            return;
+        }
+        self.hide(device).await;
+    }
+
+    async fn hide(&mut self, device: &str) {
+        self.asks.drop_device(device);
+        let gone = self.book.take_all(device);
+        self.save();
+        for shown in gone {
+            self.server.close(shown.id).await;
+        }
     }
 
     async fn forget(&mut self, device: &str) {

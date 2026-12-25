@@ -12,6 +12,7 @@ use super::info::{
     self, FIRMWARE_SWITCHES, GLYPH_PLUGGED, GLYPHS, GLYPHS_CHARGING, Info, Limit, Wear,
 };
 use super::sys::SwitchState;
+use crate::util::date_words;
 use crate::util::package_energy::PackageCounters;
 use crate::util::py;
 use crate::util::{age, charge};
@@ -84,7 +85,8 @@ pub(super) fn mode(
     let note = if ac {
         format!(
             "{} while plugged in",
-            info::mode(info::AC_PROFILE).map_or("", |m| m.label)
+            info::mode(info::kept_mode(state, choices, info::PoweredBy::Charger))
+                .map_or("", |m| m.label)
         )
     } else if state.get("saver").is_some_and(py::truthy) && current == "low-power" {
         "Battery saver".into()
@@ -283,7 +285,10 @@ pub(super) fn health_trend(log: &[Value], today: Date) -> Option<String> {
     let latest = log[log.len() - 1];
     let share = |e: &Value| e["full"].as_f64().unwrap_or(0.0) / e["design"].as_f64().unwrap_or(1.0);
     let delta = 100.0 * (share(latest) - share(baseline));
-    let text = format!("{delta:+.1}% since {}", baseline_day.strftime("%b %-d"));
+    let text = format!(
+        "{delta:+.1}% since {}",
+        baseline_day.strftime(date_words::day())
+    );
     Some(text.replacen('-', "−", 1))
 }
 

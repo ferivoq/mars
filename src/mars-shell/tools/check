@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -u
 cd "$(dirname "$0")/.."
+usage="usage: tools/check                every check on everything: before a push
+       tools/check changed [REV]  only what the change since REV (HEAD unless given) reaches"
+scope=everything
+case ${1-} in
+  '') ;;
+  changed) scope=changed ;;
+  *) echo "$usage" >&2; exit 2 ;;
+esac
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.cache/mars/core-target}"
 failed=()
 
@@ -17,27 +25,71 @@ step "settings index" python3 -I tools/settingsindex.py
 step "vpn helper" python3 -I tools/vpnhelpercheck.py
 step "dev only" python3 -I tools/devonlycheck.py
 step "extension ui" bash -c 'python3 -I -m unittest discover -q -s tools -p extensioncheck_test.py && python3 -I tools/extensioncheck.py'
-step "rust format" bash -c 'cd core && cargo fmt --check -q'
-step "rust lints" bash -c 'cd core && cargo clippy --locked --workspace --all-targets -q -- -D warnings'
-step "rust tests" bash -c 'cd core && cargo test --locked --no-fail-fast -q'
-for program in ../extensions/*/Cargo.toml; do
+core=everything ui=1 crates=() daemon_tests=() extensions=() other=()
+if [[ $scope == changed ]]; then
+  core= ui=
+  answers=$(python3 -I tools/affected.py ${2+"$2"}) || exit 1
+  while read -r kind rest; do
+    case $kind in
+      core) core=everything ;;
+      crates) core=some; read -ra crates <<<"$rest" ;;
+      daemon-tests) read -ra daemon_tests <<<"$rest" ;;
+      extension) extensions+=("../extensions/$rest/Cargo.toml") ;;
+      ui) ui=1 ;;
+      other) other+=("$rest") ;;
+    esac
+  done <<<"$answers"
+  echo "== the change reaches: ${#crates[@]} crates${core:+ ($core)}, ${#daemon_tests[@]} daemon test files, ${#extensions[@]} extensions, ui: ${ui:-0}"
+else
+  extensions=(../extensions/*/Cargo.toml)
+fi
+
+in_core() { (cd core && "$@"); }
+
+step "rust format" in_core cargo fmt --check -q
+if [[ $core == everything ]]; then
+  step "rust lints" in_core cargo clippy --locked --workspace --all-targets -q -- -D warnings
+  step "rust tests" in_core cargo test --locked --no-fail-fast -q
+elif [[ $core == some ]]; then
+  picked=() own=()
+  for crate in "${crates[@]}"; do
+    picked+=(-p "$crate")
+    [[ $crate == mars-core ]] || own+=(-p "$crate")
+  done
+  step "rust lints" in_core cargo clippy --locked "${picked[@]}" --all-targets -q -- -D warnings
+  ((${#own[@]})) && step "rust tests" in_core cargo test --locked --no-fail-fast -q "${own[@]}"
+  if [[ " ${crates[*]} " == *" mars-core "* ]]; then
+    step "daemon tests" in_core cargo test --locked --no-fail-fast -q -p mars-core --bins "${daemon_tests[@]/#/--test=}"
+  fi
+fi
+for program in "${extensions[@]}"; do
   [ -f "$program" ] || continue
   folder=${program%/Cargo.toml}
   step "extension ${folder##*/}" bash -c "cd $folder && cargo fmt --check -q && cargo clippy --locked --all-targets -q -- -D warnings && cargo test --locked --no-fail-fast -q"
 done
-step "qml lint" bash -c 'out="${MARS_UI_BUILD_DIR:-$HOME/.cache/mars/ui-build}" && cmake -S ui -B "$out" -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build "$out" --target all_qmllint'
-step "qml calls pass every argument" bash -c 'out="${MARS_UI_BUILD_DIR:-$HOME/.cache/mars/ui-build}" && cd ui && ! /usr/lib/qt6/bin/qmllint @"$out/.rcc/qmllint/mars-ui.rsp" --compiler warning 2>&1 | grep "arguments, but"'
-step "calculator engine" bash -c 'out="${MARS_UI_BUILD_DIR:-$HOME/.cache/mars/ui-build}" && cmake -S ui -B "$out" -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build "$out" --target mars-calculator-check mars-calculator-tex-check mars-calculator-window-check && "$out/calculator/mars-calculator-check" -silent && "$out/calculator/mars-calculator-tex-check" -silent && "$out/calculator/mars-calculator-window-check" -silent'
-step "calculator update rule" bash -c 'out="${MARS_UI_BUILD_DIR:-$HOME/.cache/mars/ui-build}" && cmake -S ui -B "$out" -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build "$out" --target mars-calculator-update-check && "$out/mars-calculator-update-check" -silent'
-step "saved look" bash -c 'out="${MARS_UI_BUILD_DIR:-$HOME/.cache/mars/ui-build}/saved-look-check" && cmake -S ui/tests/savedlook -B "$out" -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build "$out" && "$out/mars-saved-look-check" -silent'
-if command -v clang-format >/dev/null; then
-  step "c++ format" bash -c 'clang-format --dry-run -Werror ui/src/*/*.cpp ui/src/*/*.h ui/src/*.cpp ui/calculator/*.cpp ui/calculator/*.h'
-else
-  echo "== c++ format: skipped, clang-format is not installed"
+if [[ $ui ]]; then
+  step "qml lint" bash -c 'out="${MARS_UI_BUILD_DIR:-$HOME/.cache/mars/ui-build}" && cmake -S ui -B "$out" -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build "$out" --target all_qmllint'
+  step "qml calls pass every argument" bash -c 'out="${MARS_UI_BUILD_DIR:-$HOME/.cache/mars/ui-build}" && cd ui && ! /usr/lib/qt6/bin/qmllint @"$out/.rcc/qmllint/mars-ui.rsp" --compiler warning 2>&1 | grep "arguments, but"'
+  step "calculator engine" bash -c 'out="${MARS_UI_BUILD_DIR:-$HOME/.cache/mars/ui-build}" && cmake -S ui -B "$out" -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build "$out" --target mars-calculator-check mars-calculator-tex-check mars-calculator-window-check && "$out/calculator/mars-calculator-check" -silent && "$out/calculator/mars-calculator-tex-check" -silent && "$out/calculator/mars-calculator-window-check" -silent'
+  step "calculator update rule" bash -c 'out="${MARS_UI_BUILD_DIR:-$HOME/.cache/mars/ui-build}" && cmake -S ui -B "$out" -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build "$out" --target mars-calculator-update-check && "$out/mars-calculator-update-check" -silent'
+  step "saved look" bash -c 'out="${MARS_UI_BUILD_DIR:-$HOME/.cache/mars/ui-build}/saved-look-check" && cmake -S ui/tests/savedlook -B "$out" -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build "$out" && "$out/mars-saved-look-check" -silent'
+  if command -v clang-format >/dev/null; then
+    step "c++ format" bash -c 'clang-format --dry-run -Werror ui/src/*/*.cpp ui/src/*/*.h ui/src/*.cpp ui/calculator/*.cpp ui/calculator/*.h'
+  else
+    echo "== c++ format: skipped, clang-format is not installed"
+  fi
 fi
 
+if ((${#other[@]})); then
+  echo "== not judged by this run, the full tools/check may read them:"
+  printf '   %s\n' "${other[@]}"
+fi
 if ((${#failed[@]})); then
   echo "FAILED: ${failed[*]}"
   exit 1
 fi
-echo "all checks passed"
+if [[ $scope == changed ]]; then
+  echo "the checks this change reaches passed; run the full tools/check before a push"
+else
+  echo "all checks passed"
+fi

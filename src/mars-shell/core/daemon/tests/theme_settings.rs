@@ -1231,7 +1231,7 @@ fn a_catalog_comes_from_github_once_then_from_the_cache() {
     let offline = client
         .call("wallpaper.catalog", json!({"repo": "someone/else"}))
         .unwrap();
-    assert_eq!(offline.unwrap_err().code, "unavailable");
+    assert_eq!(offline.unwrap_err().code, "unreachable");
     let bad = client
         .call("wallpaper.catalog", json!({"repo": "../walls"}))
         .unwrap();
@@ -1990,6 +1990,7 @@ fn a_named_accent_follows_only_schemes_that_offer_it() {
     let core = home.core_over("theme,settings", &home.real_prefix());
     let socket = core.socket();
     let mut client = core.client(Role::Ctl);
+    settings_opened(&mut client, &socket);
     let mocha = json!({"scheme": "catppuccin-mocha", "accent": "flamingo"});
     client.call("theme.try", mocha).unwrap().unwrap();
     client.call("settings.save", json!({})).unwrap().unwrap();

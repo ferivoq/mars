@@ -1,0 +1,42 @@
+# snapper's root config on Mars's disk layout: the undo points mars-undo makes before each
+# update. The installer writes this file as /etc/snapper/configs/root, and mars-undo does where
+# it is missing; from then on it is the machine's, and an update never changes it.
+
+# subvolume to snapshot
+SUBVOLUME="/"
+FSTYPE="btrfs"
+QGROUP=""
+
+# most of the filesystem the snapshots may use, and least of it that stays free
+SPACE_LIMIT="0.3"
+FREE_LIMIT="0.2"
+
+# a dropped undo point's number is never used again
+UNIQUE_NUMBERS="yes"
+
+# only root reads /.snapshots
+ALLOW_USERS=""
+ALLOW_GROUPS=""
+SYNC_ACL="no"
+
+BACKGROUND_COMPARISON="yes"
+
+# at most 10 undo points, down to 2 while the disk runs short
+NUMBER_CLEANUP="yes"
+NUMBER_MIN_AGE="3600"
+NUMBER_LIMIT="2-10"
+NUMBER_LIMIT_IMPORTANT="10"
+
+# none by the hour: mars-undo makes one before each update
+TIMELINE_CREATE="no"
+TIMELINE_CLEANUP="yes"
+TIMELINE_MIN_AGE="3600"
+TIMELINE_LIMIT_HOURLY="10"
+TIMELINE_LIMIT_DAILY="10"
+TIMELINE_LIMIT_WEEKLY="0"
+TIMELINE_LIMIT_MONTHLY="10"
+TIMELINE_LIMIT_QUARTERLY="0"
+TIMELINE_LIMIT_YEARLY="10"
+
+EMPTY_PRE_POST_CLEANUP="yes"
+EMPTY_PRE_POST_MIN_AGE="3600"

@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::mailbox::CmdError;
 use crate::util::root_socket::{self, PASSWORD_ASK_WITHIN, READ_WITHIN, RootFailure, Wording};
@@ -17,81 +19,184 @@ const WORDING: Wording = Wording {
     unanswered: "The firewall's helper didn't answer.",
 };
 
-pub(super) struct Watched {
-    pub(super) dir: &'static str,
-    pub(super) only_file: Option<&'static str>,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum RowKind {
+    App,
+    Port,
+    Rule,
 }
 
-pub(super) const WATCH: [Watched; 2] = [
-    Watched {
-        dir: "etc/ufw",
-        only_file: None,
-    },
-    Watched {
-        dir: "etc/default",
-        only_file: Some("ufw"),
-    },
-];
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub(super) struct Row {
+    pub(super) id: String,
+    pub(super) kind: RowKind,
+    pub(super) name: Option<String>,
+    pub(super) ports: Vec<String>,
+    pub(super) from: Vec<String>,
+    pub(super) place: String,
+    pub(super) trusted: bool,
+    pub(super) public: bool,
+    pub(super) default_public: bool,
+}
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
-pub(super) struct Allowance {
-    id: String,
-    name: Option<String>,
-    about: String,
-    ports: Vec<String>,
-    from: Vec<String>,
-    place: String,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum NetworkKind {
+    Wifi,
+    Wired,
+    Mobile,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum AlwaysPublic {
+    #[serde(rename = "")]
+    No,
+    Open,
+    NoRouter,
+    Mobile,
+    Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub(super) struct Network {
+    pub(super) id: String,
+    pub(super) kind: NetworkKind,
+    pub(super) name: String,
+    pub(super) router: String,
+    pub(super) current: bool,
+    pub(super) locked: AlwaysPublic,
+    pub(super) trusted: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub(super) struct FirewallState {
     pub(super) on: bool,
     pub(super) blocked: bool,
-    pub(super) allowed: Vec<Allowance>,
+    pub(super) decided: bool,
+    pub(super) rows: Vec<Row>,
+    pub(super) networks: Vec<Network>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Step {
+    pub(super) changes: String,
+    request: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Switches {
+    on: Option<bool>,
+    blocked: Option<bool>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum Switch {
-    On,
-    Blocked,
+enum Place {
+    Trusted,
+    Public,
 }
 
-#[derive(Debug, Clone, Copy)]
-pub(super) enum Change {
-    On,
-    Off,
-    Block,
-    Unblock,
+#[derive(Debug, Deserialize, Serialize)]
+struct Reach {
+    id: String,
+    place: Place,
+    on: bool,
 }
 
-impl Change {
-    #[must_use]
-    pub(super) fn of(switch: Switch, value: bool) -> Change {
-        match (switch, value) {
-            (Switch::On, true) => Change::On,
-            (Switch::On, false) => Change::Off,
-            (Switch::Blocked, true) => Change::Block,
-            (Switch::Blocked, false) => Change::Unblock,
+#[derive(Debug, Deserialize, Serialize)]
+struct Named {
+    id: String,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Protocol {
+    Tcp,
+    Udp,
+    Both,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+struct NewPort {
+    name: String,
+    ports: String,
+    protocol: Protocol,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+struct Nothing {}
+
+impl Step {
+    fn plain(changes: &str, request: &str) -> Step {
+        Step {
+            changes: changes.into(),
+            request: request.into(),
         }
     }
 
-    #[must_use]
-    pub(super) fn switch(self) -> Switch {
-        match self {
-            Change::On | Change::Off => Switch::On,
-            Change::Block | Change::Unblock => Switch::Blocked,
-        }
+    fn with(changes: String, verb: &str, args: &impl Serialize) -> Result<Step, CmdError> {
+        let args = serde_json::to_string(args)
+            .map_err(|error| CmdError::bad_request(error.to_string()))?;
+        Ok(Step {
+            changes,
+            request: format!("{verb} {args}"),
+        })
     }
+}
 
-    fn request(self) -> &'static str {
-        match self {
-            Change::On => "on",
-            Change::Off => "off",
-            Change::Block => "block",
-            Change::Unblock => "unblock",
+pub(super) fn steps(verb: &str, args: &Value) -> Result<Vec<Step>, CmdError> {
+    let step = match verb {
+        "firewall.set" => return Ok(switched(&read(args)?)),
+        "firewall.reach" => {
+            let reach: Reach = read(args)?;
+            Step::with(reach.id.clone(), "reach", &reach)
         }
-    }
+        "firewall.trust" | "firewall.untrust" => {
+            let network: Named = read(args)?;
+            let verb = if verb == "firewall.trust" {
+                "trust"
+            } else {
+                "untrust"
+            };
+            Step::with(network.id.clone(), verb, &network)
+        }
+        "firewall.allow" => Step::with("allow".into(), "allow", &read::<NewPort>(args)?),
+        "firewall.remove" => {
+            let row: Named = read(args)?;
+            Step::with(row.id.clone(), "remove", &row)
+        }
+        "firewall.defaults" => Step::with("defaults".into(), "defaults", &Nothing {}),
+        _ => return Err(CmdError::unknown(format!("no command {verb}"))),
+    };
+    Ok(vec![step?])
+}
+
+fn read<A: DeserializeOwned>(args: &Value) -> Result<A, CmdError> {
+    serde_json::from_value(args.clone()).map_err(|error| CmdError::bad_request(error.to_string()))
+}
+
+fn switched(wanted: &Switches) -> Vec<Step> {
+    let blocked = wanted
+        .blocked
+        .map(|blocked| Step::plain("blocked", if blocked { "block" } else { "unblock" }));
+    let on = wanted
+        .on
+        .map(|on| Step::plain("on", if on { "on" } else { "off" }));
+    blocked.into_iter().chain(on).collect()
+}
+
+pub(super) fn trust(network: &str) -> Result<Vec<Step>, CmdError> {
+    steps("firewall.trust", &serde_json::json!({ "id": network }))
+}
+
+pub(super) fn open_everywhere(row: &str) -> Result<Vec<Step>, CmdError> {
+    steps(
+        "firewall.reach",
+        &serde_json::json!({"id": row, "place": Place::Public, "on": true}),
+    )
 }
 
 pub(super) struct RootHalf {
@@ -119,9 +224,9 @@ impl RootHalf {
         })
     }
 
-    pub(super) fn change(&self, steps: &[Change]) -> Result<(), CmdError> {
+    pub(super) fn change(&self, steps: &[Step]) -> Result<(), CmdError> {
         for step in steps {
-            root_socket::asked(&self.root.join(SOCKET), step.request(), PASSWORD_ASK_WITHIN)
+            root_socket::asked(&self.root.join(SOCKET), &step.request, PASSWORD_ASK_WITHIN)
                 .map_err(|failure| refusal(&failure))?;
         }
         Ok(())

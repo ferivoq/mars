@@ -1,0 +1,16 @@
+name = "Bose"
+summary = "Listening modes, noise cancellation, equalizer and battery."
+devices = "Bose headphones and earbuds"
+wake = "devices"
+commands = ["set", "retry"]
+
+[topics]
+bose = "state"
+
+[uses]
+topics = ["bluetooth.devices"]
+
+[[ui]]
+name = "page"
+file = "BosePage.qml"
+layer = "device"

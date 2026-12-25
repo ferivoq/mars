@@ -5,7 +5,8 @@ use whatsapp_rust::prelude::*;
 use whatsapp_rust::proto_helpers::{build_quote_context, build_quote_context_with_info};
 use whatsapp_rust::waproto::codec;
 
-use super::{LOOKUP, Wa, actions, is_group, links, mentions, send_in};
+use super::{LOOKUP, Wa, actions, is_group, jid, links, mentions, send_in};
+use crate::bus::PrivateReply;
 use crate::store::{self, Message, Shown, status};
 
 struct Outgoing<'a> {
@@ -40,22 +41,55 @@ pub(super) async fn send(
     reply_to: &str,
     preview: bool,
 ) -> Result<String> {
-    let to: Jid = chat
-        .parse()
-        .map_err(|e| anyhow!("bad chat id {chat}: {e}"))?;
-    let client = wa.client()?;
+    let to = jid(chat)?;
     let outgoing = Outgoing {
         chat,
         to: &to,
         text,
         reply_to,
     };
-    let mut draft = draft_of(wa, client, &outgoing)?;
-    mentions::mark(client, &to, &mut draft.message, text).await;
+    let draft = draft_of(wa, wa.client()?, &outgoing)?;
+    send_draft(wa, &outgoing, draft, preview).await
+}
+
+pub(super) async fn reply_privately(
+    wa: &Wa,
+    chat: &str,
+    reply: PrivateReply<'_>,
+) -> Result<String> {
+    let to = jid(chat)?;
+    let outgoing = Outgoing {
+        chat,
+        to: &to,
+        text: reply.text,
+        reply_to: reply.message,
+    };
+    let original = wa
+        .store
+        .message(reply.group, reply.message)?
+        .filter(|original| !original.me && original.kind != "deleted")
+        .ok_or_else(|| anyhow!("the message you're replying to is gone"))?;
+    let draft = Draft {
+        quoted: store::preview(&original.text),
+        quoted_id: String::new(),
+        ..answer_across(wa, reply.group, &original, &outgoing)?
+    };
+    send_draft(wa, &outgoing, draft, reply.preview).await
+}
+
+async fn send_draft(
+    wa: &Wa,
+    outgoing: &Outgoing<'_>,
+    mut draft: Draft,
+    preview: bool,
+) -> Result<String> {
+    let Outgoing { chat, to, text, .. } = *outgoing;
+    let client = wa.client()?;
+    mentions::mark(client, to, &mut draft.message, text).await;
     if preview {
         attach_preview(wa, client, text, &mut draft).await?;
     }
-    let sent = send_in(wa, client, chat, to, draft.message).await?;
+    let sent = send_in(wa, client, chat, to.clone(), draft.message).await?;
     let id = sent.message_id.to_string();
     let message = Message {
         chat,
@@ -121,34 +155,46 @@ fn answer_in_chat(
 }
 
 fn answer_status(wa: &Wa, post: &Shown, outgoing: &Outgoing<'_>) -> Result<Draft> {
-    let content = actions::content(wa, store::STATUS_CHAT, post)?;
-    let poster: Jid = post
-        .sender
-        .parse()
-        .map_err(|e| anyhow!("bad status sender {}: {e}", post.sender))?;
-    let status_chat: Jid = store::STATUS_CHAT.parse().map_err(|e| anyhow!("{e}"))?;
     let said = store::preview(&post.text);
     let quoted = if said.is_empty() {
         "Status".to_string()
     } else {
         format!("Status · {said}")
     };
-    let answer = wa::Message::text_with_context(
-        outgoing.text,
-        build_quote_context_with_info(
-            outgoing.reply_to,
-            &poster,
-            &status_chat,
-            outgoing.to,
-            &content,
-        ),
-    );
+    Ok(Draft {
+        quoted,
+        quoted_id: outgoing.reply_to.to_string(),
+        ..answer_across(wa, store::STATUS_CHAT, post, outgoing)?
+    })
+}
+
+fn answer_across(wa: &Wa, from: &str, original: &Shown, outgoing: &Outgoing<'_>) -> Result<Draft> {
+    let content = actions::content(wa, from, original)?;
+    let answer = quoting_across(outgoing, from, &original.sender, &content)?;
     Ok(Draft {
         kept: Some(codec::message_to_vec(&answer)),
         message: answer,
-        quoted,
-        quoted_id: outgoing.reply_to.to_string(),
+        quoted: String::new(),
+        quoted_id: String::new(),
     })
+}
+
+fn quoting_across(
+    outgoing: &Outgoing<'_>,
+    from: &str,
+    sender: &str,
+    content: &wa::Message,
+) -> Result<wa::Message> {
+    Ok(wa::Message::text_with_context(
+        outgoing.text,
+        build_quote_context_with_info(
+            outgoing.reply_to,
+            &jid(sender)?,
+            &jid(from)?,
+            outgoing.to,
+            content,
+        ),
+    ))
 }
 
 async fn attach_preview(wa: &Wa, client: &Client, text: &str, draft: &mut Draft) -> Result<()> {
@@ -159,4 +205,30 @@ async fn attach_preview(wa: &Wa, client: &Client, text: &str, draft: &mut Draft)
         draft.kept = Some(codec::message_to_vec(&draft.message));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_private_reply_names_the_group_and_who_wrote_there() {
+        let chat = "111@lid";
+        let to = jid(chat).unwrap();
+        let outgoing = Outgoing {
+            chat,
+            to: &to,
+            text: "I do",
+            reply_to: "M1",
+        };
+        let content = wa::Message::text("Who has the tent?");
+        let answer = quoting_across(&outgoing, "222@g.us", chat, &content).unwrap();
+        let sent = answer.extended_text_message.as_option().unwrap();
+        assert_eq!(sent.text.as_deref(), Some("I do"));
+        let context = sent.context_info.as_option().unwrap();
+        assert_eq!(context.stanza_id.as_deref(), Some("M1"));
+        assert_eq!(context.remote_jid.as_deref(), Some("222@g.us"));
+        assert_eq!(context.participant.as_deref(), Some(chat));
+        assert!(context.quoted_message.is_set());
+    }
 }

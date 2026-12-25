@@ -1,0 +1,25 @@
+---
+const rows: [string, string][] = [
+	["Packages", "3"],
+	["Download", "142 MB"],
+	["Space left after", "41 GB"],
+	["Restart", "Not needed"],
+];
+---
+
+<div class="flex h-full items-center justify-center px-5">
+	<div class="squircle w-full max-w-[17rem] rounded-[14px] bg-glass p-3 ring-1 ring-dust/12 ring-inset">
+		<p class="text-[0.875rem] font-medium text-dust">Install Krita</p>
+		<dl class="mt-2 flex flex-col gap-1 text-[0.75rem]">
+			{rows.map(([name, value]) => (
+				<div class="flex justify-between gap-3">
+					<dt class="text-dust-3">{name}</dt>
+					<dd class="text-dust-2 tabular-nums">{value}</dd>
+				</div>
+			))}
+		</dl>
+		<span class="squircle mt-3 flex h-7 items-center justify-center rounded-[8px] bg-sky text-[0.75rem] font-medium text-space">
+			Install…
+		</span>
+	</div>
+</div>

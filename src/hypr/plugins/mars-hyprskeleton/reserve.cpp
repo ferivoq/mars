@@ -1,5 +1,6 @@
 // Reservations: the layout slot kept for a launch, its card, and the claim by the window that opens.
 #include "reserve.hpp"
+#include "pointer.hpp"
 #include "draw.hpp"
 #include "focus.hpp"
 #include "hooks.hpp"
@@ -75,6 +76,8 @@ void drop(const std::string& token, bool relayout) {
     const bool PLACED = TARGET ? TARGET->space() && TARGET->workspace() : !!IT->workspace();
     g_reservations.erase(IT);
     letFocusGo(CARD, relayout);
+    if (CARD && CARD->floating)
+        refreshPointerSoon();
     if (relayout && PLACED) {
         if (TARGET)
             g_layoutManager->removeTarget(TARGET->self());
@@ -134,13 +137,22 @@ PHLWORKSPACE workspaceNamed(const std::string& name) {
     return MON->m_activeSpecialWorkspace ? MON->m_activeSpecialWorkspace : MON->m_activeWorkspace;
 }
 
+std::vector<CBox> floatingCards(const PHLWORKSPACE& ws, const SP<SCard>& except) {
+    std::vector<CBox> boxes;
+    for (const auto& r : g_reservations)
+        if (const auto CARD = r.card.lock(); r.floating && CARD && CARD != except && CARD->workspace.lock() == ws)
+            boxes.push_back(CARD->box.copy().expand(-borderSize()));
+    return boxes;
+}
+
 std::expected<SPlace, std::string> placeFor(const SLaunch& launch) {
     const auto WS = workspaceNamed(launch.workspace);
     if (!WS || !WS->m_monitor)
         return std::unexpected("no such workspace");
     if (!WS->space())
         return std::unexpected("workspace has no layout");
-    if (Fullscreen::controller()->hasFullscreen(WS, std::nullopt))
+    const auto COVERED_BY = Fullscreen::controller()->getFullscreenModes(WS, std::nullopt).internal;
+    if (COVERED_BY == Fullscreen::FSMODE_FULLSCREEN)
         return std::unexpected("workspace has a fullscreen window");
     SPlace place{.ws = WS, .plan = {}, .floatBox = {}};
     if (!launch.appClass.empty()) {
@@ -150,11 +162,13 @@ std::expected<SPlace, std::string> placeFor(const SLaunch& launch) {
         place.plan = *FOUND;
     }
     if (place.plan.floating) {
-        const auto BOX = floatingBox(place.plan, WS);
+        const auto BOX = floatingBox(place.plan, WS, floatingCards(WS, nullptr));
         if (!BOX)
             return std::unexpected(BOX.error());
         place.floatBox = *BOX;
-    } else if (!isDwindle(WS->space()) && !isScrolling(WS->space()))
+    } else if (COVERED_BY != Fullscreen::FSMODE_NONE)
+        return std::unexpected("tiles under a maximized window");
+    else if (!isDwindle(WS->space()) && !isScrolling(WS->space()))
         return std::unexpected("layout is neither dwindle nor scrolling");
     return place;
 }
@@ -194,6 +208,7 @@ void show(const std::string& token, const SPlace& place, bool delayed) {
         r->floating    = place.plan;
         r->floatArea   = WS->space()->workArea(true);
         setHooks(true, true);
+        refreshPointerSoon();
         post(std::format("reserved,{},{},floating", token, boxText(place.floatBox)));
     } else {
         r->floating.reset();
@@ -335,6 +350,8 @@ void onOpenEarly(PHLWINDOW w) {
             });
             CARD->claimed = true;
             CARD->handoff = w;
+            if (CARD->floating)
+                refreshPointerSoon();
             if (CARD->floating || isScrolling(WT->space())) {
                 CARD->landing  = true;
                 g_landingCheck = g_pEventLoopManager->doLaterLock([] { checkLandings(); });
@@ -361,7 +378,7 @@ void refreshFloating() {
         if (AREA == r.floatArea)
             continue;
         r.floatArea    = AREA;
-        const auto BOX = floatingBox(*r.floating, WS);
+        const auto BOX = floatingBox(*r.floating, WS, floatingCards(WS, CARD));
         if (!BOX) {
             r.lost = lost = true;
             continue;

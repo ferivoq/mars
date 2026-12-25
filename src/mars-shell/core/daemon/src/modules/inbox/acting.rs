@@ -16,6 +16,7 @@ pub(super) enum Acted {
     Opened(&'static str),
     Named(&'static str),
     Drafted(&'static str),
+    NumberRead(Value),
     Done,
 }
 
@@ -91,6 +92,61 @@ impl Request {
     }
 }
 
+fn send_call(
+    key: &ChatKey,
+    words: Words,
+    reply_to: &str,
+    outgoing: Outgoing,
+) -> (&'static str, Vec<Value>) {
+    let chat = Value::from(key.chat.clone());
+    match outgoing {
+        Outgoing::Text { preview } => (
+            "SendText",
+            vec![chat, words.as_sent.into(), reply_to.into(), preview.into()],
+        ),
+        Outgoing::Private { group, preview, .. } => (
+            "ReplyPrivately",
+            vec![
+                chat,
+                words.as_sent.into(),
+                group.into(),
+                reply_to.into(),
+                preview.into(),
+            ],
+        ),
+        Outgoing::Reply { in_chat } => (
+            "SendReply",
+            vec![
+                chat,
+                key.parent.clone().into(),
+                words.as_sent.into(),
+                in_chat.into(),
+            ],
+        ),
+        Outgoing::File { path } => ("SendFile", vec![chat, path.into(), words.as_sent.into()]),
+        Outgoing::ReplyFile { path, in_chat } => (
+            "SendReplyFile",
+            vec![
+                chat,
+                key.parent.clone().into(),
+                path.into(),
+                words.as_sent.into(),
+                in_chat.into(),
+            ],
+        ),
+        Outgoing::Mail { everyone, files } => (
+            "Reply",
+            vec![
+                chat,
+                reply_to.into(),
+                words.as_sent.into(),
+                everyone.into(),
+                files.into(),
+            ],
+        ),
+    }
+}
+
 impl Reader {
     pub(super) fn act(&mut self, cmd: Cmd) {
         if let Err(refused) = self.ctx.acting() {
@@ -110,6 +166,12 @@ impl Reader {
         }
     }
 
+    fn has_chats(&self, service: &str) -> bool {
+        self.daemons
+            .get(service)
+            .is_none_or(|daemon| daemon.service.has_chats())
+    }
+
     fn request_for(&mut self, cmd: &Cmd) -> Result<Request, CmdError> {
         match cmd.verb.as_str() {
             "inbox.send" => self.send(cmd),
@@ -122,6 +184,9 @@ impl Reader {
                 "CancelMedia",
                 vec![arg(cmd, "message").into()],
             )),
+            "inbox.call_start" if !self.has_chats(&arg(cmd, "service")) => Err(
+                CmdError::bad_request("service: no chats to call; use inbox.call_number".into()),
+            ),
             "inbox.view_status" => self.view_status(cmd),
             "inbox.mute_status" => mute_status(cmd),
             "inbox.media" => {
@@ -180,14 +245,20 @@ impl Reader {
         }
         let words = message_acts::words_of(&typed, cmd.args.get("mentions"));
         let key = arg_key(cmd);
+        let preview = flag(cmd, "preview").unwrap_or(true);
+        let group = arg(cmd, "group");
         let outgoing = if key.is_replies() {
             Outgoing::Reply {
                 in_chat: flag(cmd, "in_chat").unwrap_or(false),
             }
-        } else {
-            Outgoing::Text {
-                preview: flag(cmd, "preview").unwrap_or(true),
+        } else if !group.is_empty() {
+            Outgoing::Private {
+                group,
+                quoted: arg(cmd, "quoted"),
+                preview,
             }
+        } else {
+            Outgoing::Text { preview }
         };
         Ok(self.sending(&key, words, &arg(cmd, "reply_to"), outgoing))
     }
@@ -242,43 +313,7 @@ impl Reader {
             self.publish_conversation(key);
             self.first_frame_for(key, sending, &outgoing);
         }
-        let chat = Value::from(key.chat.clone());
-        let (method, args) = match outgoing {
-            Outgoing::Text { preview } => (
-                "SendText",
-                vec![chat, words.as_sent.into(), reply_to.into(), preview.into()],
-            ),
-            Outgoing::Reply { in_chat } => (
-                "SendReply",
-                vec![
-                    chat,
-                    key.parent.clone().into(),
-                    words.as_sent.into(),
-                    in_chat.into(),
-                ],
-            ),
-            Outgoing::File { path } => ("SendFile", vec![chat, path.into(), words.as_sent.into()]),
-            Outgoing::ReplyFile { path, in_chat } => (
-                "SendReplyFile",
-                vec![
-                    chat,
-                    key.parent.clone().into(),
-                    path.into(),
-                    words.as_sent.into(),
-                    in_chat.into(),
-                ],
-            ),
-            Outgoing::Mail { everyone, files } => (
-                "Reply",
-                vec![
-                    chat,
-                    reply_to.into(),
-                    words.as_sent.into(),
-                    everyone.into(),
-                    files.into(),
-                ],
-            ),
-        };
+        let (method, args) = send_call(key, words, reply_to, outgoing);
         Request {
             service: key.service.clone(),
             method,
@@ -433,6 +468,14 @@ impl Reader {
                 if let Err(why) = &answer {
                     log::info!("inbox: a draft change didn't reach the account: {why}");
                 }
+            }
+            Acted::NumberRead(mut read) => {
+                if let Ok(Value::String(name)) = answer
+                    && !name.is_empty()
+                {
+                    read["name"] = name.into();
+                }
+                return reply.ok(read);
             }
             Acted::Done => {}
         }

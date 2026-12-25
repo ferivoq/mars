@@ -269,3 +269,6 @@ modifiers, added }` that hypr/shortcuts.lua reads with `loadfile(path, "t", {})`
   (hypr/bindings/tiling.lua, `mars_bind_workspace_keys`) make the same map in Lua. The topic is None when Hyprland has no such monitor
   (the bar isn't there; the topic is left as it was). Goldens: `core/goldens/bar.jsonl`.
 - Until the first queries answer, the topics stay not ready.
+- Hyprland's request socket queues 10 connections and refuses the rest at once (EAGAIN), so
+  `socket.rs` opens at most 4 at a time for the whole core; waiting for a turn counts toward the
+  question's time limit. Several questions of one reader go in one `query_each`.

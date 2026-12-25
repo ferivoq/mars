@@ -39,6 +39,9 @@ What a control or page asked core, what is out, and what came back. Nothing here
   (`watch`/`unwatch` per key): a page of tiles neither copies the map nor re-reads it per
   arrival. Whole-map readers (`replyOf`, `failureOf` in a binding) follow `replies`, changed in
   place.
+- A failure with the code `unreachable` means a server on the web didn't answer: `unreached` is
+  true while the last answer to any ask was that, and `askAgain()` asks for exactly those again.
+  `unavailable` is not that: it is also a module that is restarting.
 - A reply names files core may delete later (a cache budget), while the UI still holds the
   path: `lost()` (the file failed to load) drops the reply and asks once more; `loaded()` (it
   showed) allows the next loss to ask again. Without that reset a picture lost twice in a

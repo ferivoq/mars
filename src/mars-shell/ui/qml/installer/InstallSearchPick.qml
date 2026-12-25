@@ -11,11 +11,12 @@ FocusScope {
     required property string noun
     required property string name
     property var matches: (entry, query) => false
+    property var search: query => entries.filter(entry => pick.matches(entry, query))
     property var idOf: entry => entry.id
     property var titleOf: entry => entry.name
     property var captionOf: entry => ""
     readonly property string query: searchField.text.trim().toLowerCase()
-    readonly property var found: query === "" ? suggested : entries.filter(entry => pick.matches(entry, pick.query))
+    readonly property var found: query === "" ? suggested : pick.search(pick.query)
     readonly property var shown: found.slice(0, Tokens.installerPickShown)
     readonly property bool topMatchWaits: query !== "" && shown.length > 0 && !shown.some(entry => pick.idOf(entry) === pick.chosen)
     readonly property alias field: searchField

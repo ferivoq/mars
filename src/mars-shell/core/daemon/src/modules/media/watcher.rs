@@ -7,7 +7,6 @@ use serde_json::json;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
-use super::beat::Beats;
 use super::cover::Covers;
 use super::hidden::EndpointPids;
 use super::lyrics_lookup::{LyricsAnswer, LyricsLookup, Prefetch};
@@ -63,7 +62,6 @@ pub(super) struct Watcher {
     pub(super) covers: Covers,
     pub(super) prefs: SavedPrefs,
     pub(super) music_wallpaper: Option<String>,
-    pub(super) beats: Beats,
 }
 
 impl Watcher {
@@ -105,7 +103,6 @@ impl Watcher {
             covers,
             prefs,
             music_wallpaper: None,
-            beats: Beats::default(),
         })
     }
 
@@ -158,7 +155,7 @@ impl Watcher {
                     let surfaces = Surfaces::of(&shown_rx.borrow());
                     self.surfaces_changed(surfaces).await;
                 }
-                levels = self.wave.next_levels() => self.levels_heard(levels),
+                levels = self.wave.next_levels() => self.ctx.val(WAVE_TOPIC, json!(levels)),
                 () = self.streams.changed() => self.publish().await,
                 () = self.covers.finished() => self.publish().await,
                 () = self.prefs.changed() => self.prefs.save_if_changed(&self.ctx.hub).await,
@@ -187,8 +184,7 @@ impl Watcher {
             drawn.then_some(Pace::Wave)
         };
         let wanted = pace.filter(|_| self.chosen_is_playing());
-        match self.wave.run(wanted, &self.runtime) {
-            wave::Change::Started => self.beats.forget(),
+        match self.wave.run(wanted, &self.runtime, &self.ctx) {
             wave::Change::Silenced => self.ctx.val(WAVE_TOPIC, json!(wave::SILENT)),
             wave::Change::None => {}
         }

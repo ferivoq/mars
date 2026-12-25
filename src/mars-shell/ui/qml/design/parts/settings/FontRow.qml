@@ -17,7 +17,14 @@ SettingsRow {
     signal removed()
 
     property bool seen: false
+    property bool unreached: false
+    property int attempt: 0
     readonly property string shownFace: source === "" ? family : loaded.status === FontLoader.Ready ? loaded.name : ""
+
+    function loadAgain(): void {
+        if (loaded.status === FontLoader.Error)
+            attempt += 1
+    }
 
     onNearChanged: seen = seen || near
     Component.onCompleted: seen = near
@@ -76,7 +83,13 @@ SettingsRow {
     }
     FontLoader {
         id: loaded
-        source: row.seen ? row.source : ""
+        source: !row.seen ? "" : row.attempt === 0 ? row.source : `${row.source}#${row.attempt}`
+        onStatusChanged: {
+            if (status === FontLoader.Error)
+                row.unreached = true
+            else if (status === FontLoader.Ready)
+                row.unreached = false
+        }
     }
     Pending { id: waiting; active: row.applying || loaded.status === FontLoader.Loading }
 }

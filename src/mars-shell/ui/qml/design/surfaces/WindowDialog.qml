@@ -17,6 +17,9 @@ FocusScope {
 
     readonly property int underMenus: 900
     readonly property int buttonsAbove: 18
+    readonly property int windowEdge: 16
+    readonly property real bodyMost: Math.max(0, Window.height - 2 * (windowEdge + glass.inset) - heading.height - buttonLine.height - 2 * Tokens.fieldGap)
+    readonly property real cardMost: Math.max(0, Window.width - 2 * (windowEdge + glass.inset))
 
     function open(): void {
         const window = Window.window
@@ -89,6 +92,7 @@ FocusScope {
         fitsCard: true
         holdAt: Qt.point(0.5, 0.5)
         Glass {
+            id: glass
             padded: true
             inset: Tokens.settingsCardPad + Tokens.pad
             ground: 1
@@ -96,6 +100,7 @@ FocusScope {
                 width: dialog.cardWidth
                 spacing: Tokens.fieldGap
                 Txt {
+                    id: heading
                     width: parent.width
                     role: "title"
                     wrapMode: Text.Wrap
@@ -107,6 +112,7 @@ FocusScope {
                     spacing: Tokens.fieldGap
                 }
                 Item {
+                    id: buttonLine
                     width: parent.width
                     height: dialog.buttonsAbove + Math.max(buttonRow.height, leadingRow.height)
                     Row {
@@ -125,6 +131,6 @@ FocusScope {
                 }
             }
         }
-        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; z: -1 }
+        MouseArea { anchors.fill: glass; acceptedButtons: Qt.AllButtons; z: -1 }
     }
 }

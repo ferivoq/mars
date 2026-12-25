@@ -7,9 +7,9 @@ use serde_json::Value;
 use thiserror::Error;
 
 use super::info::{
-    self, CHARGE_TYPE_CUSTOM, CHARGE_TYPE_STANDARD, ChargeTypes, FULL, FirmwareSwitch, PoweredBy,
+    self, CHARGE_TYPE_CUSTOM, CHARGE_TYPE_STANDARD, ChargeTypes, FULL, FirmwareSwitch,
 };
-use super::sys::{self, CHARGE_START, CHARGE_TYPES, ModeSource, PROFILE, ROOT_SOCKET, Sys};
+use super::sys::{self, CHARGE_START, CHARGE_TYPES, ModeSource, PROFILE, Sys};
 use crate::util::root_socket::{self, RootFailure};
 use crate::util::sysfs;
 
@@ -66,7 +66,7 @@ fn no_limit_file() -> RootFailure {
 
 impl Sys {
     pub(super) fn write(&self, file: &Path, value: &str) -> Result<(), RootFailure> {
-        let socket = self.path(ROOT_SOCKET);
+        let socket = self.path(mars_power_state::ROOT_SOCKET);
         if socket.exists() {
             let request = format!("{} {value}", file.display());
             return root_socket::asked(&socket, &request, ROOT_ANSWER_WITHIN);
@@ -113,9 +113,7 @@ impl Sys {
         {
             self.set_energy_preference_where_allowed(preference);
         }
-        if powered_by == PoweredBy::Battery {
-            self.save_state(vec![("profile", profile.into())])?;
-        }
+        self.save_state(vec![(powered_by.kept_mode_key(), profile.into())])?;
         Ok(())
     }
 

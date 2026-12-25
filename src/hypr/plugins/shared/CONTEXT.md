@@ -25,6 +25,15 @@ thrown Now Playing card and a thrown window land and move by one rule; its `Card
 the plugin's shrinking desktop sit at the same rectangles on every frame. Keep them free of
 Hyprland and hyprutils headers.
 
+## A failed init
+
+Hyprland unloads a plugin whose `PLUGIN_INIT` throws without calling `PLUGIN_EXIT`. Hooks,
+listeners and `doLaterLock`s go by themselves, but a timer given to `addTimer` stays in the event
+loop, which then drops it through the unmapped plugin and crashes. So `addTimer` comes after the
+last thing in init that can throw, or a `catch` removes it. `createHook` always throws once
+pacman has replaced Hyprland's file under the running session. `rig/failed-load` loads built
+plugins in that state.
+
 ## Using it
 
 A plugin's Makefile adds `-I../shared` to `CXXFLAGS` and
@@ -44,7 +53,8 @@ every error message.
 | `mars_hypr/spring_curve.hpp` | `springCurve(spring, span)` (hyprutils `SSpringCurve`, also for stepping a value per frame with `advanceSpring`); no private access, so any `.cpp` may include it |
 | `mars_hypr/spring.hpp` | everything in `spring_curve.hpp`, plus `registerSpring(name, spring, span)`, `springConfig(values, curve)`, `startSpring(var, from, goal, config, velocity)` |
 | `mars_hypr/icon_rect.hpp` | `iconRectOf("x,y,w,h")`: a dock icon's rect as core writes it for a plugin (`IconRect`'s `Display`, `core/daemon/src/util/icon_rect.rs`); mars-float's `targets`, mars-hyprskeleton's `from` |
-| `mars_hypr/float_place.hpp` | where mars-float puts a new window of an app (`arrivalBox`: remembered place from `float-places`, else the middle, cascaded off the app's newest window) and the file's path and line format; mars-hyprskeleton draws its floating card from the same rule |
+| `mars_hypr/float_place.hpp` | where mars-float puts a new window of an app (`preferredBox`: remembered place from `float-places`, else the middle; `arrivalBox`: cascaded off the app's newest window, then stepped until it hides none of `showingParts`, the parts of the workspace's windows that can be seen) and the file's path and line format; mars-hyprskeleton draws its floating card from the same rule |
+| `mars_hypr/above_windows.hpp` | `aboveWindowsAt(pos)`: whether the lock screen, captured input or a layer above the windows (`coveredByLayer`) has the pointer there; mars-float's window buttons, mars-hyprskeleton's floating cards |
 | `mars_hypr/throw.hpp` | `SVec`, `SRect`, `aim(thrown, velocity, area, params)` (drop, glide or park), `restFor(spot, size, area)`, `SAimParams` defaults, `THROW_OVERSHOOT_PX`; std only |
 | `mars_hypr/release_speed.hpp` | `CReleaseSpeed`: pointer samples in, velocity at release out; std only |
 | `mars_hypr/pinch.hpp` | pinching into the overview: `grid` (the cards), `camera` + `holdOffset` + `placed` (where a card is drawn), `zoomAt`/`gripAt`/`fadeAt` and `settle` (the state over time), `slotOf` (the active card), `SShared` + `publish`/`read` (the state file); std only |

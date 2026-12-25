@@ -47,14 +47,16 @@ void RatesNoteCheck::cleanupTestCase()
 void RatesNoteCheck::datesTheRates()
 {
     const QDate today(2026, 12, 1);
-    QCOMPARE(ratesNote(today, today), u"Rates from today"_s);
-    QCOMPARE(ratesNote(QDate(2026, 11, 28), today), u"Rates from 28 Nov"_s);
-    QCOMPARE(ratesNote(QDate(2025, 12, 31), QDate(2026, 1, 1)), u"Rates from 31 Dec 2025"_s);
+    QCOMPARE(ratesNote(today, today, false), u"Rates from today"_s);
+    QCOMPARE(ratesNote(QDate(2026, 11, 28), today, false), u"Rates from 28 Nov"_s);
+    QCOMPARE(ratesNote(QDate(2025, 12, 31), QDate(2026, 1, 1), false), u"Rates from 31 Dec 2025"_s);
+    QCOMPARE(ratesNote(QDate(2026, 11, 28), today, true), u"Rates from Nov 28"_s);
+    QCOMPARE(ratesNote(QDate(2025, 12, 31), QDate(2026, 1, 1), true), u"Rates from Dec 31, 2025"_s);
 }
 
 void RatesNoteCheck::nothingWithoutRates()
 {
-    QCOMPARE(ratesNote(QDate(), QDate(2026, 12, 1)), QString());
+    QCOMPARE(ratesNote(QDate(), QDate(2026, 12, 1), false), QString());
 }
 
 void RatesNoteCheck::entryNotesTheLiveRates()
@@ -63,7 +65,7 @@ void RatesNoteCheck::entryNotesTheLiveRates()
     const QDate rates = QDate::currentDate().addDays(-3);
     entry.setText(kConversion);
     entry.setLive(converted(kConversion, rates));
-    QCOMPARE(entry.ratesNote(), ratesNote(rates, QDate::currentDate()));
+    QCOMPARE(entry.ratesNote(), ratesNote(rates, QDate::currentDate(), false));
     entry.setText(u"5 ft to cm"_s);
     QCOMPARE(entry.ratesNote(), QString());
 }
@@ -76,9 +78,9 @@ void RatesNoteCheck::entryKeepsTheCommittedRates()
     QVERIFY(entry.typed(Qt::Key_Return, u"\r"_s));
     entry.answered(converted(kConversion, rates));
     QVERIFY(entry.committed());
-    QCOMPARE(entry.ratesNote(), ratesNote(rates, QDate::currentDate()));
+    QCOMPARE(entry.ratesNote(), ratesNote(rates, QDate::currentDate(), false));
     entry.setLive({.expression = u"Ans"_s, .result = u"₹9598.30"_s});
-    QCOMPARE(entry.ratesNote(), ratesNote(rates, QDate::currentDate()));
+    QCOMPARE(entry.ratesNote(), ratesNote(rates, QDate::currentDate(), false));
 }
 
 std::unique_ptr<QObject> ratesNoteCheck()

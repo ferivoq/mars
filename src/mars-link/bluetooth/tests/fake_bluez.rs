@@ -47,6 +47,7 @@ const TAB: &str = "/org/bluez/hci0/dev_AA_AA_AA_AA_AA_01";
 const STRANGER: &str = "/org/bluez/hci0/dev_AA_AA_AA_AA_AA_02";
 const PRESENCE: &str = "0b5e8d1e-0000-4000-8000-000000000001";
 const PASSKEY: u32 = 123_456;
+const HANDS_FREE_AG: &str = "0000111f-0000-1000-8000-00805f9b34fb";
 const WAIT: Duration = Duration::from_secs(5);
 
 type Interfaces = HashMap<String, HashMap<String, OwnedValue>>;
@@ -59,6 +60,8 @@ struct Seen {
     removed: Vec<String>,
     trusted: Vec<(String, bool)>,
     hushed: Vec<(String, String)>,
+    classic_dropped: Vec<String>,
+    tethered: bool,
 }
 
 type Shared = Arc<Mutex<Seen>>;
@@ -207,6 +210,28 @@ impl Device {
     }
 }
 
+struct ClassicBearer {
+    path: String,
+    shared: Shared,
+}
+
+#[interface(name = "org.bluez.Bearer.BREDR1")]
+impl ClassicBearer {
+    fn disconnect(&self) {
+        seen(&self.shared).classic_dropped.push(self.path.clone());
+    }
+}
+
+struct Network(Shared);
+
+#[interface(name = "org.bluez.Network1")]
+impl Network {
+    #[zbus(property)]
+    fn connected(&self) -> bool {
+        seen(&self.0).tethered
+    }
+}
+
 struct Transport;
 
 #[interface(name = "org.bluez.MediaTransport1")]
@@ -272,6 +297,16 @@ async fn fake_bluez(address: &str, shared: &Shared) -> Connection {
                 shared: Arc::clone(shared),
             },
         )
+        .expect("served")
+        .serve_at(
+            TAB,
+            ClassicBearer {
+                path: TAB.into(),
+                shared: Arc::clone(shared),
+            },
+        )
+        .expect("served")
+        .serve_at(TAB, Network(Arc::clone(shared)))
         .expect("served")
         .serve_at(
             STRANGER,
@@ -519,20 +554,69 @@ async fn sound_plays_here_only_when_allowed(rig: &Rig) {
         .at(transport.as_str(), Transport)
         .await
         .expect("served");
-    until("its sound is disconnected", || {
+    until("its classic link is dropped", || {
         let seen = seen(&rig.shared);
-        let a2dp = (
-            TAB.to_owned(),
-            "0000110a-0000-1000-8000-00805f9b34fb".to_owned(),
-        );
-        seen.hushed.contains(&a2dp).then_some(())
+        seen.classic_dropped
+            .iter()
+            .any(|path| path == TAB)
+            .then_some(())
     })
     .await;
+    assert!(seen(&rig.shared).hushed.is_empty());
     rig.bluez
         .object_server()
         .remove::<Transport, _>(transport.as_str())
         .await
         .expect("removed");
+}
+
+async fn a_hands_free_link_is_dropped_without_taking_more_than_it_may(rig: &Rig) {
+    let tab = "AA:AA:AA:AA:AA:01";
+    let drops = || seen(&rig.shared).classic_dropped.len();
+    let hushed = || std::mem::take(&mut seen(&rig.shared).hushed);
+    let before = drops();
+    rig.bluetooth
+        .disconnect_hands_free(tab, true)
+        .await
+        .expect("dropped");
+    assert_eq!(drops(), before + 1);
+    assert!(hushed().is_empty());
+
+    seen(&rig.shared).tethered = true;
+    rig.bluetooth
+        .disconnect_hands_free(tab, false)
+        .await
+        .expect("left alone");
+    assert!(hushed().is_empty());
+    rig.bluetooth
+        .disconnect_hands_free(tab, true)
+        .await
+        .expect("dropped");
+    assert_eq!(drops(), before + 1);
+    assert_eq!(hushed(), [(TAB.to_owned(), HANDS_FREE_AG.to_owned())]);
+    seen(&rig.shared).tethered = false;
+
+    assert!(rig.bluetooth.allow_sound("tab", true));
+    until("the allowed tab is trusted again", || {
+        (last_trust(rig) == Some(true)).then_some(())
+    })
+    .await;
+    rig.bluetooth
+        .disconnect_hands_free(tab, false)
+        .await
+        .expect("left alone");
+    assert!(hushed().is_empty());
+    rig.bluetooth
+        .disconnect_hands_free(tab, true)
+        .await
+        .expect("dropped");
+    assert_eq!(drops(), before + 1);
+    assert_eq!(hushed(), [(TAB.to_owned(), HANDS_FREE_AG.to_owned())]);
+    assert!(rig.bluetooth.allow_sound("tab", false));
+    until("the refused tab is untrusted once more", || {
+        (last_trust(rig) == Some(false)).then_some(())
+    })
+    .await;
 }
 
 fn mouse_move() -> Report {
@@ -640,6 +724,7 @@ async fn bluetooth_reports_reach_only_the_device_that_subscribed_and_claimed() {
     let mut rig = rig().await;
     claim_the_tab(&mut rig).await;
     sound_plays_here_only_when_allowed(&rig).await;
+    a_hands_free_link_is_dropped_without_taking_more_than_it_may(&rig).await;
     reports_go_to_its_sockets_until_one_hangs_up(&rig).await;
     a_remembered_mouse_is_reached_by_broadcast(&rig).await;
 

@@ -7,8 +7,11 @@ pub mod common;
 
 use std::env;
 use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{self, Command};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -702,4 +705,149 @@ fn unreadable_state_is_kept_aside() {
         fs::read_to_string(world.state(&aside[0])).unwrap(),
         "{not json"
     );
+}
+
+#[derive(Default)]
+struct FirewallHelper {
+    decided: bool,
+    wifi: Vec<String>,
+    heard: Vec<String>,
+    garbled: bool,
+}
+
+impl FirewallHelper {
+    fn answer(&mut self, request: &str) -> String {
+        self.heard.push(request.to_string());
+        if self.garbled {
+            return "ok ?".into();
+        }
+        let (verb, args) = request.split_once(' ').unwrap();
+        let args: Value = serde_json::from_str(args).unwrap();
+        match verb {
+            "trusted" => {
+                return format!("ok {}", json!({"decided": self.decided, "wifi": self.wifi}));
+            }
+            "seed" => {
+                self.decided = true;
+                self.wifi = serde_json::from_value(args["wifi"].clone()).unwrap();
+                self.wifi.push("Joined".into());
+            }
+            "trust-wifi" if args["name"] == "Unknown" => {
+                return "Unknown isn't a saved Wi-Fi network.".into();
+            }
+            "trust-wifi" => self.wifi.push(args["name"].as_str().unwrap().into()),
+            "untrust-wifi" => self.wifi.retain(|name| args["name"] != *name),
+            _ => return "refused: not a firewall request".into(),
+        }
+        "ok".into()
+    }
+}
+
+fn firewall_of(world: &World, helper: FirewallHelper) -> Arc<Mutex<FirewallHelper>> {
+    fs::create_dir_all(world.root.join("run/mars")).unwrap();
+    fs::create_dir_all(world.root.join("var/lib/mars")).unwrap();
+    let listener = UnixListener::bind(world.root.join("run/mars/firewall.sock")).unwrap();
+    let helper = Arc::new(Mutex::new(helper));
+    let answering = Arc::clone(&helper);
+    thread::spawn(move || {
+        for caller in listener.incoming() {
+            let mut caller = caller.unwrap();
+            let mut request = String::new();
+            BufReader::new(&caller).read_line(&mut request).unwrap();
+            let answer = answering.lock().unwrap().answer(request.trim_end());
+            writeln!(caller, "{answer}").unwrap();
+        }
+    });
+    helper
+}
+
+#[test]
+fn the_firewall_takes_over_the_trusted_networks_once_and_is_followed_from_then_on() {
+    let world = World::made_up("firewall-seed");
+    fs::write(
+        world.state("vpn.json"),
+        json!({"trusted": ["Attic"], "auto": false}).to_string(),
+    )
+    .unwrap();
+    let helper = firewall_of(&world, FirewallHelper::default());
+    let _core = world.start_core();
+    let trusted_becomes = |names: &Value| {
+        eventually(Duration::from_secs(5), || {
+            world.vpn_json()["trusted"] == *names
+        });
+    };
+
+    trusted_becomes(&json!(["Attic", "Joined"]));
+    assert_eq!(
+        helper.lock().unwrap().heard[1],
+        r#"seed {"current":true,"wifi":["Attic"]}"#
+    );
+
+    helper.lock().unwrap().wifi = vec!["Office".into()];
+    fs::write(world.root.join("var/lib/mars/firewall-choices.json"), "{}").unwrap();
+    trusted_becomes(&json!(["Office"]));
+}
+
+#[test]
+fn a_vpn_that_connects_by_itself_keeps_the_joined_network_untrusted() {
+    let world = World::made_up("firewall-auto");
+    let helper = firewall_of(&world, FirewallHelper::default());
+    let _core = world.start_core();
+
+    eventually(Duration::from_secs(5), || {
+        helper
+            .lock()
+            .unwrap()
+            .heard
+            .contains(&r#"seed {"current":false,"wifi":[]}"#.to_string())
+    });
+}
+
+#[test]
+fn trusting_goes_through_the_firewall_and_its_refusal_changes_nothing() {
+    let world = World::made_up("firewall-trust");
+    let helper = firewall_of(
+        &world,
+        FirewallHelper {
+            decided: true,
+            ..FirewallHelper::default()
+        },
+    );
+    let core = world.start_core();
+    let mut c = core.client(Role::Ctl);
+
+    act(&mut c, "vpn.trust", json!({"ssid": "Cafe"})).unwrap();
+    assert_eq!(helper.lock().unwrap().wifi, ["Cafe"]);
+    assert_eq!(world.vpn_json()["trusted"], json!(["Cafe"]));
+
+    assert_eq!(
+        failure(&mut c, "vpn.trust", json!({"ssid": "Unknown"})),
+        (
+            "failed".to_string(),
+            "Unknown isn't a saved Wi-Fi network.".to_string()
+        )
+    );
+    assert_eq!(world.vpn_json()["trusted"], json!(["Cafe"]));
+
+    act(&mut c, "vpn.untrust", json!({"ssid": "Cafe"})).unwrap();
+    assert!(helper.lock().unwrap().wifi.is_empty());
+    assert!(world.vpn_json().get("trusted").is_none());
+}
+
+#[test]
+fn a_network_isnt_trusted_here_alone_when_the_firewall_cant_say_what_it_holds() {
+    let world = World::made_up("firewall-garbled");
+    let helper = firewall_of(
+        &world,
+        FirewallHelper {
+            garbled: true,
+            ..FirewallHelper::default()
+        },
+    );
+    let core = world.start_core();
+    let mut c = core.client(Role::Ctl);
+
+    failure(&mut c, "vpn.trust", json!({"ssid": "Cafe"}));
+    assert!(world.vpn_json().get("trusted").is_none());
+    assert!(helper.lock().unwrap().wifi.is_empty());
 }

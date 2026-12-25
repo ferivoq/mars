@@ -1,15 +1,8 @@
--- How input feels: [input] in ~/.config/mars/settings.toml (repeat_rate, repeat_delay,
--- sensitivity, natural_scroll_mouse, natural_scroll_touchpad, tap_to_click, scroll_speed), written
--- by Settings > Keyboard & Mouse. mars-core runs this file again (hyprctl eval dofile) after such a
--- change, so a choice applies at once. It never sets the keymap: that is input.lua's, and setting
--- it again would reset the active layout. Without a choice the pointer speed is libinput's.
+-- How input feels: [input] in ~/.config/mars/settings.toml, written by Settings > Keyboard & Mouse.
+-- mars-core runs this file again (hyprctl eval dofile) after such a change, so a choice applies at
+-- once. Without a choice the speeds are libinput's. The keymap is input.lua's; still, Hyprland sets it
+-- again when the key repeat changes, which resets the active layout, and mars-core puts that back.
 local chosen = dofile(mars_hypr_dir .. "mars-settings.lua")("input")
-
--- mars-core reads these back, so Settings shows a speed against the one this file starts from
-mars_input_defaults = {
-    sensitivity = 0,
-    scroll_speed = 0.4,
-}
 
 local function number(value, default)
     return type(value) == "number" and value or default
@@ -22,22 +15,39 @@ local function flag(value, default)
     return default
 end
 
+-- mars-core reads these back, so Settings shows a speed against the one this file starts from
+mars_input_defaults = {
+    sensitivity = 0,
+    scroll_speed = 0.4,
+    mouse_scroll_speed = 1,
+}
+
+-- One speed moved both until the touchpad got its own, so without one it keeps the mouse's
+local sensitivity = number(chosen.sensitivity, mars_input_defaults.sensitivity)
+mars_touchpad_sensitivity = number(chosen.touchpad_sensitivity, sensitivity)
+
 hl.config({
     input = {
         repeat_rate = number(chosen.repeat_rate, 40),
         repeat_delay = number(chosen.repeat_delay, 600),
 
-        -- every pointer: Hyprland has no touchpad-only speed, and mars-core's swipe tracking
-        -- reads this one. A mouse that needs its own goes in hl.device by name.
-        sensitivity = number(chosen.sensitivity, mars_input_defaults.sensitivity),
+        -- every pointer; the touchpads get theirs back below
+        sensitivity = sensitivity,
+        accel_profile = flag(chosen.mouse_acceleration, true) and "adaptive" or "flat",
+        left_handed = flag(chosen.left_handed, false),
         natural_scroll = flag(chosen.natural_scroll_mouse, false),
+        scroll_factor = number(chosen.mouse_scroll_speed, mars_input_defaults.mouse_scroll_speed),
 
         touchpad = {
             scroll_factor = number(chosen.scroll_speed, mars_input_defaults.scroll_speed),
             natural_scroll = flag(chosen.natural_scroll_touchpad, true),
             tap_to_click = flag(chosen.tap_to_click, true),
-            clickfinger_behavior = true,
+            clickfinger_behavior = not flag(chosen.right_click_corner, false),
         },
+    },
+
+    misc = {
+        middle_click_paste = flag(chosen.middle_click_paste, true),
     },
 
     gestures = {
@@ -45,5 +55,7 @@ hl.config({
         workspace_swipe_cancel_ratio = 0.3,
     },
 })
+
+dofile(mars_hypr_dir .. "touchpad-feel.lua")
 
 -- Touchpad gestures are in bindings/gestures.lua; the per-app scroll speeds in windows.lua.

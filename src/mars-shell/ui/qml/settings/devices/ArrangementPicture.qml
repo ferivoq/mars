@@ -22,6 +22,7 @@ Item {
     }
 
     ScreenStage {
+        id: stage
         width: picture.width
         height: picture.height
         things: picture.things
@@ -39,6 +40,13 @@ Item {
         x: picture.width - width - Tokens.arrangementButtonsInset
         y: Tokens.arrangementButtonsInset
         spacing: Tokens.controlGap
+        GlyphButton {
+            visible: stage.zoomed
+            filled: true
+            glyph: Tokens.glyphCollapse
+            tip: "Fit everything"
+            onClicked: stage.fitAll()
+        }
         GlyphButton {
             id: addButton
             visible: picture.turnedOff.length > 0

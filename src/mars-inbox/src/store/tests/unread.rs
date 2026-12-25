@@ -92,6 +92,9 @@ fn muted_and_archived_chats_stay_out_of_the_count() {
     assert_eq!(store.unread(), 2);
     assert!(store.muted("1@lid"));
     assert!(!store.muted("3@lid"));
+    assert!(store.is_archived("2@lid"));
+    assert!(!store.is_archived("1@lid"));
+    assert!(!store.is_archived("unknown@lid"));
     let listed: Vec<String> = store
         .chats(10, "")
         .unwrap()
@@ -100,6 +103,22 @@ fn muted_and_archived_chats_stay_out_of_the_count() {
         .collect();
     assert!(!listed.contains(&"2@lid".to_string()));
     assert_eq!(listed.len(), 3);
+}
+
+#[test]
+fn a_message_unarchives_its_chat_only_when_the_account_says_so() {
+    let store = Store::in_memory().unwrap();
+    store
+        .describe_chat("1@lid", false, ChatFacts::archived(true))
+        .unwrap();
+    assert!(!store.unarchive_for_message("1@lid").unwrap());
+    store.set_unarchives(false).unwrap();
+    assert!(!store.unarchive_for_message("1@lid").unwrap());
+    assert!(store.is_archived("1@lid"));
+    store.set_unarchives(true).unwrap();
+    assert!(store.unarchive_for_message("1@lid").unwrap());
+    assert!(!store.is_archived("1@lid"));
+    assert!(!store.unarchive_for_message("1@lid").unwrap());
 }
 
 #[test]

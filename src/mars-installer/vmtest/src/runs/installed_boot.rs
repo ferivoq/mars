@@ -211,6 +211,16 @@ fn check_facts(
     findings.expect_equal("sbctl verify", &Some(CLEAN_EXIT), &fact("sbctl_verify"));
     check_closed_to_the_network(facts, findings);
     findings.expect_equal(
+        "the first update's undo point",
+        &Some("made"),
+        &fact("undo_point"),
+    );
+    findings.expect_equal(
+        "who may look into the snapshots",
+        &Some("750 root"),
+        &fact("snapshots_mode"),
+    );
+    findings.expect_equal(
         "the account's seeded depth model",
         &Some(pinned_model()),
         &fact("seeded_model").map(str::to_owned),

@@ -214,7 +214,7 @@ class StartServices(ServiceCase):
         rig, world = self.service_world({})
         self.assertEqual(job(rig, "install", ["alice"]), 0)
         self.assertEqual(rig.said[-1], {"done": {"unchanged": False}})
-        self.assertEqual(world.calls("systemctl"), [["stop", "--quiet", "mars-store-download.service"]])
+        self.assertEqual(world.calls("systemctl"), [["stop", "--quiet", "mars-store-lists.service"]])
 
 
 class RemoveServices(ServiceCase):

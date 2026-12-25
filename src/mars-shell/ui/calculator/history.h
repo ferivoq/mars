@@ -15,6 +15,7 @@ class History : public QAbstractListModel
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged FINAL)
+    Q_PROPERTY(bool monthFirst READ monthFirst WRITE setMonthFirst NOTIFY monthFirstChanged FINAL)
 public:
     static constexpr qsizetype kKeptLines = 1000;
     static constexpr qsizetype kRewriteAfterExtra = 200;
@@ -29,12 +30,16 @@ public:
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
 
+    bool monthFirst() const { return m_monthFirst; }
+    void setMonthFirst(bool monthFirst);
+
     Q_INVOKABLE void record(const Answer &answer);
     Q_INVOKABLE void pick(int row, bool expression);
     Q_INVOKABLE void clear();
 
 Q_SIGNALS:
     void countChanged();
+    void monthFirstChanged();
     void loaded();
     void recorded();
     void insertAsked(const QString &text);
@@ -45,11 +50,13 @@ private:
     void keepWithinCap();
     void rewriteIfLong();
     void followToday();
+    void renameDays();
     QDate dayOf(int row) const;
 
     QString m_file;
     QList<HistoryLine> m_lines;
     QDate m_today;
+    bool m_monthFirst = false;
     qsizetype m_linesOnDisk = 0;
     quint64 m_generation = 0;
     QThreadPool m_disk;

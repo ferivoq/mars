@@ -10,6 +10,7 @@ struct SFocusHold {
     PHLWINDOWREF        previous;
     Time::steady_tp     since;
     std::optional<Time::steady_tp> takenAt;
+    bool                settles = true;
     SP<CEventLoopTimer> retry;
 };
 
@@ -20,7 +21,7 @@ inline UP<SEventLoopDoLaterLock> g_focusBack;
 
 SP<SCard> cardWithFocus();
 void stopHold();
-void holdFocus(const SP<SCard>& card);
+void holdFocus(const SP<SCard>& card, bool settles = true);
 PHLWINDOW endHold(const SP<SCard>& card);
 void letFocusGo(const SP<SCard>& card, bool restore);
 void giveFocusBackLater(const PHLWINDOW& w);

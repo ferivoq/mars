@@ -9,7 +9,8 @@ import support
 POLICIES = (*sorted((support.REPO / "root/usr/share/polkit-1/actions").glob("*.policy")),
             support.REPO / "src/mars-undo/com.marslinux.undo.policy")
 # only adds protection, or only reads settings with no secret in them
-YES = {"com.marslinux.firewall.protect", "com.marslinux.wifi-network.status"}
+YES = {"com.marslinux.firewall.protect", "com.marslinux.firewall.networks",
+       "com.marslinux.wifi-network.status"}
 # takes no path or command and can't weaken the machine
 KEEP = {"com.marslinux.store.install", "com.marslinux.store.update", "com.marslinux.store.repair",
         "com.marslinux.fingerprint.admin-prompts-off"}
@@ -30,6 +31,13 @@ class Policies(unittest.TestCase):
 
     def test_a_password_is_kept_only_where_listed(self):
         self.assertEqual(self.answering("auth_admin_keep"), KEEP)
+
+    def test_every_verb_of_the_store_helper_has_an_action_of_its_own(self):
+        path = support.REPO / "root/usr/share/polkit-1/actions/com.marslinux.store.policy"
+        named = {action.get("id").rpartition(".")[2]: [a.text for a in action.findall("annotate")]
+                 for action in ElementTree.parse(path).getroot().iter("action")}
+        helper = "/usr/lib/mars/root/store-helper"
+        self.assertEqual(named, {verb: [helper, verb] for verb in support.load("store-helper").VERBS})
 
     def test_every_other_answer_asks_an_admin_each_time_or_refuses(self):
         for name, defaults in self.defaults.items():

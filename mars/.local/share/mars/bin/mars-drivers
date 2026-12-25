@@ -1,8 +1,9 @@
 #!/bin/sh
-# learn: System: Turn NVIDIA's driver off or on from a terminal, when the screen stays dark
-#   mars-drivers status  whether a driver is on trial or turned off, and why
-#   mars-drivers off     the built-in driver drives the card from the next start
-#   mars-drivers on      NVIDIA's driver again from the next start
+# learn: When the screen stays dark: Turn NVIDIA’s driver off or on
+#   mars-drivers status   See if it’s turned off, and why
+#   mars-drivers off      Use the built-in driver from the next start. Needs your password.
+#   mars-drivers on       Use NVIDIA’s driver again from the next start. Needs your password.
+#   sample: mars-drivers off
 # From a text console (Ctrl+Alt+F2) when NVIDIA's driver leaves the screen dark. Off and on
 # ask for an admin's password; Settings > Drivers removes the driver for good.
 case ${1:-status} in

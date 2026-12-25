@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Write cities.tsv, states.tsv, zones.tsv and countries.tsv from GeoNames' tables and other-names.toml.
+
+usage: generate FOLDER
+
+FOLDER holds cities15000.txt, admin1CodesASCII.txt and countryInfo.txt from
+https://download.geonames.org/export/dump/ (CC BY 4.0).
+"""
+import collections
+import datetime
+import pathlib
+import sys
+import tomllib
+import typing
+import zoneinfo
+
+SMALLEST_CITY = 100_000
+HALF_A_YEAR = datetime.timedelta(days=183)
+SOURCE = "# Written by generate from GeoNames (https://www.geonames.org), CC BY 4.0.\n"
+CITIES = SOURCE + "# names, state, latitude, longitude, zone where it isn't the state's; most people first\n"
+STATES = SOURCE + "# state, name, its zones as rows of zones.tsv from 0; most people first\n"
+ZONES = SOURCE + "# zone, codes; most people first\n"
+COUNTRIES = SOURCE + "# country code, names, languages; most spoken first\n"
+
+
+class City(typing.NamedTuple):
+    name: str
+    latitude: float
+    longitude: float
+    state: str
+    people: int
+    zone: str
+
+    @property
+    def country(self):
+        return self.state.split(".")[0]
+
+
+def rows(path):
+    with open(path, encoding="utf-8") as table:
+        for line in table:
+            if not line.startswith("#"):
+                yield line.rstrip("\n").split("\t")
+
+
+def city(row):
+    return City(row[1], float(row[4]), float(row[5]), f"{row[8]}.{row[10]}", int(row[14]), row[17])
+
+
+def chosen(cities):
+    seen, countries, zones = set(), set(), set()
+    for place in cities:
+        known = (place.name, place.state, place.zone)
+        only_one = place.country not in countries or place.zone not in zones
+        if known in seen or (place.people < SMALLEST_CITY and not only_one):
+            continue
+        seen.add(known)
+        countries.add(place.country)
+        zones.add(place.zone)
+        yield place
+
+
+def state_zones(cities):
+    people = collections.defaultdict(collections.Counter)
+    for place in cities:
+        people[place.state][place.zone] += place.people
+    return {state: [zone for zone, _ in zones.most_common()] for state, zones in people.items()}
+
+
+def most_people_first(cities):
+    people = collections.Counter()
+    for place in cities:
+        people[place.zone] += place.people
+    return sorted(people, key=lambda zone: (-people[zone], zone))
+
+
+def clock_codes(zone):
+    now = datetime.datetime.now(zoneinfo.ZoneInfo(zone))
+    return [code for code in (now.tzname(), (now + HALF_A_YEAR).tzname()) if code.isalpha()]
+
+
+def degrees(value):
+    return f"{value:.1f}".removesuffix(".0")
+
+
+def write(name, heading, lines):
+    text = heading + "".join("\t".join(columns).rstrip("\t") + "\n" for columns in lines)
+    (pathlib.Path(__file__).parent / name).write_text(text, encoding="utf-8")
+
+
+def main():
+    folder = pathlib.Path(sys.argv[1])
+    other = tomllib.loads((pathlib.Path(__file__).parent / "other-names.toml").read_text(encoding="utf-8"))
+    state_names = {row[0]: row[1] for row in rows(folder / "admin1CodesASCII.txt")}
+    everywhere = sorted(map(city, rows(folder / "cities15000.txt")), key=lambda place: (-place.people, place.name))
+    zones = most_people_first(everywhere)
+    row_of = {zone: str(row) for row, zone in enumerate(zones)}
+    zones_of = state_zones(place for place in everywhere if place.state in state_names)
+    renamed = {(zone, name): names for zone, there in other["cities"].items() for name, names in there.items()}
+    lines = []
+    for place in chosen(everywhere):
+        names = [place.name, *renamed.pop((place.zone, place.name), [])]
+        usual = zones_of.get(place.state, [""])[0]
+        lines.append(("|".join(names), place.state, degrees(place.latitude), degrees(place.longitude),
+                      "" if place.zone == usual else row_of[place.zone]))
+    if renamed:
+        sys.exit(f"other-names.toml names cities that aren't in the table: {sorted(renamed)}")
+    write("cities.tsv", CITIES, lines)
+    write("states.tsv", STATES, ((state, state_names[state], "|".join(row_of[zone] for zone in there))
+                                 for state, there in sorted(zones_of.items())))
+    write("zones.tsv", ZONES, ((zone, "|".join(dict.fromkeys(clock_codes(zone) + other["codes"].get(zone, []))))
+                               for zone in zones))
+    write("countries.tsv", COUNTRIES,
+          ((row[0], "|".join(dict.fromkeys([row[4], *other["countries"].get(row[0], [])])), row[15].replace(",", "|"))
+           for row in rows(folder / "countryInfo.txt")))
+
+
+main()

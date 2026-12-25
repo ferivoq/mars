@@ -1,5 +1,5 @@
 mod app_update;
-mod downloads;
+pub(crate) mod downloads;
 pub(crate) mod words;
 
 use std::collections::HashMap;
@@ -41,6 +41,7 @@ use crate::desktop_notice::Note;
 use crate::desktop_notice::Notifier;
 use crate::devices::Devices;
 use crate::devices::device_name;
+use crate::preferences::Preferences;
 
 const NOTE_AFTER: Duration = Duration::from_secs(2);
 const NOTE_EVERY: Duration = Duration::from_secs(2);
@@ -89,6 +90,7 @@ pub(crate) struct FileTransfers {
     node: NodeHandle,
     jobs: Arc<Mutex<HashMap<TransferId, Job>>>,
     updates: AppUpdates,
+    preferences: Preferences,
 }
 
 struct Job {
@@ -109,6 +111,7 @@ impl FileTransfers {
     pub(crate) fn new(
         node: NodeHandle,
         devices: &Devices,
+        preferences: Preferences,
     ) -> (Self, mpsc::UnboundedReceiver<TransferEvent>) {
         let (transfers, events) = Transfers::new(node.clone());
         let files = Self {
@@ -116,6 +119,7 @@ impl FileTransfers {
             node,
             jobs: Arc::default(),
             updates: AppUpdates::new(crate::setup::app_path(), devices),
+            preferences,
         };
         (files, events)
     }
@@ -331,7 +335,7 @@ impl FileTransfers {
     ) -> Option<TransferRow> {
         let device = device_name(&self.node, peer).await;
         let total: u64 = files.iter().map(|file| file.size).sum();
-        let Some(folder) = downloads::folder() else {
+        let Some(folder) = self.preferences.received_folder() else {
             if self.transfers.refuse(transfer, Refusal::Declined) {
                 log::warn!("refused files from {peer}: no downloads folder (HOME isn't set)");
             }

@@ -2,22 +2,32 @@ use super::key_values;
 use super::key_values::Block;
 use super::key_values::Edit;
 use super::key_values::tabs;
-use super::launch_options::Wrapper;
+use super::launch_options;
 
-const APPS_PATH: [&str; 5] = ["UserLocalConfigStore", "Software", "Valve", "Steam", "apps"];
+const STEAM_PATH: [&str; 4] = ["UserLocalConfigStore", "Software", "Valve", "Steam"];
+const APPS: &str = "apps";
 const LAUNCH_OPTIONS: &str = "LaunchOptions";
+
+fn new_app(app_id: &str, depth: usize) -> String {
+    let outer = tabs(depth);
+    let inner = tabs(depth + 1);
+    let options = launch_options::with_mars_game("");
+    format!(
+        "{outer}\"{app_id}\"\n{outer}{{\n{inner}\"{LAUNCH_OPTIONS}\"\t\t\"{options}\"\n{outer}}}\n"
+    )
+}
 
 pub(super) struct LocalConfig {
     text: String,
-    apps: Option<Block>,
+    steam: Option<Block>,
 }
 
 impl LocalConfig {
     #[must_use]
     pub(super) fn parse(text: String) -> Option<LocalConfig> {
         let root = key_values::parse(&text)?;
-        let apps = root.into_path(&text, &APPS_PATH);
-        Some(LocalConfig { text, apps })
+        let steam = root.into_path(&text, &STEAM_PATH);
+        Some(LocalConfig { text, steam })
     }
 
     #[must_use]
@@ -26,18 +36,30 @@ impl LocalConfig {
     }
 
     #[must_use]
+    pub(super) fn has_games(&self) -> bool {
+        self.steam.is_some()
+    }
+
+    fn apps(&self) -> Option<&Block> {
+        self.steam.as_ref()?.blocks_named(&self.text, APPS).next()
+    }
+
+    #[must_use]
     pub(super) fn launch_options(&self, app_id: &str) -> Option<&str> {
-        let apps = self.apps.as_ref()?;
-        let options = apps
+        let options = self
+            .apps()?
             .blocks_named(&self.text, app_id)
             .find_map(|app| app.texts_named(&self.text, LAUNCH_OPTIONS).next())?;
         Some(&self.text[options])
     }
 
     #[must_use]
-    pub(super) fn with(&self, games: &[String], wrapper: Wrapper) -> String {
-        let Some(apps) = &self.apps else {
+    pub(super) fn with_mars_game(&self, games: &[String]) -> String {
+        let Some(steam) = &self.steam else {
             return self.text.clone();
+        };
+        let Some(apps) = self.apps() else {
+            return self.with_new_apps(steam, games);
         };
         let mut edits = Vec::new();
         let mut new_apps = Vec::new();
@@ -45,15 +67,10 @@ impl LocalConfig {
             let mut has_a_block = false;
             for app in apps.blocks_named(&self.text, app_id) {
                 has_a_block = true;
-                edits.extend(self.app_edit(app, wrapper));
+                edits.push(self.app_edit(app));
             }
-            let fresh = wrapper.applied_to("");
-            if !has_a_block && !fresh.is_empty() {
-                let outer = tabs(apps.depth);
-                let inner = tabs(apps.depth + 1);
-                new_apps.push(format!(
-                    "{outer}\"{app_id}\"\n{outer}{{\n{inner}\"{LAUNCH_OPTIONS}\"\t\t\"{fresh}\"\n{outer}}}\n"
-                ));
+            if !has_a_block {
+                new_apps.push(new_app(app_id, apps.depth));
             }
         }
         if !new_apps.is_empty() {
@@ -66,23 +83,34 @@ impl LocalConfig {
         key_values::edited(&self.text, edits)
     }
 
-    fn app_edit(&self, app: &Block, wrapper: Wrapper) -> Option<Edit> {
+    fn with_new_apps(&self, steam: &Block, games: &[String]) -> String {
+        let outer = tabs(steam.depth);
+        let entries: String = games
+            .iter()
+            .map(|app_id| new_app(app_id, steam.depth + 1))
+            .collect();
+        let at = steam.line_start_of_close(&self.text);
+        let added = Edit {
+            replaced: at..at,
+            with: format!("{outer}\"{APPS}\"\n{outer}{{\n{entries}{outer}}}\n"),
+        };
+        key_values::edited(&self.text, vec![added])
+    }
+
+    fn app_edit(&self, app: &Block) -> Edit {
         if let Some(options) = app.texts_named(&self.text, LAUNCH_OPTIONS).next() {
-            let with = wrapper.applied_to(&self.text[options.clone()]);
-            return Some(Edit {
+            let with = launch_options::with_mars_game(&self.text[options.clone()]);
+            return Edit {
                 replaced: options,
                 with,
-            });
+            };
         }
-        let fresh = wrapper.applied_to("");
-        if fresh.is_empty() {
-            return None;
-        }
+        let fresh = launch_options::with_mars_game("");
         let at = app.line_start_of_close(&self.text);
-        Some(Edit {
+        Edit {
             replaced: at..at,
             with: format!("{}\"{LAUNCH_OPTIONS}\"\t\t\"{fresh}\"\n", tabs(app.depth)),
-        })
+        }
     }
 }
 
@@ -112,8 +140,8 @@ mod tests {
     }
 
     #[test]
-    fn turning_on_edits_options_adds_them_and_adds_missing_apps_and_keeps_the_rest() {
-        let after = config(CONFIG).with(&games(&["70", "80", "90", "100"]), Wrapper::Added);
+    fn setting_up_edits_options_adds_them_and_adds_missing_apps_and_keeps_the_rest() {
+        let after = config(CONFIG).with_mars_game(&games(&["70", "80", "90", "100"]));
         let expected = CONFIG
             .replace(
                 "\"-console \\\"%command%\\\"\"",
@@ -133,24 +161,7 @@ mod tests {
                 "{app_id}: {options}"
             );
         }
-        assert_eq!(again.with(&games(&["70", "80"]), Wrapper::Added), after);
-    }
-
-    #[test]
-    fn turning_off_takes_it_out_and_adds_nothing() {
-        let on = config(CONFIG).with(&games(&["70", "80", "90"]), Wrapper::Added);
-        let off = config(&on).with(&games(&["70", "80", "90"]), Wrapper::Removed);
-        let read = config(&off);
-        assert_eq!(
-            read.launch_options("70"),
-            Some("-console \\\"%command%\\\"")
-        );
-        assert_eq!(read.launch_options("80"), Some(""));
-        assert_eq!(read.launch_options("90"), Some(""));
-        assert_eq!(
-            config(CONFIG).with(&games(&["70", "90"]), Wrapper::Removed),
-            CONFIG
-        );
+        assert_eq!(again.with_mars_game(&games(&["70", "80"])), after);
     }
 
     #[test]
@@ -165,8 +176,19 @@ mod tests {
     }
 
     #[test]
-    fn a_file_without_the_apps_block_is_left_as_it_is() {
+    fn an_account_that_never_played_gets_an_apps_block() {
+        let text = "\"UserLocalConfigStore\"\n{\n\t\"Software\"\n\t{\n\t\t\"Valve\"\n\t\t{\n\t\t\t\"Steam\"\n\t\t\t{\n\t\t\t}\n\t\t}\n\t}\n}\n";
+        let after = config(&config(text).with_mars_game(&games(&["70", "80"])));
+        for app_id in ["70", "80"] {
+            assert_eq!(after.launch_options(app_id), Some("mars-game %command%"));
+        }
+        assert_eq!(after.with_mars_game(&games(&["70", "80"])), after.text());
+    }
+
+    #[test]
+    fn a_file_without_steams_own_block_is_left_as_it_is() {
         let text = "\"UserLocalConfigStore\"\n{\n\t\"friends\"\n\t{\n\t}\n}\n";
-        assert_eq!(config(text).with(&games(&["70"]), Wrapper::Added), text);
+        assert!(!config(text).has_games());
+        assert_eq!(config(text).with_mars_game(&games(&["70"])), text);
     }
 }

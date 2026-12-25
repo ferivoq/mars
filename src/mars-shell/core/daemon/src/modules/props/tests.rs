@@ -151,7 +151,7 @@ fn a_walk_stopped_midway_counts_nothing_after_the_stop() {
     let owner = StopOnDrop::default();
     let stop = owner.flag();
     let mut stopping = StopsAfter {
-        sizer: Sizer::new(&counts, &stop),
+        sizer: Sizer::new(&counts, &stop, Vec::new()),
         stop: &stop,
         entries_left: 25,
     };

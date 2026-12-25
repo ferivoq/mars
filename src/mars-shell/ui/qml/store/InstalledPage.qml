@@ -35,7 +35,9 @@ FocusScope {
     property bool systemOpen: false
     readonly property var job: jobTopic.data
     readonly property bool updatingAll: job.kind === "update_all" && !["done", "failed", "canceled"].includes(job.stage)
-    readonly property bool updateAllFailed: job.kind === "update_all" && job.stage === "failed"
+    readonly property bool stoppedPartway: job.stage === "canceled" && job.outcome?.unchanged === false
+    readonly property bool updateAllFailed: job.kind === "update_all" && (job.stage === "failed" || stoppedPartway)
+    readonly property list<string> notBuilt: job.kind === "update_all" && job.stage === "done" ? job.outcome?.not_built ?? [] : []
     readonly property string summaryLine: summaryNow()
     readonly property real columnWidth: Math.min(Tokens.storePageWidth, width - 2 * Tokens.storePageX)
     readonly property real columnX: (width - columnWidth) / 2
@@ -46,6 +48,12 @@ FocusScope {
         if ((installed.count ?? 0) === 0)
             return ""
         return firmwareUnchecked ? "Firmware updates haven't been checked yet. Everything else is up to date." : "Everything is up to date"
+    }
+    function notBuiltWords(): string {
+        if (notBuilt.length === 0)
+            return ""
+        const left = notBuilt.length === 1 ? "It stays at the version you have." : "They stay at the versions you have."
+        return `Couldn't build ${Format.names(notBuilt, notBuilt.length)}. ${left}`
     }
     function headingAt(index: int): string {
         return updatesShown && index === 0 ? "Updates" : ""
@@ -157,9 +165,9 @@ FocusScope {
                 width: parent.width
                 active: installedPage.updatingAll
                 visible: active
-                sourceComponent: ProgressLine {
+                sourceComponent: UpdateProgress {
                     width: updateProgress.width
-                    progress: installedPage.job.fraction ?? 0
+                    job: installedPage.job
                 }
             }
             Txt {
@@ -168,6 +176,13 @@ FocusScope {
                 role: "danger"
                 wrapMode: Text.Wrap
                 text: installedPage.job.error?.msg ?? ""
+            }
+            Txt {
+                width: parent.width
+                visible: text !== ""
+                role: "danger"
+                wrapMode: Text.Wrap
+                text: installedPage.notBuiltWords()
             }
             FirmwareNews {
                 width: parent.width

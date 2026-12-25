@@ -1,8 +1,12 @@
 mod commands;
+mod learn_block;
 mod settings_index;
 mod settings_window;
+mod typing;
 pub mod watched;
 pub mod window_process;
+
+use std::sync::Arc;
 
 use mars_core_proto::Kind;
 use mars_textmatch::Typos;
@@ -115,6 +119,7 @@ impl Window {
             "settings.toggle" => Wanted::Toggle,
             "settings.save" | "settings.revert" => return ctx.hub.forward("theme", cmd),
             "settings.commands" => return answer_commands(ctx, cmd),
+            "settings.type_command" => return type_command(ctx, cmd),
             "settings.search" => return answer_search(ctx, cmd),
             verb => {
                 let error = CmdError::unknown(format!("no command {verb}"));
@@ -230,10 +235,21 @@ fn search_results(index: &SettingsIndex, words: &[String], hub: &Hub) -> Vec<Val
 
 fn answer_commands(ctx: &Ctx, cmd: Cmd) {
     ctx.spawn(async move {
+        let zsh = typing::zsh_with_our_setup().await.is_some();
         let answer = commands::read()
             .await
-            .map(|groups| json!({ "groups": groups }))
-            .map_err(|error| CmdError::new("failed", format!("commands: {error}")));
+            .map(|learned| json!({ "groups": learned.groups, "keys": learned.keys, "zsh": zsh }));
+        cmd.reply.send(answer);
+    });
+}
+
+fn type_command(ctx: &Ctx, cmd: Cmd) {
+    if let Err(error) = ctx.acting() {
+        return cmd.reply.err(error);
+    }
+    let (hub, opts) = (ctx.hub.clone(), Arc::clone(&ctx.opts));
+    ctx.spawn(async move {
+        let answer = typing::type_in_a_terminal(&hub, &opts.dir, &cmd.args).await;
         cmd.reply.send(answer);
     });
 }

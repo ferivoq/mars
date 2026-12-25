@@ -1,12 +1,15 @@
+use std::ffi::OsStr;
 use std::io::{Read as _, Write as _};
 use std::process::{Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
 pub(crate) const PROBE_FOR: Duration = Duration::from_secs(10);
+pub(crate) const THUMBNAIL_FOR: Duration = Duration::from_secs(10);
 pub(crate) const CONVERT_FOR: Duration = Duration::from_mins(1);
 const LOCAL_INPUT_ONLY: [&str; 2] = ["-protocol_whitelist", "file,pipe"];
 const ONE_THREAD: [&str; 2] = ["-threads", "1"];
+const ONE_FILTER_THREAD: [&str; 2] = ["-filter_threads", "1"];
 const CHECK_EVERY: Duration = Duration::from_millis(20);
 
 pub(crate) fn ffmpeg() -> Command {
@@ -14,8 +17,13 @@ pub(crate) fn ffmpeg() -> Command {
     command
         .arg("-hide_banner")
         .args(LOCAL_INPUT_ONLY)
+        .args(ONE_FILTER_THREAD)
         .args(ONE_THREAD);
     command
+}
+
+pub(crate) fn output(command: &mut Command, target: impl AsRef<OsStr>) -> &mut Command {
+    command.args(ONE_THREAD).arg(target)
 }
 
 pub(crate) fn ffprobe() -> Command {

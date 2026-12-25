@@ -77,6 +77,7 @@ const FAMILIES: &[(&str, Kind)] = &[
     ("files.renaming/*", Kind::List),
     ("files.renaming_state/*", Kind::State),
     ("files.templates/*", Kind::State),
+    ("files.choices/*", Kind::State),
 ];
 
 impl Module for Files {
@@ -101,7 +102,11 @@ impl Module for Files {
                 "{verb} {}",
                 args["path"].as_str().unwrap_or_default()
             )),
-            "files.order" | "files.hidden" => Some(verb.to_string()),
+            "files.order" => Some(format!(
+                "{verb} {}",
+                args["by"].as_str().unwrap_or_default()
+            )),
+            "files.hidden" | "files.preview" => Some(verb.to_string()),
             _ => None,
         }
     }
@@ -218,9 +223,11 @@ mod tests {
             Some("files.view /a")
         );
         assert_eq!(
-            files.latest_key("files.order", &args).as_deref(),
-            Some("files.order")
+            files.latest_key("files.hidden", &args).as_deref(),
+            Some("files.hidden")
         );
+        let order_by = |by: &str| files.latest_key("files.order", &json!({"by": by}));
+        assert_ne!(order_by("picker"), order_by("explorer"));
         for verb in ["files.rename", "files.pin", "files.pick", "prompt.answer"] {
             assert_eq!(files.latest_key(verb, &args), None, "{verb}");
         }

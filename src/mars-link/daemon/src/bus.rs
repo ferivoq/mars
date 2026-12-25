@@ -4,6 +4,7 @@ use mars_link_core::Notice;
 use mars_link_core::Notices;
 use mars_link_core::Stopped;
 use mars_link_proto::PublicKey;
+use mars_link_proto::cleaned_name;
 use serde::Serialize;
 use std::time::Duration;
 use std::time::SystemTime;
@@ -41,6 +42,8 @@ use crate::pointers::PointerRow;
 use crate::pointers::Pointers;
 use crate::pointers::ScreenEntry;
 use crate::pointers::ScreenRow;
+use crate::preferences::Preferences;
+use crate::preferences::PreferencesRow;
 use crate::reach::Reach;
 use crate::setup::Setup;
 use crate::setup::SetupStatus;
@@ -55,6 +58,8 @@ const NOT_PAIRED: &str = "isn't a paired device";
 const CANT_TAKE_TEXT: &str = "has an app that can't take text yet";
 const SETUP_SIGNAL_GAP: Duration = Duration::from_millis(250);
 
+const NEVER_LINKED: u64 = 0;
+
 #[derive(Serialize, Type)]
 struct DeviceRow {
     key: String,
@@ -62,6 +67,8 @@ struct DeviceRow {
     link: String,
     address: String,
     opens_links: bool,
+    shows_notifications: bool,
+    last_linked: u64,
 }
 
 pub(crate) struct LinkService {
@@ -74,6 +81,7 @@ pub(crate) struct LinkService {
     pub(crate) sound: Sound,
     pub(crate) cameras: Cameras,
     pub(crate) devices: Devices,
+    pub(crate) preferences: Preferences,
 }
 
 #[interface(name = "org.mars.Link1")]
@@ -85,6 +93,11 @@ impl LinkService {
             .map(|device| DeviceRow {
                 link: device.link.map_or("", LinkKind::as_str).to_owned(),
                 opens_links: self.devices.opens_links(&device.key),
+                shows_notifications: self.devices.shows_notifications(&device.key),
+                last_linked: self
+                    .devices
+                    .last_linked(&device.key)
+                    .unwrap_or(NEVER_LINKED),
                 key: device.key,
                 name: device.name,
                 address: device.address,
@@ -165,6 +178,66 @@ impl LinkService {
         Ok(paired)
     }
 
+    async fn set_shows_notifications(
+        &self,
+        device: &str,
+        on: bool,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> fdo::Result<bool> {
+        device_key(device)?;
+        let paired = self.node.device(device).await.map_err(stopping)?.is_some();
+        if paired {
+            self.devices.set_shows_notifications(device, on);
+            LinkService::devices_changed(&emitter).await?;
+        }
+        Ok(paired)
+    }
+
+    async fn rename(&self, device: &str, name: &str) -> fdo::Result<bool> {
+        let key = device_key(device)?;
+        self.node
+            .rename(key, cleaned_name(name))
+            .await
+            .map_err(stopping)
+    }
+
+    fn preferences(&self) -> PreferencesRow {
+        self.preferences.row()
+    }
+
+    async fn set_shares_copies(
+        &self,
+        on: bool,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> fdo::Result<()> {
+        self.preferences.set_shares_copies(on);
+        Ok(LinkService::preferences_changed(&emitter).await?)
+    }
+
+    async fn set_direct_wifi(
+        &self,
+        on: bool,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> fdo::Result<()> {
+        self.preferences.set_direct_wifi(on);
+        self.reach.direct_wifi_switched();
+        Ok(LinkService::preferences_changed(&emitter).await?)
+    }
+
+    async fn set_received_folder(
+        &self,
+        folder: &str,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> fdo::Result<()> {
+        self.preferences
+            .set_received_folder(folder)
+            .map_err(|refused| fdo::Error::Failed(refused.to_string()))?;
+        Ok(LinkService::preferences_changed(&emitter).await?)
+    }
+
+    #[zbus(signal)]
+    async fn preferences_changed(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+
     fn pair_bluetooth(&self, device: &str) -> fdo::Result<bool> {
         let key = device_key(device)?;
         Ok(self
@@ -223,8 +296,11 @@ impl LinkService {
         Ok(self.devices.info(&self.paired().await?))
     }
 
-    async fn ask_device_info(&self) -> fdo::Result<()> {
-        device_info::ask(&self.node, &self.devices)
+    async fn ask_device_info(
+        &self,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> fdo::Result<()> {
+        device_info::ask(&self.node, &self.devices, emitter.into_owned())
             .await
             .map_err(stopping)
     }
@@ -543,7 +619,7 @@ mod tests {
 
     #[test]
     fn rows_keep_the_tuple_signatures_clients_read() {
-        let device_row = <(String, String, String, String, bool)>::SIGNATURE;
+        let device_row = <(String, String, String, String, bool, bool, u64)>::SIGNATURE;
         assert_eq!(DeviceRow::SIGNATURE, device_row);
         assert_eq!(crate::send_command::DeviceRow::SIGNATURE, device_row);
         assert_eq!(FaceRow::SIGNATURE, <(String, Vec<String>)>::SIGNATURE);

@@ -24,7 +24,7 @@ QtObject {
     readonly property real stretchGive: 0.55
     readonly property bool barTimeAway: veiled && drawnVeilFaces.length > 0
     readonly property bool compositorLocked: !!sessionTopic.data.compositor_locked
-    readonly property bool musicPlaying: (nowTopic.data.title ?? "") !== ""
+    readonly property bool musicPlaying: notes.showsMusic && (nowTopic.data.title ?? "") !== ""
                                          && (nowTopic.data.status === "Playing" || nowTopic.data.status === "Paused")
 
     readonly property bool cameraInUse: (cameraTopic.data.apps ?? []).some(app => app.live)
@@ -303,9 +303,7 @@ QtObject {
 
     property Topic sessionTopic: Topic { name: "session" }
     property Topic wallpaperTopic: Topic { name: "wallpaper" }
-    property Topic inhibitorsTopic: Topic { name: lock.held || lock.veiled ? "power.inhibitors" : "" }
-    readonly property string heldAwakeBecause: (inhibitorsTopic.data.held ?? []).map(hold => hold.why).join(" · ")
-    readonly property string heldAwakeIcon: (inhibitorsTopic.data.held ?? [])[0]?.icon ?? ""
+    property LockTold notes: LockTold { following: lock.held || lock.veiled }
     property Topic nowTopic: Topic { name: lock.held || lock.veiled ? "media.now" : "" }
     property Topic cameraTopic: Topic { name: (lock.held || lock.veiled) && Core.catalog.indexOf("camera.in_use") >= 0 ? "camera.in_use" : "" }
     property Topic microphoneTopic: Topic { name: (lock.held || lock.veiled) && Core.catalog.indexOf("audio.in_use") >= 0 ? "audio.in_use" : "" }
@@ -341,8 +339,7 @@ QtObject {
                 takesTyping: true
                 leaving: lock.leaving
                 wallpaper: lock.wallpaperTopic.data
-                busyText: lock.heldAwakeBecause
-                busyIcon: lock.heldAwakeIcon
+                notes: lock.notes
                 failure: lock.failure
                 secret: lock.secret
                 checking: lock.checking
@@ -411,8 +408,7 @@ QtObject {
                 width: veil.width
                 height: veil.height
                 wallpaper: lock.wallpaperTopic.data
-                busyText: lock.heldAwakeBecause
-                busyIcon: lock.heldAwakeIcon
+                notes: lock.notes
                 music: veil.index === 0 && lock.musicPlaying
                 cameraInUse: lock.cameraInUse
                 microphoneInUse: lock.microphoneInUse

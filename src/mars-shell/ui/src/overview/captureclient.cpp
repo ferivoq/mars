@@ -20,7 +20,10 @@ namespace {
 constexpr quint32 kDmabufVersion = 3;
 constexpr quint32 kOutputNameVersion = 4;
 
-CaptureClient *clientOf(void *data) { return static_cast<CaptureClient *>(data); }
+CaptureClient *clientOf(void *data)
+{
+    return static_cast<CaptureClient *>(data);
+}
 
 void onGlobal(void *data, wl_registry *registry, uint32_t name, const char *interface,
               uint32_t version)
@@ -136,8 +139,9 @@ void CaptureClient::global(wl_registry *registry, quint32 name, const char *inte
             wl_registry_bind(registry, name,
                              &ext_foreign_toplevel_image_capture_source_manager_v1_interface, 1));
     else if (is(ext_output_image_capture_source_manager_v1_interface))
-        m_outputSources = static_cast<ext_output_image_capture_source_manager_v1 *>(wl_registry_bind(
-            registry, name, &ext_output_image_capture_source_manager_v1_interface, 1));
+        m_outputSources =
+            static_cast<ext_output_image_capture_source_manager_v1 *>(wl_registry_bind(
+                registry, name, &ext_output_image_capture_source_manager_v1_interface, 1));
     else if (is(ext_image_copy_capture_manager_v1_interface))
         m_captures = static_cast<ext_image_copy_capture_manager_v1 *>(
             wl_registry_bind(registry, name, &ext_image_copy_capture_manager_v1_interface, 1));
@@ -180,8 +184,8 @@ bool CaptureClient::connectToCompositor()
     wl_display_roundtrip(m_display);
     wl_display_roundtrip(m_display);
     ext_foreign_toplevel_list_v1_stop(m_toplevels);
-    m_notifier = std::make_unique<QSocketNotifier>(wl_display_get_fd(m_display),
-                                                   QSocketNotifier::Read);
+    m_notifier =
+        std::make_unique<QSocketNotifier>(wl_display_get_fd(m_display), QSocketNotifier::Read);
     connect(m_notifier.get(), &QSocketNotifier::activated, this, &CaptureClient::readEvents);
     return true;
 }
@@ -197,8 +201,8 @@ void CaptureClient::start(const QString &screen, const QList<CaptureRequest> &wi
     }
     wl_output *output = m_outputs.value(screen);
     if (output && m_outputSources) {
-        auto *source = ext_output_image_capture_source_manager_v1_create_source(m_outputSources,
-                                                                                output);
+        auto *source =
+            ext_output_image_capture_source_manager_v1_create_source(m_outputSources, output);
         m_sessions.push_back(
             std::make_unique<CaptureSession>(*this, screenKey(), source, std::nullopt));
     } else if (!screen.isEmpty()) {
@@ -225,8 +229,8 @@ void CaptureClient::addWindow(const CaptureRequest &request)
         Q_EMIT sourceGone(request.identifier);
         return;
     }
-    auto *source = ext_foreign_toplevel_image_capture_source_manager_v1_create_source(
-        m_windowSources, handle);
+    auto *source =
+        ext_foreign_toplevel_image_capture_source_manager_v1_create_source(m_windowSources, handle);
     m_sessions.push_back(
         std::make_unique<CaptureSession>(*this, request.identifier, source, request.interval));
 }
@@ -284,8 +288,8 @@ void CaptureClient::reschedule()
         m_due.stop();
         return;
     }
-    const auto wait = std::chrono::ceil<std::chrono::milliseconds>(
-        *earliest - CaptureSession::Clock::now());
+    const auto wait =
+        std::chrono::ceil<std::chrono::milliseconds>(*earliest - CaptureSession::Clock::now());
     m_due.start(std::max(wait, std::chrono::milliseconds(0)));
 }
 
@@ -319,8 +323,17 @@ void CaptureClient::bufferMade(const QString &key, quint32 id, const SharedPlane
     Q_EMIT bufferAdded(key, id, planes);
 }
 
-void CaptureClient::bufferDropped(const QString &key, quint32 id) { Q_EMIT bufferRemoved(key, id); }
+void CaptureClient::bufferDropped(const QString &key, quint32 id)
+{
+    Q_EMIT bufferRemoved(key, id);
+}
 
-void CaptureClient::frameFilled(const QString &key, quint32 id) { Q_EMIT frameReady(key, id); }
+void CaptureClient::frameFilled(const QString &key, quint32 id)
+{
+    Q_EMIT frameReady(key, id);
+}
 
-void CaptureClient::windowGone(const QString &key) { Q_EMIT sourceGone(key); }
+void CaptureClient::windowGone(const QString &key)
+{
+    Q_EMIT sourceGone(key);
+}

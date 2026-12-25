@@ -27,7 +27,8 @@ struct wl_output;
 struct wl_registry;
 struct zwp_linux_dmabuf_v1;
 
-struct CaptureRequest {
+struct CaptureRequest
+{
     QString identifier;
     std::chrono::milliseconds interval;
 };

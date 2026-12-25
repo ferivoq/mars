@@ -79,6 +79,22 @@ if (( ${#models[@]} == 1 )); then
 else
     fact seeded_model missing
 fi
+# The first update after an install makes an undo point: a package that holds nothing, installed by
+# pacman with its hooks. Last, since it changes the system the other facts are about.
+nothing=$(mktemp -d)
+printf '%s\n' 'pkgname = mars-vmtest-nothing' 'pkgbase = mars-vmtest-nothing' 'pkgver = 1-1' \
+    'pkgdesc = holds nothing' 'url = ' 'builddate = 1' 'packager = mars-vmtest' 'size = 0' \
+    'arch = any' >"$nothing/.PKGINFO"
+bsdtar -czf "$nothing/mars-vmtest-nothing-1-1-any.pkg.tar.gz" -C "$nothing" .PKGINFO
+installed=$(pacman -U --noconfirm "$nothing/mars-vmtest-nothing-1-1-any.pkg.tar.gz" 2>&1)
+points=(/var/lib/mars-boot/points/*)
+if [[ -e ${points[0]} && -d /.snapshots/${points[0]##*/}/snapshot ]]; then
+    fact undo_point made
+else
+    fact undo_point "none: $(grep 'mars-undo\|error' <<<"$installed" | paste -sd';' -)"
+fi
+fact snapshots_mode "$(stat -c '%a %U' /.snapshots)"
+rm -r "$nothing"
 for known in "${facts[@]}"; do
     say "mars-vmtest fact $known"
 done

@@ -30,6 +30,7 @@
     { id: 'app:settings', title: 'Settings', glyph: '󰒓', words: 'settings preferences theme wallpaper colours control', open: ['settings', ''] },
     { id: 'app:store', title: 'Store', glyph: '󰏓', words: 'store apps install software packages', open: ['store', ''] },
     { id: 'app:terminal', title: 'Terminal', glyph: '', words: 'terminal shell console zsh command line', open: ['terminal', ''] },
+    { id: 'app:files', title: 'Files', glyph: '󰉋', words: 'files folder explorer documents downloads pictures', open: ['files', ''] },
   ];
 
   const VOLUME = ['\u{F057F}', '\u{F0580}', '\u{F057E}'];
@@ -74,6 +75,13 @@
     return words(query).every((w) => have.some((h) => h.startsWith(w)));
   }
 
+  function terminalCommand(name, summary, usages, runs = '') {
+    return {
+      name, summary, runs, search: '',
+      usages: usages.map(([usage, description]) => ({ usage, description, pieces: [{ text: usage, blank: false }] })),
+      sample: { command: usages[0][0], prints: [], ends_in: '' },
+    };
+  }
   function gpuName(raw) {
     let name = raw;
     const angle = /^ANGLE \((.*)\)$/.exec(name);
@@ -100,10 +108,15 @@
   function createDemoCore(data, hooks) {
     const topics = new Map();
     const subscribed = new Set();
-    for (const name of ['handlers.defaults'])
+    for (const name of ['handlers.defaults', 'gamemode.games'])
       if (!(data.welcome.topics ?? []).some((t) => t.name === name)) (data.welcome.topics ??= []).push({ name, kind: 'state' });
     if (!data.welcome.topics.some((t) => t.name === 'hypr.rise')) data.welcome.topics.push({ name: 'hypr.rise', kind: 'stream' });
+    const files = globalThis.createDemoFiles({ subscribed, topic, publish, emit, open: openApp,
+      place: (source, path) => (source ? hooks.download?.(`fs${source}`, path) : null) });
+    for (const entry of files.catalog)
+      if (!data.welcome.topics.some((t) => t.name === entry.name)) data.welcome.topics.push(entry);
     const kinds = new Map((data.welcome.topics ?? []).map((t) => [t.name, t.kind]));
+    const live = globalThis.createDemoLive({ publish });
     let send = () => {};
     let launcherRev = 1;
     let notifyId = 0;
@@ -132,6 +145,15 @@
     const roleChoices = (role) => ROLE_APPS[role].map(([id, name, icon]) => ({ id, name, icon: `/demo/store/icons/${icon}.png` }));
     topics.set('handlers.defaults', { seq: 1, ready: true, data: { roles: Object.keys(ROLE_APPS).map((role) => ({ role, app: roleChoices(role)[0], choices: roleChoices(role), elsewhere: [] })) } });
 
+    const PICTURE = { upscale: 'off', latest_dlss: false, frame_limit: 0, overlay: 'off', graphics_chip: 'dedicated' };
+    const GAMES = [['80', 'Harbour', false], ['70', 'Paper Boats', true], ['60', 'Moon Orchard', false]];
+    topics.set('gamemode', { seq: 1, ready: true, data: { ...topics.get('gamemode')?.data, steam_installed: true, upscaler_installed: true, overlay_installed: true } });
+    topics.set('gamemode.games', { seq: 1, ready: true, data: {
+      every: PICTURE, frame_limits: [30, 60], chips: [], latest_dlss: false, overlay_app: 'pkg:mangohud', steam_ready: true,
+      tools: [{ key: 'ge_proton', name: 'GE-Proton', upscales: true }], default_tool: 'ge_proton', changing: null, playing: null,
+      games: GAMES.map(([id, name, linux]) => ({ id, name, last_played: null, cover: null, linux_build: linux, set_up: true, pinned: null, own: null })),
+    } });
+
     function kindOf(name) {
       const family = name.split('/')[0];
       return kinds.get(name) ?? kinds.get(family + '/*') ?? kinds.get(family) ?? 'state';
@@ -141,6 +163,7 @@
       const family = name.split('/')[0];
       const arg = name.slice(family.length + 1);
       if (family === 'hypr.bar') return { data: barSlots(), ready: true };
+      if (family === 'calendar.events') return { data: live.events(arg), ready: true };
       if (family === 'store.category') return { data: store?.lists[arg] ?? [], ready: !!store };
       if (family === 'store.app') return { data: storePage(arg), ready: !!store };
       for (const [known, t] of topics) if (known.split('/')[0] === family && known.includes('/')) return { data: t.data, ready: t.ready };
@@ -198,6 +221,25 @@
 
     function update(name, change) {
       publish(name, change(clone(topic(name).data)));
+    }
+
+    function updateGame(id, change) {
+      update('gamemode.games', (page) => ({ ...page, games: page.games.map((game) => (game.id === id ? { ...game, ...change(game) } : game)) }));
+    }
+
+    function setGames({ game, ...args }) {
+      const picture = Object.fromEntries(Object.entries(args).filter(([key]) => key in PICTURE));
+      const choices = Object.fromEntries(Object.entries(args).filter(([key]) => !(key in PICTURE)));
+      update('gamemode', (all) => ({ ...all, choices: { ...all.choices, ...choices } }));
+      if (game) updateGame(game, ({ own }) => ({ own: { ...own, ...picture } }));
+      else update('gamemode.games', (page) => ({ ...page, every: { ...page.every, ...picture } }));
+      return {};
+    }
+
+    function changeSteam({ run_with: run, then }) {
+      if (run?.game) updateGame(run.game, () => ({ pinned: run.tool ?? null }));
+      else if (run) update('gamemode.games', (page) => ({ ...page, default_tool: run.tool ?? null }));
+      return then ? setGames(then) : {};
     }
 
     function publishFamily(prefix, make) {
@@ -429,7 +471,7 @@
       const width = seen.width ?? Math.round(innerWidth), height = seen.height ?? Math.round(innerHeight);
       const workspaces = [];
       for (let n = 1; n <= WORKSPACES; n++) {
-        workspaces.push({ num: n, label: wsLabel(n), key: wsKey(n), new: false,
+        workspaces.push({ num: n, label: wsLabel(n), key: wsKey(n), new: false, hidden: { before: 0, after: 0 },
           windows: all.filter((w) => w.ws === n).map((w) => ({ address: w.address, stable_id: w.stable_id, title: w.title, class: w.class,
             x: w.x, y: w.y, w: w.w, h: w.h, floating: true, fullscreen: false })) });
       }
@@ -545,6 +587,7 @@
     }
 
     const installs = new Map();
+    let storeSuggested = false;
 
     function loadStore() {
       if (!storeLoading) {
@@ -943,8 +986,9 @@
                                           { layout: 'de', variant: '', name: 'German' }, { layout: 'fr', variant: '', name: 'French' },
                                           { layout: 'es', variant: '', name: 'Spanish' }, { layout: 'us', variant: 'dvorak', name: 'English (Dvorak)' },
                                           { layout: 'us', variant: 'colemak', name: 'English (Colemak)' }, { layout: 'in', variant: 'eng', name: 'Indian (English)' }] }),
-      'gamemode.set': (args) => { update('gamemode', (g) => ({ ...g, choices: { ...g.choices, ...args } })); return {}; },
-      'gamemode.launch_options': () => ({}),
+      'gamemode.set': setGames,
+      'gamemode.reset': ({ game }) => { updateGame(game, () => ({ own: null })); return {}; },
+      'gamemode.change_steam': changeSteam,
       'apps.browser': (args) => {
         update('apps', (a) => {
           const b = clone(a.browser);
@@ -957,7 +1001,7 @@
         return {};
       },
       'handlers.set_role': () => ({}),
-      'region.set': (args) => { publish('region', args, true); return {}; },
+      'region.set': (args) => { publish('hours24' in args || 'week_start' in args ? 'region' : 'region.page', args, true); return {}; },
       'users.set_name': ({ name }) => { update('users/all', (u) => ({ ...u, me: { ...u.me, full_name: name } })); return {}; },
       'users.set_picture': async () => {
         const picked = await hooks.chooseFile('image/*');
@@ -979,7 +1023,15 @@
         hooks.brightness?.(topic('display').data.backlight.level);
         return {};
       },
-      'display.nightlight': ({ on }) => { update('display', (d) => ({ ...d, nightlight: on === undefined ? !d.nightlight : on })); return {}; },
+      'display.nightlight': (args = {}) => {
+        update('display', (d) => {
+          const flip = Object.keys(args).length === 0 || args.on === 'toggle';
+          return { ...d, nightlight: { ...d.nightlight, ...args, on: flip ? !d.nightlight.on : args.on ?? d.nightlight.on } };
+        });
+        const night = topic('display').data.nightlight;
+        hooks.warmth?.(night.on ? night.warmth : 0);
+        return {};
+      },
       'camera.set': (args) => { update('camera', (c) => merge(c, args.values ? { ...args, values: undefined, ...args.values } : args)); return {}; },
       'hypr.focus_workspace': ({ num }) => { focusWorkspace(num); return {}; },
       'hypr.bindings': () => ({ groups: [
@@ -1002,18 +1054,14 @@
       ] }),
       'settings.commands': () => ({ groups: [
         { name: 'In this terminal', commands: [
-          { name: 'fastfetch', summary: 'A look at this Mars', runs: 'fastfetch', usages: [] },
-          { name: 'theme', summary: 'Colour schemes', runs: 'mars-theme', usages: [
-            { usage: 'theme', description: 'List every scheme' }, { usage: 'theme tokyo-night', description: 'Switch the whole desktop to one' }] },
-          { name: 'open', summary: 'Open a Mars app', runs: 'open', usages: [
-            { usage: 'open settings', description: 'Settings' }, { usage: 'open store', description: 'The Store' }] },
-          { name: 'pacman', summary: 'Install from the Store', runs: 'pacman -S', usages: [
-            { usage: 'pacman -S firefox', description: 'Opens the app in the Store, ready to install' }] },
-          { name: 'ls', summary: 'Look around', runs: 'eza', usages: [
-            { usage: 'ls -l', description: 'Long listing' }, { usage: 'cd Pictures', description: 'Move into a folder' }] },
-          { name: 'help', summary: 'Everything above, in the terminal', runs: 'help', usages: [] },
+          terminalCommand('fastfetch', 'A look at this Mars', [['fastfetch', 'This Mars in numbers']]),
+          terminalCommand('theme', 'Colour schemes', [['theme', 'List every scheme'], ['theme tokyo-night', 'Switch the whole desktop to one']], 'mars-theme'),
+          terminalCommand('open', 'Open a Mars app', [['open settings', 'Settings'], ['open store', 'The Store']]),
+          terminalCommand('pacman', 'Install a package', [['sudo pacman -S firefox', 'Install it, as on any Arch system']]),
+          terminalCommand('ls', 'Look around', [['ls -l', 'Long listing'], ['cd Pictures', 'Move into a folder']], 'eza'),
+          terminalCommand('help', 'Everything above, in the terminal', [['help', 'Prints the list']]),
         ] },
-      ] }),
+      ], keys: [], zsh: false }),
       'about.read': async () => {
         let total = 0, free = 0;
         try {
@@ -1028,10 +1076,18 @@
           const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
           if (name) gpu = gpuName(name);
         } catch {}
-        return { os: { name: 'Mars', version: 'rolling' }, mars: null, device: 'This browser tab', processor: 'WebAssembly',
-                 cores: navigator.hardwareConcurrency || 1, graphics: [gpu], memory_bytes: (navigator.deviceMemory || 8) * 1073741824,
+        return { os: { name: 'Mars', version: '1.0 Beta' }, mars: { version: 'web', changes: false, deployed: null }, name: null,
+                 device: { name: 'This browser tab', is_board: false }, firmware: null,
+                 processor: { name: 'WebAssembly', maker: null, cores: navigator.hardwareConcurrency || 1 },
+                 graphics: [{ name: gpu, maker: null, built_in: false }], memory_bytes: (navigator.deviceMemory || 8) * 1073741824,
                  disk: { total, free }, kernel: 'Your browser', hyprland: 'Mars web' };
       },
+      'about.report': () => ({ computer: 'Mars web, in a browser tab', errors: '', whole_log: true }),
+      'about.report_text': ({ said, computer }) => {
+        const text = [`What happened\n${said || '(nothing written yet)'}`, computer ? `This computer\n${computer}` : ''].filter(Boolean).join('\n\n');
+        return { text, body: text, link: `https://github.com/marsian83/mars/issues/new?body=${encodeURIComponent(text)}` };
+      },
+      'about.report_save': () => ({ path: '/home/visitor/Downloads/mars-report.txt', name: 'mars-report.txt', folder: 'Downloads' }),
       'hypr.overview': () => overviewModel(),
       'hypr.focus_window': ({ address }) => {
         const found = (desktopWindows().windows ?? []).find((w) => w.address === address);
@@ -1099,37 +1155,7 @@
       },
       'power.cpu_now': () => ({ load: 6, temp: 48 }),
       'power.awake': (args) => { publish('power.awake', { on: !!(args.on ?? !topic('power.awake').data.on) }, true); return {}; },
-      'wifi.power': ({ on }) => {
-        publish('wifi', on ? { powered: true, state: 'connected', subtitle: 'Mars Base', bar: { glyph: '󰤨', tooltip: 'Mars Base' } }
-                           : { powered: false, state: 'off', subtitle: 'Off', bar: { glyph: '󰤭', tooltip: 'Wi-Fi off' } }, true);
-        publish('wifi.bar', on ? { kind: 'connected', glyph: '󰤨', tooltip: 'Mars Base' } : { kind: 'off', glyph: '󰤭', tooltip: 'Wi-Fi off' }, true);
-        return {};
-      },
-      'wifi.scan': () => {
-        publish('wifi', { scanning: true }, true);
-        setTimeout(() => publish('wifi', { scanning: false }, true), 1400);
-        return {};
-      },
-      'wifi.join': ({ network }) => {
-        const net = topic('wifi.networks').data.find((n) => n.id === network);
-        if (!net) throw fail('not_found', 'That network is gone');
-        publish('wifi', { state: 'connected', network: { id: net.id, name: net.name, bars: net.bars }, subtitle: net.name, bar: { glyph: '󰤨', tooltip: net.name } }, true);
-        publish('wifi.bar', { kind: 'connected', name: net.name, glyph: '󰤨', tooltip: net.name }, true);
-        return {};
-      },
-      'bluetooth.power': ({ on }) => {
-        publish('bluetooth', { state: on ? 'on' : 'off', subtitle: on ? '1 connected' : 'Off' }, true);
-        publish('bluetooth.bar', on ? { kind: 'connected', glyph: '󰂱' } : { kind: 'off', glyph: '󰂲', tooltip: 'Bluetooth off' }, true);
-        return {};
-      },
-      'bluetooth.connect': ({ device }) => {
-        update('bluetooth.devices', (rows) => rows.map((r) => (r.id === device ? { ...r, connected: true } : r)));
-        return {};
-      },
-      'bluetooth.disconnect': ({ device }) => {
-        update('bluetooth.devices', (rows) => rows.map((r) => (r.id === device ? { ...r, connected: false } : r)));
-        return {};
-      },
+      ...live.handlers,
       'vpn.up': ({ place } = {}) => { vpnTo(place, true); return {}; },
       'vpn.pick': ({ place }) => { vpnTo(place, true); return {}; },
       'vpn.down': () => { vpnTo(null, false); return {}; },
@@ -1195,6 +1221,25 @@
         return {};
       },
       'store.cancel': () => { publish('store.job', {}); return {}; },
+      'demo.pacman': async ({ op, names = '' }) => {
+        if (op === 'start') {
+          if (storeSuggested) return {};
+          storeSuggested = true;
+          notify('Store', 'Try the Mars Store', 'pacman works as usual. The Store has the same apps with screenshots and one-click installs: press Alt+Space and type store.', '󰏓');
+          return {};
+        }
+        await loadStore();
+        const wanted = new Set(names.split(' '));
+        for (const page of Object.values(store.apps).filter((app) => wanted.has(app.package))) {
+          if (op === 'removed') installs.delete(page.id);
+          else installs.set(page.id, { installed: { version: page.releases?.[0]?.version ?? '1.0', size: 98000000 }, removable: true,
+                                       state: 'installed', desktop: `${page.id}.desktop`,
+                                       button: { label: 'Open', subtitle: page.button?.subtitle ?? 'Arch Linux', disabled: null } });
+          publish(`store.app/${page.id}`, storePage(page.id));
+        }
+        publishInstalled();
+        return {};
+      },
       'store.dismiss': () => { publish('store.job', {}); return {}; },
       'store.shot': async ({ url }) => {
         await loadStore();
@@ -1216,21 +1261,35 @@
       'store.script': () => { throw fail('unavailable', 'Offline'); },
     };
 
+    Object.assign(handlers, files.handlers);
+
+    function publishScreen() {
+      if (!monitorId) return;
+      const w = Math.round(innerWidth), h = Math.round(innerHeight), scale = devicePixelRatio || 1;
+      const { things } = arrangementOf(w, h, scale);
+      publish('arrangement', topic('arrangement').ready ? { ...topic('arrangement').data, things } : arrangementOf(w, h, scale));
+      publish('hypr.monitors', [{ id: monitorId, focused: true, x: 0, y: 0, width: Math.round(w * scale), height: Math.round(h * scale),
+        transform: 0, scale, logical_width: w, logical_height: h, active_ws: activeWs }]);
+    }
+
+    let screenSettling = 0;
+    globalThis.addEventListener?.('resize', () => {
+      clearTimeout(screenSettling);
+      screenSettling = setTimeout(publishScreen, 250);
+    });
+
     function subscribe(name) {
       if (name.startsWith('hypr.bar/') && !monitorId) {
         monitorId = name.slice(9);
-        const w = Math.round(innerWidth), h = Math.round(innerHeight), scale = devicePixelRatio || 1;
-        topic('arrangement').data = arrangementOf(w, h, scale);
-        topic('arrangement').ready = true;
         topic('link').data = { present: false };
         topic('link').ready = true;
-        publish('hypr.monitors', [{ id: monitorId, focused: true, x: 0, y: 0, width: Math.round(w * scale), height: Math.round(h * scale),
-          transform: 0, scale, logical_width: w, logical_height: h, active_ws: activeWs }]);
+        publishScreen();
       }
       if (name.startsWith('store')) loadStore();
       if (name === 'vpn.places') topic('vpn.places').data = vpnPlaces();
       if (name === 'vpn.servers') topic('vpn.servers').data = [{ id: 'mullvad', title: 'Mullvad', sub: '537 servers', glyph: EARTH, names: ['mullvad'] }];
       subscribed.add(name);
+      if (files.handles(name)) Object.assign(topic(name), { data: files.read(name), ready: true });
       if (name.startsWith('store.category/') && store) topic(name).data = rowsWithState(store.lists[name.slice(15)] ?? []);
       if (name.startsWith('store.app/') && store) topic(name).data = storePage(name.slice(10));
       snap(name);
@@ -1279,6 +1338,11 @@
       }
     }
 
+    live.start();
+    update('windows', (w) => ({ ...w, panel_glass: { ...w.panel_glass, ground: 95,
+      presets: { ...w.panel_glass.presets, frosted: { ...w.panel_glass.presets.frosted, ground: 95 } } } }));
+    update('display', (d) => ({ ...d, nightlight: { on: false, running: true, schedule: 'off', from: '20:00', to: '07:00',
+      warmth: 3500, warmth_min: 2000, warmth_max: 6000 } }));
     topics.set('audio', { data: audioView(topic('audio').data), ready: true, seq: 1 });
     topic('audio.sinks').data = devicesWithGlyphs(topic('audio.sinks').data, 'sink');
     topic('audio.sources').data = devicesWithGlyphs(topic('audio.sources').data, 'source');

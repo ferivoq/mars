@@ -78,6 +78,7 @@ pub(super) fn monitors(answer: &Value) -> Vec<Value> {
                 "height": monitor.pixel_height,
                 "transform": monitor.transform,
                 "scale": monitor.scale,
+                "refresh": monitor.refresh,
                 "logical_width": logical.width,
                 "logical_height": logical.height,
                 "active_ws": monitor.active_workspace,

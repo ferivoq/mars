@@ -65,11 +65,8 @@ Column {
             }
         }
     }
-    Txt {
+    BuiltCommit {
         width: script.width
-        visible: script.commit !== "" && script.files.length > 0
-        role: "caption"
-        elide: Text.ElideMiddle
-        text: `This is exactly what gets built: commit ${script.commit}`
+        commit: script.files.length > 0 ? script.commit : ""
     }
 }

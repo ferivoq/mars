@@ -9,9 +9,15 @@
 - A hold ends with its client's connection (`Hub::client_gone`), so a crashed holder never keeps
   the laptop up. Core's own `hub.ask` has no connection and is refused: a module that holds
   makes a client of its own and drops it with itself; an extension holds through its own connection.
+- Music keeps an idle sleep waiting here, not in `mars-idle-sleep`: hypridle runs its step once,
+  so a script that gave up on the music left the laptop awake for good once it stopped. It has
+  no limit of its own but a low battery, and it never keeps a shut lid awake.
 - Sleep is due only when something asks: hypridle's sleep step (`mars-idle-sleep` sends
   `send power idle-sleep`; with no core it sleeps itself) or arrangement under a held lid.
   Nothing polls while nothing is due; the 30 s limit check runs only while sleep is due and held.
+- The power key (`mars-power-key` sends `send power key`) asks no hold, as before: on a machine
+  with a battery of its own (`Sys::batteries`, the rule the rest of power uses) it sleeps at
+  once; without one (a desktop, a VM) it toggles the `session` panel, the power menu.
 - What is due decides which holds count: an idle sleep waits on any hold, a shut lid only on
   holds with `lid`. A shut lid that comes while idle sleep is due makes it the stricter one.
   hypridle's `back` ends only an idle sleep; the lid opening (`arrangement.lid`, followed, and

@@ -20,6 +20,14 @@ plan = { disk = "main", kind = "whole" }
 install = {}
 
 [[case]]
+name = "clock-behind-whole"
+tier = 2
+fixture = "blank-64g"
+machine = { clock_starts_at = "2020-01-01" }
+plan = { disk = "main", kind = "whole" }
+install = {}
+
+[[case]]
 name = "blank-unencrypted"
 tier = 2
 fixture = "blank-64g"

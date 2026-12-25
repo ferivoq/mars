@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # mars-shell: the bar and every panel (src/mars-shell): mars-core, the system half, and
 # mars-ui, what you see, both systemd user services (mars-core.service, mars-ui.service).
-# learn: Shell: Open a panel or tell one what to do, from a script or a terminal
+# learn: For scripts: Open a panel, or take a screenshot
+#   mars-shell toggle PANEL              launcher, clipboard, wifi, sound, calendar and more
+#   mars-shell open settings PAGE        Settings, on a page
+#   mars-shell screenshot region         Or window, or screen
+#   mars-shell record                    Start or stop a screen recording
+#   sample: mars-shell screenshot region
+# Everything it takes:
 #   mars-shell toggle|open|close PANEL   a panel: launcher, session, power, clipboard, emoji,
 #                                        media, wifi, bluetooth, sound, vpn, notifications,
 #                                        calendar, dictation, inbox, messages, lens,

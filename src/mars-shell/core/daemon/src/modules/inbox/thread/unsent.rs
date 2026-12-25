@@ -44,6 +44,12 @@ impl Thread {
             Outgoing::Reply {
                 in_chat: py::truthy_opt(b.msg.get("in_chat")),
             }
+        } else if !text(&b.msg, "group").is_empty() {
+            Outgoing::Private {
+                group: text(&b.msg, "group").to_string(),
+                quoted: text(&b.msg, "quoted").to_string(),
+                preview: true,
+            }
         } else {
             Outgoing::Text { preview: true }
         };

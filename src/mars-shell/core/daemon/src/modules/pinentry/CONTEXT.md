@@ -10,7 +10,7 @@ asks here over core.sock.
   button labels, and any may connect to core.sock as ctl and ask here directly. So the caller's
   text is hostile. The worst prompt anyone can raise says GnuPG and wants a GnuPG passphrase: it
   must not pass for the administrator or login keyring prompt, whose passwords are worth more.
-  That is why nothing of the caller's is in the headline, and why `text.rs` drops the bidi
+  That is why nothing of the caller's is in the headline, and why `util/shown_text.rs` drops the bidi
   characters that could make a line read differently from what it is.
 - The requester's name and command line are the caller's text too: a process names itself.
 - There is no gate on who asks. gpg-agent makes itself undumpable, so its `/proc/PID/exe` can't

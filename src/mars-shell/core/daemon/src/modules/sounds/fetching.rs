@@ -32,7 +32,7 @@ const WAVE_MAGIC_AT: usize = 8;
 
 #[derive(Debug, Error)]
 pub(super) enum FetchError {
-    #[error("Offline")]
+    #[error("Couldn't reach the server for this sound. Check your internet connection.")]
     Offline,
     #[error("Couldn't download the sound")]
     Download,
@@ -47,7 +47,7 @@ pub(super) enum FetchError {
 impl From<FetchError> for CmdError {
     fn from(error: FetchError) -> CmdError {
         match error {
-            FetchError::Offline => CmdError::unavailable(error.to_string()),
+            FetchError::Offline => CmdError::unreachable(error.to_string()),
             _ => CmdError::new("failed", error.to_string()),
         }
     }

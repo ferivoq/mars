@@ -6,6 +6,24 @@ Page {
     required property WifiCard panel
     name: "main"
     readonly property alias list: list
+    readonly property list<string> knownKeys: panel.known.map(net => net.id)
+    readonly property list<string> othersKeys: panel.others.map(net => net.id)
+
+    onKnownKeysChanged: {
+        knownOrder.follow(knownKeys)
+        panel.keepAskerInView()
+    }
+    onOthersKeysChanged: {
+        othersOrder.follow(othersKeys)
+        panel.keepAskerInView()
+    }
+    Component.onCompleted: {
+        knownOrder.follow(knownKeys)
+        othersOrder.follow(othersKeys)
+    }
+
+    KeyOrder { id: knownOrder }
+    KeyOrder { id: othersOrder }
 
     Column {
         width: parent.width
@@ -82,8 +100,8 @@ Page {
                 width: parent.width
                 visible: page.panel.known.length > 0
                 Repeater {
-                    model: page.panel.known
-                    NetworkRow { required property var modelData; panel: page.panel; net: modelData }
+                    model: knownOrder
+                    NetworkRow { panel: page.panel }
                 }
             }
             Header {
@@ -94,8 +112,8 @@ Page {
                 width: parent.width
                 visible: page.panel.others.length > 0
                 Repeater {
-                    model: page.panel.others
-                    NetworkRow { required property var modelData; panel: page.panel; net: modelData }
+                    model: othersOrder
+                    NetworkRow { panel: page.panel }
                 }
             }
             EmptyState {
@@ -112,12 +130,21 @@ Page {
                 width: parent.width
                 SettingsRow {
                     objectName: "wifi.row.hotspot"
+                    visible: !!page.panel.s.can_host
                     title: "Personal Hotspot"
                     value: page.panel.s.hotspot ?? ""
                     valueNum: true
                     chevron: true
                     clickable: true
                     onClicked: page.pages.enter("hotspot")
+                }
+                SettingsRow {
+                    objectName: "wifi.row.code"
+                    visible: page.panel.hasCamera
+                    title: "Join with QR Code"
+                    chevron: true
+                    clickable: true
+                    onClicked: page.panel.openCode()
                 }
                 SettingsRow {
                     objectName: "wifi.row.other"

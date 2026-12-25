@@ -1,4 +1,6 @@
 name = "ASUS TUF Gaming A15 FA506NCG backlight"
+part = "Screen brightness"
+summary = "The brightness keys and the slider change it."
 why = """
 The FA506NCG's panel hangs off the AMD graphics, but its firmware says the NVIDIA embedded
 controller drives the backlight, so the kernel registers only nvidia_wmi_ec_backlight and the

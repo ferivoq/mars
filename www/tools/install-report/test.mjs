@@ -9,7 +9,7 @@ import {
 
 const report = `Mars install report
 version: 2026.12.17
-machine: AVITA NS14A1
+machine: Example NB14
 failed: machine_packages tool_failed
 tool: /usr/bin/pacman-key --init exited 1
   ==> ERROR: <user>@<host> ünïcode
@@ -25,7 +25,7 @@ assert.equal(await decodeReport(code(report.repeat(200))), report.repeat(200));
 const info = summary(report);
 assert.deepEqual(info, {
 	version: "2026.12.17",
-	machine: "AVITA NS14A1",
+	machine: "Example NB14",
 	failed: "machine_packages tool_failed",
 });
 

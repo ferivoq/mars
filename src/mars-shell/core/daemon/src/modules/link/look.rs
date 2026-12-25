@@ -101,6 +101,8 @@ mod tests {
             link.into(),
             String::new(),
             true,
+            true,
+            0,
         )])
     }
 

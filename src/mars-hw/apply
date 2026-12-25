@@ -8,8 +8,11 @@
 # Each fix's files (files/ID, laid out under /usr) are copied in, with its marker; the files of
 # a fix that no longer fits, or that left the repo, go, their units disabled first. A fix's
 # packages are installed with it (explicitly: no package here depends on them) and removed with
-# it when no other package needs them; one that was here before the fix stays. A fix counts as here only once its setup ran, and a
-# package as gone only once pacman removed it, so a run that stops halfway does the rest next time.
+# it when no other package needs them; one that was here before the fix stays.
+# A checkout never installs Mars's own packages: a fix that needs one not here (mars-camera-dkms)
+# is left out whole, no marker and no ledger entry, and a line on stderr says so.
+# A fix counts as here only once its setup ran, and a package as gone only once pacman removed
+# it, so a run that stops halfway does the rest next time.
 # A fix new here gets `hw installed` (its preset, its after_install), the others `hw upgraded`,
 # as mars-system's pacman hooks do for the packages.
 set -u
@@ -24,18 +27,56 @@ fixes_ledger=$state/hw-fixes
 packages_ledger=$state/hw-packages
 prefix=/usr
 
-ids=$("${hw[@]}" matches) || exit 1
+needs_packaged_mars() {
+  local p
+  for p in $(grep '^mars-' <<<"$1"); do pacman -Q "$p" >/dev/null 2>&1 || return 0; done
+  return 1
+}
+# mkinitcpio gives a unified image the words of /etc/kernel/cmdline and /etc/cmdline.d, or the running
+# kernel's when neither is there. So a link there is never made where it would be the only file: the
+# next image would have no root=. A fix with a kernel option is left out whole on such a machine.
+cmdline_of() { echo "lib/mars/hw/cmdline.d/$1.conf"; }
+has_command_line() {
+  local f=/etc/kernel/cmdline
+  [ -e $f ] || f=/usr/lib/kernel/cmdline
+  grep -qs '^[^#]' $f && return
+  find /etc/cmdline.d -xtype f -name '*.conf' ! -name 'mars-hw-*' -exec grep -h '^[^#]' {} + 2>/dev/null |
+    grep -E '(^|[[:space:]])root=' >/dev/null
+}
+unified_image() {
+  grep -qsE "^[[:space:]]*[[:alnum:]_]+_(uki|efi_image)=[\"']?[^\"'[:space:]]|^[^#]*[[:space:]\"'(=](--uki|-U)[[:space:]=\"']" \
+    /etc/mkinitcpio.d/*.preset || grep -qsE '^[[:space:]]*layout=uki' /etc/kernel/install.conf
+}
+command_line=0
+has_command_line && command_line=1
+left_out=() no_root=()
+leave_out() {
+  if needs_packaged_mars "$2"; then left_out+=("$1"); return; fi
+  [ $command_line = 0 ] && [ -f "files/$1/$(cmdline_of "$1")" ] && unified_image && no_root+=("$1")
+}
+fitting=$("${hw[@]}" matches) || exit 1
 pluggable=$("${hw[@]}" pluggable) || exit 1
-packages=$("${hw[@]}" packages | grep -v '^mars-hw-') || true
-missing=$(for p in $packages; do pacman -Q "$p" >/dev/null 2>&1 || echo "$p"; done)
+ids='' packages=''
+for id in $fitting; do
+  deps=$("${hw[@]}" deps "$id") || exit 1
+  leave_out "$id" "$deps" && continue
+  ids+=$'\n'"$id" packages+=$'\n'"$deps"
+done
+missing=$(for p in $(sort -u <<<"$packages"); do pacman -Q "$p" >/dev/null 2>&1 || echo "$p"; done)
 
 mapfile -t had_fixes < <([ -f "$fixes_ledger" ] && cat "$fixes_ledger")
 for id in $pluggable; do
-  if [[ " ${had_fixes[*]} " == *" $id "* ]] && ! grep -qx "$id" <<<"$ids"; then
-    ids+=$'\n'"$id"
-    packages+=$'\n'$("${hw[@]}" deps "$id") || exit 1
+  if [[ " ${had_fixes[*]} " == *" $id "* ]] && ! grep -qx "$id" <<<"$fitting"; then
+    deps=$("${hw[@]}" deps "$id") || exit 1
+    leave_out "$id" "$deps" && continue
+    ids+=$'\n'"$id" packages+=$'\n'"$deps"
   fi
 done
+packages=$(sort -u <<<"$packages")
+[ ${#left_out[@]} -gt 0 ] &&
+  echo "hardware fixes: ${left_out[*]} left out, only Mars installed from its packages has it" >&2
+[ ${#no_root[@]} -gt 0 ] &&
+  echo "hardware fixes: ${no_root[*]} left out, this machine might not start with it: write its kernel command line, root= included, to /etc/kernel/cmdline, then update again" >&2
 declare -A wanted=()
 for id in $ids; do
   wanted["$prefix/lib/mars/hw/fixes/$id"]=/dev/null
@@ -45,8 +86,8 @@ for id in $ids; do
 done
 declare -A links=()
 for id in $ids; do
-  [ -f "files/$id/lib/mars/hw/cmdline.d/$id.conf" ] &&
-    links["/etc/cmdline.d/mars-hw-$id.conf"]="$prefix/lib/mars/hw/cmdline.d/$id.conf"
+  [ $command_line = 1 ] && [ -f "files/$id/$(cmdline_of "$id")" ] &&
+    links["/etc/cmdline.d/mars-hw-$id.conf"]="$prefix/$(cmdline_of "$id")"
 done
 read_ledger() { [ -f "$1" ] && cat "$1"; }
 mapfile -t had < <(read_ledger "$files_ledger")
@@ -76,7 +117,7 @@ if [ "$mode" = check ]; then
   done
   for dest in "${had[@]}"; do
     [ -n "${wanted[$dest]:-}${links[$dest]:-}" ] || { [ ! -e "$dest" ] && [ ! -L "$dest" ]; } ||
-      echo "remove $dest (a hardware fix this machine no longer needs)"
+      echo "remove $dest (a hardware fix this machine no longer has)"
   done
   for id in $ids; do
     [[ " ${had_fixes[*]} " == *" $id "* ]] || echo "set up the hardware fix $id (its services)"

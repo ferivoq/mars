@@ -26,6 +26,17 @@ first fresh tick replaces it.
   second reading, one that leaves takes nothing with it, and a row is capped at every thread
   busy. A row that leaves cgroups out (`counted_elsewhere`) shows no new value on the tick one
   of them is first read: that tick's work is in the parent's counter and can't be told apart.
+- An app that stays busy (`busy.rs`, `kept_busy`): only rows that can quit, and not the one the
+  open game runs in (`gamemode`'s `playing.pid`): a game is meant to. A tick counts as work
+  when the row used 0.9 of a thread or more in it (the tick's own CPU time, not the smoothed
+  share, which stays up for seconds after the work ends). Up to 3 s below that is a pause: the
+  count stays but gets no time; a longer one starts it over. After 20 s of work the app is named
+  if it is the busiest row of all, by the smoothed share the page shows; it stays named until it
+  ends or some row uses twice as much, so two alike don't take turns. A row that works harder
+  hides the name, not the time counted. Only ticks seen count: a process's CPU time over its age
+  can't tell steady work from an old burst on many threads, so nothing is guessed from before
+  the first look. When watching ends the topic's `kept_busy` goes null, or the next look would
+  first show an old claim.
 - Memory: `anon` + `kernel` of `memory.stat`, not `memory.current`: that includes file cache,
   which read 6.5 GB for dictation, most of it its model files in the page cache.
 - GPU: DRM fdinfo (the kernel's `drm-usage-stats`) of every process in the cgroup tree

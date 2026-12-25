@@ -20,6 +20,7 @@ public:
     qint64 day() const { return m_day; }
     Q_INVOKABLE QString format(const QString &fmt, qint64 minute = 0) const;
     Q_INVOKABLE double monotonic() const;
+    Q_INVOKABLE void readAgain();
 
 Q_SIGNALS:
     void minuteChanged();

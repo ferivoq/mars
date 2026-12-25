@@ -180,16 +180,17 @@ Discard asks first when anything is written or a draft exists.
 - A group bubble's name (`MessageLead`) and face (`MessageRow`) open `MessageMenu.openSender`: a
   `SenderCard` header (face, name, org) over one act, Message <name> (`openChat(message.sender)`,
   the raw account `sender` id, as `DetailsMember` opens a member). `sendable` gates it to a real
-  message from someone else in a group. Reply privately isn't here (see below).
+  message from someone else in a group.
+- Reply privately (the message menu and the sender card, where the chat state has
+  `private_replies`: WhatsApp) opens the sender's own chat with the group's message in the reply
+  strip, `replying` carrying `group` and `groupName`. The sender's id may stand for a chat kept
+  under another one (`moved_to`), and changing chats clears the composer, so `followMove` puts the
+  reply back.
 
 ## Clipboard, links, failed sends, reads
 
 Every acting command answers `denied` in a dev core; the view shows the refusal where it shows
 its failures (the field's placeholder, `ChatView.complain`).
-
-- Reply privately (WhatsApp): a 1:1 with the sender quoting the group message needs a bridge
-  method that quotes across chats (`ReplyPrivately`); the connector doesn't have it yet, so the
-  sender card offers only Message for now.
 
 - Ctrl+V in the composer or a new mail's body attaches before it pastes words (`PastedFiles`):
   copied files (`x-special/gnome-copied-files`, or a `text/uri-list` naming a `file:` URI) go
@@ -222,7 +223,9 @@ its failures (the field's placeholder, `ChatView.complain`).
   link gives Copy address (no scheme, no `?subject=`); a mention gives nothing.
 - A failed send stays in the thread as a row with `ticks: failed`; the error's `detail.message`
   names it. The composer sends `inbox.drop_unsent {message}` for it when it puts the words back
-  into an empty field, and leaves the row when the field has new text.
+  into an empty field (with the message they answered), and leaves the row when the field has new
+  text or another answer was begun. If another chat is open by then, the words become the draft of
+  the chat they were for: core drops a closed chat's unsent rows.
 - `inbox.typing {what}` is sent on every key; core tells the daemon at most every 8 s and takes
   it back 5 s after the last one. The view sends "" when the field empties.
 - Reads: `inbox.search`, `message_info`, `starred`, `chat_info`, `place_search`, with the shapes

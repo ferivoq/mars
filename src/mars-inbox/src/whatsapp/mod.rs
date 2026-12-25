@@ -31,7 +31,7 @@ use log::info;
 
 use crate::bus::State;
 use daemon::{
-    EXIT_LOGGED_OUT, EXIT_NOT_PAIRED, LOOKUP, VIEWING_FOR, Wa, disable_unit, is_group, kept,
+    EXIT_LOGGED_OUT, EXIT_NOT_PAIRED, LOOKUP, VIEWING_FOR, Wa, disable_unit, is_group, jid, kept,
     send_in,
 };
 
