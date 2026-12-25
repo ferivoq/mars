@@ -182,6 +182,15 @@ when the service's name changes owner. A burst of signals within 5 ms is one upd
 - `CallError::is_denied()` is a refusal by polkit or the service (AccessDenied,
   InteractiveAuthorizationRequired, PermissionDenied, NotAuthorized): a dismissed ask.
   `CmdError::from(&CallError)` answers it as `denied`, anything else as `failed`.
+- `permission::granted` asks polkit for one action for core itself, right before the service call
+  that needs it. Use it for systemd's own services (timedated, localed, hostnamed): they give polkit
+  25 s to answer (sd-bus's default, `bus-polkit.c`), after which a typed password is accepted and
+  changes nothing. The prompt is the action's own, so its words say what it is for. Unanswered at the
+  deadline, it is taken off the screen and counts as `denied`. The action is also the ask's cancellation id, so a module
+  asks for one action at a time (polkit refuses a second ask with the same id).
+  It counts only for an action whose policy is `auth_admin_keep` (their set-* actions are): polkit
+  then remembers the yes for core for about five minutes and the service's own check finds it. With
+  plain `auth_admin` the person would be asked twice, so don't use it there.
 - `root_socket::told` sends a line to a socket-activated root helper (`/usr/lib/mars/root/power`, `locale`,
   `firewall`, `wifi-network`) and reads one back: "ok" and what follows it, or the reason
   (`asked`: only "ok"; a bare "ok" to `told` is `Unanswered`, since its caller wanted something
@@ -347,20 +356,6 @@ Activity, Drivers, Dictation). The one reader of pacman's local database (`var/l
 a folder `NAME-VERSION-RELEASE` per package): `pacman_database` is where it is for every module
 (`MARS_STORE_PACMAN_DB` when set, as the Store's backend reads it, else under the system root),
 `folders` lists the packages by name, `is_installed` asks for one.
-
-## Package energy (package_energy/)
-
-The one client of root's `mars-energy.socket` (`root/etc/mars/energy`), at
-`run/mars/energy.sock` under the system root (`published_socket`). RAPL `energy_uj` is root-only
-(Platypus, CVE-2020-8694) and core is never root, so no socket means no package watts. One
-reading per connection; `PollLimit*` (10 per 2 s) holds every reader together (Activity, power,
-camera, `mars-power-bench`) to five a second, far too slow for the attack. The reply is one line
-per zone, `<zone> <name> <energy_uj> <max_energy_range_uj>`; only `package-*` zones count, and
-`intel-rapl-mmio` ones drop when MSR ones exist (same package twice; AMD Zen is `intel-rapl` too).
-The client waits 2.5 s, past the 2 s throttle window: a throttled connection waits in the backlog
-until the window ends, and giving up sooner blanks the watts while still spending the budget.
-`read_once` is the only call: it blocks (the root script answers in ~50 ms; every reader calls it
-from a blocking thread) and returns when the reply came, the time power and camera divide by.
 
 ## QR codes (qr.rs)
 

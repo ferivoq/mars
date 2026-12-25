@@ -961,6 +961,9 @@ pub(super) fn refused(error: &CallError) -> CmdError {
             CmdError::unavailable(NOT_RUNNING.into())
         }
         CallError::TimedOut(_) => CmdError::new("failed", NO_ANSWER.into()),
-        CallError::Remote { .. } | CallError::Bus(_) => CmdError::new("failed", error.to_string()),
+        CallError::Remote { .. }
+        | CallError::NotPermitted
+        | CallError::PasswordNotEntered
+        | CallError::Bus(_) => CmdError::new("failed", error.to_string()),
     }
 }
