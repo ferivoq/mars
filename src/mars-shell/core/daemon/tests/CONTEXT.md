@@ -267,6 +267,13 @@ with energy preferences (only `cpuN` count) and plays unplugging with `ADP1/onli
 observing core, or the core's own scratch dir, starts. Whether the details are open is saved to
 power.json only by a core that may act; in observe mode it stays in memory.
 
+## region.rs (common/timedate.rs)
+
+One connection is timedated, timesyncd, localed and polkit on a private system bus, and logs every
+call that would change the system. timedated and localed refuse a call whose polkit action wasn't
+granted first. The locale sources, SUPPORTED and the keyboard list are the test's own
+under `MARS_SYSROOT`: container images leave glibc's out.
+
 ## session.rs
 
 The fake compositor (`common::wayland`, which power.rs's boost test shares) is a Unix socket given as

@@ -1607,7 +1607,7 @@ client follows `activity`; nothing runs otherwise. Which rows exist (and their p
 looked at again every 3 s and after each command. activity/CONTEXT.md has where each number
 comes from.
 
-- State `activity {summary, energy, groups}`:
+- State `activity {summary, energy, groups, kept_busy}`:
   - `summary`: `cpu {model, cores, threads, percent}`, `memory {total_bytes, used_bytes}`
     (used = total - available), `gpu {name, busy_percent, memory_bytes}`, `npu {name}?`,
     `disk {model, total_bytes, used_bytes}` (the root filesystem), `battery {percent,
@@ -1619,6 +1619,9 @@ comes from.
     charge limit when one is set); each is null otherwise. `meters` lists what this machine has
     (`package`, `battery`); `measured` says whether this tick had a reading.
   - `groups`: `[{id: "mars" | "apps" | "system", rows: [Row]}]`, rows unsorted.
+  - `kept_busy`: `{id, seconds}` of the app row that is the busiest of all and has used a whole
+    CPU thread or more for at least 20 s, else null. `seconds` is the work seen since somebody
+    started looking, without its pauses, so never more than the real time.
 - Row `{id, kind: "feature" | "core" | "shell" | "app" | "system", name, glyph, icon, page?,
   cpu_percent, memory_bytes, gpu_percent, gpu_memory_bytes, energy_w?, energy_level: "none" |
   "low" | "medium" | "high", energy_since_open_percent, state: "on" | "off" | "always",
@@ -4265,30 +4268,35 @@ State `inbox.accounts {installed, accounts: [{name, unit, glyph, tint, sub, sub_
   Not acting: a dev core answers it too.
 
 ### 3.25b `region`
-- State `region {time_zone: s, time_zone_city: s?, time_zone_offset: s?, ntp: b,
-  ntp_available: b, hours24: b, language: s, language_name: s, formats: s, formats_name: s}`.
-  `time_zone` is an IANA id ("Asia/Kolkata"), `time_zone_offset` "UTC+5:30" / "UTC-3" / "UTC"
-  (null for a zone tzdb doesn't know). `language` is LANG, `formats` LC_TIME (LANG when
-  unset), both as `/usr/share/i18n/SUPPORTED` names; `*_name` "English (India)". `hours24` is
-  settings.toml's `[clock] hours24` (true when absent): the bar and lock clocks follow it.
-  Starts from files only; `ntp` and `ntp_available` stay false and `*_name` empty until
-  `region.read` (modules/region/CONTEXT.md).
-- Command `region.read {}` → `{}`: reads timedate1 (starting it) and the locale names into the
-  state. Not acting; never waits behind a `region.set` still running.
-- Command `region.set {time_zone?: s, ntp?: b, hours24?: b, language?: s, formats?: s}` → `{}`
-  once the state shows it. `time_zone`/`ntp` through timedate1 (polkit may ask for a
-  password: a dismissed ask is `denied`); `language`/`formats` made by `/usr/lib/mars/root/locale` when
-  missing, then set through locale1 SetLocale (polkit asks; dismissed is `denied`; takes effect
-  at next sign-in; a name not listed is `not_found`, the socket missing `unavailable`); an
-  omitted one of the two keeps its current value, and `formats` alone with no LANG set becomes
-  LANG too. `hours24` is saved last, only when the rest succeeded. A second change of zone,
-  network time or locale while one runs is `busy`. Acting. Up to 6 min (password asks, then
-  localedef).
-- Command `region.zones {}` → `{zones: [{id, city, area, offset, search}]}`: timedate1's
-  ListTimezones, sorted by city; `area` the rest of the id ("America · Argentina"), `search`
-  the lower-cased words to match typing against. Not acting.
-- Command `region.locales {}` → `{locales: [{id, name, search}]}`: SUPPORTED's UTF-8 names,
-  sorted by name. Not acting.
+- State `region {time_zone: s, time_zone_city: s, hours24: b, week_start: s, month_first: b}`.
+  `time_zone` is an IANA id ("Asia/Kolkata") and `time_zone_city` its last part ("Kolkata").
+  `hours24` and `week_start` ("monday" to "sunday") are settings.toml's `[clock]`; without one,
+  `hours24` is true and `week_start` the formats' own. `month_first`: the formats write the month
+  before the day (the shell's own dates follow it, in English).
+- State `region.page {city: {id, name, country, latitude, longitude}|null, offset: i, ntp: b|null,
+  ntp_available: b|null, last_check: i|null, windows_found: b, windows_time: b|null,
+  language: {id, name, paper: s|null}, formats: {id, country_code: s|null, country, paper: s|null,
+  same_as_language: b}, waits_for_sign_out: "language"|"formats"|null}`. Worked out only while
+  followed. `offset` is minutes east of UTC now; `last_check` (epoch seconds) the last time a time
+  server answered; `paper` "A4" or "Letter"; `waits_for_sign_out` what this session still has the
+  old value of. The nullable booleans are null until timedate1 has answered.
+- Command `region.cities {query: s}` → `{cities: [{id, name, place, gap, offset, latitude,
+  longitude, chosen: b}]}`, at most 60, best first. An empty query gives the chosen city, then
+  the biggest of each country; "UTC+9", "+5:30" or "+0530" gives cities at that offset. `place` is "state,
+  country", `gap` the difference from here in words. Not acting, like the three below.
+- Command `region.city_at {latitude, longitude}` → `{city: row|null}`: the city a click there means, the
+  biggest near the spot in the zone of the city nearest to it.
+- Command `region.languages {query: s}` → `{languages: [{id, name, english_name: s|null}]}`: `name`
+  in the language itself, `english_name` null when it says the same. This country's come first.
+- Command `region.countries {query: s}` → `{countries: [{id, country_code, name, paper}]}`: `id` is
+  the locale those formats use, in the chosen language when that country has it.
+- Command `region.set {city?: s, ntp?: b, turn_clock?: i, windows_time?: b, hours24?: b,
+  week_start?: s, language?: s, formats?: s}` → `{}` once the state shows it. `city` sets its time
+  zone too. `turn_clock` moves the time shown by that many minutes (refused while `ntp` is on).
+  `windows_time` keeps the hardware clock in local time. `formats: ""` is the same as the
+  language. A new language replies `{keyboard: {language, layouts: [{layout, variant}]}}` when it
+  is typed with a layout of its own. polkit may ask for a password (dismissed: `denied`); a second
+  system change while one runs is `busy`. Acting. Up to 6 min (password asks, then localedef).
 
 ### 3.25c `users`
 Settings > Users through accounts-daemon (modules/users/CONTEXT.md). Nothing runs while no

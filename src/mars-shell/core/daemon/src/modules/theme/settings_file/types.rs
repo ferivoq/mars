@@ -327,14 +327,20 @@ pub struct BarSetting {
     pub off: Vec<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClockSetting {
     pub hours24: bool,
+    pub week_start: Option<String>,
+    pub city: Option<String>,
 }
 
 impl Default for ClockSetting {
     fn default() -> ClockSetting {
-        ClockSetting { hours24: true }
+        ClockSetting {
+            hours24: true,
+            week_start: None,
+            city: None,
+        }
     }
 }
 

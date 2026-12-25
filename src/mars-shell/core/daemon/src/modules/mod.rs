@@ -89,6 +89,12 @@ pub(super) fn mark_modules_of_off_features(opts: &Options) {
     }
 }
 
+pub(super) fn set_date_order(opts: &Options) {
+    if opts.wants("region") {
+        region::set_date_order();
+    }
+}
+
 pub(super) async fn put_back_before_exit(opts: &Options) {
     if opts.wants("focus") && opts.may_act("focus") {
         focus::put_back_before_exit().await;

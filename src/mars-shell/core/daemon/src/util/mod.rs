@@ -84,7 +84,7 @@ mod which;
 
 pub use first_this_login::first_this_login;
 pub use held_or_restart::held_or_restart;
-pub use mars_ext::util::{age, inotify, lines, py};
+pub use mars_ext::util::{age, date_words, inotify, lines, py};
 pub use mars_ext::util::{
     mono, ms_since_epoch, now_ms, now_s, now_whole_s, process_exit, readable_fd, reaped_when_done,
     remove_if_present, send_if_listening, sleep_until, spawn_detached, spawn_in_own_session,
