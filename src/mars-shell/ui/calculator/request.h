@@ -5,7 +5,8 @@
 #include "engine.h"
 #include "requestkind.h"
 
-struct Request {
+struct Request
+{
     RequestKind kind = RequestKind::Live;
     QString text;
     quint64 serial = 0;

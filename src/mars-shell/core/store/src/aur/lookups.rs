@@ -19,6 +19,7 @@ use super::pinned::ScriptFile;
 use super::rpc;
 use super::rpc::AurRecord;
 use super::rpc::RpcError;
+use super::rpc::UNREACHED;
 
 const KEPT_LOOKUPS: usize = 64;
 const FOUND_FRESH_FOR: Duration = Duration::from_mins(10);
@@ -120,6 +121,10 @@ impl AurLookups {
         self.ask(Ask::Lookup(package.to_string()));
     }
 
+    pub(crate) fn forget_failed(&mut self) {
+        self.kept.retain(|_, kept| kept.found.is_some());
+    }
+
     pub(crate) fn want_script(&self, call: u64, package: &str) {
         self.ask(Ask::Script {
             call,
@@ -202,9 +207,18 @@ fn script_of(package: &str) -> Result<Script, ScriptError> {
 
 impl ScriptError {
     #[must_use]
+    pub(crate) fn message(&self) -> String {
+        match self {
+            ScriptError::Rpc(RpcError::Offline(_)) => UNREACHED.to_string(),
+            ScriptError::Pin(PinError::NoGit) => PinError::NoGit.to_string(),
+            other => format!("Couldn't fetch the build script: {other}"),
+        }
+    }
+
+    #[must_use]
     pub(crate) fn code(&self) -> &'static str {
         match self {
-            ScriptError::Rpc(RpcError::Offline(_)) => "unavailable",
+            ScriptError::Rpc(RpcError::Offline(_)) => "unreachable",
             ScriptError::NotInAur(_) => "not_found",
             ScriptError::Pin(PinError::BadName(_)) => "bad_request",
             ScriptError::Pin(PinError::Clone { .. }) => "download_failed",

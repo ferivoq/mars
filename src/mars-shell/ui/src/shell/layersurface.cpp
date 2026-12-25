@@ -351,8 +351,8 @@ void LayerSurface::createWindow()
     m_holdsPointer = false;
     m_window->installEventFilter(this);
     m_window->setColor(Qt::transparent);
-    m_window->setFlags(Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus
-                       | (m_inputTransparent ? Qt::WindowTransparentForInput : Qt::Widget));
+    m_window->setFlags(Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus |
+                       (m_inputTransparent ? Qt::WindowTransparentForInput : Qt::Widget));
     if (screen)
         m_window->setScreen(screen);
     m_target = screen;

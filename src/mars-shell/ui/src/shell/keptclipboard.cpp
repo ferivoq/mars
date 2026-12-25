@@ -323,8 +323,8 @@ std::optional<QStringList> offeredTypes(const KeptFiles &files, const CopyLink &
     const QtWork work(link.stopAsked());
     if (!work.allowed())
         return std::nullopt;
-    return fileoffer::imageTypes(files.imagePath) + files.types.keys()
-           + QStringList{markTypeOf(files)};
+    return fileoffer::imageTypes(files.imagePath) + files.types.keys() +
+           QStringList{markTypeOf(files)};
 }
 
 bool takesOver(const QSet<QString> &current, const QString &markType)

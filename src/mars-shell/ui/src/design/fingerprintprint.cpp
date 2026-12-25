@@ -50,22 +50,26 @@ private:
     std::uint64_t m_state = kSeed;
 };
 
-struct Piece {
+struct Piece
+{
     std::vector<QPointF> points;
     double order = 0;
 };
 
-struct Gap {
+struct Gap
+{
     double from, to;
 };
 
-struct Cuts {
+struct Cuts
+{
     double from;
     int most;
     double widen;
 };
 
-struct Shape {
+struct Shape
+{
     int rings;
     FingerprintPrint::Size size;
 };
@@ -84,14 +88,14 @@ std::vector<QPointF> ringPoints(double place)
     const double channel = 112 + place * 6.5;
     const double opening = place == 0 ? 190 : place < 8 ? std::max(9.0, 34 - place * 3.4) : 0;
     const double from = channel + opening / 2, to = channel + 360 - opening / 2;
-    const int steps = std::max(kLeastPoints, int(std::ceil((to - from) / 360 * std::numbers::pi
-                                                           * (radiusX + radiusY) / kPointSpacing)));
+    const int steps = std::max(kLeastPoints, int(std::ceil((to - from) / 360 * std::numbers::pi *
+                                                           (radiusX + radiusY) / kPointSpacing)));
     std::vector<QPointF> points;
     points.reserve(std::size_t(steps) + 1);
     for (int k = 0; k <= steps; ++k) {
         const double angle = (from + (to - from) * k / steps) / kDegrees;
-        const double wobble = 1 + 0.035 * std::sin(2 * angle + place * 0.9)
-                              + 0.02 * std::sin(3 * angle - place * 0.5);
+        const double wobble = 1 + 0.035 * std::sin(2 * angle + place * 0.9) +
+                              0.02 * std::sin(3 * angle - place * 0.5);
         points.emplace_back(centreX + radiusX * wobble * std::cos(angle),
                             centreY + radiusY * wobble * std::sin(angle));
     }
@@ -107,9 +111,8 @@ std::vector<double> lengthsAlong(const std::vector<QPointF> &points)
 {
     std::vector<double> along{0};
     for (std::size_t k = 1; k < points.size(); ++k)
-        along.push_back(
-            along.back()
-            + std::hypot(points[k].x() - points[k - 1].x(), points[k].y() - points[k - 1].y()));
+        along.push_back(along.back() + std::hypot(points[k].x() - points[k - 1].x(),
+                                                  points[k].y() - points[k - 1].y()));
     return along;
 }
 

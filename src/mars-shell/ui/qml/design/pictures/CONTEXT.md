@@ -33,6 +33,18 @@
   (Quick Look): Ctrl with the wheel or two fingers zooms, two fingers alone pan once zoomed and
   otherwise pass on, so a plain scroll never zooms. `zoomedByKey` is the shared + / − / 0.
 
+- `DevicePicture`: a Bluetooth product's picture (a WebP path from core), fit inside
+  its box at the box's pixel size; core gives the generic picture until the product's own arrives.
+  A new picture for the same `subject` fades in over the old one, which starts to leave and shrink
+  once the new one is decoded, and shows through no more than `startsUnder` by the time the new one
+  starts; another subject's picture is there at once. An `intro` (AVIF) plays in place of the
+  still. Qt ignores AVIF's play-once count and would loop it, so it is stopped on its last frame, and
+  it stays there: the still is the same frame, but swapping to it shows a change in sharpness. The
+  decoder goes when the picture is off screen and no longer asked for. Reduced motion: no intro.
+  With `replays` the intro plays each time the picture comes on screen, from the first frame, and off
+  screen only the still is held; an intro that arrives while the still is showing waits for the next
+  time.
+
 ## Darken and Blur
 
 - `RecolouredPicture` (and `WallpaperPicture`, `WallpaperSample`, which pass them on) take

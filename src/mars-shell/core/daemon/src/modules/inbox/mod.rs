@@ -26,6 +26,7 @@ mod new_replies;
 mod order;
 mod pause_ask;
 mod pauses;
+mod phone;
 mod places;
 mod reads;
 mod replies;
@@ -84,6 +85,10 @@ impl Module for Inbox {
             ("inbox.bar".into(), Kind::State),
             ("inbox.accounts".into(), Kind::State),
             ("inbox.call".into(), Kind::State),
+            ("inbox.phone".into(), Kind::State),
+            (phone::CALLS.into(), Kind::List),
+            (phone::PEOPLE.into(), Kind::List),
+            (format!("{}/*", phone::PEOPLE), Kind::List),
             ("inbox.overview".into(), Kind::State),
             ("inbox.recent".into(), Kind::List),
             ("inbox.status".into(), Kind::List),
@@ -168,6 +173,7 @@ enum Tag {
         service: String,
         minutes: u32,
     },
+    Phone(phone::PhoneAsked),
 }
 
 struct DaemonProps {
@@ -254,6 +260,7 @@ struct Reader {
     pauses: pauses::Pauses,
     ringer: ringing::Ringer,
     writer: saved::Writer,
+    phone: phone::PhoneData,
 }
 
 fn now_s() -> i64 {
@@ -294,6 +301,7 @@ impl Reader {
             pauses,
             ringer: ringing::Ringer::default(),
             writer,
+            phone: phone::PhoneData::default(),
         }
     }
 
@@ -345,7 +353,6 @@ impl Reader {
         due.extend(self.watching.next_due());
         due.extend(self.own.next_due());
         due.extend(self.pauses.next_due());
-        due.extend(self.ringer.next_due());
         due.into_iter().min()
     }
 
@@ -359,7 +366,6 @@ impl Reader {
         self.expire_due(now);
         self.me_tick(now);
         self.renew_pauses_due(now);
-        self.ring_due(now);
         let due: Vec<String> = self
             .views
             .iter()
@@ -383,6 +389,7 @@ impl Reader {
         for key in self.conversation_keys() {
             self.publish_conversation(&key);
         }
+        self.publish_phone_calls();
     }
 
     fn window_shown_changed(&mut self, shown: bool) {
@@ -390,6 +397,7 @@ impl Reader {
             return;
         }
         self.window_shown = shown;
+        self.phone_window_shown(shown);
         if !shown {
             self.status_at = None;
             return;

@@ -1,0 +1,21 @@
+---
+import { pointerPath } from "~/ui/pointerPath";
+
+type Props = { class?: string };
+---
+
+<svg
+	viewBox="0 0 24 24"
+	class:list={[
+		"absolute top-(--y) left-(--x) w-[2.6cqw] -translate-x-[22%] -translate-y-[10%]",
+		Astro.props.class,
+	]}
+	aria-hidden="true"
+>
+	<path
+		d={pointerPath}
+		fill="var(--color-space)"
+		stroke="var(--color-dust)"
+		stroke-width="1.4"
+		stroke-linejoin="round"></path>
+</svg>

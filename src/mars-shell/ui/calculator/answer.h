@@ -6,7 +6,8 @@
 #include <QStringList>
 #include <QtQml/qqmlregistration.h>
 
-struct Answer {
+struct Answer
+{
     Q_GADGET
     QML_VALUE_TYPE(answer)
     Q_PROPERTY(QString expression MEMBER expression)

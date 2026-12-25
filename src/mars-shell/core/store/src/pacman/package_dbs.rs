@@ -121,6 +121,18 @@ impl PackageDbs {
     }
 
     #[must_use]
+    pub(crate) fn takes_from_aur(&self, name: &str, offered_version: &str) -> bool {
+        let is_newer = self.installed(name).is_some_and(|installed| {
+            vercmp(offered_version, installed.version) == Ordering::Greater
+        });
+        let is_ignored = !self.held.names(name) && self.ignored.covers(name, []);
+        is_newer
+            && !is_ignored
+            && self.is_foreign(name)
+            && !self.held.holds_back(name, offered_version)
+    }
+
+    #[must_use]
     pub(crate) fn state(&self, name: &str) -> PackageState<'_> {
         let Some(installed) = self.installed(name) else {
             return PackageState::Available;
@@ -276,6 +288,21 @@ mod tests {
         assert!(dbs.is_foreign("localsend-bin"));
         assert!(!dbs.is_foreign("firefox"));
         assert!(!dbs.is_foreign("not-installed"));
+    }
+
+    #[test]
+    fn only_a_foreign_package_neither_held_nor_ignored_takes_a_newer_aur_version() {
+        let mut dbs = package_dbs("only_a_foreign_package_takes_a_newer_aur_version");
+        assert!(dbs.takes_from_aur("localsend-bin", "1.18.0-1"));
+        assert!(!dbs.takes_from_aur("localsend-bin", "1.17.0-1"));
+        assert!(!dbs.takes_from_aur("firefox", "150.0-1"));
+        assert!(!dbs.takes_from_aur("not-installed", "1.0-1"));
+        dbs.held = HeldPackages::parse("localsend-bin\t1.18.0-1\n");
+        assert!(!dbs.takes_from_aur("localsend-bin", "1.18.0-1"));
+        assert!(dbs.takes_from_aur("localsend-bin", "1.18.0-2"));
+        dbs.held = HeldPackages::default();
+        dbs.ignored = Ignored::of(&["localsend-*"], &[]);
+        assert!(!dbs.takes_from_aur("localsend-bin", "1.18.0-1"));
     }
 
     #[test]

@@ -7,7 +7,8 @@
 
 class CopyLink;
 
-struct KeptFiles {
+struct KeptFiles
+{
     QVariantMap types;
     QString imagePath;
     QString mark;

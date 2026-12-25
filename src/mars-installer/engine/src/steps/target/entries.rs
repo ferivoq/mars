@@ -48,6 +48,10 @@ pub enum TargetEntry {
         path: String,
         access: Access,
     },
+    ExistingDirectory {
+        path: String,
+        access: Access,
+    },
     File {
         path: String,
         contents: Vec<u8>,
@@ -72,6 +76,7 @@ impl TargetEntry {
     pub fn path(&self) -> &str {
         match self {
             Self::Directory { path, .. }
+            | Self::ExistingDirectory { path, .. }
             | Self::File { path, .. }
             | Self::Copy { path, .. }
             | Self::Link { path, .. }
@@ -166,6 +171,12 @@ fn in_root<T>(
 fn place(root: &OwnedFd, entry: &TargetEntry) -> io::Result<()> {
     match entry {
         TargetEntry::Directory { path, access } => place_directory(root, path, *access),
+        TargetEntry::ExistingDirectory { path, access } => {
+            let dir = open_dir(root, relative(path)?)?;
+            set_access(&dir, *access)?;
+            rustix::fs::fsync(&dir)?;
+            Ok(())
+        }
         TargetEntry::File {
             path,
             contents,

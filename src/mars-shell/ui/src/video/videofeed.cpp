@@ -31,6 +31,8 @@ VideoFeed::VideoFeed(QQuickItem *parent) : QQuickItem(parent)
 {
     setFlag(ItemHasContents);
     connect(&m_stream, &VideoStream::frameArrived, this, &VideoFeed::frameArrived);
+    connect(&m_stream, &VideoStream::codeSeen, this, &VideoFeed::setCode);
+    connect(&m_stream, &VideoStream::codeGone, this, [this] { setCode(QString()); });
 }
 
 void VideoFeed::setSource(const QString &source)
@@ -94,6 +96,23 @@ void VideoFeed::setRadius(qreal radius)
     m_radius = radius;
     update();
     Q_EMIT shapeChanged();
+}
+
+void VideoFeed::setReadsCodes(bool readsCodes)
+{
+    if (readsCodes == m_readsCodes)
+        return;
+    m_readsCodes = readsCodes;
+    m_stream.setReadsCodes(m_readsCodes);
+    Q_EMIT readsCodesChanged();
+}
+
+void VideoFeed::setCode(const QString &code)
+{
+    if (code == m_code)
+        return;
+    m_code = code;
+    Q_EMIT codeChanged();
 }
 
 VideoStream::Direction VideoFeed::direction() const

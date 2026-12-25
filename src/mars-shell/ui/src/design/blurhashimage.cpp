@@ -31,13 +31,15 @@ constexpr double kSrgbOffset = 0.055;
 constexpr double kSrgbGamma = 2.4;
 constexpr int kLongSidePixels = 32;
 
-struct LinearColour {
+struct LinearColour
+{
     double red = 0;
     double green = 0;
     double blue = 0;
 };
 
-struct BlurHash {
+struct BlurHash
+{
     int columns;
     int rows;
     std::vector<LinearColour> colours;

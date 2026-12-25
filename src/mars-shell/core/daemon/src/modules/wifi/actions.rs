@@ -1,3 +1,5 @@
+mod code_join;
+
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::time::Duration;
@@ -16,6 +18,7 @@ use crate::mailbox::{Cmd, CmdError, Reply};
 use crate::util::bus_call::{self, CallError, Target};
 use crate::util::expiring::Expiring;
 use crate::util::send_if_listening;
+use code_join::{CodeJoin, Seeking};
 
 const ERROR_LASTS: Duration = Duration::from_secs(8);
 const JOIN_WITHIN: Duration = Duration::from_mins(3);
@@ -50,6 +53,7 @@ pub(super) enum Act {
     Forget,
     AutoJoin,
     Hidden(String),
+    Code(CodeJoin),
     Wps,
     StopWps,
 }
@@ -65,6 +69,7 @@ impl Act {
             Act::AutoJoin => format!("Couldn't change Auto-Join: {error}"),
             Act::Join(_) => "Couldn't join".into(),
             Act::Hidden(name) => hidden_failure(name, error),
+            Act::Code(code) => code.failure(error),
             Act::Wps if WPS_NO_ROUTER_ENDS.contains(&error.short_name()) => WPS_NO_ROUTER.into(),
             Act::Wps | Act::StopWps => format!("WPS: {error}"),
         }
@@ -110,6 +115,8 @@ pub(super) struct Acting {
     rejoining: Option<String>,
     hidden: Option<(String, String)>,
     hidden_needs_password: bool,
+    code: Option<CodeJoin>,
+    seeking: Option<Seeking>,
     wps: bool,
     asking: Option<Asking>,
     gave: Option<String>,
@@ -126,6 +133,8 @@ impl Acting {
             rejoining: None,
             hidden: None,
             hidden_needs_password: false,
+            code: None,
+            seeking: None,
             wps: false,
             asking: None,
             gave: None,
@@ -204,6 +213,20 @@ impl Acting {
         self.panel_error = self.panel_error.take().filter(|error| error.is_live(now));
     }
 
+    fn joining_name<'a>(&'a self, s: &'a Read) -> Option<&'a str> {
+        if let Some((name, _)) = &self.hidden {
+            return Some(name);
+        }
+        if let Some(name) = self.sought_name() {
+            return Some(name);
+        }
+        let joining = self.joining.as_deref()?;
+        s.networks
+            .iter()
+            .find(|n| n.path == joining)
+            .map(|n| n.name.as_str())
+    }
+
     pub(super) fn overlay(&self, s: &Read, state: &mut Value, rows: &mut [Value]) {
         if let Some(error) = &self.panel_error {
             state["error"] = error.text.clone().into();
@@ -215,6 +238,7 @@ impl Acting {
         if let Some(network) = rejoining_network {
             state["sub"] = format!("Joining {}…", network.name).into();
         }
+        state["joining"] = self.joining_name(s).into();
         let asking = self.asking.as_ref().map(|a| a.network.as_str());
         for row in rows {
             let id = row["id"].as_str().unwrap_or_default().to_string();
@@ -269,6 +293,7 @@ impl Watcher {
             "wifi.configure_dns" => self.change_settings(cmd, Change::dns),
             "wifi.password" => self.reveal_password(cmd),
             "wifi.join_hidden" => self.join_hidden(cmd, &s),
+            "wifi.join_code" => self.join_code(cmd, &s),
             "wifi.wps" => self.wps(cmd, &s),
             "wifi.signin" => self.sign_in(cmd),
             "prompt.answer" => self.answer_prompt(cmd),
@@ -348,6 +373,7 @@ impl Watcher {
         match (act, outcome) {
             (Act::Join(network), outcome) => self.joined(network, outcome, reply),
             (Act::Hidden(name), outcome) => self.hidden_joined(&name, outcome, reply),
+            (Act::Code(code), outcome) => self.code_joined(code, outcome, reply),
             (Act::Wps, outcome) => self.wps_ended(outcome, reply),
             (Act::LeaveToRejoin(network), outcome) => self.left_to_rejoin(network, outcome),
             (Act::Rejoin(network), outcome) => self.rejoined(network, &outcome),
@@ -429,12 +455,16 @@ impl Watcher {
         let password = args::lenient_text(&cmd.args, "password")
             .map(String::from)
             .unwrap_or_default();
+        self.start_hidden(device, name, password, cmd.reply);
+    }
+
+    fn start_hidden(&mut self, device: String, name: String, password: String, reply: Reply) {
         self.acting.end_rejoin();
         self.acting.hidden = Some((name.clone(), password));
         self.acting.hidden_needs_password = false;
         let conn = self.conn.clone();
         let asked = name.clone();
-        self.spawn_call(Act::Hidden(name), cmd.reply, async move {
+        self.spawn_call(Act::Hidden(name), reply, async move {
             let target = Target {
                 service: IWD,
                 path: &device,
@@ -655,6 +685,10 @@ impl Watcher {
     }
 
     fn ask_passphrase(&mut self, network: String, answer: Passphrase) {
+        if let Some(password) = self.acting.code_password(&network) {
+            self.acting.gave = Some(network);
+            return tell_iwd(answer, Ok(password));
+        }
         if let Some((_, password)) = &self.acting.hidden {
             if password.is_empty() {
                 self.acting.hidden_needs_password = true;

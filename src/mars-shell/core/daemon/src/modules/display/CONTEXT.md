@@ -58,6 +58,34 @@ is on, as the OSD, launcher and hotkey service read them. All sysfs paths sit un
   (format: src/mars-nightlight/CONTEXT.md), read again on each inotify event for that name in
   the runtime dir the module already watches. No file = not running (`running: false`, off).
 
+## Outside monitors (monitors/)
+
+- Brightness over DDC/CI through ddcutil's program (3.0), run per change as brightnessctl is:
+  no idle cost and no linking. Not ddcci-dkms (a kernel module whose sysfs backlights would
+  join the panel's pick in lights.rs), not our own DDC code (ddcutil carries the per-monitor
+  workarounds and retries). Access is the udev `uaccess` rule in
+  `root/etc/udev/rules.d/60-ddcutil-i2c.rules`, not the `i2c` group.
+- `ddcutil detect --terse` names each answering monitor in a `Display N` block (`Invalid
+  display` for the eDP panel and monitors without DDC) with its `I2C bus: /dev/i2c-N` and
+  `DRM connector: cardN-NAME`; NAME is Hyprland's connector name. Reads and writes go by
+  `--bus N` (`getvcp 10 --terse` answers `VCP 10 C <current> <max>`; `setvcp 10 N
+  --noverify`). Every run gets 3 s, then the child is killed. The parser's fixtures are
+  `daemon/tests/fixtures/ddcutil/` (made up until a real monitor's output replaces them), read
+  by ddc.rs's tests and the fake ddcutil in `tests/display_monitors.rs`.
+- A DDC write takes ~50-200 ms, so it never runs on the display loop: one task per monitor
+  holds the newest target in a `watch` and writes it, then the next newest. A drag or a held
+  key is at most one write in flight and one waiting. The topic's `level` is that target, so
+  nothing waits on the cable. A failed write puts `level` back to the last written one (logged
+  at the first of a run); three in a row drop the monitor.
+- Which monitors: `found.rs` follows the `arrangement` topic's lit outside screens (`internal`
+  false, `use` not "off"). When that set changes it looks (detect, then a read per bus) 2 s
+  later, and again 5 s and 15 s after a look one of them didn't answer in (monitors wake
+  slowly; access can fail briefly after sleep). Then it stops: no polling. A look also follows
+  `display.monitors_read` at once, and an arrangement change after the machine slept
+  (`time_asleep`). A dropped monitor comes back only at such a look. No ddcutil means no look
+  and no `monitors`, as before. An observing core runs no ddcutil.
+- `latest_key` is the verb and the screen, so changes to two screens never replace each other.
+
 ## Night light (night_light.rs, night_setting.rs, night_state.rs, night_socket.rs)
 
 - The daemon keeps the schedule, the timer, the override and the fade; core only stores the

@@ -7,6 +7,7 @@ enum Node {
     Text(String),
 }
 
+pub(super) const DEEPEST: usize = 500;
 const VOID: [&str; 2] = ["br", "hr"];
 const BLOCKS: [&str; 14] = [
     "div",
@@ -26,15 +27,15 @@ const BLOCKS: [&str; 14] = [
 ];
 const INVISIBLE: [&str; 5] = ["&nbsp;", "\u{200b}", "\u{034f}", "\u{00ad}", "\u{200c}"];
 
-pub(super) fn untable(html: &str) -> String {
+pub(super) fn untable(html: &str) -> Option<String> {
     let mut out = String::with_capacity(html.len());
-    for node in blocks(parse(html), false) {
+    for node in blocks(parse(html)?, false) {
         write(&node, &mut out);
     }
-    out
+    Some(out)
 }
 
-fn parse(html: &str) -> Vec<Node> {
+fn parse(html: &str) -> Option<Vec<Node>> {
     let mut open: Vec<Node> = vec![Node::Element {
         name: String::new(),
         attrs: Vec::new(),
@@ -65,6 +66,8 @@ fn parse(html: &str) -> Vec<Node> {
         };
         if is_void(&node) {
             push(&mut open, node);
+        } else if open.len() > DEEPEST {
+            return None;
         } else {
             open.push(node);
         }
@@ -74,8 +77,8 @@ fn parse(html: &str) -> Vec<Node> {
         push(&mut open, node);
     }
     match open.pop() {
-        Some(Node::Element { kids, .. }) => kids,
-        _ => Vec::new(),
+        Some(Node::Element { kids, .. }) => Some(kids),
+        _ => None,
     }
 }
 
@@ -285,13 +288,13 @@ fn write(node: &Node, out: &mut String) {
 
 #[cfg(test)]
 mod tests {
-    use super::untable;
+    use super::{DEEPEST, untable};
 
     #[test]
     fn layout_tables_read_as_blocks() {
         let nested = "<table align=\"center\"><tbody><tr><td><table><tbody><tr><td align=\"center\"><a href=\"https://x.com\">Shop now</a></td></tr></tbody></table></td></tr></tbody></table>";
         assert_eq!(
-            untable(nested),
+            untable(nested).unwrap(),
             "<div><div align=\"center\"><a href=\"https://x.com\">Shop now</a></div></div>"
         );
     }
@@ -299,14 +302,14 @@ mod tests {
     #[test]
     fn a_table_of_data_stays() {
         let data = "<table><tbody><tr><td>Tea</td><td>&nbsp;</td></tr></tbody></table>";
-        assert_eq!(untable(data), data);
+        assert_eq!(untable(data).unwrap(), data);
     }
 
     #[test]
     fn a_table_holding_tables_is_layout_whatever_its_columns() {
         let side_by_side = "<table><tbody><tr><td><table><tbody><tr><td>a</td><td>b</td></tr></tbody></table></td><td>c</td></tr></tbody></table>";
         assert_eq!(
-            untable(side_by_side),
+            untable(side_by_side).unwrap(),
             "<div><table><tbody><tr><td>a</td><td>b</td></tr></tbody></table></div><div>c</div>"
         );
     }
@@ -315,8 +318,15 @@ mod tests {
     fn empty_and_hidden_things_go() {
         let html = "<div style=\"display: none\">preview text</div><p><a href=\"https://x.com\">\n</a></p><p>&nbsp;\u{200b}</p><p>hi<br></p><br><p><a>a</a><span>&nbsp; </span><a>b</a></p>";
         assert_eq!(
-            untable(html),
+            untable(html).unwrap(),
             "<p>hi<br></p><br><p><a>a</a><span>&nbsp; </span><a>b</a></p>"
         );
+    }
+
+    #[test]
+    fn only_what_nests_past_the_deepest_is_left_out() {
+        let nested = |depth| format!("{}x{}", "<div>".repeat(depth), "</div>".repeat(depth));
+        assert_eq!(untable(&nested(DEEPEST)), Some(nested(DEEPEST)));
+        assert_eq!(untable(&nested(DEEPEST + 1)), None);
     }
 }

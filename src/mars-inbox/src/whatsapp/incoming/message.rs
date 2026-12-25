@@ -6,7 +6,7 @@ use whatsapp_rust::wacore_binary::JidExt;
 
 use super::album;
 use super::identity::{chat_id, sender_name};
-use super::keep::{Arrival, Speaker, announce, is_fresh, keep};
+use super::keep::{Arrival, Speaker, announce, is_fresh, keep, silenced};
 use super::protocol::on_protocol;
 use super::summary::summary;
 use crate::clock::whole_secs;
@@ -189,7 +189,7 @@ async fn on_reaction(wa: &Wa, heard: &Heard<'_>, reaction: &wa::message::Reactio
         && !source.is_from_me
         && heard.fresh
         && !wa.on_screen(heard.chat)
-        && !wa.store.muted(heard.chat)
+        && !silenced(wa, heard.chat)
     {
         let who = heard.sender_name(wa);
         let speaker = Speaker {

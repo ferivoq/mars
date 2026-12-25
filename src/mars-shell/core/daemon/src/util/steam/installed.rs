@@ -10,6 +10,7 @@ use super::key_values;
 use crate::util::xdg;
 
 const KINDS_LAUNCHED: [&str; 4] = ["game", "application", "demo", "beta"];
+const NAMES_OF_WHAT_GAMES_RUN_ON: [&str; 3] = ["Proton ", "Steam Linux Runtime", "Steamworks "];
 const LIBRARY_FOLDER_DEPTH: usize = 2;
 const MANIFEST_DEPTH: usize = 1;
 
@@ -51,6 +52,13 @@ fn library_folders(root: &Path) -> Vec<PathBuf> {
 }
 
 #[must_use]
+pub fn manifest_of(root: &Path, app_id: &str) -> Option<Manifest> {
+    library_folders(root)
+        .iter()
+        .find_map(|folder| manifest(&folder.join(format!("steamapps/appmanifest_{app_id}.acf"))))
+}
+
+#[must_use]
 pub fn manifests(root: &Path) -> Vec<Manifest> {
     let mut seen = HashSet::new();
     let mut found = Vec::new();
@@ -79,8 +87,13 @@ pub fn manifests(root: &Path) -> Vec<Manifest> {
 }
 
 #[must_use]
-pub fn is_launched(info: Option<&AppInfo>) -> bool {
-    info.is_none_or(|info| KINDS_LAUNCHED.contains(&info.kind.to_lowercase().as_str()))
+pub fn is_launched(name: &str, info: Option<&AppInfo>) -> bool {
+    match info {
+        Some(info) => KINDS_LAUNCHED.contains(&info.kind.to_lowercase().as_str()),
+        None => !NAMES_OF_WHAT_GAMES_RUN_ON
+            .iter()
+            .any(|start| name.starts_with(start)),
+    }
 }
 
 #[must_use]
@@ -88,7 +101,7 @@ pub fn launched_app_ids(root: &Path) -> Vec<String> {
     let info_by_app = app_info::of_every_app(root);
     manifests(root)
         .into_iter()
-        .filter(|manifest| is_launched(info_by_app.get(&manifest.app_id)))
+        .filter(|manifest| is_launched(&manifest.name, info_by_app.get(&manifest.app_id)))
         .map(|manifest| manifest.app_id)
         .collect()
 }
@@ -99,6 +112,7 @@ mod tests {
     use std::process;
 
     use super::*;
+    use mars_core_testkit::steam_app_info::App;
     use mars_core_testkit::steam_app_info::encoded;
 
     fn install(root: &Path, app_id: &str, name: &str) {
@@ -130,14 +144,17 @@ mod tests {
         install(&root, "70", "Half-Life");
         install(&root, "1493710", "Proton Experimental");
         install(&root, "1628350", "Steam Linux Runtime 3.0 (sniper)");
-        assert_eq!(launched_app_ids(&root).len(), 3);
+        install(&root, "228980", "Steamworks Common Redistributables");
+        install(&root, "90", "A Tool of Its Own");
+        assert_eq!(launched_app_ids(&root), ["70", "90"]);
 
         fs::write(
             root.join("appcache/appinfo.vdf"),
             encoded(&[
-                (70, "game", "aa11"),
-                (1_493_710, "Tool", ""),
-                (1_628_350, "Tool", ""),
+                App::new(70, "game", "aa11"),
+                App::new(90, "Tool", ""),
+                App::new(1_493_710, "Tool", ""),
+                App::new(1_628_350, "Tool", ""),
             ]),
         )
         .unwrap();

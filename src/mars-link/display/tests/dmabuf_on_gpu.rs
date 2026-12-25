@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::path::PathBuf;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -9,21 +10,33 @@ use mars_link_display::stream::pictures::GbmAllocator;
 use mars_link_display::stream::pictures::Pixels;
 use mars_link_display::stream::pictures::Slot;
 use mars_link_display::stream::pictures::XRGB8888;
+use mars_link_display::stream::video_encoder::VideoEncoder;
 
 const WIDTH: u32 = 2800;
 const HEIGHT: u32 = 1752;
 const FRAMES: u32 = 30;
 const OUTPUT_LIMIT: Duration = Duration::from_secs(2);
 const RENDER_NODE: &str = "/dev/dri/renderD128";
+const ENCODER: &str = "vah264enc";
+const POSTPROC: &str = "vapostproc";
 
 fn encode_all(slot: &Slot) -> Vec<u128> {
     let drm_format = match &slot.pixels {
         Pixels::Gpu(picture) => picture.drm_format().expect("an RGB format"),
         Pixels::Shared(_) => unreachable!(),
     };
+    let video_encoder = VideoEncoder::Va {
+        encoder: ENCODER.to_owned(),
+        node: PathBuf::from(RENDER_NODE),
+        postproc: Some(POSTPROC.to_owned()),
+        low_power: false,
+    };
+    let picture = Picture::DmaBuf {
+        drm_format,
+        postproc: POSTPROC.to_owned(),
+    };
     let opening = Instant::now();
-    let encoder =
-        Encoder::new(&Picture::DmaBuf { drm_format }, WIDTH, HEIGHT, || {}).expect("an encoder");
+    let encoder = Encoder::new(&video_encoder, &picture, WIDTH, HEIGHT, || {}).expect("an encoder");
     let opened = opening.elapsed();
     assert!(
         opened < Duration::from_secs(2),
@@ -61,7 +74,7 @@ fn encode_all(slot: &Slot) -> Vec<u128> {
 #[test]
 #[ignore = "needs the VA-API encoder and a GPU (run by hand on the laptop)"]
 fn gpu_buffers_reach_the_encoder_without_a_copy() {
-    let modifiers = importable_modifiers("AR24");
+    let modifiers = importable_modifiers(POSTPROC, "AR24");
     assert!(!modifiers.is_empty());
     let allocator = GbmAllocator::open(Path::new(RENDER_NODE)).expect("the render node");
     let picture = allocator

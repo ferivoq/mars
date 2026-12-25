@@ -1,0 +1,21 @@
+---
+type Props = { label: string; text: string; aside?: string };
+
+const { label, text, aside } = Astro.props;
+---
+
+<li class="group flex flex-col gap-4">
+	<div class="squircle aspect-[4/3] overflow-hidden rounded-card bg-space-2 ring-1 ring-hairline ring-inset">
+		<slot />
+	</div>
+	<p class="px-1 text-[0.9375rem] leading-6 text-pretty text-dust-2">
+		<span class="font-medium text-dust">{label}</span>{" "}
+		{text}
+		{
+			aside ? (
+				<span class="mt-1.5 block font-mono text-[0.75rem] text-sky">{aside}</span>
+			) : null
+		}
+		<slot name="aside" />
+	</p>
+</li>

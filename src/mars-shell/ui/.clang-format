@@ -3,12 +3,13 @@ IndentWidth: 4
 ColumnLimit: 100
 AccessModifierOffset: -4
 AllowShortFunctionsOnASingleLine: Inline
-BreakConstructorInitializers: BeforeComma
-PointerAlignment: Right
 BreakBeforeBraces: Custom
 BraceWrapping:
   AfterClass: true
   AfterFunction: true
-BreakBeforeBinaryOperators: NonAssignment
+  AfterStruct: true
+  SplitEmptyRecord: false
+BreakConstructorInitializers: BeforeComma
 FixNamespaceComments: false
 PackConstructorInitializers: CurrentLine
+PointerAlignment: Right

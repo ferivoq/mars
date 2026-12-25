@@ -1,14 +1,8 @@
-import { introText, site } from "../lib/about";
-import { film } from "../lib/film";
-import { release } from "../lib/release";
-import {
-	madeOf,
-	needs,
-	sendsHome,
-	talksTo,
-	testedOn,
-} from "../pages/landing/sections/facts/facts";
-import { everything } from "../pages/landing/sections/index/everything";
+import { introText, site } from "~/data/about";
+import { everything } from "~/data/everything";
+import { madeOf, needs, sendsHome, talksTo, testedOn } from "~/data/facts";
+import { film } from "~/data/film";
+import { release } from "~/data/release";
 
 const at = (path: string) => `${site.origin}${path}`;
 const list = (lines: string[]) => lines.map((line) => `- ${line}`).join("\n");

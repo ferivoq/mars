@@ -29,7 +29,8 @@ constexpr std::array kFileClipboardTypes{"x-special/gnome-copied-files"_L1, "tex
                                          "text/plain;charset=utf-8"_L1, "text/plain"_L1};
 
 constexpr auto kFilesOffer = "filesOffer";
-struct PictureType {
+struct PictureType
+{
     QLatin1StringView type;
     QLatin1StringView extension;
 };
@@ -57,7 +58,8 @@ QByteArray pathBytes(const QString &path)
     return path.toUtf8();
 }
 
-struct Utf8Run {
+struct Utf8Run
+{
     qsizetype length;
     bool valid;
 };

@@ -7,6 +7,7 @@ Column {
     required property var thing
     required property var things
     required property var backlight
+    required property var monitors
     required property var wallpaper
     required property Menu menu
     required property var act
@@ -24,7 +25,8 @@ Column {
 
     readonly property bool showsUse: use !== "main" || anotherLit
     readonly property bool showsSize: sizes.length > 1 && use !== "mirror"
-    readonly property bool showsBrightness: !!thing.backlight && backlight !== null
+    readonly property var light: thing.backlight ? backlight : monitors[thing.connector ?? ""] ?? null
+    readonly property bool showsBrightness: light !== null && use !== "off"
     readonly property bool showsResolution: resolutions.length > 1
     readonly property bool showsRate: rates.length > 1
     readonly property bool showsRotation: !thing.internal && use !== "mirror"
@@ -105,9 +107,9 @@ Column {
             id: brightness
             title: "Brightness"
             visible: screen.showsBrightness
-            position: screen.backlight ? screen.backlight.level : 0
+            position: screen.light ? screen.light.level : 0
             value: `${Math.round(brightness.snappedValue * 100)}%`
-            act: (level, done) => screen.act("display.brightness", { set: level }, done)
+            act: (level, done) => screen.act("display.brightness", screen.thing.backlight ? { set: level } : { set: level, screen: screen.thing.connector }, done)
         }
     }
     Gap { visible: screen.showsResolution || screen.showsRate || screen.showsRotation || screen.showsSmooth }

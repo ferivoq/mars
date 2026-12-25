@@ -173,8 +173,8 @@ void FrameTiming::synced()
     if (everyFrame()) {
         m_syncedAt = monotonicNow();
         ++m_frame;
-        tags.prepend(QStringLiteral("#%1").arg(m_frame)
-                     + (m_springMoved ? QStringLiteral(" a") : QString()));
+        tags.prepend(QStringLiteral("#%1").arg(m_frame) +
+                     (m_springMoved ? QStringLiteral(" a") : QString()));
     }
     if (!firstOfShow && tags.isEmpty())
         return;

@@ -7,8 +7,10 @@ use std::process;
 use serde::{Deserialize, Serialize};
 
 use super::rack::{Preset, Stage};
+use crate::util::named_presets::{OwnPresets, PresetError, ShownPreset, shown_preset};
 
 const LOUDEST_ALLOWED: f64 = 1.53;
+const NO_PRESET: &str = "";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -41,12 +43,17 @@ impl Tuning {
     }
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub(super) struct Saved {
     devices: BTreeMap<String, Tuning>,
-    presets: BTreeMap<String, Vec<Stage>>,
-    order: Vec<String>,
+    #[serde(flatten)]
+    own: OwnPresets<Vec<Stage>>,
+}
+
+fn with_built_in_names<R>(read: impl FnOnce(&[&str]) -> R) -> R {
+    let names = Preset::ALL.map(|preset| preset.to_string());
+    read(&names.each_ref().map(String::as_str))
 }
 
 impl Saved {
@@ -84,60 +91,63 @@ impl Saved {
     pub(super) fn preset_rack(&self, name: &str) -> Option<Vec<Stage>> {
         match name.parse::<Preset>() {
             Ok(preset) => Some(preset.rack()),
-            Err(_) => self.presets.get(name).cloned(),
+            Err(_) => self.own.get(name).cloned(),
         }
     }
 
     #[must_use]
-    pub(super) fn edited(&self, tuning: &Tuning) -> bool {
-        self.preset_rack(&tuning.preset).as_ref() != Some(&tuning.rack)
-    }
-
-    #[must_use]
-    pub(super) fn own_presets(&self) -> Vec<&str> {
-        self.presets.keys().map(String::as_str).collect()
-    }
-
-    #[must_use]
-    pub(super) fn preset_order(&self) -> Vec<String> {
-        let own = self.presets.keys();
-        let mut names: Vec<String> = Preset::ALL
+    pub(super) fn shown_preset(&self, tuning: &Tuning) -> ShownPreset {
+        let built_in = Preset::ALL
             .iter()
-            .map(Preset::to_string)
-            .chain(own.filter(|name| name.parse::<Preset>().is_err()).cloned())
-            .collect();
-        names.sort_by_key(|name| {
-            let place = self.order.iter().position(|placed| placed == name);
-            place.unwrap_or(self.order.len())
-        });
-        names
+            .map(|preset| (preset.to_string(), preset.rack()));
+        let own = self
+            .own
+            .oldest_first()
+            .into_iter()
+            .map(|(name, rack)| (name.to_string(), rack.clone()));
+        let presets: Vec<(String, Vec<Stage>)> = built_in.chain(own).collect();
+        shown_preset(&tuning.preset, &tuning.rack, &presets)
     }
 
-    pub(super) fn place_preset(&mut self, name: &str, before: Option<&str>) -> bool {
-        let mut names = self.preset_order();
-        let Some(from) = names.iter().position(|placed| placed == name) else {
-            return false;
-        };
-        let moved = names.remove(from);
-        let to = match before {
-            Some(next) => names.iter().position(|placed| placed == next),
-            None => Some(names.len()),
-        };
-        let Some(to) = to else {
-            return false;
-        };
-        names.insert(to, moved);
-        self.order = names;
-        true
+    #[must_use]
+    pub(super) fn own_presets(&self) -> Vec<String> {
+        self.own.names()
     }
 
-    pub(super) fn keep_preset(&mut self, name: String, rack: Vec<Stage>) {
-        self.presets.insert(name, rack);
+    pub(super) fn save_preset(&mut self, name: &str, device: &str) -> Result<(), PresetError> {
+        let mut tuning = self.tuning(device);
+        let rack = tuning.rack.clone();
+        tuning.preset = with_built_in_names(|built_in| self.own.save(name, built_in, rack))?;
+        self.keep(device.to_string(), tuning);
+        Ok(())
     }
 
-    pub(super) fn forget_preset(&mut self, name: &str) -> bool {
-        self.order.retain(|placed| placed != name);
-        self.presets.remove(name).is_some()
+    pub(super) fn update_preset(&mut self, name: &str, device: &str) -> Result<(), PresetError> {
+        let mut tuning = self.tuning(device);
+        self.own.update(name, tuning.rack.clone())?;
+        tuning.preset = name.to_string();
+        self.keep(device.to_string(), tuning);
+        Ok(())
+    }
+
+    pub(super) fn rename_preset(&mut self, name: &str, to: &str) -> Result<(), PresetError> {
+        let renamed = with_built_in_names(|built_in| self.own.rename(name, to, built_in))?;
+        self.devices_follow(name, &renamed);
+        Ok(())
+    }
+
+    pub(super) fn forget_preset(&mut self, name: &str) -> Result<(), PresetError> {
+        self.own.forget(name)?;
+        self.devices_follow(name, NO_PRESET);
+        Ok(())
+    }
+
+    fn devices_follow(&mut self, preset: &str, now: &str) {
+        for tuning in self.devices.values_mut() {
+            if tuning.preset == preset {
+                tuning.preset = now.to_string();
+            }
+        }
     }
 }
 
@@ -145,67 +155,60 @@ impl Saved {
 mod tests {
     use super::*;
 
+    const SPEAKER: &str = "speaker";
+
+    fn tuned_like(preset: Preset) -> Saved {
+        let mut saved = Saved::default();
+        let tuning = Tuning {
+            preset: preset.to_string(),
+            rack: preset.rack(),
+            ..Tuning::default()
+        };
+        saved.keep(SPEAKER.into(), tuning);
+        saved
+    }
+
     #[test]
     fn an_own_preset_is_found_by_name_and_a_built_in_wins() {
-        let mut saved = Saved::default();
-        saved.keep_preset("Desk".into(), Preset::Clear.rack());
-        saved.keep_preset("warm".into(), Vec::new());
-        assert_eq!(saved.preset_rack("Desk"), Some(Preset::Clear.rack()));
+        let saved: Saved =
+            serde_json::from_str(r#"{"presets": {"Desk": [], "warm": []}, "order": ["warm"]}"#)
+                .unwrap();
+        assert_eq!(saved.preset_rack("Desk"), Some(Vec::new()));
         assert_eq!(saved.preset_rack("warm"), Some(Preset::Warm.rack()));
         assert_eq!(saved.preset_rack("gone"), None);
     }
 
     #[test]
-    fn presets_keep_the_order_they_were_put_in() {
-        let mut saved = Saved::default();
-        saved.keep_preset("Desk".into(), Preset::Clear.rack());
+    fn the_file_keeps_its_layout() {
+        let mut saved = tuned_like(Preset::Clear);
+        saved.save_preset("Desk", SPEAKER).unwrap();
+        let written = serde_json::to_value(&saved).unwrap();
+        assert_eq!(written["order"], serde_json::json!(["Desk"]));
+        assert!(written["presets"]["Desk"].is_array());
+        assert_eq!(written["devices"][SPEAKER]["preset"], "Desk");
+        assert_eq!(serde_json::from_value::<Saved>(written).unwrap(), saved);
+    }
+
+    #[test]
+    fn devices_follow_a_renamed_preset_and_keep_their_sound_without_a_forgotten_one() {
+        let mut saved = tuned_like(Preset::Clear);
+        saved.save_preset("Desk", SPEAKER).unwrap();
+        saved.rename_preset("Desk", "Loft").unwrap();
+        assert_eq!(saved.tuning(SPEAKER).preset, "Loft");
+        saved.forget_preset("Loft").unwrap();
+        let tuning = saved.tuning(SPEAKER);
+        assert_eq!(tuning.rack, Preset::Clear.rack());
         assert_eq!(
-            saved.preset_order(),
-            [
-                "warm",
-                "clear",
-                "headphones",
-                "voice",
-                "clean",
-                "flat",
-                "Desk"
-            ]
-        );
-        assert!(saved.place_preset("Desk", Some("clear")));
-        assert!(saved.place_preset("warm", None));
-        saved.keep_preset("Attic".into(), Vec::new());
-        assert_eq!(
-            saved.preset_order(),
-            [
-                "Desk",
-                "clear",
-                "headphones",
-                "voice",
-                "clean",
-                "flat",
-                "warm",
-                "Attic"
-            ]
-        );
-        assert!(!saved.place_preset("gone", None));
-        assert!(!saved.place_preset("Desk", Some("gone")));
-        assert!(!saved.place_preset("Desk", Some("Desk")));
-        saved.forget_preset("Desk");
-        assert_eq!(
-            saved.preset_order().first().map(String::as_str),
-            Some("clear")
+            saved.shown_preset(&tuning).name,
+            Some("clear".to_string()),
+            "its rack is a built-in's"
         );
     }
 
     #[test]
     fn a_tuning_back_to_flat_is_not_kept() {
         let mut saved = Saved::default();
-        saved.keep("speaker".into(), Tuning::default());
+        saved.keep(SPEAKER.into(), Tuning::default());
         assert!(saved.devices.is_empty());
-        let edited = Tuning {
-            preset: "gone".into(),
-            ..Tuning::default()
-        };
-        assert!(saved.edited(&edited));
     }
 }

@@ -263,8 +263,8 @@ void BarLayout::itemVisibilityChanged(QQuickItem *)
 
 bool BarLayout::isLaidOut(const QQuickItem *child)
 {
-    return QQuickItemPrivate::get(child)->explicitVisible && child->width() > 0
-           && child->height() > 0;
+    return QQuickItemPrivate::get(child)->explicitVisible && child->width() > 0 &&
+           child->height() > 0;
 }
 
 BarLayout::Piece *BarLayout::pieceOf(const QString &key)

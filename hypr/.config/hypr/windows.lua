@@ -79,21 +79,20 @@ hl.layer_rule({ match = { namespace = "^mars-ext\\..+" }, animation = "fade" })
 -- Float LocalSend and fzf file picker
 hl.window_rule({ match = { class = "(Share|localsend)" }, float = true, center = true })
 
--- mars-shell's normal windows: the class is the shell's, the
--- title says which. Settings-sized, floating.
-hl.window_rule({ match = { class = "^com\\.marslinux\\.shell$", title = "^Dictation$" }, float = true, center = true, size = { 600, 720 } })
+-- Dictation, the Inbox and the file picker: windows of mars-shell's own process, each with its own class.
+hl.window_rule({ match = { class = "^com\\.marslinux\\.dictation$" }, float = true, center = true, size = { 600, 720 } })
 -- The Inbox: chats at the left, a conversation at the right.
-hl.window_rule({ match = { class = "^com\\.marslinux\\.shell$", title = "^Inbox$" }, float = true, center = true, size = { 1100, 760 } })
+hl.window_rule({ match = { class = "^com\\.marslinux\\.inbox$" }, float = true, center = true, size = { 1100, 760 } })
 -- The file picker: the shell draws the card, its shadow and its blur, and the box is bigger than
 -- the card, so Hyprland's border, rounding and shadow stay off. The client picks the size.
 -- It maps as "File Picker" and only then takes the app's title: the first rule must match the
 -- current title so the first configure is floating; the second keeps the looks after the rename.
 hl.window_rule({
-    match = { class = "^com\\.marslinux\\.shell(\\.next-dev)?$", title = "^File Picker$" },
+    match = { class = "^com\\.marslinux\\.picker$", title = "^File Picker$" },
     float = true, center = true,
 })
 hl.window_rule({
-    match = { class = "^com\\.marslinux\\.shell(\\.next-dev)?$", initial_title = "^File Picker$" },
+    match = { class = "^com\\.marslinux\\.picker$", initial_title = "^File Picker$" },
     float = true, center = true, border_size = 0, rounding = 0, no_shadow = true,
     dim_around = true, animation = "popin 100%", opacity = "1 override 1 override",
 })

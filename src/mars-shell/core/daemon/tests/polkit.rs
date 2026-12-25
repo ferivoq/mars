@@ -36,6 +36,7 @@ const RIGHT_PASSWORD: &str = "right";
 const PROMPT_POLL: Duration = Duration::from_millis(20);
 const NO_UI_GRACE: Duration = Duration::from_secs(15);
 const MESSAGE: &str = "Authentication is needed to run `/usr/bin/true' as the super user";
+const PKEXEC_ACTION: &str = "org.freedesktop.policykit.exec";
 const FINGERPRINT_SOCKET: &str = "run/mars/fingerprint.sock";
 const ANNOUNCE: &str = "PAM_TEXT_INFO mars-fingerprint";
 const PLACE: &str = "PAM_TEXT_INFO Place your right index finger on the fingerprint reader";
@@ -233,23 +234,26 @@ impl World {
     }
 
     fn begin_as(&self, cookie: &str, user: u32) -> JoinHandle<Result<(), String>> {
+        self.begin_action(cookie, user, PKEXEC_ACTION, "/usr/bin/true")
+    }
+
+    fn begin_action(
+        &self,
+        cookie: &str,
+        user: u32,
+        action: &'static str,
+        command: &'static str,
+    ) -> JoinHandle<Result<(), String>> {
         let agent = self.agent();
         let polkitd = self.polkitd.clone();
         let cookie = cookie.to_string();
         self.runtime.spawn(async move {
-            let details = HashMap::from([("command_line", "/usr/bin/true")]);
+            let details = HashMap::from([("command_line", command)]);
             let identities: Vec<(&str, HashMap<&str, ZValue<'_>>)> = vec![
                 ("unix-group", HashMap::from([("gid", ZValue::from(10_u32))])),
                 ("unix-user", HashMap::from([("uid", ZValue::from(user))])),
             ];
-            let body = (
-                "org.freedesktop.policykit.exec",
-                MESSAGE,
-                "",
-                details,
-                cookie.as_str(),
-                identities,
-            );
+            let body = (action, MESSAGE, "", details, cookie.as_str(), identities);
             polkitd
                 .call_method(
                     Some(agent.sender.as_str()),
@@ -475,6 +479,25 @@ fn registers_for_the_login_session_and_retries_a_wrong_password() {
             format!("answer {RIGHT_PASSWORD}"),
         ]
     );
+}
+
+#[test]
+fn a_printer_request_names_the_printer_in_its_message() {
+    let world = World::start("polkit-names-printer", &[]);
+    let mut ui = world.core.client(Role::Ui);
+    let begun = world.begin_action(
+        "printer",
+        uid(),
+        "com.marslinux.printing.add",
+        "/usr/lib/mars/root/printing add 192.168.1.50",
+    );
+    let prompt = world.asking();
+    let message = prompt["message"].as_str().unwrap();
+    assert!(message.contains("“192.168.1.50”"), "{message}");
+    ui.call("prompt.cancel", json!({"id": prompt["id"]}))
+        .unwrap()
+        .unwrap();
+    assert_eq!(world.verdict(begun), Err(CANCELLED.into()));
 }
 
 fn whoami() -> String {

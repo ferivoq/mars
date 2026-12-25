@@ -58,9 +58,12 @@ SettingsPage {
     Topic { id: pointerTopic; name: "pointer" }
     Topic { id: windowsTopic; name: "windows" }
     aside: Menu { id: pageMenu }
+    unreached: pointerThemes.unreached
+    onAskedAgain: pointerThemes.askAgain()
 
     Header { text: "Themes"; first: true }
     PointerThemes {
+        id: pointerThemes
         themes: page.themes
         shown: page.shown
         building: page.pointer.busy ?? ({})

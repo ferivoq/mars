@@ -1,0 +1,16 @@
+name = "Nothing Audio"
+summary = "Noise control, low lag mode, equalizer, and find my earbuds."
+devices = "Nothing and CMF earbuds"
+wake = "devices"
+commands = ["set", "ring", "retry"]
+
+[topics]
+earphones = "state"
+
+[uses]
+topics = ["bluetooth.devices"]
+
+[[ui]]
+name = "page"
+file = "NothingPage.qml"
+layer = "device"

@@ -2,6 +2,8 @@ use std::fmt::Write;
 
 use serde::Deserialize;
 
+use crate::util::date_words;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub(super) enum NoticeKind {
@@ -113,5 +115,5 @@ pub(super) fn held_count(text: &str) -> usize {
 fn day(iso: &str) -> Option<String> {
     let local = iso.get(..19)?;
     let date: jiff::civil::DateTime = local.parse().ok()?;
-    Some(date.strftime("%-d %B").to_string())
+    Some(date.strftime(date_words::long_day()).to_string())
 }

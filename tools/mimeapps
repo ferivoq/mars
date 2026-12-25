@@ -5,6 +5,7 @@
 #   Files        every type its own entry declares (folders, archives)
 #   the viewer   every type its own entry declares (pictures, PDFs)
 #   the calendar every type its own entry declares (webcal links)
+#   the phone    every type its own entry declares (tel: and callto: links)
 #   mpv          the video/ and audio/ types mpv.desktop declares
 #   Zen          web pages and links: micro declares text/html too, and would win by its name
 #   micro        text, the data formats and code types below, until the notes app is the editor
@@ -52,7 +53,7 @@ application/x-perl application/x-subrip'
 zen_types='text/html application/xhtml+xml x-scheme-handler/http x-scheme-handler/https'
 
 [ -f "$apps/com.marslinux.files.desktop" ] && [ -f "$apps/com.marslinux.viewer.desktop" ] &&
-  [ -f "$apps/com.marslinux.calendar.desktop" ] || {
+  [ -f "$apps/com.marslinux.calendar.desktop" ] && [ -f "$apps/com.marslinux.phone.desktop" ] || {
   echo "mimeapps: Mars's own entries are missing under $apps" >&2
   exit 1
 }
@@ -65,6 +66,7 @@ fi
   entry_defaults "$apps/com.marslinux.files.desktop" com.marslinux.files.desktop
   entry_defaults "$apps/com.marslinux.viewer.desktop" com.marslinux.viewer.desktop
   entry_defaults "$apps/com.marslinux.calendar.desktop" com.marslinux.calendar.desktop
+  entry_defaults "$apps/com.marslinux.phone.desktop" com.marslinux.phone.desktop
   [ ! -f "$mpv_entry" ] || entry_defaults "$mpv_entry" mpv.desktop '^(video|audio)/'
   for type in $zen_types; do
     echo "$type=zen.desktop;"

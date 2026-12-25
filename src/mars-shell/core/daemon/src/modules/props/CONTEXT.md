@@ -16,8 +16,13 @@ group files read per call; ids only in other NSS sources show as numbers).
   non-folders; `on_disk` is `st_blocks * 512` of everything, folders included.
 - Dropping the last follower stops the walk (the files search pattern: `StopOnDrop`). A walk
   that finished is kept 30 s after the last follower leaves, so reopening doesn't walk again.
-- Not done: the one-probe rule for fuse and network mounts (a walk there can block until the
-  mount answers; `stalled` tells the ui).
+- `props.folder_size/PATH` uses the same walk for rows on screen: 70 ms settle, two at once (the
+  permit moves into the blocking closure, since aborting its task doesn't end the walk). Sizes are
+  kept 5 min and always measured again, as a folder's mtime says nothing about files deep inside.
+  What lies on another device (a btrfs subvolume too) makes the size `partial`.
+- Mounts that may hang are skipped by name before the stat (`TreeVisitor::avoids`), as a stat of a
+  dead FUSE mount's top never returns. Only Properties opened on a network or FUSE mount itself
+  can still block; `stalled` tells the ui.
 
 ## Permissions
 

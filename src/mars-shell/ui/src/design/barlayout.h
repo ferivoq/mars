@@ -118,7 +118,8 @@ private:
     using Group = QStringList;
     using Groups = std::array<QList<Group>, PlaceCount>;
 
-    struct Piece {
+    struct Piece
+    {
         QString key;
         QQuickItem *item = nullptr;
         BarLayoutAttached *stated = nullptr;
@@ -133,7 +134,8 @@ private:
         bool placedBefore = false;
     };
 
-    struct Span {
+    struct Span
+    {
         Place place = Left;
         std::size_t first = 0;
         std::size_t end = 0;

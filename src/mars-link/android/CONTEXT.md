@@ -58,6 +58,9 @@ One class, `com.marslinux.link.LinkCore`, all static:
   - `lookNow` (`place`, as above): the person asked to look for a laptop now. The core reads the
     networks again and announces at once, its backoff back at 2 s (`NodeHandle::look_now`); the
     app restarts its own lookups beside it (the app's `Reach.lookNow`).
+  - `nearby` (`device`): the app's `Nearby` is opening the Bluetooth channel to that laptop,
+    which has no link. One announce round now, backoff untouched, at most once per 2 minutes
+    (`NodeHandle::nearby`).
   - files (`../files` runs them; descriptors from `ParcelFileDescriptor.detachFd()`, owned and
     closed by Rust from then on, even when the request fails): `sendFiles` (`device`, `files`:
     `[{name, size, mime, fd}]`, readable with `pread`; `clipboard: {timestamp, connect}` makes it

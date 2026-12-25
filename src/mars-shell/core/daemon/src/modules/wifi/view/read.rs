@@ -12,6 +12,7 @@ pub const NETWORK: &str = "net.connman.iwd.Network";
 pub(crate) const KNOWN: &str = "net.connman.iwd.KnownNetwork";
 pub(crate) const DIAG: &str = "net.connman.iwd.StationDiagnostic";
 pub(crate) const OFFLINE: [&str; 4] = ["off", "loading", "noiwd", "nodevice"];
+const HOSTING_MODE: &str = "ap";
 pub(super) const DEFAULT_IFNAME: &str = "wlan0";
 
 pub(super) fn prop<'a>(
@@ -69,6 +70,7 @@ pub struct Read {
     pub device: Option<String>,
     pub adapter: Option<String>,
     pub adapter_on: bool,
+    pub can_host: bool,
     pub ifname: String,
     pub scanning: bool,
     pub connected: Option<String>,
@@ -83,6 +85,7 @@ pub fn read(objs: Option<&Objects>, signals: &BTreeMap<String, f64>) -> Read {
         device: None,
         adapter: None,
         adapter_on: true,
+        can_host: false,
         ifname: DEFAULT_IFNAME.into(),
         scanning: false,
         connected: None,
@@ -103,6 +106,7 @@ pub fn read(objs: Option<&Objects>, signals: &BTreeMap<String, f64>) -> Read {
     let adapter_on = adapter
         .as_deref()
         .is_none_or(|a| b_of(prop(objs, a, ADAPTER, "Powered"), true));
+    s.can_host = adapter.as_deref().is_some_and(|a| can_host(objs, a));
     s.adapter = adapter;
     s.adapter_on = adapter_on;
     let st = |n: &str| prop(objs, dpath, STATION, n);
@@ -126,17 +130,28 @@ pub fn read(objs: Option<&Objects>, signals: &BTreeMap<String, f64>) -> Read {
             connected: b_of(n.get("Connected"), false),
         });
     }
-    for (path, k) in objects(objs, KNOWN) {
-        s.known.push(Known {
+    s.known = known_networks(objs);
+    s
+}
+
+fn can_host(objs: &Objects, adapter: &str) -> bool {
+    prop(objs, adapter, ADAPTER, "SupportedModes")
+        .and_then(Value::as_array)
+        .is_some_and(|modes| modes.iter().any(|mode| mode == HOSTING_MODE))
+}
+
+fn known_networks(objs: &Objects) -> Vec<Known> {
+    objects(objs, KNOWN)
+        .into_iter()
+        .map(|(path, k)| Known {
             path: path.clone(),
             name: s_of(k.get("Name")).unwrap_or_default(),
             kind: s_of(k.get("Type")).unwrap_or_default(),
             hidden: b_of(k.get("Hidden"), false),
             auto: b_of(k.get("AutoConnect"), true),
             last: s_of(k.get("LastConnectedTime")),
-        });
-    }
-    s
+        })
+        .collect()
 }
 
 pub(crate) fn joined_states(state: &str) -> bool {

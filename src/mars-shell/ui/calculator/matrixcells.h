@@ -4,7 +4,8 @@
 #include <QStringList>
 #include <QtQml/qqmlregistration.h>
 
-struct MatrixCells {
+struct MatrixCells
+{
     Q_GADGET
     QML_VALUE_TYPE(matrixCells)
     Q_PROPERTY(int rows MEMBER rows)

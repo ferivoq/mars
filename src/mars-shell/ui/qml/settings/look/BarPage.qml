@@ -24,7 +24,8 @@ SettingsPage {
     readonly property var windowGlass: windowsTopic.data.glass ?? ({})
     readonly property var glass: windowsTopic.data.panel_glass ?? ({})
     readonly property string glassChoice: glass.choice ?? "clear"
-    readonly property bool customShown: glassChoice === "custom"
+    readonly property var glassNames: ({ follow: "Follow windows", clear: "Clear", frosted: "Frosted", solid: "Solid", custom: "Custom" })
+    readonly property string zeroIconName: (bar.zero_icons ?? []).find(icon => icon.key === bar.zero_icon)?.name ?? ""
     readonly property var panelLook: Object.assign({ blur: page.windowGlass.blur ?? 0 }, page.glass)
 
     readonly property var samplePresets: {
@@ -38,9 +39,6 @@ SettingsPage {
 
     function setGlass(change: var, then: var): void {
         run("windows.set", change, then)
-    }
-    function percent(value: real): string {
-        return `${value}%`
     }
 
     Topic { id: barTopic; name: "bar" }
@@ -86,74 +84,13 @@ SettingsPage {
     }
     Gap {}
     SettingsGroup {
-        GlassRow {
+        SettingsRow {
             title: "Material"
-            wallpaper: wallpaperTopic.data
-            presets: page.samplePresets
-            chosen: page.glassChoice
-            followsWindows: true
-            barShape: page.shape
-            solidBar: page.solidBar
-            act: (key, done) => page.setGlass({ panel_glass: key }, done)
-        }
-        SliderRow {
-            id: groundRow
-            nested: true
-            visible: page.customShown
-            title: "Opacity"
-            from: page.glass.least_ground ?? 10
-            to: 100
-            step: 1
-            position: page.glass.ground ?? 0
-            value: page.percent(groundRow.snappedValue)
-            settle: (value, done) => page.setGlass({ panel_ground: value }, done)
-        }
-        SliderRow {
-            id: darkenRow
-            nested: true
-            visible: page.customShown && !!page.windowGlass.bend_installed
-            title: "Darken behind"
-            from: 0
-            to: 60
-            step: 1
-            position: page.glass.darken ?? 0
-            value: page.percent(darkenRow.snappedValue)
-            settle: (value, done) => page.setGlass({ panel_darken: value }, done)
-        }
-        SliderRow {
-            id: bendRow
-            nested: true
-            visible: page.customShown && !!page.windowGlass.bend_installed
-            title: "Bend at edges"
-            from: 0
-            to: 100
-            step: 1
-            position: page.glass.bend ?? 0
-            value: page.percent(bendRow.snappedValue)
-            settle: (value, done) => page.setGlass({ panel_bend: value }, done)
-        }
-        SettingsRow {
-            nested: true
-            visible: page.customShown
-            title: "Light on edges"
-            trail: Component {
-                Switch {
-                    checked: !!page.glass.rim
-                    act: (on, done) => page.setGlass({ panel_rim: on }, done)
-                }
-            }
-        }
-        SettingsRow {
-            nested: true
-            visible: page.glassChoice !== "solid"
-            title: "Solid bar"
-            sub: page.solidBar ? "The bar stays solid. Panels keep the material." : "The bar uses the material too."
-            trail: Component {
-                Switch {
-                    checked: page.solidBar
-                    act: (on, done) => page.runFor("bar.solid", "bar.set", { solid: on }, done)
-                }
-            }
+            sub: page.solidBar ? "Panels" : "Panels and bar"
+            value: page.glassNames[page.glassChoice] ?? ""
+            chevron: true
+            clickable: true
+            onClicked: page.enter("material")
         }
     }
     Gap {}
@@ -162,7 +99,7 @@ SettingsPage {
             title: "Workspace numbers"
             sub: page.numberingSubs[page.numbering] ?? ""
             trail: Component {
-                PillRow {
+                Segmented {
                     choices: [{ key: "from_zero", name: "Start at 0" }, { key: "from_one", name: "Start at 1" }]
                     chosen: page.numbering
                     act: (key, done) => page.runFor("bar.numbering", "bar.set", { numbering: key }, done)
@@ -172,14 +109,11 @@ SettingsPage {
         SettingsRow {
             title: "Workspace 0 icon"
             sub: page.fromZero ? "" : "Used when numbers start at 0."
+            value: page.zeroIconName
             enabled: page.fromZero
-            below: Component {
-                GlyphChoices {
-                    choices: page.bar.zero_icons ?? []
-                    chosen: page.bar.zero_icon ?? null
-                    act: (key, done) => page.runFor("bar.zero_icon", "bar.set", { zero_icon: key }, done)
-                }
-            }
+            chevron: true
+            clickable: true
+            onClicked: page.enter("zero_icon")
         }
     }
     Gap {}
@@ -195,4 +129,26 @@ SettingsPage {
             }
         }
     }
+
+    subpages: [
+        BarMaterialPage {
+            wallpaper: wallpaperTopic.data
+            presets: page.samplePresets
+            chosen: page.glassChoice
+            shape: page.shape
+            solidBar: page.solidBar
+            setGlass: page.setGlass
+            runFor: page.runFor
+        },
+        BarCustomPage {
+            glass: page.glass
+            bendInstalled: !!page.windowGlass.bend_installed
+            setGlass: page.setGlass
+        },
+        BarZeroIconPage {
+            icons: page.bar.zero_icons ?? []
+            chosen: page.bar.zero_icon ?? null
+            runFor: page.runFor
+        }
+    ]
 }

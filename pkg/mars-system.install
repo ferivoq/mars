@@ -10,7 +10,7 @@ _mars_state=/var/lib/mars
 _mars_preset_done=$_mars_state/system-preset-done
 _mars_sockets="mars-energy.socket mars-power.socket mars-locale.socket mars-firewall.socket
   mars-fingerprint.socket mars-secureboot.socket mars-wifi-network.socket mars-wifi-network-tidy.path
-  mars-tripwire.socket mars-tripwire-scan.path"
+  mars-tripwire.socket mars-tripwire-scan.path mars-firewall-networks.path"
 
 _mars_booted() { [ -d /run/systemd/system ] && ! systemd-detect-virt -q --chroot; }
 
@@ -86,6 +86,20 @@ _mars_on_change() {
   "$@" && install -Dm644 "$file" "$record"
 }
 
+# The boot image made again, once, when a file of this package it holds changed
+_mars_boot_image() {
+  local file changed=()
+  for file in /etc/mkinitcpio.conf.d/mars.conf /usr/lib/modprobe.d/mars-graphics-pool.conf; do
+    [ -e "$file" ] || continue
+    cmp -s "$file" "$_mars_state/system$file" || changed+=("$file")
+  done
+  [ ${#changed[@]} -gt 0 ] || return 0
+  mkinitcpio -P || return
+  for file in "${changed[@]}"; do
+    install -Dm644 "$file" "$_mars_state/system$file"
+  done
+}
+
 _mars_apply() {
   mkdir -p "$_mars_state"
   systemd-sysusers
@@ -95,7 +109,7 @@ _mars_apply() {
   _mars_presets
   _mars_etc
   # the boot image and menu read files of this package
-  _mars_on_change /etc/mkinitcpio.conf.d/mars.conf mkinitcpio -P || true
+  _mars_boot_image || true
   if command -v grub-mkconfig >/dev/null && [ -f /boot/grub/grub.cfg ]; then
     _mars_on_change /etc/default/grub.d/mars.cfg grub-mkconfig -o /boot/grub/grub.cfg || true
   fi
@@ -104,6 +118,7 @@ _mars_apply() {
   "$_mars_root/fingerprint" apply || true
   "$_mars_root/browser-hook" || true
   "$_mars_root/vscode-patch" || true
+  "$_mars_root/printing" apply || true
   "$_mars_root/vpn-helper" index || true
   # people leave the input group, which Mars used to add them to, once
   "$_mars_root/tripwire" retire input || true
@@ -118,6 +133,11 @@ _mars_apply() {
     # the tripwire's first look at the accounts' groups, and a change made while its path unit
     # restarted
     systemctl start mars-tripwire-scan.service || true
+    # printing's sockets, enabled by the preset, listen without waiting for a restart
+    local unit
+    for unit in cups.socket avahi-daemon.socket; do
+      ! systemctl is-enabled -q $unit 2>/dev/null || systemctl start $unit || true
+    done
     udevadm control --reload
     udevadm trigger --action=add --subsystem-match=cpu --subsystem-match=power_supply
     sysctl -q -p /usr/lib/sysctl.d/90-mars-memory.conf || true

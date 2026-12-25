@@ -28,8 +28,8 @@ constexpr std::chrono::milliseconds kChangesSettle{1000};
 QString gtkIconThemeName()
 {
     const QString settingsFile =
-        QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-        + u"/gtk-4.0/settings.ini"_s;
+        QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) +
+        u"/gtk-4.0/settings.ini"_s;
     if (QFileInfo::exists(settingsFile)) {
         const QSettings settings(settingsFile, QSettings::IniFormat);
         const QString name = settings.value(u"Settings/gtk-icon-theme-name"_s).toString();

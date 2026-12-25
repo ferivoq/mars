@@ -2,10 +2,13 @@
 # Shake to find the cursor (src/hypr/plugins/mars-shake): shaking the pointer makes the cursor grow,
 # then it settles back. The choice is kept across config reloads and logins
 # (hypr/.config/hypr/mars-shake.lua reads the same file).
-# learn: Look: Turn shake-to-find-the-cursor on or off
+# learn: For scripts: Shake to find the pointer, on or off
+#   mars-shake on        Turn it on
+#   mars-shake off       Turn it off
+#   sample: mars-shake on
+#   prints: on
+# Also:
 #   mars-shake           say whether it is on
-#   mars-shake on        turn it on
-#   mars-shake off       turn it off: shaking leaves the cursor its size
 #   mars-shake toggle    flip it
 OFF=${XDG_STATE_HOME:-$HOME/.local/state}/mars/shake-off
 
@@ -19,7 +22,7 @@ case "$1 $#" in
   "off 1") mkdir -p "${OFF%/*}" && touch "$OFF" && set_enabled false && echo off ;;
   "toggle 1") [ -e "$OFF" ] && exec "$0" on || exec "$0" off ;;
   *)
-    sed -n '6,9p' "$0" | sed 's/^# *//' >&2
+    sed -n 's/^#   \(mars-shake .*\)/\1/p' "$0" >&2
     exit 2
     ;;
 esac

@@ -79,8 +79,8 @@ void CameraWant::watchService()
 
 void CameraWant::reach()
 {
-    if (m_camera.isEmpty() || m_retry.isActive() || m_link.state() != LineSocket::UnconnectedState
-        || !QFileInfo::exists(controlSocket()))
+    if (m_camera.isEmpty() || m_retry.isActive() ||
+        m_link.state() != LineSocket::UnconnectedState || !QFileInfo::exists(controlSocket()))
         return;
     m_unread.clear();
     m_connected = false;

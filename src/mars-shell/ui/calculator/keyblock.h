@@ -7,7 +7,8 @@
 
 #include "key.h"
 
-struct KeyBlock {
+struct KeyBlock
+{
     Q_GADGET
     QML_VALUE_TYPE(keyBlock)
     Q_PROPERTY(QString name MEMBER name)

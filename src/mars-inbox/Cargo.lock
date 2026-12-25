@@ -2040,6 +2040,7 @@ dependencies = [
  "grammers-session",
  "grammers-tl-types",
  "hmac 0.13.0",
+ "html5ever",
  "lettre",
  "log",
  "mail-parser",

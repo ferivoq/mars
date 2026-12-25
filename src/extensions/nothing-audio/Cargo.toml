@@ -1,0 +1,66 @@
+[package]
+name = "mars-ext-nothing-audio"
+description = "Controls for Nothing and CMF earbuds and headphones in the Bluetooth panel, as an extension of mars-core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "mars-ext-nothing-audio"
+path = "src/main.rs"
+
+[dependencies]
+mars-ext-accessory = { path = "../shared/accessory" }
+log = "0.4.35"
+serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
+thiserror = { version = "2.0.21", default-features = false }
+tokio = { version = "1.54.1", features = ["rt", "net", "time", "sync", "macros"] }
+
+[dev-dependencies]
+mars-ext-accessory = { path = "../shared/accessory", features = ["fake"] }
+tokio = { version = "1.54.1", features = ["test-util"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+strip = true
+incremental = true
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_qualifications = "warn"
+unreachable_pub = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+doc_markdown = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+module_name_repetitions = "allow"
+cast_precision_loss = "allow"
+similar_names = "allow"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+unwrap_used = "warn"
+undocumented_unsafe_blocks = "warn"
+clone_on_ref_ptr = "warn"
+redundant_clone = "warn"
+string_add = "warn"
+let_underscore_must_use = "warn"
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+rc_buffer = "warn"

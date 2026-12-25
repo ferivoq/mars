@@ -109,8 +109,12 @@ set and `rustfmt.toml` here are copies of that workspace's.
   `running{progress?}`, `done{min_keep_bytes, max_keep_bytes}` or `failed{why}`) and
   `passphrase_same_as_login`. An `Option` field is left out when empty, never `null`, because a
   merge patch reads `null` as "remove".
-- `catalog` holds `{layout, variant, name, console_keymap}` keyboards and `{id, country_code}`
-  zones; a `keyboard` or `timezone` answer must be one of them (the keymap must be that keyboard's
+- `catalog` holds `{layout, variant, name, console_keymap}` keyboards and
+  `{id, country_code, names}` zones, most people first. `names` is what a search finds a zone by, in
+  plain form (`plain_name`), in the order matches rank: `countries`, `codes` (IST; only typed whole),
+  `states`, `partial_states` (mostly in another zone), `cities`. They come from the shell's city
+  list (`src/mars-shell/core/places`, its CONTEXT.md) and tzdata's links, which hold former names such as Asia/Calcutta. The GUI ranks with its
+  own copy of `ZoneNames::rank` in `InstallZone.qml`; a `keyboard` or `timezone` answer must be one of them (the keymap must be that keyboard's
   `console_keymap`). `log_targets` is sent to everyone again each time the list is made: after each
   scan and whenever the disks in use change (the plan's disk, an unlocked Mars, the unfinished
   install); a list that can't be read offers nothing.
@@ -124,11 +128,14 @@ set and `rustfmt.toml` here are copies of that workspace's.
   of raw DEFLATE of the summary (`log_report/summary.rs`: title, version, DMI machine, failure,
   tool, indented stderr tail, `--- log`, newest log lines without times), at most `LINK_BUDGET` =
   600 bytes: the oldest log lines go first (down to one), then the oldest stderr lines, the last
-  log line, then the text's end. Both are redacted: every user name, full name, hostname and Wi-Fi
-  name the install was given (an answer changed later still counts), and each Wi-Fi name's iwd
-  file stem (`=hex` when not plain), as whole words (kept inside an engine wire name such as
-  `machine_packages`) become `<user>`, `<name>`, `<host>`, `<wifi>` (never `mars`), MACs
-  `<mac>`, IPv4 `<ip>`, `/home/X` `/home/<user>`.
+  log line, then the text's end. Both are redacted (`mars-redaction`,
+  src/mars-shell/core/redaction, shared with Settings' reports; `log_report/wire_words.rs` is what
+  the engine keeps): every user name, full name, hostname and Wi-Fi name the install was given (an
+  answer changed later still counts), and each Wi-Fi name's iwd file stem (`=hex` when not
+  plain), as whole words (kept inside an engine wire name such as `machine_packages`) become
+  `<user>`, `<name>`, `<host>`, `<wifi>` (never `mars`), `/home/X` `/home/<user>`. MAC and IP
+  addresses, e-mail addresses, UUIDs, serial numbers and disk names go the same way, by their
+  shape.
 - A failure is `{code, step, disk_effect, detail, actions}`. `detail` carries a `reason` code or
   the failed `check`, the `tool` it ran, `exit_code` and `stderr_tail`; never prose. Actions are
   `retry`, `cancel` and `save_log`.
@@ -201,6 +208,8 @@ set and `rustfmt.toml` here are copies of that workspace's.
 - Files go in through `TargetEntry` (`target/entries.rs`): opened below the target root with
   `RESOLVE_BENEATH | NO_SYMLINKS`, written beside, fsynced, renamed, read back with mode and owner
   checked. An absent entry under a folder that doesn't exist is already absent.
+  `Directory` sets its access only on folders it creates; a folder already there whose access must
+  change (`/.snapshots`, a mounted subvolume) is an `ExistingDirectory`.
 - S10 removes the image's live user `mars` (`userdel --remove`, its home in `@home` with it) before
   making the account, so the account gets uid 1000, then checks that passwd, group and the home are
   gone. The account gets `wheel` (it covers iwd's network group too) and zsh. Its password reaches
@@ -225,6 +234,12 @@ set and `rustfmt.toml` here are copies of that workspace's.
   the account's own (0644, folders 0755), streamed and compared with the source after the rename.
   It holds the depth model (mars-iso's `build-image`), so Depth effects start without a download. A
   folder, file or link of anything else stops the step; a medium without the folder seeds nothing.
+- Before S11's keyring, the clock is set to the image's `/usr/lib/clock-epoch` (`steps/clock.rs`,
+  `date --utc --set=@N`) when it reads earlier: the install is offline, and gpg refuses a key or
+  signature made after its clock. mars-iso's `build-image` dates that file to the newest key and
+  signature the install checks. A keyring or package step whose error names the clock (a key "in
+  the future", "time warp") fails as `clock_wrong`, whose words send the user to the firmware's
+  date in place of another USB port.
 - S11's pacman.conf: `CacheDir = /mnt/` so packages are used in place (nothing copied into
   `@cache`), `-Sy` fetches only `mars-machine`'s database, which is deleted afterwards. The
   repository is `SigLevel = PackageRequired DatabaseNever`: its database isn't signed (the medium's
@@ -246,8 +261,8 @@ set and `rustfmt.toml` here are copies of that workspace's.
 - The command line opens the disk by itself: `rd.luks.name=UUID=root rd.luks.options=UUID=tries=0`.
   No `crypttab.initramfs`: a bare `rd.luks.options=` doesn't apply to a device crypttab lists, and
   `tries=0` keeps the passphrase screen asking after three wrong tries. Encryption off leaves out
-  `sd-encrypt` and `mars-undo` (its initrd unit requires `/dev/mapper/root`), so an unencrypted
-  install has no undo at boot.
+  `sd-encrypt` and `mars-undo`: mars-undo's own `/etc/mkinitcpio.conf.d/20-mars-undo.conf` adds its hook
+  there, so a mars-undo that can't undo on such a disk never gets one.
 - `/etc/plymouth/plymouthd.conf` must choose `Theme=mars` under `[Daemon]` (the image sets it); S12
   puts `DeviceScale=1` there before building the boot image, so the theme sees real pixels.
 - S13 reads only. Its checks, in order: LUKS header UUID and `isLuks`, the key slots, the table
@@ -375,7 +390,7 @@ set and `rustfmt.toml` here are copies of that workspace's.
   list. The release key is `release.pub`, built in.
 - B3's hardware list (`hardware/machine_needs.rs`) is each graphics maker's `gpu-MAKER:` lines of
   packages.txt plus what `/usr/lib/mars/root/hw packages` prints: every hardware fix whose match
-  fits (`src/mars-hw`), as mars-hw-ID and the packages it needs. A failing helper fails B3.
+  fits (`src/mars-hw`), as mars-hw-ID; pacman adds what it needs. A failing helper fails B3.
 - S8 writes the sealed image onto the open root, reads it back, then `btrfstune -f -u`: the live
   root is the same image with the same fsid, and the kernel refuses a second filesystem with a
   mounted one's fsid, so nothing mounts the new one before it has its own. `-f` because btrfstune
@@ -399,7 +414,8 @@ The protocol for the front ends. Every action is `{"t": "repair", "action": {"ki
 the state carries `repair` (absent outside repair) and the phase `repairing`.
 
 - `start` (from booting, scanning or an unfinished install): looks for Mars on every disk (a
-  partition named `mars-root` beside one named `mars-efi`). The reply comes once it has looked;
+  partition named `mars-root` beside one named `mars-efi`, or `mars-boot` where Mars shares Windows'
+  ESP: that ESP is then the disk's only one, and none or several is refused). The reply comes once it has looked;
   `repair.found` lists `{disk, model, root_path, encrypted}`. An unfinished install stays
   answerable (`unfinished`) inside repair.
 - `unlock{disk, secret}`: `secret` is the disk passphrase or the recovery key, left out for an
@@ -420,7 +436,12 @@ the state carries `repair` (absent outside repair) and the phase `repairing`.
   read-only top mounted again.
 - `fix_startup`: rebuilds and signs the boot images and our loader (`set_up_boot`), runs the
   post-install checks, then makes the firmware entry with its snapshot and restore (a journal in
-  the engine's work folder, never on the ESP). Both run with `Scope::Repair`, for a system that has
+  the engine's work folder, never on the ESP). Where Mars shares Windows' ESP, this and a reinstall
+  change nothing unless the system's own fstab names both partitions; our loader and `loader.conf` are then put
+  back on that ESP (`put_loader_back_on_windows_esp`: only when they differ, each beside and
+  renamed, and the rest must read back as it was), whether or not the firmware still has an entry
+  for Windows, and a firmware that takes no entry of ours fails the repair, as there is no removable
+  path of ours to start from. Both run with `Scope::Repair`, for a system that has
   been in use:
   - the main entry is rewritten under the name it has: `mars+N[-M].conf` while an update is on
     trial keeps its counter (mars-undo's), so no second `mars.conf` appears; two main entries are

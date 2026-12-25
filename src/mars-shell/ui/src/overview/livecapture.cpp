@@ -187,8 +187,8 @@ void LiveCapture::show(const QString &key, Stream &stream, quint32 id)
 void LiveCapture::giveBack(const QString &key, quint32 id)
 {
     const auto stream = m_streams.constFind(key);
-    if (!m_client || stream == m_streams.cend() || m_users.value(id) > 0 || stream->shown == id
-        || stream->held == id)
+    if (!m_client || stream == m_streams.cend() || m_users.value(id) > 0 || stream->shown == id ||
+        stream->held == id)
         return;
     CaptureClient *client = m_client;
     QMetaObject::invokeMethod(client, [client, key, id] { client->release(key, id); });

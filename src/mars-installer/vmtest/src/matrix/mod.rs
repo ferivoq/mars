@@ -137,6 +137,18 @@ impl Matrix {
 
     fn validate_case(&self, case: &Case) -> anyhow::Result<()> {
         let fixture = self.fixture(&case.fixture)?;
+        if let Some(day) = &case.machine.clock_starts_at {
+            let digits = day.split('-').map(str::len).collect::<Vec<_>>() == [4, 2, 2]
+                && day
+                    .chars()
+                    .all(|character| character.is_ascii_digit() || character == '-');
+            if !digits {
+                anyhow::bail!(
+                    "case {} starts its clock at {day}, not a YYYY-MM-DD day",
+                    case.name
+                );
+            }
+        }
         let named_disks = case
             .refused
             .iter()

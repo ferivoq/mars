@@ -177,6 +177,14 @@ pub(crate) fn planned(
     dbs: &PackageDbs,
     db_path: &Path,
 ) -> Result<AurPlan, AurPlanError> {
+    planned_together(&[target], dbs, db_path)
+}
+
+pub(crate) fn planned_together(
+    targets: &[&AurRecord],
+    dbs: &PackageDbs,
+    db_path: &Path,
+) -> Result<AurPlan, AurPlanError> {
     let mut resolving = Resolving {
         dbs,
         db_path,
@@ -184,7 +192,9 @@ pub(crate) fn planned(
         plan: AurPlan::default(),
         visited: HashSet::new(),
     };
-    resolving.add(target)?;
+    for target in targets {
+        resolving.add(target)?;
+    }
     Ok(resolving.plan)
 }
 
@@ -211,6 +221,8 @@ impl Resolving<'_> {
                 package: record.name.clone(),
                 source,
             })?;
+        let commit = pinned.commit.clone();
+        drop(pinned);
         let info = srcinfo::parsed(&text, &record.name, env::consts::ARCH);
         let mut from_aur = self.sorted_into_repo(&info.depends, Need::Run)?;
         from_aur.extend(self.sorted_into_repo(&info.build_tools, Need::Build)?);
@@ -220,7 +232,7 @@ impl Resolving<'_> {
             base: record.base.clone(),
             version: info.version,
             maintainer: record.maintainer.clone(),
-            commit: pinned.commit,
+            commit,
             time: build_time(&record.name, &info.build_tools, &self.history),
             first_time: self.dbs.installed(&record.name).is_none()
                 && !self.history.installed_before.contains(&record.name),

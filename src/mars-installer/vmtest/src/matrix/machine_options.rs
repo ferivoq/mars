@@ -21,6 +21,8 @@ pub(crate) struct MachineOptions {
     pub(crate) tpm: bool,
     #[serde(default)]
     pub(crate) medium: Medium,
+    #[serde(default)]
+    pub(crate) clock_starts_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
@@ -52,6 +54,7 @@ impl Default for MachineOptions {
             kernel_words: Vec::new(),
             tpm: false,
             medium: Medium::default(),
+            clock_starts_at: None,
         }
     }
 }

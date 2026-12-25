@@ -1,0 +1,13 @@
+{
+	OPERATION Create-Printer-Subscription
+	GROUP operation-attributes-tag
+	ATTR charset attributes-charset utf-8
+	ATTR language attributes-natural-language en
+	ATTR uri printer-uri $uri
+	ATTR name requesting-user-name $user
+	GROUP subscription-attributes-tag
+	ATTR uri notify-recipient-uri dbus://
+	ATTR keyword notify-events job-created
+	ATTR integer notify-lease-duration 0
+	STATUS successful-ok
+}

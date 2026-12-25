@@ -1,0 +1,72 @@
+---
+import MarsMark from "~/ui/MarsMark.astro";
+import Stage from "../Stage.astro";
+import StageHint from "../StageHint.astro";
+import Arrow from "./Arrow.astro";
+import { laptop, type Place, phone } from "./places";
+
+function place({ left, top, width, height }: Place) {
+	return `left: ${left * 100}%; top: ${top * 100}%; width: ${width * 100}%; height: ${height * 100}%`;
+}
+---
+
+<Stage
+	class="@container bg-[radial-gradient(80%_70%_at_40%_30%,var(--color-space-3),var(--color-space-2)_75%)]"
+>
+	<div
+		data-edge
+		data-on="laptop"
+		style="--x: 72%; --y: 55%"
+		class="group absolute inset-0 cursor-none touch-pan-y"
+		role="img"
+		aria-label="A laptop and a phone side by side. Moving the pointer past the laptop's right edge carries it onto the phone."
+	>
+		<div class="absolute" style={place(laptop)}>
+			<div class="squircle absolute inset-0 overflow-hidden rounded-[1.4cqw] bg-space ring-[0.6cqw] ring-[#1a1615]">
+				<div class="absolute inset-0 bg-[radial-gradient(90%_80%_at_50%_100%,var(--color-ground),var(--color-ground-deep)_45%,var(--color-space)_85%)]" />
+				<div class="absolute inset-x-[2%] top-[3%] flex h-[7%] items-center gap-[1cqw] rounded-[0.8cqw] bg-glass px-[1.2cqw]">
+					<MarsMark size={10} class="size-[1.4cqw]" />
+					<span class="ml-auto h-[0.5cqw] w-[4cqw] rounded-full bg-dust/40" />
+</div>
+				<div class="squircle absolute top-[18%] left-[8%] h-[52%] w-[46%] rounded-[0.9cqw] bg-glass ring-1 ring-dust/10" />
+				<div class="squircle absolute top-[30%] left-[50%] h-[44%] w-[38%] rounded-[0.9cqw] bg-glass ring-1 ring-dust/10" />
+				<Arrow class="group-data-[on=phone]:hidden" />
+</div>
+			<div class="absolute top-full left-[-7%] h-[5%] w-[114%] rounded-b-[1.2cqw] bg-[linear-gradient(#2a2321,#171211)]" />
+</div>
+
+		<div class="absolute" style={place(phone)}>
+			<div
+				class="squircle absolute inset-0 overflow-hidden rounded-[2.2cqw] bg-space ring-[0.6cqw] ring-[#1a1615] transition-shadow duration-150 group-data-[on=phone]:shadow-[0_0_0_0.9cqw_var(--color-sky)]"
+			>
+				<div class="absolute inset-0 bg-[linear-gradient(165deg,var(--color-space-3),var(--color-space)_60%)]" />
+				<span class="absolute top-[2.5%] left-1/2 size-[1cqw] -translate-x-1/2 rounded-full bg-[#1a1615]" />
+				<p class="absolute top-[12%] w-full text-center font-display text-[3.4cqw] font-[560] tracking-[-0.03em] text-dust tabular-nums">
+					09:41
+				</p>
+				<div class="absolute inset-x-[10%] top-[34%] grid grid-cols-3 gap-[1.6cqw]">
+					{Array.from({ length: 9 }, (_, index) => (
+						<span
+							class:list={["squircle aspect-square rounded-[1cqw]", index === 4 ? "bg-sky/80" : "bg-dust/12"]}
+						/>
+					))}
+</div>
+				<Arrow class="group-data-[on=laptop]:hidden" />
+</div>
+</div>
+
+		<p class="absolute bottom-[5%] w-full text-center font-mono text-[0.75rem] text-dust-3">
+			<span class="group-data-[on=phone]:hidden">On the laptop</span>
+			<span class="group-data-[on=laptop]:hidden">On the phone</span>
+		</p>
+		<StageHint>Move the pointer past the laptop's right edge</StageHint>
+	</div>
+</Stage>
+
+<script>
+	import { followAcross } from "./edge";
+
+	for (const stage of document.querySelectorAll<HTMLElement>("[data-edge]")) {
+		followAcross(stage);
+	}
+</script>

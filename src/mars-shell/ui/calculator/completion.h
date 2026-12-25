@@ -51,7 +51,8 @@ Q_SIGNALS:
     void changeAsked(const TextChange &change);
 
 private:
-    struct TypedWord {
+    struct TypedWord
+    {
         int start = 0;
         QString word;
     };

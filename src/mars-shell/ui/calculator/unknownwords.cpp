@@ -10,14 +10,16 @@
 
 namespace {
 
-struct Unknowns {
+struct Unknowns
+{
     std::vector<std::string> symbols;
     std::vector<const Unit *> bareUnits;
 
     bool empty() const { return symbols.empty() && bareUnits.empty(); }
 };
 
-struct Word {
+struct Word
+{
     QString text;
     int position = 0;
 };

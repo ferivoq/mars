@@ -30,6 +30,7 @@ class Entry : public QObject
     Q_PROPERTY(MatrixCells grid READ grid NOTIFY gridChanged)
     Q_PROPERTY(QString echo READ echo NOTIFY echoChanged)
     Q_PROPERTY(QString ratesNote READ ratesNote NOTIFY ratesNoteChanged)
+    Q_PROPERTY(bool monthFirst READ monthFirst WRITE setMonthFirst NOTIFY monthFirstChanged)
 public:
     using QObject::QObject;
 
@@ -52,6 +53,8 @@ public:
     const MatrixCells &grid() const { return m_grid; }
     const QString &echo() const { return m_echo; }
     const QString &ratesNote() const { return m_ratesNote; }
+    bool monthFirst() const { return m_monthFirst; }
+    void setMonthFirst(bool monthFirst);
 
     Q_INVOKABLE void press(const Key &key);
     Q_INVOKABLE bool typed(int key, const QString &text);
@@ -77,6 +80,7 @@ Q_SIGNALS:
     void gridChanged();
     void echoChanged();
     void ratesNoteChanged();
+    void monthFirstChanged();
     void changeAsked(const TextChange &change);
     void evaluateAsked(const QString &expression);
     void commitAsked(const QString &expression);
@@ -116,4 +120,5 @@ private:
     MatrixCells m_grid;
     QString m_echo;
     QString m_ratesNote;
+    bool m_monthFirst = false;
 };

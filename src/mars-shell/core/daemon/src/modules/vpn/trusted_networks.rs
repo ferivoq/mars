@@ -1,0 +1,171 @@
+use std::time::Duration;
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tokio::task::{self, JoinError, JoinHandle};
+use tokio::time::Instant;
+
+use super::error::VpnError;
+use super::model::{self, Files, Paths};
+use super::one_change::OneChange;
+use super::state_file::save_state;
+use crate::module::Ctx;
+use crate::util::root_socket::{self, PASSWORD_ASK_WITHIN, READ_WITHIN, RootFailure};
+use crate::util::sleep_until;
+
+const NOT_ON_A_NETWORK_YET: &str = "not on a network yet";
+const DENIED: &str = "denied";
+const NOT_ALLOWED: &str = "The network wasn't changed: not allowed.";
+const JOINING_SETTLES_WITHIN: Duration = Duration::from_secs(2);
+
+#[derive(Debug, Deserialize)]
+struct AtTheRoot {
+    decided: bool,
+    wifi: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mirrored {
+    Same,
+    WaitsForANetwork,
+}
+
+pub(super) fn set(
+    paths: &Paths,
+    ssid: &str,
+    trusted: bool,
+    one_change: &OneChange,
+) -> Result<(), VpnError> {
+    let verb = if trusted {
+        "trust-wifi"
+    } else {
+        "untrust-wifi"
+    };
+    if kept_at_the_root(paths)? {
+        let request = format!("{verb} {}", json!({ "name": ssid }));
+        root_socket::asked(&paths.firewall, &request, PASSWORD_ASK_WITHIN).map_err(refusal)?;
+    }
+    let _turn = one_change.wait_turn();
+    let mut networks = model::trusted(&model::read(paths));
+    networks.retain(|network| network != ssid);
+    if trusted {
+        networks.push(ssid.to_string());
+    }
+    keep(paths, networks)
+}
+
+fn kept_at_the_root(paths: &Paths) -> Result<bool, VpnError> {
+    match at_the_root(paths) {
+        Ok(root) => Ok(root.decided),
+        Err(failure) if failure.is_not_set_up() => Ok(false),
+        Err(failure) => Err(refusal(failure)),
+    }
+}
+
+fn refusal(failure: RootFailure) -> VpnError {
+    match failure {
+        RootFailure::Refused(reason) if reason == DENIED => VpnError::Refused(NOT_ALLOWED.into()),
+        RootFailure::Refused(reason) => VpnError::Refused(reason),
+        RootFailure::Io(error) => VpnError::Io(error),
+        RootFailure::Unanswered => VpnError::Refused(RootFailure::Unanswered.to_string()),
+    }
+}
+
+fn at_the_root(paths: &Paths) -> Result<AtTheRoot, RootFailure> {
+    let told = root_socket::told(&paths.firewall, "trusted {}", READ_WITHIN)?;
+    serde_json::from_str(&told).map_err(|error| RootFailure::Refused(error.to_string()))
+}
+
+fn keep(paths: &Paths, mut networks: Vec<String>) -> Result<(), VpnError> {
+    networks.sort();
+    let value = if networks.is_empty() {
+        Value::Null
+    } else {
+        networks.into()
+    };
+    save_state(paths, vec![("trusted", value)])?;
+    Ok(())
+}
+
+fn first_choices(files: &Files) -> String {
+    let connects_by_itself = files.auto_on() && !files.profiles().is_empty();
+    let networks = json!({
+        "wifi": model::trusted(files),
+        "current": !connects_by_itself,
+    });
+    format!("seed {networks}")
+}
+
+fn mirror(paths: &Paths, one_change: &OneChange) -> Result<Mirrored, VpnError> {
+    let mut root = match at_the_root(paths) {
+        Ok(root) => root,
+        Err(failure) if failure.is_not_set_up() => return Ok(Mirrored::Same),
+        Err(failure) => return Err(refusal(failure)),
+    };
+    if !root.decided {
+        let seed = first_choices(&model::read(paths));
+        match root_socket::asked(&paths.firewall, &seed, READ_WITHIN) {
+            Ok(()) => root = at_the_root(paths).map_err(refusal)?,
+            Err(RootFailure::Refused(reason)) if reason == NOT_ON_A_NETWORK_YET => {
+                return Ok(Mirrored::WaitsForANetwork);
+            }
+            Err(failure) => return Err(refusal(failure)),
+        }
+    }
+    let _turn = one_change.wait_turn();
+    if model::trusted(&model::read(paths)) != root.wifi {
+        keep(paths, root.wifi)?;
+    }
+    Ok(Mirrored::Same)
+}
+
+pub(super) struct Mirroring {
+    paths: Paths,
+    one_change: OneChange,
+    due: Option<Instant>,
+    running: Option<JoinHandle<Result<Mirrored, VpnError>>>,
+    waits_for_a_network: bool,
+}
+
+impl Mirroring {
+    pub(super) fn new(ctx: &Ctx, paths: &Paths, one_change: OneChange) -> Mirroring {
+        Mirroring {
+            paths: paths.clone(),
+            one_change,
+            due: ctx.acting().is_ok().then(Instant::now),
+            running: None,
+            waits_for_a_network: false,
+        }
+    }
+
+    pub(super) fn changed_at_the_root(&mut self) {
+        self.due.get_or_insert_with(Instant::now);
+    }
+
+    pub(super) fn networks_changed(&mut self) {
+        if self.waits_for_a_network {
+            self.due = Some(Instant::now() + JOINING_SETTLES_WITHIN);
+        }
+    }
+
+    pub(super) async fn step(&mut self) {
+        if let Some(running) = &mut self.running {
+            let done = running.await;
+            self.running = None;
+            self.note(done);
+            return;
+        }
+        sleep_until(self.due).await;
+        self.due = None;
+        let paths = self.paths.clone();
+        let one_change = self.one_change.clone();
+        self.running = Some(task::spawn_blocking(move || mirror(&paths, &one_change)));
+    }
+
+    fn note(&mut self, done: Result<Result<Mirrored, VpnError>, JoinError>) {
+        match done.map_err(VpnError::from).flatten() {
+            Ok(mirrored) => self.waits_for_a_network = mirrored == Mirrored::WaitsForANetwork,
+            Err(error) => log::info!("vpn: the firewall's trusted networks: {error}"),
+        }
+    }
+}

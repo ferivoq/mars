@@ -42,7 +42,8 @@ public:
     static Shell *instance();
     static Shell *create(QQmlEngine *, QJSEngine *);
 
-    struct Options {
+    struct Options
+    {
         QString profile = QStringLiteral("live"), output, barOf;
         bool gallery = false;
     };
@@ -132,7 +133,8 @@ private:
     QString m_focusedOutput;
     QSet<QString> m_shown;
     QSet<LayerSurface *> m_surfaces;
-    struct Icon {
+    struct Icon
+    {
         QPointer<QQuickItem> item;
         bool atEnd = true;
     };

@@ -9,7 +9,8 @@ Item {
     readonly property ExpandPage pageItem: pageLoader.item as ExpandPage
     readonly property real at: travel.value
     readonly property bool moving: travel.running || backStroke.holding
-    readonly property bool flying: shown && !Tokens.reducedMotion && (moving || travel.value < 1)
+    readonly property bool flying: shown && !fades && (moving || travel.value < 1)
+    readonly property bool fades: Tokens.reducedMotion || source === null
     signal opened()
     signal closed()
 
@@ -31,7 +32,7 @@ Item {
 
     readonly property list<Item> pageParts: pageItem?.parts ?? []
     readonly property real ghostShown: Tokens.unit(1 - at / ghostGoneAt)
-    readonly property real grown: Tokens.reducedMotion ? 1 : at
+    readonly property real grown: fades ? 1 : at
     readonly property real pullSpan: Math.max(1, pullShare * width)
     readonly property rect box: Qt.rect(sourceRect.x * (1 - grown), sourceRect.y * (1 - grown),
                                         sourceRect.width + (width - sourceRect.width) * grown,
@@ -54,7 +55,7 @@ Item {
 
     function open(): void {
         if (shown) {
-            travel.feel = Tokens.reducedMotion ? Feels.fade : Feels.fit
+            travel.feel = fades ? Feels.fade : Feels.fit
             travel.target = 1
             return
         }
@@ -106,7 +107,7 @@ Item {
     function start(): void {
         shown = true
         measure()
-        travel.feel = Tokens.reducedMotion ? Feels.fade : Feels.fit
+        travel.feel = fades ? Feels.fade : Feels.fit
         travel.target = 1
     }
 
@@ -114,7 +115,7 @@ Item {
         toTop()
         measure()
         const closedAlready = !travel.running && travel.value === 0
-        travel.feel = Tokens.reducedMotion ? Feels.fade : Feels.leave
+        travel.feel = fades ? Feels.fade : Feels.leave
         travel.target = 0
         if (closedAlready)
             landed()
@@ -189,7 +190,7 @@ Item {
     Binding {
         target: expand.behind
         property: "opacity"
-        value: Tokens.reducedMotion ? 1 - Tokens.unit(expand.at) : Tokens.unit(1 - expand.at / expand.behindGoneAt)
+        value: expand.fades ? 1 - Tokens.unit(expand.at) : Tokens.unit(1 - expand.at / expand.behindGoneAt)
         when: expand.shown && !expand.leaving && expand.behind !== null
     }
 
@@ -205,7 +206,7 @@ Item {
         anchors.fill: parent
         visible: expand.shown
         enabled: !expand.leaving
-        opacity: (Tokens.reducedMotion ? Tokens.unit(expand.at) : 1) * staying.value
+        opacity: (expand.fades ? Tokens.unit(expand.at) : 1) * staying.value
         layer.enabled: expand.flying
         layer.effect: ShaderEffect {
             property size size: Qt.size(sheet.width, sheet.height)

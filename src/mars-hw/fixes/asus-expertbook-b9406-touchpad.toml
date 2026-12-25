@@ -1,4 +1,6 @@
 name = "ASUS ExpertBook B9406: touchpad"
+part = "Touchpad"
+summary = "The pointer follows your finger, not only your clicks."
 why = """
 Its Pixart touchpad (093A:4F05) reports a pressure of 0 or 1, so libinput takes every movement
 for a jump and drops it: clicks work, the pointer doesn't move. The quirk makes libinput ignore

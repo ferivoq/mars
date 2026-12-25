@@ -1,0 +1,149 @@
+---
+import lock from "~/assets/images/screens/lock.webp";
+import overview from "~/assets/images/screens/overview.webp";
+import settings from "~/assets/images/screens/settings.webp";
+import store from "~/assets/images/screens/store.webp";
+import Container from "~/ui/Container.astro";
+import Heading from "~/ui/Heading.astro";
+import Kicker from "~/ui/Kicker.astro";
+import Lede from "~/ui/Lede.astro";
+import Screenshot from "~/ui/Screenshot.astro";
+import { LauncherAsk } from "./ask/LauncherAsk";
+import Chapter from "./Chapter.astro";
+import PhoneEdge from "./link/PhoneEdge.astro";
+import Stage from "./Stage.astro";
+import WorkspaceSwipe from "./swipe/WorkspaceSwipe.astro";
+import SchemePicker from "./yours/SchemePicker.astro";
+
+const builtIn = [
+	{
+		label: "Inbox.",
+		text: "WhatsApp, Telegram, Slack and Gmail in one panel. Calls ring there too.",
+	},
+	{
+		label: "Dictation.",
+		text: "Turn it on once, then hold a key and talk. It types, and the audio never leaves the laptop.",
+	},
+	{
+		label: "Store.",
+		text: "Arch and the AUR, with pictures. It shows the plan before it asks for your password.",
+	},
+	{
+		label: "Circle to search.",
+		text: "Circle anything on screen. Search it, translate it or scan it.",
+	},
+];
+
+const screens = [
+	{
+		image: store,
+		alt: "The Store's Today page, with KeePassXC as app of the day and lists of photo and video apps",
+		caption: "The Store. A new front page every day.",
+	},
+	{
+		image: settings,
+		alt: "Settings open on Theme, with a preview of the desktop, sixteen colour schemes and a row of wallpapers",
+		caption: "Settings. Every look, with a preview before you pick.",
+	},
+	{
+		image: overview,
+		alt: "The overview, with five workspaces and an empty place for a new one",
+		caption: "The overview. Pinch, and see every workspace.",
+	},
+	{
+		image: lock,
+		alt: "The lock screen, with a large glass clock over a blurred Martian landscape",
+		caption: "The lock screen. It is also the login.",
+	},
+];
+---
+
+<section id="features" class="scroll-mt-8 pt-24 pb-12 sm:pt-32">
+	<Container>
+		<div class="flex flex-col gap-6 pb-16 sm:pb-20">
+			<Kicker>Five things</Kicker>
+			<Heading class="max-w-[16ch]">
+				Most of them work on this page.
+			</Heading>
+			<Lede>
+				The first four are how Mars behaves, rebuilt small enough for a web
+				page. Go ahead and touch them.
+			</Lede>
+		</div>
+
+		<Chapter
+			verb="Move"
+			title="It follows your fingers."
+			body="Swipe between workspaces and the desktop moves with your hand, not after it. Let go and it carries on at your speed. Behind it, the near ground slides against the far ridge, then rests."
+			note="The depth is worked out once per wallpaper, on your machine."
+		>
+			<WorkspaceSwipe />
+		</Chapter>
+		<Chapter
+			verb="Ask"
+			title="Say it the way you'd say it."
+			body="The launcher reads times the way people write them. It says back when it will ring before it sets anything."
+			note="This box runs the launcher's own rules, in your time zone."
+		>
+			<span slot="note">
+				This box runs the launcher's own rules, in your time zone<span
+					data-zone-suffix></span>.
+			</span>
+			<Stage class="flex min-h-[26rem] flex-col items-center justify-start gap-5 bg-[radial-gradient(90%_70%_at_50%_0%,var(--color-space-3),var(--color-space-2)_70%)] p-4 max-sm:aspect-auto sm:p-8 sm:pt-[11%]">
+				<LauncherAsk client:visible={{ rootMargin: "400px" }} />
+			</Stage>
+		</Chapter>
+		<Chapter
+			verb="Connect"
+			title="Your phone is one more screen."
+			body="Push the pointer past the edge of the laptop and it carries on onto the phone. The phone's camera can be the laptop's webcam, and its speaker one more speaker."
+			note="Android only, for now."
+		>
+			<PhoneEdge />
+		</Chapter>
+		<Chapter
+			id="schemes"
+			verb="Change"
+			title="Everything can still be changed."
+			body="One colour scheme reaches the bar, your apps, the terminal, the editor and the browser at once. Wallpapers that weren't made for it are recoloured to match. Pick one: this page follows it too."
+			note="Sixteen schemes. Every shortcut can be rebound."
+		>
+			<SchemePicker />
+		</Chapter>
+
+		<div class="grid gap-10 border-t border-hairline py-16 sm:py-24 lg:grid-cols-12 lg:gap-12">
+			<div class="flex flex-col gap-5 lg:col-span-4">
+				<p class="font-mono text-[0.75rem] tracking-[0.08em] text-dust-3 uppercase">
+					Already there
+				</p>
+				<h3 class="font-display text-[clamp(1.875rem,3vw,2.625rem)] leading-[1.04] font-[640] tracking-[-0.032em] text-balance text-dust">
+					Nothing to add on day one.
+				</h3>
+			</div>
+			<dl class="grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:col-span-8">
+				{builtIn.map((item) => (
+					<div class="flex flex-col gap-1.5">
+						<dt class="font-display text-[1.375rem] leading-tight font-[600] tracking-[-0.02em] text-dust">
+							{item.label}
+						</dt>
+						<dd class="text-[1.0625rem] leading-7 text-pretty text-dust-2">
+							{item.text}
+						</dd>
+					</div>
+				))}
+			</dl>
+		</div>
+		<ul class="grid gap-x-6 gap-y-10 pb-16 sm:pb-24 md:grid-cols-2">
+			{screens.map((screen) => (
+				<li>
+					<figure class="flex flex-col gap-4">
+						<Screenshot image={screen.image} alt={screen.alt} class="squircle aspect-[16/10] w-full rounded-card object-cover ring-1 ring-hairline" sizes="(min-width: 48rem) min(50vw, 42rem), 100vw" />
+						<figcaption class="px-1 text-[0.9375rem] leading-6 text-dust-2">
+							{screen.caption}
+						</figcaption>
+					</figure>
+				</li>
+			))}
+		</ul>
+	</Container>
+</section>

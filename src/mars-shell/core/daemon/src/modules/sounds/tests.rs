@@ -93,15 +93,15 @@ fn the_catalog_says_which_events_follow_the_theme_and_which_are_typing_sounds() 
     };
     assert_eq!(
         event_of("desktop-login"),
-        json!({"id": "desktop-login", "label": "Login", "kind": "alert", "follows_theme": false})
+        json!({"id": "desktop-login", "label": "Login", "kind": "alert", "group": "system", "follows_theme": false})
     );
     assert_eq!(
         event_of("x-mars-key"),
-        json!({"id": "x-mars-key", "label": "Keys", "kind": "typing", "follows_theme": false})
+        json!({"id": "x-mars-key", "label": "Keys", "kind": "typing", "group": "system", "follows_theme": false})
     );
     assert_eq!(
         event_of("x-mars-click"),
-        json!({"id": "x-mars-click", "label": "Clicks", "kind": "typing", "follows_theme": false})
+        json!({"id": "x-mars-click", "label": "Clicks", "kind": "typing", "group": "system", "follows_theme": false})
     );
     assert_eq!(event_of("bell")["follows_theme"], true);
     fs::remove_dir_all(dir).unwrap();
@@ -113,7 +113,7 @@ fn the_catalog_lists_the_mars_theme_first_then_by_name_with_the_events_each_has(
     let listing = catalog.listing();
     assert_eq!(
         listing["events"][0],
-        json!({"id": "message", "label": "Notification", "kind": "alert", "follows_theme": true})
+        json!({"id": "message", "label": "Notification", "kind": "alert", "group": "notifications", "follows_theme": true})
     );
     assert_eq!(listing["events"].as_array().unwrap().len(), 18);
     assert_eq!(

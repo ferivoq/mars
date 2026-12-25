@@ -181,6 +181,69 @@ fn update_all_and_repair_take_no_names() {
 }
 
 #[test]
+fn update_all_names_what_it_removes_and_never_builds_beside_it() {
+    let mut plan = json!({
+        "kind": "update_all",
+        "packages": [row("glibc", "repo", "update")],
+        "removes": [{"name": "oldtide", "blocks": "libtide"}, {"name": "relic", "blocks": "libtide"}],
+    });
+    assert_eq!(argv_of(&plan), ["update-removing", "oldtide", "relic"]);
+    assert!(Verb::UpdateRemoving.waits_for_pacman());
+    plan["aur"] = json!([{"package": "tool", "base": "tool", "commit": TOOL_COMMIT}]);
+    assert_eq!(
+        HelperCall::for_plan(&plan),
+        Err(CallError::RemovingWithBuilds)
+    );
+}
+
+#[test]
+fn update_all_with_chosen_aur_updates_builds_them_after_the_system() {
+    let plan = json!({
+        "kind": "update_all",
+        "packages": [
+            row("glibc", "repo", "update"),
+            row("gtk4", "repo", "dependency"),
+            row("cargo", "repo", "build_tool"),
+            row("libtool-bin", "aur", "dependency"),
+            row("tool", "aur", "update"),
+            row("tool-cli", "aur", "update"),
+        ],
+        "aur": [
+            {"package": "libtool-bin", "base": "libtool-bin", "commit": LIB_COMMIT},
+            {"package": "tool", "base": "tool", "commit": TOOL_COMMIT},
+            {"package": "tool-cli", "base": "tool", "commit": TOOL_COMMIT},
+        ],
+        "system_first": null,
+    });
+    let lib = format!("libtool-bin@{LIB_COMMIT}/libtool-bin");
+    let tool = format!("tool@{TOOL_COMMIT}/tool,tool-cli");
+    assert_eq!(
+        argv_of(&plan),
+        [
+            "update-built",
+            lib.as_str(),
+            tool.as_str(),
+            "--repo",
+            "gtk4",
+            "cargo",
+            "--system-first"
+        ]
+    );
+    assert!(Verb::UpdateBuilt.waits_for_pacman());
+}
+
+#[test]
+fn update_all_never_builds_aur_updates_that_were_not_chosen() {
+    let plan = json!({
+        "kind": "update_all",
+        "packages": [row("glibc", "repo", "update")],
+        "aur": [],
+        "aur_updates": [{"base": "tool", "commit": TOOL_COMMIT, "selected": true}],
+    });
+    assert_eq!(argv_of(&plan), ["update"]);
+}
+
+#[test]
 fn an_aur_install_builds_in_order_and_groups_split_packages_of_one_base() {
     let lib = format!("libtool-bin@{LIB_COMMIT}/libtool-bin");
     let tool = format!("tool@{TOOL_COMMIT}/tool,tool-cli");

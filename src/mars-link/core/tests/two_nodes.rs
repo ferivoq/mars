@@ -29,6 +29,7 @@ use tokio::task::JoinHandle;
 use tokio::time;
 
 const WAIT: Duration = Duration::from_secs(10);
+const LONGEST_BETWEEN_ROUNDS: Duration = Duration::from_secs(30);
 const CABLE_BUFFER: usize = 64 * 1024;
 
 struct Side {
@@ -58,6 +59,7 @@ fn start_in(state: PathBuf, name: &str, direct_group: Option<DirectGroup>) -> Si
         state_dir: state.clone(),
         name: name.to_owned(),
         direct_group,
+        longest_between_rounds: LONGEST_BETWEEN_ROUNDS,
     };
     let (node, handle, notices) = Node::start(config).unwrap();
     let running = tokio::spawn(node.run());
@@ -245,6 +247,18 @@ async fn link_by_cable(laptop: &Side, device: &Side, laptop_end: Carrier, device
     assert_eq!(accepted, device.handle.public_key());
     wait_until_via(laptop, Via::Cable).await;
     wait_until_via(device, Via::Cable).await;
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_new_name_is_the_one_the_next_device_gets() {
+    let mut laptop = start("renamed", "laptop", None);
+    let device = start("renamed", "tab", None);
+    laptop
+        .handle
+        .set_name("Study Desk".to_owned())
+        .await
+        .unwrap();
+    assert_eq!(pair(&mut laptop, &device).await.name, "Study Desk");
 }
 
 #[tokio::test(flavor = "current_thread")]

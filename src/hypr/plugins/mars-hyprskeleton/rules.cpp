@@ -354,12 +354,13 @@ std::optional<Vector2D> evaluate(const Math::SExpressionVec2& expr, const PHLMON
     return first;
 }
 
-CBox guessedBox(const SPlacement& plan, const PHLWORKSPACE& ws, const PHLMONITOR& mon, const SP<Layout::CSpace>& space) {
+CBox guessedBox(const SPlacement& plan, const PHLWORKSPACE& ws, const PHLMONITOR& mon, const SP<Layout::CSpace>& space, const std::vector<CBox>& otherCards) {
     const CBox AREA = plan.byMarsFloat ? mon->logicalBoxMinusReserved() : space->workArea(true);
     const auto SIZE = rememberedSize(plan.appClass).value_or(Vector2D{AREA.w * GUESS_W, AREA.h * GUESS_H});
     if (plan.byMarsFloat) {
-        const auto BOX = mars_hypr::float_place::arrivalBox(AREA, SIZE, marsFloatPlace(plan.appClass),
-                                                            mars_hypr::float_place::newestOfClass(plan.appClass, ws, nullptr));
+        namespace place = mars_hypr::float_place;
+        const auto BOX  = place::arrivalBox(AREA, place::preferredBox(AREA, SIZE, marsFloatPlace(plan.appClass)), place::newestOfClass(plan.appClass, ws, nullptr),
+                                            place::showingParts(AREA, ws, nullptr, otherCards));
         return BOX.copy().round().expand(borderSize());
     }
     CBox box{AREA.middle() - SIZE / 2.0, SIZE};
@@ -370,7 +371,7 @@ CBox guessedBox(const SPlacement& plan, const PHLWORKSPACE& ws, const PHLMONITOR
     return mars_hypr::float_place::clampInto(box, AREA).round().expand(borderSize());
 }
 
-std::expected<CBox, std::string> floatingBox(const SPlacement& plan, const PHLWORKSPACE& ws) {
+std::expected<CBox, std::string> floatingBox(const SPlacement& plan, const PHLWORKSPACE& ws, const std::vector<CBox>& otherCards) {
     static auto PONSCREEN = CConfigValue<Config::INTEGER>("misc:new_float_force_onscreen");
     static auto PGRAB     = CConfigValue<Config::INTEGER>("general:extend_border_grab_area");
     const auto  MON       = ws ? ws->m_monitor.lock() : nullptr;
@@ -378,7 +379,7 @@ std::expected<CBox, std::string> floatingBox(const SPlacement& plan, const PHLWO
     if (!MON || !SPACE)
         return std::unexpected("no monitor");
     if (!plan.size)
-        return guessedBox(plan, ws, MON, SPACE);
+        return guessedBox(plan, ws, MON, SPACE, otherCards);
     const auto SIZE = evaluate(*plan.size, MON, std::nullopt);
     if (!SIZE || SIZE->x < 1 || SIZE->y < 1)
         return std::unexpected("size rule depends on the window or cursor");

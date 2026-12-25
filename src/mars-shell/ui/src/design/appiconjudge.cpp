@@ -55,7 +55,8 @@ QRect squareAbout(const QRect &body, double side)
     return QRect(from, past - QPoint(1, 1));
 }
 
-struct FitMask {
+struct FitMask
+{
     std::vector<uchar> inside = std::vector<uchar>(size_t(kFitSide) * kFitSide);
     int count = 0;
 };
@@ -134,7 +135,8 @@ bool roundCorners(const QImage &icon, const QRect &body)
     return rounded >= kCornersNeeded;
 }
 
-struct Band {
+struct Band
+{
     std::array<double, 3> median{};
     double spread = 0;
 };
@@ -203,8 +205,8 @@ bool hasFrame(const QImage &icon, const QRect &body)
     int framed = 0;
     for (const QTransform &side : sides) {
         const Band edge = bandAlong(face, side, 1, 4);
-        framed += differs(edge, bandAlong(face, side, 5, 7))
-                  || differs(edge, bandAlong(face, side, 10, 14));
+        framed += differs(edge, bandAlong(face, side, 5, 7)) ||
+                  differs(edge, bandAlong(face, side, 10, 14));
     }
     return framed >= kSidesNeeded;
 }

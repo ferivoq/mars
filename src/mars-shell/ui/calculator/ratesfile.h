@@ -5,12 +5,14 @@
 #include <QString>
 #include <QUrl>
 
-struct RatesSite {
+struct RatesSite
+{
     QUrl url;
     QList<QByteArrayList> marks;
 };
 
-struct RatesFile {
+struct RatesFile
+{
     QString path;
     QList<RatesSite> sites;
     bool datedByServer = false;

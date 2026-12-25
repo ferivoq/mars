@@ -2,14 +2,13 @@
 # Idle dimming for hypridle. The shell's core finds the lights, remembers the
 # levels from before the first dim and puts them back (display.dim, display.undim).
 #
-#   mars-idle-dim dim screen|keyboard   dim that light, unless something is playing
+#   mars-idle-dim dim screen|keyboard   dim that light
 #   mars-idle-dim undim                 put back every level a dim changed
 
 ctl=${MARS_PREFIX:-/usr}/bin/mars-core-ctl
 
 case "$1" in
 dim)
-    playerctl -a status 2>/dev/null | grep -q Playing && exit 0
     exec "$ctl" call display.dim light="$2" >/dev/null
     ;;
 undim)

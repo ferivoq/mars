@@ -20,8 +20,11 @@ use super::FrameSink;
 use super::StreamConfig;
 use super::StreamError;
 use super::encoder::Encoder;
+use super::encoder::most_frames_per_second;
 use super::pointing::Pointing;
 use super::stylus::Stylus;
+use super::video_encoder;
+use super::video_encoder::VideoEncoder;
 use super::wayland::Capturing;
 use super::wayland::Failure;
 use super::wayland::Outcome;
@@ -29,6 +32,7 @@ use crate::pump::Ask;
 use crate::pump::Pump;
 use crate::touch::Gestures;
 use buffers::CaptureSlot;
+use buffers::EncoderSetup;
 use buffers::buffers;
 use clock::monotonic_ms;
 use clock::monotonic_us;
@@ -44,6 +48,7 @@ mod clock;
 mod link;
 
 const TICK: Duration = Duration::from_millis(50);
+const SECOND: Duration = Duration::from_secs(1);
 
 pub(super) struct Parts {
     pub(super) config: StreamConfig,
@@ -68,6 +73,8 @@ struct Running<'a, S: FrameSink> {
 }
 
 pub(super) fn run(parts: Parts, sink: &impl FrameSink) -> Result<(), StreamError> {
+    let video_encoder = video_encoder::picked()?;
+    log::info!("the video encoder is {video_encoder:?}");
     let mut link = Link::open()?;
     let globals = bind_globals(&link.list, &link.qh)?;
     let output = find_output(&mut link, &parts.config.output)?;
@@ -79,12 +86,16 @@ pub(super) fn run(parts: Parts, sink: &impl FrameSink) -> Result<(), StreamError
     let size = constraints
         .size
         .ok_or(StreamError::Missing("a buffer size"))?;
-    let (slots, encoder) = buffers(&mut link, &globals, &constraints, size, &parts.waker)?;
+    let setup = EncoderSetup {
+        video_encoder: &video_encoder,
+        waker: &parts.waker,
+    };
+    let (slots, encoder) = buffers(&mut link, &globals, &constraints, size, &setup)?;
     let pointing = virtual_pointer(&globals, &output, &link.qh, &parts.config, size);
     let stylus = Stylus::new(&parts.config.output, size, parts.config.mode.scale())
         .inspect_err(|error| log::warn!("no pen for {}: {error}", parts.config.output))
         .ok();
-    let pump = pump_for(&parts.config, size)?;
+    let pump = pump_for(&parts.config, size)?.with_capture_gap(capture_gap(&video_encoder));
     log::info!("capturing {} at {}x{}", parts.config.output, size.0, size.1);
     let mut running = Running {
         parts,
@@ -121,6 +132,10 @@ fn pump_for(config: &StreamConfig, (width, height): (u32, u32)) -> Result<Pump, 
         config.shown,
         Instant::now(),
     ))
+}
+
+fn capture_gap(video_encoder: &VideoEncoder) -> Duration {
+    most_frames_per_second(video_encoder).map_or(Duration::ZERO, |frames| SECOND / frames)
 }
 
 fn virtual_pointer(
@@ -278,6 +293,15 @@ impl<S: FrameSink> Running<'_, S> {
         true
     }
 
+    fn longest_wait(&self) -> Duration {
+        let capture_wait = self.pump.capture_wait(Instant::now());
+        if capture_wait.is_zero() {
+            TICK
+        } else {
+            capture_wait.min(TICK)
+        }
+    }
+
     fn wait(&mut self) -> Result<(), StreamError> {
         self.link.queue.flush().map_err(wayland_error)?;
         self.link
@@ -289,7 +313,7 @@ impl<S: FrameSink> Running<'_, S> {
         };
         let timeout = rustix::time::Timespec {
             tv_sec: 0,
-            tv_nsec: i64::try_from(TICK.as_nanos()).unwrap_or_default(),
+            tv_nsec: i64::try_from(self.longest_wait().as_nanos()).unwrap_or_default(),
         };
         let (wayland_ready, woken) = {
             let connection_fd = guard.connection_fd();

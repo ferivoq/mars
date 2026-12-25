@@ -1,3 +1,5 @@
+pub mod input_use;
+
 use std::env;
 use std::io;
 use std::io::ErrorKind;

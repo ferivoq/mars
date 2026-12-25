@@ -151,6 +151,9 @@ fn base_args(args: &mut ArgList, spec: &MachineSpec<'_>) {
     args.flag("-cpu", &spec.options.cpu);
     args.flag("-smp", spec.options.cpus.to_string());
     args.flag("-m", spec.options.memory_mib.to_string());
+    if let Some(day) = &spec.options.clock_starts_at {
+        args.flag("-rtc", format!("base={day}"));
+    }
 }
 
 fn firmware_args(args: &mut ArgList, spec: &MachineSpec<'_>) {

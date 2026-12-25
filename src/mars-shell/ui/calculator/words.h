@@ -14,7 +14,8 @@ Q_ENUM_NS(Kind)
 
 }
 
-struct Word {
+struct Word
+{
     Words::Kind kind = Words::Kind::Unit;
     QStringList names;
     QString title;

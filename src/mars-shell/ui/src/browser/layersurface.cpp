@@ -35,6 +35,7 @@ LayerSurface::LayerSurface(QObject *parent) : SurfaceItems(parent)
         if (m_window)
             configure();
     });
+    connect(WebDesktop::instance(), &WebDesktop::sizeChanged, this, &LayerSurface::outputChanged);
 }
 
 LayerSurface::~LayerSurface()

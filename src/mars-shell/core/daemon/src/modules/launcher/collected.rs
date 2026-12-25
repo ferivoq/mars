@@ -12,6 +12,7 @@ use super::places::Snapshot;
 use super::projects;
 use super::query::Index;
 use super::settings;
+use super::settings::Sources;
 use super::settings_links;
 use super::shortcuts;
 use super::steam;
@@ -85,6 +86,7 @@ pub(super) async fn collect(ctx: &Ctx) -> Collected {
             shortcuts: shortcuts::load(&binds),
             settings_links: settings_links::load(&hub),
             pending,
+            phone: topics.phone(),
         };
         Collected {
             index,

@@ -147,8 +147,8 @@ void CoreClient::receive(const QVariantMap &message)
     const QString type = message.value(u"t"_s).toString();
     if (type == u"welcome")
         welcomed(message);
-    else if (type == u"snap" || type == u"rows" || type == u"set" || type == u"list"
-             || type == u"val")
+    else if (type == u"snap" || type == u"rows" || type == u"set" || type == u"list" ||
+             type == u"val")
         applyTopicMessage(type, message);
     else if (type == u"ev")
         deliverEvent(message);

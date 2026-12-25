@@ -25,10 +25,9 @@ pub(super) use firmware::{
 };
 pub(super) use glyphs::{GLYPH_PLUGGED, GLYPHS, GLYPHS_CHARGING, glyph};
 pub(super) use limit::{FULL, LIMIT_MIN, LIMIT_STEP, Limit, saved_whole_limit};
-pub(super) use modes::{PoweredBy, mode, modes_without_firmware, resting_preference};
+pub(super) use modes::{PoweredBy, kept_mode, mode, modes_without_firmware, resting_preference};
 pub(super) use sleep::{sleep_drained, sleep_rate};
 
-pub(super) const AC_PROFILE: &str = "performance";
 pub(super) const SAMPLE_EVERY: Duration = Duration::from_mins(2);
 pub(super) const HISTORY_SPAN: Duration = Duration::from_hours(24);
 pub(super) const DEEP_ENOUGH: f64 = 0.9;

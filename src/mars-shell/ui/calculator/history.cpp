@@ -13,11 +13,12 @@ namespace {
 
 QString defaultFile()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation)
-           + u"/mars/calculator/history.jsonl"_s;
+    return QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) +
+           u"/mars/calculator/history.jsonl"_s;
 }
 
-struct ReadHistory {
+struct ReadHistory
+{
     QList<HistoryLine> newestFirst;
     qsizetype linesOnDisk = 0;
 };
@@ -90,7 +91,7 @@ QVariant History::data(const QModelIndex &index, int role) const
     case ExactRole:
         return line.exact;
     case DayRole:
-        return dayName(dayOf(index.row()), m_today);
+        return dayName(dayOf(index.row()), m_today, m_monthFirst);
     case StartsDayRole:
         return index.row() == 0 || dayOf(index.row() - 1) != dayOf(index.row());
     }
@@ -221,6 +222,20 @@ void History::followToday()
     if (today == m_today)
         return;
     m_today = today;
+    renameDays();
+}
+
+void History::setMonthFirst(bool monthFirst)
+{
+    if (monthFirst == m_monthFirst)
+        return;
+    m_monthFirst = monthFirst;
+    renameDays();
+    Q_EMIT monthFirstChanged();
+}
+
+void History::renameDays()
+{
     if (!m_lines.isEmpty())
         Q_EMIT dataChanged(index(0), index(int(m_lines.size()) - 1), {DayRole});
 }

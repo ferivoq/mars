@@ -4,31 +4,30 @@
 	"version": "0.0.0",
 	"type": "module",
 	"scripts": {
-		"dev": "vite",
-		"build": "test -f public/try/index.html || { echo 'public/try is missing: run www/tools/web-mars/package.sh' >&2; exit 1; }; tsc -b && vite build && vite build --ssr src/entry-server.tsx --outDir node_modules/.prerender && bun prerender.ts node_modules/.prerender/entry-server.js dist",
-		"preview": "vite preview",
-		"serve": "vite preview"
+		"dev": "astro dev",
+		"check": "astro check && tsc -p tsconfig.node.json && tsc -p tsconfig.worker.json",
+		"build": "test -f public/try/index.html || { echo 'public/try is missing: run www/tools/web-mars/package.sh' >&2; exit 1; }; astro build && bun tools/budget.ts dist",
+		"serve": "astro preview"
 	},
 	"dependencies": {
-		"@fontsource-variable/geist": "^5.3.0",
+		"@fontsource-variable/geist": "^5.3.1",
 		"@fontsource-variable/geist-mono": "^5.3.1",
+		"@tabler/icons-preact": "^3.61.0",
 		"@tabler/icons-react": "^3.55.0",
 		"class-variance-authority": "^0.7.1",
 		"clsx": "^2.1.1",
-		"motion": "^14.14.0",
 		"perfect-freehand": "^1.2.3",
-		"react": "^19.3.1",
-		"react-dom": "^19.3.1",
-		"react-router-dom": "^7.18.7",
+		"preact": "^11.3.0",
 		"tailwind-merge": "^3.7.3"
 	},
 	"devDependencies": {
+		"@astrojs/check": "^0.9.12",
+		"@astrojs/preact": "^6.1.7",
 		"@tailwindcss/vite": "^4.3.5",
 		"@types/node": "^26.6.11",
-		"@types/react": "^19.3.3",
-		"@types/react-dom": "^19.3.0",
-		"@vitejs/plugin-react": "^6.3.1",
+		"astro": "^7.5.3",
+		"smol-toml": "^1.9.1",
 		"tailwindcss": "^4.3.5",
-		"vite": "^8.4.1"
+		"vite": "^8.4.5"
 	}
 }

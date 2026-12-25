@@ -5,11 +5,31 @@
 #include <QQuickWindow>
 #include <QScreen>
 #include <QSurfaceFormat>
+#include <QtGui/qpa/qplatformwindow_p.h>
+#include <QtWaylandClient/private/qwaylandshellsurface_p.h>
+#include <QtWaylandClient/private/qwaylandwindow_p.h>
 
 #include "backgroundeffect.h"
 #include "launch.h"
 #include "shell.h"
 #include "spring.h"
+
+namespace {
+
+void keepAppId(QWindow *window, const QString &appId)
+{
+    using Native = QNativeInterface::Private::QWaylandWindow;
+    auto *native = window->nativeInterface<Native>();
+    if (!native)
+        return;
+    QObject::connect(native, &Native::surfaceRoleCreated, window, [window, appId] {
+        static_cast<QtWaylandClient::QWaylandWindow *>(window->handle())
+            ->shellSurface()
+            ->setAppId(appId);
+    });
+}
+
+}
 
 AppSurface::AppSurface(QObject *parent) : SurfaceItems(parent) {}
 
@@ -197,6 +217,8 @@ void AppSurface::createWindow()
     connect(m_window, &QWindow::activeChanged, this, &AppSurface::activeChanged);
     FrameClock::attach(m_window);
     m_window->create();
+    if (!m_appId.isEmpty())
+        keepAppId(m_window, m_appId);
     if (m_blurAreasOnly)
         m_background = std::make_unique<BackgroundEffect>(m_window);
     m_window->setVisible(true);

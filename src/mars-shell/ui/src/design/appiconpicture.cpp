@@ -61,7 +61,8 @@ double percentile(std::vector<double> &values, double share)
     return *at;
 }
 
-struct Pixel {
+struct Pixel
+{
     double red = 0;
     double green = 0;
     double blue = 0;
@@ -88,7 +89,8 @@ std::vector<Pixel> pixelsOf(const QImage &art)
     return pixels;
 }
 
-struct Shade {
+struct Shade
+{
     double light = 0;
     double cover = 0;
 };

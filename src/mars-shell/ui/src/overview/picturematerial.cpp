@@ -12,7 +12,8 @@ namespace {
 constexpr int kMostTaps = 4;
 constexpr double kShrinkBeforeAveraging = 1.5;
 
-struct Uniforms {
+struct Uniforms
+{
     std::array<float, 16> matrix;
     float opacity;
     float radius;

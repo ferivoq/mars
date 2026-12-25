@@ -220,3 +220,28 @@ async fn an_unlinked_device_keeps_its_model_android_and_last_link() {
     assert_eq!(value::<String>(&info, "android"), "16");
     assert!(value::<u64>(&info, "lastLinked") >= linked_at);
 }
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_linked_device_that_leaves_an_ask_unanswered_is_silent_until_it_is_heard() {
+    let (_running, address) = start("silent");
+    let proxy = link_proxy(&address).await;
+    let mut linked = linked_device(&proxy).await;
+    tell_capabilities(&mut linked).await;
+    let told = serde_json::json!({"battery": 50});
+    tell(&mut linked, "mars.device.info", told.clone()).await;
+    info_once(&proxy, |info| info.contains_key("battery")).await;
+
+    let mut changed = proxy.receive_signal("DeviceInfoChanged").await.unwrap();
+    let _: () = proxy.call("AskDeviceInfo", &()).await.unwrap();
+    let signal = time::timeout(WAIT, changed.next()).await.unwrap().unwrap();
+    assert_eq!(signal.body().deserialize::<String>().unwrap(), linked.key);
+    let (_, info) = rows(&proxy).await.remove(0);
+    assert!(value::<bool>(&info, "silent"));
+    assert_eq!(value::<u32>(&info, "battery"), 50);
+
+    tell(&mut linked, "mars.device.info", told).await;
+    let signal = time::timeout(WAIT, changed.next()).await.unwrap().unwrap();
+    assert_eq!(signal.body().deserialize::<String>().unwrap(), linked.key);
+    let (_, info) = rows(&proxy).await.remove(0);
+    assert!(!info.contains_key("silent"));
+}

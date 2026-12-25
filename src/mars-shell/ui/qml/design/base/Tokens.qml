@@ -186,6 +186,8 @@ QtObject {
     readonly property int sliderKnob: 16
     readonly property int sliderTrack: 4
     readonly property int switchKnob: 18
+    readonly property int switchColumn: textSized(76)
+    readonly property int pickColumn: textSized(112)
     readonly property int multilineLines: 6
     readonly property int caretBlinkMs: 1200
     readonly property int caretBlinkTimeoutMs: 10000
@@ -339,6 +341,9 @@ QtObject {
     readonly property int qrAbove: 12
     readonly property int placesSearchFrom: 8
     readonly property int popupWidth: 320
+    readonly property int devicePicture: 128
+    readonly property int extensionPicture: 44
+    readonly property int nearbyPicture: 224
     readonly property int noSeq: -1
     readonly property int overlaysBar: -1
     readonly property int subLeadGap: 4
@@ -351,6 +356,7 @@ QtObject {
     readonly property int heroInset: 8
     readonly property int heroEnd: 4
     readonly property int copiedMs: 1400
+    readonly property int typingPauseMs: 250
     readonly property int dictationWidth: 600
     readonly property int dictationHeight: 720
     readonly property int appSide: 20
@@ -447,6 +453,12 @@ QtObject {
     readonly property string glyphFilter: "\u{F0236}"
     readonly property string glyphSearch: "\u{F0349}"
     readonly property string glyphVoiceCall: "\u{F03F2}"
+    readonly property string glyphDialpad: "\u{F061C}"
+    readonly property string glyphCallIn: "\u{F03F7}"
+    readonly property string glyphCallOut: "\u{F03FB}"
+    readonly property string glyphCallMissed: "\u{F03FA}"
+    readonly property string glyphCallDeclined: "\u{F10BC}"
+    readonly property string glyphVoicemail: "\u{F057D}"
     readonly property string glyphVideoCall: "\u{F0567}"
     readonly property string glyphVideoOff: "\u{F0568}"
     readonly property string glyphCamera: "\u{F05A0}"
@@ -463,6 +475,9 @@ QtObject {
     readonly property int roundControlCompact: 36
     readonly property int roundControlGlyph: 20
     readonly property int roundControlCaptionGap: 4
+    readonly property int roundChoice: 52
+    readonly property int roundChoiceGlyph: 24
+    readonly property int roundChoiceNameGap: 6
     readonly property int shutter: 60
     readonly property int shutterRing: 3
     readonly property int shutterGap: 4
@@ -548,6 +563,9 @@ QtObject {
     readonly property int callReactionTall: 56
     readonly property real callReactionColumn: 0.15
     readonly property real callReactionSpread: 0.6
+    readonly property int callTonesShown: 24
+    readonly property int callKeyColumns: 3
+    readonly property real callTailGap: markGap / 2
     readonly property int accountsWidth: 560
     readonly property int accountsAbove: 36
     readonly property int accountsBelow: 32
@@ -792,6 +810,8 @@ QtObject {
     readonly property real lockLineTop: 0.6
     readonly property real lockLineShare: 0.0142
     readonly property real lockLineWidest: 0.6
+    readonly property real lockOwnTop: 0.034
+    readonly property real lockOwnShare: 0.0169
     readonly property real lockFieldMiddle: 0.668
     readonly property real lockDotShare: 0.0116
     readonly property real lockFailureTop: 0.7
@@ -799,6 +819,8 @@ QtObject {
     readonly property real lockRiseShare: 0.0124
     readonly property real lockMark: 0.0319
     readonly property int lockCornerInset: 24
+    readonly property int lockPreviewHeight: textSized(236)
+    readonly property int lockPreviewClock: textSized(72)
 
     readonly property string glyphFingerprint: "\u{F0237}"
     readonly property int printEnrol: 164
@@ -829,6 +851,28 @@ QtObject {
 
     readonly property int settingsWidth: 1180
     readonly property int pickListHeight: 320
+    readonly property int shortPickListHeight: 180
+    readonly property int inRowPickListHeight: 236
+    readonly property size worldMapDots: Qt.size(144, 58)
+    readonly property real worldMapAspect: 144 / 62
+    readonly property int worldMapNorth: 80
+    readonly property int worldMapSouth: -58
+    readonly property int worldMapLandNorth: 78
+    readonly property int worldMapLandSouth: -56
+    readonly property real worldMapDotRadius: 0.36
+    readonly property real worldMapDayWarmth: 0.35
+    readonly property real worldMapNightAlpha: 0.2
+    readonly property real worldMapNearDegrees: 7
+    readonly property real worldMapGroundAlpha: 0.4
+    readonly property real worldMapRimAlpha: 0.85
+    readonly property int mapPin: 13
+    readonly property int mapPointedPin: 10
+    readonly property int mapPinRim: 3
+    readonly property int mapTagGap: 6
+    readonly property int turnedClockText: textSized(46)
+    readonly property int turnedClockDragStep: 14
+    readonly property int turnedClockWheelStep: 40
+    readonly property int turnedClockStepRoom: 20
     readonly property int settingsHeight: 860
     readonly property size settingsMin: Qt.size(900, 520)
     readonly property real settingsMostOfOutput: 0.9
@@ -875,6 +919,7 @@ QtObject {
     readonly property int storeBackX: 14
     readonly property int pendingShownAfterMs: 300
     readonly property int flowCycleMs: 6000
+    readonly property int flowStepMs: 33
     readonly property int schemeCardWidth: 128
     readonly property int promptInset: 10
     readonly property int promptPreviewPixels: 13
@@ -917,8 +962,9 @@ QtObject {
     readonly property int demoWidth: 400
     readonly property int demoHeight: 250
     readonly property int usageLineGap: 2
-    readonly property int usageGap: 10
     readonly property int demoInputGap: 14
+    readonly property int demoKeystrokeMs: 42
+    readonly property int demoAnswerMs: 400
     readonly property int demoVeilMs: 260
     readonly property real demoEdgeAlpha: 0.24
     readonly property int demoBarHeight: 12
@@ -954,7 +1000,14 @@ QtObject {
     readonly property int hyprGapsOut: hyprGaps.outer ?? 8
     readonly property int hyprBorder: 2
     readonly property int hyprRounding: 5
+    readonly property int deskWidth: 420
+    readonly property real deskAspect: 0.536
+    readonly property real deskBarShare: 0.07
+    readonly property var deskGaps: ({ none: 0, compact: 0.012, roomy: 0.03 })
+    readonly property var deskCorners: ({ sharp: 0, default: 4, rounder: 8 })
     readonly property real deskSplit: 0.55
+    readonly property int deskScreenWidth: 560
+    readonly property int deskPicksLeast: 340
     readonly property int saveBarRoom: 72
     readonly property int saveBarBelow: 18
     readonly property int saveBarLift: 24
@@ -965,6 +1018,25 @@ QtObject {
     readonly property string glyphBell: "\u{F009A}"
     readonly property string glyphSoundLow: "\u{F057F}"
     readonly property string glyphSoundOff: "\u{F075F}"
+    readonly property string glyphAlertStop: "\u{F0029}"
+    readonly property string glyphTimer: "\u{F051B}"
+    readonly property string glyphPlug: "\u{F06A5}"
+    readonly property string glyphUnplug: "\u{F06A6}"
+    readonly property string glyphBatteryAlert: "\u{F0083}"
+    readonly property string glyphDone: "\u{F05E1}"
+    readonly property string glyphBellRing: "\u{F009E}"
+    readonly property string glyphLogin: "\u{F0342}"
+    readonly property var soundGlyphs: ({
+        "message": glyphBell, "message-new-instant": glyphInbox, "dialog-warning": glyphError,
+        "dialog-error": glyphAlertStop, "phone-incoming-call": glyphVoiceCall,
+        "alarm-clock-elapsed": glyphTimer, "audio-volume-change": glyphSound,
+        "screen-capture": glyphScreenshot, "power-plug": glyphPlug, "power-unplug": glyphUnplug,
+        "battery-low": glyphBatteryAlert, "device-added": glyphCable, "device-removed": glyphEject,
+        "complete": glyphDone, "bell": glyphBellRing, "desktop-login": glyphLogin,
+        "x-mars-key": glyphKeyboard, "x-mars-click": glyphMouse
+    })
+    readonly property int soundTileWidth: 130
+    readonly property int soundTileBadge: 34
     readonly property string glyphPaused: "\u{F0F65}"
     readonly property string glyphHuddle: "\u{F02CB}"
     readonly property int statusEmoji: 13
@@ -979,7 +1051,8 @@ QtObject {
     readonly property string glyphKey: "\u{F0306}"
     readonly property string glyphAdmin: "\u{F099D}"
     readonly property string glyphSchedule: "\u{F0150}"
-    readonly property string glyphTopic: "\u{F03EB}"
+    readonly property string glyphPencil: "\u{F03EB}"
+    readonly property string glyphTopic: glyphPencil
     readonly property string glyphInThread: "↳"
     readonly property int scheduleMorningHour: 9
     readonly property int scheduleStepMinutes: 15
@@ -992,6 +1065,7 @@ QtObject {
     readonly property string glyphCog: "\u{F08BB}"
     readonly property string glyphChoices: "\u{F054F}"
     readonly property string glyphPhones: "\u{F09A7}"
+    readonly property string glyphPrinter: "\u{F042A}"
     readonly property string glyphPhone: "\u{F011C}"
     readonly property string glyphCheck: "\u{F012C}"
     readonly property string glyphExclamation: "\u{F0205}"
@@ -1009,12 +1083,21 @@ QtObject {
     readonly property int mirrorOffset: 8
     readonly property int arrangementTileGap: 8
     readonly property int tileNameLeast: 92
+    readonly property int arrangementGrabLeast: 44
+    readonly property int arrangementNameGap: 4
+    readonly property real arrangementZoomMost: 6
+    readonly property real arrangementWheelZoom: 1.2
+    readonly property real arrangementWheelPan: 0.4
+    readonly property int arrangementZoomTravel: 20
     readonly property int tilePicture: 320
     readonly property real tileLift: 0.035
     readonly property real chipLift: 0.06
+    readonly property real chipSmallest: 0.4
+    readonly property int outlineWidth: 1
     readonly property real tileDim: 0.4
     readonly property real deviceCornerShare: 0.1
     readonly property int deviceEdge: 1
+    readonly property real deviceEdgeLight: 0.2
     readonly property int deviceHoleLeast: 3
     readonly property real deviceHoleAlpha: 0.85
     readonly property real foldBentAlpha: 0.32
@@ -1045,6 +1128,10 @@ QtObject {
     readonly property int lookBadgeOut: 5
     readonly property int warmGap: 3
     readonly property int dropOpensMs: 600
+    readonly property int dropRestMs: 500
+    readonly property int dropCueMs: 300
+    readonly property real dropCueAlpha: 0.25
+    readonly property int dropTremble: 6
     readonly property real dropTint: 0.10
     readonly property real dropTintHot: 0.20
     readonly property real dropEdgeAlpha: 0.55
@@ -1123,6 +1210,14 @@ QtObject {
     readonly property string glyphRecord: "\u{F044A}"
     readonly property string glyphInfo: "\u{F02FD}"
     readonly property string glyphBluetoothOff: "\u{F00B2}"
+    readonly property string glyphEarbuds: "\u{F1852}"
+    readonly property string glyphHearingOff: "\u{F0A45}"
+    readonly property string glyphHearing: "\u{F07C5}"
+    readonly property string glyphAutoFix: "\u{F0068}"
+    readonly property string glyphSpeaking: "\u{F05CB}"
+    readonly property string glyphEqualizer: "\u{F0EA3}"
+    readonly property string glyphTapHold: "\u{F0D77}"
+    readonly property string glyphBellRingOutline: "\u{F009F}"
     readonly property string glyphBlock: "\u{F073A}"
     readonly property string glyphLeave: "\u{F0206}"
     readonly property string glyphDisappearing: "\u{F13AB}"
@@ -1173,6 +1268,7 @@ QtObject {
     readonly property string glyphMusicWallpaper: "\u{F0E09}"
     readonly property string glyphHotspot: "\u{F0003}"
     readonly property string glyphVpnOff: "\u{F0499}"
+    readonly property string glyphEthernet: "\u{F0200}"
     readonly property string glyphFirewall: "\u{F1A11}"
     readonly property string glyphSecureBoot: "\u{F0999}"
     readonly property string glyphWaiting: "\u{F0780}"
@@ -1401,6 +1497,15 @@ QtObject {
                   publicshare: glyphFolderAccount, documents: glyphFolderText, music: glyphFolderMusic,
                   pictures: glyphFolderImage, videos: glyphFolderPlay, projects: glyphFolderWrench })[special]
                ?? glyphFolder
+    }
+    readonly property var callKinds: ({ in: [glyphCallIn, "Incoming"], out: [glyphCallOut, "Outgoing"],
+                                        missed: [glyphCallMissed, "Missed"], rejected: [glyphCallDeclined, "Declined"],
+                                        blocked: [glyphBlock, "Blocked"], voicemail: [glyphVoicemail, "Voicemail"] })
+    function callKindGlyph(kind: string): string {
+        return callKinds[kind]?.[0] ?? glyphVoiceCall
+    }
+    function callKindWord(kind: string): string {
+        return callKinds[kind]?.[1] ?? ""
     }
     function placeGlyph(name: string): string {
         return ({ recent: glyphClock, home: glyphHome, desktop: glyphDesktop, documents: glyphFileDocument,

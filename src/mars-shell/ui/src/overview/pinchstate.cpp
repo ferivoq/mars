@@ -37,8 +37,8 @@ void PinchState::attach()
 {
     const std::string path = pinch::statePath();
     struct stat file{};
-    const bool sameFile = m_shared && stat(path.c_str(), &file) == 0 && file.st_dev == m_device
-                          && file.st_ino == m_inode;
+    const bool sameFile = m_shared && stat(path.c_str(), &file) == 0 && file.st_dev == m_device &&
+                          file.st_ino == m_inode;
     if (sameFile)
         return;
     unmap();
@@ -70,8 +70,8 @@ PinchState::Reading PinchState::refresh(int serial)
     const double z = pinch::zoomAt(latest, now);
     const double grip = pinch::gripAt(latest, now);
     const bool landed = !fingersDown(latest.phase) && pinch::settled(latest, now);
-    const bool moved = std::memcmp(&latest, &m_data, sizeof latest) != 0 || z != m_z
-                       || grip != m_grip || landed != m_settled;
+    const bool moved = std::memcmp(&latest, &m_data, sizeof latest) != 0 || z != m_z ||
+                       grip != m_grip || landed != m_settled;
     m_data = latest;
     m_z = z;
     m_grip = grip;

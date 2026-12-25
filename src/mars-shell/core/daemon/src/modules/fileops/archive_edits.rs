@@ -106,7 +106,7 @@ fn edit_request(archive: PathBuf, sources: Vec<PathBuf>, edit: Edit, args: &Valu
 }
 
 pub(super) fn routed(request: &mut Request) -> Result<(), CmdError> {
-    let mime = MimeDb::load();
+    let mime = MimeDb::installed();
     match request.kind {
         JobKind::Copy | JobKind::Move => {
             let Some(target) = request.into.as_deref().and_then(|into| inside(into, &mime)) else {
@@ -168,7 +168,7 @@ pub(super) fn rename_request(args: &Value) -> Result<Request, CmdError> {
     if let Some(problem) = naming::problem(OsStr::new(name)) {
         return Err(CmdError::bad_request(format!("name: {}", problem.as_str())));
     }
-    let entry = inside(&path, &MimeDb::load())
+    let entry = inside(&path, &MimeDb::installed())
         .filter(|entry| !entry.inner.is_empty())
         .ok_or_else(|| read_only(&path))?;
     let to = joined(parent_of(&entry.inner), name);
@@ -182,7 +182,7 @@ pub(super) fn rename_request(args: &Value) -> Result<Request, CmdError> {
 #[must_use]
 pub(super) fn new_folder_request(args: &Value) -> Option<Request> {
     let folder = absolute(args, "folder").ok()?;
-    let entry = inside(&folder, &MimeDb::load())?;
+    let entry = inside(&folder, &MimeDb::installed())?;
     let edit = Edit::NewFolder(joined(&entry.inner, naming::NEW_FOLDER));
     Some(edit_request(entry.archive, Vec::new(), edit, args))
 }

@@ -128,8 +128,8 @@ const IconFiles::IconFolders &IconFiles::themeNamed(const QString &theme)
             continue;
         const QSettings file(index, QSettings::IniFormat);
         found.parents = file.value(u"Icon Theme/Inherits"_s).toStringList();
-        const QStringList listed = file.value(u"Icon Theme/Directories"_s).toStringList()
-                                   + file.value(u"Icon Theme/ScaledDirectories"_s).toStringList();
+        const QStringList listed = file.value(u"Icon Theme/Directories"_s).toStringList() +
+                                   file.value(u"Icon Theme/ScaledDirectories"_s).toStringList();
         for (const QString &inside : listed) {
             const int size = file.value(inside + u"/Size"_s).toInt();
             const int scale = file.value(inside + u"/Scale"_s, 1).toInt();

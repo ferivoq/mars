@@ -1,0 +1,12 @@
+---
+type Props = { left: number; top: number; width: number; height: number };
+
+const { left, top, width, height } = Astro.props;
+---
+
+<div
+	class="squircle absolute overflow-hidden rounded-window bg-glass shadow-[0_1.5cqw_4cqw_rgb(0_0_0/0.45)] ring-1 ring-dust/12 ring-inset"
+	style={`left: ${left}%; top: ${top}%; width: ${width}%; height: ${height}%`}
+>
+	<slot />
+</div>

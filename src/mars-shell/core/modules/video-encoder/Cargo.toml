@@ -1,0 +1,19 @@
+[package]
+name = "mars-core-video-encoder"
+description = "mars-core's video encoder module"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+mars-core-kit.workspace = true
+mars-core-proto.workspace = true
+mars-fetch.workspace = true
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

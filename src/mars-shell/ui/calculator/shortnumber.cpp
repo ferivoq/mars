@@ -17,7 +17,8 @@ constexpr QStringView kSuperscriptDigits = u"⁰¹²³⁴⁵⁶⁷⁸⁹";
 constexpr QStringView kTimesTen = u"× 10";
 constexpr QStringView kTen = u"10";
 
-struct Decimal {
+struct Decimal
+{
     bool negative = false;
     QString digits;
     int exponent = 0;
@@ -61,7 +62,8 @@ std::optional<int> powerOf(QStringView written)
     return negative ? -power : power;
 }
 
-struct Mantissa {
+struct Mantissa
+{
     QString digits;
     qsizetype wholeDigits = 0;
     qsizetype length = 0;

@@ -1,0 +1,15 @@
+# Try again in Settings > Drivers (mars-core's drivers.again): NVIDIA's driver, turned off because
+# its trial wasn't kept or by hand, gets a new trial from the next start. An admin at the
+# seat may start it without a password (polkit-1/rules.d/50-mars-drivers.rules).
+[Unit]
+Description=mars drivers: try NVIDIA's driver again
+ConditionPathExists=/var/lib/mars-drivers/off
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/mars/root/drivers again
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/mars-drivers -/run/modprobe.d

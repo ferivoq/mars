@@ -1,4 +1,6 @@
 mod attached;
+mod back_notice;
+mod card;
 mod catalog;
 mod catalog_devices;
 mod choice;
@@ -7,46 +9,55 @@ mod devices;
 mod facts;
 mod file_stamp;
 mod firmware_gaps;
+mod graphics;
 mod installed;
+mod kernel_lines;
 mod kernel_packages;
+mod listed_only;
 mod machine;
+mod makers;
 mod microcode;
+mod module_drivers;
 mod notice;
 mod nvidia;
+mod nvidia_card;
 mod offer_notes;
-mod online;
 mod out_of_tree;
 mod page;
 mod pci_function;
 mod places;
 mod repo_packages;
+mod report;
 mod settling;
 #[cfg(test)]
 mod tests;
 mod trial_file;
+mod trial_units;
 mod watches;
 
 use std::collections::HashSet;
 use std::future;
+use std::time::Duration;
 
 use mars_core_proto::Kind;
 use serde_json::{Value, json};
-use tokio::sync::mpsc;
 use tokio::task::{JoinError, JoinHandle};
 
 use crate::args;
 use crate::mailbox::{Cmd, CmdError};
 use crate::module::{BoxFuture, Ctx, Module};
-use crate::util::jobs::StopOnDrop;
+use crate::util::online::OnlineWatch;
+use back_notice::{BackChange, BackNotice};
 use facts::{Facts, Kept};
+use graphics::Sleeper;
 use offer_notes::OfferNotes;
 use places::Places;
-use trial_file::TrialState;
+use trial_file::{Trial, TrialStage, TrialState};
 use watches::{Watched, Watches};
 
 const PAGE: &str = "drivers";
 const TRIAL_TOPIC: &str = "drivers.trial";
-const KEEP_UNIT: &str = "mars-drivers-keep.service";
+const SLEEP_CHECK: Duration = Duration::from_secs(5);
 const SETTINGS_PAGE: &str = "drivers";
 
 pub struct Drivers;
@@ -84,13 +95,14 @@ impl Module for Drivers {
                     }
                     watched = watches.next() => {
                         let watched = watched?;
-                        if watched == Watched::Trial {
+                        if matches!(watched, Watched::Trial | Watched::Devices) {
                             trial.publish(&ctx, &places).await;
                         }
                         page_state.read_again();
                         offer_notes.want_after(watched);
                     }
-                    Some(online) = page_state.online_reports.recv() => {
+                    () = sleep_changed(page_state.sleeper.as_ref()) => page_state.read_again(),
+                    online = page_state.online_watch.changed() => {
                         page_state.online_now(online);
                     }
                     () = future::ready(()), if page_state.due && page_state.reading.is_none() => {
@@ -116,26 +128,23 @@ struct Page {
     followed: bool,
     kept: Kept,
     online: bool,
-    online_task: Option<StopOnDrop>,
-    online_sender: mpsc::UnboundedSender<bool>,
-    online_reports: mpsc::UnboundedReceiver<bool>,
+    online_watch: OnlineWatch,
     missing_firmware: Option<HashSet<String>>,
-    reading: Option<JoinHandle<Facts>>,
+    reading: Option<JoinHandle<(Facts, Option<Sleeper>)>>,
+    sleeper: Option<Sleeper>,
     due: bool,
 }
 
 impl Default for Page {
     fn default() -> Page {
-        let (online_sender, online_reports) = mpsc::unbounded_channel();
         Page {
             followed: false,
             kept: Kept::default(),
             online: true,
-            online_task: None,
-            online_sender,
-            online_reports,
+            online_watch: OnlineWatch::default(),
             missing_firmware: None,
             reading: None,
+            sleeper: None,
             due: false,
         }
     }
@@ -144,16 +153,14 @@ impl Default for Page {
 impl Page {
     fn follow(&mut self, followed: bool) {
         self.followed = followed;
-        self.online_task = None;
         self.missing_firmware = None;
+        self.sleeper = None;
         self.due = followed;
-        if !followed {
-            return;
+        if followed {
+            self.online_watch.start();
+        } else {
+            self.online_watch.stop();
         }
-        let mut online_task = StopOnDrop::default();
-        let reporting = tokio::spawn(online::report_online(self.online_sender.clone()));
-        online_task.owns(reporting.abort_handle());
-        self.online_task = Some(online_task);
     }
 
     fn read_again(&mut self) {
@@ -175,14 +182,16 @@ impl Page {
         let kept = self.kept.clone();
         self.reading = Some(tokio::task::spawn_blocking(move || {
             let firmware = firmware.unwrap_or_else(firmware_gaps::devices_missing_firmware);
-            Facts::read(&places, online, firmware, kept)
+            let facts = Facts::read(&places, online, firmware, kept);
+            let sleeper = facts.graphics.sleeper(&places, &facts.machine);
+            (facts, sleeper)
         }));
     }
 
-    fn read(&mut self, ctx: &Ctx, read: Result<Facts, JoinError>) {
+    fn read(&mut self, ctx: &Ctx, read: Result<(Facts, Option<Sleeper>), JoinError>) {
         self.reading = None;
-        let facts = match read {
-            Ok(facts) => facts,
+        let (facts, sleeper) = match read {
+            Ok(read) => read,
             Err(error) => return log::warn!("drivers: reading the machine: {error}"),
         };
         if !self.followed {
@@ -190,53 +199,95 @@ impl Page {
         }
         self.missing_firmware = Some(facts.missing_firmware.clone());
         self.kept = facts.kept();
+        self.sleeper = sleeper;
         ctx.state(PAGE, page::page(&facts));
     }
 }
 
+#[derive(Debug, PartialEq)]
+enum NoticeChange {
+    Post(Value),
+    Withdraw,
+}
+
 #[derive(Default)]
 struct TrialNotice {
-    posted_for: Option<i64>,
+    posted_for: Option<(i64, TrialStage)>,
+    back: BackNotice,
 }
 
 impl TrialNotice {
     async fn publish(&mut self, ctx: &Ctx, places: &Places) {
-        let places = places.clone();
-        let read = tokio::task::spawn_blocking(move || trial_with_binding(&places)).await;
-        let (state, bound) = match read {
+        let reading = places.clone();
+        let read = tokio::task::spawn_blocking(move || trial_with_stage(&reading)).await;
+        let (state, stage) = match read {
             Ok(read) => read,
             Err(error) => return log::warn!("drivers: reading the trial: {error}"),
         };
-        ctx.state(TRIAL_TOPIC, state.to_json(bound));
-        match &state.trial {
-            Some(trial) if self.posted_for != Some(trial.started) => {
-                self.posted_for = Some(trial.started);
-                if !ctx
-                    .hub
-                    .tell("notify", "notify.post", notice::trial_note(bound))
-                {
+        ctx.state(TRIAL_TOPIC, state.to_json(stage));
+        match self.back.change(state.off.as_ref()) {
+            Some(BackChange::Tell { at, note }) if ctx.acting().is_ok() => {
+                ctx.spawn(back_notice::tell_once(
+                    ctx.hub.clone(),
+                    places.clone(),
+                    at,
+                    note,
+                ));
+            }
+            Some(BackChange::Withdraw) => {
+                ctx.hub.tell(
+                    "notify",
+                    "notify.withdraw",
+                    json!({"key": notice::BACK_KEY}),
+                );
+            }
+            Some(BackChange::Tell { .. }) | None => {}
+        }
+        match self.change(state.trial.as_ref(), stage) {
+            Some(NoticeChange::Post(note)) => {
+                let sent = ctx.hub.tell("notify", "notify.post", note);
+                if !sent {
                     log::warn!("drivers: a driver trial waits, and notify isn't running");
                 }
             }
-            None if self.posted_for.take().is_some() => {
+            Some(NoticeChange::Withdraw) => {
                 ctx.hub
                     .tell("notify", "notify.withdraw", json!({"key": notice::KEY}));
             }
-            Some(_) | None => {}
+            None => {}
         }
+    }
+
+    fn change(&mut self, trial: Option<&Trial>, stage: Option<TrialStage>) -> Option<NoticeChange> {
+        let asking = trial
+            .zip(stage)
+            .and_then(|(trial, stage)| Some(((trial.started, stage), notice::trial_note(stage)?)));
+        let Some((asked_for, note)) = asking else {
+            return self.posted_for.take().map(|_| NoticeChange::Withdraw);
+        };
+        if self.posted_for == Some(asked_for) {
+            return None;
+        }
+        self.posted_for = Some(asked_for);
+        Some(NoticeChange::Post(note))
     }
 }
 
-fn trial_with_binding(places: &Places) -> (TrialState, bool) {
+fn trial_with_stage(places: &Places) -> (TrialState, Option<TrialStage>) {
     let state = TrialState::read(&places.state_folder());
-    let bound = state.bound(|address| pci_function::driver_of(&places.system("/"), address));
-    (state, bound)
+    let stage = state.stage(|address| pci_function::driver_of(&places.system("/"), address));
+    (state, stage)
 }
 
 fn answer(ctx: &Ctx, places: &Places, cmd: Cmd) {
     match cmd.verb.as_str() {
         "drivers.plan" => plan(ctx, places, cmd),
-        "drivers.keep" => keep(ctx, places, cmd),
+        "drivers.keep" => act(ctx, cmd, trial_units::keep(places.clone())),
+        "drivers.again" => act(ctx, cmd, trial_units::try_again(places.clone())),
+        "drivers.report" => {
+            let report = report::answer(places.clone());
+            ctx.spawn(async move { cmd.reply.send(report.await) });
+        }
         notice::ANSWERED => note_answered(ctx, places, cmd),
         _ => {
             let error = CmdError::unknown(format!("no command {}", cmd.verb));
@@ -304,44 +355,22 @@ fn plan_request(choice: &choice::Choice) -> Result<Value, CmdError> {
     Ok(change.plan_request(&choice.title))
 }
 
-fn keep(ctx: &Ctx, places: &Places, cmd: Cmd) {
+fn act(
+    ctx: &Ctx,
+    cmd: Cmd,
+    action: impl Future<Output = Result<Value, CmdError>> + Send + 'static,
+) {
     if let Err(error) = ctx.acting() {
         return cmd.reply.err(error);
     }
-    let places = places.clone();
     ctx.spawn(async move {
-        cmd.reply.send(kept(places).await);
+        cmd.reply.send(action.await);
     });
-}
-
-async fn kept(places: Places) -> Result<Value, CmdError> {
-    let (state, bound) = tokio::task::spawn_blocking(move || trial_with_binding(&places))
-        .await
-        .map_err(|error| CmdError::new("failed", error.to_string()))?;
-    if state.trial.is_none() {
-        return Err(CmdError::not_found("no driver is being tried".to_string()));
-    }
-    if !bound {
-        return Err(CmdError::new(
-            "refused",
-            "the driver being tried didn't start".to_string(),
-        ));
-    }
-    let out = tokio::process::Command::new("systemctl")
-        .args(["start", "--no-ask-password", KEEP_UNIT])
-        .output()
-        .await
-        .map_err(|error| CmdError::new("failed", error.to_string()))?;
-    if out.status.success() {
-        return Ok(json!({}));
-    }
-    let said = String::from_utf8_lossy(&out.stderr);
-    Err(CmdError::new("failed", said.trim().to_string()))
 }
 
 fn note_answered(ctx: &Ctx, places: &Places, cmd: Cmd) {
     match notice::answer(&cmd.args) {
-        Some(notice::KEEP) => keep(ctx, places, cmd),
+        Some(notice::KEEP) => act(ctx, cmd, trial_units::keep(places.clone())),
         Some(notice::GO_BACK | notice::BODY_CLICK | notice::OPEN) => {
             ctx.hub
                 .tell("settings", "settings.open", json!({"page": SETTINGS_PAGE}));
@@ -357,5 +386,17 @@ async fn finished<T>(task: Option<&mut JoinHandle<T>>) -> Result<T, JoinError> {
     match task {
         Some(task) => task.await,
         None => future::pending().await,
+    }
+}
+
+async fn sleep_changed(sleeper: Option<&Sleeper>) {
+    let Some(sleeper) = sleeper else {
+        return future::pending().await;
+    };
+    loop {
+        tokio::time::sleep(SLEEP_CHECK).await;
+        if sleeper.has_changed() {
+            return;
+        }
     }
 }

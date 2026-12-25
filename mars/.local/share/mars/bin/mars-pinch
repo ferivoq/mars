@@ -2,11 +2,13 @@
 # Pinch into the overview (src/hypr/plugins/mars-pinch): four or five fingers pinched in shrink
 # the desktop into the workspace overview. The choice is kept across config reloads and logins
 # (hypr/.config/hypr/mars-pinch.lua reads the same files).
-# learn: Look: Turn pinch-into-overview on or off, or change how far it pinches
-#   mars-pinch           say whether it is on and its reach
-#   mars-pinch on        turn it on
-#   mars-pinch off       turn it off: pinches go to apps again
-#   mars-pinch reach N   how far the fingers pinch for the whole zoom (0.1 to 1)
+# learn: For scripts: Pinch to open the overview, on or off
+#   mars-pinch on             Turn it on
+#   mars-pinch off            Turn it off
+#   mars-pinch reach NUMBER   How far to pinch, from 0.1 to 1
+#   sample: mars-pinch on
+#   prints: on
+# Without a word it says whether it is on, and its reach.
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/mars
 OFF=$STATE/pinch-off
 REACH_FILE=$STATE/pinch-reach
@@ -38,7 +40,7 @@ case "$1 $#" in
     mkdir -p "$STATE" && echo "$2" >"$REACH_FILE" && set_option reach "$2" && echo "reach $2"
     ;;
   *)
-    sed -n '6,9p' "$0" | sed 's/^# *//' >&2
+    sed -n 's/^#   \(mars-pinch .*\)/\1/p' "$0" >&2
     exit 2
     ;;
 esac

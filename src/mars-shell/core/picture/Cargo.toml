@@ -10,6 +10,7 @@ thiserror.workspace = true
 png.workspace = true
 zune-jpeg.workspace = true
 jpeg-encoder.workspace = true
+kamadak-exif.workspace = true
 
 [lints]
 workspace = true

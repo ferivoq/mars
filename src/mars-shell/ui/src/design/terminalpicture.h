@@ -54,7 +54,8 @@ protected:
 private:
     enum class Drawn { AsRun, CellByCell };
 
-    struct Run {
+    struct Run
+    {
         QString text;
         int column = 0;
         int cellWidth = 1;
@@ -66,7 +67,8 @@ private:
         Drawn drawn = Drawn::AsRun;
     };
 
-    struct Row {
+    struct Row
+    {
         std::vector<Run> runs;
         int rightFrom = -1;
         int gap = 0;

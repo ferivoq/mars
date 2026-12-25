@@ -1,12 +1,11 @@
 # qml/settings/system
 
-Settings pages under the System heading. Activity's notes are in `activity/CONTEXT.md`; Users,
+Settings pages under the System heading. Activity's notes are in `activity/CONTEXT.md`;
 About and Play are in `../CONTEXT.md`, About's Update History below.
 
 - Update History (`UpdateHistory.qml`, core `history`, the undo points mars-undo keeps): About
-  follows the topic; its hero's "Updated" line is the topic's `updated` (the last system
-  update), and the Software facts call the deploy date "Mars updated" so the two don't read as
-  one. The "Update History…" row opens the list, a `WindowDialog` as Arrangement's
+  follows the topic; its hero's "updated yesterday" is the topic's `updated` (the last system
+  update), else when setup.sh last ran. The "Update History…" row opens the list, a `WindowDialog` as Arrangement's
   Advanced is. The words for every row, question and state live once in `UpdateHistoryState`,
   as `SecureBootState` does for Secure Boot. Rows come in core's order (newest first), kept per
   point number (`KeyOrder`), so a publish (pacman's lock, a re-read) never remakes a row under
@@ -24,51 +23,46 @@ About and Play are in `../CONTEXT.md`, About's Update History below.
   your work first." The password ask is core's polkit agent; a refusal is core's line under
   the list.
 
-- Lock & Sleep (`system/LockPage.qml`, core `idle`, INTERFACE 3.14a): core refuses steps out of
-  order (dim, lock, screen off, sleep; never doesn't count). A step's list offers only times no
-  sooner than the steps before it, and a pick sends the later steps along, raised to it, so
-  raising the dim past the lock moves the lock too. A time saved outside the list (the defaults
-  5 min 30 s and 10 min 30 s) is offered as well, so the row always names it. The steps come in
-  two sets, `on_battery` and `on_charger`; a "Times for" `Segmented` above them picks the set
-  the rows show and set (On battery first), and shows only when the topic has `on_battery` (a
-  machine with a battery). Without one the rows are the charger set. The Battery section shows
-  only when the topic has `battery`; its lists hold only levels core takes.
-- Date & Language (`system/RegionPage.qml`, core `region`, INTERFACE 3.25b): `region.read` when
-  the page is made (and on reconnect) fills network time, which the topic doesn't carry until
-  then. Time zone, Language and Formats each open into a search over a catalog fetched on first
-  open and kept for the page's life; only the first `matchesShown` matches are made, so typing
-  never makes hundreds of rows. A time zone or network time change may bring the password ask;
-  a language change makes missing locales (seconds each), then brings the password ask, while
-  its row stays busy.
-- Firewall (`system/FirewallPage.qml`, core `firewall`, INTERFACE 3.25d): turning off or
-  unblocking may bring the password ask; a refusal shows core's line and the switch goes back.
-  While `changing` names keys, both switches wait and the named ones spin, whoever sent the
-  change; Block all waits too while the firewall is off. A row's sub line carries core's
-  `place` ("On the hotspot"). The allowances are read-only, `faded` while the firewall is off
-  or Block all is on. Its Secure Boot row (core `secureboot`, INTERFACE 3.25g) shows where it
-  `applies`, or while a read failed (`unavailable`: a first read that failed would otherwise hide
-  it, so the page sends `secureboot.read` once when it opens and the topic shows that), between
-  the switches and the allowances: the Welcome's row in a Settings frame
-  (design/parts/secureboot). It lives here because this is Settings' security page
-  (its search words name security); there is no page of its own for one row.
+- Date & Language (`system/RegionPage.qml`, core `region`, INTERFACE 3.25b) follows `region.page`
+  only while shown, because core works it out only then.
+  - A row's list is searched in core, one request at a time with only the newest
+    query waiting (`NewestCall`). It holds at most 60 cities, so typing never makes hundreds of rows.
+  - The map picks a city only while Time zone is open. Otherwise a click opens that row, so a stray
+    click never changes the zone.
+  - With network time off, the clock's turned minutes stay in the page until Set Clock sends them
+    as a distance (region/CONTEXT.md says why). Turning past midnight moves the day.
+  - The samples under Formats come from Qt's own locale data, so they can be shown before that
+    locale is made. A locale only glibc has shows its paper size alone.
+  - "Cities from GeoNames" under the city search is the credit CC BY 4.0 asks for: keep it.
 
-- Extensions (`ExtensionsPage`, core `ext`, INTERFACE 3.25i): one row per installed
-  extension in core's order, made by index. Its package name is the row's `package`, never built
-  in QML; its icon is the theme icon of that name (the package installs it into hicolor), the
-  puzzle glyph when the theme has none. The summary is the sub line while the row is closed and
-  the detail's first line while it is open, never both. The switch is
-  `ext.switch`, its own `runFor` thing (`ext.ID`); Activity switches the same extension through
-  `activity.feature`, which core hands to `ext.switch`, so the two never disagree. What it may
-  use is the manifest's `uses`, named in plain words by `ExtensionUses` (one table; a name
-  missing from it shows as written) in the row's detail.
-- Remove shows only while `store.app/pkg:mars-ext-ID` says `removable` (followed while the page
-  is on screen), and asks first under the button. While one removal is asked or runs, the other
-  rows' Remove is blocked ("Another removal is under way"). It is the Store's flow (`ExtensionRemoval`:
-  `store.plan {kind: packages, title: NAME, remove: [mars-ext-ID]}` through `PlanFlow.askWith`,
-  `jobTitles` being every installed extension's name), as Drivers does. It is `kind: packages`,
-  not `kind: remove` with a `pkg:` id: a packages job is found again by its title, so a Settings
-  window opened mid-job (or after Settings restarts) still shows and ends its removal. Once pacman takes the
-  folder away core restarts itself, so the row goes with the new `ext` topic, not with the job's
-  end; a job's failure is the page's banner (`ext.remove`).
+- Extensions (`ExtensionsPage`, core `ext` and `ext.status`, INTERFACE 3.25i) is one list, whatever
+  an extension does: those that stopped or need you first, then by name. The order is held while a
+  row is open, so nothing moves under the pointer, and a move is shown (`Resorted`). An
+  installed one's package name is the row's `package`; its picture is the theme icon of that
+  name, which the package installs into hicolor (its SVG, or a 128 px PNG of a device it is for).
+- A row's second line and its one main button come from `ExtensionStanding`: what is true now
+  (off, stopped, its own status line, its devices), else what the extension is for. The words that
+  say it stopped come from core, never from a failed command. The switch is `ext.switch`; Activity
+  switches the same extension through `activity.feature`, which core hands to `ext.switch`, so the
+  two never disagree.
+- The page keeps the last `ext`, `bluetooth` and `bluetooth.devices` it had: core restarts itself
+  after an install or a removal, and until each module publishes again its topic is empty and not
+  ready, which would empty the list for a moment.
+- "Through Mars, it can" is the manifest's `uses` in plain words (`ExtensionUses`, one table; a name
+  missing from it shows as written). It is what Mars lets it ask for and nothing more is claimed: an
+  extension is a program with the person's own rights (docs/EXTENSIONS-PUBLIC.md), so the page never
+  says it is limited to that list.
+- An offer row stands at the top for a paired device whose `product.extension` isn't installed, one
+  per extension, only while Bluetooth is on. Get is `PlanFlow.ask("install", "pkg:mars-ext-ID")`.
+- Following `store.job`, `store.extensions` or a `store.app/*` page makes core run the Store's
+  backend, so the page does only while a row is open, an offer shows or a job of its own runs.
+  Remove shows only while `store.app/pkg:mars-ext-ID` says `removable`, and asks first under the
+  button, with the size it frees.
+- One job at a time (`ExtensionJobs`): while one is asked or runs, the other rows' Get and Remove are
+  blocked. Remove is `store.plan {kind: packages, title: NAME, remove: [mars-ext-ID]}`: a packages
+  job is found again by its title, so a Settings window opened mid-job still shows it once that row
+  is open; an install is found by its app (`jobApps`), so its offer shows it at once. A done job is shown until `ext` agrees (core restarts in between), 15 s at most; a
+  job's failure is the page's banner (`ext.job`).
 - "Get Extensions" (beside the page title, there with or without extensions) is
-  `store.open {page: "extensions"}`.
+  `store.open {page: "extensions"}`, See in Store `store.open {page: "app:pkg:mars-ext-ID"}`, and the
+  Open buttons `ext.open`.

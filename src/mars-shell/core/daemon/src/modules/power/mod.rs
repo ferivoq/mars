@@ -7,7 +7,6 @@ mod events;
 mod goldens;
 mod holds;
 mod info;
-mod input_use;
 mod profile;
 mod reading;
 mod render;

@@ -5,17 +5,37 @@ import QtQuick
 QtObject {
     id: format
 
-    readonly property string datePattern: "ddd d MMM"
     readonly property Topic regionTopic: Topic { name: "region" }
+    readonly property string timeZone: regionTopic.data.time_zone ?? ""
+    readonly property string zoneCity: regionTopic.data.time_zone_city ?? ""
+    readonly property bool monthFirst: regionTopic.data.month_first ?? false
+    readonly property int firstWeekday: Math.max(0, weekdayNames.indexOf(regionTopic.data.week_start ?? "monday"))
+    readonly property var weekdayNames: ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+    readonly property string datePattern: monthFirst ? "ddd MMM d" : "ddd d MMM"
+    readonly property string dayPattern: monthFirst ? "MMM d" : "d MMM"
+    readonly property string dayYearPattern: monthFirst ? "MMM d, yyyy" : "d MMM yyyy"
+    readonly property string longDayPattern: monthFirst ? "MMMM d" : "d MMMM"
+    readonly property string longDayYearPattern: monthFirst ? "MMMM d, yyyy" : "d MMMM yyyy"
+    readonly property string weekdayPattern: monthFirst ? "dddd, MMMM d" : "dddd d MMMM"
+    readonly property string weekdayYearPattern: monthFirst ? "dddd, MMMM d, yyyy" : "dddd d MMMM yyyy"
+    readonly property string clockDayPattern: monthFirst ? "%a %b %-d" : "%a %-d %b"
+    readonly property string clockWeekdayPattern: monthFirst ? "%A, %B %-d" : "%A %-d %B"
     readonly property bool hours24: regionTopic.data.hours24 ?? true
     readonly property string timePattern: hours24 ? "HH:mm" : "h:mm AP"
     readonly property string clockPattern: hours24 ? "%H:%M" : "%-I:%M"
     readonly property string barClockPattern: hours24 ? "%H:%M" : "%-I:%M %p"
     readonly property real dayMs: 86400000
+    readonly property real minuteMs: 60000
+    readonly property int noon: 12
+    readonly property int samplePrice: 1500
     readonly property real hourMs: 3600000
     readonly property real gibibyte: 1073741824
+    readonly property real terabyte: 1e12
+    readonly property real oneTerabyteRounded: 0.995 * terabyte
     readonly property int dateFromDays: 7
     readonly property int namesAtMost: 3
+
+    onTimeZoneChanged: Clock.readAgain()
 
     function barClock(minute: real): string {
         return Clock.format(barClockPattern, minute).trim()
@@ -52,6 +72,9 @@ QtObject {
         const unit = byteUnit(count)
         return `${byteAmount(count, unit)} ${unit[0]}`
     }
+    function measured(count: real, partial: bool): string {
+        return partial ? `${bytes(count)}+` : bytes(count)
+    }
     function timeLeft(seconds: real): string {
         return seconds < 60 ? `${Math.max(1, Math.round(seconds))} s left` : `about ${duration(seconds)} left`
     }
@@ -85,6 +108,12 @@ QtObject {
     function linkName(link: string): string {
         return ({ cable: "Cable", wifi: "Same Wi-Fi network", wifi_direct: "Direct link", bluetooth: "Bluetooth" })[link] ?? ""
     }
+    function linkWay(link: string): string {
+        return ({ cable: "Cable", wifi: "Wi-Fi", wifi_direct: "Direct Wi-Fi", bluetooth: "Bluetooth" })[link] ?? ""
+    }
+    function connectedBy(link: string): string {
+        return link === "cable" ? "Connected with a cable" : `Connected over ${linkWay(link)}`
+    }
     function deviceCalled(name: string): string {
         const owned = name.match(/^\S+['’]s\s+(.+)$/)
         return owned ? owned[1] : name
@@ -102,13 +131,20 @@ QtObject {
             return `Update Mars Link on the ${device} to ${doing}.`
         if (code === "route")
             return `Plug in the ${device}'s cable or connect it over Bluetooth to ${doing}.`
+        if (code === "silent")
+            return `The ${device} isn't responding.`
         return `The ${device} can't do this right now.`
     }
     function degrees(celsius: real): string {
         return `${Math.round(celsius)} °C`
     }
     function storage(free: real, total: real): string {
-        return `${bytes(free)} free of ${bytes(total)}`
+        return `${driveSize(free)} free of ${driveSize(total)}`
+    }
+    function driveSize(count: real): string {
+        if (count <= 0)
+            return "0 GB"
+        return count >= oneTerabyteRounded ? `${Number((count / terabyte).toFixed(1))} TB` : bytes(count)
     }
     function memory(installed: real): string {
         return `${Math.round(installed / gibibyte)} GB`
@@ -128,10 +164,10 @@ QtObject {
         return shortDate(new Date(Date.now() - seconds * 1000), "MMM yyyy")
     }
     function shortDate(when: date, otherYear: string): string {
-        return Qt.formatDate(when, when.getFullYear() === new Date().getFullYear() ? "d MMM" : otherYear)
+        return Qt.formatDate(when, when.getFullYear() === new Date().getFullYear() ? dayPattern : otherYear)
     }
     function longDate(when: date): string {
-        return Qt.formatDate(when, when.getFullYear() === new Date().getFullYear() ? "d MMMM" : "d MMMM yyyy")
+        return Qt.formatDate(when, when.getFullYear() === new Date().getFullYear() ? longDayPattern : longDayYearPattern)
     }
     function longDateTime(when: date): string {
         return `${longDate(when)}, ${timeOfDay(when)}`
@@ -170,6 +206,35 @@ QtObject {
     function timeOfDay(when: date): string {
         return Qt.formatTime(when, timePattern)
     }
+    function wallClock(minute: real, offset: int): var {
+        const wall = new Date((minute + offset) * minuteMs)
+        return { date: new Date(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate(), noon),
+                 hour: wall.getUTCHours(), minute: wall.getUTCMinutes() }
+    }
+    function hourDigits(hour: int, twentyFour: bool): string {
+        return twentyFour ? two(hour) : String(hour % noon || noon)
+    }
+    function halfOfDay(hour: int, twentyFour: bool): string {
+        return twentyFour ? "" : hour < noon ? "AM" : "PM"
+    }
+    function timeOf(wall: var, twentyFour: bool): string {
+        return `${hourDigits(wall.hour, twentyFour)}:${two(wall.minute)} ${halfOfDay(wall.hour, twentyFour)}`.trim()
+    }
+    function timeAt(minute: real, offset: int): string {
+        return timeOf(wallClock(minute, offset), hours24)
+    }
+    function leftToRight(foreign: string): string {
+        return `\u200E\u2068${foreign}\u2069`
+    }
+    function sampleOf(localeId: string, paper: string): string {
+        void Clock.day
+        const name = localeId.split(/[.@]/)[0]
+        const locale = Qt.locale(name)
+        const known = locale.name === name
+        const date = known ? new Date().toLocaleDateString(locale, Locale.LongFormat) : ""
+        const price = known ? samplePrice.toLocaleCurrencyString(locale) : ""
+        return [date, price, paper !== "" ? `${paper} paper` : ""].filter(part => part !== "").map(leftToRight).join(", ")
+    }
     function day(when: date): string {
         const diff = -daysBack(when)
         return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff === -1 ? "Yesterday" : Qt.formatDate(when, datePattern)
@@ -202,7 +267,7 @@ QtObject {
         const back = daysBack(when)
         return back === 0 ? `Today ${timeOfDay(when)}` : back === 1 ? `Yesterday ${timeOfDay(when)}`
              : back < dateFromDays ? `${Qt.formatDate(when, "ddd")} ${timeOfDay(when)}`
-             : shortDate(when, "d MMM yyyy")
+             : shortDate(when, dayYearPattern)
     }
     function dayGroup(ms: real): string {
         const back = daysBack(new Date(ms))
@@ -211,6 +276,9 @@ QtObject {
     function baseName(path: string): string {
         const shown = Shell.shownPath(path)
         return shown.slice(shown.lastIndexOf("/") + 1)
+    }
+    function escaped(text: string): string {
+        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     }
     function number(n: real): string {
         return Number(n).toLocaleString(Qt.locale(), "f", 0)

@@ -28,7 +28,8 @@ constexpr QStringView kEngineSocket = u"/run/mars-install/engine.sock";
 constexpr QStringView kDataDir = u"/usr/share/mars";
 constexpr QStringView kRoot = u"InstallerApp";
 
-struct InstallerArguments {
+struct InstallerArguments
+{
     QString socket = kEngineSocket.toString();
     QString data = kDataDir.toString();
     bool reducedMotion = false;

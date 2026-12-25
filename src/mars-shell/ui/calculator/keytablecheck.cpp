@@ -22,8 +22,8 @@ QStringList labels(const KeyBlock &block)
 
 QList<KeyBlock> everyBlock()
 {
-    return QList<KeyBlock>{simpleFunctions(), simplePad(), scientificFunctions(), scientificPad()}
-           + boardGroups();
+    return QList<KeyBlock>{simpleFunctions(), simplePad(), scientificFunctions(), scientificPad()} +
+           boardGroups();
 }
 
 Key keyLabelled(const QString &label)

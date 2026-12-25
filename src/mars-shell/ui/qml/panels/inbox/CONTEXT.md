@@ -23,7 +23,7 @@ sign-in asks and the accounts page, `call/` the call card, `status/` stories.
 ## Contract with core (the UI binds to these shapes; without them the parts stay empty)
 
 - `inbox.accounts` (state): the Accounts page, `{installed,
-  accounts: [{name, title, glyph, tint, sub, sub_error, dot: "on"|"attention"|"alert"|"" (spinner),
+  accounts: [{name, title, glyph, tint, sub, sub_error, dot: "on"|"attention"|"danger"|"" (spinner),
   word, trail: "Remove…"|"Cancel"|"", ask: "scan"|"password"|"sign_in"|"signed_out"|"", qr: [rows],
   steps: [..], hint, state}], addable: [{unit, name, glyph, tint, sub, caution, error, adding, another}]}`. `name`
   is the service (what commands take), `title` what the row says. Every app is always addable:
@@ -61,17 +61,31 @@ sign-in asks and the accounts page, `call/` the call card, `status/` stories.
   had no name (a notification carries none), so no head, and no messages: only the composer.
 - The chat menu offers no choices for a chat with no message yet.
 - The call card hangs under the inbox icon on its own keyboard-less layer; the add-someone
-  search takes the keyboard on demand only while that tray is out.
+  search and the keypad take the keyboard on demand only while their tray is out.
 - A call with `phone: true` (the phone link's) has no camera, share, hand, react or add: the
   card shows only what the call dict says works (`answer`, `decline`, `hang_up`). Ringing, its
   line is "Incoming call · NUMBER · on DEVICE"; with `answer` false there is no Answer and the line
   is "Incoming call · NUMBER · Answer on your phone" (no device). With `taking` the line says
-  "Answering…" in place of the hint, and Answer and Decline are unusable. With `answer` its Answer
+  "Answering…" in place of the hint, and Answer and Decline are unusable; with `ending` (Decline or
+  Hang up pressed, the laptop is ending the call over Bluetooth) the same, saying "Declining…", or
+  "Hanging up…" at the start of an active call's line. With `answer` its Answer
   says "Answer on this laptop". Active
   and `here`: Mic and Hang up, line "Call · NUMBER · on this laptop · 0:12"; not `here`: Hang up
-  only, "on DEVICE". The dict's `note` ends the line. `line` is the number, `service_name` the device. With no Inbox
+  only, "on DEVICE". An active call that isn't here starts with the dict's `status` when it has one (the phone's own words, such as "Direct voicemail") in place of "Call". The dict's `note` ends the line. `line` is the number, `service_name` the device. With no Inbox
   account the bar has no inbox icon and `Shell.iconSpan` answers `{end: true}` alone, so the card
   hangs in the top corner on the bar's end side (`CallCard.hang`'s fallback), not under an icon.
+- A phone call placed from the laptop starts as `calling`: "Calling… · NUMBER · SIM" (`sim` is
+  sent only with two or more SIMs), then with `alerting` "Ringing · NUMBER · on this laptop" (or
+  "on DEVICE"), with Mic while `here` and Cancel (`hang_up`). An `ended` call's line is its
+  `note` (or "Call ended") and the number, with Close (`close`, `inbox.call_close`) and Call
+  again (`again`, `CallDialer` with `line` and `sim_id`; off while it dials, and its refusal takes
+  the note's place in the line) in place of the other controls.
+- Every phone call shows the controls its dict allows: Keypad (`keypad`) opens the tray's
+  `CallKeypad`, whose keys and typed digits each send `inbox.call_tones` (a key held past the
+  hold interval sends its tone when the hold registers; the tones typed show
+  over it until it closes; it closes when `keypad` goes false); Phone (`to_phone`,
+  `inbox.call_to_phone`) and Here (`bring_here`, `inbox.call_here`). While the sound is brought
+  over (`taking` on an active call) the line starts "Bringing the call here…".
 
 ## Slack's accounts
 
@@ -196,6 +210,44 @@ sign-in asks and the accounts page, `call/` the call card, `status/` stories.
   learns of it as their app would tell them). The viewer keeps the people as they were when it
   opened, so the order holds under it while the strip behind moves whoever was seen back; it
   remembers which posts it reported (`lookedAt`), since its own copy still says unseen.
+
+## The Calls view (calls/)
+
+- The overview's `calls` line (after a `null` separator, while `inbox.phone.on`) is a view of the
+  side, not an account: core tags every line `account` (true only for a real account), and the
+  window and side read that tag alone (never the name) to keep it, For you and All out of All's
+  filter, the hidden-from-All count and the services check. `InboxWindow.callsView` drops the
+  chats topic, the you row, Archived and the folder bar; the line is never `movable` and never in
+  `inbox.order`. Core drops the line when the phone goes, and the window falls back to All.
+- `CallsPage` fills the side's list place: a Recent / People `Segmented` over `inbox.calls`
+  (`CallRow`) and `inbox.phone_people` (`PersonRow`), each a `ScrollList`. Typing in the search
+  field (`Search people`) shows `inbox.phone_people/search/Q` from the window's settled `query`.
+  Only the list on screen has a topic: `inbox.calls` on Recent, the book (or its search) on
+  People or while searching, so Recent never loads the whole book.
+- Up and Down in the search field move `CallsPage.currentId` (the id of the row drawn `held`,
+  scrolled into view), so rows arriving above never move it to someone else; a row that goes
+  takes the highlight with it. Enter calls it as a press would (`pickCurrent`) and clears it, as
+  switching parts or typing does.
+- Every place that calls a number (this page, `CallAsk`, the card's Call again) goes through
+  `call/CallDialer`: it sends `inbox.call_number {number, sim?}` (`sim` only when given), ignores
+  a second dial while one is under way (a double press calls once) and words a refusal in
+  `problem` (`unavailable`, `bad_request`, else the daemon's own words). `reset()` moves its
+  `token`, so the reply to a dial from before it changes nothing: `CallAsk` resets for each link
+  and when it closes, the card when a call ends or a new one starts.
+- A call row calls back with its own number and SIM (`sim_id`);
+  a row with no number (a private caller) does nothing. Missed rows are red; `count` > 1 shows as
+  "(N)"; the kind's glyph and word come from `Tokens.callKinds` (`callKindGlyph`,
+  `callKindWord`). A person with one number calls it; with
+  several, a Menu lists them. Calls from People go on the phone's default SIM, named under the
+  strip on a phone with two or more.
+- `inbox.calls_seen` goes out once while the view shows on a linked phone and `missed` is above
+  0 (`callsSeenSent`), and again only after `missed` fell to 0 and a new call was missed, or the
+  view opened again.
+- An empty list says why: `needs` holding `call_log` or `contacts` names the permission to allow
+  for Mars Link on the device; otherwise "No recent calls", "No people with a phone number" or
+  "No one matches". `needs` holding `phone_calls` puts "To call here, allow Phone calls for Mars
+  Link on DEVICE" under the strip. A refused call shows the dialer's `problem` there, cleared when
+  the part switches.
 
 ## Limits
 

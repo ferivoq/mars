@@ -20,7 +20,8 @@ constexpr double kPointsPerInch = 72.0;
 constexpr double kUnaskedScale = 2.0;
 constexpr int kLongestSide = 8192;
 
-struct PageAsked {
+struct PageAsked
+{
     QString path;
     int index = -1;
 };
@@ -64,16 +65,16 @@ QImage paintedPage(OpenPdf &pdf, int index, const QSize &asked)
         return {};
     const poppler::rectf box = page->page_rect(poppler::crop_box);
     QSizeF size(box.width(), box.height());
-    if (page->orientation() == poppler::page::landscape
-        || page->orientation() == poppler::page::seascape)
+    if (page->orientation() == poppler::page::landscape ||
+        page->orientation() == poppler::page::seascape)
         size.transpose();
     if (size.isEmpty())
         return {};
     const double dotsPerInch = scaleFitting(size, asked) * kPointsPerInch;
     poppler::page_renderer renderer;
-    renderer.set_render_hints(poppler::page_renderer::antialiasing
-                              | poppler::page_renderer::text_antialiasing
-                              | poppler::page_renderer::text_hinting);
+    renderer.set_render_hints(poppler::page_renderer::antialiasing |
+                              poppler::page_renderer::text_antialiasing |
+                              poppler::page_renderer::text_hinting);
     renderer.set_image_format(poppler::image::format_argb32);
     return pictureOf(renderer.render_page(page.get(), dotsPerInch, dotsPerInch));
 }

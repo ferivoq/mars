@@ -1,5 +1,4 @@
 use std::fmt::Display;
-use std::iter;
 
 use serde_json::{Map, Value, json};
 use tokio::task;
@@ -8,23 +7,23 @@ use super::choice::Choice;
 use super::control::{self, ControlError};
 use super::finishing::Capturing;
 use super::flag::Flag;
-use super::knob::{FPS_CHOICES, Knob};
-use super::picture::{self, Picture};
-use super::presets::built_in_named;
+use super::knob::Knob;
+use super::picture::Picture;
+use super::presets::{self, BUILT_IN_NAMES};
 use super::requests::Asked;
 use super::runner::Runner;
+use super::table_write::{
+    TableWrite, camera_write, cameras_written, files_written, order_write, own_preset_write,
+    picture_entry,
+};
 use crate::args;
 use crate::mailbox::{Cmd, CmdError};
-use crate::modules::theme::settings_file::{
-    CAMERA, CAMERA_CAMERAS, CAMERA_ORDER, CAMERA_PRESETS, CameraSetting, Entry,
-};
-use crate::modules::theme::trial::{Mode, SettingsFiles};
+use crate::modules::theme::settings_file::{CAMERA_CAMERAS, CAMERA_PRESETS, Entry};
+use crate::util::named_presets::PresetError;
 
 pub(super) const VALUES_ARG: &str = "values";
-const FPS_ARG: &str = "fps";
 const NAME_ARG: &str = "name";
-const PRESET_ARG: &str = "preset";
-const BEFORE_ARG: &str = "before";
+const TO_ARG: &str = "to";
 const KEY_ARG: &str = "key";
 pub(super) const ON_ARG: &str = "on";
 pub(super) const KEEP_ARG: &str = "keep";
@@ -34,8 +33,10 @@ enum Verb {
     Set,
     Preset,
     Save,
+    Update,
+    Rename,
     Forget,
-    Arrange,
+    Undo,
     Select,
     Switch,
     Snap,
@@ -48,8 +49,10 @@ impl Verb {
             "camera.set" => Verb::Set,
             "camera.preset" => Verb::Preset,
             "camera.save" => Verb::Save,
+            "camera.update" => Verb::Update,
+            "camera.rename" => Verb::Rename,
             "camera.forget" => Verb::Forget,
-            "camera.arrange" => Verb::Arrange,
+            "camera.undo" => Verb::Undo,
             "camera.select" => Verb::Select,
             "camera.switch" => Verb::Switch,
             "camera.snap" => Verb::Snap,
@@ -59,7 +62,7 @@ impl Verb {
     }
 
     fn changes_the_picture(self) -> bool {
-        matches!(self, Verb::Set | Verb::Preset)
+        matches!(self, Verb::Set | Verb::Preset | Verb::Undo)
     }
 }
 
@@ -74,39 +77,8 @@ pub(super) enum AskedLater {
     Switch,
 }
 
-pub(super) struct TableWrite {
-    table: &'static str,
-    entries: Vec<(String, Entry)>,
-}
-
 pub(super) fn set_args_beside_values() -> impl Iterator<Item = &'static str> {
-    iter::once(FPS_ARG).chain(Flag::ALL.into_iter().map(Flag::key))
-}
-
-pub(super) fn camera_write(camera: &str, choice: &Choice) -> TableWrite {
-    TableWrite {
-        table: CAMERA_CAMERAS,
-        entries: vec![(camera.to_string(), choice.entry())],
-    }
-}
-
-#[must_use]
-pub(super) fn camera_table_write(entries: Vec<(String, Entry)>) -> TableWrite {
-    TableWrite {
-        table: CAMERA,
-        entries,
-    }
-}
-
-fn order_write(order: Vec<String>) -> TableWrite {
-    camera_table_write(vec![(CAMERA_ORDER.to_string(), Entry::Texts(order))])
-}
-
-fn own_preset_write(name: &str, entry: Entry) -> TableWrite {
-    TableWrite {
-        table: CAMERA_PRESETS,
-        entries: vec![(name.to_string(), entry)],
-    }
+    Flag::ALL.into_iter().map(Flag::key)
 }
 
 #[expect(
@@ -127,15 +99,6 @@ fn changed_values(picture: &mut Picture, values: &Map<String, Value>) -> Result<
             .ok_or_else(|| CmdError::bad_request(format!("{key}: a number")))?;
         picture.set(knob, knob_value(knob, number));
     }
-    Ok(())
-}
-
-fn changed_fps(picture: &mut Picture, fps: &Value) -> Result<(), CmdError> {
-    let fps = fps
-        .as_i64()
-        .filter(|&fps| picture::is_an_fps_choice(fps))
-        .ok_or_else(|| CmdError::bad_request(format!("fps: one of {FPS_CHOICES:?}")))?;
-    picture.fps = fps;
     Ok(())
 }
 
@@ -163,6 +126,11 @@ impl Runner {
             .ok_or_else(|| CmdError::unknown(format!("no command {}", cmd.verb)))?;
         self.ctx.acting()?;
         let args = &cmd.args;
+        let loses_something = match verb {
+            Verb::Update | Verb::Forget => true,
+            Verb::Preset => self.selected_is_edited(),
+            _ => false,
+        };
         let writes = match verb {
             Verb::Snap => return self.snapped().await.map(Answer::Capturing),
             Verb::Record => return self.recorded(args).await,
@@ -171,13 +139,21 @@ impl Runner {
             Verb::Set => self.set(args),
             Verb::Preset => self.preset(args),
             Verb::Save => self.save(args),
+            Verb::Update => self.update(args),
+            Verb::Rename => self.rename(args),
             Verb::Forget => self.forget(args),
-            Verb::Arrange => self.arrange(args),
+            Verb::Undo => self
+                .undo
+                .clone()
+                .ok_or_else(|| PresetError::NothingToUndo.into()),
         }?;
+        let undo = loses_something.then(|| self.writes_back(&writes));
+        let cameras = cameras_written(&writes);
         self.written(writes).await?;
+        self.undo = undo;
         self.publish();
         if verb.changes_the_picture() {
-            self.selected_pushed();
+            self.choices_pushed_to(&cameras);
         }
         Ok(Answer::Now(json!({})))
     }
@@ -191,7 +167,6 @@ impl Runner {
 
     fn set(&self, args: &Value) -> Result<Vec<TableWrite>, CmdError> {
         let values = args.get(VALUES_ARG);
-        let fps = args.get(FPS_ARG);
         if values.is_none() && set_args_beside_values().all(|arg| args.get(arg).is_none()) {
             let beside: Vec<&str> = set_args_beside_values().collect();
             return Err(CmdError::bad_request(format!(
@@ -211,93 +186,127 @@ impl Runner {
                 .ok_or_else(|| CmdError::bad_request(format!("{VALUES_ARG}: an object")))?;
             changed_values(&mut choice.picture, values)?;
         }
-        if let Some(fps) = fps {
-            changed_fps(&mut choice.picture, fps)?;
-        }
         Ok(vec![camera_write(&camera, &choice)])
+    }
+
+    fn selected_is_edited(&self) -> bool {
+        self.selected()
+            .is_some_and(|camera| self.shown_preset(&self.choice_of(&camera.key)).edited)
     }
 
     fn preset(&self, args: &Value) -> Result<Vec<TableWrite>, CmdError> {
         let name = args::text(args, NAME_ARG)?;
-        let preset = self
-            .presets
-            .named(name)
+        let (preset, picture) = presets::every_preset(&self.own_presets)
+            .into_iter()
+            .find(|(preset, _)| preset == name)
             .ok_or_else(|| CmdError::not_found(format!("no preset {name}")))?;
         let (camera, mut choice) = self.edited_camera()?;
-        choice.picture = preset.picture;
-        choice.preset = Some(preset.name);
+        choice.picture = picture;
+        choice.preset = Some(preset);
         Ok(vec![camera_write(&camera, &choice)])
     }
 
     fn save(&self, args: &Value) -> Result<Vec<TableWrite>, CmdError> {
-        let name = args::text(args, NAME_ARG)?.trim();
-        if name.is_empty() {
-            return Err(CmdError::bad_request(format!(
-                "{NAME_ARG}: a preset's name"
-            )));
-        }
-        if let Some(built_in) = built_in_named(name) {
-            return Err(CmdError::new(
-                "exists",
-                format!("{built_in} is a built-in preset"),
-            ));
-        }
         let (camera, mut choice) = self.edited_camera()?;
-        let numbers = Entry::Integers(choice.picture.values_with_fps());
-        choice.preset = Some(name.to_string());
+        let mut own = self.own_presets.clone();
+        let name = own.save(args::text(args, NAME_ARG)?, &BUILT_IN_NAMES, choice.picture)?;
+        choice.preset = Some(name.clone());
         Ok(vec![
-            own_preset_write(name, numbers),
+            own_preset_write(&name, picture_entry(&choice.picture)),
+            order_write(own.names()),
             camera_write(&camera, &choice),
         ])
     }
 
-    fn forget(&self, args: &Value) -> Result<Vec<TableWrite>, CmdError> {
+    fn update(&self, args: &Value) -> Result<Vec<TableWrite>, CmdError> {
         let name = args::text(args, NAME_ARG)?;
-        if let Some(built_in) = built_in_named(name) {
-            return Err(CmdError::bad_request(format!(
-                "{built_in} is a built-in preset"
-            )));
-        }
-        if !self.presets.is_own(name) {
-            return Err(CmdError::not_found(format!(
-                "no preset of yours named {name}"
-            )));
-        }
-        let mut writes = vec![own_preset_write(name, Entry::Absent)];
-        if let Some(order) = self.presets.order_without(name) {
-            writes.push(order_write(order));
-        }
-        writes.extend(self.choices_without_preset(name));
+        let (camera, mut choice) = self.edited_camera()?;
+        self.own_presets.clone().update(name, choice.picture)?;
+        choice.preset = Some(name.to_string());
+        Ok(vec![
+            own_preset_write(name, picture_entry(&choice.picture)),
+            camera_write(&camera, &choice),
+        ])
+    }
+
+    fn rename(&self, args: &Value) -> Result<Vec<TableWrite>, CmdError> {
+        let name = args::text(args, NAME_ARG)?;
+        let mut own = self.own_presets.clone();
+        let renamed = own.rename(name, args::text(args, TO_ARG)?, &BUILT_IN_NAMES)?;
+        let entry = own.get(&renamed).map_or(Entry::Absent, picture_entry);
+        let mut writes = vec![
+            TableWrite {
+                table: CAMERA_PRESETS,
+                entries: vec![(name.to_string(), Entry::Absent), (renamed.clone(), entry)],
+            },
+            order_write(own.names()),
+        ];
+        writes.extend(self.cameras_following(name, |choice| Choice {
+            preset: Some(renamed.clone()),
+            ..choice
+        }));
         Ok(writes)
     }
 
-    fn choices_without_preset(&self, name: &str) -> Option<TableWrite> {
+    fn forget(&self, args: &Value) -> Result<Vec<TableWrite>, CmdError> {
+        let name = args::text(args, NAME_ARG)?;
+        let mut own = self.own_presets.clone();
+        own.forget(name)?;
+        let mut writes = vec![
+            own_preset_write(name, Entry::Absent),
+            order_write(own.names()),
+        ];
+        writes.extend(self.cameras_following(name, Choice::with_preset_forgotten));
+        Ok(writes)
+    }
+
+    fn writes_back(&self, writes: &[TableWrite]) -> Vec<TableWrite> {
+        writes
+            .iter()
+            .map(|write| TableWrite {
+                table: write.table,
+                entries: write
+                    .entries
+                    .iter()
+                    .map(|(key, _)| (key.clone(), self.entry_now(write.table, key)))
+                    .collect(),
+            })
+            .collect()
+    }
+
+    fn entry_now(&self, table: &str, key: &str) -> Entry {
+        match table {
+            CAMERA_PRESETS => self
+                .setting
+                .presets
+                .get(key)
+                .map_or(Entry::Absent, |numbers| {
+                    Entry::Integers(numbers.clone().into_iter().collect())
+                }),
+            CAMERA_CAMERAS => self.choice_of(key).entry(),
+            _ => Entry::Texts(self.setting.order.clone()),
+        }
+    }
+
+    fn cameras_following(
+        &self,
+        preset: &str,
+        now: impl Fn(Choice) -> Choice,
+    ) -> Option<TableWrite> {
         let entries: Vec<(String, Entry)> = self
             .setting
             .cameras
             .iter()
-            .filter(|(_, stored)| stored.preset.as_deref() == Some(name))
+            .filter(|(_, stored)| stored.preset.as_deref() == Some(preset))
             .map(|(camera, stored)| {
-                let choice = Choice::from_setting(stored).with_preset_forgotten();
-                (camera.clone(), choice.entry())
+                let followed = now(Choice::from_setting(camera, stored));
+                (camera.clone(), followed.entry())
             })
             .collect();
         (!entries.is_empty()).then_some(TableWrite {
             table: CAMERA_CAMERAS,
             entries,
         })
-    }
-
-    fn arrange(&self, args: &Value) -> Result<Vec<TableWrite>, CmdError> {
-        let name = args
-            .get(PRESET_ARG)
-            .and_then(Value::as_str)
-            .ok_or_else(|| CmdError::bad_request(format!("{PRESET_ARG}: a preset's name")))?;
-        let before = args.get(BEFORE_ARG).and_then(Value::as_str);
-        let order = self.presets.order_placing(name, before).ok_or_else(|| {
-            CmdError::not_found(format!("no preset {name}, or none to put it before"))
-        })?;
-        Ok(vec![order_write(order)])
     }
 
     fn select(&self, args: &Value) -> Result<Answer, CmdError> {
@@ -311,9 +320,11 @@ impl Runner {
         })
     }
 
-    fn selected_pushed(&mut self) {
-        if let Some(camera) = self.selected().map(|camera| camera.key.clone()) {
-            self.choice_pushed(&camera);
+    fn choices_pushed_to(&mut self, cameras: &[String]) {
+        for camera in cameras {
+            if self.snapshot.camera(camera).is_some() {
+                self.choice_pushed(camera);
+            }
         }
     }
 
@@ -346,18 +357,4 @@ pub(super) fn refusal(error: &ControlError) -> CmdError {
         ControlError::Unreachable(_) => CmdError::unavailable(error.to_string()),
         _ => failed(error),
     }
-}
-
-fn files_written(files: &SettingsFiles, writes: &[TableWrite]) -> Result<CameraSetting, CmdError> {
-    let mut settings = None;
-    for write in writes {
-        let entries: Vec<(&str, Entry)> = write
-            .entries
-            .iter()
-            .map(|(key, entry)| (key.as_str(), entry.clone()))
-            .collect();
-        let written = files.written(Mode::Save, write.table, &entries);
-        settings = Some(written.map_err(|error| failed(&error))?);
-    }
-    Ok(settings.expect("every command writes a table").camera)
 }

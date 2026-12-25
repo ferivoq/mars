@@ -1,5 +1,5 @@
 mod acting;
-mod beat;
+mod capture;
 mod child;
 mod cover;
 #[cfg(test)]
@@ -7,6 +7,7 @@ mod cut_clock_tests;
 #[cfg(test)]
 mod goldens;
 mod hidden;
+mod listening;
 mod lyrics;
 mod lyrics_jobs;
 mod lyrics_lookup;

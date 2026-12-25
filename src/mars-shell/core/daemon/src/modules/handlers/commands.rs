@@ -18,12 +18,16 @@ const RUNNABLE_TYPES: [&str; 2] = ["application/x-executable", "application/x-de
 pub(super) struct Read {
     pub search: SearchPath,
     pub apps: Arc<AppIndex>,
-    pub types: MimeDb,
+    pub types: Arc<MimeDb>,
     lookup: Lookup,
 }
 
 impl Read {
-    pub(super) fn now(search: SearchPath, apps: Arc<AppIndex>, types: MimeDb) -> io::Result<Read> {
+    pub(super) fn now(
+        search: SearchPath,
+        apps: Arc<AppIndex>,
+        types: Arc<MimeDb>,
+    ) -> io::Result<Read> {
         let lookup = Lookup::read(search.levels(), &apps, &types)?;
         Ok(Read {
             search,

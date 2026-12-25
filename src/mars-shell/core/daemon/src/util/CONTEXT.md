@@ -37,7 +37,8 @@ The one answer to "which app is this?" for a window class, app id, desktop id, n
 `StartupWMClass`, an id's last dotted part (`com.mitchellh.ghostty` answers `ghostty`), and the
 identifier's own last dotted part as an id (`org.mozilla.firefox` finds `firefox.desktop`), and
 last the program its `Exec` starts (`code` finds `com.microsoft.VSCode.desktop`), counted only
-when exactly one shown entry starts it (`env`, `sh` and `flatpak` start many apps). An
+when exactly one shown entry starts it (`env`, `sh` and `flatpak` start many apps). A Proton
+game's class, `steam_app_<appid>`, finds the shortcut whose `Exec` runs that id. An
 entry shown in this desktop wins a shared class or short name over a `NoDisplay` one.
 `installed_apps()` keeps one index for the whole core and reads it again only when an
 `applications` folder's mtime changes (no watch of its own, so it costs nothing while nobody
@@ -181,6 +182,15 @@ when the service's name changes owner. A burst of signals within 5 ms is one upd
 - `CallError::is_denied()` is a refusal by polkit or the service (AccessDenied,
   InteractiveAuthorizationRequired, PermissionDenied, NotAuthorized): a dismissed ask.
   `CmdError::from(&CallError)` answers it as `denied`, anything else as `failed`.
+- `permission::granted` asks polkit for one action for core itself, right before the service call
+  that needs it. Use it for systemd's own services (timedated, localed, hostnamed): they give polkit
+  25 s to answer (sd-bus's default, `bus-polkit.c`), after which a typed password is accepted and
+  changes nothing. The prompt is the action's own, so its words say what it is for. Unanswered at the
+  deadline, it is taken off the screen and counts as `denied`. The action is also the ask's cancellation id, so a module
+  asks for one action at a time (polkit refuses a second ask with the same id).
+  It counts only for an action whose policy is `auth_admin_keep` (their set-* actions are): polkit
+  then remembers the yes for core for about five minutes and the service's own check finds it. With
+  plain `auth_admin` the person would be asked twice, so don't use it there.
 - `root_socket::told` sends a line to a socket-activated root helper (`/usr/lib/mars/root/power`, `locale`,
   `firewall`, `wifi-network`) and reads one back: "ok" and what follows it, or the reason
   (`asked`: only "ok"; a bare "ok" to `told` is `Unanswered`, since its caller wanted something
@@ -257,6 +267,11 @@ percent-encoder. `remove_if_present` removes a file that may already be gone;
 `first_this_login` makes a mark in core's folder (emptied at logout) and is true only for the
 call that made it. `atomic_file` is the one file replacer (fsynced, old mode's 0777 bits kept
 past the umask; `Link`: target or link).
+`offered_record` is the file behind "offered once, ever" (drivers by device id, ext by
+Bluetooth address): one id per line, a missing file reads as empty, and one that is there but
+can't be read is an error, so its module offers nothing rather than everything again;
+`remember` writes only when an id is new. `note_posted` is the `notify.post` of such an offer:
+true only once notify answered without an error, the reason logged otherwise.
 
 ## Colours (colour.rs)
 
@@ -290,6 +305,12 @@ answers), quoting as `http::quote` does for a path.
   number before the extension (`.tar.gz` and its kin kept whole), the stem cut between
   characters so the result fits `LONGEST_NAME_BYTES` (255). `cut_to_fit` is that cut. Copies,
   moves and extractions (fileops), the trash and saved wallpapers all name through it.
+
+## Named presets (named_presets.rs)
+
+Presets people name themselves (camera, sound effects) all go through `OwnPresets`, so a name is
+refused the same way everywhere, whatever its case. Saving never replaces: `update` is the only
+way to change one. The errors' words are shown to people as they are.
 
 ## Wire names (wire_name.rs)
 
@@ -335,20 +356,6 @@ Activity, Drivers, Dictation). The one reader of pacman's local database (`var/l
 a folder `NAME-VERSION-RELEASE` per package): `pacman_database` is where it is for every module
 (`MARS_STORE_PACMAN_DB` when set, as the Store's backend reads it, else under the system root),
 `folders` lists the packages by name, `is_installed` asks for one.
-
-## Package energy (package_energy/)
-
-The one client of root's `mars-energy.socket` (`root/etc/mars/energy`), at
-`run/mars/energy.sock` under the system root (`published_socket`). RAPL `energy_uj` is root-only
-(Platypus, CVE-2020-8694) and core is never root, so no socket means no package watts. One
-reading per connection; `PollLimit*` (10 per 2 s) holds every reader together (Activity, power,
-camera, `mars-power-bench`) to five a second, far too slow for the attack. The reply is one line
-per zone, `<zone> <name> <energy_uj> <max_energy_range_uj>`; only `package-*` zones count, and
-`intel-rapl-mmio` ones drop when MSR ones exist (same package twice; AMD Zen is `intel-rapl` too).
-The client waits 2.5 s, past the 2 s throttle window: a throttled connection waits in the backlog
-until the window ends, and giving up sooner blanks the watts while still spending the budget.
-`read_once` is the only call: it blocks (the root script answers in ~50 ms; every reader calls it
-from a blocking thread) and returns when the reply came, the time power and camera divide by.
 
 ## QR codes (qr.rs)
 

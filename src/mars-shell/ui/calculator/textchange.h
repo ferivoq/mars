@@ -4,7 +4,8 @@
 #include <QString>
 #include <QtQml/qqmlregistration.h>
 
-struct TextChange {
+struct TextChange
+{
     Q_GADGET
     QML_VALUE_TYPE(textChange)
     Q_PROPERTY(int from MEMBER from)

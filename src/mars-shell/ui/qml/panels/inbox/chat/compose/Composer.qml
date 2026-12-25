@@ -153,15 +153,16 @@ FocusScope {
         if (text === "" && attachment === "")
             return
         const sent = { text: text, mentions: picked, reply_to: replying ? replying.id : "", preview: linkPreview.wantedWithSend(),
-                       path: attachment }
+                       path: attachment, group: replying?.group ?? "", quoted: replying?.group ? replying.text ?? "" : "" }
         const verb = attachment !== "" ? "send_file" : "send"
+        const before = { key: key, replying: replying }
         history.remember(text)
         clear()
         chatView.followEnd()
         typing.sent()
         Core.call(`inbox.${verb}`, chatView.args(placed(sent)), (ok, answer) => {
             if (!ok)
-                composing.putBack(verb, sent, answer)
+                composing.putBack(verb, sent, answer, before)
         })
     }
     function offerLater(under: Item): void {
@@ -193,21 +194,26 @@ FocusScope {
             return
         const sent = { message: replying ? replying.id : "", text: text, everyone: everyone, files: files }
         const asked = chatView.args(sent)
+        const before = { key: key, replying: replying }
         clear()
         replyDraft.sent()
         chatView.followEnd()
         replyDraft.afterSaves(() => Core.call("inbox.reply", asked, (ok, answer) => {
             if (!ok)
-                composing.putBack("reply", sent, answer)
+                composing.putBack("reply", sent, answer, before)
         }))
     }
-    function putBack(verb: string, sent: var, answer: var): void {
+    function putBack(verb: string, sent: var, answer: var, before: var): void {
         Core.logged(`inbox: ${verb}`)(false, answer)
-        if (typed === "" && held.length === 0) {
+        if (key !== before.key) {
+            if (sent.text !== "" && !drafts[before.key])
+                drafts = Object.assign({}, drafts, { [before.key]: sent.text })
+        } else if (typed === "" && held.length === 0 && replying === null) {
             setText(sent.text)
             attachment = sent.path ?? ""
             files = sent.files ?? []
             everyone = !!sent.everyone
+            replying = before.replying
             if (answer.detail?.message)
                 chatView.dropUnsent({ id: answer.detail.message })
         }

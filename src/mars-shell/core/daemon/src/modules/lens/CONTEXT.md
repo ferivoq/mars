@@ -18,7 +18,8 @@ sends the commands below. The topics are not in INTERFACE.md; this file is their
 - `lens.overlay`: the screen translated in place: `state` off/waiting/working/shown, `items` with
   box, `text`, `ground`, `ink`, `size`.
 - A find is `{text, kind (code, link, email, phone), uri}`; `uri` is null when nothing opens it
-  (plain codes, phone numbers: no `tel:` handler is installed).
+  (plain codes). A phone number's is `tel:` and its digits as `util::phone_number` reads them
+  (`tel:+15550100`), opened by `com.marslinux.phone.desktop`, which asks before it calls.
 
 They are separate so that a change to the selection doesn't hand the ui new words, codes and
 overlay arrays: the ui's Repeaters over those rebuild every delegate when their array changes.

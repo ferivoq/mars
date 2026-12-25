@@ -7,7 +7,8 @@
 #include <QString>
 #include <optional>
 
-struct HistoryLine {
+struct HistoryLine
+{
     QDateTime time;
     QString expression;
     QString result;
@@ -20,4 +21,4 @@ QByteArray savedLine(const HistoryLine &line);
 std::optional<HistoryLine> readLine(QByteArrayView saved);
 QString resultInsertion(const HistoryLine &line);
 QString expressionInsertion(const HistoryLine &line);
-QString dayName(const QDate &day, const QDate &today);
+QString dayName(const QDate &day, const QDate &today, bool monthFirst);

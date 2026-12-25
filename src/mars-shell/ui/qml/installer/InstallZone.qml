@@ -4,6 +4,7 @@ import QtQuick
 InstallStep {
     id: page
 
+    readonly property int noMatch: 3
     readonly property var all: Catalog.zones
     readonly property var here: all.find(entry => entry.id === flow.zone) ?? null
     readonly property var suggested: {
@@ -41,6 +42,51 @@ InstallStep {
         return text.toLowerCase().replace(/\s/g, "").replace(/−/g, "-")
     }
 
+    function plainName(text: string): string {
+        return text.normalize("NFKD").replace(/[\u0300-\u036f'’.]/g, "").toLowerCase()
+                   .replace(/[\s\/_,()+-]+/g, " ").trim()
+    }
+    function closeness(names: var, query: string): int {
+        let closest = noMatch
+        for (const name of names ?? []) {
+            if (name === query)
+                return 0
+            if (name.startsWith(query))
+                closest = Math.min(closest, 1)
+            else if (name.includes(` ${query}`))
+                closest = Math.min(closest, 2)
+        }
+        return closest
+    }
+    function nameRank(names: var, query: string): int {
+        const kinds = [names.countries, (names.codes ?? []).filter(code => code === query),
+                       names.states, names.partial_states, names.cities]
+        for (let kind = 0; kind < kinds.length; kind++) {
+            const close = closeness(kinds[kind], query)
+            if (close < noMatch)
+                return kind * noMatch + close
+        }
+        return -1
+    }
+    function offsetRank(offset: string, asked: string): int {
+        const own = squeezed(offset)
+        return own === asked ? 0 : own.startsWith(asked) ? 1 : -1
+    }
+    function found(query: string): var {
+        const offset = squeezed(query).replace(/^(utc|gmt)(?=[+-])/, "")
+        const byOffset = /^[+-]/.test(offset)
+        const plain = plainName(query)
+        if (!byOffset && plain === "")
+            return []
+        return all.map((entry, position) => ({
+                entry, position,
+                rank: byOffset ? offsetRank(entry.offset, `utc${offset}`) : nameRank(entry.names, plain)
+            }))
+            .filter(match => match.rank >= 0)
+            .sort((left, right) => left.rank - right.rank || left.position - right.position)
+            .map(match => match.entry)
+    }
+
     title: InstallerWords.zone.title
     line: here ? InstallerWords.zone.line(Zones.timeIn(here.id, Clock.minute), Zones.dayIn(here.id, Clock.minute), here.city) : ""
     nextEnabled: !!here
@@ -62,9 +108,7 @@ InstallStep {
             name: InstallerWords.zone.list
             titleOf: entry => page.placeOf(entry)
             captionOf: entry => InstallerWords.zone.caption(Zones.timeIn(entry.id, Clock.minute), Zones.offsetOf(entry.id, Clock.minute))
-            matches: (entry, query) => entry.city.toLowerCase().includes(query) || entry.country.toLowerCase().includes(query)
-                                       || entry.id.toLowerCase().includes(query)
-                                       || (query.startsWith("utc") && page.squeezed(entry.offset).startsWith(page.squeezed(query)))
+            search: query => page.found(query)
             onChose: entry => page.flow.zone = entry.id
             onEntered: page.proceed()
         }

@@ -16,11 +16,18 @@ Item {
     z: carried ? 3 : editor.landingId === key ? 2 : 1
     BarLayout.extraBefore: item ? item.BarLayout.extraBefore : 0
     BarLayout.fill: showing ? item.BarLayout.fill : Qt.rect(0, 0, 0, 0)
+    visible: !editor.hidden.includes(key)
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: face.name
     Keys.onLeftPressed: editor.step(key, -1)
     Keys.onRightPressed: editor.step(key, 1)
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) {
+            event.accepted = true
+            editor.takeOff(key, editor.boxOf(key).x)
+        }
+    }
 
     CarryChip {
         anchors.verticalCenter: parent.verticalCenter
@@ -29,9 +36,12 @@ Item {
         frame: piece.editor.stage
         carried: piece.carried
         focused: piece.activeFocus
-        onGrabbed: x => piece.editor.grab(piece.key, x, piece.x)
-        onDragged: x => piece.editor.pull(x)
+        opacity: piece.carried && piece.editor.overTray ? Tokens.disabledAlpha : 1
+        onGrabbed: (x, y) => piece.editor.grab(piece.key, x, y, piece.x)
+        onDragged: (x, y) => piece.editor.pull(x, y)
         onDropped: piece.editor.drop()
+
+        Behavior on opacity { NumberAnimation { duration: Tokens.stateMs } }
 
         Item {
             anchors.centerIn: parent

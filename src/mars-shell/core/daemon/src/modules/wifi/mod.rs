@@ -5,6 +5,7 @@ mod doorbell;
 mod goldens;
 mod host_addresses;
 mod hotspot;
+mod internet;
 mod join_code;
 mod link_watch;
 mod panel;
@@ -16,6 +17,8 @@ mod signal;
 pub mod uplink;
 pub mod view;
 mod watcher;
+
+pub use internet::Internet;
 
 use std::env;
 use std::path::{Path, PathBuf};
@@ -31,8 +34,9 @@ use panel::Panel;
 use watcher::Watcher;
 
 const HOTSPOT_INTERFACE: &str = "ap0";
-const ANSWERED_WHEN_DONE: [&str; 5] = [
+const ANSWERED_WHEN_DONE: [&str; 6] = [
     "wifi.join",
+    "wifi.join_code",
     "wifi.private",
     "wifi.configure_ip",
     "wifi.configure_dns",

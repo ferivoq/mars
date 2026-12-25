@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 use super::chats::ChatKey;
 use super::conversations::{conversation_key, forum_topic};
 use super::thread::{Call, Thread};
-use super::{Reader, Tag, bridge, chat_marks, mail_acts, me, pause_ask};
+use super::{Reader, Tag, bridge, chat_marks, mail_acts, me, pause_ask, phone};
 use crate::mailbox::{Cmd, CmdError};
 
 pub(super) fn arg(cmd: &Cmd, name: &str) -> String {
@@ -56,6 +56,7 @@ impl Reader {
             "inbox.set_presence" | "inbox.pause" | "inbox.set_status" => self.set_own(cmd),
             "inbox.pause_answer" => self.pause_answer(cmd),
             pause_ask::ANSWERED_BY_TOAST => self.pause_toast(cmd),
+            verb if phone::PHONE_VERBS.contains(&verb) => self.phone_command(cmd),
             verb if verb.starts_with("inbox.") => self.act(cmd),
             other => {
                 let refusal = CmdError::unknown(format!("no command {other}"));
@@ -78,6 +79,10 @@ impl Reader {
             .unwrap_or_default();
         if topic.starts_with("inbox.chats/") {
             self.open_view(&topic, &args);
+        } else if let Some(query) = phone::people_search_of(&topic, &args) {
+            self.open_people_search(&topic, query);
+        } else if topic.starts_with(phone::PEOPLE) {
+            self.ctx.list(&topic, Vec::new());
         } else if chat_marks::is_chat_marks(&topic) {
             self.follow_chat_marks(&topic, &args);
         } else if let Some(service) = me::me_topic_service(&topic) {
@@ -100,6 +105,7 @@ impl Reader {
     fn close_topic(&mut self, topic: &str) {
         self.views.remove(topic);
         self.folder_topics.remove(topic);
+        self.close_people_search(topic);
         self.leave_me(topic);
         self.leave_forum_topic(topic);
         let mut closed = Vec::new();

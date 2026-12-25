@@ -80,8 +80,8 @@ constexpr double kDarkBelowLuminance = 0.5;
 
 QVariantMap renderedColors()
 {
-    QFile file(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-               + u"/mars/theme/colors.css"_s);
+    QFile file(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) +
+               u"/mars/theme/colors.css"_s);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
         return {};
     static const QRegularExpression definition(uR"(@define-color\s+(\S+)\s+([^;\n]+))"_s);

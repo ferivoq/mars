@@ -241,6 +241,7 @@ impl Sources for Fixture {
                         id: c["id"].as_str().unwrap().into(),
                         name: c["name"].as_str().unwrap().into(),
                         unread: c["unread"].as_i64().unwrap(),
+                        calls: false,
                     })
                     .collect();
                 (sc[0].as_str().unwrap().to_string(), chats)
@@ -416,6 +417,7 @@ fn world(world: &Value, states: &Value) -> World {
             hub: test_hub(),
         },
         pending: pending.clone(),
+        phone: None,
     };
     remove_leftover(&tmp);
     World {

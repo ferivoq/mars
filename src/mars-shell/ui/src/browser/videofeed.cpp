@@ -65,6 +65,14 @@ qreal VideoFeed::splitWithin(const QRectF &) const
     return -1;
 }
 
+void VideoFeed::setReadsCodes(bool readsCodes)
+{
+    if (readsCodes == m_readsCodes)
+        return;
+    m_readsCodes = readsCodes;
+    Q_EMIT readsCodesChanged();
+}
+
 QSGNode *VideoFeed::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 {
     delete old;

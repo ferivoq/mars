@@ -151,25 +151,32 @@ impl Arranging {
 
     async fn device_placed(&mut self, key: DeviceKey, dropped_at: Point) -> Result<(), CmdError> {
         let placed = self.placed_devices();
-        let size = placed
+        let carried = placed
             .iter()
             .find(|device| device.key == key)
-            .map(|device| device.rect.size)
             .ok_or_else(no_such_device)?;
-        let riding = chains::with_descendants(&key, &placed);
-        let others: Vec<&Placed> = placed
-            .iter()
-            .filter(|device| !riding.contains(&&device.key))
-            .collect();
+        let others: Vec<&Placed> = placed.iter().filter(|device| device.key != key).collect();
         let name = self
             .pointer(&key)
             .map(|pointer| pointer.name.clone())
             .ok_or_else(no_such_device)?;
-        let anchor = anchoring::dropped_anchor(self.in_effect(), size, dropped_at, &others)
-            .ok_or_else(|| CmdError::unavailable(NOTHING_LIT.into()))?;
+        let (landed, anchor) =
+            anchoring::dropped(self.in_effect(), carried.rect.size, dropped_at, &others)
+                .ok_or_else(|| CmdError::unavailable(NOTHING_LIT.into()))?;
+        let moved = Placed {
+            rect: landed,
+            beside: anchor.beside.clone(),
+            ..carried.clone()
+        };
+        let left_behind = chains::left_behind(self.in_effect(), &moved, &placed);
         let Some(remembered) = self.remembered.as_mut() else {
             return Err(CmdError::unavailable(NOTHING_LIT.into()));
         };
+        for (child, kept) in left_behind {
+            if let Some(place) = remembered.devices.get_mut(&child) {
+                place.anchor = kept;
+            }
+        }
         let pointer = remembered
             .devices
             .get(&key)

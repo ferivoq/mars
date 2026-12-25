@@ -9,6 +9,10 @@ Item {
     required property point reach
     required property real dimAlpha
 
+    readonly property real screenScale: Screen.width > 0 && width > 0 ? Screen.width / width : 1
+    readonly property real labelPad: 3
+    readonly property real labelGap: 2
+    readonly property real labelCorner: 3
     readonly property bool drawing: anchor.x >= 0
     readonly property rect hole: drawing ? Qt.rect(Math.min(anchor.x, reach.x), Math.min(anchor.y, reach.y),
         Math.abs(reach.x - anchor.x), Math.abs(reach.y - anchor.y)) : Qt.rect(0, 0, 0, 0)
@@ -47,5 +51,21 @@ Item {
         color: "transparent"
         border.width: 1
         border.color: Theme.accent
+    }
+    RoundedBox {
+        visible: selection.drawing && selection.hole.width > 0
+        x: selection.hole.x + selection.hole.width - width
+        y: Math.min(selection.hole.y + selection.hole.height + selection.labelGap, selection.height - height)
+        width: sizeText.implicitWidth + 2 * selection.labelPad
+        height: sizeText.implicitHeight + selection.labelPad
+        radius: selection.labelCorner
+        color: Theme.alpha(Theme.bg, Tokens.glassAlpha)
+        Txt {
+            id: sizeText
+            anchors.centerIn: parent
+            role: "caption"
+            mono: true
+            text: `${Math.round(selection.hole.width * selection.screenScale)} \u00d7 ${Math.round(selection.hole.height * selection.screenScale)}`
+        }
     }
 }

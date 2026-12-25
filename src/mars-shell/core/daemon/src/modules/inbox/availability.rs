@@ -3,6 +3,7 @@ use serde_json::{Map, Value};
 
 use super::look::{self, int, text};
 use super::markup;
+use crate::util::date_words;
 use crate::util::py;
 
 pub(super) type Availability = Map<String, Value>;
@@ -87,7 +88,7 @@ pub(super) fn until_words(t: i64, now: i64, tz: &TimeZone) -> String {
         ahead if ahead <= 0 => time,
         1 => format!("tomorrow {time}"),
         ahead if ahead < DAYS_SAID_BY_NAME => format!("{} {time}", look::fmt(t, tz, "%A")),
-        _ => look::fmt(t, tz, "%-d %b"),
+        _ => look::fmt(t, tz, date_words::day()),
     }
 }
 

@@ -2,6 +2,7 @@ use jiff::tz::TimeZone;
 use serde_json::{Map, Value};
 
 use super::super::look::{self, int};
+use crate::util::date_words;
 use crate::util::py;
 
 pub(crate) const SENDING: i64 = 0;
@@ -9,7 +10,7 @@ const DELIVERED: i64 = 2;
 const READ: i64 = 3;
 pub(crate) const FAILED: i64 = 9;
 const GLYPH_SEEN: &str = "\u{F06D0}";
-const MOMENT: &str = "%-d %b %Y, %H:%M";
+const CLOCK: &str = "%H:%M";
 
 pub(super) fn counted(views: &Value) -> String {
     let Some(n) = views.as_i64() else {
@@ -32,7 +33,8 @@ pub(super) fn counted(views: &Value) -> String {
 }
 
 pub(crate) fn moment(ts: i64, tz: &TimeZone) -> String {
-    look::fmt(ts, tz, MOMENT)
+    let day = look::fmt(ts, tz, date_words::day_and_year());
+    format!("{day}, {}", look::fmt(ts, tz, CLOCK))
 }
 
 pub(super) fn stamp(m: &Map<String, Value>, tz: &TimeZone) -> String {

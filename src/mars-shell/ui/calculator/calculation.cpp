@@ -11,7 +11,8 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-struct Reshaping {
+struct Reshaping
+{
     bool factors = false;
     bool partialFractions = false;
 };

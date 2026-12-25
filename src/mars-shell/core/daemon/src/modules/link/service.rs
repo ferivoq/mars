@@ -14,6 +14,7 @@ use super::devices::Row;
 use super::group::GroupState;
 use super::info::Row as InfoRow;
 use super::panel::CameraRow;
+use super::preferences::Row as PreferencesRow;
 use super::setup::SetupStatus;
 use super::sound::{Row as SoundRow, Together};
 use super::transfers::Row as TransferRow;
@@ -111,6 +112,32 @@ impl Service {
 
     pub async fn set_opens_links(&self, id: &str, on: bool) -> Result<bool, CallError> {
         self.call("SetOpensLinks", &(id, on), ANSWER_LIMIT).await
+    }
+
+    pub async fn set_shows_notifications(&self, id: &str, on: bool) -> Result<bool, CallError> {
+        self.call("SetShowsNotifications", &(id, on), ANSWER_LIMIT)
+            .await
+    }
+
+    pub async fn rename(&self, id: &str, name: &str) -> Result<bool, CallError> {
+        self.call("Rename", &(id, name), ANSWER_LIMIT).await
+    }
+
+    pub async fn preferences(&self) -> Result<PreferencesRow, CallError> {
+        self.call("Preferences", &(), ANSWER_LIMIT).await
+    }
+
+    pub async fn set_shares_copies(&self, on: bool) -> Result<(), CallError> {
+        self.call("SetSharesCopies", &(on,), ANSWER_LIMIT).await
+    }
+
+    pub async fn set_direct_wifi(&self, on: bool) -> Result<(), CallError> {
+        self.call("SetDirectWifi", &(on,), ANSWER_LIMIT).await
+    }
+
+    pub async fn set_received_folder(&self, folder: &str) -> Result<(), CallError> {
+        self.call("SetReceivedFolder", &(folder,), ANSWER_LIMIT)
+            .await
     }
 
     pub async fn ping(&self, id: &str) -> Result<bool, CallError> {
@@ -255,6 +282,7 @@ pub enum Said {
     },
     SetupChanged(SetupStatus),
     GroupStateChanged,
+    PreferencesChanged,
     Other,
 }
 
@@ -299,6 +327,7 @@ fn said(message: &Message) -> Heard {
         "DeviceInfoChanged" => Said::DeviceInfoChanged,
         "CamerasChanged" => Said::CamerasChanged,
         "GroupStateChanged" => Said::GroupStateChanged,
+        "PreferencesChanged" => Said::PreferencesChanged,
         "PointersChanged" => Said::PointersChanged,
         "DisplaysChanged" => Said::DisplaysChanged,
         "FacesChanged" => Said::FacesChanged,

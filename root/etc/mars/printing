@@ -1,0 +1,221 @@
+#!/usr/bin/python3 -I
+"""Printing's setup: settings in files CUPS's and Avahi's own packages ship, and the name D-Bus
+starts Avahi by.
+
+CUPS: Arch's cups-files.conf makes wheel a CUPS admin group with PeerCred on, so any program of
+an admin could add, change and delete printers with no password. SystemGroup root leaves that to
+root (sudo lpadmin). Printing needs none of it.
+
+CUPS never stops once started while its own website (localhost:631) is on. Off, it leaves after its
+IdleExitTimeout and its socket starts it again for the next print. To keep the website, write
+`WebInterface on` in cupsd.conf: `cupsctl WebInterface=yes` writes the shipped line, which the
+next apply turns off again.
+
+Avahi: it announces this computer's name on every network it joins. host-name=computer keeps the
+name to itself. Publishing stays on: ipp-usb announces USB printers through Avahi.
+
+Only the line as the package ships it is replaced, so an admin's own setting stays.
+
+Avahi's clients reach it over D-Bus, which starts it only through the alias `systemctl enable` of
+the service would make. The alias alone starts it on first use, not at boot. It is made only while
+Avahi's socket is on: `systemctl disable avahi-daemon` takes both away, and they stay away.
+
+  printing check   print what's pending, exit 1 if anything is (any user)
+  printing apply   write it (root: root/apply.sh, mars-system's install script, the pacman hook)
+  printing add ADDRESS   a driverless printer at ADDRESS, for everyone (Settings, through pkexec)
+  printing remove NAME   the queue NAME
+
+add never names a queue that is already there: lpadmin would point it at the new address, and
+delete it when that address doesn't answer. So it goes on only when CUPS said which queues there
+are, one add at a time. A printer that takes the connection and says nothing leaves its new queue
+behind, which add deletes.
+"""
+
+import ipaddress
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from mars_files import Untrusted, locked, read, trusted, written  # noqa: E402
+
+# what has to be root's: every folder from TOP down to the files
+TOP, OWNER = Path("/"), 0
+
+# file, the line as shipped, Mars's line, the service that reads it, what it does
+SETTINGS = [
+    (Path("/etc/cups/cups-files.conf"), b"SystemGroup sys root wheel", b"SystemGroup root",
+     "cups.service", "only root administers printers"),
+    (Path("/etc/cups/cupsd.conf"), b"WebInterface Yes", b"WebInterface No",
+     "cups.service", "CUPS stops when nothing prints"),
+    (Path("/etc/avahi/avahi-daemon.conf"), b"#host-name=foo", b"host-name=computer",
+     "avahi-daemon.service", "the computer's name stays off the network"),
+]
+
+AVAHI_UNIT = Path("/usr/lib/systemd/system/avahi-daemon.service")
+BUS_ALIAS = Path("/etc/systemd/system/dbus-org.freedesktop.Avahi.service")
+SOCKET_ON = Path("/etc/systemd/system/sockets.target.wants/avahi-daemon.socket")
+
+
+def alias_missing() -> bool:
+    on = AVAHI_UNIT.exists() and os.path.lexists(SOCKET_ON)
+    return on and not os.path.lexists(BUS_ALIAS)
+
+
+LPADMIN = "/usr/bin/lpadmin"
+LPSTAT = "/usr/bin/lpstat"
+CUPS_ENV = {"PATH": "/usr/bin", "LC_ALL": "C"}
+# lpadmin itself gives up on a silent printer after about a minute
+WITHIN_SECONDS = 90
+LOCK = Path("/run/mars-printing")
+# lpstat fails when there are no queues, as it does when CUPS can't be reached
+NO_QUEUES = "lpstat: No destinations added."
+# a host name, an IPv4 address or an [IPv6] one, or an ipp:// or ipps:// address around one
+ADDRESS = re.compile(
+    r"(?:(?P<scheme>ipps?)://)?"
+    r"(?P<host>[A-Za-z0-9](?:[A-Za-z0-9._-]{0,252})|\[[0-9A-Fa-f:]{2,45}\])"
+    r"(?::(?P<port>[0-9]{1,5}))?"
+    r"(?P<path>/[A-Za-z0-9._~/-]{0,200})?"
+)
+# what CUPS takes as a name, but for one lpadmin would read as an option
+QUEUE = re.compile(r"(?!-)[^\s\x00-\x1f\x7f/#]{1,127}")
+USUAL_PATH = "/ipp/print"
+LAST_PORT = 65535
+REFUSED = 3
+
+
+def refuse(why: str) -> int:
+    print(f"printing: {why}", file=sys.stderr)
+    return REFUSED
+
+
+def lpadmin(args: list[str], failed: str) -> int:
+    try:
+        done = subprocess.run([LPADMIN, *args], env=CUPS_ENV, check=False, capture_output=True,
+                              text=True, timeout=WITHIN_SECONDS)
+    except subprocess.TimeoutExpired:
+        return refuse(failed)
+    if done.returncode == 0:
+        return 0
+    print(done.stderr.strip(), file=sys.stderr)
+    return refuse(failed)
+
+
+def queues() -> dict[str, str] | None:
+    """Every queue's name and its address, None when CUPS didn't say."""
+    try:
+        listed = subprocess.run([LPSTAT, "-v"], env=CUPS_ENV, check=False, capture_output=True,
+                                text=True, timeout=WITHIN_SECONDS)
+    except subprocess.TimeoutExpired:
+        return None
+    if listed.returncode != 0 and listed.stderr.strip() != NO_QUEUES:
+        return None
+    found = re.findall(r"^device for (\S+): (\S+)$", listed.stdout, re.MULTILINE)
+    return dict(found)
+
+
+def reachable(host: str, port: str | None) -> bool:
+    if port is not None and not 0 < int(port) <= LAST_PORT:
+        return False
+    if not host.startswith("["):
+        return True
+    try:
+        return not ipaddress.IPv6Address(host[1:-1]).is_unspecified
+    except ValueError:
+        return False
+
+
+def free_name(wanted: str, taken: dict[str, str]) -> str:
+    base = re.sub("[^A-Za-z0-9]+", "_", wanted).strip("_")[:120]
+    names = [base, *(f"{base}_{n}" for n in range(2, len(taken) + 3))]
+    # CUPS takes names that differ only in case for the same one
+    used = {name.lower() for name in taken}
+    return next(name for name in names if name.lower() not in used)
+
+
+def add(address: str) -> int:
+    parts = ADDRESS.fullmatch(address)
+    if parts is None or not reachable(parts["host"], parts["port"]):
+        return refuse("That isn't a printer's address")
+    host, path = parts["host"], parts["path"] or USUAL_PATH
+    place = host if parts["port"] is None else f"{host}:{parts['port']}"
+    uri = f"{parts['scheme'] or 'ipp'}://{place}{path}"
+    label = place if path == USUAL_PATH else place + path
+    with locked(LOCK):
+        there = queues()
+        if there is None:
+            return refuse("The printing service didn't answer")
+        if uri in there.values():
+            return refuse("That printer is already here")
+        name = free_name(label, there)
+        failed = lpadmin(
+            ["-p", name, "-D", label, "-v", uri, "-m", "everywhere",
+             "-o", "printer-error-policy=retry-current-job", "-E"],
+            f"No driverless printer answered at {host}",
+        )
+        if failed and name in (queues() or {}):
+            lpadmin(["-x", name], f"{name} was left behind")
+        return failed
+
+
+def remove(name: str) -> int:
+    if QUEUE.fullmatch(name) is None:
+        return refuse("That isn't a printer's name")
+    return lpadmin(["-x", name], "The printer wasn't removed")
+
+
+def changes() -> list[tuple[Path, bytes, str, str]]:
+    found = []
+    for path, shipped, ours, service, why in SETTINGS:
+        if not os.path.lexists(path):
+            continue
+        try:
+            trusted(path.parent, TOP, OWNER)
+            # CUPS's files are root:cups 0640: unreadable to the person check runs as
+            if not os.access(path, os.R_OK):
+                continue
+            lines = read(path, OWNER).split(b"\n")
+        except Untrusted as error:
+            print(f"printing: left {path}: {error}", file=sys.stderr)
+            continue
+        if shipped in lines:
+            text = b"\n".join(ours if line == shipped else line for line in lines)
+            found.append((path, text, service, why))
+    return found
+
+
+def apply() -> None:
+    if alias_missing():
+        BUS_ALIAS.symlink_to(AVAHI_UNIT)
+        subprocess.run(["systemctl", "daemon-reload"], check=False, capture_output=True)
+    pending = changes()
+    for path, text, _, _ in pending:
+        was = path.stat()
+        written(path, text, was.st_mode & 0o777, (was.st_uid, was.st_gid))
+    for service in dict.fromkeys(service for _, _, service, _ in pending):
+        subprocess.run(["systemctl", "try-restart", service], check=False, capture_output=True)
+
+
+def main(args: list[str]) -> int:
+    if args == ["check"]:
+        pending = [f"{path} ({why})" for path, _, _, why in changes()]
+        if alias_missing():
+            pending.append(f"{BUS_ALIAS} (Avahi starts when something looks for a printer)")
+        for line in pending:
+            print(line)
+        return 1 if pending else 0
+    if args == ["apply"]:
+        apply()
+        return 0
+    if len(args) == 2 and args[0] == "add":
+        return add(args[1])
+    if len(args) == 2 and args[0] == "remove":
+        return remove(args[1])
+    print("usage: printing check|apply|add ADDRESS|remove NAME", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

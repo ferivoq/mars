@@ -2,6 +2,7 @@
 #include "cards.hpp"
 #include "draw.hpp"
 #include "hooks.hpp"
+#include "pointer.hpp"
 #include "reserve.hpp"
 
 namespace mars_hyprskeleton {
@@ -198,8 +199,11 @@ void afterFrame() {
             const auto NOW = Time::steadyNow();
             if (std::ranges::none_of(g_cards, [&](const auto& c) { return animating(*c, NOW) || c->settledFrameOwed; }))
                 g_stageListener.reset();
-            if (g_cards.empty())
+            if (g_cards.empty()) {
                 setHook(g_renderWindowsHook, false);
+                setHook(g_renderCoveredHook, false);
+                leavePointer();
+            }
             if (!handingOff())
                 setHook(g_borderDrawHook, false);
             if (!placedAny()) {

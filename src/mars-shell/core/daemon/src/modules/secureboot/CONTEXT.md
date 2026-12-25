@@ -4,7 +4,7 @@ Turning Secure Boot on (INTERFACE 3.25g): the Welcome's first setup row and Sett
 Firewall's Secure Boot row. Facts the code can't show:
 
 - It serves the installer's boot layout only: systemd-boot and the boot image at
-  `/efi/EFI/mars/mars.efi`, re-signed after updates by sbctl's pacman hook with the machine's own
+  `/efi/EFI/mars/mars.efi` (`/boot/EFI/mars/mars.efi` where Mars shares Windows' ESP), re-signed after updates by sbctl's pacman hook with the machine's own
   keys: the installer makes them, and the helper makes them when it enrols on a machine that has
   none (never keys made once for every machine). Until then the image is unsigned, so the row
   applies wherever the image is there, not only where it is signed. sbctl stays out of packages.txt for that reason: only machines the installer

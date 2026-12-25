@@ -1,0 +1,20 @@
+name = "Samsung Galaxy Book5 Pro 14 camera"
+part = "Camera"
+summary = "Linux alone gives a grainy picture that is upside down, so Mars adds Intel’s camera software."
+why = """
+The 940XHA's camera (OV02E10) sits behind Lunar Lake's IPU7. The kernel's staging driver only
+captures raw frames: the picture is made by the IPU7's processing unit, which needs Intel's driver
+(mars-camera-dkms) and Intel's libraries (mars-camera-intel). Without them libcamera makes it on the
+processor, grainy and flat. The firmware also reports the sensor upright though it is mounted upside
+down; the bridge driver in mars-camera-dkms turns it, as the kernel does for the 960QHA. That package
+is for kernel 7.3 only: on a later one the picture is libcamera's again until the package covers it.
+"""
+links = [
+  "https://github.com/intel/ipu7-drivers",
+  "https://github.com/intel/ipu7-camera-hal",
+  "https://github.com/marsian83/mars-camera-dkms",
+]
+packages = ["mars-camera-dkms", "mars-camera-intel"]
+
+[[when]]
+dmi = { sys_vendor = ["SAMSUNG ELECTRONICS CO., LTD."], product_name = ["940XHA"] }

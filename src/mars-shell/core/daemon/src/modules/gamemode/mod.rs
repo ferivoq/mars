@@ -1,13 +1,25 @@
 mod choices;
+mod compat_tools;
+mod covers;
 mod focus;
+mod games_page;
 mod ge_offer;
+mod jobs;
 mod key_values;
-mod launch_option_files;
 mod launch_options;
+mod launcher_script;
+mod library;
 mod local_config;
+mod open_game;
+mod picture;
 mod playing;
+mod process_end;
 mod processes;
-mod steam_games;
+mod restart;
+mod runner;
+mod started_with;
+mod steam_change;
+mod steam_files;
 mod steam_play;
 mod transactions;
 
@@ -16,14 +28,10 @@ use std::time::Duration;
 use mars_core_proto::Kind;
 use serde_json::Value;
 
-use crate::mailbox::CmdError;
 use crate::module::BoxFuture;
 use crate::module::Ctx;
 use crate::module::DEFAULT_COMMAND_TIMEOUT;
 use crate::module::Module;
-use ge_offer::GeOffer;
-use playing::Playing;
-use transactions::Transactions;
 
 pub struct GameMode;
 
@@ -33,12 +41,16 @@ impl Module for GameMode {
     }
 
     fn topics(&self) -> Vec<(String, Kind)> {
-        vec![(playing::TOPIC.into(), Kind::State)]
+        vec![
+            (runner::TOPIC.into(), Kind::State),
+            (games_page::TOPIC.into(), Kind::State),
+        ]
     }
 
     fn timeout(&self, verb: &str) -> Option<Duration> {
         Some(match verb {
-            "gamemode.launch_options" => steam_games::REWRITE_TIMEOUT,
+            "gamemode.change_steam" => steam_change::TIMEOUT,
+            "gamemode.restart_game" => restart::TIMEOUT,
             _ => DEFAULT_COMMAND_TIMEOUT,
         })
     }
@@ -48,37 +60,6 @@ impl Module for GameMode {
     }
 
     fn run(&self, ctx: Ctx) -> BoxFuture {
-        Box::pin(async move {
-            let mut active_window = ctx.hub.follow(&[playing::ACTIVE_WINDOW]);
-            let mut transactions = Transactions::watched();
-            let mut playing = Playing::start(&ctx).await?;
-            let mut ge_offer = GeOffer::default();
-            ge_offer.consider(&ctx, playing.installed()).await?;
-            loop {
-                tokio::select! {
-                    _ = active_window.changed_topics() => playing.follow_focus(&ctx).await?,
-                    ended = transactions.ended() => {
-                        ended?;
-                        playing.packages_changed(&ctx).await?;
-                        ge_offer.consider(&ctx, playing.installed()).await?;
-                    }
-                    () = ge_offer.ask_again() => {
-                        ge_offer.consider(&ctx, playing.installed()).await?;
-                    }
-                    Some(ended) = playing.rewriting_ended() => {
-                        playing.launch_options_rewritten(&ctx, ended).await?;
-                    }
-                    cmd = ctx.cmd() => match cmd.verb.as_str() {
-                        "gamemode.set" => playing.set(&ctx, cmd).await,
-                        "gamemode.launch_options" => playing.rewrite_launch_options(&ctx, cmd).await,
-                        "gamemode.recount" => playing.recount(&ctx, cmd).await?,
-                        ge_offer::ANSWERED => ge_offer::answer(&ctx, cmd),
-                        verb => cmd
-                            .reply
-                            .err(CmdError::unknown(format!("no command {verb}"))),
-                    }
-                }
-            }
-        })
+        Box::pin(async move { runner::run(ctx).await })
     }
 }

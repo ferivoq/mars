@@ -17,7 +17,8 @@ using CreateImage = PFNEGLCREATEIMAGEKHRPROC;
 using DestroyImage = PFNEGLDESTROYIMAGEKHRPROC;
 using ImageTargetTexture = void (*)(unsigned int target, void *image);
 
-struct EglCalls {
+struct EglCalls
+{
     CreateImage create = nullptr;
     DestroyImage destroy = nullptr;
     ImageTargetTexture bind = nullptr;

@@ -40,7 +40,8 @@ QString roleOf(const QVariant &slot)
     return kRolePrefix + QString::number(slot.toInt());
 }
 
-struct Gap {
+struct Gap
+{
     int end = -1;
     int length = 0;
 };

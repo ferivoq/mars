@@ -1,16 +1,201 @@
 #!/bin/sh
-want=""
+me=${MARS_AS:-pacman}
+known=${MARS_PACKAGES:-$HOME/.mars-packages}
+have=${MARS_INSTALLED:-$HOME/.mars-installed}
+tab=$(printf '\t')
+touch "$have" 2>/dev/null
+[ -f "$known" ] || gunzip -c "$known.gz" >"$known"
+
+bold() { printf '\033[1;34m::\033[0;1m %s\033[0m\n' "$1"; }
+fail() { printf '\033[1;31merror:\033[0m %s\n' "$1" >&2; exit 1; }
+tell() { printf '\033]7701;demo.pacman;{"op":"%s","names":"%s"}\007' "$1" "$2"; }
+root() {
+    [ "$me" = yay ] || [ -n "$MARS_ROOT" ] || fail "you cannot perform this operation unless you are root."
+}
+row() { grep -m1 "^$1$tab" "$2" 2>/dev/null; }
+field() { printf '%s' "$1" | cut -f"$2"; }
+mib() { awk -v b="$1" 'BEGIN { printf "%.2f MiB", b / 1048576 }'; }
+
+bar() {
+    width=$(stty size 2>/dev/null | cut -d' ' -f2)
+    case $width in ''|*[!0-9]*) width=80 ;; esac
+    cells=$((width - 56))
+    [ "$cells" -gt 30 ] && cells=30
+    [ "$cells" -lt 10 ] && cells=10
+    step=0
+    stride=$3
+    [ -n "$stride" ] || step=10
+    while [ $step -le 10 ]; do
+        full=$((cells * step / 10))
+        line=""
+        i=0
+        while [ $i -lt $cells ]; do
+            if [ $i -lt $full ]; then line="$line#"; else line="$line-"; fi
+            i=$((i + 1))
+        done
+        printf '\r%-48.48s [%s] %3d%%' "$1" "$line" $((step * 10))
+        [ $step -lt 10 ] && usleep "$2"
+        step=$((step + ${stride:-1}))
+    done
+    printf '\n'
+}
+
+confirm() {
+    [ -n "$noconfirm" ] && return 0
+    printf '\033[1;34m::\033[0;1m %s [Y/n] \033[0m' "$1"
+    read -r answer || return 1
+    case $answer in ''|y|Y|yes) return 0 ;; esac
+    return 1
+}
+
+sync_databases() {
+    bold "Synchronizing package databases..."
+    for repo in core extra; do
+        bar " $repo" 40000 5
+    done
+}
+
+install() {
+    root
+    [ -n "$names" ] || fail "no targets specified (use -h for help)"
+    echo "resolving dependencies..."
+    wanted=""
+    total=0
+    count=0
+    for name in $names; do
+        found=$(row "$name" "$known")
+        [ -n "$found" ] || fail "target not found: $name"
+        if [ "$me" = pacman ] && [ "$(field "$found" 4)" = aur ]; then fail "target not found: $name"; fi
+        [ -n "$(row "$name" "$have")" ] && printf '\033[1;33mwarning:\033[0m %s is up to date -- reinstalling\n' "$name"
+        wanted="$wanted $name-$(field "$found" 2)"
+        total=$((total + $(field "$found" 3)))
+        count=$((count + 1))
+    done
+    echo "looking for conflicting packages..."
+    printf '\n\033[1mPackages (%s)\033[0m%s\n\n' "$count" "$wanted"
+    printf '\033[1mTotal Download Size:\033[0m   %s\n' "$(mib $((total / 3)))"
+    printf '\033[1mTotal Installed Size:\033[0m  %s\n\n' "$(mib $total)"
+    confirm "Proceed with installation?" || exit 1
+    tell start "$names"
+    bold "Retrieving packages..."
+    for item in $wanted; do
+        bar " $item-x86_64" 80000 2
+    done
+    for stage in "checking keys in keyring" "checking package integrity" "loading package files" "checking for file conflicts"; do
+        bar "($count/$count) $stage"
+    done
+    bold "Processing package changes..."
+    n=0
+    for name in $names; do
+        n=$((n + 1))
+        bar "($n/$count) installing $name" 60000 5
+        found=$(row "$name" "$known")
+        grep -v "^$name$tab" "$have" >"$have.new" 2>/dev/null
+        printf '%s\t%s\t%s\n' "$name" "$(field "$found" 2)" "$(field "$found" 3)" >>"$have.new"
+        mv "$have.new" "$have"
+    done
+    bold "Running post-transaction hooks..."
+    echo "(1/2) Arming ConditionNeedsUpdate..."
+    echo "(2/2) Updating the desktop file MIME type cache..."
+    tell installed "$names"
+}
+
+remove() {
+    root
+    [ -n "$names" ] || fail "no targets specified (use -h for help)"
+    echo "checking dependencies..."
+    gone=""
+    count=0
+    for name in $names; do
+        found=$(row "$name" "$have")
+        [ -n "$found" ] || fail "target not found: $name"
+        gone="$gone $name-$(field "$found" 2)"
+        count=$((count + 1))
+    done
+    printf '\n\033[1mPackages (%s)\033[0m%s\n\n' "$count" "$gone"
+    confirm "Do you want to remove these packages?" || exit 1
+    bold "Processing package changes..."
+    n=0
+    for name in $names; do
+        n=$((n + 1))
+        bar "($n/$count) removing $name" 40000 5
+        grep -v "^$name$tab" "$have" >"$have.new"
+        mv "$have.new" "$have"
+    done
+    tell removed "$names"
+}
+
+search() {
+    for name in $names; do
+        grep -i -- "$name" "$known" | head -20 | awk -F'\t' -v me="$me" '
+            me == "yay" || $4 != "aur" {
+                printf "\033[1;35m%s/\033[0;1m%s \033[1;32m%s\033[0m\n    %s\n", $4 == "aur" ? "aur" : "extra", $1, $2, $5 }'
+    done
+}
+
+info() {
+    for name in $names; do
+        found=$(row "$name" "$known")
+        [ -n "$found" ] || fail "package '$name' was not found"
+        printf '\033[1mRepository      :\033[0m %s\n' "$([ "$(field "$found" 4)" = aur ] && echo aur || echo extra)"
+        printf '\033[1mName            :\033[0m %s\n' "$name"
+        printf '\033[1mVersion         :\033[0m %s\n' "$(field "$found" 2)"
+        printf '\033[1mDescription     :\033[0m %s\n' "$(field "$found" 5)"
+        printf '\033[1mInstalled Size  :\033[0m %s\n\n' "$(mib "$(field "$found" 3)")"
+    done
+}
+
+query() {
+    if [ -n "$names" ]; then
+        for name in $names; do
+            found=$(row "$name" "$have")
+            [ -n "$found" ] || fail "package '$name' was not found"
+            printf '\033[1m%s \033[1;32m%s\033[0m\n' "$name" "$(field "$found" 2)"
+        done
+        return
+    fi
+    sort "$have" | awk -F'\t' '{ printf "\033[1m%s \033[1;32m%s\033[0m\n", $1, $2 }'
+}
+
+action=$1
+[ $# -gt 0 ] && shift
+names=""
+noconfirm=""
 for word in "$@"; do
-    case "$word" in -*) ;; *) want="$word"; break ;; esac
+    case $word in
+        --noconfirm) noconfirm=1 ;;
+        -*) ;;
+        *[!A-Za-z0-9@._+-]*) fail "target not found: $word" ;;
+        *) names="$names${names:+ }$word" ;;
+    esac
 done
-case "$1" in
-    -S*)
-        if [ -z "$want" ]; then echo "error: no targets specified (use -h for help)" >&2; exit 1; fi
-        printf '\033[1;34m::\033[0;1m Opening %s in the Store…\033[0m\n' "$want"
-        mars-host store.open "{\"app\":\"$want\"}"
+
+case $action in
+    -Ss*) search ;;
+    -Si*) info ;;
+    -S*y*)
+        root
+        sync_databases
+        case $action in
+            *u*)
+                bold "Starting full system upgrade..."
+                echo " there is nothing to do"
+                ;;
+        esac
+        if [ -n "$names" ]; then install; fi
         ;;
+    -S*u*) root; bold "Starting full system upgrade..."; echo " there is nothing to do" ;;
+    -S*) install ;;
+    -R*) remove ;;
+    -Q*) query ;;
+    "")
+        if [ "$me" = yay ]; then root; sync_databases; bold "Starting full system upgrade..."; echo " there is nothing to do"
+        else fail "no operation specified (use -h for help)"; fi
+        ;;
+    -*) fail "invalid option '$action'" ;;
     *)
-        echo "This Mars runs in your browser: apps come from the Store (pacman -S name opens one)." >&2
-        exit 1
+        [ "$me" = yay ] || fail "no operation specified (use -h for help)"
+        names="$action${names:+ }$names"
+        search
         ;;
 esac

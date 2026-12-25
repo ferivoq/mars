@@ -74,7 +74,8 @@ private:
         PartCount
     };
 
-    struct Glide {
+    struct Glide
+    {
         double value = 0;
         double speed = 0;
         double target = 0;

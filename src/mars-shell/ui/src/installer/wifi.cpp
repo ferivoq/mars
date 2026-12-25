@@ -83,8 +83,8 @@ InstallerWifi *InstallerWifi::create(QQmlEngine *, QJSEngine *)
 InstallerWifi::InstallerWifi(QObject *parent)
     : QObject(parent)
     , m_iwdWatcher(kIwd, QDBusConnection::systemBus(),
-                   QDBusServiceWatcher::WatchForRegistration
-                       | QDBusServiceWatcher::WatchForUnregistration)
+                   QDBusServiceWatcher::WatchForRegistration |
+                       QDBusServiceWatcher::WatchForUnregistration)
 {
     qDBusRegisterMetaType<Interfaces>();
     qDBusRegisterMetaType<ManagedObjects>();

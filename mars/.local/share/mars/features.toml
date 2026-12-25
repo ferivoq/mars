@@ -167,3 +167,25 @@ start = []
 core_modules = ["depth"]
 requires = []
 switch = true
+
+[[feature]]
+id = "bluetooth-nearby"
+name = "Nearby devices"
+glyph = "bluetooth"
+units = []
+system_units = []
+start = []
+core_modules = ["bluetooth-nearby"]
+requires = []
+switch = true
+
+[[feature]]
+id = "bluetooth-pictures"
+name = "Device pictures"
+glyph = "image"
+units = []
+system_units = []
+start = []
+core_modules = ["bluetooth-pictures"]
+requires = []
+switch = true

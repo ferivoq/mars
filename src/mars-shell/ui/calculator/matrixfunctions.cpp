@@ -101,7 +101,8 @@ public:
     }
 
 private:
-    struct Factors {
+    struct Factors
+    {
         MathStructure lower;
         MathStructure upper;
         MathStructure permutation;

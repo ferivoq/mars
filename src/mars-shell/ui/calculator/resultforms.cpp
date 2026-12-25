@@ -6,7 +6,8 @@ namespace {
 
 constexpr qsizetype kLongestShortExact = 20;
 
-struct Printed {
+struct Printed
+{
     QString text;
     bool approximate = false;
 };

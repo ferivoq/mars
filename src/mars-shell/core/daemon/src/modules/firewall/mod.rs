@@ -1,12 +1,18 @@
+mod config_watch;
 mod following;
+mod joining;
+mod listening;
+mod page;
+mod ports;
 mod root_half;
+mod words;
 
 use std::time::Duration;
 
 use mars_core_proto::Kind;
 use serde_json::Value;
 
-use crate::module::{BoxFuture, Ctx, DEFAULT_COMMAND_TIMEOUT, Module};
+use crate::module::{BoxFuture, Ctx, Module};
 use following::Following;
 use root_half::RootHalf;
 
@@ -21,8 +27,8 @@ impl Module for Firewall {
         vec![(following::TOPIC.into(), Kind::State)]
     }
 
-    fn timeout(&self, verb: &str) -> Option<Duration> {
-        (verb != following::SET).then_some(DEFAULT_COMMAND_TIMEOUT)
+    fn timeout(&self, _verb: &str) -> Option<Duration> {
+        None
     }
 
     fn latest_key(&self, _verb: &str, _args: &Value) -> Option<String> {
@@ -30,6 +36,8 @@ impl Module for Firewall {
     }
 
     fn run(&self, ctx: Ctx) -> BoxFuture {
-        Box::pin(async move { Following::new(RootHalf::of_system()).run(&ctx).await })
+        Box::pin(
+            async move { Box::pin(Following::new(RootHalf::of_system(), &ctx).run(&ctx)).await },
+        )
     }
 }

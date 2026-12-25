@@ -5,9 +5,13 @@ Item {
     id: segmented
 
     property var choices: []
-    property string chosen
+    property var chosen: null
+    property var act: null
     property bool onStage: false
-    signal picked(string key)
+    property bool focusable: false
+    property int cursor: -1
+    property Component face: null
+    signal picked(var key)
 
     readonly property real inset: 2
     readonly property real padX: 11
@@ -15,12 +19,28 @@ Item {
     readonly property real stageTrackAlpha: 0.12
     readonly property real stageThumbAlpha: 0.24
     readonly property real stageQuietAlpha: 0.6
-    readonly property int chosenIndex: choices.findIndex(choice => choice.key === chosen)
+    readonly property var shown: hold.shown
+    readonly property int chosenIndex: choices.findIndex(choice => choice.key === shown)
     readonly property Item chosenItem: chosenIndex >= 0 && buttons.count > chosenIndex ? buttons.itemAt(chosenIndex) : null
     readonly property real chosenLeft: chosenItem ? row.x + chosenItem.x : 0
     readonly property real chosenRight: chosenItem ? row.x + chosenItem.x + chosenItem.width : 0
+    readonly property Item underCursor: cursor >= 0 ? buttons.itemAt(cursor) : null
     readonly property bool mapped: visible && Window.window !== null && Window.window.visible
 
+    activeFocusOnTab: focusable
+    onActiveFocusChanged: cursor = activeFocus ? Math.max(0, chosenIndex) : -1
+    Accessible.role: Accessible.Grouping
+    Keys.onPressed: event => {
+        const step = event.key === Qt.Key_Right ? 1 : event.key === Qt.Key_Left ? -1 : 0
+        if (step === 0 && !ListKeys.activates(event))
+            return
+        event.accepted = true
+        if (step !== 0)
+            cursor = Math.max(0, Math.min(choices.length - 1, cursor + step))
+        else if (cursor !== chosenIndex)
+            pick(choices[cursor].key)
+    }
+    opacity: enabled ? 1 : Tokens.disabledAlpha
     implicitWidth: row.implicitWidth + 2 * inset
     implicitHeight: row.implicitHeight + 2 * inset
 
@@ -35,19 +55,27 @@ Item {
     onChosenLeftChanged: place()
     onChosenRightChanged: place()
 
+    function pick(key: var): void {
+        picked(key)
+        if (act)
+            hold.choose(key, act)
+    }
+
+    HeldPick { id: hold; inEffect: segmented.chosen }
     PillEdges { id: edges }
 
-    function reveal(): void {
-        if (!chosenItem || !strip.interactive)
+    function reveal(item: Item): void {
+        if (!item || !strip.interactive)
             return
-        const left = chosenLeft - inset
-        const right = chosenRight + inset
+        const left = row.x + item.x - inset
+        const right = row.x + item.x + item.width + inset
         if (left < strip.contentX)
             strip.contentX = left
         else if (right > strip.contentX + strip.width)
             strip.contentX = right - strip.width
     }
-    onChosenItemChanged: reveal()
+    onChosenItemChanged: reveal(chosenItem)
+    onUnderCursorChanged: reveal(underCursor)
 
     Flickable {
         id: strip
@@ -84,6 +112,18 @@ Item {
             }
         }
 
+        FocusRing {
+            visible: segmented.underCursor !== null
+            around: ringed
+            cornerRadius: thumb.radius - Tokens.focusRingWidth
+        }
+        Item {
+            id: ringed
+            x: row.x + (segmented.underCursor?.x ?? 0) + Tokens.focusRingWidth
+            y: row.y + Tokens.focusRingWidth
+            width: (segmented.underCursor?.width ?? 0) - 2 * Tokens.focusRingWidth
+            height: row.height - 2 * Tokens.focusRingWidth
+        }
         Row {
             id: row
             x: segmented.inset
@@ -95,23 +135,37 @@ Item {
                 Item {
                     id: button
                     required property var modelData
-                    readonly property bool on: modelData.key === segmented.chosen
+                    readonly property bool on: modelData.key === segmented.shown
                     objectName: "segment." + modelData.key
-                    width: label.implicitWidth + 2 * segmented.padX
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: modelData.name
+                    Accessible.checkable: true
+                    Accessible.checked: on
+                    Accessible.onPressAction: segmented.pick(modelData.key)
+                    width: (drawing.active ? drawing.implicitWidth : label.implicitWidth) + 2 * segmented.padX
                     height: label.implicitHeight + 2 * segmented.padY
                     Txt {
                         id: label
                         anchors.centerIn: parent
+                        visible: !drawing.active
                         text: button.modelData.name
                         font.weight: Font.Medium
                         color: segmented.onStage ? Qt.rgba(1, 1, 1, button.on || hover.hovered ? 1 : segmented.stageQuietAlpha)
                              : button.on || hover.hovered ? Theme.fgBright : Theme.alpha(Theme.fg, Tokens.secondaryAlpha)
                         Behavior on color { ColorAnimation { duration: Tokens.stateMs } }
                     }
+                    Loader {
+                        id: drawing
+                        anchors.centerIn: parent
+                        active: segmented.face !== null && button.modelData.drawn === true
+                        sourceComponent: segmented.face
+                        onLoaded: item.choice = Qt.binding(() => button.modelData)
+                    }
+                    TipHover { text: drawing.active ? button.modelData.name : "" }
                     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                     TapHandler {
                         gesturePolicy: TapHandler.ReleaseWithinBounds
-                        onTapped: if (!button.on) segmented.picked(button.modelData.key)
+                        onTapped: if (!button.on) segmented.pick(button.modelData.key)
                     }
                 }
             }

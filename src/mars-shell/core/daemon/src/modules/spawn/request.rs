@@ -34,7 +34,7 @@ pub(super) enum Program {
         files: Vec<String>,
     },
     Terminal {
-        folder: Option<String>,
+        folder: Option<PathBuf>,
         command: Vec<String>,
         chosen: Option<String>,
     },

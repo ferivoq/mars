@@ -14,13 +14,13 @@ use crate::module::{BoxFuture, Ctx, Module};
 use crate::modules::hypr::socket;
 use crate::modules::theme::choice::Choice;
 use crate::modules::theme::settings_file::{
-    BAR, BAR_END, BAR_LOGO, BAR_NUMBERING, BAR_SHORTCUTS, BAR_SOLID, BAR_START, BAR_WORKSPACES,
-    BAR_ZERO_ICON, BarSetting, Entry,
+    BAR, BAR_END, BAR_LOGO, BAR_NUMBERING, BAR_OFF, BAR_SHORTCUTS, BAR_SOLID, BAR_START,
+    BAR_WORKSPACES, BAR_ZERO_ICON, BarSetting, Entry,
 };
 use crate::modules::theme::trial::{Mode, SettingsFiles};
 
 pub use item_runs::{At, ExtensionItem, Run, Spot};
-use item_runs::{ITEMS, ItemRuns};
+use item_runs::{ITEMS, ItemRuns, OFF};
 pub use numbering::Numbering;
 use numbering::{FROM_ONE, FROM_ZERO};
 use places::{End, LOGO_ENDS, Place, Places, WORKSPACES_PLACES};
@@ -34,7 +34,7 @@ const NUMBERINGS: Choice = Choice {
     default: FROM_ZERO,
 };
 const CHOICES: [Choice; 3] = [NUMBERINGS, WORKSPACES_PLACES, LOGO_ENDS];
-const PLACE_KEYS: [&str; 4] = [BAR_WORKSPACES, BAR_LOGO, BAR_START, BAR_END];
+const PLACE_KEYS: [&str; 5] = [BAR_WORKSPACES, BAR_LOGO, BAR_START, BAR_END, BAR_OFF];
 const BIND_WORKSPACE_KEYS: &str = "mars_bind_workspace_keys()";
 const EVAL_TIMEOUT: Duration = Duration::from_secs(1);
 const DEFAULT_SHORTCUTS: bool = true;
@@ -87,7 +87,8 @@ impl Module for Bar {
 fn shown(chosen: &BarSetting, defaults: &ItemRuns) -> Value {
     let workspaces = chosen.workspaces.as_deref();
     let logo = chosen.logo.as_deref();
-    let items = defaults.in_effect(&chosen.start, &chosen.end);
+    let off = defaults.off_in_effect(&chosen.off);
+    let items = defaults.in_effect(&chosen.start, &chosen.end).without(&off);
     let (place, end) = (Place::of_workspaces(workspaces), End::of_logo(logo));
     let look = Look::in_effect(chosen);
     json!({
@@ -100,6 +101,7 @@ fn shown(chosen: &BarSetting, defaults: &ItemRuns) -> Value {
         "workspaces": WORKSPACES_PLACES.in_effect(workspaces),
         "logo": LOGO_ENDS.in_effect(logo),
         "items": items.shown(),
+        "off": off,
         "moved": places::moved(&items, defaults, place, end),
         "places": Places::derived(&items, place, end).shown(),
     })
@@ -116,7 +118,7 @@ impl Saving<'_> {
         let asked = match self.ctx.acting() {
             Ok(()) => look_in_effect(self.files)
                 .await
-                .and_then(|current| entries(&cmd.args, &current, self.defaults)),
+                .and_then(|(current, off)| entries(&cmd.args, &current, &off, self.defaults)),
             Err(error) => Err(error),
         };
         let saved = match asked {
@@ -152,17 +154,18 @@ impl Saving<'_> {
     }
 }
 
-async fn look_in_effect(files: &SettingsFiles) -> Result<Look, CmdError> {
+async fn look_in_effect(files: &SettingsFiles) -> Result<(Look, Vec<String>), CmdError> {
     let files = files.clone();
     let chosen = tokio::task::spawn_blocking(move || files.in_effect_or_default().bar)
         .await
         .map_err(|error| CmdError::new("internal", error.to_string()))?;
-    Ok(Look::in_effect(&chosen))
+    Ok((Look::in_effect(&chosen), chosen.off))
 }
 
 fn entries(
     args: &Value,
     current: &Look,
+    saved_off: &[String],
     defaults: &ItemRuns,
 ) -> Result<Vec<(&'static str, Entry)>, CmdError> {
     let mut entries = shape::entries(args, current)?;
@@ -174,8 +177,14 @@ fn entries(
     if let Some(asked) = args.get(BAR_ZERO_ICON) {
         entries.push((BAR_ZERO_ICON, ZeroIcon::entry(asked)?));
     }
+    let mut off = defaults.off_in_effect(saved_off);
+    if let Some(asked) = args.get(OFF) {
+        let (ids, entry) = defaults.off_entry(asked)?;
+        off = ids;
+        entries.push((BAR_OFF, entry));
+    }
     if let Some(asked) = args.get(ITEMS) {
-        entries.extend(defaults.entries(asked)?);
+        entries.extend(defaults.entries(asked, &off)?);
     }
     if let Some(asked) = args.get(BAR_SHORTCUTS) {
         entries.push((
@@ -186,7 +195,7 @@ fn entries(
     if entries.is_empty() {
         let mut keys = vec![SHAPES.key, BAR_SOLID, BAR_SHORTCUTS];
         keys.extend(CHOICES.iter().map(|choice| choice.key));
-        keys.extend([BAR_ZERO_ICON, ITEMS]);
+        keys.extend([BAR_ZERO_ICON, ITEMS, OFF]);
         return Err(CmdError::bad_request(format!("any of {}", keys.join(", "))));
     }
     Ok(entries)
@@ -223,6 +232,7 @@ mod tests {
         let asked = entries(
             &json!({"numbering": "from_one", "zero_icon": "rocket"}),
             &SOLID_FULL_BAR,
+            &[],
             &ItemRuns::default(),
         )
         .unwrap();
@@ -236,6 +246,7 @@ mod tests {
         let asked = entries(
             &json!({"logo": "right", "workspaces": "left"}),
             &SOLID_FULL_BAR,
+            &[],
             &ItemRuns::default(),
         )
         .unwrap();
@@ -260,7 +271,7 @@ mod tests {
             json!({"shortcuts": "off"}),
         ] {
             assert_eq!(
-                entries(&wrong, &SOLID_FULL_BAR, &ItemRuns::default())
+                entries(&wrong, &SOLID_FULL_BAR, &[], &ItemRuns::default())
                     .unwrap_err()
                     .code,
                 "bad_request",
@@ -278,6 +289,7 @@ mod tests {
         let asked = entries(
             &json!({"shortcuts": false}),
             &SOLID_FULL_BAR,
+            &[],
             &ItemRuns::default(),
         )
         .unwrap();
@@ -298,10 +310,37 @@ mod tests {
         let asked = entries(
             &json!({"logo": "right", "items": {"start": [], "end": every}}),
             &SOLID_FULL_BAR,
+            &[],
             &ItemRuns::default(),
         );
         let keys: Vec<&str> = asked.unwrap().into_iter().map(|(key, _)| key).collect();
         assert_eq!(keys, [BAR_LOGO, BAR_START, BAR_END]);
+    }
+
+    #[test]
+    fn an_item_taken_off_the_bar_leaves_the_order_and_the_places_and_comes_back_where_it_was_put() {
+        let defaults = ItemRuns::default();
+        let chosen = BarSetting {
+            off: vec!["media".into(), "comet".into()],
+            ..BarSetting::default()
+        };
+        let state = shown(&chosen, &defaults);
+        assert_eq!(state["off"], json!(["media"]));
+        assert_eq!(state["items"]["start"], json!(["calendar"]));
+        assert_eq!(state["moved"], json!(true));
+        assert_eq!(
+            state["places"]["left"],
+            json!([["notifications", "calendar"]])
+        );
+        let on = defaults.without(&["media".to_string()]);
+        let asked = json!({"off": [], "items": {"start": ["media", "calendar"], "end": on.end()}});
+        let keys: Vec<(&str, Entry)> =
+            entries(&asked, &SOLID_FULL_BAR, &["media".to_string()], &defaults).unwrap();
+        assert_eq!(keys[0], (BAR_OFF, Entry::Absent));
+        assert_eq!(keys[1].0, BAR_START);
+        let only_off =
+            entries(&json!({"off": ["media"]}), &SOLID_FULL_BAR, &[], &defaults).unwrap();
+        assert_eq!(only_off, [(BAR_OFF, Entry::Texts(vec!["media".into()]))]);
     }
 
     #[test]

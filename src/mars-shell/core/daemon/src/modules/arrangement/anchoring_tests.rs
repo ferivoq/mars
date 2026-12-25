@@ -8,7 +8,7 @@ use super::output::{Mode, Resolution};
 use super::pointers::Physical;
 use super::screen::{Colour, Depth, Rotation, Screen, Use, Workspaces};
 
-const LANDSCAPE: Size = Size {
+pub(super) const LANDSCAPE: Size = Size {
     width: 1400,
     height: 876,
 };
@@ -16,7 +16,7 @@ const PORTRAIT: Size = Size {
     width: 876,
     height: 1400,
 };
-const PHONE: Size = Size {
+pub(super) const PHONE: Size = Size {
     width: 412,
     height: 915,
 };
@@ -48,11 +48,11 @@ fn id(text: &str) -> ScreenId {
     ScreenId(text.into())
 }
 
-fn key(text: &str) -> DeviceKey {
+pub(super) fn key(text: &str) -> DeviceKey {
     DeviceKey(text.into())
 }
 
-fn shown(device: &str, logical: Size) -> ShownDevice {
+pub(super) fn shown(device: &str, logical: Size) -> ShownDevice {
     ShownDevice {
         key: key(device),
         logical,
@@ -60,7 +60,7 @@ fn shown(device: &str, logical: Size) -> ShownDevice {
     }
 }
 
-fn panel_over_monitor() -> Layout {
+pub(super) fn panel_over_monitor() -> Layout {
     let mut layout = Layout::default();
     let panel = Size {
         width: 1800,
@@ -88,11 +88,11 @@ fn monitor_left_of_panel() -> Layout {
     layout
 }
 
-fn on_screen(screen: &str) -> Beside {
+pub(super) fn on_screen(screen: &str) -> Beside {
     Beside::Screen(id(screen))
 }
 
-fn on_device(device: &str) -> Beside {
+pub(super) fn on_device(device: &str) -> Beside {
     Beside::Device(key(device))
 }
 
@@ -100,7 +100,7 @@ fn beside(screen: &str, side: Side, along: i32) -> DevicePlace {
     beside_thing(on_screen(screen), side, along)
 }
 
-fn beside_thing(beside: Beside, side: Side, along: i32) -> DevicePlace {
+pub(super) fn beside_thing(beside: Beside, side: Side, along: i32) -> DevicePlace {
     DevicePlace {
         name: "Tablet".into(),
         anchor: Anchor {
@@ -150,7 +150,7 @@ fn sits_well(device: Rect, layout: &Layout, others: &[Rect]) {
     );
 }
 
-fn rect_of(placed: &[Placed], device: &str) -> Rect {
+pub(super) fn rect_of(placed: &[Placed], device: &str) -> Rect {
     placed
         .iter()
         .find(|placed| placed.key == key(device))
@@ -158,7 +158,7 @@ fn rect_of(placed: &[Placed], device: &str) -> Rect {
         .rect
 }
 
-fn at(x: i32, y: i32, size: Size) -> Rect {
+pub(super) fn at(x: i32, y: i32, size: Size) -> Rect {
     Rect {
         at: Point { x, y },
         size,
@@ -301,7 +301,7 @@ fn devices_never_overlap_and_the_last_one_placed_keeps_its_spot() {
     assert_eq!(rect_of(&both, "tablet"), tablet_rect);
 }
 
-fn phone_tablet_laptop() -> Places {
+pub(super) fn phone_tablet_laptop() -> Places {
     [
         (
             key("phone"),

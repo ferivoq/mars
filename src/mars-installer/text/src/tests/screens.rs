@@ -140,14 +140,14 @@ fn the_keyboard_screen_suggests_layouts_and_searches_as_you_type() {
 #[test]
 fn the_account_screen_derives_the_names_and_hides_the_password() {
     let mut rig = at_account();
-    rig.type_text("Alice Martin");
+    rig.type_text("Alice Example");
     let asked = rig.suggest("alice", "alice-mars");
-    assert_eq!(asked["full_name"], "Alice Martin");
+    assert_eq!(asked["full_name"], "Alice Example");
     rig.press(&Key::Tab);
     rig.press(&Key::Tab);
     rig.type_text("secret");
     let screen = rig.screen(Look::FULL);
-    row_with(&screen, "> Alice Martin");
+    row_with(&screen, "> Alice Example");
     row_with(&screen, "> alice");
     row_with(&screen, "Your files go in /home/alice");
     row_with(&screen, "> ••••••");
@@ -241,7 +241,7 @@ fn review_lists_every_answer_with_the_disk_locked() {
     row_with(&screen, "Disk             Whole disk");
     row_with(&screen, "Set when you confirmed the disk");
     row_with(&screen, "Keyboard         English (US)");
-    row_with(&screen, "Account          Alice Martin (alice)");
+    row_with(&screen, "Account          Alice Example (alice)");
     row_with(&screen, "Disk passphrase  Same as your password");
     row_with(&screen, "Time zone        New York (UTC−5)");
     row_with(&screen, "Look             Nord");
@@ -272,7 +272,7 @@ fn answers_held() -> Value {
                     "timezone": {"state": "valid"}, "theme": {"state": "valid"}},
         "passphrase_same_as_login": true,
         "answer_values": {"keyboard": {"layout": "us", "variant": ""},
-                          "user": {"name": "alice", "full_name": "Alice Martin"},
+                          "user": {"name": "alice", "full_name": "Alice Example"},
                           "hostname": "alice-mars", "zone": "America/New_York",
                           "theme": "nord"}}})
 }
@@ -322,7 +322,7 @@ fn review_names_only_valid_answers_and_falls_back_to_the_recorded_id() {
 #[test]
 fn back_clears_the_secrets_typed_on_the_page_left() {
     let mut rig = at_account();
-    rig.type_text("Alice Martin");
+    rig.type_text("Alice Example");
     rig.suggest("alice", "alice-mars");
     rig.press(&Key::Tab);
     rig.press(&Key::Tab);
@@ -347,7 +347,7 @@ fn a_kept_account_continues_without_the_password_again() {
         row_with(&rig.screen(Look::FULL), "Who will use this computer?").0,
         2
     );
-    assert!(rig.text().contains("Alice Martin"));
+    assert!(rig.text().contains("Alice Example"));
     assert!(rig.flow.account().password.is_empty());
     rig.press(&Key::Enter);
     assert!(rig.take_sent().iter().all(|sent| sent["t"] != "answer"));

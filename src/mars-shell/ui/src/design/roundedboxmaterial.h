@@ -4,7 +4,8 @@
 #include <QSGMaterial>
 #include <array>
 
-struct RoundedBoxVertex {
+struct RoundedBoxVertex
+{
     std::array<float, 2> position;
     std::array<float, 2> local;
     std::array<float, 2> halfSize;

@@ -149,6 +149,16 @@ QtObject {
         presence.setHome(dockedTopLeft.x - presence.x, dockedTopLeft.y - presence.y)
     }
 
+    function keepOnScreen(): void {
+        if (!floating || dragging)
+            return
+        catchGlide()
+        const p = clamp(presence.x, bottomMargin, 0, 0)
+        presence.x = p.x
+        bottomMargin = p.y
+        relayout()
+    }
+
     property Throw hand: Throw { carry: detach.carry }
 
     property Connections _layout: Connections {
@@ -161,6 +171,7 @@ QtObject {
     property Connections _closed: Connections {
         target: detach.popover
         function onGone() { detach.dock() }
+        function onSizeChanged() { Qt.callLater(detach.keepOnScreen) }
     }
 
     property MouseArea _area: MouseArea {

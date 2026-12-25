@@ -19,6 +19,7 @@ pub(super) struct Watches {
     pub(super) index_dir: Option<i32>,
     pub(super) run_dir: Option<i32>,
     pub(super) killswitch_dir: Option<i32>,
+    pub(super) firewall_dir: Option<i32>,
 }
 
 impl Watches {
@@ -29,6 +30,7 @@ impl Watches {
             index_dir: None,
             run_dir: None,
             killswitch_dir: None,
+            firewall_dir: None,
         };
         watches.add_missing(paths);
         Ok(watches)
@@ -43,6 +45,9 @@ impl Watches {
         }
         if self.index_dir.is_none() {
             self.index_dir = add(paths.index.parent(), inotify::dir_changes());
+        }
+        if self.firewall_dir.is_none() {
+            self.firewall_dir = add(paths.firewall_choices.parent(), inotify::dir_changes());
         }
         if self.run_dir.is_none() {
             let comes_or_goes = WatchFlags::CREATE
@@ -70,6 +75,13 @@ impl Watches {
     pub(super) fn rewatch(&mut self, paths: &Paths) -> Option<Instant> {
         self.add_missing(paths);
         self.next_rewatch()
+    }
+
+    pub(super) fn touch_trusted_networks(&self, events: &[Event], paths: &Paths) -> bool {
+        let choices = paths.firewall_choices.file_name();
+        events
+            .iter()
+            .any(|event| Some(event.wd) == self.firewall_dir && event.name.as_deref() == choices)
     }
 
     pub(super) fn touch_read_files(&mut self, events: &[Event], paths: &Paths) -> bool {

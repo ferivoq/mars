@@ -6,6 +6,7 @@ use std::mem;
 use std::sync::LazyLock;
 
 use crate::modules::media::unicode;
+use crate::util::date_words;
 use crate::util::py;
 
 const SECONDS_PER_DAY: f64 = 86_400.0;
@@ -128,7 +129,7 @@ pub(super) fn when(t: i64, now: i64, tz: &TimeZone) -> String {
         d if d <= 0 => fmt(t, tz, "%H:%M"),
         1 => "Yesterday".into(),
         d if d < 7 => fmt(t, tz, "%a"),
-        _ => fmt(t, tz, "%-d %b"),
+        _ => fmt(t, tz, date_words::day()),
     }
 }
 
@@ -137,8 +138,8 @@ pub(super) fn day_name(t: i64, now: i64, tz: &TimeZone) -> String {
         d if d <= 0 => "Today".into(),
         1 => "Yesterday".into(),
         d if d < 7 => fmt(t, tz, "%A"),
-        d if d > 300 => fmt(t, tz, "%-d %B %Y"),
-        _ => fmt(t, tz, "%A %-d %B"),
+        d if d > 300 => fmt(t, tz, date_words::long_day_and_year()),
+        _ => fmt(t, tz, date_words::long_weekday_and_day()),
     }
 }
 
@@ -146,7 +147,7 @@ pub(super) fn last_seen(t: i64, now: i64, tz: &TimeZone) -> String {
     match days_ago(t, now, tz) {
         d if d <= 0 => format!("last seen {}", fmt(t, tz, "%H:%M")),
         1 => format!("last seen yesterday {}", fmt(t, tz, "%H:%M")),
-        _ => format!("last seen {}", fmt(t, tz, "%-d %b")),
+        _ => format!("last seen {}", fmt(t, tz, date_words::day())),
     }
 }
 
@@ -206,6 +207,7 @@ pub(super) struct App {
     pub groups_for_you: bool,
     pub writes: Writes,
     pub replies: bool,
+    pub private_replies: bool,
     pub availability: bool,
     pub pauses: bool,
     pub schedules: bool,
@@ -224,6 +226,7 @@ const APPS: [App; 4] = [
         groups_for_you: true,
         writes: Writes::Chats,
         replies: false,
+        private_replies: true,
         availability: false,
         pauses: false,
         schedules: false,
@@ -240,6 +243,7 @@ const APPS: [App; 4] = [
         groups_for_you: false,
         writes: Writes::Chats,
         replies: false,
+        private_replies: false,
         availability: false,
         pauses: false,
         schedules: false,
@@ -256,6 +260,7 @@ const APPS: [App; 4] = [
         groups_for_you: false,
         writes: Writes::Mail,
         replies: false,
+        private_replies: false,
         availability: false,
         pauses: false,
         schedules: false,
@@ -272,6 +277,7 @@ const APPS: [App; 4] = [
         groups_for_you: false,
         writes: Writes::Chats,
         replies: true,
+        private_replies: false,
         availability: true,
         pauses: true,
         schedules: true,
@@ -289,6 +295,7 @@ const UNKNOWN: App = App {
     groups_for_you: false,
     writes: Writes::Chats,
     replies: false,
+    private_replies: false,
     availability: false,
     pauses: false,
     schedules: false,
@@ -309,6 +316,10 @@ pub(super) fn app_of(service: &str) -> &'static App {
     APPS.iter()
         .find(|a| a.name.eq_ignore_ascii_case(app))
         .unwrap_or(&UNKNOWN)
+}
+
+pub(super) fn can_call(service: &str, chat: &Map<String, Value>) -> bool {
+    app_of(service).calls && !py::truthy_opt(chat.get("group"))
 }
 
 pub(super) fn app_name(service: &str) -> String {

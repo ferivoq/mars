@@ -1,4 +1,6 @@
 name = "Bluetooth that drops while idle"
+part = "Bluetooth"
+summary = "Headphones and speakers stay connected through short pauses."
 why = """
 On these Bluetooth chips (Intel AX200, AX201, AX210 and AX211, MediaTek MT7921, Realtek
 RTL8761B) the kernel lets the USB link sleep in the short pauses of an audio stream, and the

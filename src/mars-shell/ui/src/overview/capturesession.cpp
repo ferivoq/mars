@@ -83,8 +83,8 @@ const ext_image_copy_capture_frame_v1_listener kFrameListener = {
 
 bool betterFormat(quint32 offered, quint32 chosen)
 {
-    return offered == DRM_FORMAT_ARGB8888
-           || (offered == DRM_FORMAT_XRGB8888 && chosen != DRM_FORMAT_ARGB8888);
+    return offered == DRM_FORMAT_ARGB8888 ||
+           (offered == DRM_FORMAT_XRGB8888 && chosen != DRM_FORMAT_ARGB8888);
 }
 
 }

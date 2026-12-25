@@ -17,6 +17,7 @@ Column {
     required property string subDot
     required property int subDotGap
     required property bool subNum
+    required property int subLines
     required property string subTone
     readonly property real titleAdvance: titleMetrics.advanceWidth
     readonly property string cutText: [titleText.truncated ? title : "", subText.truncated ? sub : ""].filter(line => line !== "").join("\n")
@@ -67,6 +68,8 @@ Column {
             width: subTrailRoom.visible ? Math.min(implicitWidth, parent.width - x - subTrailRoom.width) : parent.width - x
             text: texts.sub
             elide: Text.ElideRight
+            maximumLineCount: texts.subLines
+            wrapMode: texts.subLines > 1 ? Text.Wrap : Text.NoWrap
             num: texts.subNum
             font.family: texts.face !== "" ? texts.face : Tokens.fontText
             lineHeightMode: texts.face !== "" ? Text.FixedHeight : Text.ProportionalHeight

@@ -1,11 +1,13 @@
 #!/bin/sh
 # Battery and power: mars-shell's power module (src/mars-shell/core/daemon/src/modules/power),
 # which also keeps the modes, the charge limit, battery saver and the sleep report.
-# learn: Power: Power modes and the charge limit
-#   mars-power              open or close the battery panel
-#   mars-power mode NAME    low-power, quiet, balanced or performance
-#   mars-power limit N      stop charging at N% (50-100, in steps of 5)
-#   mars-power full-once    charge to 100% this time; the limit comes back on unplug
+# learn: This computer: Change the power mode or charge limit
+#   mars-power mode NAME       low-power, quiet, balanced or performance
+#   mars-power limit PERCENT   Stop charging at 50 to 100%, in steps of 5
+#   mars-power full-once       Charge to 100% this time only
+#   search: battery charging
+#   sample: mars-power limit 80
+# Without a word it opens or closes the battery panel.
 here="$(dirname "$(readlink -f "$0")")"
 [ $# -eq 0 ] && exec "$here/mars-shell" toggle power
 call() { "${MARS_PREFIX:-/usr}/bin/mars-core-ctl" call "$@" >/dev/null; }
@@ -14,7 +16,7 @@ case "$1 $#" in
   "limit 2") call power.limit value="$2" ;;
   "full-once 1") call power.full_once on=true ;;
   *)
-    sed -n '5,8p' "$0" | sed 's/^# *//' >&2
+    sed -n 's/^#   \(mars-power .*\)/\1/p' "$0" >&2
     exit 2
     ;;
 esac

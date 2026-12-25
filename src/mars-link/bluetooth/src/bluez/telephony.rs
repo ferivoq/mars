@@ -215,46 +215,21 @@ fn gateways_of(objects: &Objects) -> HashMap<String, String> {
         .collect()
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Sound {
-    Allowed,
-    CallHere,
-    Refused,
-}
-
-pub(crate) struct Refusal {
-    pub(crate) path: String,
-    pub(crate) media_only: bool,
-}
-
 pub(crate) fn refused(
     devices: &HashMap<String, DeviceSeen>,
     sounding: &BTreeSet<String>,
     hands_free: &BTreeSet<String>,
-    sound: impl Fn(&str) -> Sound,
+    is_refused: impl Fn(&str) -> bool,
     device_of: impl Fn(&str) -> Option<String>,
-) -> Vec<Refusal> {
-    let mut wanted: BTreeMap<String, bool> = BTreeMap::new();
-    for path in sounding.iter().filter_map(|object| device_of(object)) {
-        match sound(&path) {
-            Sound::Allowed => {}
-            Sound::CallHere => {
-                wanted.insert(path, true);
-            }
-            Sound::Refused => {
-                wanted.insert(path, false);
-            }
-        }
-    }
-    for (path, device) in devices {
-        let linked = hands_free.contains(&device.address.to_ascii_uppercase());
-        if linked && sound(path) == Sound::Refused {
-            wanted.insert(path.clone(), false);
-        }
-    }
-    wanted
-        .into_iter()
-        .map(|(path, media_only)| Refusal { path, media_only })
+) -> BTreeSet<String> {
+    let with_transport = sounding.iter().filter_map(|object| device_of(object));
+    let with_gateway = devices
+        .iter()
+        .filter(|(_, device)| hands_free.contains(&device.address.to_ascii_uppercase()))
+        .map(|(path, _)| path.clone());
+    with_transport
+        .chain(with_gateway)
+        .filter(|path| is_refused(path))
         .collect()
 }
 
@@ -280,31 +255,20 @@ mod tests {
         ])
     }
 
-    fn only_tab_refused(path: &str) -> Sound {
-        if path == "/d/tab" {
-            Sound::Refused
-        } else {
-            Sound::Allowed
-        }
+    fn only_tab_refused(path: &str) -> bool {
+        path == "/d/tab"
     }
 
-    fn tab_calls_here(path: &str) -> Sound {
-        if path == "/d/tab" {
-            Sound::CallHere
-        } else {
-            Sound::Allowed
-        }
+    fn nobody_refused(_: &str) -> bool {
+        false
     }
 
     fn under(object: &str) -> Option<String> {
         object.split("/sep").next().map(str::to_owned)
     }
 
-    fn paths(refusals: &[Refusal]) -> Vec<(&str, bool)> {
-        refusals
-            .iter()
-            .map(|refusal| (refusal.path.as_str(), refusal.media_only))
-            .collect()
+    fn paths(refused: &BTreeSet<String>) -> Vec<&str> {
+        refused.iter().map(String::as_str).collect()
     }
 
     #[test]
@@ -317,7 +281,7 @@ mod tests {
             only_tab_refused,
             under,
         );
-        assert_eq!(paths(&found), [("/d/tab", false)]);
+        assert_eq!(paths(&found), ["/d/tab"]);
     }
 
     #[test]
@@ -338,22 +302,15 @@ mod tests {
         let hands_free = BTreeSet::from(["40:DE:00:00:00:01".to_owned()]);
         let sounding = BTreeSet::from(["/d/tab/sep1/fd0".to_owned()]);
         let found = refused(&rig(), &sounding, &hands_free, only_tab_refused, under);
-        assert_eq!(paths(&found), [("/d/tab", false)]);
+        assert_eq!(paths(&found), ["/d/tab"]);
     }
 
     #[test]
-    fn a_call_here_device_keeps_its_hands_free_link() {
-        let hands_free = BTreeSet::from(["40:DE:00:00:00:01".to_owned()]);
-        let found = refused(&rig(), &BTreeSet::new(), &hands_free, tab_calls_here, under);
-        assert!(found.is_empty());
-    }
-
-    #[test]
-    fn a_call_here_device_still_loses_its_media_transport_and_only_that() {
+    fn a_device_nobody_refuses_keeps_its_hands_free_link_and_its_media() {
         let hands_free = BTreeSet::from(["40:DE:00:00:00:01".to_owned()]);
         let sounding = BTreeSet::from(["/d/tab/sep1/fd0".to_owned()]);
-        let found = refused(&rig(), &sounding, &hands_free, tab_calls_here, under);
-        assert_eq!(paths(&found), [("/d/tab", true)]);
+        let found = refused(&rig(), &sounding, &hands_free, nobody_refused, under);
+        assert!(found.is_empty());
     }
 
     #[test]

@@ -33,6 +33,7 @@ pub use tool_paths::BTRFSTUNE;
 pub use tool_paths::CHPASSWD;
 pub use tool_paths::CRYPTENROLL;
 pub use tool_paths::CRYPTSETUP;
+pub use tool_paths::DATE;
 pub use tool_paths::DMSETUP;
 pub use tool_paths::DUMPE2FS;
 pub use tool_paths::E2FSCK;

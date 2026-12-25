@@ -1,9 +1,15 @@
+use std::collections::HashMap;
 use std::collections::HashSet;
 use std::env;
 use std::io;
 use std::path::PathBuf;
 use std::process::Command as BlockingCommand;
 use std::process::Stdio;
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::PoisonError;
+use std::time::Duration;
+use std::time::Instant;
 
 use jiff::tz::TimeZone;
 use serde_json::Value;
@@ -23,13 +29,15 @@ use crate::util;
 use crate::util::xdg;
 
 const RING_SOUND: &str = "alarm-clock-elapsed";
+const SOUNDS_END_A_RING_AFTER: Duration = Duration::from_mins(2);
 const CTL: &str = "mars-core-ctl";
-const RING_SCRIPT: &str = r#"a=$(notify-send --wait -u critical -h boolean:suppress-sound:true -a "$1" -i alarm-symbolic -A snooze="Snooze 5 min" -- "$2" "$3"); [ "$a" = snooze ] || exit 0; shift 3; exec "$@""#;
-pub(super) const VERBS: [&str; 4] = [
+const RING_SCRIPT: &str = r#"kind=$1 name=$2 body=$3 ctl=$4 dir=$5 quiet=$6 snooze=$7; shift 7; a=$(notify-send --wait -u critical -h boolean:suppress-sound:true -a "$kind" -i alarm-symbolic -A snooze="Snooze 5 min" "$@" -- "$name" "$body") || exit 1; "$ctl" --dir "$dir" call launcher.quiet "$quiet"; [ "$a" != snooze ] || exec "$ctl" --dir "$dir" call launcher.snooze "$snooze""#;
+pub(super) const VERBS: [&str; 5] = [
     "launcher.set_timer",
     "launcher.cancel_timer",
     "launcher.ring",
     "launcher.snooze",
+    "launcher.quiet",
 ];
 
 #[derive(Debug, Error)]
@@ -85,6 +93,7 @@ pub(super) struct Timekeeper {
     core_dir: PathBuf,
     ctl: PathBuf,
     tz: TimeZone,
+    ringing: Arc<Mutex<HashMap<String, Instant>>>,
 }
 
 impl Timekeeper {
@@ -97,6 +106,7 @@ impl Timekeeper {
             core_dir,
             ctl,
             tz: TimeZone::system(),
+            ringing: Arc::default(),
         }
     }
 
@@ -113,6 +123,10 @@ impl Timekeeper {
             }
             "launcher.cancel_timer" => self.cancel(args::text(args, "id")?).await,
             "launcher.ring" => self.ring(args::text(args, "id")?).await,
+            "launcher.quiet" => {
+                self.quiet(args::text(args, "id")?);
+                Ok(())
+            }
             _ => {
                 let kind = kind_arg(args)?;
                 let wanted = Wanted {
@@ -188,18 +202,18 @@ impl Timekeeper {
             return Ok(());
         };
         let ringing = timer_units::ringing(&pending, util::now_s(), &self.tz);
-        if !self
-            .hub
-            .tell("sounds", "sounds.play", json!({"event": RING_SOUND}))
-        {
+        let keeps_ringing = timers::kind_name(&pending.kind) != "Reminder";
+        if keeps_ringing {
+            self.rings_now(id);
+        }
+        let verb = if keeps_ringing {
+            "sounds.ring"
+        } else {
+            "sounds.play"
+        };
+        if !self.hub.tell("sounds", verb, json!({"event": RING_SOUND})) {
             log::info!("launcher: no sounds module to ring with");
         }
-        let snooze = timer_units::ring_command(
-            &self.ctl,
-            &self.core_dir,
-            "launcher.snooze",
-            &json!({"kind": pending.kind, "label": pending.label}),
-        );
         let mut script: Vec<String> = vec![
             "-c".into(),
             RING_SCRIPT.into(),
@@ -207,9 +221,32 @@ impl Timekeeper {
             ringing.kind.into(),
             ringing.name,
             ringing.body,
+            self.ctl.to_string_lossy().into_owned(),
+            self.core_dir.to_string_lossy().into_owned(),
+            json!({"id": id}).to_string(),
+            json!({"kind": pending.kind, "label": pending.label}).to_string(),
         ];
-        script.extend(snooze);
+        if keeps_ringing {
+            script.extend(["-A".into(), "stop=Stop".into()]);
+        }
         spawn_quietly("sh", &script)
+    }
+
+    fn rings_now(&self, id: &str) {
+        let mut ringing = self.ringing.lock().unwrap_or_else(PoisonError::into_inner);
+        ringing.insert(id.to_string(), Instant::now());
+    }
+
+    fn quiet(&self, id: &str) {
+        let mut ringing = self.ringing.lock().unwrap_or_else(PoisonError::into_inner);
+        if ringing.remove(id).is_none() {
+            return;
+        }
+        ringing.retain(|_, since| since.elapsed() < SOUNDS_END_A_RING_AFTER);
+        if ringing.is_empty() {
+            let stop = json!({"event": RING_SOUND, "stop": true});
+            self.hub.tell("sounds", "sounds.ring", stop);
+        }
     }
 
     pub(super) async fn rearm(&self) {

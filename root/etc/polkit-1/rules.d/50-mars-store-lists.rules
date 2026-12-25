@@ -1,0 +1,11 @@
+// mars-store-lists: the user at the seat (the active local session) may download the package lists
+// a new machine lacks (mars-store-lists.service) without a password. It runs one fixed command
+// that installs nothing. Anyone else, and any other verb, gets systemd's admin prompt.
+polkit.addRule(function (action, subject) {
+    if (action.id !== "org.freedesktop.systemd1.manage-units") return polkit.Result.NOT_HANDLED;
+    if (action.lookup("unit") === "mars-store-lists.service" && action.lookup("verb") === "start" &&
+        subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+    return polkit.Result.NOT_HANDLED;
+});

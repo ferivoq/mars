@@ -4,7 +4,8 @@ import QtQuick
 SettingsRow {
     id: nr
     required property WifiCard panel
-    required property var net
+    required property string key
+    readonly property var net: panel.nets.find(n => n.id === key) ?? ({ id: key, name: "" })
     objectName: "wifi.network." + net.name
     indent: false
     title: net.name
@@ -39,6 +40,9 @@ SettingsRow {
                     width: parent.width - joinButton.width - Tokens.fieldGap
                     password: true
                     placeholder: "Password"
+                    actionGlyph: nr.panel.hasCamera ? Tokens.glyphQr : ""
+                    actionTip: "Scan a QR code"
+                    onActionAsked: nr.panel.openCode()
                     onAccepted: nr.panel.answer()
                 }
                 Button {

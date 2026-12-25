@@ -170,9 +170,8 @@ bool FramePacer::holdUntilLate()
     if (m_lateRelease.isActive())
         return true;
     const double refresh = refreshMs();
-    const bool framesFollow =
-        m_sinceFrameEnded.isValid()
-        && m_sinceFrameEnded.elapsed() < refresh * kFramesFollowWithinRefreshes;
+    const bool framesFollow = m_sinceFrameEnded.isValid() &&
+                              m_sinceFrameEnded.elapsed() < refresh * kFramesFollowWithinRefreshes;
     if (!framesFollow)
         return false;
     const auto margin = double(MeasurementSwitches::get().lateSyncMargin.count());

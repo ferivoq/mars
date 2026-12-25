@@ -9,8 +9,8 @@ namespace {
 
 bool knownApp(const QString &name)
 {
-    return name.isEmpty() || name == u"settings" || name == u"files" || name == u"store"
-           || name == u"calculator" || name == u"viewer";
+    return name.isEmpty() || name == u"settings" || name == u"files" || name == u"store" ||
+           name == u"calculator" || name == u"viewer";
 }
 
 }

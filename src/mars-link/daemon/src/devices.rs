@@ -4,6 +4,8 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::Mutex;
+use std::time::Duration;
+use std::time::Instant;
 use std::time::SystemTime;
 
 use mars_link_core::DeviceView;
@@ -52,6 +54,16 @@ struct Kept {
     last_linked: Option<u64>,
     #[serde(default)]
     asks_before_links: bool,
+    #[serde(default)]
+    keeps_notifications: bool,
+}
+
+#[derive(Default)]
+enum Answering {
+    #[default]
+    Answered,
+    AskedAt(Instant),
+    Silent,
 }
 
 #[derive(Default)]
@@ -60,6 +72,7 @@ struct Record {
     screen: Option<Screen>,
     info: Info,
     capabilities: Option<HashSet<String>>,
+    answering: Answering,
 }
 
 impl Record {
@@ -74,6 +87,7 @@ impl Record {
             screen,
             info,
             capabilities: None,
+            answering: Answering::Answered,
         }
     }
 
@@ -113,6 +127,7 @@ pub(crate) struct Devices {
     file: PathBuf,
     book: Arc<Mutex<Book>>,
     hooks: Arc<Mutex<Vec<Hook>>>,
+    notifications_switched: Arc<Mutex<Vec<Hook>>>,
 }
 
 impl Devices {
@@ -146,6 +161,7 @@ impl Devices {
                 ..Book::default()
             })),
             hooks: Arc::default(),
+            notifications_switched: Arc::default(),
         };
         if migrating {
             devices.save(&lock(&devices.book));
@@ -156,6 +172,10 @@ impl Devices {
 
     pub(crate) fn on_forget(&self, hook: impl Fn(&str) + Send + Sync + 'static) {
         lock(&self.hooks).push(Arc::new(hook));
+    }
+
+    pub(crate) fn on_notifications_switched(&self, hook: impl Fn(&str) + Send + Sync + 'static) {
+        lock(&self.notifications_switched).push(Arc::new(hook));
     }
 
     pub(crate) fn sync(&self, views: &[DeviceView]) -> Synced {
@@ -255,6 +275,36 @@ impl Devices {
             .is_some_and(|capabilities| capabilities.contains(kind))
     }
 
+    pub(crate) fn asked(&self, device: &str) {
+        if let Some(record) = lock(&self.book).records.get_mut(device)
+            && matches!(record.answering, Answering::Answered)
+        {
+            record.answering = Answering::AskedAt(Instant::now());
+        }
+    }
+
+    pub(crate) fn fallen_silent(&self, answer_limit: Duration) -> Vec<String> {
+        let mut silent = Vec::new();
+        for (key, record) in &mut lock(&self.book).records {
+            if matches!(record.answering, Answering::AskedAt(asked) if asked.elapsed() >= answer_limit)
+            {
+                record.answering = Answering::Silent;
+                silent.push(key.clone());
+            }
+        }
+        silent
+    }
+
+    pub(crate) fn heard_after_silence(&self, device: &str) -> bool {
+        lock(&self.book)
+            .records
+            .get_mut(device)
+            .is_some_and(|record| {
+                let before = std::mem::take(&mut record.answering);
+                matches!(before, Answering::Silent)
+            })
+    }
+
     pub(crate) fn info_told(&self, device: &str, body: &Value) -> bool {
         let Some(info) = Info::read(body) else {
             log::debug!("{device} sent device info that doesn't add up");
@@ -280,6 +330,10 @@ impl Devices {
         true
     }
 
+    pub(crate) fn last_linked(&self, device: &str) -> Option<u64> {
+        lock(&self.book).records.get(device)?.kept.last_linked
+    }
+
     pub(crate) fn opens_links(&self, device: &str) -> bool {
         !lock(&self.book)
             .records
@@ -297,6 +351,29 @@ impl Devices {
         self.save(&book);
     }
 
+    pub(crate) fn shows_notifications(&self, device: &str) -> bool {
+        !lock(&self.book)
+            .records
+            .get(device)
+            .is_some_and(|record| record.kept.keeps_notifications)
+    }
+
+    pub(crate) fn set_shows_notifications(&self, device: &str, on: bool) {
+        {
+            let mut book = lock(&self.book);
+            book.records
+                .entry(device.to_owned())
+                .or_default()
+                .kept
+                .keeps_notifications = !on;
+            self.save(&book);
+        }
+        let hooks: Vec<Hook> = lock(&self.notifications_switched).clone();
+        for hook in hooks {
+            hook(device);
+        }
+    }
+
     pub(crate) fn info(&self, paired: &[String]) -> Vec<DeviceInfoRow> {
         let book = lock(&self.book);
         let mut rows: Vec<DeviceInfoRow> = paired
@@ -306,7 +383,8 @@ impl Devices {
                 let shown = record
                     .info
                     .clone()
-                    .with_record(record.kept.last_linked, record.unable());
+                    .with_record(record.kept.last_linked, record.unable())
+                    .with_silence(matches!(record.answering, Answering::Silent));
                 Some(DeviceInfoRow::new(key, shown))
             })
             .collect();
@@ -398,6 +476,7 @@ fn linking_turned(book: &mut Book, turned: &[(String, bool)]) -> Vec<String> {
     for (key, linked) in turned {
         let record = book.records.entry(key.clone()).or_default();
         record.kept.last_linked = Some(now);
+        record.answering = Answering::Answered;
         if !linked {
             record.info = Info::kept(record.kept.model.clone(), record.kept.android.clone());
         }

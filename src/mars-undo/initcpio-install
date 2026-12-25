@@ -2,7 +2,7 @@
 
 build() {
     map add_module vfat 'nls_cp437?' 'nls_iso8859-1?' 'nls_ascii?'
-    map add_binary bash btrfs mount umount mkdir mv rm rmdir cat date sync tail tr findmnt udevadm stat realpath sort
+    map add_binary bash systemctl btrfs mount umount mkdir mv rm rmdir cat date sync tail tr findmnt udevadm stat realpath sort
     add_file /usr/lib/mars-undo/mars-undo
     # the undo-to contract of the mars-undo just taken in, where prepare's lsinitcpio -l sees it:
     # it stamps an undo point with it only when the image it keeps has it

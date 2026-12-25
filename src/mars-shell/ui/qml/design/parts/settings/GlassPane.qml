@@ -9,7 +9,7 @@ Item {
     required property real corner
     property var look: null
     property bool focused: true
-    property real ground: !pane.look ? 1 : (pane.focused ? pane.look.ground : pane.look.others_ground ?? pane.look.ground) / 100
+    property real ground: ((pane.focused ? pane.look?.ground : pane.look?.others_ground ?? pane.look?.ground) ?? 100) / 100
 
     x: Math.round(pane.behind.width * pane.area.x)
     y: Math.round(pane.behind.height * pane.area.y)

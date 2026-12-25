@@ -61,7 +61,9 @@ chat is still on screen. A new connection starts not online, whatever the last o
 
 - A reply's quote carries the original as we hold it: the whole kept message for media, the
   text otherwise. The answer is kept as sent so a later edit of it stays an answer. An answer
-  to someone's Status is quoted from the Status post and sent to its poster.
+  to someone's Status is quoted from the Status post and sent to its poster. A private reply
+  (`ReplyPrivately`) is quoted from the group the same way; its `quoted_id` stays empty because
+  the original isn't in this chat.
 - Whom a text names is listed beside it, as WhatsApp marks a mention; a link's preview is
   attached as the phone sends it (it is mostly made while the text was typed).
 - A reaction names its message by who sent it wherever that isn't plain from the chat. In a
@@ -78,6 +80,10 @@ chat is still on screen. A new connection starts not online, whatever the last o
   by hand is unmarked everywhere once it is read here.
 - A phone number typed into search starts a chat: 8 to 15 digits; ten digits alone are taken
   as the account's own country's, and only +91 accounts are known.
+- An archived chat notifies only for a message that names or answers you, as a muted one does
+  and as the phone does; its calls still ring. An account with "Keep chats archived" off
+  (`unarchives` meta) has a chat leave the archive at its next message instead. WhatsApp tells
+  the setting only at the first full sync and when it changes, so without it chats stay archived.
 - A chat's notifications belong to `chat_notes`; only a call's buttons (answer, hang up) are
   answered in `notes.rs`.
 

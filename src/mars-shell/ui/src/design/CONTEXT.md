@@ -37,10 +37,12 @@ Painted items and the singletons QML styles itself with.
 - `image://blurhash/HASH`: a BlurHash decoded at 32 px on its long side, in the requested
   size's aspect (the item's own, through `sourceSize`); the item stretches it. HASH is
   percent-encoded: the base-83 digits include `#`, `?` and `%`.
-- `Clock`: `minute` changes 30 ms after each minute turns; QML passes it to `format()` only as a binding dependency. The timer is a
+- `Clock`: `format()` writes with the C locale, because LC_TIME would give German month names and no
+  AM/PM inside an English shell. `minute` changes 30 ms after each minute turns; QML passes it to `format()` only as a binding dependency. The timer is a
   CLOCK_REALTIME timerfd with TFD_TIMER_CANCEL_ON_SET: it fires on time after a suspend and
-  after a clock or zone change, so no resume signal is needed. `minuteChanged` fires on every wake, because a zone change keeps
-  the minute but not the text. `day` (local days since the epoch) changes only when the date
+  after the clock is set, so no resume signal is needed. A new time zone doesn't wake it (the
+  kernel's clock stays the same), so Format calls `readAgain()` when core's `region` names another
+  zone. `minuteChanged` fires each time, because a new zone keeps the minute but not the text. `day` (local days since the epoch) changes only when the date
   turns; date words that say Today/Yesterday read it, so they stay right across midnight.
 - `Coast`: kinetic scrolling for a touchpad; the numbers and why are in
   qml/design/CONTEXT.md, "Elastic and gestures". It ticks on the window's frame clock.
@@ -137,6 +139,15 @@ glyphs snap. `PixelSnap.active` on the layered item moves it by the leftover fra
 a transform (layout untouched), checked each drawn frame and after each swap, so it follows
 moves of its parents and costs nothing while nothing draws. `layer.smooth` was the other
 answer and blurred the text. An item with its own `transform` list or a scale doesn't use it.
+
+## Liquid
+
+An item that draws nothing: it is a texture provider, set as a ShaderEffect's sampler, holding
+`liquidmath`'s carried distances in px (x, y in the first two channels of a 53 x 28 RGBA16F texture;
+QRhi has no two-channel half float). It is on the window's frame clock from the first move or press
+until everything is within a quarter pixel of its place, then clears to exactly zero and stops. The
+provider and its texture belong to the render thread, which is why they are let go through a render
+job.
 
 ## OnScreen
 
@@ -275,3 +286,10 @@ drawn is kept too, as none.
   drawn as any app's.
 - A frame is a band along the edge on three sides or more, then a clear step to another even
   color, 5 or 10 of 100 in: a framed square zoomed to fill would lose its rim to the squircle.
+
+- `DragPointer`: Qt delivers a drag only when the pointer moves, so items that change under a still
+  drag get neither the highlight nor the drop. It repeats the last position with each drawn frame
+  while a drag is over the window; `ended` comes after a leave or drop was delivered.
+- `BeforeFrame`: `ask()` runs `due` once in the polish of the frame about to be drawn, after every
+  binding has followed. `Timer { interval: 0 }` waits for the next animation tick, a frame late,
+  and `Qt.callLater` may still run after its component is gone.

@@ -54,7 +54,8 @@ const QByteArray kEuroAtFiveHundredPesos =
 const QByteArray kMaintenancePage = "<html><body>Back soon</body></html>"_ba;
 const QByteArray kRateLimited = R"({"message":"rate limited"})"_ba;
 
-struct SiteReply {
+struct SiteReply
+{
     QByteArray body;
     QDateTime lastModified;
 };
@@ -147,8 +148,8 @@ private:
     void answerThroughTunnel(QSslSocket *socket)
     {
         const SiteReply reply = m_replies.value(m_hostOf.value(socket));
-        QByteArray head = "HTTP/1.1 200 OK\r\nContent-Length: "_ba
-                          + QByteArray::number(reply.body.size()) + "\r\n"_ba;
+        QByteArray head = "HTTP/1.1 200 OK\r\nContent-Length: "_ba +
+                          QByteArray::number(reply.body.size()) + "\r\n"_ba;
         if (reply.lastModified.isValid())
             head += "Last-Modified: "_ba + httpDate(reply.lastModified) + "\r\n"_ba;
         socket->write(head + "Connection: close\r\n\r\n"_ba + reply.body);

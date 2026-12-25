@@ -2,7 +2,8 @@
 
 #include <QString>
 
-struct ShownAnswer {
+struct ShownAnswer
+{
     QString lead;
     QString other;
     QString full;

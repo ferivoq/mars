@@ -7,7 +7,8 @@ class Calculator;
 class MathStructure;
 struct ParseOptions;
 
-struct UnknownWord {
+struct UnknownWord
+{
     QString word;
     int position = -1;
 };

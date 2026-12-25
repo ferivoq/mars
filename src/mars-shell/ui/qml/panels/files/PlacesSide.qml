@@ -51,7 +51,10 @@ RowGroup {
                     anchors.fill: parent
                     bare: true
                     enabled: section.pinned
-                    onDropped: path => side.browser.pin(path)
+                    onDropped: path => {
+                        side.browser.pin(path)
+                        side.browser.dragPeek.end(true)
+                    }
                 }
                 Column {
                     id: rows

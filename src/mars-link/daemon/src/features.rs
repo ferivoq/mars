@@ -39,6 +39,7 @@ use crate::packet::UPDATE_CHECK;
 use crate::packet::UPDATE_LATEST;
 use crate::packet::URL_OPEN;
 use crate::pairing_request::Asker;
+use crate::phone_book::PhoneBook;
 use crate::pointers::Pointers;
 use crate::reach::Reach;
 use crate::sound::Sound;
@@ -60,6 +61,7 @@ pub(crate) struct FeatureParts {
     pub(crate) notifier: Notifier,
     pub(crate) notifications: Notifications,
     pub(crate) calls: Calls,
+    pub(crate) phone_book: PhoneBook,
     pub(crate) reach: Reach,
 }
 
@@ -77,6 +79,7 @@ pub(crate) struct Features {
     notifier: Notifier,
     notifications: Notifications,
     calls: Calls,
+    phone_book: PhoneBook,
     reach: Reach,
 }
 
@@ -96,6 +99,7 @@ impl Features {
             notifier: parts.notifier,
             notifications: parts.notifications,
             calls: parts.calls,
+            phone_book: parts.phone_book,
             reach: parts.reach,
         }
     }
@@ -122,6 +126,9 @@ impl Features {
             log::debug!("{peer} sent something that is not a packet");
             return Ok(());
         };
+        if self.devices.heard_after_silence(&peer.to_string()) {
+            LinkService::device_info_changed(emitter, &peer.to_string()).await?;
+        }
         match packet.kind.as_str() {
             CAPABILITIES => self.linked(emitter, peer, &packet.body).await?,
             PING => {
@@ -134,11 +141,7 @@ impl Features {
             MPRIS_REQUEST => self.media.request(peer, packet.body),
             UPDATE_CHECK => self.check_update(peer, &packet.body),
             FACE => self.face_told(emitter, peer, &packet.body).await?,
-            DEVICE_INFO => {
-                if self.devices.info_told(&peer.to_string(), &packet.body) {
-                    LinkService::device_info_changed(emitter, &peer.to_string()).await?;
-                }
-            }
+            DEVICE_INFO => self.info_told(emitter, peer, &packet.body).await?,
             CLIPBOARD | CLIPBOARD_CONNECT => {
                 if let Some(clipboard) = &self.clipboard {
                     clipboard.on_packet(peer, &packet);
@@ -155,6 +158,9 @@ impl Features {
             kind if self.cameras.on_packet(peer, kind, &packet.body) => {}
             kind if Notifications::handles(kind) => {
                 self.notifications.on_packet(peer, kind, packet.body);
+            }
+            kind if PhoneBook::handles(kind) => {
+                self.phone_book.on_packet(peer, kind, packet.body);
             }
             kind if Calls::handles(kind) => {
                 self.calls.on_packet(peer, kind, packet.body);
@@ -173,6 +179,7 @@ impl Features {
         };
         let synced = self.devices.sync(&views);
         self.calls.devices_changed();
+        self.phone_book.devices_changed(&views);
         for key in &synced.info_changed {
             LinkService::device_info_changed(emitter, key).await.ok();
         }
@@ -221,6 +228,7 @@ impl Features {
             bluetooth.on_linked(peer);
         }
         self.notifications.on_linked(peer);
+        self.phone_book.on_linked(peer);
         self.displays.capabilities_told();
         self.sound.capabilities_told();
         if unable_changed {
@@ -246,6 +254,19 @@ impl Features {
                 log::debug!("{UPDATE_LATEST} was not sent: mars-link is stopping");
             }
         });
+    }
+
+    async fn info_told(
+        &self,
+        emitter: &SignalEmitter<'_>,
+        peer: PublicKey,
+        body: &Value,
+    ) -> zbus::Result<()> {
+        let device = peer.to_string();
+        if self.devices.info_told(&device, body) {
+            LinkService::device_info_changed(emitter, &device).await?;
+        }
+        Ok(())
     }
 
     async fn face_told(

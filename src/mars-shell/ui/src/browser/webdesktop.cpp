@@ -55,7 +55,8 @@ QPropertyAnimation *animate(QObject *target, const char *property, QVariant from
     return animation;
 }
 
-struct Bind {
+struct Bind
+{
     int key;
     bool shift;
     const char *verb;
@@ -127,8 +128,8 @@ QRect WebDesktop::usable() const
         const int a = z.anchors;
         const bool horizontal = (a & kAnchorLeft) && (a & kAnchorRight);
         const bool vertical = (a & kAnchorTop) && (a & kAnchorBottom);
-        if ((a & kAnchorTop) && !(a & kAnchorBottom)
-            && (horizontal || !(a & (kAnchorLeft | kAnchorRight))))
+        if ((a & kAnchorTop) && !(a & kAnchorBottom) &&
+            (horizontal || !(a & (kAnchorLeft | kAnchorRight))))
             taken.setTop(std::max(taken.top(), z.zone));
         else if ((a & kAnchorBottom) && !(a & kAnchorTop))
             taken.setBottom(std::max(taken.bottom(), z.zone));
@@ -658,8 +659,8 @@ QQuickItem *WebDesktop::appAt(QPointF at) const
 {
     for (auto it = m_apps.crbegin(); it != m_apps.crend(); ++it) {
         QQuickItem *frame = *it;
-        if (frame && frame->isVisible() && frame->parentItem() == appHost()
-            && QRectF(frame->position(), frame->size()).contains(at))
+        if (frame && frame->isVisible() && frame->parentItem() == appHost() &&
+            QRectF(frame->position(), frame->size()).contains(at))
             return frame;
     }
     return nullptr;
@@ -775,8 +776,8 @@ void WebDesktop::focusMoved()
         if (!onLayer)
             continue;
         const QVariant keys = at->property("marsKeys");
-        if (keys.isValid() && !keys.toBool() && m_lastFocus && m_lastFocus != item
-            && m_lastFocus->window() == m_window && m_lastFocus->isVisible()) {
+        if (keys.isValid() && !keys.toBool() && m_lastFocus && m_lastFocus != item &&
+            m_lastFocus->window() == m_window && m_lastFocus->isVisible()) {
             QPointer<QQuickItem> back = m_lastFocus;
             QMetaObject::invokeMethod(
                 this,
@@ -819,6 +820,8 @@ QString WebDesktop::windowsJson() const
         {QStringLiteral("terminal"), QStringLiteral("zsh")},
         {QStringLiteral("settings"), QStringLiteral("Settings")},
         {QStringLiteral("store"), QStringLiteral("Store")},
+        {QStringLiteral("files"), QStringLiteral("Files")},
+        {QStringLiteral("properties"), QStringLiteral("Properties")},
     };
     QJsonArray windows;
     for (int rank = m_apps.size() - 1; rank >= 0; --rank) {
@@ -826,7 +829,7 @@ QString WebDesktop::windowsJson() const
         if (!frame)
             continue;
         const QString id = QString::number(frame->property("_webId").toInt());
-        const QString name = frame->property("_webName").toString();
+        const QString name = frame->property("_webName").toString().section(u'-', 0, 0);
         const QVariant target = frame->property("_webTarget");
         const QRectF box = target.isValid() && frame != m_dragging
                                ? target.toRectF()

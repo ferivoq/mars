@@ -11,6 +11,8 @@ namespace mars_float::places {
 
     namespace {
 
+        constexpr std::string_view FORMAT_LINE = "v2";
+
         Vector2D rounded(const Vector2D& v) {
             return {std::round(v.x), std::round(v.y)};
         }
@@ -32,6 +34,7 @@ namespace mars_float::places {
             partial += std::format(".partial.{}", getpid());
             {
                 std::ofstream out{partial, std::ios::trunc};
+                out << FORMAT_LINE << '\n';
                 for (const auto& e : g_entries)
                     out << std::lround(e.place.offset.x) << ' ' << std::lround(e.place.offset.y) << ' ' << std::lround(e.place.size.x) << ' ' << std::lround(e.place.size.y) << ' '
                         << e.appClass << '\n';
@@ -44,6 +47,10 @@ namespace mars_float::places {
             std::filesystem::rename(partial, FILE, error);
         }
 
+        void dropCornerSpots() {
+            std::erase_if(g_entries, [](const SEntry& e) { return e.place.offset == Vector2D{}; });
+        }
+
     }
 
     void load() {
@@ -53,9 +60,17 @@ namespace mars_float::places {
             return;
         std::ifstream in{FILE};
         std::string   line;
-        while (std::getline(in, line))
-            if (auto entry = mars_hypr::float_place::entryOf(line))
+        bool          current = false;
+        while (std::getline(in, line)) {
+            if (line == FORMAT_LINE)
+                current = true;
+            else if (auto entry = mars_hypr::float_place::entryOf(line))
                 keepNewest(std::move(*entry));
+        }
+        if (current || g_entries.empty())
+            return;
+        dropCornerSpots();
+        save();
     }
 
     void drop() {

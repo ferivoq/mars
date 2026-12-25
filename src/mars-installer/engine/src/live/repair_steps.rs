@@ -6,6 +6,7 @@ use mars_install_proto::UndoWhen;
 use mars_install_proto::UnlockedMars;
 
 use super::live_steps::LiveSteps;
+use super::repair_boot::mounts_the_found_partitions;
 use super::repair_disk;
 use super::repair_disk::MarsDisk;
 use super::repair_disk::refused;
@@ -127,7 +128,10 @@ impl RepairSteps for LiveSteps {
 
     async fn fix_startup(&self, unlocked: &UnlockedMars) -> Result<UnlockedMars, StepError> {
         let writable = self.writable(unlocked).await?;
-        let fixed = self.boot_and_check(&writable).await;
+        let fixed = match mounts_the_found_partitions(&writable).await {
+            Ok(()) => self.boot_and_check(&writable).await,
+            Err(error) => Err(error),
+        };
         self.done_writing(&writable, unlocked, fixed).await
     }
 
@@ -138,7 +142,7 @@ impl RepairSteps for LiveSteps {
         when: UndoWhen,
     ) -> Result<UnlockedMars, StepError> {
         let writable = self.writable(unlocked).await?;
-        let armed = self.arm_undo(&writable.target, snapshot).await;
+        let armed = self.arm_undo(&writable, snapshot).await;
         if when == UndoWhen::Now && armed.is_ok() {
             self.log
                 .line("the undo starts with the next start, which the engine asks for now");

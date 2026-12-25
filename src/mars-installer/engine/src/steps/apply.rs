@@ -218,6 +218,7 @@ async fn system_entries(
             path: TRIPWIRE_RECORD.to_owned(),
         },
     ];
+    entries.extend(system_files::undo_points());
     entries.extend(system_files::session_at_boot(&answers.account.username));
     if let Some(profile) = &answers.wifi_profile {
         let name = iwd_name(profile).ok_or_else(|| refused("the Wi-Fi network", files.effect))?;

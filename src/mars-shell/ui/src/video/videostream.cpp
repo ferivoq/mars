@@ -19,6 +19,12 @@ namespace {
 constexpr std::chrono::milliseconds kRetryAfterError{500};
 constexpr const char *kCameraPreviewCaps =
     "video/x-raw,format=NV12,width=960,height=1080,framerate=0/1";
+constexpr std::chrono::milliseconds kCodeStaysFor{1500};
+constexpr const char *kCodeReader =
+    "tee name=both both. ! queue leaky=downstream max-size-buffers=1 ! videorate drop-only=true ! "
+    "video/x-raw,framerate=8/1 ! videocrop bottom=540 ! zbar ! "
+    "fakesink sync=false enable-last-sample=false "
+    "both. ! queue leaky=downstream max-size-buffers=1 ! ";
 constexpr std::array<QLatin1StringView, 4> kOpaqueRgbFourccs{
     QLatin1StringView("XB24"), QLatin1StringView("AB24"), QLatin1StringView("XR24"),
     QLatin1StringView("AR24")};
@@ -96,8 +102,8 @@ QByteArray gpuFrameCaps()
     gst_object_unref(factory);
     if (formats.isEmpty())
         return {};
-    return "video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=(string){"
-           + formats.join(QStringLiteral(", ")).toLatin1() + "}";
+    return "video/x-raw(memory:DMABuf),format=DMA_DRM,drm-format=(string){" +
+           formats.join(QStringLiteral(", ")).toLatin1() + "}";
 }
 
 const QByteArray &gpuCaps()
@@ -113,6 +119,9 @@ VideoStream::VideoStream(QObject *parent) : QObject(parent)
     startGstreamer();
     m_retry.setSingleShot(true);
     connect(&m_retry, &QTimer::timeout, this, &VideoStream::open);
+    m_codeInView.setSingleShot(true);
+    m_codeInView.setInterval(kCodeStaysFor);
+    connect(&m_codeInView, &QTimer::timeout, this, &VideoStream::codeGone);
     connect(&m_pipeWatch, &QFileSystemWatcher::directoryChanged, this, [this] {
         if (!m_pipeline && QFileInfo::exists(m_path))
             open();
@@ -191,6 +200,17 @@ void VideoStream::setDirection(Direction direction)
     gst_object_unref(turn);
 }
 
+void VideoStream::setReadsCodes(bool readsCodes)
+{
+    if (readsCodes == m_readsCodes)
+        return;
+    m_readsCodes = readsCodes;
+    if (!m_pipeline)
+        return;
+    close();
+    open();
+}
+
 GstSample *VideoStream::takeNewest()
 {
     const QMutexLocker locked(&m_newestLock);
@@ -200,14 +220,14 @@ GstSample *VideoStream::takeNewest()
 
 QByteArray VideoStream::pipelineFrom(const QByteArray &source, bool paced) const
 {
-    const QByteArray sink = QByteArray(" ! appsink name=sink max-buffers=1 drop=true sync=")
-                            + (paced ? "true" : "false") + " enable-last-sample=false";
+    const QByteArray sink = QByteArray(" ! appsink name=sink max-buffers=1 drop=true sync=") +
+                            (paced ? "true" : "false") + " enable-last-sample=false";
     const QByteArray direction = directionName(m_direction);
     if (!gpuCaps().isEmpty())
-        return source + "vapostproc name=turn video-direction=" + direction + " ! " + gpuCaps()
-               + sink;
-    return source + "videoconvert ! videoflip name=turn video-direction=" + direction
-           + " ! videoconvert ! video/x-raw,format=RGBx" + sink;
+        return source + "vapostproc name=turn video-direction=" + direction + " ! " + gpuCaps() +
+               sink;
+    return source + "videoconvert ! videoflip name=turn video-direction=" + direction +
+           " ! videoconvert ! video/x-raw,format=RGBx" + sink;
 }
 
 bool VideoStream::openPipe()
@@ -232,8 +252,8 @@ bool VideoStream::previewThere()
 QByteArray VideoStream::sourceElements(bool file) const
 {
     if (m_camera)
-        return QByteArray("shmsrc name=shm is-live=true do-timestamp=true ! ") + kCameraPreviewCaps
-               + " ! ";
+        return QByteArray("shmsrc name=shm is-live=true do-timestamp=true ! ") +
+               kCameraPreviewCaps + " ! " + (m_readsCodes ? kCodeReader : "");
     if (file)
         return "filesrc name=file ! decodebin ! ";
     const QByteArray pipeDecoder = gpuCaps().isEmpty() ? "decodebin ! " : "vah264dec ! ";
@@ -293,6 +313,10 @@ void VideoStream::waitForPipe()
 void VideoStream::close()
 {
     m_retry.stop();
+    if (m_codeInView.isActive()) {
+        m_codeInView.stop();
+        Q_EMIT codeGone();
+    }
     if (m_pipeline) {
         gst_element_set_state(m_pipeline, GST_STATE_NULL);
         gst_object_unref(m_pipeline);
@@ -323,6 +347,23 @@ void VideoStream::playAgain(quint64 generation)
         return;
     gst_element_seek_simple(m_pipeline, GST_FORMAT_TIME,
                             GstSeekFlags(GST_SEEK_FLAG_FLUSH | GST_SEEK_FLAG_KEY_UNIT), 0);
+}
+
+void VideoStream::sawCode(quint64 generation, const QString &text)
+{
+    if (generation != m_generation)
+        return;
+    m_codeInView.start();
+    Q_EMIT codeSeen(text);
+}
+
+QString VideoStream::codeIn(GstMessage *message)
+{
+    const GstStructure *found = gst_message_get_structure(message);
+    if (!found || !gst_structure_has_name(found, "barcode") ||
+        qstrcmp(gst_structure_get_string(found, "type"), "QR-Code") != 0)
+        return {};
+    return QString::fromUtf8(gst_structure_get_string(found, "symbol"));
 }
 
 void VideoStream::keep(GstSample *sample)
@@ -371,6 +412,14 @@ GstBusSyncReply VideoStream::busMessage(GstBus *, GstMessage *message, gpointer 
         const quint64 generation = stream->m_generation;
         QMetaObject::invokeMethod(
             stream, [stream, generation] { stream->playAgain(generation); }, Qt::QueuedConnection);
+        return GST_BUS_DROP;
+    }
+    if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_ELEMENT) {
+        const quint64 generation = stream->m_generation;
+        if (const QString text = codeIn(message); !text.isEmpty())
+            QMetaObject::invokeMethod(
+                stream, [stream, generation, text] { stream->sawCode(generation, text); },
+                Qt::QueuedConnection);
         return GST_BUS_DROP;
     }
     if (GST_MESSAGE_TYPE(message) != GST_MESSAGE_ERROR)

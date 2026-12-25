@@ -24,7 +24,6 @@ use mars_power_state::battery;
 use mars_power_state::battery::Batteries;
 use mars_power_state::mains;
 
-pub(super) const ROOT_SOCKET: &str = "run/mars/power.sock";
 pub(super) const PROFILE: &str = "sys/firmware/acpi/platform_profile";
 const PROFILE_CHOICES: &str = "sys/firmware/acpi/platform_profile_choices";
 const CPU_MODE: &str = "power-mode";
@@ -302,7 +301,7 @@ impl Sys {
     pub(super) fn profile_writable(&self) -> bool {
         let asked = match &self.modes {
             ModeSource::Firmware => {
-                let socket = self.path(ROOT_SOCKET);
+                let socket = self.path(mars_power_state::ROOT_SOCKET);
                 Some(if socket.exists() {
                     socket
                 } else {

@@ -20,7 +20,8 @@ constexpr QChar kExponentMark = u'e';
 
 enum class Binding { Sum, Negated, Product, Stacked, Prefix, Power, Atom };
 
-struct Term {
+struct Term
+{
     QString tex;
     Binding binding = Binding::Atom;
 };
@@ -171,8 +172,8 @@ QString separatorBetween(const MathStructure &previous, const MathStructure &nex
 
 bool needsBracketsAsFactor(const Term &factor, bool last)
 {
-    return factor.binding == Binding::Sum || factor.binding == Binding::Negated
-           || (factor.binding == Binding::Prefix && !last);
+    return factor.binding == Binding::Sum || factor.binding == Binding::Negated ||
+           (factor.binding == Binding::Prefix && !last);
 }
 
 std::optional<MathStructure> magnitudeOf(const MathStructure &node)
@@ -247,8 +248,8 @@ size_t shownArgumentCount(const MathStructure &call)
 bool isListArgument(const MathStructure &call, size_t index)
 {
     const Argument *definition = call.function()->getArgumentDefinition(index + 1);
-    return definition && definition->type() == ARGUMENT_TYPE_VECTOR && call[index].isVector()
-           && !call[index].isMatrix();
+    return definition && definition->type() == ARGUMENT_TYPE_VECTOR && call[index].isVector() &&
+           !call[index].isMatrix();
 }
 
 QString comparisonSign(ComparisonType type)
@@ -526,8 +527,8 @@ Term TexWriter::derivativeOf(const MathStructure &call)
     const QString variable = termOf(variableArgument(call, 1)).tex;
     const QString order =
         isDefaultArgument(call, 2) ? QString() : u'^' + braced(termOf(call[2]).tex);
-    QString tex = u"\\frac{\\mathrm{d}"_s + order + u"}{\\mathrm{d}"_s + variable + order + u'}'
-                  + operandTex(call[0]);
+    QString tex = u"\\frac{\\mathrm{d}"_s + order + u"}{\\mathrm{d}"_s + variable + order + u'}' +
+                  operandTex(call[0]);
     if (isDefaultArgument(call, 3))
         return {tex, Binding::Prefix};
     const QString point = braced(variable + u'=' + termOf(call[3]).tex);
@@ -577,8 +578,8 @@ QString TexWriter::rowTex(const MathStructure &row)
 
 Term TexWriter::comparisonOf(const MathStructure &comparison)
 {
-    return {termOf(comparison[0]).tex + comparisonSign(comparison.comparisonType())
-                + termOf(comparison[1]).tex,
+    return {termOf(comparison[0]).tex + comparisonSign(comparison.comparisonType()) +
+                termOf(comparison[1]).tex,
             Binding::Sum};
 }
 

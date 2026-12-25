@@ -3,7 +3,8 @@
 #include <QString>
 #include <optional>
 
-struct BracketProblem {
+struct BracketProblem
+{
     QString problem;
     int position = 0;
 };

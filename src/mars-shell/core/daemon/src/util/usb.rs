@@ -20,19 +20,26 @@ pub struct Plugged {
 impl Plugged {
     #[must_use]
     pub fn interface_drivers(&self) -> Vec<String> {
+        self.interfaces()
+            .iter()
+            .filter_map(|interface| sysfs::bound_driver(interface))
+            .collect()
+    }
+
+    #[must_use]
+    pub fn interfaces(&self) -> Vec<PathBuf> {
         let Some(name) = self.folder.file_name().and_then(|name| name.to_str()) else {
             return Vec::new();
         };
         let interface_prefix = format!("{name}{ID_GAP}");
         sysfs::sorted_entries(&self.folder)
-            .iter()
+            .into_iter()
             .filter(|child| {
                 child
                     .file_name()
                     .and_then(|child| child.to_str())
                     .is_some_and(|child| child.starts_with(&interface_prefix))
             })
-            .filter_map(|interface| sysfs::bound_driver(interface))
             .collect()
     }
 }

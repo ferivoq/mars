@@ -8,6 +8,8 @@ use crate::util::installed_package;
 use crate::util::sysfs;
 
 const MODULES: &str = "/usr/lib/modules";
+const MODULES_DEP: &str = "modules.dep";
+const MODULE_SUFFIX: &str = ".ko";
 const PKGBASE: &str = "pkgbase";
 const IMAGE: &str = "vmlinuz";
 const FILES: &str = "files";
@@ -95,6 +97,18 @@ pub(super) fn module_version(places: &Places, module: &str) -> Option<String> {
 pub(super) fn modules_alias(places: &Places, release: &str) -> String {
     fs::read_to_string(places.system(MODULES).join(release).join("modules.alias"))
         .unwrap_or_default()
+}
+
+#[must_use]
+pub(super) fn has_module_file(places: &Places, release: &str, module: &str) -> bool {
+    let listed = fs::read_to_string(places.system(MODULES).join(release).join(MODULES_DEP));
+    let file = format!("/{module}{MODULE_SUFFIX}");
+    listed.is_ok_and(|listed| {
+        listed
+            .lines()
+            .filter_map(|line| line.split_once(':'))
+            .any(|(path, _)| path.contains(&file))
+    })
 }
 
 impl CpuMaker {

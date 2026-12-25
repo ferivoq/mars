@@ -8,7 +8,7 @@ use super::imap::{self, Folders, Row, Session, WHOLE, uid_set};
 use super::mail::{self, Mail};
 use super::send::{self, Outgoing};
 use super::sync::{Arrival, look_at_thread};
-use super::{Gm, files};
+use super::{Gm, files, reading};
 use crate::bus::Draft;
 use crate::store::ChatFacts;
 
@@ -103,10 +103,10 @@ pub(super) async fn look_at_draft(
         return Ok(());
     }
     let whole = imap::fetch(session, &row.uid.to_string(), WHOLE, "").await?;
-    let Some(draft) = whole
-        .first()
-        .and_then(|whole| mail::read(&whole.data, whole.gmail_id, chrono::Utc::now().timestamp()))
-    else {
+    let Some(whole) = whole.first() else {
+        return Ok(());
+    };
+    let Some(draft) = reading::read(&gm.store, whole, chrono::Utc::now().timestamp())? else {
         return Ok(());
     };
     keep(gm, chat, &draft, alone)?;
@@ -114,6 +114,9 @@ pub(super) async fn look_at_draft(
 }
 
 pub(super) fn keep(gm: &Gm, chat: &str, draft: &Mail, alone: bool) -> Result<()> {
+    if draft.headers_only {
+        return Ok(());
+    }
     gm.store.set_draft(chat, true, &draft.text)?;
     if gm.store.messages(chat, 0, 1)?.is_empty() {
         let archived = alone.then_some(true);
